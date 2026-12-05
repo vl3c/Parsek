@@ -493,7 +493,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectPassedSegmentsMap`.
                                         # No RP. Consumer:
                                         # FRM-2-map-draws-no-passed-segments.
-                                        "passed-segments-map")
+                                        "passed-segments-map",
+                                        # profile-sections-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: a Mun flight with an ascent,
+                                        # four burns, two Kerbin parking
+                                        # orbits, a transfer, a hyperbola and
+                                        # a Mun orbit.
+                                        # `--filter InjectProfileSectionsMap`.
+                                        # No RP. Consumer:
+                                        # FRM-3-map-lines-by-section.
+                                        "profile-sections-map")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")

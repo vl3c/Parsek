@@ -843,6 +843,54 @@ hold the head).
   head is on a stored conic of the stay and a map vessel exists, stock draws it (made full by 3.3)
   and this ellipse is not drawn.
 
+As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
+
+- The selection runs over the run window (3.1), which in a group is `[head, group.EndUT]`; a conic
+  of the next group is past the stop and is never selected. Inside a stay the forward pass passes
+  the stay's elements to `SelectForwardArcSegmentIndices` (`skipStayOrbit`, `stayOrbit`), which
+  leaves out every conic of the same shape and place (`IsSameStayShape`, 50 m) only when the run
+  window counts the stay as drawn (`StayEllipse`: stock's full line or the forward ellipse).
+- `RefreshForwardArcs` fills `ForwardArc.sampleUTs` once, at sampling, from the sampled eccentric
+  (or hyperbolic) anomalies by Kepler's equation (`FillArcSampleUTs`; a buffer allocated only on a
+  cache miss; null when the conic cannot be timed). `DecideForwardArcDrawStart(grouped, sampleUTs,
+  head)` sets `drawStartIndex` by binary search (`MapLineGroups.ForwardArcSampleIndex`), only for a
+  member with a group; a fallback, a loop and an arc with no sample UTs draw from 0 as before.
+  `BuildForwardArcKey` is unchanged. A seam bridge's merge clip keeps the later of its own start and
+  the head's, and its end never falls below start + 1. A clipped arc logs `Forward arc clipped:`
+  (7.1).
+- The current arc of a ghost with no map vessel: an open piece is that arc drawn from the head; on a
+  stay piece the stay's ellipse (3.5) is drawn and the same-shape current arc is left out.
+
+3.5:
+
+- Who has no stock line (`DecideStayEllipse`, pure; read by `StockLineFullAtHead` with the same
+  member pick and pid facts as the stay test): pid 0 with an ending that can never have a map vessel
+  (`ShouldForwardDrawCurrentArc`, reason `no-map-vessel`); a map vessel whose visible bounds do not
+  hold the head (`traced-stretch`); or a stock line the stay test counted as full whose live orbit
+  is another conic (`stock-not-live`). Not drawn: a pid of 0 whose ending will get a map vessel
+  (`map-vessel-pending`), a map vessel with an arc fallback fact (`fallback-fact`), stock's own full
+  line (`stock-line`), a head past the closing change's first burn (`orbit-change`), an open piece
+  (`open-piece`), a non-orbit group (`not-orbit`).
+- Not-live frames, decided: the Driver runs before `OrbitRendererBase.LateUpdate` and the map
+  lifecycle sets ghost orbits only in Update, so the Driver's live read
+  (`GhostMapPresence.TryGetGhostMapOrbitShape`) and the arc Prefix's are the same orbit object in
+  the same frame. The ellipse is drawn exactly on the frames the Prefix refuses the whole-ellipse
+  draw (`Arc stay not live:`, its clip of the stale orbit stays), so there is no double ellipse and
+  no frame with neither; an unread live orbit counts as stock's line (no ellipse). No new
+  `RecordLineIntent` stamp site.
+- Elements: stored only. DEPARTURE: a measured set (Profile step 3, `MeasuredOrbit.Elements`)
+  carries no node, argument of periapsis or anomaly, so there is no ellipse to place, and the
+  "initial rotation added to the LAN" cell has nothing to prove; such a stay logs `Stay ellipse
+  refused: ... reason=measured-only` and keeps its traced line (3.2). A stay with no stored
+  elements logs `reason=no-elements`.
+- Sampled once per stay piece by `OrbitArcSampler.SampleFullRevolution` (E from 0 to 2 pi) into
+  `forwardArcCache` under the recording's own stay key (`StayEllipseDictKey`), keyed by
+  `StayEllipseKey` (group index, piece index, `StayElementsHash` of the shape and place); a steady
+  frame compares the key as a value and resamples only on rotation drift. Drawn as a forward arc
+  (`fullRevolution`), never touching `drewNonOrbitalLegRecordings`, counted apart (`stays=` on
+  `Forward arcs drawn:`, never in `count=` or the run census `runArcs+=`, so FRM-2's, FRM-3's and
+  FW-23's census clauses do not read it). Logged `Stay ellipse drawn:` / `Stay ellipse sampled:`.
+
 ### 3.6 Seam bridges
 
 `DecideSeamBridges` keeps its rules; `IsBridgeConicOutsideDrawWindow(segStart, segEnd, head,
@@ -1130,6 +1178,15 @@ All on the existing map tags, InvariantCulture where a test reads them.
   rate keys are composed once per pid and the text is formatted only on a print. On tag
   `GhostMap`: `Seam bridge skipped (leg end not drawn): rec= leg= side= clipFrom= clipTo=` (every
   5 s per leg). FRM-2 pins `Arc full stay:`; V1-map-dwell-mun-orbit pins `clipFrom=head` (7.3).
+- As built (step 7, tag `GhostMap`, InvariantCulture, composed, built only on a frame that
+  prints): `Forward arc clipped: rec= key= arc= from=<first drawn sample's UT, F1> drawStart= m=`
+  (every 2 s per recording) for a forward arc drawn from the head; `Stay ellipse drawn: rec=
+  group= piece= tier=stored reason=<no-map-vessel|traced-stretch|stock-not-live>` (every 5 s per
+  recording); `Stay ellipse refused: rec= group= reason=<measured-only|no-elements>` (every 5 s);
+  `Stay ellipse sampled: rec= key= body= sma= ecc= outcome=` (Verbose, on a sample);
+  `Forward pass skipped (no legs, no group): rec= src=` (every 5 s per recording, 7.4 row 7); and
+  `Forward arcs drawn:` gains `stays=<n>` at its end, the ellipses counted apart from `count=`.
+  FW-23 pins `Forward arc clipped:`; FRM-3 pins the step 6 lines on its preset (7.3).
 - Tracer (`mapRenderTracing`): a Tier-B `map-group` EmitOnChange key per pid (group index, kind,
   span, src). Optional Tier-C `group-leak`: a drawn line whose span reaches past the head's group
   end; it needs a `LogContractTests` entry before any lane may forbid it.
@@ -1175,13 +1232,27 @@ New classes and cells:
 - Stay ellipse: `StayEllipse_DrawnWithNoMapVessel`, `StayEllipse_NotDrawnWhenStockHoldsTheHead`,
   `StayEllipse_DrawnOnATracedStretch`, `StayEllipse_NoElements_DrawsTheTracedLineAhead`,
   `MeasuredElements_NodeRebasedToStock` (a stored orbit read through the measured path draws on top
-  of its stored conic).
+  of its stored conic). As built (step 7, `MapGroupStep7Tests`): the first four, plus
+  `StayEllipse_NotLive_DrawsTheEllipseOnlyWhileThePrefixRefusesTheStay`,
+  `StayEllipse_OnlyInsideTheStayPiece` (mirrors: a stay entered and left, arriving and leaving
+  burn), `SelectForwardArcs_InsideADrawnStay_LeavesTheStayConicsOut`,
+  `FillArcSampleUTs_Elliptic_FollowsKepler` / `_Hyperbolic_FollowsKepler` /
+  `_RefusesWhatCannotBeTimed`, `DecideForwardArcDrawStart_DrawsFromTheHeadWithAGroupOnly` (mirror:
+  head before the run and past it), `StayElementsHash_IsTheEllipsesShapeAndPlaceOnly`,
+  `StayEllipseDictKey_IsItsOwnNamespace` (with the dump's `CachedForwardArcOwner`),
+  `SampleFullRevolution_RefusesWhatIsNotAnEllipse`, `Step7Lines_AreInvariant` (de-DE).
+  `MeasuredElements_NodeRebasedToStock` is not built: a measured orbit has no node (3.5 "As built").
 - Forward arc sample UTs: `ForwardArcSampleIndex_Elliptic_BinarySearch`,
   `ForwardArcSampleIndex_Hyperbolic_BinarySearch`.
 - Fixture lookup cells (`MissionProfileSectionsMapTests`, over the committed fixtures, no live
   KSP): mun-landing-recorded (4.1, 4.3), cs-career-mun4 (4.2), bdock-recorded (4.5, the phasing
   edge), the refly-a chain (one falling group to 2348.55, 4.6; the cell prints the plan's reading of
-  the coast), the FRM-2 preset (four groups or a fallback, 4.7), and the FRM-3 preset (7.3).
+  the coast), the FRM-2 preset (four groups or a fallback, 4.7), and the FRM-3 preset (7.3). As
+  built (step 7): `SyntheticRecordingTests.ProfileSectionsMap_ProfileReadsTheIntendedSections` (the
+  injected preset, loaded as at load, read by the real analyzer into six groups, and no version-1
+  split candidate), `ProfileSectionsMap_ConicsMeetAtTheSoiChange`, and
+  `MissionProfileSectionsMapTests.Step7_Frm3Preset_MarkReadings` (the lane's six marks); the
+  hand-built sequence cell is renamed `ProfileSectionsSequence_HandBuilt_ReadsTheIntendedSections`.
 - `LogContractTests` entries for `Map group:`, `Map groups built:`, `Map group fallback:`, `Stay
   ellipse drawn:` and the appended `Render run:` tokens (and `group-leak` if built).
 - A source gate: `TryGetVisibleOrbitBoundsForGhostVessel` and the icon drive name no group type
@@ -1230,6 +1301,15 @@ the map marks are `fw23-map` after `WarpToUT 1500`, line 105-106, and `fw23-map-
 
 So FW-23 needs no re-pin. Add, after the step 7 flight, `Forward arc clipped: rec=8da7c2c2a6d84505b4bc121fdb9f528f`
 between `fw23-map` and the `segUT=2186\.6` follow line.
+
+As built (step 7): the clause is PRE-REGISTERED before the flight instead (the coordinator's
+brief), read against the last green readings (`2026-12-04_2040`: the coast arc sampled whole once,
+`selected=1 sampled=1`; every run line `drawStop=2348.5`, so the pod chain answers with a group):
+`(?s)MISSIONMARK label=fw23-map .*?Forward arc clipped: rec=8da7c2c2a6d84505b4bc121fdb9f528f
+key=\S+ arc=0 from=(?:1[0-9]{3}|2[01][0-9]{2})\.[0-9] drawStart=[1-9][0-9]* m=[0-9]+.*?follow on
+the predicted tail ... segUT=2186\.6`. Lines 152, 153, 155, 159 and 183 are unchanged: the arc is
+still one current arc, sampled whole once (only `drawStartIndex` moves), the stay ellipse is not
+counted in `count=`, and on the descent the coast is behind the run's start.
 
 RF-7M-predicted-tail-map-render (`harness/scenarios/RF-7M-predicted-tail-map-render.toml`):
 
@@ -1322,6 +1402,38 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
   p50, a `flight_efficiency.py` check after the first green flight. `harness/tools/lane_catalog.py`
   and the `autotest-status.md` row in the same commit.
 
+As built (step 7, `harness/scenarios/FRM-3-map-lines-by-section.toml`, never flown). The preset
+`profile-sections-map` (`SyntheticRecordingTests.ProfileSectionsMapRecording`, recording
+`frm-profile-sections`, opening at the host's 21.16 + 60 = 81.16) fixes what step 1 found
+unfixed: the ascent goes from the pad to the first parking conic's ground track at 80 km (not
+phased to the Space Center); a Kerbin parking orbit a = 700 km, inc 6, 210 to 2500 s; plane change
+2500 to 2530; a second parking orbit inc 0, 2530 to 3730 (1200 s under its 1958 s period);
+transfer burn 3730 to 3870; the transfer conic a = 6,600 km, periapsis 700 km, argument of
+periapsis 341.6 deg, which meets the stock Mun's sphere of influence (sma 12,000 km, mean anomaly
+1.7 at epoch 0) at 16697.1 s; the hyperbola is that crossing's Mun-relative state (a = -465.2 km,
+e = 1.7445, periapsis 346 km at 21705.4 s); capture 21690.4 to 21720.4; a Mun orbit a = 349.9 km
+to 27720.4 (over its 5095 s period); Orbiting. Times are seconds after the start; all conics are
+on-rails checkpoint sections, every burn an ExoPropulsive section sampled every 5 s from the conic
+before into the conic after, with an engine ignition and shutdown on the snapshot's Spark. The
+ascent's coast section carries the seam flag: the injected tree has no split-rule version (version
+1 at load), which would cut the ascent at the atmosphere exit into a second row with a fresh id;
+neither the Profile nor the map reads the flag. The marks and every clause are pre-registered from
+`MissionProfileSectionsMapTests.Step7_Frm3Preset_MarkReadings`: `frm3-on-parking` (UT 1081 to
+1093: `runLegs+=1 runArcs+=0 ... drawStop=2611.2 group=Orbit groupStart=291.2 ... piece=stay`),
+`frm3-on-short-stay` (3081 to 3093: `Arc full stay: ... span=1200.0 period=195x.x` and the group
+to 3811.2 with nothing ahead), `frm3-on-transfer-burn` (3881 to 3893: `runArcs+=1 ...
+group=Transfer groupStart=3811.2 groupEnd=16778.3`), `frm3-on-transfer-coast` (8081 to 8093: `Arc
+clip ... hyperbolic=False ... clipFrom=head clipTo=segment ... clipToUT=16778.3`, no run arc or
+leg), `frm3-in-mun-soi` (19081 to 19093: `runLegs+=1`, the capture, and `Arc clip ...
+hyperbolic=True ... clipToUT=21771.6`), `frm3-on-mun-orbit` (24081 to 24093: `runLegs+=0
+runArcs+=0 ... group=Orbit groupStart=21801.6`). DEPARTURE: the Mun orbit is stored over more than
+one period, as listed above, so stock draws it whole through the full-period path, which prints no
+`Arc full stay:`; that mark pins the census and the group instead. Forbidden: `[ERROR]`, a failed
+group build, a run arc on the transfer coast (head past the burn, group `Transfer groupStart=3811.2`),
+and an orbit or transfer group's run whose `drawStop=` is not its `groupEnd=` (a backreference).
+The launch group is not pinned (the ladder crosses it in about 4 s). Registered in `run.py`,
+`hlib.py`, `scripts/inject-recordings.ps1` and the operator-tier table of `test_hlib.py`.
+
 ### 7.4 Build order (small, shippable, each with its proof)
 
 | Step | What | Proof |
@@ -1333,7 +1445,7 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
 | 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. BUILT 2026-12-04 (2.7, 3.1 and 3.6 "As built"; branch `mapline-step4-local`). xUnit: `MapGroupForwardRunWindowTests` (C8 over every `ComputeForwardWindow` reason, R4 on a full-loop orbit, A2 across members with no conic, the before-data skip, a head past the data end, the career ascent reading), the transfer cells in `GhostTrajectoryPolylineBuildTests` (R3, G3, the bridge), `MissionProfileSectionsMapTests.Step4_*` (the FRM-2 and refly-a fixture windows: FRM-2's grouped window is today's at both marks, the pod chain's stop moves from Infinity to 2348.55), `MapGroupOverlapFactTests`, `MapGroupLookupTests` (the stale carry, the verbose-off answers), and the source gate `MapGroupDrawGateTests` with its mutation cell. Fix-ups (review of `a1547995a`): every looped playback falls back, a standalone Recordings-tab loop included (`ResolveRunLoopFacts`, reason `loop`, 2.8 "As built (step 4 fix-ups)"; `MapGroupLoopRunTests`, `MapGroupFallbackTests.LoopFact_FallsBack_AfterUnitAndOverlap`); the gate reads every write of the helpers and their renderer callees (`CSharpWriteScan`) and the built IL of everything they reach (`CompiledHelpers_WriteNoFieldButTheLookupsAndTheLogsOwnState`), its mutation cell adds the scalar side channels; C8 is held by the behaviour cells (6), and the C8 sweep gains the run that starts after the head. Lanes: RF-7M re-pinned to 7.3's `drawStop=2348.[56] ... groupSrc=profile`; FRM-2's map group clause pinned to the step 3 readings (`group=Orbit`, `groupStart=281.2` / `881.2`, `groupEnd=581.2` / `1781.2`, `piece=stay`, `groupSrc=profile`); FW-23 not re-pinned (7.3). All three flew green on the step 4 build (f729ac0b1, stock-minimal, 2026-12-04: RF-7M `_1434`, FRM-2 `_1436`, FW-23 `_1438`). |
 | 5 | The partial leg draw, both callers (3.2) | S1.6-render-parity, RF-7T, RF-8, VN-13 green; the marker ride cells. BUILT 2026-12-04 (3.1 and 3.2 "As built (step 5)", 7.1; branch `mapline-step5-local`). xUnit: `MapLegDrawRangeTests` (`ResolveLegClip_HeadLeg_AlwaysDraws`, `ResolveLegDrawWindow_WholeLegWithoutAClip`, `MarkerRide_StaysOnTheDrawnRange`, `FormatLegClipLine_IsInvariant`), `MapGroupForwardRunWindowTests.RunLegClip_*` (a clip's stop is the window's stop; the stay drawn as an ellipse draws its bracket and the orbit change), `MapGroupLoopRunTests.CollectMapGroupCandidates_HeadMemberFirst` (the candidate order, now one pure function the cells read), and the source gate `MapGroupDrawGateTests` (one lookup ask and one loop-facts read per run, the clip decided only in `DecideRunLegClip` and indexed only in `ResolveLegDrawWindow`, the head clip read from the stored answer after the walk, both precull hosts and the TracedPath pass-through carry the clip; mutated sources red it, the reviewer's static leak among them). Step 4 carry-overs: the IL allow-list takes the lookup owners' instance fields only, and the gate reads LF text on a CRLF checkout (`Checker_ReadsACrlfCheckoutLikeAnLfOne`). No spec changed. Lanes owed a flight on the step 5 build: S1.6-render-parity (no parity drift, no `line-blink`), RF-7T, RF-8 and VN-13 green with no `line-blink` or `icon-jump`, and FRM-2, RF-7M and FW-23 still green. |
 | 6 | The arc patch clip and the full stay (3.3) | V1-map-dwell-mun-orbit and the C5 lanes with no `line-blink`; `GhostOrbitArcClipTests`; FRM-3's `frm3-on-short-stay` turns green. BUILT 2026-12-04 (2.8, 3.2, 3.3, 3.6, 7.1 and 7.3 "As built (step 6)"; branch `mapline-step6-local`). The arc Prefix reads the forward run's stored answer for the frame and shapes the line: a bound, clear conic in an orbit group is stock's full ellipse, another grouped conic is drawn from the head to the group's stop, a fallback or a missing answer is today's clip; a clip with nothing ahead of the head keeps today's segment (a departure from 3.3's "no arc", 3.3 "As built"). The forward pass's `StayEllipse` follows the same decision, and a seam bridge leaves only a drawn leg end. xUnit: `GhostOrbitArcClipTests` (`ResolveGhostArcClip_*`, `ArcFallbackReason_FallsBackOnEveryArcFact`, `DecideStockLineFullAtHead_ShortStayWithAStockLine_IsFull`, `StockLineFull_StandsForTheStayLikeAFullLoop`, `IsBridgeLegSideDrawn_OnlyADrawnEndBridges`), `MissionProfileSectionsMapTests.Step6_Frm2Preset_ArcIsTheFullStay`, and the source gate `MapGroupDrawGateTests` (the Prefix reads this frame's stored answer once, decides once under its facts, drops the group on a fallback and names no lookup, loop-facts read or stamp; the arc decision is named only by the Prefix and the stay test; the bridges skip an undrawn end; the deorbit-tail head legs stay unclipped; mutated sources red it). Step 5 carry-overs: the deorbit-tail exemption is pinned by the gate and a mutation; the CRLF cell writes a real CRLF copy of every production file and reads it through the gate's own reader (`ProductionSources(dir)`), so a raw reader reds on any host. FRM-3 not built: FRM-2 pins `Arc full stay:` at both marks instead (7.3). Lanes owed a flight on the step 6 build: FRM-2 (its new clauses), V1-map-dwell-mun-orbit, RF-7M, RF-7T, RF-8, S1.6-render-parity and VN-13 with no `line-blink`. Fix-up (review of `c6fd4fd72`: seven production mutations stayed green, a stay decided twice): the arc Prefix's whole decision is one pure function, `MapLineGroups.DecideGhostArcDraw` (3.3 "As built (step 6)"), whose plan the sampler, the `Arc clip` tokens (now with `clipFromUT=` / `clipToUT=`) and the dump tap all read; the stored answer is read through the pure `Driver.ReadRunArcAnswer`; the stay is decided once, by the forward pass's stay test, which reads the map display's conic (a head in a brief gap between equivalent conics reads the conic before it) and the shared facts read `ReadArcPidFacts`, and the Prefix follows its stored pid (3.2 "As built (step 6)"; the chain member pick is half-open); `Arc group fallback:` prints on a change of reason per pid; the arc lines build nothing on a frame that prints nothing. Cells: `GhostOrbitArcClipTests.DecideGhostArcDraw_*`, `ReadRunArcAnswer_CarriesTheStoredAnswerForItsFrameOnly`, `DecideStockLineFullAtHead_HeadInAGapBetweenEquivalentConics_ReadsTheConicBefore`, `DecideStockLineFullAtHead_FallbackFacts_AreNeverFull`, and the gate's plan, stay-pid, member-boundary and logging checks with mutations 25 to 29j. V1-map-dwell-mun-orbit gains a pre-registered `Arc clip ... clipFrom=head` clause (7.3). FLOWN 2026-12-04 on draft PR #3031 at `1e5acd08c` (stock-minimal copy lease, deployed DLL sha256 `8d01dab39190...`), all nine lanes PASS attempt 1 with 0 `line-blink`, 0 `icon-jump`, 0 `[WARN][GhostMap]`: FRM-2 `2026-12-04_2018` and V1 `_2020` matched their pre-registered clauses on the first flight, RF-7M `_2036` (`drawStop=2348.5 ... groupSrc=profile`), RF-7T `_2037`, RF-8 `_2038`, VN-13 `_2039`, FW-23 `_2040` (all 21 `Render run:` lines `drawStop=2348.5`), S1.6-render-parity `_2043` (parity unchanged, matched deviations 0 m) and H44 `_2045` (readings 7.3). Flight follow-up (same branch): FRM-2's first stay line read the map vessel's creation orbit (`period=78508.2`), so the Prefix draws a stay whole only while the live orbit has the shape of the conic the stay test read (`MapLineGroups.IsSameConicShape`, else that frame is clipped, `Arc stay not live:`; cells `DecideGhostArcDraw_StayOnAnotherLiveConic_IsClipped`, `IsSameConicShape_IsTheMapDisplaysSameOrbitRule`, mutation 29k); `Arc group fallback:` keeps its change-based print under a 5 s floor per pid. Guard build FLOWN 2026-12-04 (PR #3031 at `64b3671ff`, DLL sha256 `85c7d6aaf634...`): FRM-2 `_2133`, V1 `_2136`, RF-7M `_2152`, RF-7T `_2152`, H44 `_2153` all PASS attempt 1; FRM-2's 15 full stays all on a stay conic's period (no `78508.2`), its three `Arc stay not live:` lines at creation and at the two conic changes, each followed by an `Arc clip` on the stale conic (7.3). Closing docs commit: `IsSameConicShape` documented as shape only, its cell renamed `IsSameConicShape_UsesTheDisplayRulesSmaAndEccTolerances`; 3.3 / 7.1 state what a not-live frame draws and the fallback floor's log-only gap. |
-| 7 | The forward current arc clip and the stay ellipse with no stock line (3.4, 3.5) | FW-23 (plus its new token); FRM-3 first full flight, then armed. Owned here, from the step 6 review: a recording with no traced legs (`frameSkippedNoLegs`, an orbit-only recording that is not a member of a chain with legs) never reaches the forward pass, so no run answer is stored for it and its stock line keeps today's clip (`Arc group fallback: ... reason=no-run`, once per pid): it misses the ruled full stay and the head clip. Not done in step 6 because it is not small: the answer is decided in the forward pass, after the leg walk that skips such a recording, so it needs a second entry to the window decision and the stay test outside the run, the source gate's one-lookup-ask-per-run shape re-cut, and the chain dedupe re-ordered (a leg-less member can be walked before its chain's member with legs, which today gives the chain its answer). Step 7 already opens the forward pass to recordings with no stock line (3.5); the leg-less recording with one is the same door. |
+| 7 | The forward current arc clip and the stay ellipse with no stock line (3.4, 3.5) | FW-23 (plus its new token); FRM-3 first full flight, then armed. Owned here, from the step 6 review: a recording with no traced legs (`frameSkippedNoLegs`, an orbit-only recording that is not a member of a chain with legs) never reaches the forward pass, so no run answer is stored for it and its stock line keeps today's clip (`Arc group fallback: ... reason=no-run`, once per pid): it misses the ruled full stay and the head clip. Not done in step 6 because it is not small: the answer is decided in the forward pass, after the leg walk that skips such a recording, so it needs a second entry to the window decision and the stay test outside the run, the source gate's one-lookup-ask-per-run shape re-cut, and the chain dedupe re-ordered (a leg-less member can be walked before its chain's member with legs, which today gives the chain its answer). Step 7 already opens the forward pass to recordings with no stock line (3.5); the leg-less recording with one is the same door. BUILT 2026-12-04 (3.4, 3.5, 7.1, 7.2 and 7.3 "As built (step 7)"; branch `mapline-step7-local`). The forward arcs are drawn from the head inside a group (sample UTs kept from sampling, binary search, `Forward arc clipped:`); the stay's ellipse is drawn by the forward pass when no stock line can show the stay (stored elements only: a measured set has no node, so it is refused, a departure); stay conics are left out of the selection while the stay is drawn. Row 7's leg-less recording: a recording the walk skips for no legs (`frameSkippedNoLegs`) whose primary ghost renders is queued and, after the walk and the chain dedupe, enters the window decision once per recording per frame (`leglessEntry`); with a group it gets the same run answer, stay test, full stay and head clip as one with legs; with no group it returns before anything is stored (`Forward pass skipped (no legs, no group):`), so its stock line keeps today's clip and its `Arc group fallback: ... reason=no-run`. Not covered: a recording static-skipped before the walk (no trajectory points at all). Loops, overlap copies and loop-shifted ghosts fall back as before and keep today's lines. The source gate `MapGroupDrawGateTests` is re-cut (the leg-less entry after the walk loop and before the head-leg clips, one queue add behind `primaryRenders`, one loop, the fallback return, the stay decision once, its stored pid, the draw start from the group, the sample UTs taken at sampling, a stay ellipse counted apart) with mutations 32 to 42. FRM-3 authored with every clause pre-registered; FW-23 gains its `Forward arc clipped:` clause. Owed flights: FW-23, FRM-3 (first), FRM-2, V1-map-dwell-mun-orbit, RF-7M, RF-7T, RF-8, VN-13, S1.6-render-parity, H44. |
 | 8 | Docs: replace the draw-window clauses of `design-map-ts-render-architecture.md` Appendix A and its "NEXT" section, fix its "THREE exemptions" line, close the todo, update the 2026-12-01 todo entry (line 274), CHANGELOG | Doc-spec sync cells. |
 
 Each step is its own PR; steps 4 to 7 can each be reverted alone because the fallback is today's

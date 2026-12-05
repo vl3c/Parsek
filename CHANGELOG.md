@@ -21,6 +21,8 @@ Not released yet.
   flight started, in map view and Tracking Station.
 - **An orbit a ghost stays in shows its full ellipse,** and its other orbit lines start at the
   ghost, in map view and Tracking Station.
+- **A ghost with no orbit line of its own, such as a crashed flight's, shows the same:** its full
+  ellipse while in orbit and its arcs from the ghost on.
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
   tree lines are gone.
 - **Identical Timeline rows at the same time show once with a count,** such as a tourism

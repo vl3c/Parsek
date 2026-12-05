@@ -13,6 +13,25 @@ namespace Parsek.Display
                 ? recordingId + ForwardSecondaryCacheSuffix
                 : recordingId;
 
+        /// <summary>The <c>forwardArcCache</c> key of a recording's stay ellipse
+        /// (design-map-lines-by-section.md 3.5): its own namespace beside the run arcs.</summary>
+        internal static string StayEllipseDictKey(string recordingId)
+            => string.IsNullOrEmpty(recordingId) ? recordingId : recordingId + StayEllipseCacheSuffix;
+
+        /// <summary>Pure inverse of <see cref="StayEllipseDictKey"/>: true when
+        /// <paramref name="dictKey"/> is a stay ellipse key, with <paramref name="recordingId"/>
+        /// the id it was built from; otherwise false and the key itself.</summary>
+        internal static bool IsStayEllipseDictKey(string dictKey, out string recordingId)
+        {
+            recordingId = dictKey;
+            if (string.IsNullOrEmpty(dictKey)
+                || dictKey.Length <= StayEllipseCacheSuffix.Length
+                || !dictKey.EndsWith(StayEllipseCacheSuffix, StringComparison.Ordinal))
+                return false;
+            recordingId = dictKey.Substring(0, dictKey.Length - StayEllipseCacheSuffix.Length);
+            return true;
+        }
+
         /// <summary>
         /// Forward-window overlap leg-gate (Step 3 B', forward-trajectory-render plan): should this
         /// non-orbital leg be drawn as part of the FORWARD chain ahead of the icon? True when the leg's
@@ -176,10 +195,11 @@ namespace Parsek.Display
         internal static bool DecideStockLineFullAtHead(MapLineGroup group, List<OrbitSegment> memberSegs,
             double headUT, MapLineGroups.ArcPidFacts facts, bool boundsFound, double boundsStartUT,
             double boundsEndUT, Func<string, RecordingOptimizer.BodyFacts> bodyFacts,
-            out double staySma, out double stayEcc)
+            out double staySma, out double stayEcc, out OrbitSegment stayConic)
         {
             staySma = double.NaN;
             stayEcc = double.NaN;
+            stayConic = default(OrbitSegment);
             if (group == null || memberSegs == null || bodyFacts == null) return false;
             if (MapLineGroups.ArcFallbackReason(facts, true, headUT, headUT) != null) return false;
             if (!boundsFound || !(headUT >= boundsStartUT && headUT < boundsEndUT)) return false;
@@ -199,8 +219,280 @@ namespace Parsek.Display
                 return false;
             staySma = s.semiMajorAxis;
             stayEcc = s.eccentricity;
+            stayConic = s;
             return true;
         }
+
+        /// <summary>What the stay test read of the head member's map vessel this frame
+        /// (design-map-lines-by-section.md 3.3, 3.5): one read, by the renderer's
+        /// <c>StockLineFullAtHead</c>, for the stay test, the stored run answer and the stay
+        /// ellipse decision (<see cref="DecideStayEllipse"/>).</summary>
+        internal struct StayStockRead
+        {
+            /// <summary>The chain run member whose span holds the head; null when none does.</summary>
+            public string MemberId;
+            /// <summary>Its map vessel's pid; 0 when it has none.</summary>
+            public uint Pid;
+            /// <summary>No map vessel, and its ending can never have one (a crash, a landing):
+            /// <see cref="ShouldForwardDrawCurrentArc"/>, the forward pass's current-arc test.</summary>
+            public bool NoMapVesselEver;
+            /// <summary>The map vessel has an arc fallback fact (an overlap instance, a loop
+            /// shift): its line is today's.</summary>
+            public bool FallbackFact;
+            /// <summary>The visible bounds (read only, C2) hold the head: the stock line shows.</summary>
+            public bool BoundsHoldHead;
+            /// <summary>The pid when the stay test counted its stock line as the full stay, else 0.</summary>
+            public uint StockLinePid;
+            /// <summary>The shape of the conic the stay test read; NaN without a stay.</summary>
+            public double StaySma;
+            public double StayEcc;
+            /// <summary>The conic the stay test read (with <see cref="StockLinePid"/> set).</summary>
+            public OrbitSegment StayConic;
+            /// <summary>The map vessel's live orbit shape, the one its stock line draws; NaN
+            /// unless <see cref="StockLinePid"/> is set and the orbit was read.</summary>
+            public double LiveSma;
+            public double LiveEcc;
+        }
+
+        /// <summary>Who draws the head's stay this frame (design-map-lines-by-section.md 3.5):
+        /// the stored elements of the stay piece the head is on, and whether the forward pass
+        /// draws their full ellipse because no stock line can show the stay.</summary>
+        internal struct StayEllipsePlan
+        {
+            /// <summary>The head is on a stay piece with stored, bound, clear elements.</summary>
+            public bool HasStayOrbit;
+            /// <summary>Those elements: the orbit any full ellipse of this stay shows.</summary>
+            public OrbitSegment StayOrbit;
+            /// <summary>The index of the stored conic that gave them in the run's segments, -1
+            /// for the group's start orbit.</summary>
+            public int PieceIndex;
+            /// <summary>The forward pass draws the ellipse this frame.</summary>
+            public bool Draw;
+            /// <summary>Why it is drawn (<c>no-map-vessel</c>, <c>traced-stretch</c>,
+            /// <c>stock-not-live</c>) or not (the other <c>StayEllipse*</c> reasons).</summary>
+            public string Reason;
+        }
+
+        internal const string StayEllipseNoMapVessel = "no-map-vessel";
+        internal const string StayEllipseTracedStretch = "traced-stretch";
+        internal const string StayEllipseStockNotLive = "stock-not-live";
+        internal const string StayEllipseStockLine = "stock-line";
+        internal const string StayEllipseMapVesselPending = "map-vessel-pending";
+        internal const string StayEllipseFallbackFact = "fallback-fact";
+        internal const string StayEllipseNotOrbit = "not-orbit";
+        internal const string StayEllipseOrbitChange = "orbit-change";
+        internal const string StayEllipseOpenPiece = "open-piece";
+        internal const string StayEllipseNoElements = "no-elements";
+        internal const string StayEllipseMeasuredOnly = "measured-only";
+
+        /// <summary>
+        /// PURE (design-map-lines-by-section.md 3.4, 3.5): the ellipse of the head's stay when no
+        /// stock line can show it. The head must be on a stay piece of an orbit group, before the
+        /// group's closing orbit change begins (from its first burn's start the ghost flies the
+        /// change, drawn from the head as an open leg, 3.2): on a stored conic that
+        /// <see cref="MapLineGroups.IsStayConic"/> passes (a falling conic is an open piece, drawn
+        /// from the head as the current arc, 3.4), or on a traced stretch of the stay, whose
+        /// elements are the first stay conic of the piece in <paramref name="segs"/>, else the
+        /// group's start orbit when it carries stored elements that pass the same test. A
+        /// measured orbit (Profile step 3) carries no node, argument of periapsis or anomaly
+        /// (<see cref="MeasuredOrbit"/>), so it gives no ellipse to draw
+        /// (<see cref="StayEllipseMeasuredOnly"/>); its stretch keeps its traced line (3.2).
+        /// When the stay test counted the stock line as the full stay, the elements are the conic
+        /// it read (<see cref="StayStockRead.StayConic"/>), so the ellipse is the one stock should
+        /// be drawing.
+        ///
+        /// The forward pass draws it only when no stock line can show the stay this frame, read
+        /// with the line's own predicates: no map vessel and none can come
+        /// (<see cref="StayStockRead.NoMapVesselEver"/>; a pid of 0 with an ending that will have
+        /// one, or whose real vessel is drawn by stock, is left alone), or a map vessel whose
+        /// visible bounds do not hold the head (stock's line hides on a traced stretch), or a
+        /// stock line the stay test counted as the full stay whose live orbit is another conic
+        /// (<see cref="MapLineGroups.IsSameConicShape"/> on the same stored stay and live orbit
+        /// the arc Prefix compares in the same frame: the Prefix then draws the stale orbit
+        /// clipped from the head, 3.3, and this ellipse stands for the stay until the map
+        /// lifecycle applies the stay conic, at most one lifecycle tick). A live orbit that could
+        /// not be read counts as the stock line's (no ellipse: the Prefix reads the same orbit
+        /// object, so an unread one is not a line it draws whole). A map vessel with an
+        /// arc fallback fact keeps today's line and gets none.
+        /// </summary>
+        internal static StayEllipsePlan DecideStayEllipse(MapLineGroup group, IReadOnlyList<OrbitSegment> segs,
+            double headUT, StayStockRead stock, Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+        {
+            var plan = new StayEllipsePlan { PieceIndex = -1 };
+            if (group == null || group.Rule != MapGroupRule.Orbit || bodyFacts == null)
+            {
+                plan.Reason = StayEllipseNotOrbit;
+                return plan;
+            }
+            ProfileManeuverSpan closing = group.ClosingManeuver;
+            double pieceEnd = closing != null && closing.FirstBurnStartUT < group.EndUT
+                ? closing.FirstBurnStartUT : group.EndUT;
+            if (!(headUT >= group.StartUT && headUT < pieceEnd))
+            {
+                plan.Reason = StayEllipseOrbitChange;
+                return plan;
+            }
+            int n = segs?.Count ?? 0;
+            int headSeg = -1;
+            for (int i = 0; i < n; i++)
+            {
+                OrbitSegment s = segs[i];
+                if (s.endUT > s.startUT && headUT >= s.startUT && headUT < s.endUT)
+                {
+                    headSeg = i;
+                    break;
+                }
+            }
+            if (headSeg >= 0)
+            {
+                if (!IsStayElements(group, segs[headSeg], bodyFacts))
+                {
+                    plan.Reason = StayEllipseOpenPiece;
+                    return plan;
+                }
+                plan.StayOrbit = segs[headSeg];
+                plan.PieceIndex = headSeg;
+            }
+            else
+            {
+                for (int i = 0; i < n && plan.PieceIndex < 0; i++)
+                {
+                    OrbitSegment s = segs[i];
+                    if (s.endUT > s.startUT && s.startUT >= group.StartUT && s.startUT < pieceEnd
+                        && IsStayElements(group, s, bodyFacts))
+                    {
+                        plan.StayOrbit = s;
+                        plan.PieceIndex = i;
+                    }
+                }
+                if (plan.PieceIndex < 0)
+                {
+                    ProfileOrbit start = group.StartOrbit;
+                    if (!(start.HasElements && IsStayElements(group, start.Elements, bodyFacts)))
+                    {
+                        plan.Reason = start.IsMeasuredOnly ? StayEllipseMeasuredOnly : StayEllipseNoElements;
+                        return plan;
+                    }
+                    plan.StayOrbit = start.Elements;
+                }
+            }
+            if (stock.StockLinePid != 0u)
+                plan.StayOrbit = stock.StayConic;
+            plan.HasStayOrbit = true;
+
+            if (stock.Pid == 0u)
+            {
+                plan.Draw = stock.NoMapVesselEver;
+                plan.Reason = plan.Draw ? StayEllipseNoMapVessel : StayEllipseMapVesselPending;
+            }
+            else if (stock.FallbackFact)
+                plan.Reason = StayEllipseFallbackFact;
+            else if (!stock.BoundsHoldHead)
+            {
+                plan.Draw = true;
+                plan.Reason = StayEllipseTracedStretch;
+            }
+            else if (stock.StockLinePid != 0u && !double.IsNaN(stock.LiveSma)
+                && !MapLineGroups.IsSameConicShape(stock.StaySma, stock.StayEcc, stock.LiveSma, stock.LiveEcc))
+            {
+                plan.Draw = true;
+                plan.Reason = StayEllipseStockNotLive;
+            }
+            else
+                plan.Reason = StayEllipseStockLine;
+            return plan;
+        }
+
+        // A stored orbit that can stand for the group's stay: on the group's body, and a stay
+        // conic by the map's one test (2.5).
+        private static bool IsStayElements(MapLineGroup group, OrbitSegment s,
+            Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+        {
+            if (string.IsNullOrEmpty(s.bodyName)
+                || (!string.IsNullOrEmpty(group.Body) && !string.Equals(s.bodyName, group.Body, StringComparison.Ordinal)))
+                return false;
+            RecordingOptimizer.BodyFacts f = bodyFacts(s.bodyName);
+            return f.Known && MapLineGroups.IsStayConic(group, s.semiMajorAxis, s.eccentricity, f.Radius,
+                f.AtmosphereDepth, f.SoiRadius);
+        }
+
+        /// <summary>The cache identity of one stay ellipse (3.5): the group, the piece and a hash
+        /// of the elements. Compared as a value, so a steady frame builds no key string.</summary>
+        internal struct StayEllipseKey
+        {
+            public int GroupIndex;
+            public int PieceIndex;
+            public long ElementsHash;
+
+            public bool SameAs(StayEllipseKey other)
+                => GroupIndex == other.GroupIndex && PieceIndex == other.PieceIndex
+                   && ElementsHash == other.ElementsHash;
+
+            public override string ToString()
+                => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "stay|g{0}|p{1}|{2:x16}", GroupIndex, PieceIndex, ElementsHash);
+        }
+
+        /// <summary>PURE: a hash of the elements that fix an ellipse's shape and place (body,
+        /// semi-major axis, eccentricity, inclination, node, argument of periapsis), the elements
+        /// part of a stay ellipse's cache key (3.5). The anomaly and epoch move only where the
+        /// ghost is on the ellipse, never the ellipse.</summary>
+        internal static long StayElementsHash(OrbitSegment e)
+        {
+            unchecked
+            {
+                long h = 1469598103934665603L;
+                h = (h ^ (e.bodyName == null ? 0 : StringComparer.Ordinal.GetHashCode(e.bodyName))) * 1099511628211L;
+                h = (h ^ BitConverter.DoubleToInt64Bits(e.semiMajorAxis)) * 1099511628211L;
+                h = (h ^ BitConverter.DoubleToInt64Bits(e.eccentricity)) * 1099511628211L;
+                h = (h ^ BitConverter.DoubleToInt64Bits(e.inclination)) * 1099511628211L;
+                h = (h ^ BitConverter.DoubleToInt64Bits(e.longitudeOfAscendingNode)) * 1099511628211L;
+                h = (h ^ BitConverter.DoubleToInt64Bits(e.argumentOfPeriapsis)) * 1099511628211L;
+                return h;
+            }
+        }
+
+        /// <summary>
+        /// PURE (3.4): the UT of every sample of an arc <c>OrbitArcSampler.SampleSegmentArc</c>
+        /// took at equal steps of eccentric (hyperbolic) anomaly from <paramref name="fromE"/> to
+        /// <paramref name="toE"/>, the first at <paramref name="startUT"/>, by Kepler's equation
+        /// (M = E - e sin E; for a hyperbola M = e sinh H - H) and the mean motion. Computed once,
+        /// when the arc is sampled, so a partial draw is a binary search
+        /// (<see cref="MapLineGroups.ForwardArcSampleIndex"/>). False (nothing written) for a
+        /// count the buffer cannot hold, a mean motion that is not positive, a parabola, a
+        /// non-finite input or an arc that does not move forward in anomaly.
+        /// </summary>
+        internal static bool FillArcSampleUTs(double fromE, double toE, double eccentricity, double meanMotion,
+            double startUT, double[] outUTs, int count)
+        {
+            if (outUTs == null || count < 2 || count > outUTs.Length) return false;
+            if (!(meanMotion > 0) || double.IsInfinity(meanMotion) || eccentricity == 1.0
+                || double.IsNaN(eccentricity) || double.IsNaN(fromE) || double.IsNaN(toE)
+                || double.IsNaN(startUT) || double.IsInfinity(startUT) || !(toE > fromE))
+                return false;
+            bool hyperbolic = eccentricity > 1.0;
+            double m0 = MeanAnomalyOf(fromE, eccentricity, hyperbolic);
+            double step = (toE - fromE) / (count - 1);
+            for (int i = 0; i < count; i++)
+                outUTs[i] = startUT + (MeanAnomalyOf(fromE + step * i, eccentricity, hyperbolic) - m0) / meanMotion;
+            return true;
+        }
+
+        private static double MeanAnomalyOf(double e, double ecc, bool hyperbolic)
+            => hyperbolic ? ecc * Math.Sinh(e) - e : e - ecc * Math.Sin(e);
+
+        /// <summary>
+        /// PURE (3.4): the first sample a forward arc draws this frame. With a group the run is
+        /// drawn from the head, so the head's own arc (the current arc of a ghost with no map
+        /// vessel, an open piece) starts at the last sample at or before the head
+        /// (<see cref="MapLineGroups.ForwardArcSampleIndex"/> on the UTs taken at sampling) and an
+        /// arc ahead at its first sample. With no group (today's window, C8) or no sample UTs the
+        /// whole arc draws.
+        /// </summary>
+        internal static int DecideForwardArcDrawStart(bool grouped, double[] sampleUTs, double headUT)
+            => grouped && sampleUTs != null
+                ? MapLineGroups.ForwardArcSampleIndex(sampleUTs, sampleUTs.Length, headUT)
+                : 0;
 
         /// <summary>
         /// PURE leg clip of a run (design-map-lines-by-section.md 3.2): the part of one traced
@@ -479,12 +771,13 @@ namespace Parsek.Display
         internal static List<int> SelectForwardArcSegmentIndices(
             List<OrbitSegment> effectiveSegments,
             double forwardWindowStartUT, double forwardStopUT, double headUT,
-            BodySurfaceProvider surface, bool includeCurrentArc = false)
+            BodySurfaceProvider surface, bool includeCurrentArc = false,
+            bool skipStayOrbit = false, OrbitSegment stayOrbit = default(OrbitSegment))
         {
             var indices = new List<int>();
             SelectForwardArcSegmentIndices(
                 effectiveSegments, forwardWindowStartUT, forwardStopUT, headUT, surface, indices,
-                includeCurrentArc);
+                includeCurrentArc, skipStayOrbit, stayOrbit);
             return indices;
         }
 
@@ -509,11 +802,18 @@ namespace Parsek.Display
         /// per-Driver scratch list to avoid sustained Gen-0 churn proportional to the ghost count. The
         /// allocating overload above wraps this for tests / one-shot callers. Pure selection logic is
         /// unchanged: same current-arc exclusion, below-surface skip, and half-open window overlap test.
+        ///
+        /// Inside a stay drawn as an ellipse (design-map-lines-by-section.md 3.4,
+        /// <paramref name="skipStayOrbit"/>: stock's full stay or the forward pass's own, 3.5) a
+        /// conic of the same stay as <paramref name="stayOrbit"/>
+        /// (<see cref="MapLineGroups.IsSameStayShape"/>, the group's own rule for one stay) is not
+        /// selected: the ellipse already draws it, the head's own conic included.
         /// </summary>
         internal static void SelectForwardArcSegmentIndices(
             List<OrbitSegment> effectiveSegments,
             double forwardWindowStartUT, double forwardStopUT, double headUT,
-            BodySurfaceProvider surface, List<int> indices, bool includeCurrentArc = false)
+            BodySurfaceProvider surface, List<int> indices, bool includeCurrentArc = false,
+            bool skipStayOrbit = false, OrbitSegment stayOrbit = default(OrbitSegment))
         {
             if (indices == null) return;
             indices.Clear();
@@ -528,6 +828,8 @@ namespace Parsek.Display
                 if (!includeCurrentArc && headUT >= seg.startUT && headUT < seg.endUT) continue;
                 // Below-surface descent conic -> drawn as a forward leg, not an arc.
                 if (IsSegmentExcludedFromOrbitOwnership(seg, surface)) continue;
+                // A conic of the stay the ellipse already draws.
+                if (skipStayOrbit && MapLineGroups.IsSameStayShape(stayOrbit, seg)) continue;
                 // Overlap the half-open forward window.
                 if (seg.startUT < forwardStopUT && seg.endUT > forwardWindowStartUT)
                     indices.Add(i);
