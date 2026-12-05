@@ -45,6 +45,8 @@ Not released yet.
   saving cannot leave a recording or a rewind point empty. (SAFE-WRITE-NO-FLUSH-BEFORE-SWAP)
 - **A Parsek data file left missing by a crash mid-save is put back on the next load,** from the
   copies the save left beside it. (SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING)
+- **Temporary rewind saves a crash left in the save folder are deleted on the next load,** so they
+  no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
 
 ## 1.0.4
 
