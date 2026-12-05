@@ -903,7 +903,7 @@ RootOverrideForTesting = "test-hook"
 [[type]]
 name = "Parsek.FarWatchAwardScope"
 default = "scene"
-reason = "the far-watch award stamp, read only in the frame it was taken, so a stale one is inert; the far-watch teardown and abort and the test runner's between-run reset clear it"
+reason = "the far-watch award stamp (the drone's, or a ghost map vessel host's), read only in the frame it was taken, so a stale one is inert; the far-watch teardown and abort and the test runner's between-run reset clear it"
 
 [[type]]
 name = "Parsek.RecordReachCaptureCache"
@@ -920,6 +920,11 @@ minPeAllowedRef = "process: field-ref cache of stock's private TimeWarp.minPeAll
 name = "Parsek.Patches.FarWatchFencePolicy"
 default = "process"
 reason = "how many career fence targets resolved when Harmony applied the patches, once per process"
+
+[[type]]
+name = "Parsek.Patches.GhostMapCareerFenceTargets"
+default = "process"
+reason = "how many ghost-only contract fence targets resolved when Harmony applied the patches, once per process"
 
 [[type]]
 name = "Parsek.MilestoneNodeDetails"

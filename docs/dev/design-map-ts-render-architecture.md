@@ -935,6 +935,16 @@ or `TracedPathTreatment`.
   never LANDED, SPLASHED or PRELAUNCH) to `situation` and `lastSituation` together; the builder
   seeds both right after `pv.Load` (which leaves `lastSituation` at its default). Todo
   GHOST-MAP-VESSEL-SITUATION-EVENTS.
+- A ghost map vessel is never loaded (todo GHOST-MAP-VESSEL-NEVER-LOADED): stock's only
+  automatic load is `Vessel.Update`'s `Distance < vesselRanges.GetSituationRanges(situation).load`
+  test against the vessel's OWN ranges (a deep copy made in `Vessel.Awake`), so the builder
+  zeroes the load range of all seven situations right after `pv.Load`
+  (`Ghost/GhostMapLoadPolicy.cs`) and the test is never true. `GhostVesselNeverLoadPatch`
+  (a `Vessel.Load` Prefix) refuses a ghost for a caller that ignores the ranges, logging once
+  per ghost; `GhostVesselLoadedInertPatch` hardens only after a real load (Harmony runs a
+  postfix even when a prefix skipped the original). The marker therefore never builds its
+  part, never enters stock's loaded-vessel lists (`FlightGlobals.VesselsLoaded`, the vessel
+  cycle) and never fires `onVesselLoaded`. The camera drone keeps its own load path.
 - Both marker call sites (`ParsekFlightMapMarkers.DrawMapMarkers` flight-map,
   `ParsekTrackingStation.ClassifyAtmosphericMarkerSkip` TS) route the "draw our non-proto
   marker?" decision through `ShouldDrawNonProtoMarkerForGhost(pid)` (pure core
