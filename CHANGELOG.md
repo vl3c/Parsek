@@ -65,6 +65,8 @@ Not released yet.
   copies the save left beside it. (SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING)
 - **Temporary rewind saves a crash left in the save folder are deleted on the next load,** so they
   no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
+- **A contract a recorded flight already finished closes when a later flight's clock passes it,**
+  so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
 
 ## 1.0.4
 

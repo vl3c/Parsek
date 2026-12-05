@@ -125,6 +125,9 @@ namespace Parsek
             public int KerbalDeathPairedSkipped;
             public int InsideSeedRepRowsCounted;
             public int StrategyConversionRowsFolded;
+            /// <summary>Rows whose take-back (what stock paid on top of the walk's credit,
+            /// design 3.15 step 5) was added to the emitted side.</summary>
+            public int TakeBackRowsFolded;
         }
 
         private static EarningsWindowStoreDeltas ComputeEarningsWindowStoreDeltas(
@@ -349,6 +352,7 @@ namespace Parsek
             int folded = AppendInWindowStrategyConversionRows(
                 walk, newActions, ledgerActions, startUT, endUT, recordingId);
             deltas.StrategyConversionRowsFolded = folded;
+            IReadOnlyDictionary<string, double> repTakeBackDeltas = reputationModule?.GetTakeBackDeltas();
 
             if (walk.Count > 0)
             {
@@ -357,7 +361,7 @@ namespace Parsek
                     var a = walk[i];
                     if (a == null) continue;
                     AccumulateEmittedEarningsRow(
-                        ref deltas, a, events, startUT, endUT, recordingId);
+                        ref deltas, a, events, startUT, endUT, recordingId, repTakeBackDeltas);
                 }
             }
 
@@ -368,6 +372,11 @@ namespace Parsek
         /// One row of <see cref="ComputeEarningsWindowEmittedDeltas"/>: add what the row
         /// emitted to the funds, reputation and science totals (a row inside the reputation
         /// seed counts the amount stock moved the pool by) and to the per-type counters.
+        /// A row with a take-back (<see cref="GameAction.HasTakeBack"/>: stock paid it on top
+        /// of what the walk credits, a repeat of an identity the ledger already credited) adds
+        /// that payment too, effective or not, because the store side sums stock's captured
+        /// payment while the take-back that reverses it is a later pool patch outside the
+        /// window (<see cref="AddTakeBackLegs"/>).
         /// </summary>
         internal static void AccumulateEmittedEarningsRow(
             ref EarningsWindowEmittedDeltas deltas,
@@ -375,8 +384,10 @@ namespace Parsek
             IReadOnlyList<GameStateEvent> events,
             double startUT,
             double endUT,
-            string recordingId)
+            string recordingId,
+            IReadOnlyDictionary<string, double> repTakeBackDeltas = null)
         {
+            AddTakeBackLegs(ref deltas, a, repTakeBackDeltas);
             // A reputation row inside the reputation seed is already in the seed
             // value, so the walk zeroes its EffectiveRep; the store still sees
             // its event. Count the amount stock moved the pool by instead.
@@ -513,6 +524,37 @@ namespace Parsek
                     deltas.EmittedSciDelta += a.ScienceAwarded;
                     break;
             }
+        }
+
+        /// <summary>
+        /// The take-back legs of one row for the emitted side of
+        /// <see cref="ReconcileEarningsWindow"/> (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK):
+        /// stock paid a repeat of a credited identity (a contract completed again in a flight
+        /// after a rewind), the store side sums that captured payment, and the walk credits the
+        /// row nothing (a duplicate) or only part of it. The take-back amounts are what stock
+        /// paid on top of the walk's credit, so adding them makes the two sides compare like
+        /// with like; the take-back itself is a pool patch after the commit, never an event in
+        /// the window. Funds and science read the row's captured amounts; reputation reads the
+        /// curved amount the reputation module took back for the row's id
+        /// (<paramref name="repTakeBackDeltas"/>), else the row's nominal amount. Pure over its
+        /// inputs.
+        /// </summary>
+        internal static void AddTakeBackLegs(
+            ref EarningsWindowEmittedDeltas deltas,
+            GameAction a,
+            IReadOnlyDictionary<string, double> repTakeBackDeltas)
+        {
+            if (a == null || !a.HasTakeBack)
+                return;
+            double repLeg = a.TakeBackRep;
+            double curvedRep;
+            if (a.TakeBackRep != 0f && repTakeBackDeltas != null && !string.IsNullOrEmpty(a.ActionId)
+                && repTakeBackDeltas.TryGetValue(a.ActionId, out curvedRep))
+                repLeg = curvedRep;
+            deltas.EmittedFundsDelta += a.TakeBackFunds;
+            deltas.EmittedRepDelta += repLeg;
+            deltas.EmittedSciDelta += a.TakeBackScience;
+            deltas.TakeBackRowsFolded++;
         }
 
         /// <summary>
@@ -706,7 +748,8 @@ namespace Parsek
             string recordingId)
         {
             if (emittedDeltas.InsideSeedRepRowsCounted == 0
-                && emittedDeltas.StrategyConversionRowsFolded == 0)
+                && emittedDeltas.StrategyConversionRowsFolded == 0
+                && emittedDeltas.TakeBackRowsFolded == 0)
             {
                 return;
             }
@@ -715,7 +758,9 @@ namespace Parsek
                 $"ReconcileEarningsWindow: counted {emittedDeltas.InsideSeedRepRowsCounted.ToString(CultureInfo.InvariantCulture)} " +
                 $"inside-seed reputation row(s) at stock's curve and folded " +
                 $"{emittedDeltas.StrategyConversionRowsFolded.ToString(CultureInfo.InvariantCulture)} " +
-                $"ledger strategy conversion row(s) into the emitted side " +
+                $"ledger strategy conversion row(s) and the take-back of " +
+                $"{emittedDeltas.TakeBackRowsFolded.ToString(CultureInfo.InvariantCulture)} row(s) stock paid again " +
+                $"into the emitted side " +
                 $"(scope='{recordingId ?? "(none)"}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}])");
         }
 
