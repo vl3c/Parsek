@@ -8,12 +8,17 @@ id = "DUP-1-chain-head-no-spawn-after-f9"
 # completion, first fired past the chain end (`pastEffectiveEnd=True isMidChain=True`),
 # spawned from it. Seen in the owner's play log: one extra "Mun 6 - SPL Debris" per F9.
 #
-# HOST. `duna-ike-recorded`, FLY-6's host: one committed tree "DD1 Duna Direct Probe"
-# recorded as one chain (08b574e0...) of two pieces, 311d98e3 (index 0, the head, ends
-# UT 4653681.9) and 0efa81df (index 1, the tip, Orbiting Ike, ends UT 9160394.2). The head
+# HOST. `duna-ike-recorded-replay-scope`, FLY-6's host `duna-ike-recorded` plus one
+# PLAYBACK_REPLAY_SCOPE latch naming the chain head (harness/tools/
+# build_duna_ike_recorded_replay_scope.py, the FW-15 precedent): one committed tree "DD1 Duna
+# Direct Probe" recorded as one chain (08b574e0...) of two pieces, 311d98e3 (index 0, the head,
+# ends UT 4653681.9) and 0efa81df (index 2, the tip, Orbiting Ike, ends UT 9160394.2). The head
 # still carries a `_vessel.craft` (the bug's shape) and no spawn stamp; the save's UT
 # (9181509.98) is past the chain end, and the live DD1 (pid 2200110044) is the only vessel
-# of that name. No new flight is needed: the shape is already in the committed host.
+# of that name. The latch stands for the owner's play, where the chain replayed after a rewind:
+# on the plain source every recording loads `historical-not-replayed` (BUG-B) and the head's
+# completion never fires (the first flight, `2026-12-05_1536`, read exactly that), and the
+# source carries no rewind save, so no in-lane rewind can put it back in scope.
 #
 # ACTS. Load into FLIGHT (the head's completion fires past the chain end), F5, then F9
 # (`playerLoad=true`, the player's quickload: a Cold load of the quicksave, so the head's
@@ -24,12 +29,12 @@ id = "DUP-1-chain-head-no-spawn-after-f9"
 # name is forbidden. The produced save's census (report-only until a reading run) holds
 # exactly one "DD1 Duna Direct Probe".
 #
-# FAST-LANE CHECKLIST: (1) reuses FLY-6's host; no lane flew a FLIGHT load past a chain end
+# FAST-LANE CHECKLIST: (1) reuses FLY-6's host (plus the latch); no lane flew a FLIGHT load past a chain end
 # with a head file left behind. (2) explicit-UT `WarpToUT` waits at 1x, two of ~2-3 s.
 # (3)-(5) no dwell, burn or coast. (6) `retry = once` (the loads are the only variable).
-# (7) the recording window is a range until the first flight measures it. (8) tier nightly
-# until a measured p50 says otherwise. (9) flight_efficiency.py owed after the first green
-# flight. NEVER FLOWN (2026-12-05, written in a cloud session with no KSP).
+# (7) recordings 3, exact. (8) tier nightly (55 s measured). (9) flight_efficiency.py owed.
+# LIVE-PROVEN 2026-12-05 (`2026-12-05_1547`, PASS attempt 1): the refusal line fired for the
+# head on the FLIGHT load and again after the F9.
 # =====================================================================================
 tier = "nightly"
 description = "DUP-1: on duna-ike-recorded, load into FLIGHT past the end of the DD1 probe's two-piece chain, then F5 / F9; the chain head's completion past the chain end must refuse its spawn (intermediate chain segment) and no second DD1 Duna Direct Probe may appear."
@@ -37,7 +42,7 @@ instanceProfile = "stock-minimal"
 tags = ["DUP-1", "chain", "spawn", "quickload", "recorded-fixture", "duna", "ike", "sandbox"]
 
 [fixture]
-saveTemplate       = "fixtures/saves/duna-ike-recorded"
+saveTemplate       = "fixtures/saves/duna-ike-recorded-replay-scope"
 injectedRecordings = "none"
 craft              = []
 

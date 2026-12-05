@@ -37,14 +37,15 @@ id = "CRP-1-contract-closed-when-flight-clock-crosses"
 # THE POOLS. Stock pays nothing after the rewind and a pad recovery refunds G's launch in full, so
 # every pool ends where it was before the rewind and nothing is taken back.
 #
-# STATUS: AUTHORED 2026-12-05, never flown (tag `pending-flight`). Every pin is pre-registered from
+# STATUS: AUTHORED 2026-12-05; LIVE-PROVEN on its first flight `2026-12-05_1538` (PASS attempt 1,
+# 195 s, tag `flown`). Every pin was pre-registered from
 # the code and RW-17's measured flight; the recording count is RW-17's (host 14 plus F and G).
 # =====================================================================================
 tier = "operator"
 description = "A contract the committed timeline completed is closed when a recording flight's clock crosses its completion (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK): on cs-career-mun1 a committed pad flight completes a part test contract, a Rewind-to-Launch onto it, and a second flight recording on the pad across that UT finds it filed as Completed silently: stock pays nothing again, nothing is taken back, the pools end where the rewind began and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["CRP-1", "career", "ledger", "rewind", "rewind-to-launch", "contracts", "part-test",
-        "editor", "ground-truth", "ingame-batch", "timeline-ops", "pending-flight"]
+        "editor", "ground-truth", "ingame-batch", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun1"

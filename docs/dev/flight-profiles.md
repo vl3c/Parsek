@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 171 |
 | seam-only lanes | 617 |
-| LIVE-PROVEN date in status row | 669 |
-| no LIVE-PROVEN date | 119 |
+| LIVE-PROVEN date in status row | 671 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -54,12 +54,12 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | CN | 6 | - | 4 | 2 | - | - | 6 |
 | COM | 1 | - | 1 | - | - | 1 | 1 |
 | CPR | 1 | - | - | 1 | - | - | 1 |
-| CRP | 1 | - | - | 1 | - | - | - |
+| CRP | 1 | - | - | 1 | - | - | 1 |
 | CS | 13 | - | - | 13 | - | 8 | 13 |
 | CT | 3 | - | - | 3 | - | - | 3 |
 | CTW | 1 | - | - | 1 | - | - | 1 |
 | CX | 6 | - | 6 | - | - | - | 6 |
-| DUP | 1 | - | 1 | - | - | - | - |
+| DUP | 1 | - | 1 | - | - | - | 1 |
 | DV | 1 | - | 1 | - | - | 1 | 1 |
 | ESC | 1 | 1 | - | - | - | - | 1 |
 | EVA | 18 | 1 | 16 | 1 | - | 1 | 17 |
@@ -186,7 +186,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 163 hosts serve 788 lanes.
+The host is the leaf of `fixture.saveTemplate`. 164 hosts serve 788 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -219,7 +219,6 @@ The host is the leaf of `fixture.saveTemplate`. 163 hosts serve 788 lanes.
 | mun-landing-recorded | 7 | V 2, EVA 1, FW 1, RCS 1, TP 1, WL 1 |
 | career-earned-ksc | 6 | GUI 2, H 1, KB 1, QL 1, ST 1 |
 | career-gs1-two-stage-pad | 6 | RF 2, L 1, MV 1, QL 1, STR 1 |
-| duna-ike-recorded | 6 | FAR 2, V 2, DUP 1, FLY 1 |
 | fresh-sandbox | 6 | M 2, GUI 1, L 1, LT 1, S 1 |
 | jool-park-nerv | 6 | B 5, S 1 |
 | lab-lko-seeded-transmit | 6 | LAB 3, RF 2, RC 1 |
@@ -228,6 +227,7 @@ The host is the leaf of `fixture.saveTemplate`. 163 hosts serve 788 lanes.
 | b18-dres-pad | 5 | B 5 |
 | bdock-second-dock-recorded | 5 | CX 2, CI 1, SD 1, TL 1 |
 | depot-route-recorded | 5 | H 1, LT 1, TP 1, V 1, VN 1 |
+| duna-ike-recorded | 5 | FAR 2, V 2, FLY 1 |
 | laythe-park-nerv | 5 | B 3, LAY 1, SPW 1 |
 | logi-cargo-pad | 5 | H 4, HV 1 |
 | miner-rover-landed | 5 | MINE 3, SB 1, TSS 1 |
@@ -303,6 +303,7 @@ The host is the leaf of `fixture.saveTemplate`. 163 hosts serve 788 lanes.
 | cs-career-ts1 | 1 | CS 1 |
 | cs-science-flea | 1 | CS 1 |
 | depot-route-recorded-career | 1 | H 1 |
+| duna-ike-recorded-replay-scope | 1 | DUP 1 |
 | eve-park-kerbalx | 1 | B 1 |
 | gm-scenario-modes | 1 | GM 1 |
 | graze-high-probe-stack | 1 | ASR 1 |
@@ -395,14 +396,14 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 515 | 139 | 446 | RF 30, V 26, FW 25, RW 25, B 24, QL 23, GUI 19, EVA 18 +111 |
-| Mun | 82 | 15 | 71 | RW 22, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +20 |
+| Kerbin | 515 | 139 | 447 | RF 30, V 26, FW 25, RW 25, B 24, QL 23, GUI 19, EVA 18 +111 |
+| Mun | 82 | 15 | 72 | RW 22, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +20 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
 | Gilly | 7 | 2 | 5 | V 4, B 2, FAR 1 |
-| Duna | 35 | 10 | 24 | V 13, B 4, FAR 4, TP 3, AT 1, CN 1, DUP 1, FLY 1, FORGE 1 +6 |
-| Ike | 13 | 3 | 12 | V 4, FAR 3, B 2, DUP 1, FLY 1, FW 1, RF 1 |
+| Duna | 35 | 10 | 25 | V 13, B 4, FAR 4, TP 3, AT 1, CN 1, DUP 1, FLY 1, FORGE 1 +6 |
+| Ike | 13 | 3 | 13 | V 4, FAR 3, B 2, DUP 1, FLY 1, FW 1, RF 1 |
 | Dres | 8 | 6 | 2 | B 5, V 2, FORGE 1 |
 | Jool | 48 | 18 | 42 | V 25, B 18, SPW 2, FAR 1, S 1, TP 1 |
 | Laythe | 29 | 15 | 29 | B 14, V 11, FAR 1, LAY 1, SPW 1, TP 1 |
@@ -1163,7 +1164,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| CRP-1-contract-closed-when-flight-clock-crosses | operator | cs-career-mun1 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | stock-tree; tag pending-flight |
+| CRP-1-contract-closed-when-flight-clock-crosses | operator | cs-career-mun1 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-05 |
 
 ### CS (13)
 
@@ -1212,7 +1213,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| DUP-1-chain-head-no-spawn-after-f9 | nightly | duna-ike-recorded | seam | Duna, Ike | reload, save, warp | - | NEVER FLOWN, authored 2026-12-05; stock-m... |
+| DUP-1-chain-head-no-spawn-after-f9 | nightly | duna-ike-recorded-replay-scope | seam | Duna, Ike | reload, save, warp | - | LIVE-PROVEN 2026-12-05 |
 
 ### DV (1)
 
