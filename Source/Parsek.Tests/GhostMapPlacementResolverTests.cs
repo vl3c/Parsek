@@ -590,6 +590,9 @@ namespace Parsek.Tests
         [InlineData("RelativeNotCovered", true)]
         [InlineData("RelativeEndpointWithoutShadow", true)]
         [InlineData("MissingBody", true)]
+        [InlineData("NoSamples", true)]
+        [InlineData("TailPropagationFailed", true)]
+        [InlineData("TailSlideFailed", true)]
         public void ShouldRidePolylineOnRefusal_NeverOutsideTheRecording(string refusal, bool rides)
         {
             var r = (GhostMapPlacementResolver.PlacementRefusal)Enum.Parse(
