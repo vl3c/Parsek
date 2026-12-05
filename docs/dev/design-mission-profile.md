@@ -1173,13 +1173,14 @@ table's row style: blank Enable and # cells, then the header in the Name column,
 and no control. It is drawn inside a chain or grouped block between the block header and the rows,
 and in a mission folder over the launched vessel's flattened rows (the folder absorbs that vessel's
 block, so the folder row is its block header). The header takes the level its rows had (their
-indent and connector column) and the rows of its group move one tree level in, under it; a row
+indent) and the rows of its group move one tree level in, under it; a row
 whose group has no drawn header (no sections, another line, or headers not shown for that block)
 keeps its place. Without that step a header sat at its rows' own level and nothing closed the last
 one, so the folder's later children (another vessel's row, the `Debris (N)` group, `STASH (N)`) and
-a section-less row closing a group read as part of the last header. The connectors stay a tree:
-inside a group the last drawn row takes the corner, and at the container's level the last drawn
-item (a header or an unheaded row or block) takes it unless more siblings follow. A header is
+a section-less row closing a group read as part of the last header. The Recordings tab draws no
+tree connectors (owner request 2026-12-04): a level is its indent alone, 14 px per level as in the
+Profile window, folder names bold, leaf names regular, section headers bold; every row is one
+default-size button high, with no vertical margins on its cells. A header is
 drawn only before a drawn row of its group, so a group whose rows are all hidden shows no header.
 One pure helper (`PlanSectionLayout`) makes that decision for the mission folder and both block
 kinds. A block's grouping is cached by block key and its drawn member order, dropped with the lookup's key,

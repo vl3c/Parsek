@@ -523,8 +523,8 @@ namespace Parsek
         // RecordingsTableUI.ColHeaderHeight); the toggle-bearing Archive cell would otherwise be
         // taller than the plain-label cells.
         private const float ColHeaderHeight = 32f;
-        // Minimum height for each composition (vessel) row, matching the recordings table's per-row
-        // stride (RecordingsTableUI scrolls at 22 px/row). The composition cells are mostly plain
+        // Minimum height for each composition (vessel) row, near the recordings table's per-row
+        // stride (a skin-size button plus the row margins). The composition cells are mostly plain
         // labels, which alone measure shorter than a recordings row; without this floor the rows
         // pack too tightly and leave no room for the per-row Fly / Seal button.
         // The pickers' entry rows reuse it (PickerWindowLayout.RowMinHeight).

@@ -56,7 +56,18 @@ id = "FRM-2-map-draws-no-passed-segments"
 # the draw window) pins those readings on the two marks; its groups end where today's stops
 # do, so `drawStop=` and the run census do not move (xUnit
 # `MissionProfileSectionsMapTests.Step4_Frm2Preset_GroupedWindowIsTodays`). The step 4
-# clauses owe a flight on the step 4 build.
+# clauses flew green on the step 4 build (`2026-12-04_1436`). Step 6 (the arc patch draws a
+# stay piece as stock's full ellipse) adds one `Arc full stay:` clause per mark, pre-registered
+# from the preset (xUnit `MissionProfileSectionsMapTests.Step6_Frm2Preset_ArcIsTheFullStay`):
+# the first parking arc's stored span 300.0 s under its period of about 1958 s, and the
+# transfer arc's 900.0 s under about 75653 s, both bound and clear in an Orbit group. It stands
+# in for FRM-3's `frm3-on-short-stay` until that lane is built. Both clauses matched on their
+# first flight on the step 6 build (`2026-12-04_2018`: 15 `Arc full stay:` lines, no fallback).
+# That flight also read one `span=300.0 period=2042.6` line on the middle parking conic (a stay
+# by design, not pinned here: the warp crosses it in about 6 s against the 5 s rate window; the
+# xUnit cell pins it) and a first line `period=78508.2`, the terminal orbit the map vessel was
+# seeded with before the lifecycle applied the parking conic (the arc patch now clips such a
+# frame, `Arc stay not live:`; the two clauses are unchanged).
 # =====================================================================================
 tier = "operator"
 description = "Regression lane for todos MAP-PASSED-SEGMENTS-DRAWN and MAP-FUTURE-ORBITS-DRAWN: on gloops-airshow plus the passed-segments-map preset (one non-looped recording: a KSC ascent, two partial parking arcs, a transfer arc and one arc after it), booted into the Tracking Station, the polyline renderer draws no other arc with the ghost on a parking arc or on the transfer arc: nothing it passed, no later orbit."
@@ -107,6 +118,10 @@ required = [
   "MISSIONMARK label=frm2-on-parking ut=[\\s\\S]*Render run: rec=frm-passed-orbits pid=[0-9]+ curIdx=2 [^\\n]*drawStop=1781\\.2 group=Orbit groupStart=881\\.2 groupEnd=1781\\.2 piece=stay groupSrc=profile[\\s\\S]*MISSIONMARK label=frm2-on-transfer ut=",
   "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
   "Map group: rec=frm-passed-orbits idx=-?[0-9]+/[0-9]+ kind=\\S+ ",
+  # Step 6 (design-map-lines-by-section.md 3.3, 4.7): the stock line of the stay the ghost is
+  # on is its full ellipse, though its stored span is under one period (today's code clipped it).
+  "Arc full stay: pid=[0-9]+ rec=frm-passed-orbits span=300\\.0 period=195[0-9]\\.[0-9] scene=TRACKSTATION[\\s\\S]*MISSIONMARK label=frm2-on-parking ut=",
+  "MISSIONMARK label=frm2-on-parking ut=[\\s\\S]*Arc full stay: pid=[0-9]+ rec=frm-passed-orbits span=900\\.0 period=7565[0-9]\\.[0-9] scene=TRACKSTATION[\\s\\S]*MISSIONMARK label=frm2-on-transfer ut=",
 ]
 forbidden = [
   # Map lines by section, step 3: a map group build that throws (a Warn, once per section
