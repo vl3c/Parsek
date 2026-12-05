@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.
+  (PLAYBACK-MAINLOOP-COST-PER-RECORDING)
 - **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or
   splashed ghost keeps its icon after its last recorded point. (GHOST-MAP-ONE-PLACEMENT)
 - **A coasting ghost faces and rolls the way the recorded ship did,** so it turns before a burn,
