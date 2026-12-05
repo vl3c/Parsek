@@ -776,12 +776,19 @@ namespace Parsek
             // no burst and emits nothing.
             LedgerTrace.BeginRecalc();
 
+            // Every step below runs through KspStatePatcher.RunPatchStep: a step that throws is
+            // logged with its name and the next step still runs, so a mid-patch exception never
+            // leaves the rest of stock unpatched (roster, pools, facilities, milestones,
+            // contracts, strategies, hires, rescues, dismissals).
+            var failedSteps = new List<string>();
+
             // KSP state mutations (PostWalk already called by engine). Repeatable
             // Records* nodes only rebuild strictly from ledger-backed thresholds on
             // rewind-style cutoff walks; normal same-branch recalculations preserve the
             // live in-tier best value because that finer-grained partial progress is not
             // persisted in the ledger.
-            kerbalsModule.ApplyToRoster(HighLogic.CurrentGame?.CrewRoster);
+            KspStatePatcher.RunPatchStep(Tag, "roster", failedSteps,
+                () => kerbalsModule.ApplyToRoster(HighLogic.CurrentGame?.CrewRoster));
             // #559: tech-tree patching is gated on a supplied cutoff, NOT on being a rewind.
             // Live unlocks that happened after the latest captured baseline are not replayed
             // by any ledger action, so a cutoff-less (techPatchCutoff == null) patch would
@@ -808,101 +815,121 @@ namespace Parsek
             Dictionary<string, KspStatePatcher.UnaffordableUnlockDrop> unaffordableTechDrops = null;
             List<string> committedTechUnlockIds = null;
             double? committedTechUnlockLiveUt = null;
-            if (techPatchCutoff.HasValue)
+            // Planning only (no stock write); a throw drops the whole plan, which PatchTechTree's
+            // null-target guard reads as no tech patch.
+            bool techPlanned = KspStatePatcher.RunPatchStep(Tag, "tech-plan", failedSteps, () =>
             {
-                if (excludeTombstonedTechFromBaseline)
-                    baselineTechExclusions = BuildTombstonedScienceSpendingNodeIds();
+                if (techPatchCutoff.HasValue)
+                {
+                    if (excludeTombstonedTechFromBaseline)
+                        baselineTechExclusions = BuildTombstonedScienceSpendingNodeIds();
 
-                targetTechIds = KspStatePatcher.BuildTargetTechIdsForPatch(
-                    GameStateStore.Baselines,
-                    actions,
-                    techPatchCutoff,
-                    baselineTechExclusions,
-                    out unaffordableTechDrops);
-                techBaselineUt = KspStatePatcher.GetSelectedTechBaselineUt(
-                    GameStateStore.Baselines,
-                    techPatchCutoff);
-                ParsekLog.Verbose(Tag,
-                    "RecalculateAndPatch: tech-tree patch enabled " +
-                    $"(walkCutoff={(utCutoff.HasValue ? utCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
-                    $"techCutoff={techPatchCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, " +
-                    $"baselineUt={(techBaselineUt.HasValue ? techBaselineUt.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
-                    $"baselineTechExclusions={(baselineTechExclusions == null ? "0" : baselineTechExclusions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
-                    $"targetCount={(targetTechIds == null ? "null" : targetTechIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
-                    $"unaffordableTechDrops={(unaffordableTechDrops == null ? "null" : unaffordableTechDrops.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))})");
-            }
-            else
+                    targetTechIds = KspStatePatcher.BuildTargetTechIdsForPatch(
+                        GameStateStore.Baselines,
+                        actions,
+                        techPatchCutoff,
+                        baselineTechExclusions,
+                        out unaffordableTechDrops);
+                    techBaselineUt = KspStatePatcher.GetSelectedTechBaselineUt(
+                        GameStateStore.Baselines,
+                        techPatchCutoff);
+                    ParsekLog.Verbose(Tag,
+                        "RecalculateAndPatch: tech-tree patch enabled " +
+                        $"(walkCutoff={(utCutoff.HasValue ? utCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
+                        $"techCutoff={techPatchCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, " +
+                        $"baselineUt={(techBaselineUt.HasValue ? techBaselineUt.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
+                        $"baselineTechExclusions={(baselineTechExclusions == null ? "0" : baselineTechExclusions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
+                        $"targetCount={(targetTechIds == null ? "null" : targetTechIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
+                        $"unaffordableTechDrops={(unaffordableTechDrops == null ? "null" : unaffordableTechDrops.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))})");
+                }
+                else
+                {
+                    double liveUT = CommittedFutureIndexCache.CurrentUT();
+                    committedTechUnlockIds = KspStatePatcher.PlanCommittedTechUnlocksForPatch(
+                        actions,
+                        techPatchCutoff,
+                        liveUT,
+                        RecordingStore.RewindUTAdjustmentPending,
+                        out string unlockSkipReason);
+                    if (committedTechUnlockIds != null)
+                        committedTechUnlockLiveUt = liveUT;
+                    ParsekLog.Verbose(Tag,
+                        "RecalculateAndPatch: no cutoff supplied — skipping tech-tree patch to preserve live unlocks; " +
+                        (committedTechUnlockIds == null
+                            ? $"committed tech unlocks skipped (reason={unlockSkipReason}, " +
+                              $"liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)})"
+                            : $"committed tech unlocks add-only at liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                              $"(count={committedTechUnlockIds.Count.ToString(CultureInfo.InvariantCulture)}, " +
+                              $"ids=[{KspStatePatcher.ComposeBoundedIdentitySample(committedTechUnlockIds, 10)}])"));
+                }
+            });
+            if (!techPlanned)
             {
-                double liveUT = CommittedFutureIndexCache.CurrentUT();
-                committedTechUnlockIds = KspStatePatcher.PlanCommittedTechUnlocksForPatch(
-                    actions,
-                    techPatchCutoff,
-                    liveUT,
-                    RecordingStore.RewindUTAdjustmentPending,
-                    out string unlockSkipReason);
-                if (committedTechUnlockIds != null)
-                    committedTechUnlockLiveUt = liveUT;
-                ParsekLog.Verbose(Tag,
-                    "RecalculateAndPatch: no cutoff supplied — skipping tech-tree patch to preserve live unlocks; " +
-                    (committedTechUnlockIds == null
-                        ? $"committed tech unlocks skipped (reason={unlockSkipReason}, " +
-                          $"liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)})"
-                        : $"committed tech unlocks add-only at liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)} " +
-                          $"(count={committedTechUnlockIds.Count.ToString(CultureInfo.InvariantCulture)}, " +
-                          $"ids=[{KspStatePatcher.ComposeBoundedIdentitySample(committedTechUnlockIds, 10)}])"));
+                targetTechIds = null;
+                techBaselineUt = null;
+                unaffordableTechDrops = null;
+                committedTechUnlockIds = null;
+                committedTechUnlockLiveUt = null;
             }
 
             // Committed hires whose funds row the stock pool reference still counts as not
             // applied: the ones this pass's funds patch applies are made below.
-            List<GameAction> unappliedHireRows =
-                CollectHireRowsNotAppliedByFunds(StockPoolReference.Funds, actions);
+            List<GameAction> unappliedHireRows = new List<GameAction>();
+            KspStatePatcher.RunPatchStep(Tag, "hire-plan", failedSteps,
+                () => unappliedHireRows = CollectHireRowsNotAppliedByFunds(StockPoolReference.Funds, actions));
 
-            KspStatePatcher.PatchAll(scienceModule, fundsModule, reputationModule,
-                milestonesModule, facilitiesModule, contractsModule,
-                targetTechIds,
-                authoritativeRepeatableRecordState: authoritativeRepeatableRecordState,
-                techUtCutoff: techPatchCutoff,
-                techBaselineUt: techBaselineUt,
-                suppressSuspiciousDrawdownWarnings: suppressSuspiciousDrawdownWarnings,
-                authoritativeReduction: authoritativeReduction,
-                unaffordableTechDrops: unaffordableTechDrops,
-                strategies: strategiesModule,
-                partPurchaseActions: actions,
-                walkUtCutoff: utCutoff,
-                committedTechUnlockIds: committedTechUnlockIds,
-                committedTechUnlockLiveUt: committedTechUnlockLiveUt,
-                deadlineClockUT: deadlineClockUT);
+            KspStatePatcher.RunPatchStep(Tag, "patch-all", failedSteps, () =>
+                KspStatePatcher.PatchAll(scienceModule, fundsModule, reputationModule,
+                    milestonesModule, facilitiesModule, contractsModule,
+                    targetTechIds,
+                    authoritativeRepeatableRecordState: authoritativeRepeatableRecordState,
+                    techUtCutoff: techPatchCutoff,
+                    techBaselineUt: techBaselineUt,
+                    suppressSuspiciousDrawdownWarnings: suppressSuspiciousDrawdownWarnings,
+                    authoritativeReduction: authoritativeReduction,
+                    unaffordableTechDrops: unaffordableTechDrops,
+                    strategies: strategiesModule,
+                    partPurchaseActions: actions,
+                    walkUtCutoff: utCutoff,
+                    committedTechUnlockIds: committedTechUnlockIds,
+                    committedTechUnlockLiveUt: committedTechUnlockLiveUt,
+                    deadlineClockUT: deadlineClockUT));
 
             // A hire the clock reached was never made in stock (the load put the kerbal back
             // among the applicants); make it now, uncharged, in the pass whose funds patch
             // takes its cost. A skipped funds patch leaves the hire and its charge both unmade
             // until a later pass applies the row, crossing or not.
-            var crossing = KspStatePatcher.ActiveClockCrossing;
-            List<string> hiresToMake = ResolveCommittedHiresToMake(
-                crossing, unappliedHireRows, StockPoolReference.Funds);
-            if (crossing != null && crossing.CrossedHireKerbals.Count > 0 && !crossing.FundsApplied)
+            KspStatePatcher.RunPatchStep(Tag, "hires", failedSteps, () =>
             {
-                ParsekLog.Warn(Tag,
-                    $"Clock-crossing hire(s) not made: the funds patch did not apply the reached rows " +
-                    $"({(crossing.NoFundsPool ? "no funds pool" : "skipped; the pass whose funds patch applies them makes them")}); " +
-                    $"kerbals=[{string.Join(", ", crossing.CrossedHireKerbals.ToArray())}]");
-            }
-            if (hiresToMake.Count > 0)
-            {
-                KerbalsModule.PromoteReachedCommittedHires(
-                    HighLogic.CurrentGame?.CrewRoster, hiresToMake);
-            }
+                var crossing = KspStatePatcher.ActiveClockCrossing;
+                List<string> hiresToMake = ResolveCommittedHiresToMake(
+                    crossing, unappliedHireRows, StockPoolReference.Funds);
+                if (crossing != null && crossing.CrossedHireKerbals.Count > 0 && !crossing.FundsApplied)
+                {
+                    ParsekLog.Warn(Tag,
+                        $"Clock-crossing hire(s) not made: the funds patch did not apply the reached rows " +
+                        $"({(crossing.NoFundsPool ? "no funds pool" : "skipped; the pass whose funds patch applies them makes them")}); " +
+                        $"kerbals=[{string.Join(", ", crossing.CrossedHireKerbals.ToArray())}]");
+                }
+                if (hiresToMake.Count > 0)
+                {
+                    KerbalsModule.PromoteReachedCommittedHires(
+                        HighLogic.CurrentGame?.CrewRoster, hiresToMake);
+                }
+            });
 
             // A rescue whose rescue flight the clock has seen end (todo
             // REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER): a load back in time left the rescued
             // kerbal Unowned (or off the roster); make him crew where the flight left him, once.
-            ApplyReachedCommittedRescues(actions, kerbalsModule);
+            KspStatePatcher.RunPatchStep(Tag, "rescues", failedSteps,
+                () => ApplyReachedCommittedRescues(actions, kerbalsModule));
 
             // A dismissal the clock reached (design section 9.12.1): a load back in time put
             // the kerbal back on the crew list; make him an applicant again, once. After the
             // hires, so a hire and a later dismissal both reached in one pass end with him
             // dismissed.
-            ApplyReachedCommittedDismissals(actions, kerbalsModule);
+            KspStatePatcher.RunPatchStep(Tag, "dismissals", failedSteps,
+                () => ApplyReachedCommittedDismissals(actions, kerbalsModule));
 
             // LedgerTrace Tier-A: emit ONE structural snapshot per recalc, here (after
             // PatchAll), never inside a Patch* (that would emit 7x). Built from data
@@ -916,9 +943,15 @@ namespace Parsek
                 // cutoff = the walk cutoff (utCutoff), the UT this recalc was scoped to
                 // (null on a live walk); NOT techPatchCutoff, which is the narrower
                 // tech-tree-patch-only cutoff.
-                LedgerTrace.EmitStructural(BuildLedgerStructuralSnapshot(
-                    targetTechIds, utCutoff, authoritativeReduction));
+                KspStatePatcher.RunPatchStep(Tag, "trace-snapshot", failedSteps,
+                    () => LedgerTrace.EmitStructural(BuildLedgerStructuralSnapshot(
+                        targetTechIds, utCutoff, authoritativeReduction)));
             }
+
+            if (failedSteps.Count > 0)
+                ParsekLog.Warn(Tag,
+                    $"RecalculateAndPatch: {failedSteps.Count.ToString(CultureInfo.InvariantCulture)} stock patch step(s) " +
+                    $"failed: [{string.Join(", ", failedSteps.ToArray())}]; every other step was applied");
         }
 
         /// <summary>

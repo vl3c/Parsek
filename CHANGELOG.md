@@ -41,6 +41,8 @@ Not released yet.
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
 - **A career ledger Parsek cannot read is kept as written,** never saved back empty.
   (LEDGER-UNREADABLE-WIPED)
+- **An error while applying the career to the game no longer stops the rest from applying.**
+  (PATCH-STEP-EXCEPTION-HALF-PATCHES-STOCK)
 
 ## 1.0.4
 

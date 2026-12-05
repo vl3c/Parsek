@@ -20,6 +20,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PATCH-STEP-EXCEPTION-HALF-PATCHES-STOCK~~: one exception in a ledger patch left every later stock surface unpatched [FILED 2026-12-05 from the crash-safety review; FIXED 2026-12-05, branch `claude/project-thread-inommr`; xUnit `KspStatePatcherTests` (`RunPatchStep_*`, `PatchAll_A*StepThatThrows_*`, `RecalculateAndPatch_ARosterStepThatThrows_StillRunsEveryLaterStep`); save safety, low]
+
+What happened: `LedgerOrchestrator.ApplyRecalculatedStateToKsp` applied the roster, then `KspStatePatcher.PatchAll` (pools, facilities, milestones, contracts, strategies), then the committed hires, rescues and dismissals with no per-step isolation, so a throw in one step skipped every later one and the session ran on a half-patched stock state.
+
+Fix: each step runs through `KspStatePatcher.RunPatchStep(tag, step, failedSteps, body)`, which catches, Warns with the step name and exception, and returns false; the pass goes on and ends with one summary Warn naming the failed steps. A failed tech plan drops the whole plan; a contracts step that throws before its clock resolves skips strategies with a Warn. Test seam `KspStatePatcher.PatchStepFaultForTesting`. Design: game-actions design 15.2.
+
 ## ~~LEDGER-UNREADABLE-WIPED~~: a ledger node whose read threw, or rows under a missing version, were wiped where a newer ledger is held [FILED 2026-12-05 from the crash-safety review; FIXED 2026-12-05, branch `claude/project-thread-inommr`; xUnit `SaveFormatLedgerHoldTests`; save safety, low]
 
 What happened: `Ledger.LoadFromNode` (and `LoadFromFile`) caught an exception from the read with `ClearForFailedLoad`, and the Missing / PreBaseline version case did the same, so the next save wrote an empty `GAME_STATE/LEDGER` node and `ledger.pgld` over the save's rows. A newer or failed-upgrade ledger was already held verbatim with KSP patching suspended.
