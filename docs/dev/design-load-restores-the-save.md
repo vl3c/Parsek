@@ -407,6 +407,18 @@ disk, so the next `OnSave` writes the same name again and a later load can still
 version. Computing a missing hash from the head (a save from an older build) happens only for a
 recording that hydrated from that head.
 
+**An unreadable head never drops a committed tree** (owner ruling 2026-12-05, todo
+UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). When a committed recording's sidecar is there but
+cannot be read on a cold load (a head torn or zero-filled by a power loss, so no head or version
+holds the named hash; a read exception such as another program holding the file; bytes the probe
+rejects), `ParsekScenario.LoadRecordingTrees` sets the whole tree aside through
+`InertRecordingTrees` (reason `sidecar-unreadable-<first failure>`): the node is written back
+verbatim on every save, its recording ids stay known to the ledger reconcile, the sweeps, the
+reaper and the file collector (which therefore keeps every version it names), and the next cold
+load reads it again normally. A missing trajectory head keeps the old handling (the recording
+loads empty with its named hashes), and a failing never-committed Re-Fly provisional is still
+dropped for the load sweep.
+
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a
 `.bak.<guid>` backup (the `File.Replace` backup argument, or `File.Move` for a delete) and deletes

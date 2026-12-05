@@ -28,8 +28,17 @@ namespace Parsek
     /// <c>RecordingTree.PruneRejectedRecordingReferences</c>). A committed current-generation tree
     /// with only SOME recordings of another generation is set aside whole, like a fully rejected one
     /// (audit T6): loading its readable members would prune the rejected ones and rewrite its branch
-    /// points, and the next save would then drop them for good. A tree that passes the gate but whose
-    /// sidecars fail to hydrate is not inert.</para>
+    /// points, and the next save would then drop them for good.</para>
+    ///
+    /// <para>Unreadable sidecars (owner ruling 2026-12-05, which replaces ruling O3 for this case): a
+    /// committed tree that passes the gate but holds a committed recording whose sidecar file is
+    /// there and cannot be read (torn or zero-filled bytes, a read exception such as a lock, bytes
+    /// that are not the ones the save names) is set aside here too, with a reason starting
+    /// <see cref="UnreadableSidecarReasonPrefix"/>. It is not a different version: the node is the
+    /// current one, so the next cold load reads it again normally and a file that has become
+    /// readable restores the tree. A MISSING trajectory sidecar keeps the load's own handling (the
+    /// recording loads empty with its named hashes and is retried), and a failing Re-Fly provisional
+    /// (<c>NotCommitted</c>) keeps the per-recording drop the load sweep expects.</para>
     ///
     /// <para>Lifetime: the same as the committed trees. <c>ParsekScenario.LoadRecordingTrees</c>
     /// replaces the holder (it is where the committed trees are cleared and reloaded); the cold-load
@@ -38,6 +47,19 @@ namespace Parsek
     internal static class InertRecordingTrees
     {
         internal const string Tag = "InertTrees";
+
+        /// <summary>
+        /// Prefix of the reason of a tree set aside because a committed recording's sidecar could
+        /// not be read (the first failure reason follows), as opposed to a schema rejection.
+        /// </summary>
+        internal const string UnreadableSidecarReasonPrefix = "sidecar-unreadable-";
+
+        /// <summary>Pure: true for a reason <see cref="UnreadableSidecarReasonPrefix"/> starts.</summary>
+        internal static bool IsUnreadableSidecarReason(string reason)
+        {
+            return reason != null
+                && reason.StartsWith(UnreadableSidecarReasonPrefix, StringComparison.Ordinal);
+        }
 
         /// <summary>Tree ids listed in the load summary line before "and N more".</summary>
         private const int MaxListedTrees = 20;
@@ -288,29 +310,70 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The one Info line after a load that set trees aside: count, tree ids and generations.
-        /// No line when nothing was set aside.
+        /// The Info lines after a load that set trees aside: one for the trees of another schema
+        /// generation (count, tree ids and generations) and one for the trees held back by an
+        /// unreadable sidecar (count, tree ids and reasons). No line for a kind with no tree.
         /// </summary>
         internal static void LogLoadSummary()
         {
             if (entries.Count == 0)
                 return;
             var ic = CultureInfo.InvariantCulture;
+            var schema = new List<Entry>();
+            var unreadable = new List<Entry>();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (IsUnreadableSidecarReason(entries[i].Reason))
+                    unreadable.Add(entries[i]);
+                else
+                    schema.Add(entries[i]);
+            }
+            if (schema.Count > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"{schema.Count.ToString(ic)} committed tree(s) from a different recording schema generation " +
+                    $"kept inert (current generation={RecordingStore.CurrentRecordingSchemaGeneration.ToString(ic)}, " +
+                    $"recordings={CountRecordingIds(schema).ToString(ic)}): {DescribeEntries(schema, true)}. " +
+                    "Their nodes are written back verbatim and " +
+                    "their recording ids count as known; nothing plays or changes them");
+            }
+            if (unreadable.Count > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"{unreadable.Count.ToString(ic)} committed tree(s) with an unreadable sidecar file kept inert " +
+                    $"(recordings={CountRecordingIds(unreadable).ToString(ic)}): {DescribeEntries(unreadable, false)}. " +
+                    "Their nodes are written back verbatim, their recording ids count as known, and the next " +
+                    "cold load reads them again");
+            }
+        }
+
+        private static int CountRecordingIds(List<Entry> list)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < list.Count; i++)
+            {
+                for (int r = 0; r < list[i].RecordingIds.Count; r++)
+                    ids.Add(list[i].RecordingIds[r]);
+            }
+            return ids.Count;
+        }
+
+        private static string DescribeEntries(List<Entry> list, bool withGeneration)
+        {
+            var ic = CultureInfo.InvariantCulture;
             var sb = new StringBuilder();
-            int listed = Math.Min(entries.Count, MaxListedTrees);
+            int listed = Math.Min(list.Count, MaxListedTrees);
             for (int i = 0; i < listed; i++)
             {
                 if (i > 0) sb.Append(", ");
-                sb.Append(entries[i].TreeId).Append("(generation=").Append(entries[i].Generation)
-                    .Append(" reason=").Append(entries[i].Reason).Append(')');
+                sb.Append(list[i].TreeId).Append('(');
+                if (withGeneration)
+                    sb.Append("generation=").Append(list[i].Generation).Append(' ');
+                sb.Append("reason=").Append(list[i].Reason).Append(')');
             }
-            if (entries.Count > listed)
-                sb.Append(" and ").Append((entries.Count - listed).ToString(ic)).Append(" more");
-            ParsekLog.Info(Tag,
-                $"{entries.Count.ToString(ic)} committed tree(s) from a different recording schema generation " +
-                $"kept inert (current generation={RecordingStore.CurrentRecordingSchemaGeneration.ToString(ic)}, " +
-                $"recordings={recordingIds.Count.ToString(ic)}): {sb}. Their nodes are written back verbatim and " +
-                "their recording ids count as known; nothing plays or changes them");
+            if (list.Count > listed)
+                sb.Append(" and ").Append((list.Count - listed).ToString(ic)).Append(" more");
+            return sb.ToString();
         }
 
         // ---------------------------------------------------------------- save
@@ -452,19 +515,27 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The load notice for the trees the last <c>LoadRecordingTrees</c> set aside, at most once
-        /// per load (a second call returns null), or null when none.
+        /// The load notice for the trees of another schema generation the last
+        /// <c>LoadRecordingTrees</c> set aside, at most once per load (a second call returns null),
+        /// or null when none. A tree held back by an unreadable sidecar posts no notice: it is
+        /// read again on the next cold load, and its Warn and summary lines are in the log.
         /// </summary>
         internal static string TakeLoadNotice()
         {
             if (loadNoticeTaken)
                 return null;
-            string notice = BuildLoadNotice(entries.Count);
+            int schemaCount = 0;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (!IsUnreadableSidecarReason(entries[i].Reason))
+                    schemaCount++;
+            }
+            string notice = BuildLoadNotice(schemaCount);
             if (notice == null)
                 return null;
             loadNoticeTaken = true;
             ParsekLog.Info(Tag,
-                $"Load notice queued: {entries.Count.ToString(CultureInfo.InvariantCulture)} inert tree(s)");
+                $"Load notice queued: {schemaCount.ToString(CultureInfo.InvariantCulture)} inert tree(s)");
             return notice;
         }
 
