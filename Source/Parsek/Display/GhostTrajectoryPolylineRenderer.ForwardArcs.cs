@@ -239,8 +239,9 @@ namespace Parsek.Display
             /// <summary>The map vessel has an arc fallback fact (an overlap instance, a loop
             /// shift): its line is today's.</summary>
             public bool FallbackFact;
-            /// <summary>The visible bounds (read only, C2) hold the head: the stock line shows.</summary>
-            public bool BoundsHoldHead;
+            /// <summary>The map vessel's stock line shows at the head this frame
+            /// (<see cref="DecideStockLineShowsAtHead"/>, the line Postfix's own predicates).</summary>
+            public bool StockLineShows;
             /// <summary>The pid when the stay test counted its stock line as the full stay, else 0.</summary>
             public uint StockLinePid;
             /// <summary>The shape of the conic the stay test read; NaN without a stay.</summary>
@@ -252,6 +253,63 @@ namespace Parsek.Display
             /// unless <see cref="StockLinePid"/> is set and the orbit was read.</summary>
             public double LiveSma;
             public double LiveEcc;
+        }
+
+        /// <summary>What <c>GhostOrbitLinePatch.Postfix</c> reads of a map vessel to show or hide
+        /// its stock line, read for the head (design-map-lines-by-section.md 3.5).</summary>
+        internal struct StockLineShowFacts
+        {
+            /// <summary>The Director's TracedPath owns the vessel this frame
+            /// (<c>ShadowRenderDriver.IsTracedPathOwnedThisFrame</c>).</summary>
+            public bool TracedPathOwned;
+            /// <summary>The vessel's recording draws its current non-orbital leg at the head this
+            /// frame (<c>GhostMapPresence.IsPolylineOwningGhostPhase</c>).</summary>
+            public bool HeadLegDraws;
+            /// <summary>The visible (applied) bounds, read only.</summary>
+            public bool AppliedBoundsFound;
+            public double AppliedStartUT;
+            public double AppliedEndUT;
+            /// <summary>The Director drives the vessel's StockConic this frame.</summary>
+            public bool DirectorDriveActive;
+            /// <summary>The body-frame bounds; read only when the line's first show test fails.</summary>
+            public bool BodyFrameBoundsFound;
+            public double BodyFrameStartUT;
+            public double BodyFrameEndUT;
+            /// <summary>A parking-conic line hold is stamped for the head.</summary>
+            public bool ParkingHoldActive;
+            /// <summary>The live orbit is finite and elliptical.</summary>
+            public bool LiveOrbitFiniteElliptical;
+            /// <summary>The Director tracks the vessel this frame (drive or TracedPath).</summary>
+            public bool DirectorTracking;
+        }
+
+        /// <summary>
+        /// PURE (3.5): does a map vessel's stock line show at <paramref name="ut"/> this frame?
+        /// <c>GhostOrbitLinePatch.Postfix</c>'s branches in their order: hidden while the Director's
+        /// TracedPath owns the vessel or its recording draws its current leg (every traced sample
+        /// between two conics is a leg, so the line hides on a traced stretch whatever bounds the
+        /// map display carries across it); shown while the applied bounds hold the head and the
+        /// Director drives the conic; else by the body-frame bounds: outside them hidden unless a
+        /// parking-conic hold keeps a finite ellipse past their end, inside them hidden only while
+        /// applied bounds miss the head (a stale segment awaiting its reseed), else shown; with no
+        /// body-frame bounds hidden while the Director tracks the vessel, else shown. Not read: the
+        /// below-atmosphere hide (a stay conic clears the atmosphere) and the post-release grace
+        /// (a 1.5 s real-time hide after a leg lets go; with no body-frame bounds only).
+        /// </summary>
+        internal static bool DecideStockLineShowsAtHead(StockLineShowFacts f, double ut)
+        {
+            if (f.TracedPathOwned || f.HeadLegDraws) return false;
+            bool appliedCover = f.AppliedBoundsFound && ut >= f.AppliedStartUT && ut <= f.AppliedEndUT;
+            if (appliedCover && f.DirectorDriveActive) return true;
+            if (f.BodyFrameBoundsFound)
+            {
+                bool pastEnd = ut > f.BodyFrameEndUT;
+                bool beforeStart = ut < f.BodyFrameStartUT;
+                if (pastEnd || beforeStart)
+                    return pastEnd && !beforeStart && f.ParkingHoldActive && f.LiveOrbitFiniteElliptical;
+                return !(f.AppliedBoundsFound && !appliedCover);
+            }
+            return !f.DirectorTracking;
         }
 
         /// <summary>Who draws the head's stay this frame (design-map-lines-by-section.md 3.5):
@@ -305,7 +363,9 @@ namespace Parsek.Display
         /// with the line's own predicates: no map vessel and none can come
         /// (<see cref="StayStockRead.NoMapVesselEver"/>; a pid of 0 with an ending that will have
         /// one, or whose real vessel is drawn by stock, is left alone), or a map vessel whose
-        /// visible bounds do not hold the head (stock's line hides on a traced stretch), or a
+        /// stock line is hidden at the head this frame (<see cref="StayStockRead.StockLineShows"/>
+        /// false: a traced stretch, where a drawn leg hides the line even when the map display
+        /// carries the bounds across it), or a
         /// stock line the stay test counted as the full stay whose live orbit is another conic
         /// (<see cref="MapLineGroups.IsSameConicShape"/> on the same stored stay and live orbit
         /// the arc Prefix compares in the same frame: the Prefix then draws the stale orbit
@@ -387,7 +447,7 @@ namespace Parsek.Display
             }
             else if (stock.FallbackFact)
                 plan.Reason = StayEllipseFallbackFact;
-            else if (!stock.BoundsHoldHead)
+            else if (!stock.StockLineShows)
             {
                 plan.Draw = true;
                 plan.Reason = StayEllipseTracedStretch;
@@ -477,6 +537,16 @@ namespace Parsek.Display
                 outUTs[i] = startUT + (MeanAnomalyOf(fromE + step * i, eccentricity, hyperbolic) - m0) / meanMotion;
             return true;
         }
+
+        /// <summary>
+        /// PURE (3.4): is a conic stored over at least one revolution (an ellipse whose span times
+        /// its mean motion reaches 2 pi)? Its arc's samples cover one lap's anomaly range from its
+        /// start, while the ghost goes around again, so a head past the first lap has no sample of
+        /// its own: such an arc gets no sample UTs and draws whole, as before the head clip.
+        /// </summary>
+        internal static bool ArcSpansARevolution(double eccentricity, double meanMotion, double startUT, double endUT)
+            => eccentricity < 1.0 && meanMotion > 0 && !double.IsInfinity(meanMotion)
+               && (endUT - startUT) * meanMotion >= 2.0 * Math.PI;
 
         private static double MeanAnomalyOf(double e, double ecc, bool hyperbolic)
             => hyperbolic ? ecc * Math.Sinh(e) - e : e - ecc * Math.Sin(e);

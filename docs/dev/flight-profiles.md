@@ -1299,7 +1299,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | FRM-1-future-recording-draws-nothing-early | operator | gloops-airshow +inj future-reco... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FRM-2-map-draws-no-passed-segments | operator | gloops-airshow +inj passed-segm... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-01 |
-| FRM-3-map-lines-by-section | operator | gloops-airshow +inj profile-sec... | seam | Kerbin, Mun | warp | - | AUTHORED 2026-12-04, never flown; stock-m... |
+| FRM-3-map-lines-by-section | operator | gloops-airshow +inj profile-sec... | seam | Kerbin, Mun | warp | - | FIRST FLIGHT 2026-12-05_0215 PARSEK-FAIL... |
 
 ### FW (30)
 
@@ -2332,7 +2332,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | MAP LINES BY SECTION STEP 6 GUARD BUILD ... |
+| V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | MAP LINES BY SECTION STEP 7 FLOWN GREEN ... |
 | V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | ITERATION 5 (2026-08-14, branch line-blin... |
 | V11-moho-player-loop | operator | moho-orbit-recorded | seam | Moho | - | - | LIVE-PROVEN 2026-08-13 |
 | V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | time-jump | - | CENSUS PAIR ARMED 2026-08-14 (branch line... |

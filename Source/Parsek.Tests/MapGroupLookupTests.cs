@@ -711,7 +711,7 @@ namespace Parsek.Tests
         {
             new KeyValuePair<string, int>("mapGroup.Group == null)", 1),
             new KeyValuePair<string, int>("mapGroup);", 1),
-            new KeyValuePair<string, int>("mapGroup.Group, headUT, out StayStockRead stayRead);", 1),
+            new KeyValuePair<string, int>("mapGroup.Group, headUT, drawFrame,\n                    leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface,", 1),
             new KeyValuePair<string, int>("mapGroup.Group != null, fset.arcs[a].sampleUTs, headUT);", 1),
@@ -764,7 +764,7 @@ namespace Parsek.Tests
             "if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)",
             "MapGroupAnswer mapGroup = ResolveMapGroupForDraw(",
             "if (leglessEntry && mapGroup.Group == null)",
-            "bool stockLineFull = StockLineFullAtHead(mapGroup.Group, headUT, out StayStockRead stayRead);",
+            "bool stockLineFull = StockLineFullAtHead(mapGroup.Group, headUT, drawFrame,\n                    leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);",
             "StayEllipsePlan stayPlan = boundaryOverlapSecondary",
             "ForwardRunWindow runWindow = DecideForwardRunWindow(",
             "if (!runWindow.Draw)",
@@ -891,8 +891,8 @@ namespace Parsek.Tests
                 bad.Add("stayPlan: expected one stay ellipse decision, read by the window decision, the arc selection, its refusal log and its one enqueue");
             if (Count(maskedClass, ArcDrawStart + "(") != 2 || Count(maskedBody, "drawStartIndex = drawStart,") != 1)
                 bad.Add(ArcDrawStart + ": expected one definition and one call, the forward arcs' draw start");
-            if (Words(maskedBody, "leglessEntry") != 1 || Words(maskedClass, "leglessEntry") != 3)
-                bad.Add("leglessEntry: expected the parameter, the leg-less call and one read (the fallback return)");
+            if (Words(maskedBody, "leglessEntry") != 2 || Words(maskedClass, "leglessEntry") != 4)
+                bad.Add("leglessEntry: expected the parameter, the leg-less call and two reads (the fallback return, the stay test's walked-through index)");
             if (!Regex.IsMatch(maskedBody,
                     @"if \(leglessEntry && mapGroup\.Group == null\)\s*\{\s*LogLeglessFallback\(rec\.RecordingId, mapGroup\);\s*return;\s*\}"))
                 bad.Add("leglessEntry: on a fallback the leg-less entry must log and return before anything is stored or drawn");
@@ -903,6 +903,8 @@ namespace Parsek.Tests
                     @"if \(!FillArcSampleUTs\(res\.FromE, res\.ToE, seg\.eccentricity, orbit\.meanMotion,\s*seg\.startUT, sampleUTs, cnt\)\)\s*sampleUTs = null;")
                 || Count(maskedClass, "sampleUTs = sampleUTs,") != 1)
                 bad.Add("FillArcSampleUTs: expected one definition and one call, at sampling, stored on the arc");
+            if (Count(maskedClass, "if (ArcSpansARevolution(seg.eccentricity, orbit.meanMotion, seg.startUT, seg.endUT))\n                        sampleUTs = null;") != 1)
+                bad.Add("ArcSpansARevolution: a conic stored over a revolution must draw whole (no sample UTs)");
             if (Regex.Matches(maskedClass, @"if \(fset\.hasStayKey\) stayEllipsesDrawn\+\+;\s*else fwdArcsDrawn\+\+;").Count != 1
                 || Count(maskedClass, "hasStayKey = true,") != 1 || Words(maskedClass, "stayEllipsesDrawn") != 4)
                 bad.Add("stayEllipsesDrawn: a stay ellipse must be counted apart from the run arcs (stays=)");
@@ -1153,6 +1155,34 @@ namespace Parsek.Tests
                 || Count(MethodBody(maskedClass, StockStay) ?? "",
                     "boundsStart, boundsEnd, stayBodyFacts, out double staySma, out double stayEcc,\n                    out OrbitSegment stayConic);") != 1)
                 bad.Add(StockStayDecision + ": expected one definition and one call, from " + StockStay);
+            // The stay read's facts (review of 163ffd584, s1, s2, s6): the live orbit's shape read
+            // once in its order and handed on unswapped, the no-map-vessel answer from the forward
+            // pass's own current-arc test, and the line's show decision read for the member, with
+            // a hidden line answering no stay.
+            string stockStayBody = MethodBody(maskedClass, StockStay) ?? "";
+            if (Count(stockStayBody, "GhostMapPresence.TryGetGhostMapOrbitShape(memberIndex, pid, out double liveSma, out double liveEcc);") != 1
+                || Count(stockStayBody, "read.LiveSma = liveSma;") != 1 || Count(stockStayBody, "read.LiveEcc = liveEcc;") != 1
+                || Count(stockStayBody, "boundsFound, boundsStart, boundsEnd, liveSma, liveEcc),") != 1)
+                bad.Add(StockStay + " must read the live orbit's shape once and hand sma and ecc on in order");
+            if (Count(stockStayBody, "read.NoMapVesselEver = ShouldForwardDrawCurrentArc(\n                        pid, GhostMapPresence.ResolveMapPresenceEligibilityTerminal(member, out _));") != 1)
+                bad.Add(StockStay + " must answer a pid of 0 with the forward pass's current-arc test");
+            if (Count(stockStayBody, "read.StockLineShows = !read.FallbackFact && DecideStockLineShowsAtHead(") != 1
+                || Count(stockStayBody, "ReadStockLineShowFacts(pid, member, memberIndex <= walkedThroughIndex, headUT, drawFrame,") != 1
+                || Count(stockStayBody, "if (!read.StockLineShows) return false;") != 1
+                || Count(MethodBody(maskedClass, "ReadStockLineShowFacts") ?? "",
+                    "HeadLegDraws = memberWalked\n                        ? GhostMapPresence.IsPolylineOwningGhostPhase(pid)\n                        : CachedHeadLegDraws(member.RecordingId, headUT),") != 1)
+                bad.Add(StockStay + " must decide whether the line shows from the line's own predicates, for the member, before the stay test");
+            // The leg-less pass hands the forward pass the recording's map vessel (s5: its gap hold).
+            if (Count(maskedClass, "GhostMapPresence.GetGhostVesselPidForRecording(c.Index), drawFrame, surface,") != 1)
+                bad.Add("the leg-less pass must hand the forward pass the recording's map vessel pid");
+            // A stay ellipse reused only for its own key (s3), and a forward arc trimmed under a
+            // bridge by the one trim (s4, s9).
+            if (Count(maskedClass, "if (StayEllipseUpToDate(have, existing, key))") != 1
+                || Count(maskedClass, "StayEllipseUpToDate(") != 2)
+                bad.Add("the stay ellipse must be reused only through StayEllipseUpToDate");
+            if (Count(maskedClass, "TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);") != 1
+                || Count(maskedClass, "TrimArcUnderBridge(") != 2)
+                bad.Add("a forward arc under a seam bridge must be trimmed through TrimArcUnderBridge");
             if (Count(maskedClass, ArcAnswer + "(") != 1) bad.Add(ArcAnswer + ": expected the definition only");
             if (Count(maskedClass, ArcAnswerRead + "(") != 2
                 || Count(MethodBody(maskedClass, ArcAnswer) ?? "", "return " + ArcAnswerRead + "(found, entry, frame);") != 1)
@@ -1879,6 +1909,29 @@ namespace Parsek.Tests
             // 42. A stay ellipse counted as a run arc (count= no longer the run arcs' reading).
             AssertReds(real, RendererMain, r.Replace("if (fset.hasStayKey) stayEllipsesDrawn++;", "if (false) stayEllipsesDrawn++;"),
                 "stayEllipsesDrawn");
+            // 42b (review note 3). A conic stored over more than one period clipped on its first lap.
+            AssertReds(real, RendererMain, r.Replace("if (ArcSpansARevolution(seg.eccentricity, orbit.meanMotion, seg.startUT, seg.endUT))",
+                "if (false)"), "ArcSpansARevolution");
+            // 43 (review of 163ffd584, s1). The live sma and ecc swapped.
+            AssertReds(real, RendererMain, r.Replace("read.LiveSma = liveSma;", "read.LiveSma = liveEcc;"),
+                "live orbit's shape");
+            // 44 (s2). A pid of 0 answered as one that never gets a map vessel.
+            AssertReds(real, RendererMain, r.Replace("read.NoMapVesselEver = ShouldForwardDrawCurrentArc(",
+                "read.NoMapVesselEver = true || ShouldForwardDrawCurrentArc("), "current-arc test");
+            // 45 (the blocker, s6). The line's show decision dropped: a hidden line read as stock's
+            // full stay, or the walk's own publish ignored for a member it has passed.
+            AssertReds(real, RendererMain, r.Replace("if (!read.StockLineShows) return false;", ""),
+                "the line's own predicates");
+            AssertReds(real, RendererMain, r.Replace("memberIndex <= walkedThroughIndex", "false"),
+                "the line's own predicates");
+            // 46 (s5). The leg-less pass with no map vessel pid.
+            AssertReds(real, RendererMain, r.Replace("GhostMapPresence.GetGhostVesselPidForRecording(c.Index), drawFrame, surface,",
+                "0u, drawFrame, surface,"), "map vessel pid");
+            // 47 (s3, s4, s9). The stay ellipse's reuse and the bridge trim decided inline.
+            AssertReds(real, RendererMain, r.Replace("if (StayEllipseUpToDate(have, existing, key))",
+                "if (have && existing.hasStayKey && existing.arcs != null)"), "StayEllipseUpToDate");
+            AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);",
+                "pd.drawStartIndex = BridgeMergeSampleCount;"), "TrimArcUnderBridge");
         }
 
         // catches: a gate that reads a Windows (core.autocrlf) checkout differently, on any host:

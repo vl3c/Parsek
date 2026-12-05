@@ -9053,10 +9053,11 @@ namespace Parsek.Tests
             b.AddPartEvent(t0 + 150, ProfileSectionsMapEnginePid, (int)PartEventType.EngineShutdown,
                 "liquidEngineMini.v2", 0f);
             sections.Add(ProfileSectionsMapSection(SegmentEnvironment.Atmospheric, atmo));
-            // The injected tree carries no split-rule version (version 1 at load), and version 1
-            // cuts an ascent at the atmosphere exit into a second row with a fresh id. The seam
-            // flag (read by the optimizer only, not by the Profile or the map) keeps the lane's
-            // tree one recording, as 7.3 asks, so its rec= pins name one id.
+            // Every split-rule version (1, 2 and 3 alike) cuts this ascent at the atmosphere exit
+            // (persisted phase change at 150 s) into a second row with a fresh id, so no stamped
+            // version keeps it one recording. The seam flag (read by the optimizer only, not by
+            // the Profile or the map) keeps the lane's tree one recording, as 7.3 asks, so its
+            // rec= pins name one id.
             TrackSection coast = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, exo);
             coast.isBoundarySeam = true;
             sections.Add(coast);

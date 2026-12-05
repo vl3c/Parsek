@@ -514,7 +514,8 @@ namespace Parsek.Tests
                 out double staySma, out double stayEcc, out OrbitSegment stayConic);
             var read = new GhostTrajectoryPolylineRenderer.StayStockRead
             {
-                MemberId = rec.RecordingId, Pid = 42u, BoundsHoldHead = boundsFound,
+                // The line shows on a conic and hides on a traced stretch (a leg draws there).
+                MemberId = rec.RecordingId, Pid = 42u, StockLineShows = boundsFound,
                 StockLinePid = r.StockFull ? 42u : 0u, StaySma = staySma, StayEcc = stayEcc, StayConic = stayConic,
                 LiveSma = staySma, LiveEcc = stayEcc,
             };

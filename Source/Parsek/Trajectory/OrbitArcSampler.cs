@@ -132,6 +132,12 @@ namespace Parsek
         /// elements, never on the epoch. Not sampled for a hyperbola, a parabola or a buffer
         /// shorter than two points.
         /// </summary>
+        /// <summary>PURE: the eccentric anomaly of sample <paramref name="i"/> of a full revolution
+        /// of <paramref name="count"/> samples: equal steps from 0 to 2 pi, so the last sample
+        /// lands on the first and the ellipse closes.</summary>
+        internal static double FullRevolutionEccAnomaly(int i, int count)
+            => 2.0 * Math.PI * i / (count - 1);
+
         internal static ArcSampleResult SampleFullRevolution(Orbit orbit, Vector3d[] outPoints)
         {
             var result = new ArcSampleResult { Sampled = false };
@@ -141,9 +147,9 @@ namespace Parsek
                 return result;
             double semiMinorAxis = orbit.semiMinorAxis;
             int count = outPoints.Length;
-            double interval = 2.0 * Math.PI / (count - 1);
             for (int i = 0; i < count; i++)
-                outPoints[i] = orbit.getPositionFromEccAnomalyWithSemiMinorAxis(interval * i, semiMinorAxis);
+                outPoints[i] = orbit.getPositionFromEccAnomalyWithSemiMinorAxis(
+                    FullRevolutionEccAnomaly(i, count), semiMinorAxis);
             result.Sampled = true;
             result.Count = count;
             result.FromE = 0.0;

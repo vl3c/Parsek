@@ -35,12 +35,12 @@ namespace Parsek.Tests
                 StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
             };
 
-        private static GhostTrajectoryPolylineRenderer.StayStockRead Vessel(bool boundsHoldHead,
+        private static GhostTrajectoryPolylineRenderer.StayStockRead Vessel(bool lineShows,
             uint stockLinePid = 0u, OrbitSegment stay = default(OrbitSegment), double liveSma = double.NaN,
             double liveEcc = double.NaN, bool fallback = false)
             => new GhostTrajectoryPolylineRenderer.StayStockRead
             {
-                MemberId = "m", Pid = 77u, FallbackFact = fallback, BoundsHoldHead = boundsHoldHead,
+                MemberId = "m", Pid = 77u, FallbackFact = fallback, StockLineShows = lineShows,
                 StockLinePid = stockLinePid, StayConic = stay,
                 StaySma = stockLinePid != 0u ? stay.semiMajorAxis : double.NaN,
                 StayEcc = stockLinePid != 0u ? stay.eccentricity : double.NaN,
@@ -82,7 +82,7 @@ namespace Parsek.Tests
             Assert.True(full.HasStayOrbit);
             Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseStockLine, full.Reason);
 
-            // A stock line the stay test did not count as full (bounds hold the head): stock's.
+            // A stock line that shows and that the stay test did not count as full: stock's.
             var clipped = Plan(Stay(), segs, 250, Vessel(true));
             Assert.False(clipped.Draw);
             Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseStockLine, clipped.Reason);
@@ -128,6 +128,115 @@ namespace Parsek.Tests
             Assert.False(passedOver.Draw);
             Assert.False(passedOver.HasStayOrbit);
             Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseNoElements, passedOver.Reason);
+        }
+
+        // catches (review of 163ffd584, the blocker): a head on a traced stretch between two
+        // display-equivalent conics, where the map display carries the bounds across the gap and
+        // the step 6 stay test counts the conic before it, read as stock's full stay although a
+        // drawn leg hides the stock line there: no line, no ellipse, and the stay's later conic
+        // dropped from the arcs. The line's own predicates decide that it is hidden, so the
+        // forward pass draws the ellipse and the conic after the gap is left to it.
+        [Fact]
+        public void StayEllipse_TracedStretchInsideCarriedBounds_IsDrawn()
+        {
+            var segs = new List<OrbitSegment> { Park(100, 300), Park(400, 600) };
+            Assert.True(TrajectoryMath.TryGetOrbitWindowForMapDisplay(segs, 350, out _, out double bs, out double be,
+                out _, out _, out bool carried));
+            Assert.True(carried);
+            Assert.Equal(100, bs);
+            Assert.Equal(600, be);
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(Stay(), segs, 350,
+                default(MapLineGroups.ArcPidFacts), true, bs, be, Facts, out _, out _, out _));
+
+            // The leg drawn at the head hides the stock line (the Postfix's polyline-owns branch).
+            var facts = new GhostTrajectoryPolylineRenderer.StockLineShowFacts
+            {
+                HeadLegDraws = true, AppliedBoundsFound = true, AppliedStartUT = bs, AppliedEndUT = be,
+                DirectorDriveActive = true,
+            };
+            bool shows = GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead(facts, 350);
+            Assert.False(shows);
+
+            var plan = Plan(Stay(), segs, 350, Vessel(shows));
+            Assert.True(plan.Draw);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseTracedStretch, plan.Reason);
+            Assert.Equal(0, plan.PieceIndex);
+
+            var window = ForwardRenderWindow.ComputeForwardWindow(segs, 350,
+                b => b == "Kerbin" ? 3.5316e12 : double.NaN, 1000, 100);
+            var run = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(window, Stay(), segs, 350, 1000, null,
+                plan.Draw);
+            Assert.True(run.Draw);
+            Assert.True(run.StayEllipse);
+            // The ellipse draws the stay, so its conic after the gap is not drawn again as an arc.
+            var arcs = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(segs, run.From, run.Stop, 350, null,
+                false, run.StayEllipse && plan.HasStayOrbit, plan.StayOrbit);
+            Assert.Empty(arcs);
+
+            // The same carried bounds with no leg at the head (a gap with no traced points): the
+            // line shows, the stay test's full stay stands and no ellipse is drawn.
+            facts.HeadLegDraws = false;
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead(facts, 350));
+            var stock = Plan(Stay(), segs, 350, Vessel(true, 77u, segs[0], 700000, 0.001));
+            Assert.False(stock.Draw);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseStockLine, stock.Reason);
+        }
+
+        // catches (review note 2, the mirror): visible bounds that miss the head while the
+        // body-frame bounds hold it and no leg draws, where the Postfix's visible-body-frame branch
+        // shows the line, read as a traced stretch (stock line and ellipse both drawn); and every
+        // other branch of the Postfix read in another order than its own.
+        [Fact]
+        public void DecideStockLineShowsAtHead_FollowsTheLinePostfixsBranches()
+        {
+            var f = new GhostTrajectoryPolylineRenderer.StockLineShowFacts();
+            Func<GhostTrajectoryPolylineRenderer.StockLineShowFacts, double, bool> shows =
+                GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead;
+
+            // No bounds at all: the terminal branch shows unless the Director tracks the vessel.
+            Assert.True(shows(f, 500));
+            f.DirectorTracking = true;
+            Assert.False(shows(f, 500));
+            f.DirectorTracking = false;
+
+            // The mirror: no applied bounds, body-frame bounds hold the head: visible-body-frame.
+            f.BodyFrameBoundsFound = true; f.BodyFrameStartUT = 100; f.BodyFrameEndUT = 600;
+            Assert.True(shows(f, 350));
+            Assert.False(Plan(Stay(), new List<OrbitSegment> { Park(100, 300) }, 350, Vessel(shows(f, 350))).Draw);
+
+            // Applied bounds that miss the head inside the body frame: stale segment, hidden.
+            f.AppliedBoundsFound = true; f.AppliedStartUT = 400; f.AppliedEndUT = 600;
+            Assert.False(shows(f, 350));
+            // Applied bounds that hold the head (end inclusive, as the Postfix reads them).
+            f.AppliedStartUT = 100; f.AppliedEndUT = 350;
+            Assert.True(shows(f, 350));
+
+            // Outside the body frame: hidden, unless a parking hold keeps a finite ellipse past its end.
+            f.BodyFrameEndUT = 300; f.AppliedEndUT = 300;
+            Assert.False(shows(f, 350));
+            f.ParkingHoldActive = true;
+            Assert.False(shows(f, 350));
+            f.LiveOrbitFiniteElliptical = true;
+            Assert.True(shows(f, 350));
+            Assert.False(shows(f, 50)); // before the start a hold never shows it
+
+            // The Director's drive with applied bounds holding the head shows it before the body frame.
+            f = new GhostTrajectoryPolylineRenderer.StockLineShowFacts
+            {
+                AppliedBoundsFound = true, AppliedStartUT = 100, AppliedEndUT = 600, DirectorDriveActive = true,
+                BodyFrameBoundsFound = true, BodyFrameStartUT = 700, BodyFrameEndUT = 800,
+            };
+            Assert.True(shows(f, 350));
+            f.DirectorDriveActive = false;
+            Assert.False(shows(f, 350));
+
+            // A TracedPath or a drawn leg hides it before anything else.
+            f.DirectorDriveActive = true;
+            f.TracedPathOwned = true;
+            Assert.False(shows(f, 350));
+            f.TracedPathOwned = false;
+            f.HeadLegDraws = true;
+            Assert.False(shows(f, 350));
         }
 
         // catches (3.5, Q1 (b)): a stay piece with no bound, clear stored elements drawing an
@@ -380,6 +489,83 @@ namespace Parsek.Tests
             Assert.Equal(0.0, buffer[1].x);
         }
 
+        // catches (review of 163ffd584, s3): a stay ellipse reused for another key (never
+        // resampled when the piece or the elements change), or resampled on a steady key.
+        [Fact]
+        public void StayEllipseUpToDate_OnlyForItsOwnKey()
+        {
+            var key = new GhostTrajectoryPolylineRenderer.StayEllipseKey { GroupIndex = 2, PieceIndex = 0, ElementsHash = 5 };
+            var set = new GhostTrajectoryPolylineRenderer.ForwardArcSet
+            {
+                arcs = new GhostTrajectoryPolylineRenderer.ForwardArc[0], hasStayKey = true, stayKey = key,
+            };
+            Assert.True(GhostTrajectoryPolylineRenderer.StayEllipseUpToDate(true, set, key));
+            var piece = key; piece.PieceIndex = 1;
+            var elements = key; elements.ElementsHash = 6;
+            var group = key; group.GroupIndex = 3;
+            Assert.False(GhostTrajectoryPolylineRenderer.StayEllipseUpToDate(true, set, piece));
+            Assert.False(GhostTrajectoryPolylineRenderer.StayEllipseUpToDate(true, set, elements));
+            Assert.False(GhostTrajectoryPolylineRenderer.StayEllipseUpToDate(true, set, group));
+            Assert.False(GhostTrajectoryPolylineRenderer.StayEllipseUpToDate(false, set, key));
+            var runArcs = set; runArcs.hasStayKey = false;
+            Assert.False(GhostTrajectoryPolylineRenderer.StayEllipseUpToDate(true, runArcs, key));
+            var noArcs = set; noArcs.arcs = null;
+            Assert.False(GhostTrajectoryPolylineRenderer.StayEllipseUpToDate(true, noArcs, key));
+        }
+
+        // catches (review of 163ffd584, s4, s9): a forward arc under a seam bridge that loses a
+        // head clip's later start (the start reset to the bridge's samples), or whose end falls
+        // at or below a clipped start.
+        [Fact]
+        public void TrimArcUnderBridge_KeepsTheHeadClip()
+        {
+            int n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
+            int start = 0, end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, ref start, ref end);
+            Assert.Equal(n, start);
+            Assert.Equal(179, end);
+            start = 100; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, ref start, ref end);
+            Assert.Equal(100, start); // the head clip's later start stays
+
+            start = 0; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, ref start, ref end);
+            Assert.Equal(0, start);
+            Assert.Equal(179 - n, end);
+            start = 150; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, ref start, ref end);
+            Assert.Equal(150, start);
+            Assert.Equal(151, end); // never at or below the clipped start
+        }
+
+        // catches (review note 3): a non-stay conic stored over more than one period (an
+        // atmosphere-grazing on-rails orbit, a pid-0 ghost's current arc) clipped on its one lap
+        // of samples, so past the first lap the clip pins at the last two samples and the arc
+        // nearly vanishes: such an arc draws whole.
+        [Fact]
+        public void ArcSpansARevolution_DrawsAMultiLapConicWhole()
+        {
+            double n = 2 * Math.PI / 2000.0; // a 2000 s period
+            Assert.False(GhostTrajectoryPolylineRenderer.ArcSpansARevolution(0.1, n, 100, 1999));
+            Assert.True(GhostTrajectoryPolylineRenderer.ArcSpansARevolution(0.1, n, 100, 2100));
+            Assert.True(GhostTrajectoryPolylineRenderer.ArcSpansARevolution(0.1, n, 100, 7100));
+            Assert.False(GhostTrajectoryPolylineRenderer.ArcSpansARevolution(1.5, n, 100, 7100)); // a hyperbola never laps
+            Assert.False(GhostTrajectoryPolylineRenderer.ArcSpansARevolution(0.1, 0, 100, 7100));
+            Assert.False(GhostTrajectoryPolylineRenderer.ArcSpansARevolution(0.1, double.NaN, 100, 7100));
+            // With no sample UTs the head's arc draws from its first sample, whole.
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.DecideForwardArcDrawStart(true, null, 5000));
+        }
+
+        // catches (review of 163ffd584, s12): a full revolution whose samples stop short of
+        // 2 pi (the ellipse does not close) or do not start at 0.
+        [Fact]
+        public void FullRevolutionEccAnomaly_ClosesTheEllipse()
+        {
+            Assert.Equal(0.0, OrbitArcSampler.FullRevolutionEccAnomaly(0, 180));
+            Assert.Equal(2 * Math.PI, OrbitArcSampler.FullRevolutionEccAnomaly(179, 180), 12);
+            Assert.Equal(Math.PI, OrbitArcSampler.FullRevolutionEccAnomaly(1, 3), 12);
+        }
+
         // catches (7.1): the step 7 lines printed with a culture's decimal comma (a lane reads them).
         [Fact]
         public void Step7Lines_AreInvariant()
@@ -408,6 +594,43 @@ namespace Parsek.Tests
                     GhostTrajectoryPolylineRenderer.FormatLeglessFallbackLine(s));
             }
             finally { System.Threading.Thread.CurrentThread.CurrentCulture = prior; }
+        }
+    }
+
+    /// <summary>The stay ellipse's cache lifecycle (review of 163ffd584, s7): the static forward
+    /// arc cache, so it runs with the other tests that touch it.</summary>
+    [Collection("Sequential")]
+    public class MapGroupStayEllipseLifecycleTests : IDisposable
+    {
+        public MapGroupStayEllipseLifecycleTests()
+        {
+            ParsekLog.SuppressLogging = true;
+            GhostTrajectoryPolylineRenderer.Clear();
+        }
+
+        public void Dispose()
+        {
+            GhostTrajectoryPolylineRenderer.Clear();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        // catches (s7): a recording released (chain handoff, supersede, delete) whose stay
+        // ellipse stays cached, so its line is never destroyed and a reused id inherits it.
+        [Fact]
+        public void ReleaseForRecording_DropsItsStayEllipse()
+        {
+            var empty = new GhostTrajectoryPolylineRenderer.ForwardArcSet
+            {
+                arcs = new GhostTrajectoryPolylineRenderer.ForwardArc[0], hasStayKey = true,
+            };
+            string mine = GhostTrajectoryPolylineRenderer.StayEllipseDictKey("r1");
+            string other = GhostTrajectoryPolylineRenderer.StayEllipseDictKey("r2");
+            GhostTrajectoryPolylineRenderer.InjectForwardArcSetForTesting(mine, empty);
+            GhostTrajectoryPolylineRenderer.InjectForwardArcSetForTesting(other, empty);
+            GhostTrajectoryPolylineRenderer.ReleaseForRecording("r1");
+            Assert.False(GhostTrajectoryPolylineRenderer.HasForwardArcSetForTesting(mine));
+            Assert.True(GhostTrajectoryPolylineRenderer.HasForwardArcSetForTesting(other));
         }
     }
 }

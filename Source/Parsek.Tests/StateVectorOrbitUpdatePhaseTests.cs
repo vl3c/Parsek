@@ -355,6 +355,22 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity: body=Kerbin ut=500.00"));
         }
 
+        // catches (review of 163ffd584, s8): the live orbit shape the stay read compares read off
+        // (the stock not-live frames then misjudged), or read for another pid's vessel.
+        [UnityEntryFact]
+        public void GhostMapOrbitShape_IsTheMapVesselsLiveOrbit()
+        {
+            var vessel = Ghost(9137, withDriver: true);
+            GhostMapPresence.TrackRecordingGhostVesselForTesting(5, vessel);
+            Assert.True(GhostMapPresence.TryGetGhostMapOrbitShape(5, 9137u, out double sma, out double ecc));
+            Assert.Equal(700000.0, sma);
+            Assert.Equal(0.01, ecc);
+            Assert.False(GhostMapPresence.TryGetGhostMapOrbitShape(5, 9138u, out sma, out ecc));
+            Assert.True(double.IsNaN(sma) && double.IsNaN(ecc));
+            Assert.False(GhostMapPresence.TryGetGhostMapOrbitShape(6, 9137u, out _, out _));
+            Assert.False(GhostMapPresence.TryGetGhostMapOrbitShape(5, 0u, out _, out _));
+        }
+
         [UnityEntryFact]
         public void Reseed_ZeroSeedVelocity_KeepsTheOrbitTheGhostHas()
         {

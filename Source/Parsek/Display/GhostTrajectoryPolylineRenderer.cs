@@ -790,6 +790,32 @@ namespace Parsek.Display
             => System.Math.Abs(captureAngleDeg - currentAngleDeg) > 1e-7;
 
         /// <summary>
+        /// PURE (3.4): the drawn range of a forward arc of <paramref name="len"/> samples a seam
+        /// bridge replaces the end of. A bridge at the leg's start replaces the arc's last
+        /// <see cref="BridgeMergeSampleCount"/> samples, never ending at or before the drawn
+        /// start (a head clip keeps its later start); one at the leg's end replaces its first
+        /// ones, keeping a head clip's later start.
+        /// </summary>
+        internal static void TrimArcUnderBridge(bool atLegStart, int len, ref int drawStart, ref int drawEnd)
+        {
+            if (atLegStart)
+                drawEnd = Math.Max(len - 1 - BridgeMergeSampleCount, drawStart + 1);
+            else
+                drawStart = Math.Max(drawStart, BridgeMergeSampleCount);
+        }
+
+        /// <summary>PURE (3.5): a stay set already holds the ellipse of <paramref name="key"/>.</summary>
+        internal static bool StayEllipseUpToDate(bool have, ForwardArcSet existing, StayEllipseKey key)
+            => have && existing.hasStayKey && existing.stayKey.SameAs(key) && existing.arcs != null;
+
+        /// <summary>Test-only: puts a forward arc set in the cache under <paramref name="dictKey"/>.</summary>
+        internal static void InjectForwardArcSetForTesting(string dictKey, ForwardArcSet set)
+            => forwardArcCache[dictKey] = set;
+
+        /// <summary>Test-only: is a forward arc set cached under <paramref name="dictKey"/>?</summary>
+        internal static bool HasForwardArcSetForTesting(string dictKey) => forwardArcCache.ContainsKey(dictKey);
+
+        /// <summary>
         /// Refreshes the cache for one recording. Recomputes the cheap
         /// content hash; rebuilds the legs only when the hash changed. When
         /// the hash flips, every leg's previous VectorLine (if any) is
@@ -2547,10 +2573,7 @@ namespace Parsek.Display
                         {
                             var pd = pendingForwardArcs[bridge.clipArcPendingIndex];
                             int len = clipSet.arcs[bridge.arcIndex].bodyRelOffsets.Length;
-                            // A head clip (3.4) keeps the later start; the end never passes it.
-                            if (bridge.atLegStart)
-                                pd.drawEndIndex = Math.Max(len - 1 - BridgeMergeSampleCount, pd.drawStartIndex + 1);
-                            else pd.drawStartIndex = Math.Max(pd.drawStartIndex, BridgeMergeSampleCount);
+                            TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);
                             pendingForwardArcs[bridge.clipArcPendingIndex] = pd;
                         }
                     }
@@ -3328,7 +3351,8 @@ namespace Parsek.Display
                 // The stay test and the stay ellipse read the head member's map vessel once (3.3,
                 // 3.5). The boundary-overlap secondary is a second head of the same recording and
                 // draws no stay ellipse.
-                bool stockLineFull = StockLineFullAtHead(mapGroup.Group, headUT, out StayStockRead stayRead);
+                bool stockLineFull = StockLineFullAtHead(mapGroup.Group, headUT, drawFrame,
+                    leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);
                 StayEllipsePlan stayPlan = boundaryOverlapSecondary
                     ? default(StayEllipsePlan)
                     : DecideStayEllipse(mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts);
@@ -3786,7 +3810,7 @@ namespace Parsek.Display
                 StayEllipseKey key, OrbitSegment e)
             {
                 bool have = forwardArcCache.TryGetValue(dictKey, out var existing);
-                if (have && existing.hasStayKey && existing.stayKey.SameAs(key) && existing.arcs != null)
+                if (StayEllipseUpToDate(have, existing, key))
                 {
                     double liveRot = Planetarium.InverseRotAngle;
                     if (HasFrameRotationDrift(existing.captureInverseRotAngle, liveRot))
@@ -3965,7 +3989,8 @@ namespace Parsek.Display
             /// (<see cref="MapLineGroups.ResolveLegClip"/>), so any other answer is false without
             /// a read.
             /// </summary>
-            private bool StockLineFullAtHead(MapLineGroup group, double headUT, out StayStockRead read)
+            private bool StockLineFullAtHead(MapLineGroup group, double headUT, int drawFrame,
+                int walkedThroughIndex, out StayStockRead read)
             {
                 read = new StayStockRead
                 {
@@ -4004,7 +4029,13 @@ namespace Parsek.Display
                 bool boundsFound = !read.FallbackFact
                     && GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
                         pid, headUT, out boundsStart, out boundsEnd);
-                read.BoundsHoldHead = boundsFound && headUT >= boundsStart && headUT < boundsEnd;
+                GhostMapPresence.TryGetGhostMapOrbitShape(memberIndex, pid, out double liveSma, out double liveEcc);
+                read.StockLineShows = !read.FallbackFact && DecideStockLineShowsAtHead(
+                    ReadStockLineShowFacts(pid, member, memberIndex <= walkedThroughIndex, headUT, drawFrame,
+                        boundsFound, boundsStart, boundsEnd, liveSma, liveEcc),
+                    headUT);
+                // A hidden line draws no stay: the stay test counts only a line that shows.
+                if (!read.StockLineShows) return false;
                 bool full = DecideStockLineFullAtHead(group, member.OrbitSegments, headUT, facts, boundsFound,
                     boundsStart, boundsEnd, stayBodyFacts, out double staySma, out double stayEcc,
                     out OrbitSegment stayConic);
@@ -4016,11 +4047,60 @@ namespace Parsek.Display
                     read.StayConic = stayConic;
                     // The live orbit the arc Prefix compares in this same frame (the map lifecycle
                     // sets ghost orbits only in Update, before this LateUpdate and the Prefix).
-                    GhostMapPresence.TryGetGhostMapOrbitShape(memberIndex, pid, out double liveSma, out double liveEcc);
                     read.LiveSma = liveSma;
                     read.LiveEcc = liveEcc;
                 }
                 return full;
+            }
+
+            /// <summary>
+            /// What the line Postfix reads of <paramref name="pid"/>'s stock line this frame
+            /// (<see cref="StockLineShowFacts"/>), read for the head. Whether the member's
+            /// recording draws its current leg is the walk's own publish when the walk has passed
+            /// the member (<paramref name="memberWalked"/>: the Postfix's
+            /// <c>IsPolylineOwningGhostPhase</c>), else read from its cached legs the way the walk
+            /// gates its head leg. The body-frame facts are read only when the applied bounds and
+            /// the Director's drive do not already show the line.
+            /// </summary>
+            private static StockLineShowFacts ReadStockLineShowFacts(uint pid, Recording member, bool memberWalked,
+                double headUT, int drawFrame, bool boundsFound, double boundsStart, double boundsEnd,
+                double liveSma, double liveEcc)
+            {
+                var f = new StockLineShowFacts
+                {
+                    TracedPathOwned = Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, drawFrame),
+                    HeadLegDraws = memberWalked
+                        ? GhostMapPresence.IsPolylineOwningGhostPhase(pid)
+                        : CachedHeadLegDraws(member.RecordingId, headUT),
+                    AppliedBoundsFound = boundsFound,
+                    AppliedStartUT = boundsStart,
+                    AppliedEndUT = boundsEnd,
+                    DirectorDriveActive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, drawFrame),
+                };
+                if (f.TracedPathOwned || f.HeadLegDraws
+                    || (boundsFound && headUT >= boundsStart && headUT <= boundsEnd && f.DirectorDriveActive))
+                    return f;
+                f.BodyFrameBoundsFound = GhostMapPresence.TryGetBodyFrameOrbitBoundsForGhostVessel(
+                    pid, headUT, out f.BodyFrameStartUT, out f.BodyFrameEndUT);
+                f.ParkingHoldActive = GhostMapPresence.TryGetParkingConicLineHold(pid, headUT, out _);
+                f.LiveOrbitFiniteElliptical = liveSma > 0 && liveEcc >= 0 && liveEcc < 1
+                    && !double.IsInfinity(liveSma);
+                f.DirectorTracking = Parsek.MapRender.ShadowRenderDriver.IsDirectorTracking(pid, drawFrame);
+                return f;
+            }
+
+            // Does a recording the walk has not reached yet draw a leg at the head: one of its
+            // cached legs holds the head and has the points to draw (the walk's own head gate).
+            private static bool CachedHeadLegDraws(string recordingId, double headUT)
+            {
+                if (string.IsNullOrEmpty(recordingId)
+                    || !polylineCache.TryGetValue(recordingId, out LegPolylineSet set) || set.legs == null)
+                    return false;
+                for (int i = 0; i < set.legs.Length; i++)
+                    if (ShouldDrawLegAtHeadUT(set.legs[i].startUT, set.legs[i].endUT, headUT)
+                        && WillLegDraw(set.legs[i].PointCount, true))
+                        return true;
+                return false;
             }
 
             // The body facts the stay test reads, one delegate for the Driver's life (no
@@ -4447,6 +4527,10 @@ namespace Parsek.Display
                     var sampleUTs = new double[cnt];
                     if (!FillArcSampleUTs(res.FromE, res.ToE, seg.eccentricity, orbit.meanMotion,
                             seg.startUT, sampleUTs, cnt))
+                        sampleUTs = null;
+                    // A conic stored over a revolution or more is flown around again: no head clip
+                    // on its one lap of samples, it draws whole.
+                    if (ArcSpansARevolution(seg.eccentricity, orbit.meanMotion, seg.startUT, seg.endUT))
                         sampleUTs = null;
 
                     var arc = new ForwardArc
