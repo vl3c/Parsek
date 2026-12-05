@@ -15,12 +15,13 @@ tier = "operator"
 # clears the hold and loads the save again. The headless proof is
 # ParsekScenarioOnLoadStepOrderTests.LoadFaultHold; this lane is the in-game one.
 #
-# THE FAULT. `LoadGame loadFault=ledger-load` arms a ONE-SHOT fault (automation only: the
+# THE FAULT. `LoadGame loadFault=recording-trees` arms a ONE-SHOT fault (automation only: the
 # arm is refused unless PARSEK_TEST_COMMANDS=1 armed the seam, and the dispatcher refuses the
 # arg on a load that does not start at the main menu). The next OnLoad's context takes it and
-# throws as the Cold load enters `ledger-load`: the trees, missions and milestones have
-# loaded, the ledger has not, so before the fix the next save wrote an empty ledger over the
-# fixture's nine rows. The real OnLoad catch then runs exactly as for a genuine fault.
+# throws as the Cold load enters `recording-trees`, after the save-scoped reset and before
+# the committed trees, missions and routes load, so before the fix the next save wrote the
+# save back without what the old tree guard does not cover. The real OnLoad catch then runs
+# exactly as for a genuine fault.
 #
 # THE FIXTURE `air-circuit-recorded` (SPL-1 / WRC-1's host, about 130 s per flight): a
 # Parsek save (footprint present, so no pre-Parsek backup runs) whose PARSEK node holds nine
@@ -44,7 +45,7 @@ tier = "operator"
 #   7 tight windows: the entry count, the row count and the recording count pinned exactly.
 #   8 tier: operator until measured; expected well under SPL-1's 134 s plus two loads.
 #   9 flight_efficiency.py owed after the first green flight.
-description = "The load-fault hold, in game: LoadGame loadFault=ledger-load makes the cold load of air-circuit-recorded (nine ledger rows, one committed tree) throw before the ledger loads; Parsek must hold the save inert, write its PARSEK node back verbatim on every save, show one notice, stay held across an in-session reload, and after a Quit to Main Menu clear the hold on the main-menu load and load all nine rows and both recordings cleanly. Authored 2026-12-05, not yet flown."
+description = "The load-fault hold, in game: LoadGame loadFault=recording-trees makes the cold load of air-circuit-recorded (nine ledger rows, one committed tree) throw before the ledger loads; Parsek must hold the save inert, write its PARSEK node back verbatim on every save, show one notice, stay held across an in-session reload, and after a Quit to Main Menu clear the hold on the main-menu load and load all nine rows and both recordings cleanly. Authored 2026-12-05, not yet flown."
 instanceProfile = "stock-minimal"
 tags = ["LFH", "LFH-1", "load-fault-hold", "save-safety", "main-menu", "pending-operator"]
 
@@ -56,7 +57,7 @@ craft              = []
 [driver]
 kind = "seam"
 # 1. The cold load from the main menu with the fault armed: OnLoad throws entering
-#    ledger-load, the hold arms (kind LoadFault), Parsek goes inert, the notice is queued.
+#    recording-trees, the hold arms (kind LoadFault), Parsek goes inert, the notice is queued.
 # 2. A save: the held OnSave writes the node the faulted load was handed, all 10 entries.
 # 3. An in-session reload of the same save: not from the main menu, so it stays held.
 # 4. Quit to Main Menu: its pre-exit save goes through the held OnSave too.
@@ -66,7 +67,7 @@ kind = "seam"
 # Budget arithmetic: 3 x 300 LoadGame + 120 ExitToMainMenu + 2 x 120 SaveGame = 1260; the
 # runtime budget adds the inert steps and the FLIGHT boots.
 steps = [
-  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", loadFault = "ledger-load" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", loadFault = "recording-trees" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame",       args = { name = "persistent" },                                             expect = "OK", budget = 120 },
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },                         expect = "OK", budget = 300 },
   { cmd = "ExitToMainMenu",                                                                            expect = "OK", budget = 120 },
@@ -91,7 +92,7 @@ allowedAnomalies = []
 count = { min = 2, max = 2 }
 
 [expectations.logContracts]
-# 1. The fault: armed by the seam, taken by the cold load, fired entering ledger-load.
+# 1. The fault: armed by the seam, taken by the cold load, fired entering recording-trees.
 # 2. The hold: OnLoad's catch holds the Cold load, the hold arms with kind LoadFault, the
 #    node is stashed, the gate reports the held save in FLIGHT, one notice is posted.
 # 3. Verbatim write-back: every held save writes all 10 entries of the loaded node.
@@ -99,14 +100,14 @@ count = { min = 2, max = 2 }
 # 5. The retry: the main-menu load clears the hold, loads the nine ledger rows and the tree
 #    of two recordings, finishes every store, and the next save is Parsek's own again.
 required = [
-  "\\[Backup\\] Load fault armed by the automation seam \\(LoadGame loadFault=ledger-load\\): the next OnLoad throws entering phase=ledger-load",
-  "\\[Parsek\\]\\[ERROR\\]\\[Scenario\\] OnLoad: exception phase=ledger-load [^\\n]*ex=InvalidOperationException:load fault injected by the automation seam \\(LoadGame loadFault=ledger-load\\)",
+  "\\[Backup\\] Load fault armed by the automation seam \\(LoadGame loadFault=recording-trees\\): the next OnLoad throws entering phase=recording-trees",
+  "\\[Parsek\\]\\[ERROR\\]\\[Scenario\\] OnLoad: exception phase=recording-trees [^\\n]*ex=InvalidOperationException:load fault injected by the automation seam \\(LoadGame loadFault=recording-trees\\)",
   "\\[GameModeGate\\] Parsek inert: save 'air-circuit-recorded' did not finish loading \\(a load error\\) scene=FLIGHT",
   "\\[Init\\] Startup notice posted in [A-Z]+ after [0-9]+ dropped attempt\\(s\\): Parsek could not finish loading this save",
-  "(?s)Load fault taken by this OnLoad: it throws entering phase=ledger-load.*?\\[WARN\\]\\[Scenario\\] Load fault fired by the automation seam: OnLoad throws entering phase=ledger-load.*?\\[WARN\\]\\[Scenario\\] OnLoad threw \\(phase=ledger-load kind=Cold fault=InvalidOperationException\\) before every save-scoped store loaded: holding the save.*?\\[WARN\\]\\[Backup\\] Load-fault hold armed: save='air-circuit-recorded' reason=cold-load-fault:ledger-load.*?OnLoad: load-fault hold - Parsek node kept verbatim for save pass-through \\([0-9]+ value\\(s\\), 6 node\\(s\\)\\).*?Load phases: kind=Cold status=exception-held [^\\n]* injectedFault=ledger-load:fired",
+  "(?s)Load fault taken by this OnLoad: it throws entering phase=recording-trees.*?\\[WARN\\]\\[Scenario\\] Load fault fired by the automation seam: OnLoad throws entering phase=recording-trees.*?\\[WARN\\]\\[Scenario\\] OnLoad threw \\(phase=recording-trees kind=Cold fault=InvalidOperationException\\) before every save-scoped store loaded: holding the save.*?\\[WARN\\]\\[Backup\\] Load-fault hold armed: save='air-circuit-recorded' reason=cold-load-fault:recording-trees.*?OnLoad: load-fault hold - Parsek node kept verbatim for save pass-through \\([0-9]+ value\\(s\\), 6 node\\(s\\)\\).*?Load phases: kind=Cold status=exception-held [^\\n]* injectedFault=recording-trees:fired",
   "OnSave: load-fault hold - wrote the loaded Parsek node back verbatim \\(10 entries\\); no Parsek state saved",
   "(?s)Load-fault hold armed: save='air-circuit-recorded'(?:(?!Load-fault hold cleared: ).)*?OnLoad: load-fault hold - Parsek node kept verbatim(?:(?!Load-fault hold cleared: ).)*?OnLoad: load-fault hold - Parsek node kept verbatim(?:(?!Load-fault hold cleared: ).)*?exittomainmenu complete scene=MAINMENU",
-  "(?s)exittomainmenu complete scene=MAINMENU.*?\\[Backup\\] Load-fault hold cleared: save='air-circuit-recorded' reason=fresh load from the main menu: retrying the load.*?Loaded 1 tree nodes \\(2 committed recordings \\+ 0 active-tree marker\\(s\\) \\+ 0 pending-tree marker\\(s\\)\\).*?Loaded ledger from 'GAME_STATE/LEDGER': version=[0-9]+, actions=9, parseErrors=0 unreadableRows=0 keptVerbatim=0.*?OnLoad: every save-scoped store loaded \\(cold\\).*?OnSave: saving 2 committed recordings",
+  "(?s)exittomainmenu complete scene=MAINMENU.*?\\[Backup\\] Load-fault hold cleared: save='air-circuit-recorded' reason=fresh load from the main menu: retrying the load.*?Loaded ledger from 'GAME_STATE/LEDGER': version=[0-9]+, actions=9, parseErrors=0 unreadableRows=0 keptVerbatim=0.*?Loaded 1 tree nodes \\(2 committed recordings \\+ 0 active-tree marker\\(s\\) \\+ 0 pending-tree marker\\(s\\)\\).*?OnLoad: every save-scoped store loaded \\(cold\\).*?OnSave: saving 2 committed recordings",
 ]
 forbidden = [
   # The fault must fire, once, and only where it was armed.
