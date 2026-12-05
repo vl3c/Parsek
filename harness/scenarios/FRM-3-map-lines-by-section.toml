@@ -56,9 +56,12 @@ id = "FRM-3-map-lines-by-section"
 #   3 minimal dwells - 12 s of 1x per mark, the least that prints the run line several times.
 #   4/5 not applicable (no burn flown, no coast mission). 6 fail fast - retry "once".
 #   7 tight windows - count pinned to the preset's 1.
-#   8 tier - operator until measured. 9 flight_efficiency.py owed after the first flight.
+#   8 tier - operator, measured: the first green flight took 437 s, under the 1,800 s
+#     longhaul line. 9 flight_efficiency.py owed on the PC on that flight (2026-12-05_0407).
 #
-# STATUS: AUTHORED 2026-12-04 (map lines by section step 7), never flown.
+# STATUS: AUTHORED 2026-12-04 (map lines by section step 7). First flight 2026-12-05_0215
+# PARSEK-FAIL on its preset's zero point velocities (fixed); LIVE-PROVEN 2026-12-05_0407 PASS
+# attempt 1 (437 s), every pre-registered clause matched.
 # =====================================================================================
 tier = "operator"
 description = "Map lines by section (design-map-lines-by-section.md 7.3): on gloops-airshow plus the profile-sections-map preset (one non-looped Mun flight: ascent, circularization, a parking orbit, a plane change, a short second parking orbit, transfer, Mun hyperbola, capture, Mun orbit), booted into the Tracking Station, at six marks the forward pass draws the head's own profile group: the burn or conic ahead inside it, a short stay whole, an open conic from the head, nothing of the next group."
