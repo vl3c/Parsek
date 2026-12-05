@@ -501,6 +501,9 @@ namespace Parsek
             // the orbital velocity); false for the recorded attitude. Set by each placement site,
             // read only by the final writer's seam ease (GhostAttitudeSeams).
             public bool attitudeAligned;
+            // The aligned placement's coast run, segment and pre-turn target
+            // (design-ghost-attitude-seams.md 5), read by the same seam ease.
+            public GhostCoastPlacement coast;
         }
 
         internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();
