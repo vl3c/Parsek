@@ -10857,6 +10857,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "self-authored RewindPoint needs a multi-controllable "
                                        "split plus a seam channel. No unattended run discharges them.",
         # S4.2-refly-world-preservation DROPPED 2026-08-12 - see DROPPED_2026_08_12.
+        "LFH-1-load-fault-hold.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-05_1433 (PASS "
+                                       "attempt 1, todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). "
+                                       "Debt left: the operator -> daily promotion call "
+                                       "(the PPB-3 precedent).",
         "PPB-3-backup-failure-hold.toml":
                                        "tier=operator, FLOWN GREEN 2026-11-06_1331 (PASS "
                                        "attempt 1, after a seam fix for flight-ready in an "
@@ -18953,6 +18958,70 @@ class LoadGameBackupFaultSourceSyncTests(unittest.TestCase):
         text = self._source("TestCommands", "TestCommandDispatcher.cs")
         self.assertIn("TestCommandLoadGame.TryParseBackupFault(", text)
         self.assertIn("TestCommandLoadGame.BackupFaultArgInvalidReason", text)
+
+
+class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
+    """`LoadGame loadFault=<phase>` (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, lane LFH-1).
+    Reads OUTSIDE harness/: the key, the accepted phases and the two refusal reasons of the
+    comment-stripped TestCommands/TestCommandLoadGame.cs, and the dispatcher's parse."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# LoadGame loadFault tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_key_phases_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandLoadGame.cs")
+        self.assertIn('internal const string LoadFaultKey = "%s";'
+                      % hlib.LOADGAME_LOAD_FAULT_KEY, text)
+        start = text.index("internal static readonly string[] LoadFaultPhases =")
+        body = text[text.index("{", start) + 1:text.index("}", start)]
+        self.assertEqual(hlib.LOADGAME_LOAD_FAULT_VALUES,
+                         tuple(re.findall(r'"([^"]+)"', body)))
+        self.assertIn('internal const string LoadFaultArgInvalidReason = "%s";'
+                      % hlib.LOADGAME_LOAD_FAULT_INVALID_REASON, text)
+        self.assertIn('internal const string LoadFaultNotFromMainMenuReason = "%s";'
+                      % hlib.LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON, text)
+        self.assertEqual(("LoadGame", hlib.LOADGAME_LOAD_FAULT_VALUES),
+                         hlib.VERB_SCOPED_CLOSED_ARGS[hlib.LOADGAME_LOAD_FAULT_KEY])
+        for reason in (hlib.LOADGAME_LOAD_FAULT_INVALID_REASON,
+                       hlib.LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON):
+            self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS.get(reason))
+            self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_dispatcher_refuses_a_bad_spelling_and_a_load_outside_the_main_menu(self):
+        text = self._source("TestCommands", "TestCommandDispatcher.cs")
+        self.assertIn("TestCommandLoadGame.TryParseLoadFault(", text)
+        self.assertIn("TestCommandLoadGame.LoadFaultArgInvalidReason", text)
+        self.assertIn("TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, state.Scene)", text)
+
+    def _spec(self):
+        return copy.deepcopy(load_spec("LFH-1-load-fault-hold.toml"))
+
+    def test_the_lane_validates_and_arms_its_fault_on_the_first_load(self):
+        spec = self._spec()
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        steps = spec["driver"]["steps"]
+        self.assertEqual("LoadGame", steps[0]["cmd"])
+        self.assertIn(steps[0]["args"][hlib.LOADGAME_LOAD_FAULT_KEY],
+                      hlib.LOADGAME_LOAD_FAULT_VALUES)
+
+    def test_a_load_fault_after_an_in_game_step_is_refused_pre_launch(self):
+        spec = self._spec()
+        steps = spec["driver"]["steps"]
+        loads = [i for i, s in enumerate(steps) if s.get("cmd") == "LoadGame"]
+        steps[loads[1]]["args"][hlib.LOADGAME_LOAD_FAULT_KEY] = "ledger-load"
+        errs = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any(hlib.LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON in e for e in errs), errs)
+
+    def test_a_bad_phase_is_refused_pre_launch(self):
+        spec = self._spec()
+        spec["driver"]["steps"][0]["args"][hlib.LOADGAME_LOAD_FAULT_KEY] = "ledger-recalculate"
+        errs = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any(hlib.LOADGAME_LOAD_FAULT_KEY in e and "must be one of" in e
+                            for e in errs), errs)
 
 
 class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):

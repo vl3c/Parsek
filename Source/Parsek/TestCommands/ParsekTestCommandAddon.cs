@@ -2360,6 +2360,26 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, TestCommandLoadGame.BackupFaultArgInvalidReason);
                 return;
             }
+            // loadFault= (the load-fault hold). The dispatcher already refused a bad spelling and
+            // a load that does not start at the main menu; re-parsed for the phase, fail-closed
+            // all the same, and armed below after the last refusal like backupFault=.
+            string loadFaultArg = ArgOrNull(cmd, TestCommandLoadGame.LoadFaultKey);
+            if (!TestCommandLoadGame.TryParseLoadFault(loadFaultArg, out string loadFaultPhase))
+            {
+                ParsekLog.Warn(Tag,
+                    $"loadgame rejected reason={TestCommandLoadGame.LoadFaultArgInvalidReason} loadFault={loadFaultArg}");
+                SetExecResult("REJECTED", null, TestCommandLoadGame.LoadFaultArgInvalidReason);
+                return;
+            }
+            string loadFaultSceneRefusal =
+                TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, MapScene(HighLogic.LoadedScene));
+            if (loadFaultSceneRefusal != null)
+            {
+                ParsekLog.Warn(Tag,
+                    $"loadgame rejected reason={loadFaultSceneRefusal} loadFault={loadFaultArg} scene={HighLogic.LoadedScene}");
+                SetExecResult("REJECTED", null, loadFaultSceneRefusal);
+                return;
+            }
             // THE ADMIT SIDE OF RF-3/A1 IS LOGGED HERE, and it has to be: the refusal Warns
             // with its reason, but a load that was ADMITTED past the recording-active guard
             // used to be indistinguishable in KSP.log from a load taken with no recorder at
@@ -2432,6 +2452,9 @@ namespace Parsek.TestCommands
             // ParsekScenario.OnLoad is this load's: it consumes the fault or drops it.
             if (armBackupFault)
                 PreParsekBackup.ArmAutomationFaultForNextAttempt("LoadGame backupFault=fail");
+            if (loadFaultPhase != null)
+                PreParsekBackup.ArmAutomationLoadFault(
+                    loadFaultPhase, armed, "LoadGame " + TestCommandLoadGame.LoadFaultKey + "=" + loadFaultPhase);
 
             // playerLoad=true: the player's load of a save file. Stock's player load paths
             // (QuickSaveLoad's F9, the pause-menu and main-menu Load) fire onGameStatePostLoad

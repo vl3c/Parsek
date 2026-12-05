@@ -2577,7 +2577,20 @@ namespace Parsek
             {
                 Node = node;
                 this.stopwatch = stopwatch;
+                // The automation seam's one-shot load fault (LoadGame loadFault=<phase>) belongs
+                // to this load: taken here whether or not the load reaches its phase.
+                InjectedFaultPhase = PreParsekBackup.TakeAutomationLoadFault();
             }
+
+            /// <summary>The phase this load throws entering (the seam's one-shot load fault), or null.</summary>
+            internal string InjectedFaultPhase { get; }
+
+            /// <summary>Whether the injected load fault fired.</summary>
+            internal bool InjectedFaultFired { get; private set; }
+
+            /// <summary>The message of the exception the injected load fault throws.</summary>
+            internal const string InjectedLoadFaultMessagePrefix =
+                "load fault injected by the automation seam (LoadGame loadFault=";
 
             internal ConfigNode Node { get; }
             internal IReadOnlyList<Recording> Recordings;
@@ -2603,6 +2616,14 @@ namespace Parsek
                     phase = value;
                     phases.Add(value);
                     phaseStartMs.Add(stopwatch != null ? stopwatch.ElapsedMilliseconds : 0L);
+                    if (InjectedFaultPhase != null && !InjectedFaultFired
+                        && string.Equals(value, InjectedFaultPhase, StringComparison.Ordinal))
+                    {
+                        InjectedFaultFired = true;
+                        ParsekLog.Warn("Scenario",
+                            "Load fault fired by the automation seam: OnLoad throws entering phase=" + value);
+                        throw new InvalidOperationException(InjectedLoadFaultMessagePrefix + value + ")");
+                    }
                 }
             }
 
@@ -2635,6 +2656,9 @@ namespace Parsek
                         .Append(phaseStartMs[i].ToString(CultureInfo.InvariantCulture)).Append("ms");
                 }
                 sb.Append(']');
+                if (InjectedFaultPhase != null)
+                    sb.Append(" injectedFault=").Append(InjectedFaultPhase)
+                        .Append(InjectedFaultFired ? ":fired" : ":not-reached");
                 return sb.ToString();
             }
         }
