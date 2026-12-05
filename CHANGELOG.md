@@ -43,6 +43,8 @@ Not released yet.
   once the file reads. (UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD)
 - **Parsek's files are flushed to disk before they replace the old ones,** so a power cut while
   saving cannot leave a recording or a rewind point empty. (SAFE-WRITE-NO-FLUSH-BEFORE-SWAP)
+- **A Parsek data file left missing by a crash mid-save is put back on the next load,** from the
+  copies the save left beside it. (SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING)
 
 ## 1.0.4
 
