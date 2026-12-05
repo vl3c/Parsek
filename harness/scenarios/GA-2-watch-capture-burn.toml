@@ -98,6 +98,8 @@ id = "GA-2-watch-capture-burn"
 #
 # THE CLOCK (V7M, measured to the digit on every flight since 2026-08-08):
 #   relaunchUt = 1,077,505.6991544911, ut0 = 34.44, so loop UT = recorded UT + 1,077,471.259.
+#   (cycle-1 values below; the steps fly cycle 3 = each value + 2,154,942.518:
+#   3509348.5 / 3509393.5 / seam 3509414.9 / 3509443.5)
 #   1354406 = rec 276934.74  AP-1's / V7M's cycle-1 epoch; EnterWatchMode measured OK there
 #                            (phaseDist 144.4 km, inside the 200 km near watch);
 #   1354451 = rec 276979.74  end of the 10x leg, 21.4 s of game time before the run end
@@ -138,7 +140,7 @@ id = "GA-2-watch-capture-burn"
 #     flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "FLOWN ONCE PASS 2026-12-05_0206 (DLL 9cd3fc4b5, pre-turn jumpDeg 114.4); SPEC CHANGED AFTER IT, owes a re-flight predicted to red on the pre-turn gate while the loop frame mismatch stands (todos GHOST-ATTITUDE-FOLLOW-RECORDING, LOOP-BODY-FIXED-PHASE-MISMATCH); a non-loop reshape is blocked on this fixture (no launch save, clock past the burn). AP-1's Minmus loop subject (minmus-orbit-recorded, cycle 1): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
+description = "FLOWN ONCE PASS 2026-12-05_0206 (DLL 9cd3fc4b5, pre-turn jumpDeg 114.4); SPEC CHANGED AFTER IT: the recorded roll is kept, and the watch moved from loop cycle 1 (Minmus 241 deg off its recorded turn, todo LOOP-BODY-FIXED-PHASE-MISMATCH) to cycle 3 (3.7 deg); a non-loop shape is blocked on this fixture (no launch save, clock past the burn). Owes the re-flight. AP-1's Minmus loop subject (minmus-orbit-recorded, loop cycle 3, where Minmus is within about 4 deg of its recorded turn): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
 instanceProfile = "stock-minimal"
 tags = ["GA-2", "watch-mode", "ghost-attitude", "loop-playback", "minmus", "moon",
         "orbital-checkpoint", "capture-burn", "pending-flight"]
@@ -160,15 +162,18 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
-  # Cycle 1, rec 276934.7: 66 s of game time before the capture warp-out, on rails.
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  # Cycle 3 (loop UT = rec + 3,232,413.777; V7M measured relaunchUt 3,232,448.217), rec
+  # 276934.7: 66 s of game time before the capture warp-out, on rails. Cycle 3 because
+  # Minmus has turned only about 3.7 deg extra there (241.2 deg at cycle 1, todo
+  # LOOP-BODY-FIXED-PHASE-MISMATCH), so the loop frame mismatch does not swamp the attitude.
+  { cmd = "TimeJump", args = { ut = "3509348.5" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   { cmd = "MissionMark", args = { label = "ga2-watch" },                     expect = "OK" },
   # To rec 276979.7 at 10x: 21.4 s left, above the 15 s a 10x pre-turn starts at.
-  { cmd = "WarpToUT", args = { ut = "1354451", maxRate = "10" },             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "3509393.5", maxRate = "10" },             expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ga2-approach" },                  expect = "OK" },
   # 1x through the pre-turn, the warp-out seam (rec 277001.1) and the burn (to 277024.8).
-  { cmd = "WarpToUT", args = { ut = "1354501", maxRate = "1" },              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "3509443.5", maxRate = "1" },              expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ga2-done" },                      expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
