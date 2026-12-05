@@ -313,6 +313,30 @@ namespace Parsek.Tests
             Assert.Equal(1, PatchCount);
         }
 
+        // A sandbox load's deferred seed walk returns early by design (no currency to seed):
+        // the fallback pays the same one patch, but it is a designed path, so Info, never Warn
+        // (the log validator reads the WRN surface).
+        [Fact]
+        public void OwedPatch_WhenTheLoadsWalkSkippedByDesign_IsPaidOnceAndLoggedAtInfo()
+        {
+            SeedCareer(500.0);
+            var tree = InstallCommittedFlight();
+            ParsekScenario.CurrentTimelineUTProviderForTesting = () => 200.0;
+            ParsekScenario.SetOnLoadInProgressForTesting(true);
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+            ParsekScenario.SetOnLoadInProgressForTesting(false);
+            Assert.True(LedgerOrchestrator.IsLoadCommitPatchOwed);
+
+            LedgerOrchestrator.PayOwedLoadCommitPatch(200.0, cutoffScene: true, loadWalkSkippedByDesign: true);
+
+            Assert.False(LedgerOrchestrator.IsLoadCommitPatchOwed);
+            Assert.Equal(1, PatchCount);
+            Assert.Contains(logLines, l => l.Contains("[INFO]") && l.Contains(Tag)
+                && l.Contains("which skipped by design"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]")
+                && l.Contains("left its KSP state patch to the load's own walk"));
+        }
+
         [Theory]
         [InlineData(true, false, false, false, true, true, true)]
         [InlineData(false, false, false, false, true, true, false)]

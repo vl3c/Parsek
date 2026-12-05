@@ -243,16 +243,25 @@ namespace Parsek
         /// load stopped between the commit and its own walk): one current-timeline walk at the
         /// live clock, the walk the load would have run. One-shot: the owed mark is cleared
         /// before the walk, so a walk that throws is not retried every frame.
+        /// <paramref name="loadWalkSkippedByDesign"/> is true when the load's walk returned early on
+        /// purpose (a sandbox has no currency to seed): the same walk, logged at Info, because
+        /// the Warn is for a load that stopped.
         /// </summary>
-        internal static void PayOwedLoadCommitPatch(double currentUT, bool cutoffScene)
+        internal static void PayOwedLoadCommitPatch(double currentUT, bool cutoffScene,
+            bool loadWalkSkippedByDesign = false)
         {
             if (!loadCommitPatchOwed)
                 return;
             loadCommitPatchOwed = false;
-            ParsekLog.Warn(Tag,
-                "An OnLoad commit left its KSP state patch to the load's own walk, which did not run: " +
-                "patching now at currentUT=" + currentUT.ToString("R", CultureInfo.InvariantCulture) +
-                " cutoffScene=" + cutoffScene);
+            string detail = "patching now at currentUT=" + currentUT.ToString("R", CultureInfo.InvariantCulture) +
+                " cutoffScene=" + cutoffScene;
+            if (loadWalkSkippedByDesign)
+                ParsekLog.Info(Tag,
+                    "An OnLoad commit left its KSP state patch to the load's own walk, which skipped by design " +
+                    "(no currency to seed): " + detail);
+            else
+                ParsekLog.Warn(Tag,
+                    "An OnLoad commit left its KSP state patch to the load's own walk, which did not run: " + detail);
             if (cutoffScene)
                 RecalculateAndPatchForCurrentTimelineIfFutureActions(currentUT, OwedLoadCommitPatchReason);
             else

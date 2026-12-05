@@ -253,6 +253,13 @@ namespace Parsek
         private bool deferredSeedWalkPending;
 
         /// <summary>
+        /// True when this load's <see cref="DeferredSeedAndRecalculate"/> returned early on purpose
+        /// (no currency singletons: sandbox), so an owed OnLoad-commit patch paid by the fallback
+        /// is a designed path, logged at Info rather than Warn.
+        /// </summary>
+        private bool deferredSeedWalkSkippedByDesign;
+
+        /// <summary>
         /// The fallback for an OnLoad commit's KSP patch whose load walk did not run (the load
         /// stopped between the commit and its own walk): once nothing else will patch (no load,
         /// no rewind adjustment, no deferred seed pending) and the pools and the clock are ready,
@@ -279,7 +286,8 @@ namespace Parsek
                 return;
             }
             LedgerOrchestrator.PayOwedLoadCommitPatch(
-                ledgerNowUT, IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene));
+                ledgerNowUT, IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene),
+                deferredSeedWalkSkippedByDesign);
         }
 
         /// <summary>
@@ -308,6 +316,7 @@ namespace Parsek
             // Set before the first yield, so inside the OnLoad that starts the coroutine: an
             // OnLoad commit later in the same OnLoad leaves its KSP patch to this walk.
             deferredSeedWalkPending = true;
+            deferredSeedWalkSkippedByDesign = false;
             yield return null;
 
             // Phase 1: wait for the currency singletons to exist (non-null).
@@ -331,6 +340,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose("Scenario",
                     "DeferredSeed: no resource singletons available (sandbox mode) — skipping");
+                deferredSeedWalkSkippedByDesign = true;
                 deferredSeedWalkPending = false;
                 yield break;
             }
