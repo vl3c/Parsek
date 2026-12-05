@@ -633,4 +633,88 @@ namespace Parsek.Tests
             Assert.True(GhostTrajectoryPolylineRenderer.HasForwardArcSetForTesting(other));
         }
     }
+
+    /// <summary>The stay read's head-leg fact for a member the walk has not reached
+    /// (<c>Driver.CachedHeadLegDraws</c>, review note 4): true only when one of the member's
+    /// cached legs holds the head inclusively and carries two points, the walk's own head gate.
+    /// It reads the static polyline cache, so it runs with the other tests that touch it.</summary>
+    [Collection("Sequential")]
+    public class MapGroupCachedHeadLegTests : IDisposable
+    {
+        public MapGroupCachedHeadLegTests()
+        {
+            ParsekLog.SuppressLogging = true;
+            GhostTrajectoryPolylineRenderer.Clear();
+        }
+
+        public void Dispose()
+        {
+            GhostTrajectoryPolylineRenderer.Clear();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private static bool HeadLegDraws(string recordingId, double headUT)
+        {
+            System.Reflection.MethodInfo m = typeof(GhostTrajectoryPolylineRenderer.Driver).GetMethod(
+                "CachedHeadLegDraws",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(m);
+            return (bool)m.Invoke(null, new object[] { recordingId, headUT });
+        }
+
+        private static GhostTrajectoryPolylineRenderer.LegPolyline Leg(double start, double end, int points)
+        {
+            return new GhostTrajectoryPolylineRenderer.LegPolyline
+            {
+                lats = new double[points], lons = new double[points], alts = new double[points],
+                startUT = start, endUT = end,
+            };
+        }
+
+        private static void Put(string recordingId, params GhostTrajectoryPolylineRenderer.LegPolyline[] legs)
+        {
+            var cache = (Dictionary<string, GhostTrajectoryPolylineRenderer.LegPolylineSet>)
+                GhostTrajectoryPolylineRenderer.CacheForTesting;
+            cache[recordingId] = new GhostTrajectoryPolylineRenderer.LegPolylineSet { legs = legs };
+        }
+
+        // catches: a member with no cached legs (or no id) read as drawing a leg, which would
+        // answer every unreached member's line as owned by the polyline.
+        [Fact]
+        public void NoIdOrNoCachedLegs_DrawsNoLeg()
+        {
+            Put("nolegs", null);
+            Assert.False(HeadLegDraws(null, 150.0));
+            Assert.False(HeadLegDraws("", 150.0));
+            Assert.False(HeadLegDraws("unknown", 150.0));
+            Assert.False(HeadLegDraws("nolegs", 150.0));
+        }
+
+        // catches: the head gate read half-open or exclusive, unlike the walk's inclusive one.
+        [Fact]
+        public void TheHeadIsHeldInclusively()
+        {
+            Put("r", Leg(100.0, 200.0, 2));
+            Assert.False(HeadLegDraws("r", 99.9));
+            Assert.True(HeadLegDraws("r", 100.0));
+            Assert.True(HeadLegDraws("r", 150.0));
+            Assert.True(HeadLegDraws("r", 200.0));
+            Assert.False(HeadLegDraws("r", 200.1));
+        }
+
+        // catches: a one-point leg read as drawing (the walk skips it), and a scan that stops at
+        // the first leg holding the head.
+        [Fact]
+        public void AOnePointLegDoesNotDraw_ALaterLegHoldingTheHeadDoes()
+        {
+            Put("one", Leg(100.0, 200.0, 1));
+            Assert.False(HeadLegDraws("one", 150.0));
+
+            Put("two", Leg(100.0, 200.0, 1), Leg(300.0, 400.0, 2), Leg(150.0, 250.0, 3));
+            Assert.True(HeadLegDraws("two", 160.0));
+            Assert.False(HeadLegDraws("two", 260.0));
+            Assert.True(HeadLegDraws("two", 350.0));
+        }
+    }
 }

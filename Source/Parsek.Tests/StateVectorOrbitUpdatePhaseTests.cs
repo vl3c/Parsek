@@ -413,6 +413,61 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("rec=z1"));
         }
 
+        /// <summary>A zero recorded velocity on an Absolute point: the update refuses before the
+        /// segment-drive clear, so it returns false having changed no drive store, no orbit and
+        /// no applied body (a reseed past the refusal would clear the drive stores first).</summary>
+        [UnityEntryFact]
+        public void UpdateRefusal_ReturnsBeforeTheDriveClearAndTheReseed()
+        {
+            CelestialBody kerbin = Kerbin();
+            GhostMapPresence.FindBodyByNameForTesting = name => kerbin;
+            Vessel ghost = StateVectorOrbitUpdateCharacterizationTests.SvGhost(0, 9140u);
+            Orbit before = ghost.orbitDriver.orbit;
+            GhostMapPresence.ghostOrbitBounds[9140u] = (400.0, 600.0);
+            GhostMapPresence.ghostBodyFrameOrbitBounds[9140u] = (400.0, 600.0);
+            GhostMapPresence.ghostOrbitLoopShiftedPids.Add(9140u);
+            GhostMapPresence.ghostOrbitEpochShift[9140u] = 2000.0;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("r0",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 100, 900));
+
+            bool result = GhostMapPresence.UpdateGhostOrbitFromStateVectors(
+                0, rec, StateVectorOrbitUpdateCharacterizationTests.Pt(500, speed: 0f), 500.0,
+                loopEpochShiftSeconds: 2000.0);
+
+            Assert.False(result);
+            Assert.Contains(logLines, l => l.Contains("[WARN][GhostMap] update-state-vector-refused: rec=r0 idx=0")
+                && l.Contains("reason=velocity-zero") && l.Contains("keptOrbit=true"));
+            Assert.DoesNotContain(logLines, l => l.Contains("cleared stale segment-drive state"));
+            Assert.DoesNotContain(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity"));
+            Assert.Same(before, ghost.orbitDriver.orbit);
+            Assert.Equal((400.0, 600.0), GhostMapPresence.ghostOrbitBounds[9140u]);
+            Assert.True(GhostMapPresence.ghostBodyFrameOrbitBounds.ContainsKey(9140u));
+            Assert.Contains(9140u, GhostMapPresence.ghostOrbitLoopShiftedPids);
+            Assert.Equal(2000.0, GhostMapPresence.ghostOrbitEpochShift[9140u]);
+            Assert.False(GhostMapPresence.ghostLastAppliedOrbitBody.ContainsKey(9140u));
+        }
+
+        /// <summary>The same seed on the create path: no ghost is built, nothing is registered at
+        /// the index, and <c>retryLater</c> is true so the caller keeps its pending entry.</summary>
+        [UnityEntryFact]
+        public void CreateRefusal_ReturnsNullWithRetryLater()
+        {
+            CelestialBody kerbin = Kerbin();
+            GhostMapPresence.FindBodyByNameForTesting = name => kerbin;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("c0",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 100, 900));
+
+            Vessel created = GhostMapPresence.CreateGhostVesselFromStateVectors(
+                3, rec, StateVectorOrbitUpdateCharacterizationTests.Pt(500, speed: 0f), 500.0,
+                out bool retryLater);
+
+            Assert.Null(created);
+            Assert.True(retryLater);
+            Assert.False(StateVectorOrbitUpdateCharacterizationTests.GhostsByIndex.ContainsKey(3));
+            Assert.Contains(logLines, l => l.Contains("[WARN][GhostMap] create-state-vector-refused: rec=c0 idx=3")
+                && l.Contains("reason=velocity-zero") && l.Contains("retryLater=true"));
+        }
+
         // ---------------------------------------------------------------- renderer + applied body
 
         [UnityEntryFact]

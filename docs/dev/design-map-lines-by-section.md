@@ -1,15 +1,18 @@
 # Map and Tracking Station lines by Mission Profile section
 
-Status: DESIGN (2026-12-03, revised after a clean review the same day); steps 1 and 2 BUILT
+Status: BUILT (2026-12-03 design, revised after a clean review the same day); steps 1 and 2 BUILT
 2026-12-04, step 3 BUILT (log only) 2026-12-04 and its three lanes flown green the same day, step 4
 BUILT 2026-12-04 (the group decides the forward window), its three lanes flown green the same day,
 step 5 BUILT 2026-12-04 (legs drawn from the head to the stop), step 6 BUILT 2026-12-04 (the arc
-patch clip and the full stay), their nine lanes flown green on the step 6 build the same day
-(7.4). Todo
-MAP-LINES-BY-PROFILE-SECTION. Owner ruling of 2026-12-03 (`design-mission-profile.md` 4.10).
-Replaces, once built, the draw-window clause of `design-map-ts-render-architecture.md` Appendix A
-("a later orbit or transfer appears only once the ghost is on it") and its "NEXT, not built"
-section.
+patch clip and the full stay), their nine lanes flown green on the step 6 build the same day,
+step 7 BUILT 2026-12-04 (forward arcs from the head, the stay ellipse with no stock line, the
+leg-less entry) and its fix-up flown green 2026-12-05 with FRM-3 live-proven, step 8 (docs and
+test pins) 2026-12-05 (7.4). Shipped in PRs #3021, #3025, #3031 and #3038 and the step 8 docs PR.
+Todo MAP-LINES-BY-PROFILE-SECTION (closed). Owner ruling of 2026-12-03
+(`design-mission-profile.md` 4.10). It replaced the draw-window clause of
+`design-map-ts-render-architecture.md` Appendix A ("a later orbit or transfer appears only once the
+ghost is on it") and its "NEXT, not built" section; that doc now states the rule as built ("The map
+line follows the Mission Profile section") and points here for the detail.
 
 This file says what the map and the Tracking Station draw for a ghost under the new rule, in terms
 of the mechanisms that exist today, and in which order to build it. It adds no line kind, no
@@ -80,7 +83,7 @@ not where time warp started or a recording row ended.
   undock edges or to the below-surface rule for a conic.
 - No change to loops (mission loop units and standalone Recordings-tab loops), re-aimed arrivals,
   overlap copies or supply route units (2.8, 5).
-- No "full path for the watched or selected ghost" (Fable's option D, todo line 274): not built.
+- No "full path for the watched or selected ghost" (Fable's option D, todo MAP-FUTURE-ORBITS-DRAWN): not built.
 - No change to the Profile window, the Recordings table or any recording, save or split rule.
   Groups are computed when drawn and stored nowhere.
 - No change to the Director's own phase labels (5).
@@ -156,7 +159,7 @@ inside the lookup. No new static, no new backward layer pair (the controller alr
 Display; a separate host type in Controllers added one, so the logic lives on the controllers). The
 text-scan knot grows by the two Display types (453 to 455, `scripts/arch/test_archview.py`, because
 `MapLineGroups` names `MissionPhaseAnalyzer` and `RecordingOptimizer`); the IL residue holds at 124.
-The arc Prefix is not wired yet (step 6).
+The arc Prefix was wired in step 6 (2.8 "As built (step 6)").
 
 ### 2.3 What the map needs added to the lookup (all additive)
 
@@ -203,7 +206,8 @@ As built (step 1, 2026-12-04):
   `FromSegment` keeps its own no-facts branch. A measured orbit is not read through it: its
   thresholds carry the margin (`FromMeasured`), and the map reads a measured orbit only through
   `ProfileOrbit.Kind`, which is margin-aware (8.2 A19).
-- Not built in step 1: the controllers' cache instances (2.2), with the wiring in step 3.
+- Not built in step 1: the controllers' cache instances (2.2); built with the wiring in step 3
+  (2.2 "As built").
 
 ### 2.4 Groups from sections
 
@@ -320,7 +324,9 @@ elements (3.5). The full-ellipse test is PER PIECE, never per group:
   so the falling piece is its own group, and it is open).
 - A points-only stretch in a G2 group is a stay piece when the section (or the maneuver that opened
   the piece) carries bound, clear elements, stored or measured (Profile step 3); else it is drawn
-  as its traced line ahead of the ghost (3.2).
+  as its traced line ahead of the ghost (3.2). As built (step 7): only stored elements draw an
+  ellipse; a measured set has no node, argument of periapsis or anomaly, so it is refused and the
+  stretch keeps its traced line (3.5 "As built", todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT).
 
 ### 2.6 Lines, chains and branch points
 
@@ -374,10 +380,10 @@ per-frame fallback, and on a frame whose lines are rate-limited away it allocate
   only of a looped member (step 3 memoized it for up to 60 frames; step 4 replaced the memo with
   the exact per-frame fact below).
 
-At step 3 the answer was logged and read by nothing else (7.4 step 3); from step 4 it decides the forward window (3.1). The owed flights read the `ms=` of
-`Map groups built:` (with the `Recording sections built:` line beside it); step 4 does not start
-before that number is read on a large tree (a career save with several long missions), because
-step 4 makes the build a draw dependency rather than a log one.
+At step 3 the answer was logged and read by nothing else (7.4 step 3); from step 4 it decides the forward window (3.1). The step 3 flights read the `ms=` of
+`Map groups built:` (with the `Recording sections built:` line beside it); step 4 waited for that
+number on a large tree (a career save with several long missions), because step 4 makes the build a
+draw dependency rather than a log one. Both readings are below.
 
 Read 2026-12-04 on the three small fixture trees (draft PR #3025 at 2922756bf): `ms=4.24`
 (1 line, 1 recording, 4 groups), `ms=4.17` and `ms=4.13` (2 lines, 3 recordings, 4 groups), each
@@ -882,9 +888,14 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   pid; with body-frame bounds, hidden past or before them except the parking hold past the end on a
   finite ellipse, hidden when applied bounds exist and do not hold the head, else shown
   (`visible-body-frame`); with none, hidden while the Director tracks the pid. It does not read the
-  below-atmosphere hide (a live orbit of the stay's shape is clear of the atmosphere; a stale one is
-  `stock-not-live` and draws the ellipse anyway) or the post-polyline-release grace (a Patches
-  constant the Display module may not name). A line that does not show is never counted as the stay
+  below-atmosphere hide (a live orbit of the shape of a bound, clear stay conic is clear of the
+  atmosphere; a stale one is `stock-not-live` and draws the ellipse anyway) or the
+  post-polyline-release grace (a Patches constant the Display module may not name). One gap: a
+  closed conic stored over a period counts as a full stay whatever its periapsis
+  (`ResolveArcClip`'s full-period branch), so an atmosphere-dipping one (a packed background vessel,
+  `packedInsideAtmosphere`) is read as shown while the Postfix hides it below the atmosphere, and the
+  same-stay skip then drops the later conics of its shape (todo
+  MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE). A line that does not show is never counted as the stay
   (`StockLineFullAtHead` returns false), so the ellipse draws (`traced-stretch`), and the forward
   pass's same-stay conic skip applies only when the stay is drawn by one of the two. Before the
   fix-up a traced stretch whose visible bounds were carried across the gap
@@ -984,9 +995,9 @@ new group's pieces enter it. The design adds no proto line toggle of its own:
 - Under high time warp a frame can jump over whole groups; skipped groups are never drawn, and the
   change line counts them (`skipped=n`, 7.1).
 
-The architecture doc's section 14 says `line-blink` carries THREE exemptions
+The architecture doc's section 14 said `line-blink` carries THREE exemptions
 (`design-map-ts-render-architecture.md:734`); the code has four (`MapRenderTrace.cs:1115-1149`).
-Fixed in step 8.
+Fixed in step 8: it now names all four.
 
 ## 4. Worked shapes
 
@@ -1101,7 +1112,8 @@ Groups: the stretch before the atmosphere entry reads either SuborbitalHop (a la
 never reaches orbit, `Grouping.cs:144-145`) or Unclassified "falling with no ascent or deorbit
 recorded" (`Grouping.cs:299-300`, the review's reading); the entry reads Reentry. Either way G4b
 merges them with the Reentry into one falling group that ends at the line's end, 2348.55 (the
-chain's data end). The first flight of step 3 (log only) prints which reading the plan gave.
+chain's data end). The step 3 flights read the falling group (`group=Fall groupEnd=2348.5
+groupSrc=profile`, 7.3).
 
 | Moment | Today (FW-23 / RF-7M readings) | After |
 |--------|-------------------------------|-------|
@@ -1151,14 +1163,14 @@ FRM-2's pins hold the same way (7.3).
 | C2 | `TryGetVisibleOrbitBoundsForGhostVessel`, the icon drive and `GhostOrbitArcCheck` are unchanged. | A source gate: the head clip is called from `GhostOrbitArcPatch.Prefix` only; the renderer calls the bounds helper read-only. Step 6: no edit to the bounds helper, the icon drive or `GhostOrbitArcCheck`; `MapGroupDrawGateTests` holds the Prefix to its one bounds read and the arc decision to the Prefix and the forward pass's stay test (which reads the bounds only). |
 | C3 | Marker authority (`ShouldDrawNonProtoMarkerForGhost`, the icon floor, `ghostsWithSuppressedIcon`, `IsIconSuppressed`) is unchanged; the marker rides the leg at the ghost. | `points3` and `scratchScaledSpace` stay full; the head's leg always draws its bracket pair; existing anchoring cells. Step 5: `MapLegDrawRangeTests.MarkerRide_StaysOnTheDrawnRange`, `ResolveLegClip_HeadLeg_AlwaysDraws`; no marker code changed but the extracted `ResolveMarkerBracket`. |
 | C4 | `drewNonOrbitalLegRecordings` is published on an actual draw only; a partial draw keeps at least two samples; forward arcs (3.5's ellipse included) never publish. | `ResolveLegDrawIndexRange` cells. Step 5: the head leg's enqueue and publish (`WillLegDraw`, `anyDrawn`) are untouched, the clip is applied after them and only narrows the range (`ResolveLegDrawWindow_WholeLegWithoutAClip`, `ResolveLegClip_HeadLeg_AlwaysDraws`). |
-| C5 | No new `RecordLineIntent` stamp site; `IsLineBlink`'s four exemptions untouched; no `line-blink` on the non-loop lanes RF-7M, RF-7T, RF-8, S1.6-render-parity, V1-map-dwell-mun-orbit, VN-13. | `LineBlinkWindowExitExemptionTests`; the lanes fly in steps 5 to 7. Step 6: the Prefix changes only the shape of a line the bounds already show (a full ellipse returns to stock, as the full-period branch always did); the gate reds a `RecordLineIntent` in `GhostOrbitArcPatch`. |
+| C5 | No new `RecordLineIntent` stamp site; `IsLineBlink`'s four exemptions untouched; no `line-blink` on the non-loop lanes RF-7M, RF-7T, RF-8, S1.6-render-parity, V1-map-dwell-mun-orbit, VN-13. | `LineBlinkWindowExitExemptionTests`; the lanes flew PASS on the step 5, 6 and 7 builds and the step 7 fix-up build (7.3). Step 6: the Prefix changes only the shape of a line the bounds already show (a full ellipse returns to stock, as the full-period branch always did); the gate reds a `RecordLineIntent` in `GhostOrbitArcPatch`. |
 | C6 | The debris rule, dock and undock edges, and the below-surface conic rule (`IsOrbitSegmentBelowSurface`) are unchanged. | Existing cells. |
 | C7 | Loops (mission loop units and standalone Recordings-tab loops, any interval unit, overlapping or not, every cycle), re-aim, overlap copies and routes are byte-identical, including when toggled after the groups were built. | Per-frame fallback (2.8); the existing loop cells pass unchanged; the toggle-after-build cell; `MapGroupLoopRunTests` (a standalone loop on its replay cycle and its first pass, a non-overlapping auto-interval loop, a chain with one looping member, a loop-synced child, and the mirror: the loop switched off gets its group) and `MapGroupFallbackTests.LoopFact_FallsBack_AfterUnitAndOverlap`. |
 | C8 | A recording with no group draws exactly today's window. | Every existing `ResolveDrawStopUT_*`, `ResolveDrawFromUT_*`, `RunDrawWindow_*`, `IsBridgeConicOutsideDrawWindow_*`, `ShouldDrawLegAtHeadUT_*`, `ShouldDrawForwardLeg_*`, `SelectForwardArcSegmentIndices_*`, `PredictedTail_*` cell passes unchanged, plus `MapGroupWindowTests.NoGroup_IsTodaysWindow`. C8 is held by these behaviour cells, not by the source gate: the gate pins where the window is decided, not what the no-group pair computes. Measured on the step 4 fix-ups: replacing the no-group stop with `window.StopUT` passes the gate and reds `MapGroupForwardRunWindowTests.NoGroup_IsTodaysWindowForEveryReason`, `GhostTrajectoryPolylineBuildTests.RunDrawWindow_GroupedTransfer_DrawsTheTransferArcFromTheBurnStart`, `GhostTrajectoryPolylineBuildTests.IsBridgeConicOutsideDrawWindow_GroupEnd_ArmsTheBurnToArcBridge` and `MissionProfileSectionsMapTests.Step4_Frm2Preset_GroupedWindowIsTodays`; replacing the no-group from with the bare head reds `NoGroup_IsTodaysWindowForEveryReason` (its sweep holds a head in the gap before a new SOI's first conic, the one reachable shape where the run starts after the head). |
 | C9 | Nothing draws before a recording starts. | FRM-1; `FutureRecordingMap_DrawsNoRunBeforeItsStartAndOneAfter`. |
 | C10 | No new line kind, colour, marker, window, setting or screen message. | Review; `design-gui-inventory.md` tallies unchanged. |
 | C11 | No save, recording or split-rule change; groups stored nowhere. | No codec edit; `SaveFormatTests` unchanged. |
-| C12 | The parity oracle reads the same arrays. | S1.6-render-parity flies in step 5. Step 5 fills `points3` / `scratchScaledSpace` whole; only `drawStart` / `drawEnd` move, which the map geometry dump's drawn points follow. |
+| C12 | The parity oracle reads the same arrays. | Step 5 fills `points3` / `scratchScaledSpace` whole; only `drawStart` / `drawEnd` move, which the map geometry dump's drawn points follow (xUnit `MapLegDrawRangeTests.ResolveLegDrawWindow_WholeLegWithoutAClip`, `MarkerRide_StaysOnTheDrawnRange`). Flown: S1.6-render-parity (the GhostMap batch in FLIGHT with the map-render tracer on; its faithful-parity summary read `overTolerance=0` on the step 7 and fix-up builds) on the step 5, 6 and 7 builds and the step 7 fix-up build, and H44-ghost-map-trackstation (the same category's Tracking Station slice: the parity baseline on a faithful ghost, the polyline leg builders and the TracedPath owned-leg draw) on the step 5, 6, guard, 7 and fix-up builds, every run `failed=0` (7.3, `autotest-status.md`). The faithful-parity summary compares the live orbit with the recorded conic, not the leg arrays; the rendered-vs-recorded leg lens (`CaptureRenderedVsRecordedLegGeometry`) reads `points3`, which stays full. |
 | C13 | The Director's ownership is unchanged. | `PolylineDriverWalkDeleteGateTests`; the clip reaches `TryDrawOwnedLeg` as two parameters and changes no ownership decision (`MapGroupDrawGateTests` pins the pass-through). |
 | C14 | Architecture: Display does not reference Missions (no cycle: the knot-residue ratchet, `scripts/arch/test_semantic.py`), no new backward layer pair (`test_semantic_layers.py`), no new headless leak in Missions or Recording (`test_ilheadless.py`), no new untagged mutable static (`test_static_lifetimes.py`). | `scripts/arch` suites after a Debug build. |
 
@@ -1311,7 +1323,8 @@ Expected unchanged: `curIdx`, `runStart`, `stopUT` and `reason` still come from
 `ComputeForwardWindow`; `drawFrom` is the head in both paths; G2b's cuts end the groups at 581.16 and
 1781.16 (printed `581.2`, `1781.2`); no conic lies ahead inside a group, so `runLegs+=0 runArcs+=0`;
 the appended tokens come after `drawStop=`, which line 92 and 93 follow with `[\s\S]*`. A fallback
-gives today's tokens. After the step 3 flight, add a `groupSrc=` pin.
+gives today's tokens. After the step 3 flight, add a `groupSrc=` pin (done in step 4: the group
+clause is pinned to the step 3 readings, `groupSrc=profile`).
 
 FW-23-far-watch-predicted-tail-rendered (`harness/scenarios/FW-23-far-watch-predicted-tail-rendered.toml`;
 the map marks are `fw23-map` after `WarpToUT 1500`, line 105-106, and `fw23-map-done` after 2300):
@@ -1354,13 +1367,16 @@ RF-7M-predicted-tail-map-render (`harness/scenarios/RF-7M-predicted-tail-map-ren
   `Render run: rec=32ca55469ac1400da66fcebb3c791d65 [^\n]* runLegs\+=[1-9][^\n]*drawStop=2348\.[56] [^\n]*groupSrc=profile`
   after the step 3 (log only) flight confirms the chain head answers with the line's groups. If that
   flight reads `groupSrc=fallback:<reason>` for the chain head, the pin stays `drawStop=Infinity`
-  and the reason is filed as a lookup gap.
+  and the reason is filed as a lookup gap. Done in step 4: the step 3 flights read
+  `groupSrc=profile` and RF-7M was re-pinned; it matched on every build since.
 - The other required lines (`Polyline build: rec=8da7...`, `excluded 2 below-surface orbit segments
   from cover rec=8da7...`, `Polyline legs: rec=8da7... count=2 `, the leg span line) are build lines
   and do not move; its forbidden `line-blink` and `icon-jump` hold (C5).
 
 FRM-1, RF-7T, RF-8, S1.6-render-parity, V1-map-dwell-mun-orbit, VN-13: no change; must fly green
-with no `line-blink` (C5, C9, C12).
+with no `line-blink` (C5, C9, C12). RF-7T, RF-8, S1.6-render-parity, V1-map-dwell-mun-orbit and
+VN-13 flew green on the step 7 build and the step 7 fix-up build (below); V1 gained one clause in
+step 6.
 
 As built (step 6): FRM-2 gains two mark-ordered required clauses, pre-registered from the preset
 (`MissionProfileSectionsMapTests.Step6_Frm2Preset_ArcIsTheFullStay`, 4.7): `Arc full stay:
@@ -1368,7 +1384,8 @@ pid=[0-9]+ rec=frm-passed-orbits span=300\.0 period=195[0-9]\.[0-9] scene=TRACKS
 `frm2-on-parking` (the first parking arc, period 1958.1 s), and `span=900\.0
 period=7565[0-9]\.[0-9]` between the two marks (the transfer-sized arc, 75653.5 s). They stand in
 for FRM-3's `frm3-on-short-stay` (a stored span under one period drawn full), because FRM-3 and its
-preset are not built. Its other clauses do not move: no run arc and no leg is ahead inside either
+preset were not built yet (they came in step 7, and the short-stay mark matched on the fix-up
+build). Its other clauses do not move: no run arc and no leg is ahead inside either
 group. The other C5 lanes are not edited.
 
 As built (step 6 fix-up, PRE-REGISTERED, then MATCHED on the first flight `2026-12-04_2020`):
@@ -1438,7 +1455,7 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
   p50, a `flight_efficiency.py` check after the first green flight. `harness/tools/lane_catalog.py`
   and the `autotest-status.md` row in the same commit.
 
-As built (step 7, `harness/scenarios/FRM-3-map-lines-by-section.toml`, never flown). The preset
+As built (step 7, `harness/scenarios/FRM-3-map-lines-by-section.toml`; flown below). The preset
 `profile-sections-map` (`SyntheticRecordingTests.ProfileSectionsMapRecording`, recording
 `frm-profile-sections`, opening at the host's 21.16 + 60 = 81.16) fixes what step 1 found
 unfixed: the ascent goes from the pad to the first parking conic's ground track at 80 km (not
@@ -1456,7 +1473,13 @@ loaded preset with the flag cleared) cuts the ascent at the atmosphere exit (per
 at 150 s) into a second row with a fresh id, so no stamped version keeps it one recording; neither
 the Profile nor the map reads the flag. Every point carries a recorded velocity (step 7 fix-up: the
 first flight's PARSEK-FAIL was a reseed from a zero velocity, todo
-GHOST-MAP-RESEED-FROM-ZERO-VELOCITY). The marks and every clause are pre-registered from
+GHOST-MAP-RESEED-FROM-ZERO-VELOCITY). Those velocities are inertial everywhere, where a recorder
+writes the co-rotating frame below the inverse-rotation altitude (100 km on Kerbin); the cell that
+reads the preset (`SyntheticRecordingTests.ProfileSectionsMap_EveryPointCarriesARecordedVelocity`)
+pins `SampleWasRotatingFrame == false`, so the lane exercises only the inertial
+branch of the seed velocity's pair resolver, never the rotating-frame one. Like the seam flag, this
+is a preset shape, not a product rule; a lane that needs the rotating branch needs a preset whose
+low points are written co-rotating. The marks and every clause are pre-registered from
 `MissionProfileSectionsMapTests.Step7_Frm3Preset_MarkReadings`: `frm3-on-parking` (UT 1081 to
 1093: `runLegs+=1 runArcs+=0 ... drawStop=2611.2 group=Orbit groupStart=291.2 ... piece=stay`),
 `frm3-on-short-stay` (3081 to 3093: `Arc full stay: ... span=1200.0 period=195x.x` and the group
@@ -1541,15 +1564,15 @@ case.
 
 | Step | What | Proof |
 |------|------|-------|
-| 0 | Prerequisites, not built: Profile step 2 (4.8.3's rules and 4.8.4's names, which place the edges this design takes) and Profile step 3 (the measured tier, 4.8.1, which gives a points-only stay its elements), both under todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT; and the shared lookup (4.9, the table-headers change) | Their own cells and lanes. This design builds on whatever they give: before step 3 a points-only stay draws its traced line (3.2). |
-| 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. BUILT 2026-12-04 (2.3 "As built"; cells `ProfileOrbitShapeTests`, `MissionProfileSectionsMapTests.Exports_*`) except the cache instances (moved to step 3) and the preset (not built: 7.3 fixes no host UT or Mun phase for the transfer conic and hyperbola, no conic elements and no ascent path; its sequence is read by the analyzer in a cell instead, step 2). |
+| 0 | Prerequisites (built since: Profile steps 2 and 3, todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT; the table headers' lookup, 4.9): Profile step 2 (4.8.3's rules and 4.8.4's names, which place the edges this design takes) and Profile step 3 (the measured tier, 4.8.1, which gives a points-only stay its elements), both under todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT; and the shared lookup (4.9, the table-headers change) | Their own cells and lanes. This design builds on whatever they give: before step 3 a points-only stay draws its traced line (3.2). |
+| 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. BUILT 2026-12-04 (2.3 "As built"; cells `ProfileOrbitShapeTests`, `MissionProfileSectionsMapTests.Exports_*`) except the cache instances (moved to step 3) and the preset (not built then: 7.3 fixed no host UT or Mun phase for the transfer conic and hyperbola, no conic elements and no ascent path; its sequence was read by the analyzer in a cell instead, step 2; built in step 7, 7.3 "As built (step 7)"). |
 | 2 | Pure functions, not wired: `MapLineGroups.Build` / `Find`, the per-frame fallback predicate, `ResolveMapDrawWindow`, `ResolveLegDrawIndexRange`, `ResolveArcClip`, the arc sample index | 7.2's new cells. BUILT 2026-12-04 (2.4 and 2.8 "As built"; `MapLineGroupsTests`, `MapGroupDrawTests.cs`, the fixture cells in `MissionProfileSectionsMapTests`, every fixture line tiling). The `ResolveLegDrawIndexRange` cells are in `MapLegDrawRangeTests`; the `RunDrawWindow_*`, bridge, stay-ellipse, source-gate and `LogContractTests` cells need the wiring (steps 3 to 7). |
 | 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). BUILT 2026-12-04 (2.2, 2.7, 2.8 and 7.1 "As built"; xUnit `MapGroupLookupTests`, the source gate `MapGroupLogOnlyGateTests`: in the forward pass the lookup and its verbose-only return follow every draw and the bridge decide, the answer reaches only the `Render run:` tokens, and no production file but `MapLineGroups.cs` names a draw decision; the lookup helper and every renderer method it calls name no draw state, any verbose read before the last draw reds, and the overlap fact goes through its memo; nine mutated sources red it). The three lanes carry shape-only clauses (any answer matches), forbid `Map groups: build failed`, and flew green on stock-minimal 2026-12-04 (`_1051`, `_1053`, `_1055`, all attempt 1): FRM-2 reads `groupSrc=profile` with groups ending 581.2, 881.2 and 1781.2, the RF-7M chain head reads `group=Fall groupEnd=2348.5 groupSrc=profile` (so 7.3's `drawStop=2348.[56]` re-pin applies), `ms=` 4.1 to 4.2 on these small trees and 4.96 (sections 5.34) on the six-recording Minmus tree of the owner's career save, read the same day (2.7), which meets the gate on step 4. Step 2's leftovers fixed with cells (`MapGroupLeftoverTests`): `ResolveLegClip` draws no orbit change ahead of a stay whose stop is at or before the change's first burn (it gave `From > To`); 3.3's 1 s arc behind a head at or past the stop is documented; `RecordingSections.LineConics` skips a null piece when it looks for the next piece, and a piece with no later non-null piece keeps its predicted tail. |
 | 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. BUILT 2026-12-04 (2.7, 3.1 and 3.6 "As built"; branch `mapline-step4-local`). xUnit: `MapGroupForwardRunWindowTests` (C8 over every `ComputeForwardWindow` reason, R4 on a full-loop orbit, A2 across members with no conic, the before-data skip, a head past the data end, the career ascent reading), the transfer cells in `GhostTrajectoryPolylineBuildTests` (R3, G3, the bridge), `MissionProfileSectionsMapTests.Step4_*` (the FRM-2 and refly-a fixture windows: FRM-2's grouped window is today's at both marks, the pod chain's stop moves from Infinity to 2348.55), `MapGroupOverlapFactTests`, `MapGroupLookupTests` (the stale carry, the verbose-off answers), and the source gate `MapGroupDrawGateTests` with its mutation cell. Fix-ups (review of `a1547995a`): every looped playback falls back, a standalone Recordings-tab loop included (`ResolveRunLoopFacts`, reason `loop`, 2.8 "As built (step 4 fix-ups)"; `MapGroupLoopRunTests`, `MapGroupFallbackTests.LoopFact_FallsBack_AfterUnitAndOverlap`); the gate reads every write of the helpers and their renderer callees (`CSharpWriteScan`) and the built IL of everything they reach (`CompiledHelpers_WriteNoFieldButTheLookupsAndTheLogsOwnState`), its mutation cell adds the scalar side channels; C8 is held by the behaviour cells (6), and the C8 sweep gains the run that starts after the head. Lanes: RF-7M re-pinned to 7.3's `drawStop=2348.[56] ... groupSrc=profile`; FRM-2's map group clause pinned to the step 3 readings (`group=Orbit`, `groupStart=281.2` / `881.2`, `groupEnd=581.2` / `1781.2`, `piece=stay`, `groupSrc=profile`); FW-23 not re-pinned (7.3). All three flew green on the step 4 build (f729ac0b1, stock-minimal, 2026-12-04: RF-7M `_1434`, FRM-2 `_1436`, FW-23 `_1438`). |
-| 5 | The partial leg draw, both callers (3.2) | S1.6-render-parity, RF-7T, RF-8, VN-13 green; the marker ride cells. BUILT 2026-12-04 (3.1 and 3.2 "As built (step 5)", 7.1; branch `mapline-step5-local`). xUnit: `MapLegDrawRangeTests` (`ResolveLegClip_HeadLeg_AlwaysDraws`, `ResolveLegDrawWindow_WholeLegWithoutAClip`, `MarkerRide_StaysOnTheDrawnRange`, `FormatLegClipLine_IsInvariant`), `MapGroupForwardRunWindowTests.RunLegClip_*` (a clip's stop is the window's stop; the stay drawn as an ellipse draws its bracket and the orbit change), `MapGroupLoopRunTests.CollectMapGroupCandidates_HeadMemberFirst` (the candidate order, now one pure function the cells read), and the source gate `MapGroupDrawGateTests` (one lookup ask and one loop-facts read per run, the clip decided only in `DecideRunLegClip` and indexed only in `ResolveLegDrawWindow`, the head clip read from the stored answer after the walk, both precull hosts and the TracedPath pass-through carry the clip; mutated sources red it, the reviewer's static leak among them). Step 4 carry-overs: the IL allow-list takes the lookup owners' instance fields only, and the gate reads LF text on a CRLF checkout (`Checker_ReadsACrlfCheckoutLikeAnLfOne`). No spec changed. Lanes owed a flight on the step 5 build: S1.6-render-parity (no parity drift, no `line-blink`), RF-7T, RF-8 and VN-13 green with no `line-blink` or `icon-jump`, and FRM-2, RF-7M and FW-23 still green. |
+| 5 | The partial leg draw, both callers (3.2) | S1.6-render-parity, RF-7T, RF-8, VN-13 green; the marker ride cells. BUILT 2026-12-04 (3.1 and 3.2 "As built (step 5)", 7.1; branch `mapline-step5-local`). xUnit: `MapLegDrawRangeTests` (`ResolveLegClip_HeadLeg_AlwaysDraws`, `ResolveLegDrawWindow_WholeLegWithoutAClip`, `MarkerRide_StaysOnTheDrawnRange`, `FormatLegClipLine_IsInvariant`), `MapGroupForwardRunWindowTests.RunLegClip_*` (a clip's stop is the window's stop; the stay drawn as an ellipse draws its bracket and the orbit change), `MapGroupLoopRunTests.CollectMapGroupCandidates_HeadMemberFirst` (the candidate order, now one pure function the cells read), and the source gate `MapGroupDrawGateTests` (one lookup ask and one loop-facts read per run, the clip decided only in `DecideRunLegClip` and indexed only in `ResolveLegDrawWindow`, the head clip read from the stored answer after the walk, both precull hosts and the TracedPath pass-through carry the clip; mutated sources red it, the reviewer's static leak among them). Step 4 carry-overs: the IL allow-list takes the lookup owners' instance fields only, and the gate reads LF text on a CRLF checkout (`Checker_ReadsACrlfCheckoutLikeAnLfOne`). No spec changed. Lanes owed a flight on the step 5 build: S1.6-render-parity (no parity drift, no `line-blink`), RF-7T, RF-8 and VN-13 green with no `line-blink` or `icon-jump`, and FRM-2, RF-7M and FW-23 still green. Flown 2026-12-04 on draft PR #3025 (`autotest-status.md`): S1.6-render-parity, RF-7T, VN-13, FRM-2, RF-7M and FW-23 PASS attempt 1, then RF-8 on its re-aimed spec and H44. |
 | 6 | The arc patch clip and the full stay (3.3) | V1-map-dwell-mun-orbit and the C5 lanes with no `line-blink`; `GhostOrbitArcClipTests`; FRM-3's `frm3-on-short-stay` turns green. BUILT 2026-12-04 (2.8, 3.2, 3.3, 3.6, 7.1 and 7.3 "As built (step 6)"; branch `mapline-step6-local`). The arc Prefix reads the forward run's stored answer for the frame and shapes the line: a bound, clear conic in an orbit group is stock's full ellipse, another grouped conic is drawn from the head to the group's stop, a fallback or a missing answer is today's clip; a clip with nothing ahead of the head keeps today's segment (a departure from 3.3's "no arc", 3.3 "As built"). The forward pass's `StayEllipse` follows the same decision, and a seam bridge leaves only a drawn leg end. xUnit: `GhostOrbitArcClipTests` (`ResolveGhostArcClip_*`, `ArcFallbackReason_FallsBackOnEveryArcFact`, `DecideStockLineFullAtHead_ShortStayWithAStockLine_IsFull`, `StockLineFull_StandsForTheStayLikeAFullLoop`, `IsBridgeLegSideDrawn_OnlyADrawnEndBridges`), `MissionProfileSectionsMapTests.Step6_Frm2Preset_ArcIsTheFullStay`, and the source gate `MapGroupDrawGateTests` (the Prefix reads this frame's stored answer once, decides once under its facts, drops the group on a fallback and names no lookup, loop-facts read or stamp; the arc decision is named only by the Prefix and the stay test; the bridges skip an undrawn end; the deorbit-tail head legs stay unclipped; mutated sources red it). Step 5 carry-overs: the deorbit-tail exemption is pinned by the gate and a mutation; the CRLF cell writes a real CRLF copy of every production file and reads it through the gate's own reader (`ProductionSources(dir)`), so a raw reader reds on any host. FRM-3 not built: FRM-2 pins `Arc full stay:` at both marks instead (7.3). Lanes owed a flight on the step 6 build: FRM-2 (its new clauses), V1-map-dwell-mun-orbit, RF-7M, RF-7T, RF-8, S1.6-render-parity and VN-13 with no `line-blink`. Fix-up (review of `c6fd4fd72`: seven production mutations stayed green, a stay decided twice): the arc Prefix's whole decision is one pure function, `MapLineGroups.DecideGhostArcDraw` (3.3 "As built (step 6)"), whose plan the sampler, the `Arc clip` tokens (now with `clipFromUT=` / `clipToUT=`) and the dump tap all read; the stored answer is read through the pure `Driver.ReadRunArcAnswer`; the stay is decided once, by the forward pass's stay test, which reads the map display's conic (a head in a brief gap between equivalent conics reads the conic before it) and the shared facts read `ReadArcPidFacts`, and the Prefix follows its stored pid (3.2 "As built (step 6)"; the chain member pick is half-open); `Arc group fallback:` prints on a change of reason per pid; the arc lines build nothing on a frame that prints nothing. Cells: `GhostOrbitArcClipTests.DecideGhostArcDraw_*`, `ReadRunArcAnswer_CarriesTheStoredAnswerForItsFrameOnly`, `DecideStockLineFullAtHead_HeadInAGapBetweenEquivalentConics_ReadsTheConicBefore`, `DecideStockLineFullAtHead_FallbackFacts_AreNeverFull`, and the gate's plan, stay-pid, member-boundary and logging checks with mutations 25 to 29j. V1-map-dwell-mun-orbit gains a pre-registered `Arc clip ... clipFrom=head` clause (7.3). FLOWN 2026-12-04 on draft PR #3031 at `1e5acd08c` (stock-minimal copy lease, deployed DLL sha256 `8d01dab39190...`), all nine lanes PASS attempt 1 with 0 `line-blink`, 0 `icon-jump`, 0 `[WARN][GhostMap]`: FRM-2 `2026-12-04_2018` and V1 `_2020` matched their pre-registered clauses on the first flight, RF-7M `_2036` (`drawStop=2348.5 ... groupSrc=profile`), RF-7T `_2037`, RF-8 `_2038`, VN-13 `_2039`, FW-23 `_2040` (all 21 `Render run:` lines `drawStop=2348.5`), S1.6-render-parity `_2043` (parity unchanged, matched deviations 0 m) and H44 `_2045` (readings 7.3). Flight follow-up (same branch): FRM-2's first stay line read the map vessel's creation orbit (`period=78508.2`), so the Prefix draws a stay whole only while the live orbit has the shape of the conic the stay test read (`MapLineGroups.IsSameConicShape`, else that frame is clipped, `Arc stay not live:`; cells `DecideGhostArcDraw_StayOnAnotherLiveConic_IsClipped`, `IsSameConicShape_IsTheMapDisplaysSameOrbitRule`, mutation 29k); `Arc group fallback:` keeps its change-based print under a 5 s floor per pid. Guard build FLOWN 2026-12-04 (PR #3031 at `64b3671ff`, DLL sha256 `85c7d6aaf634...`): FRM-2 `_2133`, V1 `_2136`, RF-7M `_2152`, RF-7T `_2152`, H44 `_2153` all PASS attempt 1; FRM-2's 15 full stays all on a stay conic's period (no `78508.2`), its three `Arc stay not live:` lines at creation and at the two conic changes, each followed by an `Arc clip` on the stale conic (7.3). Closing docs commit: `IsSameConicShape` documented as shape only, its cell renamed `IsSameConicShape_UsesTheDisplayRulesSmaAndEccTolerances`; 3.3 / 7.1 state what a not-live frame draws and the fallback floor's log-only gap. |
 | 7 | The forward current arc clip and the stay ellipse with no stock line (3.4, 3.5) | FW-23 (plus its new token); FRM-3 first full flight, then armed. Owned here, from the step 6 review: a recording with no traced legs (`frameSkippedNoLegs`, an orbit-only recording that is not a member of a chain with legs) never reaches the forward pass, so no run answer is stored for it and its stock line keeps today's clip (`Arc group fallback: ... reason=no-run`, once per pid): it misses the ruled full stay and the head clip. Not done in step 6 because it is not small: the answer is decided in the forward pass, after the leg walk that skips such a recording, so it needs a second entry to the window decision and the stay test outside the run, the source gate's one-lookup-ask-per-run shape re-cut, and the chain dedupe re-ordered (a leg-less member can be walked before its chain's member with legs, which today gives the chain its answer). Step 7 already opens the forward pass to recordings with no stock line (3.5); the leg-less recording with one is the same door. BUILT 2026-12-04 (3.4, 3.5, 7.1, 7.2 and 7.3 "As built (step 7)"; branch `mapline-step7-local`). The forward arcs are drawn from the head inside a group (sample UTs kept from sampling, binary search, `Forward arc clipped:`); the stay's ellipse is drawn by the forward pass when no stock line can show the stay (stored elements only: a measured set has no node, so it is refused, a departure); stay conics are left out of the selection while the stay is drawn. Row 7's leg-less recording: a recording the walk skips for no legs (`frameSkippedNoLegs`) whose primary ghost renders is queued and, after the walk and the chain dedupe, enters the window decision once per recording per frame (`leglessEntry`); with a group it gets the same run answer, stay test, full stay and head clip as one with legs; with no group it returns before anything is stored (`Forward pass skipped (no legs, no group):`), so its stock line keeps today's clip and its `Arc group fallback: ... reason=no-run`. Not covered: a recording static-skipped before the walk (no trajectory points at all). Loops, overlap copies and loop-shifted ghosts fall back as before and keep today's lines. The source gate `MapGroupDrawGateTests` is re-cut (the leg-less entry after the walk loop and before the head-leg clips, one queue add behind `primaryRenders`, one loop, the fallback return, the stay decision once, its stored pid, the draw start from the group, the sample UTs taken at sampling, a stay ellipse counted apart) with mutations 32 to 42. FRM-3 authored with every clause pre-registered; FW-23 gains its `Forward arc clipped:` clause. Owed flights: FW-23, FRM-3 (first), FRM-2, V1-map-dwell-mun-orbit, RF-7M, RF-7T, RF-8, VN-13, S1.6-render-parity, H44. FLOWN 2026-12-05 (7.3 "Flown (step 7 build)"): nine lanes PASS attempt 1, FRM-3's first flight PARSEK-FAIL from its preset's zero velocities. Fix-up (branch `mapline-step7b-local`): the preset's points carry recorded velocities; the ghost map refuses a state-vector seed that would build a NaN orbit (todo GHOST-MAP-RESEED-FROM-ZERO-VELOCITY); the stay test counts a stock line only when the line Postfix would show it (`DecideStockLineShowsAtHead`, 3.5 "As built", the review blocker); a conic stored over a revolution draws whole (`ArcSpansARevolution`); the review's ten production mutants are pinned by cells or gate lines. Owed flights on the fix-up: FRM-3, FRM-2, V1-map-dwell-mun-orbit, FW-23, RF-7M, RF-7T, RF-8, VN-13, S1.6-render-parity, H44. FLOWN (fix-up build) 2026-12-05 on draft PR #3038 at `0128d69e6`: all ten PASS attempt 1, FRM-3 LIVE-PROVEN on `2026-12-05_0407` (7.3 "Flown (fix-up build)"). |
-| 8 | Docs: replace the draw-window clauses of `design-map-ts-render-architecture.md` Appendix A and its "NEXT" section, fix its "THREE exemptions" line, close the todo, update the 2026-12-01 todo entry (line 274), CHANGELOG | Doc-spec sync cells. |
+| 8 | Docs: replace the draw-window clauses of `design-map-ts-render-architecture.md` Appendix A and its "NEXT" section, fix its "THREE exemptions" line, close the todo, update the 2026-12-01 todo entry (line 274), CHANGELOG | Doc-spec sync cells. DONE 2026-12-05 (not flown: docs, comments and test pins only). The architecture doc states the rule as built ("The map line follows the Mission Profile section", replacing the 2026-12-01 section and "NEXT, not built"), its Appendix A renderer section names `MapLineGroups` and the four decisions, and its exemption line names all four; todo MAP-LINES-BY-PROFILE-SECTION closed and MAP-FUTURE-ORBITS-DRAWN points at it; the CHANGELOG's 1.0.5 map-line entries re-read against what shipped (unchanged); `CLAUDE.md` names `MapLineGroups` and `OrbitReseed.ClassifyDegenerateStateVectorSeed`. Test pins from the step 7 re-review: the update refusal's early return and the create refusal's `retryLater` (`StateVectorOrbitUpdatePhaseTests`), the parking-hold and live-orbit inputs of `DecideStockLineShowsAtHead` (`MapGroupDrawGateTests` gate line, mutation 48) and `CachedHeadLegDraws` (`MapGroupCachedHeadLegTests`, in `MapGroupStep7Tests.cs`). Filed: MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE, FLIGHT-GHOST-CREATED-MAP-SEED-NO-RETRY, STATE-VECTOR-SOI-INFO-REPEATS-ON-REFUSAL; the FRM-3 preset's inertial velocities noted in 7.3. |
 
 Each step is its own PR; steps 4 to 7 can each be reverted alone because the fallback is today's
 window.
@@ -1586,7 +1609,7 @@ nothing while the ghost is in the air).
 | A8 | `design-map-ts-render-architecture.md` Appendix A (lines 1035-1054) and `todo-and-known-bugs.md:274` | The pinned 2026-12-01 player rule ("a later orbit or transfer appears only once the ghost is on it"). |
 | A9 | `ForwardRenderWindow.cs:90-97` | The `ForwardWindow` comment ("past + current + future ... persist") is stale even for today. |
 | A10 | `design-map-ts-render-architecture.md:734` vs `MapRenderTrace.cs:1115-1149` | The doc says three `line-blink` exemptions; the code has four. |
-| A11 | `design-map-ts-render-architecture.md` "NEXT, not built" | Read "with the maneuver that ends it drawn ahead on it" for every stay; corrected with this design to R3 / R4 / R6 as `design-mission-profile.md` 4.10 states them. |
+| A11 | `design-map-ts-render-architecture.md` "NEXT, not built" (since step 8: "The map line follows the Mission Profile section") | Read "with the maneuver that ends it drawn ahead on it" for every stay; corrected with this design to R3 / R4 / R6 as `design-mission-profile.md` 4.10 states them. |
 | A12 | `ProfileElementKinds.cs:12-13` | Ascent and Circularization are separate phases; the ruling makes launch to the circularization burn's end one group (G1). |
 | A13 | `MissionPhaseAnalyzer.Grouping.cs:253-254`, `:262-268`, `:352-353` | The Profile's Transfer after an injection starts at the injection's last burn's END, with an Injection phase before it; the map takes the first burn's START as the departure (G1b). Holds as built (now `Grouping.cs:288-289`, `:301-302`, `:379-380`); `MapLineGroupsTests.Build_Injection_*` pins the move. |
 | A14 | `MissionPhaseAnalyzer.Grouping.cs:366-371` | The Profile opens a Rendezvous at the first phasing or approach burn's START, an edge inside a stay; the map ignores that edge and cuts at the orbit change's end (G2). Holds; the lines are now `Grouping.cs:401-402`. |

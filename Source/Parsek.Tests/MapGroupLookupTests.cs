@@ -1172,6 +1172,13 @@ namespace Parsek.Tests
                 || Count(MethodBody(maskedClass, "ReadStockLineShowFacts") ?? "",
                     "HeadLegDraws = memberWalked\n                        ? GhostMapPresence.IsPolylineOwningGhostPhase(pid)\n                        : CachedHeadLegDraws(member.RecordingId, headUT),") != 1)
                 bad.Add(StockStay + " must decide whether the line shows from the line's own predicates, for the member, before the stay test");
+            // The parking-conic hold's two inputs (step 8, n8): the hold read at the head for the
+            // map vessel, and the live orbit counted only as a finite ellipse. Both sit inline in
+            // a method that reads live statics, so the gate pins their text.
+            string showFactsBody = MethodBody(maskedClass, "ReadStockLineShowFacts") ?? "";
+            if (Count(showFactsBody, "f.ParkingHoldActive = GhostMapPresence.TryGetParkingConicLineHold(pid, headUT, out _);") != 1
+                || Count(showFactsBody, "f.LiveOrbitFiniteElliptical = liveSma > 0 && liveEcc >= 0 && liveEcc < 1\n                    && !double.IsInfinity(liveSma);") != 1)
+                bad.Add("ReadStockLineShowFacts must read the parking hold at the head and the live orbit as a finite ellipse");
             // The leg-less pass hands the forward pass the recording's map vessel (s5: its gap hold).
             if (Count(maskedClass, "GhostMapPresence.GetGhostVesselPidForRecording(c.Index), drawFrame, surface,") != 1)
                 bad.Add("the leg-less pass must hand the forward pass the recording's map vessel pid");
@@ -1932,6 +1939,12 @@ namespace Parsek.Tests
                 "if (have && existing.hasStayKey && existing.arcs != null)"), "StayEllipseUpToDate");
             AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);",
                 "pd.drawStartIndex = BridgeMergeSampleCount;"), "TrimArcUnderBridge");
+            // 48 (step 8, n8). The parking hold read as always on, or a parabolic live orbit
+            // counted as an ellipse.
+            AssertReds(real, RendererMain, r.Replace("f.ParkingHoldActive = GhostMapPresence.TryGetParkingConicLineHold(pid, headUT, out _);",
+                "f.ParkingHoldActive = true;"), "parking hold");
+            AssertReds(real, RendererMain, r.Replace("liveEcc >= 0 && liveEcc < 1\n", "liveEcc >= 0 && liveEcc <= 1\n"),
+                "parking hold");
         }
 
         // catches: a gate that reads a Windows (core.autocrlf) checkout differently, on any host:
