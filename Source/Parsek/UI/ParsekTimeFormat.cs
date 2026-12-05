@@ -101,6 +101,78 @@ namespace Parsek
             return parts.Count > 0 ? string.Join(" ", parts.ToArray()) : "";
         }
 
+        /// <summary>
+        /// Splits a time span into calendar parts for a player-facing jump length. A span of a
+        /// minute or more is rounded to the nearest minute and carries no seconds (seconds is
+        /// then 0); a shorter span is rounded to the nearest second. NaN, infinity and
+        /// negatives read as zero.
+        /// </summary>
+        internal static void SplitSpanToMinutes(double seconds,
+            out long years, out long days, out long hours, out long minutes, out long secs)
+        {
+            if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) seconds = 0;
+            years = days = hours = minutes = secs = 0;
+            double roundedSeconds = System.Math.Round(seconds, System.MidpointRounding.AwayFromZero);
+            if (roundedSeconds < 60)
+            {
+                secs = (long)roundedSeconds;
+                return;
+            }
+
+            GetDayAndYearConstants(out int daySec, out int yearDays);
+            long minutesPerDay = daySec / 60;
+            long totalMinutes = (long)System.Math.Round(seconds / 60.0, System.MidpointRounding.AwayFromZero);
+            minutes = totalMinutes % 60;
+            long totalHours = totalMinutes / 60;
+            hours = totalHours % (minutesPerDay / 60);
+            long totalDays = totalMinutes / minutesPerDay;
+            days = totalDays % yearDays;
+            years = totalDays / yearDays;
+        }
+
+        /// <summary>
+        /// A jump length in words for a confirmation dialog: years (only when there are any),
+        /// days, hours and minutes, zero parts left out, joined "2 years, 3 days, 4 hours and
+        /// 5 minutes". Under a minute it reads in seconds ("45 seconds"). Follows the
+        /// player's calendar setting (Kerbin 6 h days and 426 d years, or Earth).
+        /// </summary>
+        internal static string FormatSpanWords(double seconds)
+        {
+            SplitSpanToMinutes(seconds, out long y, out long d, out long h, out long m, out long s);
+            var parts = new System.Collections.Generic.List<string>(4);
+            AddWordPart(parts, y, "year");
+            AddWordPart(parts, d, "day");
+            AddWordPart(parts, h, "hour");
+            AddWordPart(parts, m, "minute");
+            if (parts.Count == 0)
+                return s.ToString(IC) + (s == 1 ? " second" : " seconds");
+            if (parts.Count == 1)
+                return parts[0];
+            return string.Join(", ", parts.GetRange(0, parts.Count - 1).ToArray())
+                + " and " + parts[parts.Count - 1];
+        }
+
+        /// <summary>
+        /// The same jump length in short form for a screen message: "2y 3d 4h 5m", zero parts
+        /// left out, "45s" under a minute.
+        /// </summary>
+        internal static string FormatSpanShort(double seconds)
+        {
+            SplitSpanToMinutes(seconds, out long y, out long d, out long h, out long m, out long s);
+            var parts = new System.Collections.Generic.List<string>(4);
+            if (y > 0) parts.Add(y.ToString(IC) + "y");
+            if (d > 0) parts.Add(d.ToString(IC) + "d");
+            if (h > 0) parts.Add(h.ToString(IC) + "h");
+            if (m > 0) parts.Add(m.ToString(IC) + "m");
+            return parts.Count > 0 ? string.Join(" ", parts.ToArray()) : s.ToString(IC) + "s";
+        }
+
+        private static void AddWordPart(System.Collections.Generic.List<string> parts, long value, string unit)
+        {
+            if (value <= 0) return;
+            parts.Add(value.ToString(IC) + " " + unit + (value == 1 ? "" : "s"));
+        }
+
         /// <summary>The prefix of a countdown to a moment still ahead.</summary>
         internal const string CountdownPrefix = "T- ";
 
