@@ -108,7 +108,7 @@ namespace Parsek
             if (!CameraDroneIdentity.Exists && stampNode == null)
                 return false;
             bool thisNode = ReferenceEquals(stampNode, node);
-            bool thisFrame = thisNode && stampFrame == ReadFrameCountCore();
+            bool thisFrame = thisNode && stampFrame == ReadFrameCount();
             if (IsGhostAttributed(thisNode, thisFrame, stampIsGhost))
             {
                 // Info, not Warn: a designed refusal (a ghost crossing an SOI on rails reaches
@@ -128,17 +128,28 @@ namespace Parsek
             return true;
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int ReadFrameCountCore()
+        /// <summary>
+        /// The guarded frame read: -2 when Unity is absent. The try must sit in the CALLER of
+        /// the core, because the Windows .NET host refuses the Unity internalcall when it
+        /// compiles the core (SecurityException at the call site), so a try inside the core
+        /// never runs there; mono throws inside the core instead.
+        /// </summary>
+        private static int ReadFrameCount()
         {
             try
             {
-                return UnityEngine.Time.frameCount;
+                return ReadFrameCountCore();
             }
             catch (Exception)
             {
                 return -2;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int ReadFrameCountCore()
+        {
+            return UnityEngine.Time.frameCount;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -158,7 +169,7 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static int ReadFrameCountForStamp()
         {
-            return ReadFrameCountCore();
+            return ReadFrameCount();
         }
 
         internal static void ResetForTesting()
