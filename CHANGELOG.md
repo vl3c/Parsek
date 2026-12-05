@@ -41,6 +41,8 @@ Not released yet.
 - **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
 - **Debris appears without an on-screen message,** and merge messages and Real Spawn Control
   list only controllable vessels. (DEBRIS-APPEAR-NO-TOAST)
+- **Fast-forward and warp messages give the jump in years, days, hours and minutes,** not a
+  long count of seconds, on the game's calendar.
 
 ### Fixed
 
