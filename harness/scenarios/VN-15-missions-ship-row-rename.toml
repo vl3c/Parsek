@@ -4,7 +4,8 @@ id = "VN-15-missions-ship-row-rename"
 # VN-15: A SHIP RENAMED FROM ITS MISSIONS-TAB ROW, THE MISSION NAME ON THE TIMELINE LAUNCH ROW.
 # Owner ruling 2026-12-04 ("How should mission names show next to vessel names?", option
 # "Launch row + rename in Missions"; todo MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME, design
-# docs/dev/design-vessel-and-mission-names.md 7.2 / 7.10). AUTHORED 2026-12-04, NOT FLOWN.
+# docs/dev/design-vessel-and-mission-names.md 7.2 / 7.10). AUTHORED 2026-12-04; LIVE-PROVEN 2026-12-05
+# (`2026-12-05_0022` PASS attempt 1, first flight).
 #
 # In gameplay terms: at the Space Center the player opens the Missions tab and double-clicks
 # the launch ship's row under the mission 'Kerbal X #3', types "VN15 Ship" and presses Enter.
@@ -45,8 +46,7 @@ id = "VN-15-missions-ship-row-rename"
 tier = "nightly"
 description = "VN-15: at the Space Center, rename the launch ship of mission 'Kerbal X #3' from its Missions-tab row (UiAction op=edit field=vesselname, committed). The ship takes the name through a ParsekRename vessel name decision, the mission keeps its name, and the Timeline's Launch row reads 'Launch: Kerbal X #3 (VN15 Ship)'."
 instanceProfile = "stock-minimal"
-tags = ["VN-15", "vessel-names", "missions-window", "timeline", "pending-flight",
-        "reading-run"]
+tags = ["VN-15", "vessel-names", "missions-window", "timeline"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/interbody-route-recorded"
