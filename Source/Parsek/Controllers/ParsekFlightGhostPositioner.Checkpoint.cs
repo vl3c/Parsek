@@ -30,7 +30,8 @@ namespace Parsek
                     playbackUT,
                     allowActivation,
                     recordingId: traj?.RecordingId,
-                    out interpResult))
+                    out interpResult,
+                    traj: traj))
             {
                 // Phase 1: pass section context. Checkpoint sections are
                 // OrbitalCheckpoint reference frame, which ShouldFitSection
@@ -64,7 +65,8 @@ namespace Parsek
             double playbackUT,
             bool allowActivation,
             string recordingId,
-            out InterpolationResult interpResult)
+            out InterpolationResult interpResult,
+            IPlaybackTrajectory traj = null)
         {
             interpResult = InterpolationResult.Zero;
             if (!TryFindCheckpointOrbitSegment(section, playbackUT, out OrbitSegment segment, out int checkpointIdx))
@@ -80,7 +82,8 @@ namespace Parsek
                 if (allowActivation && !ghost.activeSelf)
                     ghost.SetActive(true);
 
-                PositionGhostFromOrbit(ghost, segment, playbackUT, cacheKey, recordingId);
+                PositionGhostFromOrbit(ghost, segment, playbackUT, cacheKey, recordingId,
+                    attitudeTraj: traj);
 
                 Vector3d orbitWorldPos = orbit.getPositionAtUT(playbackUT);
                 Vector3d orbitVelocity = orbit.getOrbitalVelocityAtUT(playbackUT);
@@ -178,7 +181,8 @@ namespace Parsek
             bool spinning = TrajectoryMath.IsSpinning(segment);
             // A controllable ghost shows the aligned attitude (display copy, no spin).
             bool attitudeAligned = TryApplyAlignedAttitude(
-                ghost, segment, ref hasOfr, ref spinning, out OrbitSegment attitudeSegment);
+                ghost, segment, traj, playbackUT, ref hasOfr, ref spinning,
+                out OrbitSegment attitudeSegment, out GhostCoastPlacement coast);
             var (ghostRot, _) = ParsekFlight.ComputeOrbitalRotation(
                 attitudeSegment,
                 orbit,
@@ -245,6 +249,7 @@ namespace Parsek
                 isSpinning = spinning,
                 orbitSegmentStartUT = segment.startUT,
                 attitudeAligned = attitudeAligned,
+                coast = coast,
                 // §7.7 anchor lookup keys for LateUpdate re-application.
                 // Without these, the LateUpdate FloatingOrigin shift
                 // would replay the bare lerp position and the rendered

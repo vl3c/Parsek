@@ -151,7 +151,10 @@ single frame.
    snapping.
 5. **No one-frame turns.** The ease's clock advances by the frame's real time capped at 0.1 s,
    so a long frame (warp change, scene hitch, a busy ghost spawn) cannot finish a 180 deg ease
-   in one step. Applies to the seam ease, the hand-off ease and the pre-turn.
+   in one step. Applies to the seam ease, the hand-off ease and the pre-turn. A ghost written
+   on the previous rendered frame is never treated as stale, however long that frame took, so
+   a hitch longer than the stale threshold is capped like any other long frame instead of
+   restarting the ghost on the new attitude in one step.
 
 Unchanged: physics stretches, uncontrolled ghosts, spinning segments, the anchor poses
 Relative sections were recorded against, KSC and Tracking Station ghosts.
@@ -172,11 +175,21 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   re-apply decodes identically. `ResolveFinalAttitude` passes them, the remaining game time and
   the warp rate in `GhostAttitudeFrame`; `GhostAttitudeSeams.Resolve` owns the pre-turn state
   per ghost (the one place, as for the seam ease).
+- The plan reads only Absolute, non-predicted sections recorded as `frames` as run ends with a
+  usable F0; a Relative, predicted or flat-points stretch ends a run but gives it no lead from
+  rule 2a and no pre-turn. A run with no segment of its own (a continuation coast, a flat
+  points recording) takes the placement's segment for rule 2b.
+- In `GhostAttitudeSeams.Resolve` the pre-turn is applied to the placement's target first and
+  any running ease blends from what was on screen to that result, so a segment or lead change
+  during a pre-turn eases instead of jumping, and one while the pre-turn holds measures no jump
+  (the held attitude does not depend on the segment). A change of run resets the pre-turn.
 
 ### 5.3 Log lines (tag `GhostAttitude`)
 
 - `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|default> cos=<F2>` (Verbose, once per run per ghost; Info when watched).
 - `Attitude pre-turn: rec=<id> runEnd=<F1> remainingGame=<F1> rate=<F0> jumpDeg=<F1> ut=<F1>` (Info watched, Verbose otherwise) and `Attitude pre-turn done: rec=<id> maxStepDeg=<F2> frames=<n> leftGame=<F1>`.
+- `Attitude pre-turn skipped: rec=<id> runEnd=<F1> jumpDeg=<F2> reason=already-there` (Verbose) when the run's end attitude is already on screen.
+- `Coast attitude plan <built|rebuilt>: rec=<id> runs=<n> sections=<n> segments=<n> endUT=<F1>` (Verbose, rate-limited) and `Coast attitude plans pruned: removed=<n> kept=<n>` (Verbose).
 - `Attitude seam: rec=<id> from=Aligned to=Aligned reason=<run|lead|segment> jumpDeg=...` for rule 4.
 - The existing `Attitude seam: ... from=Aligned to=Recorded jumpDeg=` is the lane's gate: near 0 after a pre-turn.
 

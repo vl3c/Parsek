@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -33,6 +34,10 @@ namespace Parsek
         public float RealTime;
         public int FrameCount;
         public bool Watched;
+        /// <summary>The aligned placement's coast run, segment and pre-turn target; empty for a recorded one.</summary>
+        public GhostCoastPlacement Coast;
+        /// <summary>The time warp rate this frame (1 at normal speed), for the pre-turn's start.</summary>
+        public float WarpRate;
     }
 
     /// <summary>
@@ -60,6 +65,15 @@ namespace Parsek
         internal const double TeleportBaseMeters = 1000.0;
         internal const double TeleportMaxSpeedMetersPerSecond = 30000.0;
         internal const float PruneAfterSeconds = 5.0f;
+        /// <summary>
+        /// The most real time one frame advances an ease (seam, hand-off, pre-turn): a long
+        /// frame (warp change, hitch, a busy ghost spawn) cannot finish a turn in one step.
+        /// </summary>
+        internal const float MaxEaseStepSeconds = 0.1f;
+        /// <summary>The pre-turn starts no later than this much game time before the run end.</summary>
+        internal const double PreTurnMinLeadGameSeconds = 3.0;
+        /// <summary>A coast plan not asked for in this long is dropped.</summary>
+        internal const float PlanPruneAfterSeconds = 30.0f;
         private const float PruneIntervalSeconds = 2.0f;
         private const double UtBackwardsEpsilon = 1e-3;
 
@@ -79,9 +93,40 @@ namespace Parsek
             public Quaternion fromBodyFixed;
             public Quaternion fromWorld;
             public string fromBodyName;
-            public float easeStartRealTime;
+            public float easeElapsed;
             public float maxStepDeg;
             public int easeFrames;
+
+            // The aligned placement keys of the last frame (rule 4) and the last logged run.
+            public bool hasCoastKeys;
+            public double coastRunStartUT;
+            public int coastLead;
+            public double coastSegmentStartUT;
+            public bool hasLoggedRun;
+            public double loggedRunStartUT;
+            public int loggedLead;
+            public GhostCoastLeadSource loggedSource;
+
+            public PreTurnPhase preTurn;
+            public double preTurnRunStartUT;
+            public float preTurnElapsed;
+            public float preTurnMaxStepDeg;
+            public int preTurnFrames;
+        }
+
+        private enum PreTurnPhase
+        {
+            None,
+            Turning,
+            Holding,
+            /// <summary>The run's end attitude was already on screen: nothing to turn.</summary>
+            Skipped,
+        }
+
+        private sealed class PlanEntry
+        {
+            public GhostCoastAttitudePlan plan;
+            public float lastUsedRealTime;
         }
 
         private sealed class PendingHandoff
@@ -96,15 +141,20 @@ namespace Parsek
             public GameObject ghost;
             public bool controllable;
             public Quaternion alignedFrameRotation;
+            public Quaternion reversedFrameRotation;
+            public Vector3 noseLocal;
         }
 
         private readonly Dictionary<int, Track> tracks = new Dictionary<int, Track>();
         private readonly Dictionary<int, AxisEntry> axes = new Dictionary<int, AxisEntry>();
+        private readonly Dictionary<string, PlanEntry> plans = new Dictionary<string, PlanEntry>();
+        private readonly List<string> planPruneScratch = new List<string>();
         private readonly List<int> pruneScratch = new List<int>();
         private PendingHandoff pendingHandoff;
         private int watchedGhostId;
         private float lastPruneRealTime = float.NegativeInfinity;
         private float frameRealTime;
+        private float frameWarpRate = 1f;
         private int frameCount = -1;
 
         // ------------------------------------------------------------------
@@ -144,6 +194,7 @@ namespace Parsek
             {
                 lastPruneRealTime = realTime;
                 PruneTracks(realTime);
+                PrunePlans(realTime);
             }
         }
 
@@ -162,27 +213,80 @@ namespace Parsek
                     "Attitude seam tracks pruned: removed={0} kept={1}", pruneScratch.Count, tracks.Count));
         }
 
+        private void PrunePlans(float realTime)
+        {
+            planPruneScratch.Clear();
+            foreach (KeyValuePair<string, PlanEntry> kv in plans)
+            {
+                if (realTime - kv.Value.lastUsedRealTime > PlanPruneAfterSeconds)
+                    planPruneScratch.Add(kv.Key);
+            }
+            for (int i = 0; i < planPruneScratch.Count; i++)
+                plans.Remove(planPruneScratch[i]);
+            if (planPruneScratch.Count > 0)
+                ParsekLog.Verbose("GhostAttitude", string.Format(CultureInfo.InvariantCulture,
+                    "Coast attitude plans pruned: removed={0} kept={1}", planPruneScratch.Count, plans.Count));
+        }
+
+        /// <summary>
+        /// The coast run of an aligned placement (design 5.1 rules 1-2): from the plan of
+        /// <paramref name="traj"/> for a ghost whose nose axis is <paramref name="noseLocal"/>,
+        /// cached per recording id and rebuilt when the trajectory grows. With no trajectory,
+        /// a run of the placement's own segment alone.
+        /// </summary>
+        internal GhostCoastRun ResolveCoastRun(IPlaybackTrajectory traj, Vector3 noseLocal,
+            double placementUT, OrbitSegment placementSegment, Func<string, double> bodyRadius)
+        {
+            if (traj == null)
+                return GhostCoastAttitudePlan.Build(null, noseLocal, bodyRadius).Resolve(placementUT, placementSegment);
+            string key = traj.RecordingId ?? "<none>";
+            if (!plans.TryGetValue(key, out PlanEntry entry) || !entry.plan.IsCurrentFor(traj, noseLocal))
+            {
+                bool rebuilt = entry != null;
+                entry = new PlanEntry { plan = GhostCoastAttitudePlan.Build(traj, noseLocal, bodyRadius) };
+                plans[key] = entry;
+                ParsekLog.VerboseRateLimited("GhostAttitude", "coast-plan|" + key,
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Coast attitude plan {0}: rec={1} runs={2} sections={3} segments={4} endUT={5:F1}",
+                        rebuilt ? "rebuilt" : "built", key, entry.plan.RunCountForTesting,
+                        traj.TrackSections?.Count ?? 0, traj.OrbitSegments?.Count ?? 0, traj.EndUT), 5.0);
+            }
+            entry.lastUsedRealTime = frameRealTime;
+            return entry.plan.Resolve(placementUT, placementSegment);
+        }
+
+        internal int CachedPlanCountForTesting => plans.Count;
+
         /// <summary>
         /// The attitude to show for one controllable ghost on one frame: the target, or the
-        /// eased blend toward it while a seam ease runs.
+        /// eased blend toward it while a seam ease runs, turned toward the run's end
+        /// attitude while a pre-turn runs.
         /// </summary>
         internal Quaternion Resolve(GhostAttitudeFrame f)
         {
             GhostAttitudeClass cls = f.Aligned ? GhostAttitudeClass.Aligned : GhostAttitudeClass.Recorded;
             Track t;
+            // A ghost written on the frame right before this one is continuous however long that
+            // frame took (rule 5 caps the ease step instead); otherwise a long gap starts over.
             bool fresh = !tracks.TryGetValue(f.GhostId, out t)
-                || f.RealTime - t.lastRealTime > StaleSeconds;
+                || (f.FrameCount != t.lastFrame + 1 && f.RealTime - t.lastRealTime > StaleSeconds);
             if (fresh)
                 return ResolveFirstFrame(f, cls);
 
             if (f.FrameCount == t.lastFrame)
                 return t.lastAppliedWorld;
 
+            float clockStep = ClockStep(f.RealTime - t.lastRealTime);
+            if (t.easing)
+                t.easeElapsed += clockStep;
+            if (t.preTurn == PreTurnPhase.Turning)
+                t.preTurnElapsed += clockStep;
+
             Quaternion prevNow = WorldFromStored(t.lastAppliedBodyFixed, t.bodyName, t.lastAppliedWorld, f);
             string discontinuity = DetectDiscontinuity(t, f);
             if (discontinuity != null)
             {
-                if (t.easing || t.cls != cls)
+                if (t.easing || t.cls != cls || t.preTurn == PreTurnPhase.Turning)
                 {
                     ParsekLog.VerboseRateLimited("GhostAttitude", "attitude-seam-skip|" + FormatId(f.RecordingId),
                         string.Format(CultureInfo.InvariantCulture,
@@ -191,25 +295,212 @@ namespace Parsek
                 }
                 t.easing = false;
                 t.cls = cls;
+                ResetPreTurn(t);
+                NoteCoast(t, f);
                 return Store(t, f, f.Target);
             }
 
+            // The attitude this frame asks for before any ease: the target, turned toward the
+            // run's end attitude while a pre-turn runs. An ease always blends from what was on
+            // screen to this, so a change during a pre-turn eases too instead of jumping.
+            Quaternion desired;
             if (t.cls != cls)
             {
-                float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(prevNow, f.Target);
                 GhostAttitudeClass fromCls = t.cls;
                 t.cls = cls;
+                // What is on screen, an unfinished pre-turn included, hands over to this ease.
+                ResetPreTurn(t);
+                desired = cls == GhostAttitudeClass.Aligned ? ApplyPreTurn(t, f, f.Target, prevNow) : f.Target;
+                float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(prevNow, desired);
                 if (jump >= MinSeamJumpDegrees)
                 {
                     StartEase(t, f, prevNow);
-                    LogSeamStart(f, fromCls, cls, jump);
+                    LogSeamStart(f, fromCls, cls, jump, null);
                 }
             }
+            else if (cls == GhostAttitudeClass.Aligned)
+            {
+                string reason = AlignedChangeReason(t, f);
+                if (reason == "run")
+                    ResetPreTurn(t);
+                desired = ApplyPreTurn(t, f, f.Target, prevNow);
+                if (reason != null)
+                {
+                    // A held pre-turn shows the run's end attitude whatever the segment or lead
+                    // does, so such a change measures no jump and needs no ease.
+                    float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(prevNow, desired);
+                    if (jump >= MinSeamJumpDegrees)
+                    {
+                        StartEase(t, f, prevNow);
+                        LogSeamStart(f, GhostAttitudeClass.Aligned, GhostAttitudeClass.Aligned, jump, reason);
+                    }
+                }
+            }
+            else
+            {
+                desired = f.Target;
+            }
+            NoteCoast(t, f);
 
-            Quaternion applied = f.Target;
-            if (t.easing)
-                applied = AdvanceEase(t, f, prevNow);
+            Quaternion applied = t.easing ? AdvanceEase(t, f, prevNow, desired) : desired;
             return Store(t, f, applied);
+        }
+
+        /// <summary>One frame's advance of an ease clock: the real frame time, at most <see cref="MaxEaseStepSeconds"/>.</summary>
+        internal static float ClockStep(float realDeltaSeconds)
+        {
+            if (!(realDeltaSeconds > 0f))
+                return 0f;
+            return realDeltaSeconds > MaxEaseStepSeconds ? MaxEaseStepSeconds : realDeltaSeconds;
+        }
+
+        /// <summary>Rule 4: what changed between two aligned frames (run, lead, segment), or null.</summary>
+        private static string AlignedChangeReason(Track t, GhostAttitudeFrame f)
+        {
+            if (!t.hasCoastKeys)
+                return null;
+            GhostCoastPlacement c = f.Coast;
+            double runStart = c.Has ? c.Run.StartUT : double.NaN;
+            int lead = c.Has ? c.Run.Lead : 1;
+            double segStart = c.Has ? c.SegmentStartUT : double.NaN;
+            if (!SameKey(runStart, t.coastRunStartUT))
+                return "run";
+            if (lead != t.coastLead)
+                return "lead";
+            if (!SameKey(segStart, t.coastSegmentStartUT))
+                return "segment";
+            return null;
+        }
+
+        private static bool SameKey(double a, double b)
+            => a.Equals(b) || (double.IsNaN(a) && double.IsNaN(b));
+
+        /// <summary>Notes this frame's aligned keys and logs a run the first time this ghost shows it.</summary>
+        private static void NoteCoast(Track t, GhostAttitudeFrame f)
+        {
+            if (!f.Aligned)
+            {
+                t.hasCoastKeys = false;
+                return;
+            }
+            GhostCoastPlacement c = f.Coast;
+            t.hasCoastKeys = true;
+            t.coastRunStartUT = c.Has ? c.Run.StartUT : double.NaN;
+            t.coastLead = c.Has ? c.Run.Lead : 1;
+            t.coastSegmentStartUT = c.Has ? c.SegmentStartUT : double.NaN;
+            if (!c.Has)
+                return;
+            if (t.hasLoggedRun && SameKey(t.loggedRunStartUT, c.Run.StartUT)
+                && t.loggedLead == c.Run.Lead && t.loggedSource == c.Run.Source)
+                return;
+            t.hasLoggedRun = true;
+            t.loggedRunStartUT = c.Run.StartUT;
+            t.loggedLead = c.Run.Lead;
+            t.loggedSource = c.Run.Source;
+            string message = FormatCoastLine(f.RecordingId, c.Run);
+            if (f.Watched)
+                ParsekLog.Info("GhostAttitude", message);
+            else
+                ParsekLog.Verbose("GhostAttitude", message);
+        }
+
+        internal static string FormatCoastLine(string recordingId, GhostCoastRun run)
+        {
+            return "Coast attitude: rec=" + FormatId(recordingId)
+                + " run=" + GhostCoastAttitudePlan.FormatRunBounds(run)
+                + " lead=" + GhostCoastAttitudePlan.LeadToken(run.Lead)
+                + " source=" + GhostCoastAttitudePlan.SourceToken(run.Source)
+                + " cos=" + GhostCoastAttitudePlan.FormatCos(run.Cos);
+        }
+
+        private static void ResetPreTurn(Track t)
+        {
+            t.preTurn = PreTurnPhase.None;
+            t.preTurnElapsed = 0f;
+        }
+
+        /// <summary>
+        /// Rule 3: the last part of a run turns from the aligned attitude to the recorded
+        /// attitude the run ends in, held fixed to the body. Starts once the game time left is
+        /// at most max(3 s, 1.5 s x warp rate); runs <see cref="EaseSeconds"/> of capped real
+        /// time; never goes back; holds the target when done.
+        /// </summary>
+        private Quaternion ApplyPreTurn(Track t, GhostAttitudeFrame f, Quaternion baseRot, Quaternion prevNow)
+        {
+            GhostCoastPlacement c = f.Coast;
+            if (!c.Has || !c.Run.HasPreTurn || string.IsNullOrEmpty(f.BodyName)
+                || f.BodyName != c.Run.PreTurnBodyName)
+                return baseRot;
+            if (t.preTurn != PreTurnPhase.None && !SameKey(t.preTurnRunStartUT, c.Run.StartUT))
+                ResetPreTurn(t);
+
+            Quaternion target = TrajectoryMath.PureMultiply(f.BodyRotation, c.PreTurnTargetBodyFixed);
+            double remaining = c.Run.EndUT - f.PlaybackUT;
+            if (t.preTurn == PreTurnPhase.None)
+            {
+                if (!ShouldStartPreTurn(remaining, f.WarpRate))
+                    return baseRot;
+                float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(baseRot, target);
+                t.preTurnRunStartUT = c.Run.StartUT;
+                if (jump < MinSeamJumpDegrees)
+                {
+                    t.preTurn = PreTurnPhase.Skipped;
+                    ParsekLog.Verbose("GhostAttitude", string.Format(CultureInfo.InvariantCulture,
+                        "Attitude pre-turn skipped: rec={0} runEnd={1:F1} jumpDeg={2:F2} reason=already-there",
+                        FormatId(f.RecordingId), c.Run.EndUT, jump));
+                    return baseRot;
+                }
+                t.preTurn = PreTurnPhase.Turning;
+                t.preTurnElapsed = 0f;
+                t.preTurnMaxStepDeg = 0f;
+                t.preTurnFrames = 0;
+                string message = string.Format(CultureInfo.InvariantCulture,
+                    "Attitude pre-turn: rec={0} runEnd={1:F1} remainingGame={2:F1} rate={3:F0} jumpDeg={4:F1} ut={5:F1}",
+                    FormatId(f.RecordingId), c.Run.EndUT, remaining, f.WarpRate, jump, f.PlaybackUT);
+                if (f.Watched)
+                    ParsekLog.Info("GhostAttitude", message);
+                else
+                    ParsekLog.Verbose("GhostAttitude", message);
+            }
+
+            if (t.preTurn == PreTurnPhase.Skipped)
+                return baseRot;
+            if (t.preTurn == PreTurnPhase.Holding)
+                return target;
+
+            bool done = t.preTurnElapsed >= EaseSeconds;
+            Quaternion applied = done
+                ? target
+                : TrajectoryMath.PureSlerp(baseRot, target, EaseWeight(t.preTurnElapsed));
+            float step = TrajectoryMath.ComputeQuaternionAngleDegrees(prevNow, applied);
+            if (step > t.preTurnMaxStepDeg)
+                t.preTurnMaxStepDeg = step;
+            t.preTurnFrames++;
+            if (done)
+            {
+                t.preTurn = PreTurnPhase.Holding;
+                string message = string.Format(CultureInfo.InvariantCulture,
+                    "Attitude pre-turn done: rec={0} maxStepDeg={1:F2} frames={2} leftGame={3:F1}",
+                    FormatId(f.RecordingId), t.preTurnMaxStepDeg, t.preTurnFrames, remaining);
+                if (f.Watched)
+                    ParsekLog.Info("GhostAttitude", message);
+                else
+                    ParsekLog.Verbose("GhostAttitude", message);
+            }
+            return applied;
+        }
+
+        /// <summary>
+        /// The pre-turn's start: the game time left to the run end is at most
+        /// max(3 s, <see cref="EaseSeconds"/> x warp rate), so the turn ends about when the run does.
+        /// </summary>
+        internal static bool ShouldStartPreTurn(double remainingGameSeconds, float warpRate)
+        {
+            if (double.IsNaN(remainingGameSeconds) || double.IsInfinity(remainingGameSeconds)
+                || remainingGameSeconds < 0.0)
+                return false;
+            double rate = warpRate > 1f ? warpRate : 1.0;
+            return remainingGameSeconds <= Math.Max(PreTurnMinLeadGameSeconds, EaseSeconds * rate);
         }
 
         private Quaternion ResolveFirstFrame(GhostAttitudeFrame f, GhostAttitudeClass cls)
@@ -224,22 +515,26 @@ namespace Parsek
             t.cls = cls;
             t.easing = false;
             t.lastUT = f.PlaybackUT;
+            ResetPreTurn(t);
+            t.hasLoggedRun = false;
+            NoteCoast(t, f);
 
-            Quaternion applied = f.Target;
+            Quaternion desired = cls == GhostAttitudeClass.Aligned ? ApplyPreTurn(t, f, f.Target, f.Target) : f.Target;
+            Quaternion applied = desired;
             if (f.Watched && pendingHandoff != null && pendingHandoff.fromGhostId != f.GhostId)
             {
                 PendingHandoff h = pendingHandoff;
                 pendingHandoff = null;
                 if (TryAcceptHandoff(h, f, out Quaternion fromWorld, out string refusal))
                 {
-                    float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(fromWorld, f.Target);
+                    float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(fromWorld, desired);
                     if (jump >= MinSeamJumpDegrees)
                     {
                         StartEase(t, f, fromWorld);
                         ParsekLog.Info("GhostAttitude", string.Format(CultureInfo.InvariantCulture,
                             "Attitude seam: watch handoff from={0} to={1} jumpDeg={2:F1} ease={3:F1}s ut={4:F1}",
                             FormatId(h.fromRecordingId), FormatId(f.RecordingId), jump, EaseSeconds, f.PlaybackUT));
-                        applied = AdvanceEase(t, f, fromWorld);
+                        applied = AdvanceEase(t, f, fromWorld, desired);
                     }
                 }
                 else
@@ -308,25 +603,25 @@ namespace Parsek
             t.fromBodyFixed = string.IsNullOrEmpty(f.BodyName)
                 ? fromWorldNow
                 : TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(f.BodyRotation), fromWorldNow);
-            t.easeStartRealTime = f.RealTime;
+            t.easeElapsed = 0f;
             t.maxStepDeg = 0f;
             t.easeFrames = 0;
         }
 
-        private static Quaternion AdvanceEase(Track t, GhostAttitudeFrame f, Quaternion prevNow)
+        private static Quaternion AdvanceEase(Track t, GhostAttitudeFrame f, Quaternion prevNow, Quaternion target)
         {
-            float elapsed = f.RealTime - t.easeStartRealTime;
+            float elapsed = t.easeElapsed;
             Quaternion from = WorldFromStored(t.fromBodyFixed, t.fromBodyName, t.fromWorld, f);
             Quaternion applied;
             bool done = elapsed >= EaseSeconds;
             if (done)
             {
-                applied = f.Target;
+                applied = target;
             }
             else
             {
                 float w = EaseWeight(elapsed);
-                applied = TrajectoryMath.PureSlerp(from, f.Target, w);
+                applied = TrajectoryMath.PureSlerp(from, target, w);
             }
 
             float step = TrajectoryMath.ComputeQuaternionAngleDegrees(prevNow, applied);
@@ -380,11 +675,13 @@ namespace Parsek
             return applied;
         }
 
-        private static void LogSeamStart(GhostAttitudeFrame f, GhostAttitudeClass from, GhostAttitudeClass to, float jump)
+        private static void LogSeamStart(GhostAttitudeFrame f, GhostAttitudeClass from, GhostAttitudeClass to,
+            float jump, string reason)
         {
             string message = string.Format(CultureInfo.InvariantCulture,
-                "Attitude seam: rec={0} from={1} to={2} jumpDeg={3:F1} ease={4:F1}s ut={5:F1}",
-                FormatId(f.RecordingId), from, to, jump, EaseSeconds, f.PlaybackUT);
+                "Attitude seam: rec={0} from={1} to={2}{3} jumpDeg={4:F1} ease={5:F1}s ut={6:F1}",
+                FormatId(f.RecordingId), from, to, reason != null ? " reason=" + reason : "",
+                jump, EaseSeconds, f.PlaybackUT);
             if (f.Watched)
                 ParsekLog.InfoRateLimited("GhostAttitude", "attitude-seam|" + FormatId(f.RecordingId), message, 0.25);
             else
@@ -413,6 +710,26 @@ namespace Parsek
             return entry.controllable;
         }
 
+        /// <summary>
+        /// The aligned facts of a CONTROLLABLE ghost: both signed aligned orbital-frame
+        /// rotations (nose along the velocity, nose against it; the top reference is the same
+        /// for both ends) and the nose axis the coast plan reads the lead with.
+        /// </summary>
+        internal bool TryGetAlignedAxes(GameObject ghost, out Quaternion forwardFrameRotation,
+            out Quaternion reversedFrameRotation, out Vector3 noseLocal)
+        {
+            forwardFrameRotation = Quaternion.identity;
+            reversedFrameRotation = Quaternion.identity;
+            noseLocal = Vector3.up;
+            if (ReferenceEquals(ghost, null))
+                return false;
+            AxisEntry entry = ResolveAxisEntry(ghost);
+            forwardFrameRotation = entry.alignedFrameRotation;
+            reversedFrameRotation = entry.reversedFrameRotation;
+            noseLocal = entry.noseLocal;
+            return entry.controllable;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private AxisEntry ResolveAxisEntry(GameObject ghost)
         {
@@ -420,11 +737,14 @@ namespace Parsek
             if (axes.TryGetValue(id, out AxisEntry cached))
                 return cached;
             GhostAttitudeAxisTag tag = ghost.GetComponent<GhostAttitudeAxisTag>();
+            Vector3 nose = tag != null && tag.noseLocal.sqrMagnitude > 1e-12f ? tag.noseLocal : Vector3.up;
             var entry = new AxisEntry
             {
                 ghost = ghost,
                 controllable = tag != null && tag.controllable,
                 alignedFrameRotation = tag != null ? tag.alignedFrameRotation : Quaternion.identity,
+                reversedFrameRotation = GhostAttitudeAxes.ComputeAlignedFrameRotation(-nose),
+                noseLocal = nose,
             };
             axes[id] = entry;
             return entry;
@@ -439,6 +759,7 @@ namespace Parsek
         {
             frameRealTime = Time.unscaledTime;
             frameCount = Time.frameCount;
+            frameWarpRate = TimeWarp.CurrentRate;
             int watchedId = watchedGhost != null ? watchedGhost.GetInstanceID() : 0;
             if (frameRealTime - lastPruneRealTime >= PruneIntervalSeconds)
                 PruneDestroyedAxes();
@@ -475,6 +796,7 @@ namespace Parsek
             frame.RealTime = frameRealTime;
             frame.FrameCount = frameCount;
             frame.Watched = frame.GhostId == watchedGhostId;
+            frame.WarpRate = frameWarpRate;
             return Resolve(frame);
         }
     }
