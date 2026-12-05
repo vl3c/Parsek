@@ -78,7 +78,7 @@ Each committed recording contributes:
 
 **2. Game actions** (`EffectiveState.ComputeELS()` over `Ledger.Actions`)
 
-Each ledger action is a single timeline entry. Display text is humanized: science subjects split and spaced (`Crew Report @ Kerbin Launchpad`), tech nodes capitalized (`Basic Rocketry`), milestones with spaces (`First Launch`), strategy names from lookup table (`Aggressive Negotiations`). Crew assignments include vessel name (`Assign: Jeb (Pilot) on Mun Lander`). EVA self-assignments (kerbal assigned to own EVA vessel) are filtered out.
+Each ledger action is a single timeline entry. Display text is humanized: science subjects split and spaced (`Crew Report @ Kerbin Launchpad`), tech nodes capitalized (`Basic Rocketry`), milestones with spaces (`First Launch`), strategy names from lookup table (`Aggressive Negotiations`). Crew assignments include vessel name (`Assign: Jeb (Pilot) on Mun Lander`). EVA self-assignments (kerbal assigned to own EVA vessel) are filtered out. A kerbal's assignment shows once per vessel per mission: every recording of a flight (optimizer sections, chain segments, switch continuations) books its crew again, so only the earliest listable row of a crew stay (the mission's tree, else chain, else the recording; the vessel's launch guid, else persistent id; the kerbal) is listed (V 2026-12-05).
 
 Game actions are classified as either **Actions** (deliberate player choices: tech unlock, build, hire, contract accept/cancel, facility upgrade/repair, strategies) or **Events** (gameplay consequences: milestones, science earned, contract complete/fail, reputation changes, crew assignment/rescue).
 
@@ -179,13 +179,13 @@ TimelineBuilder.Build(
 ) -> List<TimelineEntry>
 ```
 
-`currentMode` drives mode-based visibility: the initial funds and reputation seeds are hidden in sandbox and mission modes, and in science mode only the science seed shows. Three collectors run, then the merged list is stable-sorted by UT and post-processed: `CompactAdjacentMilestoneEntries` merges same-milestone rows within a 0.1s tolerance, and de-dup passes drop EVA-branch crew-reshuffle actions (bug #228) and legacy events that already appear as ledger actions.
+`currentMode` drives mode-based visibility: the initial funds and reputation seeds are hidden in sandbox and mission modes, and in science mode only the science seed shows. Three collectors run, then the merged list is stable-sorted by UT and post-processed: `CompactAdjacentMilestoneEntries` merges same-milestone rows within a 0.1s tolerance, and de-dup passes drop EVA-branch crew-reshuffle actions (bug #228), repeated crew assignments of one crew stay (all but the earliest listable row), legacy `CrewRemoved` events (stock's automatic roster cleanup) and legacy events that already appear as ledger actions.
 
 **Recording Collector** - emits `RecordingStart` (with MET duration, EVA detection, parent vessel resolution) and `VesselSpawn` at EndUT (with terminal state and VesselSituation), plus a `CrewDeath` row per dead kerbal (bug #229) and a `UnfinishedFlightSeparation` / `Separation` row at each staging split point. Skips archived (`Recording.Hidden`) and debris recordings, always: archive is managed only in the Recordings tab. Chain recordings show full chain duration. EVA detection via `EvaCrewName` or single-crew vessel name match.
 
 **Game Action Collector** - maps every action into its bucket, humanizes display text (science subjects, tech nodes, milestones, strategies, crew assignments with vessel name), classifies as Action or Event via `IsPlayerAction`, demotes ineffective T1 entries to T2, resolves vessel name from RecordingId.
 
-**Legacy Collector** - iterates committed milestones, keeps only events visible to the current timeline (untagged rows plus tagged rows whose recording id is in the committed/pending/active current branch), skips filtered event types, all entries at T2.
+**Legacy Collector** - iterates committed milestones, keeps only events visible to the current timeline (untagged rows plus tagged rows whose recording id is in the committed/pending/active current branch), skips filtered event types and `CrewRemoved`, all entries at T2 except a `TechResearched` row with no ledger twin, which is T1 like its ledger form.
 
 ### 3.5 Cache invalidation
 

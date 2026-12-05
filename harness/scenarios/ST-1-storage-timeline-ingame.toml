@@ -73,7 +73,7 @@ count = { min = 2, max = 2 }
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=Timeline scene=FLIGHT",
   "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=Storage scene=FLIGHT",
-  "timeline projection: els=16 expected=16 entries=19 actionRows=16 matched=16 foldedFacility=0 foldedMilestone=0 excludedRoute=0 excludedModeSeed=0 excludedZeroSpend=0 excludedEvaCrew=0 missing=0 unmatchedRows=0 orderBreaks=0 demotionBreaks=0 unhumanizedRows=0 mode=CAREER",
+  "timeline projection: els=16 expected=15 entries=18 actionRows=15 matched=15 foldedFacility=0 foldedMilestone=0 excludedRoute=0 excludedModeSeed=0 excludedZeroSpend=0 excludedEvaCrew=0 excludedRepeatCrew=1 missing=0 unmatchedRows=0 orderBreaks=0 demotionBreaks=0 unhumanizedRows=0 mode=CAREER",
   "path validation on live save: rejected=47 invalidCharIds=39 acceptedRecordings=2 resolvedOnDisk=2 acceptedRewindPoints=0",
   "readable mirror round trip: recordings=2 deletedWhenOff=2 writtenWhenOn=2 roundTripped=2 vesselMirrors=2 settingRestored=True",
 ]
