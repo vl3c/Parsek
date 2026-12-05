@@ -1,9 +1,9 @@
 schema = 1
 id = "LFH-1-load-fault-hold"
-# TIER = operator. AUTHORED 2026-12-05 (branch `claude/project-thread-inommr`), NOT YET FLOWN.
-# Every pin below is derived from the C# format strings and the fixture's own bytes; the
-# first flight is the reading run. Owed after it: the ordinary promotion call (PPB-3's cheap
-# shape), a `flight_efficiency.py` check, and arming the report-only structure block.
+# TIER = operator. LIVE-PROVEN 2026-12-05_1433 (PASS attempt 1, 87 s, mismatches=0) on its first
+# flight, DLL built from e543063b4 (branch `claude/project-thread-inommr`), stock-minimal copy
+# lease. Owed: the operator -> daily promotion call (PPB-3's cheap shape), a
+# `flight_efficiency.py` check, and arming the report-only structure block.
 tier = "operator"
 #
 # WHAT THIS SPEC IS FOR (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, PR #3045). A Cold

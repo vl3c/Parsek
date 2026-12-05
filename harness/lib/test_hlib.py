@@ -10858,10 +10858,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "split plus a seam channel. No unattended run discharges them.",
         # S4.2-refly-world-preservation DROPPED 2026-08-12 - see DROPPED_2026_08_12.
         "LFH-1-load-fault-hold.toml":
-                                       "tier=operator, AUTHORED 2026-12-05, NOT YET FLOWN "
-                                       "(todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). Debt left: "
-                                       "its first flight, then the operator -> daily "
-                                       "promotion call (the PPB-3 precedent).",
+                                       "tier=operator, FLOWN GREEN 2026-12-05_1433 (PASS "
+                                       "attempt 1, todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). "
+                                       "Debt left: the operator -> daily promotion call "
+                                       "(the PPB-3 precedent).",
         "PPB-3-backup-failure-hold.toml":
                                        "tier=operator, FLOWN GREEN 2026-11-06_1331 (PASS "
                                        "attempt 1, after a seam fix for flight-ready in an "
