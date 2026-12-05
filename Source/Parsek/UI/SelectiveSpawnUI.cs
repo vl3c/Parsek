@@ -22,7 +22,6 @@ namespace Parsek
         public string destination;     // the body named by departureKind (null if !willDepart)
         public MoveRefusal moveRefusal; // why a Leaves / Ready Warp cannot move the player's group (None = it can)
         public string moveRefusalDetail; // the gate's numeric detail, for the log
-        public bool isDebris;          // the recording is debris: listed, but never announced on screen
     }
 
     /// <summary>
@@ -185,16 +184,6 @@ namespace Parsek
                 default:
                     return string.Empty;
             }
-        }
-
-        /// <summary>
-        /// Whether a newly found nearby craft gets the proximity screen message. Debris never
-        /// does (V, 2026-12-04): it stays in the Real Spawn Control list, but a spent stage
-        /// coming into range is not worth a toast. Pure.
-        /// </summary>
-        internal static bool ShouldPostProximityNotification(NearbySpawnCandidate candidate)
-        {
-            return !candidate.isDebris;
         }
 
         /// <summary>

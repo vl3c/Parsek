@@ -1006,7 +1006,6 @@ namespace Parsek
                     distance = dist,
                     relativeSpeed = relSpeed,
                     recordingId = rec.RecordingId,
-                    isDebris = rec.IsDebris,
                     willDepart = depInfo.willDepart,
                     departureUT = depInfo.departureUT,
                     departureKind = depInfo.kind,
@@ -1074,14 +1073,6 @@ namespace Parsek
                     continue;
                 if (host.notifiedSpawnRecordingIds.Add(cand.recordingId))
                 {
-                    if (!SelectiveSpawnUI.ShouldPostProximityNotification(cand))
-                    {
-                        ParsekLog.Verbose("Flight",
-                            string.Format(CultureInfo.InvariantCulture,
-                                "Proximity notification skipped for debris: '{0}' recording #{1} distance={2:F0}m endUT={3:F1}",
-                                cand.vesselName, cand.recordingIndex, cand.distance, cand.endUT));
-                        continue;
-                    }
                     // The message names the Real Spawn Control window only when that window is
                     // actually reachable - Basic UI mode hides its launcher, and telling the
                     // player to open a window they have no button for is a dead end. The

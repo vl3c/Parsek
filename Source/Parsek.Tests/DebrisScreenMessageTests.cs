@@ -4,16 +4,17 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The end-of-recording spawn's screen message: a vessel gets "has appeared!", a debris
-    /// recording appears silently and only logs (V, 2026-12-04).
+    /// Screen messages leave debris out (V, 2026-12-04, DEBRIS-APPEAR-NO-TOAST): the
+    /// end-of-recording spawn's "has appeared!" is silent for debris, and the merge message's
+    /// vessel count does not count it.
     /// </summary>
     [Collection("Sequential")]
-    public class EndOfRecordingSpawnMessageTests : System.IDisposable
+    public class DebrisScreenMessageTests : System.IDisposable
     {
         private readonly List<string> logLines = new List<string>();
         private readonly List<string> screenMessages = new List<string>();
 
-        public EndOfRecordingSpawnMessageTests()
+        public DebrisScreenMessageTests()
         {
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
@@ -69,6 +70,34 @@ namespace Parsek.Tests
             Assert.Empty(screenMessages);
             Assert.Contains(logLines, l => l.Contains("[Spawner]")
                 && l.Contains("End spawn screen message skipped for debris #7 (Kerbal X Debris) pid=4242"));
+        }
+
+        [Fact]
+        public void CountSpawningNonDebris_LeavesDebrisAndGhostOnlyOut()
+        {
+            var tree = new RecordingTree();
+            tree.AddOrReplaceRecording(new Recording { RecordingId = "ship", VesselName = "Kerbal X" });
+            tree.AddOrReplaceRecording(new Recording { RecordingId = "stage", VesselName = "Kerbal X Debris", IsDebris = true });
+            tree.AddOrReplaceRecording(new Recording { RecordingId = "ghost", VesselName = "Probe" });
+            var decisions = new Dictionary<string, bool>
+            {
+                { "ship", true },
+                { "stage", true },
+                { "ghost", false },
+            };
+
+            Assert.Equal(1, MergeDialog.CountSpawningNonDebris(tree, decisions));
+            Assert.Equal(0, MergeDialog.CountSpawningNonDebris(tree, null));
+        }
+
+        [Fact]
+        public void CountSpawningNonDebris_OnlyDebrisSpawns_CountsZero()
+        {
+            var tree = new RecordingTree();
+            tree.AddOrReplaceRecording(new Recording { RecordingId = "stage", IsDebris = true });
+            var decisions = new Dictionary<string, bool> { { "stage", true } };
+
+            Assert.Equal(0, MergeDialog.CountSpawningNonDebris(tree, decisions));
         }
     }
 }

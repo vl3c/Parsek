@@ -267,16 +267,6 @@ namespace Parsek.Tests
         // call to action drops.
 
         [Fact]
-        public void ShouldPostProximityNotification_Debris_StaysSilent()
-        {
-            var debris = new NearbySpawnCandidate { vesselName = "Kerbal X Debris", isDebris = true };
-            var craft = new NearbySpawnCandidate { vesselName = "Kerbal X" };
-
-            Assert.False(SelectiveSpawnUI.ShouldPostProximityNotification(debris));
-            Assert.True(SelectiveSpawnUI.ShouldPostProximityNotification(craft));
-        }
-
-        [Fact]
         public void FormatProximityNotification_Reachable_NamesTheWindow()
         {
             var cand = new NearbySpawnCandidate { vesselName = "Kerbal X" };
