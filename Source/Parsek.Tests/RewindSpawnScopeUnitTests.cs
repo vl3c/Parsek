@@ -386,6 +386,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void StripScope_HolderListedTwice_IsDecidedAndLoggedOnce()
+        {
+            // RecordingStore.CollectAllCommittedRecordings returns the committed list and the
+            // committed trees' recordings, the same objects twice (play test 2026-12-05, N1).
+            var holder = Rec("h", "Probe", "t", 10, 100, 5u);
+            holder.SpawnedVesselPersistentId = 5u;
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
+                new List<Recording> { holder, holder }, AdjustedUT);
+
+            Assert.Equal(new HashSet<uint> { 5u }, scope.KeptPids);
+            Assert.Single(logLines, l => l.Contains("keep spawned pid=5 of 'Probe' (id=h)"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewind]")
+                && l.Contains("keptHistoryPids=1 keptHolders=1 foreignAdoptedPids=0 duplicateHolderEntries=1"));
+        }
+
+        [Fact]
         public void StripScope_IdlessHolderAlwaysReplays_SoItsPidIsStripped()
         {
             // The replay-scope gate never calls an id-less recording historical. An empty id

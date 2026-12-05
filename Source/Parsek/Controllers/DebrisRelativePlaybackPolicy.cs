@@ -24,6 +24,26 @@ namespace Parsek
         /// </summary>
         internal const string CoveredByPredictedTailReason = "covered-by-predicted-tail";
 
+        /// <summary>
+        /// No section holds the UT, but it sits on a seam between two authored surfaces: at or
+        /// just past a section's end (within <see cref="DebrisRelativeCoveragePrimitives.UtEpsilon"/>,
+        /// the same tolerance the orbit-tail dispatch waits before it takes over), or inside a gap
+        /// of at most <see cref="SectionSeamMaxGapSeconds"/> to the next section. Playback draws
+        /// it from the flat points across the seam (Relative endpoints through their body-fixed
+        /// shadow, <see cref="FlatPointFrameDispatch"/>), so the ghost does not blink out.
+        /// </summary>
+        internal const string CoveredBySectionSeamReason = "covered-by-section-seam";
+
+        /// <summary>
+        /// The longest gap between two consecutive track sections that is still one seam, not a
+        /// coverage gap: the parent-anchored debris sample-gap ceiling
+        /// (<see cref="ProximityRateSelector.MidInterval"/>, 0.5 s). The recorder's tail clamp
+        /// (<c>DebrisRelativeRecorderPolicy</c>) pulls a Relative section's end back to its last
+        /// authored frame, which opens a gap shorter than one sample interval before the
+        /// section that follows. A longer gap is missing coverage and still retires.
+        /// </summary>
+        internal const double SectionSeamMaxGapSeconds = ProximityRateSelector.MidInterval;
+
         internal struct ParentAnchoredDebrisCoverageDiagnostic
         {
             internal int SectionIndex;
@@ -196,7 +216,9 @@ namespace Parsek
                 traj.TrackSections, playbackUT);
             if (sectionIndex < 0 || sectionIndex >= traj.TrackSections.Count)
                 return ParentAnchoredDebrisCoverageDiagnostic.Create(
-                    NoCoveringSectionReason);
+                    IsOnAuthoredSectionSeam(traj.TrackSections, playbackUT)
+                        ? CoveredBySectionSeamReason
+                        : NoCoveringSectionReason);
 
             TrackSection section = traj.TrackSections[sectionIndex];
             var diagnostic = ParentAnchoredDebrisCoverageDiagnostic.Create(null);
@@ -239,6 +261,74 @@ namespace Parsek
                 diagnostic.Reason = "relative-and-body-fixed-frames-out-of-range";
 
             return diagnostic;
+        }
+
+        /// <summary>
+        /// True when <paramref name="playbackUT"/>, which no section holds, sits on a seam of
+        /// authored coverage (<see cref="CoveredBySectionSeamReason"/>): within
+        /// <see cref="DebrisRelativeCoveragePrimitives.UtEpsilon"/> at or past the end of a
+        /// section whose own surface reaches that end, or strictly inside a gap of at most
+        /// <see cref="SectionSeamMaxGapSeconds"/> between a section and the next one in list
+        /// order whose surfaces reach the gap's two edges. A Relative section's surface is its
+        /// body-fixed primary (two samples or more); any other section is drawn by its own
+        /// dispatch and counts as reaching its edges. Anything else, a longer gap included,
+        /// is not a seam. Pure.
+        /// </summary>
+        internal static bool IsOnAuthoredSectionSeam(
+            IList<TrackSection> sections,
+            double playbackUT)
+        {
+            if (sections == null || sections.Count == 0
+                || !DebrisRelativeCoveragePrimitives.IsFiniteUT(playbackUT))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < sections.Count; i++)
+            {
+                TrackSection section = sections[i];
+                double endUT = section.endUT;
+                if (!DebrisRelativeCoveragePrimitives.IsFiniteUT(endUT)
+                    || playbackUT < endUT)
+                {
+                    continue;
+                }
+
+                if (playbackUT <= endUT + DebrisRelativeCoveragePrimitives.UtEpsilon)
+                {
+                    if (SectionSurfaceReachesUT(section, endUT))
+                        return true;
+                    continue;
+                }
+
+                if (i + 1 >= sections.Count)
+                    continue;
+                TrackSection next = sections[i + 1];
+                double nextStartUT = next.startUT;
+                if (!DebrisRelativeCoveragePrimitives.IsFiniteUT(nextStartUT)
+                    || playbackUT >= nextStartUT
+                    || nextStartUT - endUT
+                        > SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon)
+                {
+                    continue;
+                }
+
+                if (SectionSurfaceReachesUT(section, endUT)
+                    && SectionSurfaceReachesUT(next, nextStartUT))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool SectionSurfaceReachesUT(TrackSection section, double edgeUT)
+        {
+            if (section.referenceFrame != ReferenceFrame.Relative)
+                return true;
+            return DebrisRelativeCoveragePrimitives.BodyFixedPrimaryFramesCoverUT(
+                section.bodyFixedFrames, edgeUT);
         }
 
         private static bool ShouldRetireFromDiagnostic(

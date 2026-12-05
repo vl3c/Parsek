@@ -67,6 +67,10 @@ Not released yet.
   no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
 - **A contract a recorded flight already finished closes when a later flight's clock passes it,**
   so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
+- **A newly committed flight's mission is saved with it at once,** so it keeps the same identity
+  from one load to the next. (MISSION-NOT-SEEDED-AT-COMMIT)
+- **A dropped stage's ghost no longer blinks out for a moment** where its recording hands over
+  from one stretch to the next. (DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM)
 
 ## 1.0.4
 

@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Todo DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM: a parent-anchored ghost no longer blinks out
+    /// at the seam between two authored surfaces: the short gap the recorder's tail clamp opens
+    /// between a Relative section's last frame and the next section, a non-last section's own
+    /// (exclusive) end, and the instant between the last section's end and the predicted tail's
+    /// start. A real gap (longer than one debris sample interval, or an edge whose surface does
+    /// not reach it) still retires. Contract:
+    /// <see cref="DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam"/>.
+    /// </summary>
+    [Collection("Sequential")]
+    public class ParentAnchoredSectionSeamTests : IDisposable
+    {
+        public ParentAnchoredSectionSeamTests()
+        {
+            RecordingStore.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        public void Dispose()
+        {
+            RecordingStore.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        // The play-test's UTs (debris 0dd5457b): Relative section clamped to its last frame at
+        // 1184904.4523426245, Absolute section from 1184904.6323426247 to 1184951.6723426, last
+        // flat point at the Absolute end, predicted tail from there.
+        private const double RelStart = 1184901.8923426245;
+        private const double RelEnd = 1184904.4523426245;
+        private const double AbsStart = 1184904.6323426247;
+        private const double AbsEnd = 1184951.6723426245;
+        private const double TailEnd = 1184974.961;
+
+        private static TrajectoryPoint Pt(double ut, double lat = 1.0, double lon = 2.0, double alt = 5000.0)
+        {
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt,
+                bodyName = "Kerbin", rotation = Quaternion.identity,
+            };
+        }
+
+        // Anchor-local metre offsets: nothing like a lat/lon/alt.
+        private static TrajectoryPoint Offset(double ut)
+        {
+            return Pt(ut, lat: 412.5, lon: -230.25, alt: 88.0);
+        }
+
+        private static TrackSection Relative(double startUT, double endUT, double shadowEndUT)
+        {
+            return new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative,
+                startUT = startUT,
+                endUT = endUT,
+                anchorRecordingId = "parent-rec",
+                frames = new List<TrajectoryPoint> { Offset(startUT), Offset(shadowEndUT) },
+                bodyFixedFrames = new List<TrajectoryPoint> { Pt(startUT), Pt(shadowEndUT) },
+            };
+        }
+
+        private static TrackSection Absolute(double startUT, double endUT)
+        {
+            return new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = startUT,
+                endUT = endUT,
+                frames = new List<TrajectoryPoint> { Pt(startUT), Pt(endUT) },
+            };
+        }
+
+        private static MockTrajectory Debris(double absStart = AbsStart, double relShadowEnd = RelEnd)
+        {
+            var traj = new MockTrajectory
+            {
+                RecordingId = "debris-rec",
+                VesselName = "Mun 6 - SPL Debris",
+                IsDebris = true,
+                ParentAnchorRecordingId = "parent-rec",
+                TerminalStateValue = TerminalState.Destroyed,
+                EndpointPhase = RecordingEndpointPhase.OrbitSegment,
+                EndpointBodyName = "Kerbin",
+                EndUTOverride = TailEnd,
+            };
+            traj.TrackSections.Add(Relative(RelStart, RelEnd, relShadowEnd));
+            traj.TrackSections.Add(Absolute(absStart, AbsEnd));
+            traj.Points.Add(Offset(RelStart));
+            traj.Points.Add(Offset(relShadowEnd));
+            traj.Points.Add(Pt(absStart));
+            traj.Points.Add(Pt(AbsEnd));
+            traj.OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = AbsEnd,
+                endUT = TailEnd,
+                bodyName = "Kerbin",
+                semiMajorAxis = 700000.0,
+                eccentricity = 0.0,
+                epoch = 0.0,
+                isPredicted = true,
+            });
+            return traj;
+        }
+
+        private static bool Retires(IPlaybackTrajectory traj, double ut, out string reason)
+        {
+            bool retires = GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
+                traj, ut, out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic);
+            reason = diagnostic.Reason;
+            return retires;
+        }
+
+        [Theory]
+        [InlineData(RelEnd)]                 // a non-last section's exclusive end
+        [InlineData(1184904.4523426385)]     // the play test's first blink (L104249)
+        [InlineData(1184904.55)]             // mid-gap
+        [InlineData(1184904.6323)]           // just before the next section
+        public void TailClampGap_IsOneSeam_NotRetired(double ut)
+        {
+            MockTrajectory traj = Debris();
+
+            Assert.False(Retires(traj, ut, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.CoveredBySectionSeamReason, reason);
+            Assert.False(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(traj, ut));
+            Assert.False(GhostPlaybackEngine.AuthoredFrameGapHasShadowCoverage(traj, ut));
+        }
+
+        [Fact]
+        public void TailClampGap_DrawsAcrossTheSeam_ThroughTheBodyFixedShadow()
+        {
+            // What draws the seam: the flat points either side of it, the Relative one replaced
+            // by its body-fixed shadow, so no metre offset is read as a lat/lon/alt.
+            MockTrajectory traj = Debris();
+            TrajectoryPoint before = traj.Points[1];
+            TrajectoryPoint after = traj.Points[2];
+
+            Assert.True(FlatPointFrameDispatch.TryDispatchEndpoints(
+                traj.TrackSections, ref before, ref after, out int substituted));
+            Assert.Equal(1, substituted);
+            Assert.Equal(1.0, before.latitude);
+            Assert.Equal(2.0, before.longitude);
+            Assert.Equal(RelEnd, before.ut);
+            Assert.Equal(AbsStart, after.ut);
+        }
+
+        [Fact]
+        public void TailStartInstant_IsCoveredByTheLastSection_ThenTheTailTakesOver()
+        {
+            // The play test's second blink (L105617): 5.8e-8 s past the Absolute end, where the
+            // section lookup has ended and the orbit-tail dispatch has not begun (it waits 1e-6 s
+            // past the last point).
+            MockTrajectory traj = Debris();
+            double boundary = 1184951.6723426825;
+
+            Assert.False(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(traj, boundary));
+            Assert.False(Retires(traj, boundary, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.CoveredBySectionSeamReason, reason);
+
+            double inTail = AbsEnd + 1e-3;
+            Assert.True(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(traj, inTail));
+            Assert.False(Retires(traj, inTail, out string tail));
+            Assert.Equal(DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason, tail);
+        }
+
+        [Fact]
+        public void GapLongerThanOneSampleInterval_StillRetires()
+        {
+            double farStart = RelEnd + DebrisRelativePlaybackPolicy.SectionSeamMaxGapSeconds + 0.01;
+            MockTrajectory traj = Debris(absStart: farStart);
+
+            Assert.True(Retires(traj, RelEnd + 0.25, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.NoCoveringSectionReason, reason);
+        }
+
+        [Fact]
+        public void ShortGap_WhoseRelativeEdgeHasNoShadow_StillRetires()
+        {
+            // The section's body-fixed shadow stops a second before its end: the seam edge is
+            // not authored, so the gap after it is missing coverage, not a seam.
+            MockTrajectory traj = Debris(relShadowEnd: RelEnd - 1.0);
+
+            Assert.True(Retires(traj, 1184904.55, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.NoCoveringSectionReason, reason);
+        }
+
+        [Fact]
+        public void PastTheLastSectionWithoutATail_RetiresBeyondTheEdgeTolerance()
+        {
+            MockTrajectory traj = Debris();
+            traj.OrbitSegments.Clear();
+
+            Assert.False(Retires(traj, AbsEnd + 5e-7, out string edge));
+            Assert.Equal(DebrisRelativePlaybackPolicy.CoveredBySectionSeamReason, edge);
+            Assert.True(Retires(traj, AbsEnd + 1e-3, out string past));
+            Assert.Equal(DebrisRelativePlaybackPolicy.NoCoveringSectionReason, past);
+        }
+
+        [Theory]
+        [InlineData(0.5, true)]
+        [InlineData(0.49, true)]
+        [InlineData(0.52, false)]
+        [InlineData(2.0, false)]
+        public void IsOnAuthoredSectionSeam_GapBound(double gap, bool seam)
+        {
+            var sections = new List<TrackSection>
+            {
+                Relative(100.0, 110.0, 110.0),
+                Absolute(110.0 + gap, 150.0),
+            };
+
+            Assert.Equal(seam, DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(
+                sections, 110.0 + gap / 2.0));
+        }
+
+        [Fact]
+        public void IsOnAuthoredSectionSeam_BeforeTheFirstSection_IsNotASeam()
+        {
+            var sections = new List<TrackSection> { Absolute(110.0, 150.0) };
+
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(sections, 109.9));
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(null, 109.9));
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(sections, double.NaN));
+        }
+    }
+}
