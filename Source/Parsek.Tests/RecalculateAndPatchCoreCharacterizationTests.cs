@@ -136,7 +136,7 @@ namespace Parsek.Tests
             sb.Append("== ").Append(label).Append('\n');
             sb.Append("outcome ").Append(outcome).Append('\n');
             sb.Append("timelineChanged ").Append(timelineChanged.ToString(CultureInfo.InvariantCulture)).Append('\n');
-            sb.Append("held ").Append(Ledger.IsHeldFromNewerVersion ? "yes" : "no").Append('\n');
+            sb.Append("held ").Append(Ledger.IsHeldUnreadable ? "yes" : "no").Append('\n');
             foreach (var a in Ledger.Actions)
             {
                 sb.Append("row ").Append(a.Type)
@@ -1001,8 +1001,8 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][Contracts] SetMaxSlots: maxSlots=2",
             "log [Parsek][VERBOSE][Strategies] SetMaxSlots: maxSlots=1",
             "log [Parsek][VERBOSE][LedgerOrchestrator] UpdateSlotLimits: MissionControl level=1 -> 2 contract slots, Administration level=1 -> 1 strategy slots",
-            "log [Parsek][INFO][LedgerOrchestrator] RecalculateAndPatch: KSP state patch skipped (ledger held from a newer Parsek version); funds, science, reputation, tech, contracts, facilities and strategies keep the save's values",
-            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held from a newer Parsek version)",
+            "log [Parsek][INFO][LedgerOrchestrator] RecalculateAndPatch: KSP state patch skipped (ledger held unreadable); funds, science, reputation, tech, contracts, facilities and strategies keep the save's values",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held unreadable)",
             "log [Parsek][VERBOSE][CommittedMilestones] Apply skipped: no trusted clock (reason=deferred-patch, clock=NaN) - the next pass with a clock marks the nodes",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch complete: 0 actions walked",
             "== R13 held ledger cutoff walk",
@@ -1035,7 +1035,7 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=0 cached=0 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=150.0",
             "log [Parsek][INFO][KerbalsModule] PostWalk summary: reservations=0 permanent=0 temporary=0 slots=0 retired=0 slotsCreated=0 released=0 respawnPending=0 walkClockUT=150.0 nextReleaseUT=INDEFINITE",
             "log [Parsek][INFO][CrewReservations] Recomputed after cutoff walk: 0 reservations remain (permanent=0 temporary=0) (cutoffUT=150).",
-            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held from a newer Parsek version)",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held unreadable)",
             "log [Parsek][VERBOSE][CommittedMilestones] Apply: no committed once-ever milestone or record row at or before clock=150.0 (nor subject science, contract parameter or resource scan; reason=deferred-patch, reFlySuppressedRows=0)",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch complete: 0 actions walked",
         }) + "\n";

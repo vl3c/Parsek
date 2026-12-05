@@ -243,7 +243,7 @@ namespace Parsek
         internal const string DismissalSkipRewindPending = "rewind-ut-adjustment-pending";
         internal const string DismissalSkipClockNotReady = "clock-not-ready";
 
-        internal const string HeldLedgerPatchDeferralReason = "ledger held from a newer Parsek version";
+        internal const string HeldLedgerPatchDeferralReason = "ledger held unreadable";
 
         /// <summary>
         /// Test-only one-frame defer host. Non-null replaces

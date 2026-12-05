@@ -729,7 +729,10 @@ namespace Parsek
         // load-fault guard (PreserveRecordingStateIfLoadFault) gates on THIS: a throw during
         // tree/mission load leaves it false so the guard fires, while a successful load or an
         // intentional wipe leaves it true so the guard stays silent. Reset everywhere
-        // initialLoadDone is reset (each precedes a fresh cold load).
+        // initialLoadDone is reset (each precedes a fresh cold load). A cold load that throws
+        // before its last store loads also arms the load-fault hold, whose inert OnSave writes
+        // the loaded node back and returns before that guard runs; the guard is the fallback
+        // when the hold could not arm (no save folder).
         private static bool committedTreeStateLoaded = false;
         private static string lastSaveFolder = null;
         private static bool budgetDeductionApplied = false;
@@ -1060,7 +1063,7 @@ namespace Parsek
             // settings, no stores, no subscriptions, no sidecar reads.
             if (keepBackupHold || ParsekGameModeGate.CheckInert("ParsekScenario.OnLoad"))
             {
-                StashInertGameModeNode(node, keepBackupHold ? BackupHoldInertReason : "inert game mode");
+                StashInertGameModeNode(node, keepBackupHold ? HeldSaveInertReason() : "inert game mode");
                 PreParsekBackup.DropUnusedAutomationFault("an inert load makes no backup attempt");
                 InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropInertGameMode);
                 SaveFileLoadIntent.Clear("inert-game-mode");
@@ -1130,6 +1133,10 @@ namespace Parsek
             {
                 ctx.Status = "exception";
                 LogScenarioLifecycleException("OnLoad", ctx.Phase, ex);
+                // Never save over a career this load did not finish loading (todo
+                // COLD-LOAD-FAULT-SAVES-EMPTY-CAREER): a Cold load that threw before its last
+                // store loaded holds the save and writes its node back verbatim.
+                HoldSaveAfterColdLoadFault(ctx, ex);
                 throw;
             }
             finally
@@ -1288,6 +1295,9 @@ namespace Parsek
             if (earlyLoadKind == EarlyLoadKind.Cold)
             {
                 ctx.Phase = "save-scoped-reset";
+                // The node as handed to this load, before any store reads it: what a held save
+                // writes back if the load throws before its last store loads.
+                ctx.ColdLoadNodeCopy = node?.CreateCopy();
                 ResetSaveScopedSessionState(coldReason);
             }
 
@@ -2343,6 +2353,10 @@ namespace Parsek
             ctx.Phase = "routes";
             RouteStore.LoadRoutesFrom(node);
             RouteStore.RevalidateSources("OnLoad");
+            // The last save-scoped store has loaded: a throw from here on no longer holds the
+            // save (HoldSaveAfterColdLoadFault), the stores are this save's.
+            ctx.SaveScopedStoresLoaded = true;
+            ParsekLog.Verbose("Scenario", "OnLoad: every save-scoped store loaded (cold)");
 
             // Mutual-exclusion reconcile (design §0.6): a tree is EITHER a supply route
             // OR a manually looped recording/mission, never both. Runs AFTER MissionStore
@@ -2569,6 +2583,10 @@ namespace Parsek
             internal string Status;
             internal int LoadedRecordingCount;
             internal bool StoppedInPrologue;
+            // A Cold load's copy of the node it was handed, taken before the save-scoped reset.
+            internal ConfigNode ColdLoadNodeCopy;
+            // Set once the Cold load's last save-scoped store (the routes) has loaded.
+            internal bool SaveScopedStoresLoaded;
 
             /// <summary>The phase the load is in; every assignment is appended to the trace.</summary>
             internal string Phase

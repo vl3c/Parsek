@@ -591,7 +591,7 @@ namespace Parsek
                 }
 
                 writer.Flush();
-                FileIOUtils.SafeWriteBytes(stream.ToArray(), path, "Pipeline-Sidecar");
+                FileIOUtils.SafeWriteBytes(stream.ToArray(), path, "Pipeline-Sidecar", flushToDisk: false);
             }
         }
 

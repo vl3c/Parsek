@@ -49,6 +49,20 @@ Not released yet.
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
+- **A career ledger Parsek cannot read is kept as written,** never saved back empty.
+  (LEDGER-UNREADABLE-WIPED)
+- **An error while applying the career to the game no longer stops the rest from applying.**
+  (PATCH-STEP-EXCEPTION-HALF-PATCHES-STOCK)
+- **A save Parsek could not finish loading is never saved over:** Parsek switches off for it and
+  keeps its data unchanged until it is loaded again. (COLD-LOAD-FAULT-SAVES-EMPTY-CAREER)
+- **A mission whose recording file cannot be read on load is kept, not erased,** and loads again
+  once the file reads. (UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD)
+- **Parsek's files are flushed to disk before they replace the old ones,** so a power cut while
+  saving cannot leave a recording or a rewind point empty. (SAFE-WRITE-NO-FLUSH-BEFORE-SWAP)
+- **A Parsek data file left missing by a crash mid-save is put back on the next load,** from the
+  copies the save left beside it. (SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING)
+- **Temporary rewind saves a crash left in the save folder are deleted on the next load,** so they
+  no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
 
 ## 1.0.4
 
