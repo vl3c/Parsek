@@ -2112,7 +2112,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RW-23-strategy-part-purchase-rebuy | operator | career-pad-craft-purchase | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-10-31 |
 | RW-24-strategy-slot-needed-after-rewind | operator | career-pad-craft-purchase | seam | Kerbin | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-10-31 |
 | RW-25-refly-recover-pressed | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-10-31 |
-| RW-26-takeback-survives-f5-f9 | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | - | BUILT 2026-12-05, NOT YET FLOWN |
+| RW-26-takeback-survives-f5-f9 | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | - | ORDER CLAUSE ADDED 2026-12-05, NOT YET RE... |
 | RW-3-save-reload-takeback | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
 | RW-4-claimed-vessel-disposal | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
 | RW-5-rewind-refly-discard | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, save +2 | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |

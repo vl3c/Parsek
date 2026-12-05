@@ -18,8 +18,8 @@ id = "RW-26-takeback-survives-f5-f9"
 # unowned Mun debris piece reaches the Sun on rails near UT 432000, so stock pays Kerbin's career
 # `Sun/Flyby` (+38000, +2 science, +4 rep) during the first warp to the deadline (the committed
 # row, `_0425` UT 432995.9). After the Rewind-to-Launch onto H, the second warp past it makes
-# stock pay it again (`_0425` UT 433509.8, after the committed row) and the walk takes that
-# payment back once per pool (`Took back ... stock paid again for milestone 'Sun/Flyby'`).
+# stock pay it again; when that lands after the committed row (`_0425` UT 433509.8) the walk takes
+# the payment back once per pool (`Took back ... stock paid again for milestone 'Sun/Flyby'`).
 #
 # PLAN (UTs are the plan; RW-20's steps through `rw26-crossed`):
 #   boot       LoadGame persistent at the Space Center; warp to 185800.
@@ -29,8 +29,9 @@ id = "RW-26-takeback-survives-f5-f9"
 #              contract.
 #   rewind 1   Rewind-to-Launch onto H: clock ~185785.
 #   refused    the same strategy again: refused, blocked by timeline.
-#   crossing   warp to 9202100: stock's repeat of Sun/Flyby lands after the committed row and is
-#              taken back (REQUIRED here; RW-20 only allowed it).
+#   crossing   warp to 9202100: stock pays Sun/Flyby again. AFTER the committed row it is taken
+#              back (required); BEFORE it, the repeat is the credit and the committed row is
+#              zeroed as the duplicate (accepted). See THE ORDER below.
 #   rewind 2   Rewind-to-Launch onto H again (L8 rewinds the same tree twice): clock ~185785,
 #              the rewind save's stock pool reference predates the repeat and the take-back.
 #   ff         warp to 440000 at the Space Center: past both Sun/Flyby rows (432995.9,
@@ -46,6 +47,28 @@ id = "RW-26-takeback-survives-f5-f9"
 # or more, and (anywhere) no `filed StockPoolAdjustment`, no `take-back found no stock payment`,
 # no `Refused a second take-back`. Before the fix this flight reads `Took back 38000 Funds ...`
 # after the F9, the pool short by it and a -38000 adjustment row (the xUnit cell's red).
+#
+# THE ORDER (measured 2026-12-05 over five flights, RW-26 `_1810` / `_1945` and RW-20 `RW-20-2026-12-05`,
+# `RW-20-main-baseline-2026-12-05`, `_1955`). Sun/Flyby is earned by one of the fixture's three
+# `CS Mun ... Debris` pieces (eccentric Kerbin orbits, apoapsis at the Mun) after a Mun flyby, not
+# by H. Stock's on-rails SOI code (decompiled `OrbitDriver.OnRailsSOITransition`) solves the Mun
+# ENTRY exactly (`Transition UT: 228293.006` and `292018.132` in every pass), but every EXIT
+# (Mun->Kerbin, Kerbin->Sun) logs `Transition UT` equal to the range start, i.e. the orbit is
+# re-based at the previous frame, up to one warp step (2000 s at 100000x) before the true exit. The
+# trajectory after the Mun therefore depends on the warp's frame phase, and the milestone fires at
+# the frame after the Sun crossing: first-pass rows 432573.3 / 432628.8 / 432912.0 / 433137.4 /
+# 433287.6, repeats 433546.1 / 433362.6 / 432310.0 / 432378.5 / 432477.4 (each `Transition UT
+# Range` is a whole 2000 s step). Two of five orders came out AFTER. A seam warp choreography
+# (fine through the Mun exit in both passes, fine across the Sun crossing in the first, coarse in
+# the second) would only shift the odds: the coarse step at the crossing depends on the warp
+# ramp, the fine passes still differ by their own exit quantization, and a fine first pass
+# changes which trajectory flies at all. Not built. Instead the lane accepts both orders with one
+# alternation: either the take-back inside the crossing warp, or the FIRST pass's own row (its
+# `AddEvent ... ut=` captured and back-referenced) zeroed as the duplicate inside it. An AFTER
+# flight with no take-back matches neither branch (checked offline against `_1810`, the pre-fix
+# AFTER flight: no match; with a take-back line injected: match; `_1945`, BEFORE: match). In a
+# BEFORE flight the F5 / F9 gate still runs but has no taken-back repeat to lose, so only an AFTER
+# flight proves the fix; the run notes which branch matched by the presence of `Took back`.
 #
 # THE THIRD WARP. Whether stock pays Sun/Flyby a third time after the second rewind is a matter
 # of warp steps, as it was in RW-20. Either way the lane discriminates: the second rewind loads a
@@ -64,6 +87,9 @@ id = "RW-26-takeback-survives-f5-f9"
 #                                            GameActions/StockShadowTakeBack.cs:514, :489 (Warn at
 #                                            GameActions/KspStatePatcher.PoolGuards.cs:372)
 #   Refused a second take-back of            GameActions/StockShadowTakeBack.cs:536
+#   AddEvent: <type> key='<k>' tag='' ut=    GameActions/GameStateStore.cs:180 (F1)
+#   Duplicate milestone '<id>' zeroed at UT=<F1> (recording=
+#                                            GameActions/MilestonesModule.cs:207-208
 #   take-back found no stock payment         GameActions/KspStatePatcher.PoolGuards.cs:324
 #   take-back shortfall                      GameActions/KspStatePatcher.PoolGuards.cs:404
 #   filed StockPoolAdjustment amount=        GameActions/KspStatePatcher.PoolGuards.cs:441
@@ -84,10 +110,12 @@ id = "RW-26-takeback-survives-f5-f9"
 #   Game state: ContractFailed / Completed   GameActions/GameStateRecorder.Handlers.cs:426 / :265
 #
 # PRE-REGISTERED READINGS (check these first if the first flight reds):
-#   - no `Took back ... Funds stock paid again for milestone 'Sun/Flyby'` before `rw26-crossed`:
-#     the second warp landed stock's repeat BEFORE the committed row (RW-20's `_0256` order), so
-#     the repeat is the credit and there is nothing to take back. A warp-step outcome, not a
-#     defect: re-fly once; if it repeats, the lane needs another way to order the repeat.
+#   - the order clause unmatched: neither a take-back nor the first-pass row zeroed inside the
+#     crossing warp. Read the two `AddEvent: MilestoneAchieved key='Sun/Flyby'` UTs: repeat
+#     after the row with no `Took back` is a take-back that did not fire (a defect); no second
+#     AddEvent means stock did not pay the repeat at all (prevention, read `PatchMilestones`).
+#   - a PASS with no `Took back` line: the BEFORE order (`_1945`); green but it did not exercise
+#     the fix, so fly it again when the fix needs a live proof.
 #   - `Loaded (PlainRewind): ... takenBackRows=` above 0 at the second rewind: the rewind save
 #     carried a reference written after the take-back (read which save the rewind loaded).
 #   - `useCurrentUtCutoff=False` at the F9: the clock was not ready at the load (RW-3's reading);
@@ -106,8 +134,10 @@ id = "RW-26-takeback-survives-f5-f9"
 #   measured count; the second rewind removes none). (8) operator, like RW-20 (stock-tree is not
 #   in the nightly set). (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: BUILT 2026-12-05, NOT YET FLOWN. Every pin is copied from RW-20 / RW-3 and the C# source
-# above, not from a flight of this lane.
+# STATUS: BUILT 2026-12-05. Flown `2026-12-05_1810` (pre-fix build, AFTER order: found the defect
+# fixed on PR #3049) and `2026-12-05_1945` (fixed build, BEFORE order: PARSEK-FAIL(expectations)
+# on the then-required take-back alone, correct behaviour). The order clause now accepts both;
+# not yet re-flown in this shape.
 # =====================================================================================
 tier = "operator"
 description = "Rewind ledger campaign, a take-back that survives F5 / F9 (todo TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT): on cs-career-mun4 RW-20's flight through its take-back of stock's repeated Sun/Flyby, then a second Rewind-to-Launch to before the repeat, a Space Center warp past it, a quicksave and the player's load of it: the load takes nothing back, files no adjustment row and lowers no pool."
@@ -209,7 +239,9 @@ required = [
   "MISSIONMARK label=rw26-rewound ut=(?:(?!MISSIONMARK label=rw26-strategy-refused )[\\s\\S])*?kscaction refused action=activate-strategy reason=strategy-cannot-activate Activated on [^\\r\\n]+, blocked by timeline until then\\. target=AgressiveNegotiations",
 
   # ---- the take-back of stock's repeated Sun/Flyby, inside the crossing warp ----
-  "MISSIONMARK label=rw26-strategy-refused ut=(?:(?!MISSIONMARK label=rw26-crossed )[\\s\\S])*?\\[TakeBack\\] Took back \\S+ Funds stock paid again for milestone 'Sun/Flyby' ",
+  # THE ORDER (header): AFTER -> the take-back inside the crossing warp; BEFORE -> the first
+  # pass's own Sun/Flyby row (its UT back-referenced) zeroed as the duplicate inside it.
+  "(?:MISSIONMARK label=rw26-strategy-refused ut=(?:(?!MISSIONMARK label=rw26-crossed )[\\s\\S])*?\\[TakeBack\\] Took back \\S+ Funds stock paid again for milestone 'Sun/Flyby' |MISSIONMARK label=rw26-strategy ut=(?:(?!MISSIONMARK label=rw26-deadline-passed )[\\s\\S])*?AddEvent: MilestoneAchieved key='Sun/Flyby' tag='' ut=([0-9]+\\.[0-9]) [\\s\\S]*?MISSIONMARK label=rw26-strategy-refused ut=(?:(?!MISSIONMARK label=rw26-crossed )[\\s\\S])*?Duplicate milestone 'Sun/Flyby' zeroed at UT=\\1 \\(recording=null\\))",
   "MISSIONMARK label=rw26-strategy-refused ut=(?:(?!MISSIONMARK label=rw26-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* ",
 
   # ---- rewind 2: before the repeat, a reference with no taken-back fact ----
