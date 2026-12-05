@@ -20,7 +20,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~GHOST-ATTITUDE-FOLLOW-RECORDING~~: a coasting ghost set up for a braking burn flew engines-behind and turned round at warp-out, into the burn [FILED 2026-12-04 (owner request: "it has to turn while engine is running"; orientations must make sense in players' videos, the smooth turns stay; owner picked "follow the recording"); FIXED 2026-12-04, branch `claude/project-thread-2sx889` (1.0.5); xUnit `GhostCoastAttitudeTests`; lane `GA-2` owed; visual, watch mode, medium]
+## ~~GHOST-ATTITUDE-FOLLOW-RECORDING~~: a coasting ghost set up for a braking burn flew engines-behind and turned round at warp-out, into the burn [FILED 2026-12-04 (owner request: "it has to turn while engine is running"; orientations must make sense in players' videos, the smooth turns stay; owner picked "follow the recording"); FIXED 2026-12-04, branch `claude/project-thread-2sx889` (1.0.5); xUnit `GhostCoastAttitudeTests`; lane `GA-2-watch-capture-burn` authored, never flown; visual, watch mode, medium]
 
 What the player saw (1.0.4 Steam play test 2026-12-04): five Aligned -> Recorded seams over 140 deg (jumpDeg 177.0, 179.8, 161.6, 179.6, 142.3), with ignitions from 1 s before to 37 s after the seam, so the ghost turned round while its engine was running. One watched seam (jumpDeg 161.6) finished with `Attitude ease done maxStepDeg=138.39` and a watch hand-off (jumpDeg 178.4) with `maxStepDeg=88.89`: a long frame finished most of the ease in one step.
 
