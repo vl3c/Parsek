@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using UnityEngine;
 
@@ -42,7 +43,8 @@ namespace Parsek
     /// <summary>
     /// The aligned attitude of a controllable ghost on an orbit-driven placement: its nose
     /// axis along the orbital velocity, its top (vessel-local -Z; KSP's transform.forward is
-    /// the belly) rolled toward radial-out. Pure managed math only, so xUnit can run it
+    /// the belly) rolled toward radial-out, or by the coast run's recorded roll
+    /// (<see cref="ComposeRolledAlignedFrameRotation"/>). Pure managed math only, so xUnit can run it
     /// (Unity's Quaternion.LookRotation / Inverse are internalcalls the test host cannot JIT).
     /// Display-only: the anchor poses Relative sections were recorded against do not read it.
     /// </summary>
@@ -114,6 +116,55 @@ namespace Parsek
             Vector3 top = ResolveTopReference(nose);
             return TrajectoryMath.PureNormalize(
                 TrajectoryMath.PureInverse(TrajectoryMath.PureLookRotation(nose, top)));
+        }
+
+        /// <summary>
+        /// A top direction read projected at less than this length onto the plane
+        /// perpendicular to the velocity (the top on the line itself) gives no roll.
+        /// </summary>
+        internal const float MinRollProjection = 0.05f;
+
+        /// <summary>
+        /// The roll of a vessel's top reference about the velocity line, given that top in
+        /// orbital-frame coordinates (<c>LookRotation(V, R)</c>: +z the velocity, +y the
+        /// radial-out perpendicular, +x <c>Cross(radial, velocity)</c>): its angle from +y,
+        /// positive toward +x, in degrees. 0 when the top lies on the line.
+        /// </summary>
+        internal static double RollDegrees(Vector3 topInOrbitalFrame)
+        {
+            double x = topInOrbitalFrame.x;
+            double y = topInOrbitalFrame.y;
+            if (double.IsNaN(x) || double.IsNaN(y)
+                || x * x + y * y < (double)MinRollProjection * MinRollProjection)
+                return 0.0;
+            return Math.Atan2(x, y) * (180.0 / Math.PI);
+        }
+
+        /// <summary>
+        /// The rotation about the orbital frame's +z (the velocity) that takes +y (radial-out)
+        /// to the direction <see cref="RollDegrees"/> measured: <c>(sin r, cos r, 0)</c>.
+        /// </summary>
+        internal static Quaternion RollAboutVelocity(double rollDeg)
+        {
+            double r = rollDeg * (Math.PI / 180.0);
+            return TrajectoryMath.PureLookRotation(
+                new Vector3(0f, 0f, 1f), new Vector3((float)Math.Sin(r), (float)Math.Cos(r), 0f));
+        }
+
+        /// <summary>
+        /// The aligned orbital-frame rotation of one coast run: the signed nose-on-line rotation
+        /// (<see cref="ComputeAlignedFrameRotation"/> of the nose or of its reverse; both put the
+        /// top reference on +y) rolled about the velocity by the run's recorded roll. A roll of
+        /// exactly 0 (a default lead) returns <paramref name="signedAlignedFrameRotation"/>
+        /// unchanged, so those paths keep the top-to-radial-out attitude bit for bit.
+        /// </summary>
+        internal static Quaternion ComposeRolledAlignedFrameRotation(
+            Quaternion signedAlignedFrameRotation, double rollDeg)
+        {
+            if (rollDeg == 0.0 || double.IsNaN(rollDeg) || double.IsInfinity(rollDeg))
+                return signedAlignedFrameRotation;
+            return TrajectoryMath.PureNormalize(
+                TrajectoryMath.PureMultiply(RollAboutVelocity(rollDeg), signedAlignedFrameRotation));
         }
 
         /// <summary>

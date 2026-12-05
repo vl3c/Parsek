@@ -324,7 +324,43 @@ namespace Parsek.Tests
             Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, frame * 0.1, frame * 0.1f, frame, far));
             Assert.Equal(AlignedRot, applied);
             Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam: rec="));
-            Assert.Contains(logLines, l => l.Contains("Attitude seam skipped: rec=recA reason=teleport"));
+            // The line names the attitude jump shown at once and the position jump that ruled it
+            // a teleport; a Recorded -> Aligned change stays Verbose.
+            string line = logLines.Single(l => l.Contains("Attitude seam skipped: rec=recA reason=teleport"));
+            Assert.Contains("[VERBOSE][GhostAttitude]", line);
+            Assert.Contains("Attitude seam skipped: rec=recA reason=teleport from=Recorded to=Aligned ut=0.3 jumpDeg=90.0 posJumpM=5000000", line);
+        }
+
+        [Theory]
+        [InlineData(true, "[INFO][GhostAttitude]")]
+        [InlineData(false, "[VERBOSE][GhostAttitude]")]
+        public void Teleport_AlignedToRecorded_IsInfoWhenWatched(bool watched, string level)
+        {
+            // A warp-out that jumps the ghost past the teleport bound skips the burn-side seam:
+            // the watched ghost's line is Info, so a lane can read the snap it shows.
+            var seams = new GhostAttitudeSeams();
+            int frame = 0;
+            for (; frame < 3; frame++)
+            {
+                seams.BeginFrame(watched ? 7 : 0, frame * 0.1f);
+                seams.Resolve(Frame(7, true, AlignedRot, frame * 0.1, frame * 0.1f, frame, Pos(frame * 0.1), watched));
+            }
+            seams.BeginFrame(watched ? 7 : 0, frame * 0.1f);
+            Vector3d far = Pos((frame - 1) * 0.1) + new Vector3d(0.0, 0.0, 40000.0);
+            Quaternion applied = seams.Resolve(Frame(7, false, RecordedRot, frame * 0.1, frame * 0.1f, frame, far, watched));
+            Assert.Equal(RecordedRot, applied);
+            string line = logLines.Single(l => l.Contains("Attitude seam skipped: rec=recA"));
+            Assert.Contains(level, line);
+            Assert.Contains("reason=teleport from=Aligned to=Recorded ut=0.3 jumpDeg=90.0 posJumpM=40000", line);
+        }
+
+        [Fact]
+        public void SeamSkippedLine_PositionJumpAcrossBodiesIsNotApplicable()
+        {
+            Assert.Equal(
+                "Attitude seam skipped: rec=r reason=ut-backwards from=Aligned to=Recorded ut=12.0 jumpDeg=3.5 posJumpM=n/a",
+                GhostAttitudeSeams.FormatSeamSkippedLine("r", "ut-backwards", GhostAttitudeClass.Aligned,
+                    GhostAttitudeClass.Recorded, 12.0, 3.5f, double.NaN));
         }
 
         [Fact]

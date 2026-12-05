@@ -345,16 +345,22 @@ namespace Parsek
             bool hasSection = sectionIdx >= 0;
             TrackSection section = hasSection ? sections[sectionIdx] : default(TrackSection);
             // The positioner shows a controllable ghost's aligned attitude on orbit placements,
-            // so the orbit expectation decodes the same display substitute.
-            bool aligned = host.PlaybackHost.AttitudeSeams.TryGetAlignedFrameRotation(
-                state?.ghost, out Quaternion alignedOfr);
+            // signed by the coast run's lead and rolled by its recorded roll, so the orbit
+            // expectation decodes the same display
+            // substitute (the pre-turn and the seam eases happen after the decode and stay in
+            // the residual).
+            GhostAttitudeSeams seams = host.PlaybackHost.AttitudeSeams;
+            bool aligned = seams.TryGetAlignedAxes(
+                state?.ghost, out Quaternion forwardOfr, out Quaternion reversedOfr, out Vector3 noseLocal);
 
             // 1. OrbitalCheckpoint sections (the positioner's first dispatch).
             if (hasSection && ParsekFlight.HasRenderableCheckpointTrackSection(section))
             {
                 if (TryFindCheckpointOrbitSegment(section, playbackUT, out OrbitSegment checkpoint, out _))
                     return TryResolveOrbitAttitudeForTrace(
-                        checkpoint, playbackUT, "checkpoint-", aligned, alignedOfr, out expected, out rotRef);
+                        checkpoint, playbackUT, "checkpoint-", aligned,
+                        SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, checkpoint),
+                        out expected, out rotRef);
                 return TryResolveSurfaceAttitudeForTrace(
                     section.frames, playbackUT, shiftSeconds, "checkpoint-points", out expected, out rotRef);
             }
@@ -394,11 +400,24 @@ namespace Parsek
                 OrbitSegment? seg = ParsekFlight.FindOrbitSegment(traj.OrbitSegments, playbackUT);
                 if (seg.HasValue && TrajectoryMath.HasUsableOrbitSegmentElements(seg.Value))
                     return TryResolveOrbitAttitudeForTrace(
-                        seg.Value, playbackUT, "", aligned, alignedOfr, out expected, out rotRef);
+                        seg.Value, playbackUT, "", aligned,
+                        SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, seg.Value),
+                        out expected, out rotRef);
             }
 
             return TryResolveSurfaceAttitudeForTrace(
                 traj.Points, playbackUT, shiftSeconds, "points", out expected, out rotRef);
+        }
+
+        private static Quaternion SignedAlignedOfrForTrace(GhostAttitudeSeams seams, IPlaybackTrajectory traj,
+            bool aligned, Quaternion forwardOfr, Quaternion reversedOfr, Vector3 noseLocal,
+            double ut, OrbitSegment segment)
+        {
+            if (!aligned || TrajectoryMath.IsSpinning(segment))
+                return forwardOfr;
+            GhostCoastRun run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup, BodyRotationPeriodLookup);
+            return GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
+                run.Lead < 0 ? reversedOfr : forwardOfr, run.RollDeg);
         }
 
         private static bool TryResolveOrbitAttitudeForTrace(
