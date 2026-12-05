@@ -8964,14 +8964,29 @@ namespace Parsek.Tests
                 seg.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                 seg, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(ut, out Vector3d pos, out Vector3d vel);
             Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
-                orbit.GetPositionAtUT(ut), body, ut, out double lat, out double lon, out double alt));
+                pos, body, ut, out double lat, out double lon, out double alt));
             return new TrajectoryPoint
             {
                 ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = seg.bodyName,
-                rotation = Quaternion.identity,
+                rotation = Quaternion.identity, velocity = ProfileSectionsMapRecordedVelocity(vel),
             };
         }
+
+        /// <summary>The velocity a recorder writes for a stored-frame (z polar) inertial
+        /// velocity: Y-up world axes (<c>v.obt_velocity = orbit.vel.xzy</c>). The world yaw and
+        /// the frame (inertial or surface-relative) are not stored; the reseed fits both from
+        /// the point pair (<c>RecordedTailVelocityResolver</c>).</summary>
+        internal static Vector3 ProfileSectionsMapRecordedVelocity(Vector3d storedFrameVelocity)
+            => new Vector3((float)storedFrameVelocity.x, (float)storedFrameVelocity.z, (float)storedFrameVelocity.y);
+
+        /// <summary>The stored-frame (inertial, z polar) position of a body-fixed point at
+        /// <paramref name="ut"/>: the inverse of <c>TryStoredFrameToBodyFixed</c>.</summary>
+        internal static Vector3d ProfileSectionsMapInertialPosition(double lat, double lon, double alt,
+            TrajectoryMath.BoundaryFrame.BodyRotation body, double ut)
+            => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(lat,
+                lon + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, ut), alt, body.Radius);
 
         internal static RecordingBuilder ProfileSectionsMapRecording(double baseUT)
         {
@@ -8988,22 +9003,50 @@ namespace Parsek.Tests
             // Ascent: from the pad to the first parking conic's ground track at 80 km.
             TrajectoryPoint top = ProfileSectionsMapConicPoint(c[0], t0 + ProfileSectionsMapAscentEnd);
             double lat0 = -0.0972, lon0 = -74.5575;
+            // Ascent nodes (rel s, altitude m); the path between them is a smooth (Catmull-Rom)
+            // altitude with lat / lon linear in time, sampled every 5 s as a recorder samples.
             double[] ts = { 0, 40, 80, 120, 150, ProfileSectionsMapAscentEnd };
             double[] alts = { 77, 8000, 25000, 45000, 70000, 80000 };
+            double dLon = TrajectoryMath.BoundaryFrame.WrapLongitudeDeg(top.longitude - lon0);
+            Func<double, double> altAt = t =>
+            {
+                double tc = System.Math.Max(0.0, System.Math.Min(ProfileSectionsMapAscentEnd, t));
+                int k = 0;
+                while (k < ts.Length - 2 && tc > ts[k + 1]) k++;
+                double h = ts[k + 1] - ts[k], u = (tc - ts[k]) / h;
+                double m0 = k == 0 ? (alts[1] - alts[0]) / (ts[1] - ts[0])
+                    : (alts[k + 1] - alts[k - 1]) / (ts[k + 1] - ts[k - 1]);
+                double m1 = k + 2 >= ts.Length ? (alts[k + 1] - alts[k]) / h
+                    : (alts[k + 2] - alts[k]) / (ts[k + 2] - ts[k]);
+                double u2 = u * u, u3 = u2 * u;
+                return (2 * u3 - 3 * u2 + 1) * alts[k] + (u3 - 2 * u2 + u) * h * m0
+                    + (-2 * u3 + 3 * u2) * alts[k + 1] + (u3 - u2) * h * m1;
+            };
+            Func<double, Vector3d> ascentAt = t =>
+            {
+                double tc = System.Math.Max(0.0, System.Math.Min(ProfileSectionsMapAscentEnd, t));
+                double ff = tc / ProfileSectionsMapAscentEnd;
+                return ProfileSectionsMapInertialPosition(lat0 + (top.latitude - lat0) * ff, lon0 + dLon * ff,
+                    altAt(tc), ProfileSectionsMapKerbin, t0 + t);
+            };
             var sections = new List<TrackSection>();
             var atmo = new List<TrajectoryPoint>();
             var exo = new List<TrajectoryPoint>();
-            for (int i = 0; i < ts.Length; i++)
+            for (double rel = 0; rel <= ProfileSectionsMapAscentEnd + 1e-6; rel += 5.0)
             {
-                double f = ts[i] / ProfileSectionsMapAscentEnd;
+                double f = rel / ProfileSectionsMapAscentEnd;
+                double lo = System.Math.Max(0.0, rel - 0.5), hi = System.Math.Min(ProfileSectionsMapAscentEnd, rel + 0.5);
+                Vector3d pLo = ascentAt(lo), pHi = ascentAt(hi);
                 var p = new TrajectoryPoint
                 {
-                    ut = t0 + ts[i], latitude = lat0 + (top.latitude - lat0) * f,
-                    longitude = lon0 + TrajectoryMath.BoundaryFrame.WrapLongitudeDeg(top.longitude - lon0) * f,
-                    altitude = alts[i], bodyName = "Kerbin", rotation = Quaternion.identity,
+                    ut = t0 + rel, latitude = lat0 + (top.latitude - lat0) * f,
+                    longitude = lon0 + dLon * f,
+                    altitude = altAt(rel), bodyName = "Kerbin", rotation = Quaternion.identity,
+                    velocity = ProfileSectionsMapRecordedVelocity(new Vector3d(
+                        (pHi.x - pLo.x) / (hi - lo), (pHi.y - pLo.y) / (hi - lo), (pHi.z - pLo.z) / (hi - lo))),
                 };
-                if (ts[i] <= 150) atmo.Add(p);
-                if (ts[i] >= 150) exo.Add(p);
+                if (rel <= 150) atmo.Add(p);
+                if (rel >= 150) exo.Add(p);
             }
             b.AddPartEvent(t0 + 1, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
                 "liquidEngineMini.v2", 1f);
@@ -9086,7 +9129,7 @@ namespace Parsek.Tests
             for (double ut = startUT; ut <= endUT + 1e-6; ut += 5.0)
             {
                 double f = (ut - startUT) / (endUT - startUT);
-                frames.Add(ProfileSectionsMapBlendPoint(before, after, System.Math.Min(ut, endUT), f));
+                frames.Add(ProfileSectionsMapBlendPoint(before, after, System.Math.Min(ut, endUT), f, endUT - startUT));
             }
             sections.Add(ProfileSectionsMapSection(SegmentEnvironment.ExoPropulsive, frames));
             b.AddPartEvent(startUT, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
@@ -9098,7 +9141,8 @@ namespace Parsek.Tests
         /// <summary>The point <paramref name="f"/> of the way from <paramref name="before"/>'s
         /// position to <paramref name="after"/>'s at <paramref name="ut"/> (stored frame, both on
         /// one body), lowered to the body-fixed frame.</summary>
-        private static TrajectoryPoint ProfileSectionsMapBlendPoint(OrbitSegment before, OrbitSegment after, double ut, double f)
+        private static TrajectoryPoint ProfileSectionsMapBlendPoint(OrbitSegment before, OrbitSegment after, double ut, double f,
+            double duration)
         {
             TrajectoryMath.BoundaryFrame.BodyRotation body =
                 before.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
@@ -9106,14 +9150,22 @@ namespace Parsek.Tests
                 before, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit a));
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                 after, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit z));
-            Vector3d pa = a.GetPositionAtUT(ut), pz = z.GetPositionAtUT(ut);
+            a.GetStateAtUT(ut, out Vector3d pa, out Vector3d va);
+            z.GetStateAtUT(ut, out Vector3d pz, out Vector3d vz);
             var rel = new Vector3d(pa.x + (pz.x - pa.x) * f, pa.y + (pz.y - pa.y) * f, pa.z + (pz.z - pa.z) * f);
+            // d/dt of the blend: the blended velocities plus the blend's own sweep from one
+            // conic's position to the other's.
+            double df = 1.0 / duration;
+            var vel = new Vector3d(
+                va.x + (vz.x - va.x) * f + (pz.x - pa.x) * df,
+                va.y + (vz.y - va.y) * f + (pz.y - pa.y) * df,
+                va.z + (vz.z - va.z) * f + (pz.z - pa.z) * df);
             Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
                 rel, body, ut, out double lat, out double lon, out double alt));
             return new TrajectoryPoint
             {
                 ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = before.bodyName,
-                rotation = Quaternion.identity,
+                rotation = Quaternion.identity, velocity = ProfileSectionsMapRecordedVelocity(vel),
             };
         }
 
@@ -9189,6 +9241,50 @@ namespace Parsek.Tests
             Assert.Equal(ProfileSectionsMapMunPeriapsisSeconds,
                 (ProfileSectionsMapCaptureStart + ProfileSectionsMapCaptureEnd) / 2.0, 6);
         }
+
+        // catches (FRM-3 run 2026-12-05_0215): a preset point with no velocity. The map vessel's
+        // reseed reads the recorded velocity of the points the ghost is between; a zero one gave
+        // stock a NaN orbit, stock removed the OrbitDriver, and the ghost lost its map line for
+        // the session. Every point carries a velocity the reseed's own pair fit
+        // (RecordedTailVelocityResolver, the frame and yaw a recorder does not store) accepts.
+        [Fact]
+        public void ProfileSectionsMap_EveryPointCarriesARecordedVelocity()
+        {
+            Recording rec = LoadedProfileSectionsMap(out _);
+            int pairs = 0;
+            Assert.True(rec.Points.Count > 20);
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                TrajectoryPoint p = rec.Points[i];
+                Vector3 v = p.velocity;
+                Assert.True(!float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+                    && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z),
+                    "non-finite velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                double speed = System.Math.Sqrt((double)v.x * v.x + (double)v.y * v.y + (double)v.z * v.z);
+                Assert.True(speed > 1.0, "no velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                if (i == 0) continue;
+                TrajectoryPoint q = rec.Points[i - 1];
+                // A section boundary repeats its sample (no gap); a pair across a gap the
+                // reseed does not pair is not read either.
+                if (q.bodyName != p.bodyName || p.ut - q.ut < RecordedTailVelocityResolver.MinPairGapSeconds
+                    || p.ut - q.ut > RecordedTailVelocityResolver.MaxPairGapSeconds) continue;
+                TrajectoryMath.BoundaryFrame.BodyRotation body =
+                    p.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
+                Assert.True(RecordedTailVelocityResolver.TryResolve(
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(q.latitude, q.longitude, q.altitude, body.Radius)),
+                    q.ut, new Vector3d(q.velocity.x, q.velocity.y, q.velocity.z),
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude, p.altitude, body.Radius)),
+                    p.ut, new Vector3d(p.velocity.x, p.velocity.y, p.velocity.z),
+                    body.RotationPeriod, false, out RecordedTailVelocityResolution res),
+                    "pair at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture) + " declined: " + res.DeclineReason
+                    + " residual=" + res.Residual.ToString("R", CultureInfo.InvariantCulture));
+                Assert.False(res.SampleWasRotatingFrame);
+                pairs++;
+            }
+            Assert.True(pairs >= 20, "pairs=" + pairs);
+        }
+
+        private static Vector3d YUp(Vector3d zUp) => new Vector3d(zUp.x, zUp.z, zUp.y);
 
         internal static Recording LoadedProfileSectionsMapForTests(out double t0) => LoadedProfileSectionsMap(out t0);
 
