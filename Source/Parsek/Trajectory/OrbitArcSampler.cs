@@ -123,5 +123,38 @@ namespace Parsek
             result.ToE = toE;
             return result;
         }
+
+        /// <summary>
+        /// Sample one full revolution of the ellipse <paramref name="orbit"/> into
+        /// <paramref name="outPoints"/> as WORLD-frame positions, at equal steps of eccentric
+        /// anomaly from 0 to 2 pi, so the last point closes on the first (the stay ellipse with no
+        /// stock line, design-map-lines-by-section.md 3.5). The shape and place depend only on the
+        /// elements, never on the epoch. Not sampled for a hyperbola, a parabola or a buffer
+        /// shorter than two points.
+        /// </summary>
+        /// <summary>PURE: the eccentric anomaly of sample <paramref name="i"/> of a full revolution
+        /// of <paramref name="count"/> samples: equal steps from 0 to 2 pi, so the last sample
+        /// lands on the first and the ellipse closes.</summary>
+        internal static double FullRevolutionEccAnomaly(int i, int count)
+            => 2.0 * Math.PI * i / (count - 1);
+
+        internal static ArcSampleResult SampleFullRevolution(Orbit orbit, Vector3d[] outPoints)
+        {
+            var result = new ArcSampleResult { Sampled = false };
+            if (orbit == null || outPoints == null || outPoints.Length < 2)
+                return result;
+            if (!(orbit.eccentricity < 1.0))
+                return result;
+            double semiMinorAxis = orbit.semiMinorAxis;
+            int count = outPoints.Length;
+            for (int i = 0; i < count; i++)
+                outPoints[i] = orbit.getPositionFromEccAnomalyWithSemiMinorAxis(
+                    FullRevolutionEccAnomaly(i, count), semiMinorAxis);
+            result.Sampled = true;
+            result.Count = count;
+            result.FromE = 0.0;
+            result.ToE = 2.0 * Math.PI;
+            return result;
+        }
     }
 }
