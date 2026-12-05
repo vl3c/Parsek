@@ -345,7 +345,8 @@ namespace Parsek
             bool hasSection = sectionIdx >= 0;
             TrackSection section = hasSection ? sections[sectionIdx] : default(TrackSection);
             // The positioner shows a controllable ghost's aligned attitude on orbit placements,
-            // signed by the coast run's lead, so the orbit expectation decodes the same display
+            // signed by the coast run's lead and rolled by its recorded roll, so the orbit
+            // expectation decodes the same display
             // substitute (the pre-turn and the seam eases happen after the decode and stay in
             // the residual).
             GhostAttitudeSeams seams = host.PlaybackHost.AttitudeSeams;
@@ -415,7 +416,8 @@ namespace Parsek
             if (!aligned || TrajectoryMath.IsSpinning(segment))
                 return forwardOfr;
             GhostCoastRun run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup, BodyRotationPeriodLookup);
-            return run.Lead < 0 ? reversedOfr : forwardOfr;
+            return GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
+                run.Lead < 0 ? reversedOfr : forwardOfr, run.RollDeg);
         }
 
         private static bool TryResolveOrbitAttitudeForTrace(

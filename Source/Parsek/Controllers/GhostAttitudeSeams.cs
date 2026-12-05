@@ -112,11 +112,13 @@ namespace Parsek
             public bool hasCoastKeys;
             public double coastRunStartUT;
             public int coastLead;
+            public double coastRollDeg;
             public double coastSegmentStartUT;
             public bool hasLoggedRun;
             public double loggedRunStartUT;
             public int loggedLead;
             public GhostCoastLeadSource loggedSource;
+            public double loggedRollDeg;
 
             public PreTurnPhase preTurn;
             public double preTurnRunStartUT;
@@ -328,12 +330,7 @@ namespace Parsek
             if (discontinuity != null)
             {
                 if (t.easing || t.cls != cls || t.preTurn == PreTurnPhase.Turning)
-                {
-                    ParsekLog.VerboseRateLimited("GhostAttitude", "attitude-seam-skip|" + FormatId(f.RecordingId),
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Attitude seam skipped: rec={0} reason={1} from={2} to={3} ut={4:F1}",
-                            FormatId(f.RecordingId), discontinuity, t.cls, cls, f.PlaybackUT), 1.0);
-                }
+                    LogSeamSkipped(t, f, cls, discontinuity, prevNow);
                 t.easing = false;
                 t.cls = cls;
                 ResetPreTurn(t);
@@ -395,7 +392,11 @@ namespace Parsek
             return realDeltaSeconds > MaxEaseStepSeconds ? MaxEaseStepSeconds : realDeltaSeconds;
         }
 
-        /// <summary>Rule 4: what changed between two aligned frames (run, lead, segment), or null.</summary>
+        /// <summary>
+        /// Rule 4: what changed between two aligned frames (run, lead, roll, segment), or null.
+        /// A run's roll changes only with its run, except when a growing recording's plan is
+        /// rebuilt and the run reads a new source with the same lead.
+        /// </summary>
         private static string AlignedChangeReason(Track t, GhostAttitudeFrame f)
         {
             if (!t.hasCoastKeys)
@@ -403,11 +404,14 @@ namespace Parsek
             GhostCoastPlacement c = f.Coast;
             double runStart = c.Has ? c.Run.StartUT : double.NaN;
             int lead = c.Has ? c.Run.Lead : 1;
+            double roll = c.Has ? c.Run.RollDeg : 0.0;
             double segStart = c.Has ? c.SegmentStartUT : double.NaN;
             if (!SameKey(runStart, t.coastRunStartUT))
                 return "run";
             if (lead != t.coastLead)
                 return "lead";
+            if (!SameKey(roll, t.coastRollDeg))
+                return "roll";
             if (!SameKey(segStart, t.coastSegmentStartUT))
                 return "segment";
             return null;
@@ -428,16 +432,19 @@ namespace Parsek
             t.hasCoastKeys = true;
             t.coastRunStartUT = c.Has ? c.Run.StartUT : double.NaN;
             t.coastLead = c.Has ? c.Run.Lead : 1;
+            t.coastRollDeg = c.Has ? c.Run.RollDeg : 0.0;
             t.coastSegmentStartUT = c.Has ? c.SegmentStartUT : double.NaN;
             if (!c.Has)
                 return;
             if (t.hasLoggedRun && SameKey(t.loggedRunStartUT, c.Run.StartUT)
-                && t.loggedLead == c.Run.Lead && t.loggedSource == c.Run.Source)
+                && t.loggedLead == c.Run.Lead && t.loggedSource == c.Run.Source
+                && SameKey(t.loggedRollDeg, c.Run.RollDeg))
                 return;
             t.hasLoggedRun = true;
             t.loggedRunStartUT = c.Run.StartUT;
             t.loggedLead = c.Run.Lead;
             t.loggedSource = c.Run.Source;
+            t.loggedRollDeg = c.Run.RollDeg;
             string message = FormatCoastLine(f.RecordingId, c.Run);
             if (f.Watched)
                 ParsekLog.Info("GhostAttitude", message);
@@ -451,7 +458,8 @@ namespace Parsek
                 + " run=" + GhostCoastAttitudePlan.FormatRunBounds(run)
                 + " lead=" + GhostCoastAttitudePlan.LeadToken(run.Lead)
                 + " source=" + GhostCoastAttitudePlan.SourceToken(run.Source)
-                + " cos=" + GhostCoastAttitudePlan.FormatCos(run.Cos);
+                + " cos=" + GhostCoastAttitudePlan.FormatCos(run.Cos)
+                + " rollDeg=" + run.RollDeg.ToString("F1", CultureInfo.InvariantCulture);
         }
 
         private static void ResetPreTurn(Track t)
@@ -731,6 +739,40 @@ namespace Parsek
             t.lastRealTime = f.RealTime;
             t.lastFrame = f.FrameCount;
             return applied;
+        }
+
+        /// <summary>
+        /// A source change or a running ease cut short by a discontinuity: the ghost shows the
+        /// new target at once. The line carries the attitude jump that was not eased and the
+        /// position jump that ruled it a discontinuity, so a skip at a watched warp-out can be
+        /// read as the snap it is. Info for a watched ghost's Aligned -> Recorded change (the
+        /// burn-side seam a player sees), Verbose otherwise; rate-limited per recording.
+        /// </summary>
+        private static void LogSeamSkipped(Track t, GhostAttitudeFrame f, GhostAttitudeClass cls,
+            string discontinuity, Quaternion prevNow)
+        {
+            float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(prevNow, f.Target);
+            // Positions on two bodies are relative to different centres: no distance between them.
+            double posJump = !string.IsNullOrEmpty(f.BodyName) && f.BodyName == t.bodyName
+                ? (f.BodyRelativePosition - t.lastBodyRelativePosition).magnitude
+                : double.NaN;
+            string message = FormatSeamSkippedLine(f.RecordingId, discontinuity, t.cls, cls, f.PlaybackUT, jump, posJump);
+            string key = "attitude-seam-skip|" + FormatId(f.RecordingId);
+            if (f.Watched && t.cls == GhostAttitudeClass.Aligned && cls == GhostAttitudeClass.Recorded)
+                ParsekLog.InfoRateLimited("GhostAttitude", key, message, 1.0);
+            else
+                ParsekLog.VerboseRateLimited("GhostAttitude", key, message, 1.0);
+        }
+
+        internal static string FormatSeamSkippedLine(string recordingId, string reason,
+            GhostAttitudeClass from, GhostAttitudeClass to, double ut, float jumpDeg, double posJumpMeters)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Attitude seam skipped: rec={0} reason={1} from={2} to={3} ut={4:F1} jumpDeg={5:F1} posJumpM={6}",
+                FormatId(recordingId), reason, from, to, ut, jumpDeg,
+                double.IsNaN(posJumpMeters) || double.IsInfinity(posJumpMeters)
+                    ? "n/a"
+                    : posJumpMeters.ToString("F0", CultureInfo.InvariantCulture));
         }
 
         private static void LogSeamStart(GhostAttitudeFrame f, GhostAttitudeClass from, GhostAttitudeClass to,

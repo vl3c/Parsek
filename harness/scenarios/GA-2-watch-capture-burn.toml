@@ -6,8 +6,9 @@ id = "GA-2-watch-capture-burn"
 # WARP-OUT, AND CROSSES INTO THE BURN WITHOUT TURNING ROUND.
 # AUTHORED 2026-12-05 (branch `claude/project-thread-2sx889`, todo
 # GHOST-ATTITUDE-FOLLOW-RECORDING, design `docs/dev/design-ghost-attitude-seams.md`
-# section 5). NEVER FLOWN: every number below is read from the fixture's bytes and the
-# C# literals, none from a flight.
+# section 5). FLOWN ONCE, PASS: `2026-12-05_0206` on a DLL from 9cd3fc4b5 (readings below).
+# SPEC CHANGED AFTER IT (2026-12-05, the recorded roll and the seam-skip line): the pre-turn
+# jump and the warp-out seam are now gated; owes a re-flight on a DLL carrying that change.
 #
 # WHY. The 1.0.4 play test (owner, 2026-12-04): a ghost set up for a braking burn coasted
 # engines-behind (the aligned attitude always put the nose along the velocity) and turned
@@ -37,7 +38,33 @@ id = "GA-2-watch-capture-burn"
 # below names a recording id: each is tied to the watched id through
 # `enterwatchmode complete: index=N recId=<id>`.
 #
-# PRE-REGISTERED READINGS (offline, nose = root +Y as GA-1 measured on Kerbal X):
+# FIRST FLIGHT `2026-12-05_0206` (PASS, DLL from 9cd3fc4b5, watched member, nose (0,1,0)
+# from engines): `Coast attitude: run=[276411.3,277001.1] lead=engines-ahead
+# source=next-recorded cos=-1.00`; `Attitude pre-turn: runEnd=277001.1 remainingGame=3.0
+# rate=1 jumpDeg=114.4 ut=276998.1`; `Attitude pre-turn done: maxStepDeg=1.99 frames=91
+# leftGame=1.5`; at the warp-out `Attitude seam skipped: reason=teleport from=Aligned
+# to=Recorded ut=277001.1` (Verbose then, so no `Attitude seam:` and no ease line): a fast
+# 114 deg turn in the last 1.5 s before the burn, which the 4.5 deg reading below missed.
+#
+# THE 2026-12-05 CHANGE AND WHAT IT DOES HERE (offline, the `.prec.txt` mirror of the main
+# recording, nose root +Y). The aligned attitude now keeps the recorded roll about the
+# velocity line (rule 2, from the lead's own source): at F0 the recorded top reads
+# rollDeg -1.0 (already near radial-out), so on this subject the roll moves the pre-turn
+# jump only from 4.6 to 4.5 deg. The flight's 114.4 is reproduced to 0.1 deg (114.5) by a
+# different cause: the loop cycle replays 1,077,471.259 s later, Minmus (period 40400 s) has
+# turned a further 241.2 deg, and with no phasing knob (bodyFixedShiftSeconds 0) the aligned
+# attitude appears to be decoded against the conic at the recorded UT while the pre-turn
+# target and the Recorded frames are held to the body's CURRENT rotation (inferred from the
+# readings, not yet traced in code). The same turn is the position jump
+# at the seam: 2 x 98.5 km x sin(120.6 deg) = about 169.5 km, far over the teleport bound, so
+# the warp-out seam is skipped (not eased) and its new `jumpDeg=` reads near 0 (held
+# pre-turn and the Recorded frame are both body-fixed). PRE-REGISTERED FOR THE RE-FLIGHT:
+# `Coast attitude: ... rollDeg=-1.0`; the warp-out `Attitude seam skipped: ... reason=teleport
+# from=Aligned to=Recorded ut=277001.1 jumpDeg=` about 1 and `posJumpM=` about 169500, Info;
+# the pre-turn jumpDeg about 114 while the loop mismatch stands, which REDS the new gate
+# under 30 (4.5 once the loop places the conic and the body-fixed frames in one frame).
+#
+# READINGS PRE-REGISTERED AT AUTHORING (offline, nose = root +Y as GA-1 measured on Kerbal X):
 #   - the run is `run=[276411.3,277001.1]`, lead from rule 2a: F0's nose against the
 #     surface-relative direction F0 -> F1 reads cos -0.997, so the line reads
 #     `lead=engines-ahead source=next-recorded cos=-1.00`. Rule 2b would agree (-0.98):
@@ -68,12 +95,16 @@ id = "GA-2-watch-capture-burn"
 # WHAT IS GATED: the loop clock; the watch on the member; the member's aligned axis
 # (controllable, engines or command); its coast line for the capture run reading
 # engines-ahead from the next recorded frame; the pre-turn and its done line, in that
-# order after the watch and the 1x leg's start, at rate 1, with no frame step of 15 deg
-# or more; no Aligned -> Recorded seam of 20 deg or more and no ease or pre-turn step of
-# 15 deg or more anywhere; no watch exit between the watch and the end mark.
-# REPORT-ONLY (read, not gated): the pre-turn jumpDeg and leftGame values, a small
-# Aligned -> Recorded seam line if one appears, `Coast attitude plan built:`,
-# `Attitude seam skipped:` lines.
+# order after the watch and the 1x leg's start, at rate 1, with a jumpDeg under 30 (the
+# first flight read 114.4, before the roll change) and no frame step of 15 deg or more;
+# the warp-out seam of the watched member after the pre-turn, eased (`Attitude seam: ...
+# from=Aligned to=Recorded jumpDeg=`) or skipped as a teleport (`Attitude seam skipped:
+# ... reason=teleport from=Aligned to=Recorded ut=27700[12].x jumpDeg=`), with jumpDeg
+# under 20 either way; no Aligned -> Recorded seam of 20 deg or more, no such skip at the
+# run end of 20 deg or more, no pre-turn for the run of 30 deg or more, no ease or
+# pre-turn step of 15 deg or more anywhere; no watch exit between the watch and the end
+# mark. REPORT-ONLY (read, not gated): the leftGame value, the coast line's rollDeg, the
+# skip line's posJumpM, `Coast attitude plan built:`.
 #
 # WHY NOT ON AP-1 (checklist item 1): AP-1 flies the same moment, but its 600 s leg runs
 # at 50x, where the pre-turn starts at 60 s of game time left (the cap) and cannot finish before
@@ -92,7 +123,7 @@ id = "GA-2-watch-capture-burn"
 #     flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "NEVER FLOWN (todo GHOST-ATTITUDE-FOLLOW-RECORDING). AP-1's Minmus loop subject (minmus-orbit-recorded, cycle 1): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn, then done), and the Aligned -> Recorded seam stays small (no 20 deg seam, no 15 deg frame step), where the build before read about 180 deg."
+description = "FLOWN ONCE PASS 2026-12-05_0206 (DLL 9cd3fc4b5, pre-turn jumpDeg 114.4); SPEC CHANGED AFTER IT, owes a re-flight (todo GHOST-ATTITUDE-FOLLOW-RECORDING). AP-1's Minmus loop subject (minmus-orbit-recorded, cycle 1): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
 instanceProfile = "stock-minimal"
 tags = ["GA-2", "watch-mode", "ghost-attitude", "loop-playback", "minmus", "moon",
         "orbital-checkpoint", "capture-burn", "pending-flight"]
@@ -150,8 +181,14 @@ required = [
   # Verbose when the ghost was placed before the watch started.
   "(?s)(?:enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?\\[GhostAttitude\\] Coast attitude: rec=\\1 run=\\[276411\\.3,277001\\.1\\] lead=engines-ahead source=next-recorded cos=-(?:0\\.[3-9][0-9]|1\\.00)|\\[GhostAttitude\\] Coast attitude: rec=([0-9a-f]{32}) run=\\[276411\\.3,277001\\.1\\] lead=engines-ahead source=next-recorded cos=-(?:0\\.[3-9][0-9]|1\\.00).*?enterwatchmode complete: index=[0-9]+ recId=\\2)",
   # Rule 3: at 1x the turn to the recorded attitude starts 3 s of game time before the
-  # warp-out and finishes before it, with no frame step of 15 deg or more.
-  "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?MISSIONMARK label=ga2-approach .*?\\[GhostAttitude\\] Attitude pre-turn: rec=\\1 runEnd=277001\\.1 remainingGame=[0-3]\\.[0-9] rate=1 jumpDeg=[0-9]+\\.[0-9] ut=27699[89]\\.[0-9].*?\\[GhostAttitude\\] Attitude pre-turn done: rec=\\1 maxStepDeg=(?:[0-9]|1[0-4])\\.[0-9]{2} frames=[1-9][0-9]* leftGame=[0-9]+\\.[0-9].*?MISSIONMARK label=ga2-done ",
+  # warp-out and finishes before it, turning under 30 deg (the aligned attitude keeps the
+  # recorded roll, so only the pointing residue is left; the first flight read 114.4 before
+  # that change), with no frame step of 15 deg or more.
+  "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?MISSIONMARK label=ga2-approach .*?\\[GhostAttitude\\] Attitude pre-turn: rec=\\1 runEnd=277001\\.1 remainingGame=[0-3]\\.[0-9] rate=1 jumpDeg=(?:[0-9]|[12][0-9])\\.[0-9] ut=27699[89]\\.[0-9].*?\\[GhostAttitude\\] Attitude pre-turn done: rec=\\1 maxStepDeg=(?:[0-9]|1[0-4])\\.[0-9]{2} frames=[1-9][0-9]* leftGame=[0-9]+\\.[0-9].*?MISSIONMARK label=ga2-done ",
+  # The warp-out seam of the watched member after its pre-turn: eased, or skipped as a
+  # teleport (the first flight skipped it, the loop cycle's conic and body-fixed frames
+  # disagree by about 170 km there), with an attitude jump under 20 deg either way.
+  "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?\\[GhostAttitude\\] Attitude pre-turn done: rec=\\1 .*?\\[GhostAttitude\\] Attitude seam(?:: rec=\\1 from=Aligned to=Recorded jumpDeg=(?:[0-9]|1[0-9])\\.[0-9] ease=1\\.5s ut=27700[12]\\.[0-9]| skipped: rec=\\1 reason=teleport from=Aligned to=Recorded ut=27700[12]\\.[0-9] jumpDeg=(?:[0-9]|1[0-9])\\.[0-9] posJumpM=[0-9]+).*?MISSIONMARK label=ga2-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -162,6 +199,10 @@ forbidden = [
   "\\[GhostAttitude\\] Coast attitude: rec=\\S+ run=\\[276411\\.3,277001\\.1\\] lead=engines-behind",
   # The turn-round at the warp-out the change removes (the build before read ~180 here).
   "\\[GhostAttitude\\] Attitude seam: rec=\\S+ from=Aligned to=Recorded jumpDeg=(?:[2-9][0-9]|[0-9]{3,})\\.",
+  # The same snap at the capture run's end when the seam is skipped as a teleport.
+  "\\[GhostAttitude\\] Attitude seam skipped: rec=\\S+ reason=teleport from=Aligned to=Recorded ut=27700[12]\\.[0-9] jumpDeg=(?:[2-9][0-9]|[0-9]{3,})\\.",
+  # The capture run's pre-turn turns only the pointing residue (114.4 before the roll change).
+  "\\[GhostAttitude\\] Attitude pre-turn: rec=\\S+ runEnd=277001\\.1 remainingGame=\\S+ rate=\\S+ jumpDeg=(?:[3-9][0-9]|[0-9]{3,})\\.",
   # Every ease and every pre-turn is an ease: no single frame turns the ghost 15 deg or more.
   "\\[GhostAttitude\\] Attitude (?:ease|pre-turn) done: rec=\\S+ maxStepDeg=(?:1[5-9]|[2-9][0-9]|[0-9]{3,})\\.",
   # The watch stays on the ghost through the seam and the burn.

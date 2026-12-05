@@ -592,7 +592,8 @@ namespace Parsek
         /// The aligned attitude rule (design-ghost-attitude-seams.md): for a controllable ghost,
         /// <paramref name="attitudeSegment"/> is a display copy of <paramref name="segment"/>
         /// carrying the ghost's aligned orbital-frame rotation, signed by its coast run's lead
-        /// (section 5: the end of the ship the recording led with), and the two flags are set
+        /// (section 5: the end of the ship the recording led with) and rolled about the
+        /// velocity by the run's recorded roll, and the two flags are set
         /// to match; <paramref name="coast"/> carries the run, the segment and the pre-turn
         /// target for the final writer. A spinning segment keeps its recorded spin-forward
         /// replay; otherwise it is the segment itself and the flags are untouched. Display
@@ -613,7 +614,8 @@ namespace Parsek
                     out Vector3 noseLocal))
                 return false;
             coast = ResolveCoastPlacement(seams, traj, noseLocal, ut, segment);
-            Quaternion alignedOfr = coast.Run.Lead < 0 ? reversedOfr : forwardOfr;
+            Quaternion alignedOfr = GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
+                coast.Run.Lead < 0 ? reversedOfr : forwardOfr, coast.Run.RollDeg);
             attitudeSegment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
             return true;
         }

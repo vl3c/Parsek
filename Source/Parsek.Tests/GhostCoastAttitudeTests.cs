@@ -200,7 +200,8 @@ namespace Parsek.Tests
             Assert.Equal(1, run.Lead);
             Assert.Equal(GhostCoastLeadSource.Default, run.Source);
             Assert.True(double.IsNaN(run.Cos));
-            Assert.Equal("Coast attitude: rec=rec run=[2.0,open] lead=engines-behind source=default cos=n/a",
+            Assert.Equal(0.0, run.RollDeg);
+            Assert.Equal("Coast attitude: rec=rec run=[2.0,open] lead=engines-behind source=default cos=n/a rollDeg=0.0",
                 GhostAttitudeSeams.FormatCoastLine("rec", run));
         }
 
@@ -585,6 +586,234 @@ namespace Parsek.Tests
             }
         }
 
+        // ---------------- the recorded roll about the velocity line ----------------
+
+        private static Vector3 V3(Vector3d v) => new Vector3((float)v.x, (float)v.y, (float)v.z);
+
+        /// <summary>
+        /// The recorded attitude of an equatorial eastbound frame: the nose (root +Y) turned
+        /// <paramref name="pitchDeg"/> about +X (90: east, -90: west), then rolled
+        /// <paramref name="rollAboutEastDeg"/> about body-local +Z (east at longitude 0).
+        /// </summary>
+        private static Quaternion RolledRot(float pitchDeg, float rollAboutEastDeg)
+            => TrajectoryMath.PureMultiply(
+                TrajectoryMath.PureAngleAxis(rollAboutEastDeg, Vector3.forward),
+                TrajectoryMath.PureAngleAxis(pitchDeg, Vector3.right));
+
+        private static List<TrajectoryPoint> WithRotation(List<TrajectoryPoint> frames, Quaternion rot)
+        {
+            for (int i = 0; i < frames.Count; i++)
+            {
+                TrajectoryPoint p = frames[i];
+                p.rotation = rot;
+                frames[i] = p;
+            }
+            return frames;
+        }
+
+        /// <summary>
+        /// The aligned attitude at F0 in body-local axes, decoded as the positioner does
+        /// (<c>LookRotation(V, R) * ofr</c>) with V the inertial velocity rule 2a reads (chord plus
+        /// spin) and R the radial at F0; <paramref name="rolled"/> false is the roll-0 attitude
+        /// the build before this change showed.
+        /// </summary>
+        private static Quaternion AlignedAtF0(List<TrajectoryPoint> frames, GhostCoastRun run, Vector3 nose,
+            double radius, double period, bool rolled = true)
+        {
+            TrajectoryPoint f0 = frames[0], f1 = frames[1];
+            Vector3d p0 = GhostCoastAttitudePlan.BodyLocalPosition(f0.latitude, f0.longitude, f0.altitude, radius);
+            Vector3d p1 = GhostCoastAttitudePlan.BodyLocalPosition(f1.latitude, f1.longitude, f1.altitude, radius);
+            Assert.True(GhostCoastAttitudePlan.TryAngularRate(period, out double omega));
+            Vector3d v = (p1 - p0) / (f1.ut - f0.ut) + GhostCoastAttitudePlan.SurfaceFrameVelocity((p0 + p1) * 0.5, omega);
+            Quaternion orbitalFrame = TrajectoryMath.PureLookRotation(V3(v), V3(p0));
+            Quaternion signed = GhostAttitudeAxes.ComputeAlignedFrameRotation(run.Lead < 0 ? -nose : nose);
+            Quaternion ofr = rolled ? GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(signed, run.RollDeg) : signed;
+            return TrajectoryMath.PureMultiply(orbitalFrame, ofr);
+        }
+
+        private static float WrapDeg(float a)
+        {
+            a %= 360f;
+            if (a > 180f) a -= 360f;
+            if (a < -180f) a += 360f;
+            return Math.Abs(a);
+        }
+
+        [Fact]
+        public void RollDegrees_SignConvention()
+        {
+            // Orbital frame LookRotation(V, R): +z velocity, +y radial-out, +x Cross(radial, velocity).
+            Assert.Equal(0.0, GhostAttitudeAxes.RollDegrees(new Vector3(0f, 1f, 0f)), 6);
+            Assert.Equal(90.0, GhostAttitudeAxes.RollDegrees(new Vector3(1f, 0f, 0f)), 6);
+            Assert.Equal(-90.0, GhostAttitudeAxes.RollDegrees(new Vector3(-1f, 0f, 0f)), 6);
+            Assert.Equal(180.0, Math.Abs(GhostAttitudeAxes.RollDegrees(new Vector3(0f, -1f, 0f))), 6);
+            // A top on the line itself says nothing about the roll.
+            Assert.Equal(0.0, GhostAttitudeAxes.RollDegrees(new Vector3(0.01f, 0f, 1f)));
+            Assert.Equal(0.0, GhostAttitudeAxes.RollDegrees(new Vector3(float.NaN, 0f, 0f)));
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(-1)]
+        public void ComposeRolled_PutsTheTopWhereTheRollSays_ForBothEnds(int lead)
+        {
+            Vector3 nose = new Vector3(0.2f, 0.9f, -0.3f).normalized;
+            Vector3 top = GhostAttitudeAxes.ResolveTopReference(nose);
+            Quaternion signed = GhostAttitudeAxes.ComputeAlignedFrameRotation(lead < 0 ? -nose : nose);
+            foreach (double roll in new[] { 90.0, -40.0, 135.0 })
+            {
+                Quaternion ofr = GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(signed, roll);
+                Vector3 n = TrajectoryMath.PureRotateVector(ofr, nose);
+                Vector3 t = TrajectoryMath.PureRotateVector(ofr, top);
+                Assert.True((n - new Vector3(0f, 0f, lead)).magnitude < 1e-4f, "nose " + n);
+                Assert.True(Math.Abs(t.z) < 1e-4f, "top off the plane " + t);
+                Assert.Equal(roll, GhostAttitudeAxes.RollDegrees(t), 2);
+            }
+        }
+
+        [Fact]
+        public void ComposeRolled_ZeroRoll_IsTheSignedRotationUnchanged()
+        {
+            // The default source keeps today's attitude bit for bit.
+            Quaternion signed = GhostAttitudeAxes.ComputeAlignedFrameRotation(new Vector3(0.3f, 0.8f, 0.1f));
+            Assert.Equal(signed, GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(signed, 0.0));
+            Assert.Equal(signed, GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(signed, double.NaN));
+        }
+
+        [Theory]
+        [InlineData(90f, 0f)]
+        [InlineData(90f, 37f)]
+        [InlineData(90f, 140f)]
+        [InlineData(90f, -110f)]
+        [InlineData(-90f, 0f)]
+        [InlineData(-90f, 65f)]
+        [InlineData(-90f, -150f)]
+        public void NextRecorded_OnTheLineWithAnyRoll_PreTurnJumpIsAboutZero(float pitch, float roll)
+        {
+            // Low Kerbin orbit, nose exactly along (90) or against (-90) the east line with a roll
+            // about it: the aligned target now carries the recorded roll, so the pre-turn has
+            // nothing left to turn. The roll-0 attitude of the build before was off by the roll
+            // difference from top-to-radial-out (GA-2's first flight read 114.4 deg here).
+            double lonRate = CircularRateDeg(KerbinMu, Radius + 80000.0) - 360.0 / KerbinPeriod;
+            Quaternion rec = RolledRot(pitch, roll);
+            var frames = WithRotation(EquatorialFrames(100.0, "Kerbin", 80000.0, lonRate, pitch), rec);
+            GhostCoastRun run = ResolveEndedBy(frames, "Kerbin");
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, run.Source);
+            Assert.Equal(pitch > 0f ? 1 : -1, run.Lead);
+
+            float jump = Angle(AlignedAtF0(frames, run, NoseUp, Radius, KerbinPeriod), rec);
+            Assert.True(jump < 0.2f, "pre-turn jump " + jump);
+
+            // The roll-0 attitude: the top (north after the pitch) goes to radial-out (+X), which
+            // a roll about east of -90 (lead +1) or +90 (lead -1) reaches.
+            float old = Angle(AlignedAtF0(frames, run, NoseUp, Radius, KerbinPeriod, rolled: false), rec);
+            float expectedOld = WrapDeg(roll - (pitch > 0f ? -90f : 90f));
+            Assert.InRange(old, expectedOld - 0.3f, expectedOld + 0.3f);
+        }
+
+        [Theory]
+        [InlineData(1, "pitch")]
+        [InlineData(1, "yaw")]
+        [InlineData(-1, "pitch")]
+        [InlineData(-1, "yaw")]
+        public void NextRecorded_OffTheLine_PreTurnCoversThePointingResidueOnly(int lead, string axis)
+        {
+            // 20 deg off the line, rolled 50 deg: the pre-turn turns about 20 deg, not the roll.
+            double lonRate = CircularRateDeg(KerbinMu, Radius + 80000.0) - 360.0 / KerbinPeriod;
+            Quaternion onLine = RolledRot(lead * 90f, 50f);
+            // Pitch: about the top reference's own image (the nose leaves the line toward or from
+            // the top); yaw: about the axis perpendicular to nose and top.
+            Vector3 topNow = TrajectoryMath.PureRotateVector(onLine, GhostAttitudeAxes.ResolveTopReference(NoseUp));
+            Vector3 noseNow = TrajectoryMath.PureRotateVector(onLine, NoseUp);
+            Vector3 about = axis == "pitch" ? Vector3.Cross(noseNow, topNow) : topNow;
+            Quaternion rec = TrajectoryMath.PureMultiply(TrajectoryMath.PureAngleAxis(20f, about), onLine);
+            var frames = WithRotation(EquatorialFrames(100.0, "Kerbin", 80000.0, lonRate, lead * 90f), rec);
+            GhostCoastRun run = ResolveEndedBy(frames, "Kerbin");
+            Assert.Equal(lead, run.Lead);
+            float jump = Angle(AlignedAtF0(frames, run, NoseUp, Radius, KerbinPeriod), rec);
+            Assert.InRange(jump, 19.5f, 20.5f);
+        }
+
+        [Theory]
+        [InlineData(90f, 25f)]
+        [InlineData(-90f, -120f)]
+        [InlineData(64.16f, 70f)]
+        public void WarpIn_RollComesFromTheRunsFirstOfr(float pitch, float roll)
+        {
+            // No frame after the run: the lead and the roll both come from the warp-in ofr.
+            var seg = new OrbitSegment
+            {
+                startUT = 10.0, endUT = 100.0, semiMajorAxis = 700000.0, bodyName = "Kerbin",
+                orbitalFrameRotation = RolledRot(pitch, roll),
+            };
+            var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(seg));
+            GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods).Resolve(50.0, seg);
+            Assert.Equal(GhostCoastLeadSource.WarpIn, run.Source);
+            Assert.Equal(pitch > 0f ? 1 : -1, run.Lead);
+            // The pitch about +X leaves the top (vessel -Z) in the y-z plane, on the +y side for
+            // a positive pitch and at -y for -90; the roll about +z then reads -roll, or
+            // 180 - roll for the reversed nose.
+            double expected = pitch > 0f ? -roll : 180.0 - roll;
+            Assert.Equal(0.0, WrapDeg((float)(run.RollDeg - expected)), 2);
+
+            Quaternion aligned = GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
+                GhostAttitudeAxes.ComputeAlignedFrameRotation(run.Lead < 0 ? -NoseUp : NoseUp), run.RollDeg);
+            float jump = Angle(aligned, seg.orbitalFrameRotation);
+            // On the line the aligned ofr is the recorded one; 26 deg off it, only the pointing.
+            Assert.InRange(jump, Math.Abs(pitch) > 89f ? 0f : 25.3f, Math.Abs(pitch) > 89f ? 0.05f : 26.3f);
+        }
+
+        [Fact]
+        public void Roll_IsPerRun_AcrossAnSoiChangeInsideIt()
+        {
+            // Kerbin then Mun inside one coast, ended by a frame on the Mun: both placements read
+            // the run's one roll (and one lead).
+            const double munRadius = 200000.0;
+            double lonRate = CircularRateDeg(6.5138398e10, munRadius + 20000.0) - 360.0 / 138984.38;
+            Quaternion rec = RolledRot(-90f, 33f);
+            var end = WithRotation(EquatorialFrames(100.0, "Mun", 20000.0, lonRate, -90f), rec);
+            var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)),
+                Checkpoint(Segment(10.0, 60.0, 0.9), Segment(60.0, 100.0, 0.9, "Mun")), Absolute(end));
+            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods);
+            GhostCoastRun onKerbin = plan.Resolve(30.0, Segment(10.0, 60.0, 0.9));
+            GhostCoastRun onMun = plan.Resolve(80.0, Segment(60.0, 100.0, 0.9, "Mun"));
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, onMun.Source);
+            Assert.Equal(-1, onMun.Lead);
+            Assert.Equal(onMun.RollDeg, onKerbin.RollDeg);
+            Assert.Equal(onMun.Lead, onKerbin.Lead);
+            float jump = Angle(AlignedAtF0(end, onMun, NoseUp, munRadius, 138984.38), rec);
+            Assert.True(jump < 0.2f, "pre-turn jump on the Mun " + jump);
+        }
+
+        [Fact]
+        public void RunEndOnAnotherBody_OrRelative_RollFallsBackWithTheLead()
+        {
+            // The end frame cannot be read (another body, a Relative stretch): the lead and the
+            // roll come from the warp-in ofr; with none, roll 0 (today's top-to-radial-out).
+            var seg = new OrbitSegment
+            {
+                startUT = 10.0, endUT = 100.0, semiMajorAxis = 700000.0, bodyName = "Kerbin",
+                orbitalFrameRotation = RolledRot(90f, 40f),
+            };
+            Quaternion rec = RolledRot(-90f, 10f);
+            var mun = WithRotation(EquatorialFrames(100.0, "Mun", 20000.0, 0.01, -90f), rec);
+            var kerbin = WithRotation(EquatorialFrames(100.0, "Kerbin", 80000.0, 0.05, -90f), rec);
+            foreach (TrackSection end in new[] { Absolute(mun), Relative(kerbin) })
+            {
+                var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(seg), end);
+                GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods).Resolve(50.0, seg);
+                Assert.Equal(GhostCoastLeadSource.WarpIn, run.Source);
+                Assert.Equal(-40.0, run.RollDeg, 2);
+
+                var bare = seg;
+                bare.orbitalFrameRotation = default(Quaternion);
+                var traj0 = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(bare), end);
+                GhostCoastRun run0 = GhostCoastAttitudePlan.Build(traj0, NoseUp, KerbinRadius, Periods).Resolve(50.0, bare);
+                Assert.Equal(GhostCoastLeadSource.Default, run0.Source);
+                Assert.Equal(0.0, run0.RollDeg);
+            }
+        }
+
         // ---------------- seams: frames ----------------
 
         private static readonly Quaternion AlignedRot = Quaternion.identity;
@@ -828,6 +1057,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("lead")]
+        [InlineData("roll")]
         [InlineData("segment")]
         [InlineData("run")]
         public void AlignedChange_Eases(string what)
@@ -839,6 +1069,7 @@ namespace Parsek.Tests
             PlayAligned(seams, ref frame, ref rt, 50.0, 3, a);
             GhostCoastPlacement b = a;
             if (what == "lead") b.Run.Lead = -1;
+            if (what == "roll") b.Run.RollDeg = 30.0;
             if (what == "segment") b.SegmentStartUT = 60.0;
             if (what == "run") { b.Run.StartUT = 40.0; }
             Quaternion newTarget = TrajectoryMath.PureAngleAxis(120f, Vector3.right);
@@ -929,7 +1160,7 @@ namespace Parsek.Tests
             PlayAligned(seams, ref frame, ref rt, 50.0, 5, a);
             string line = logLines.Single(l => l.Contains("Coast attitude: rec=recA"));
             Assert.Contains("[INFO][GhostAttitude]", line);
-            Assert.Contains("Coast attitude: rec=recA run=[2.0,100.0] lead=engines-ahead source=next-recorded cos=-0.90", line);
+            Assert.Contains("Coast attitude: rec=recA run=[2.0,100.0] lead=engines-ahead source=next-recorded cos=-0.90 rollDeg=0.0", line);
         }
 
         // ---------------- rule 5: capped ease clock ----------------

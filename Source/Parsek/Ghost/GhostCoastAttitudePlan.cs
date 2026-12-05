@@ -33,6 +33,12 @@ namespace Parsek
         public GhostCoastLeadSource Source;
         /// <summary>The cosine the lead was read from; the last one examined for a default lead; NaN when none.</summary>
         public double Cos;
+        /// <summary>
+        /// The recorded roll about the velocity line, read from the same source as the lead
+        /// (degrees; 0 for a default lead): the angle of the vessel's top reference from
+        /// radial-out, positive toward the orbital frame's +x (<see cref="GhostAttitudeAxes.RollDegrees"/>).
+        /// </summary>
+        public double RollDeg;
         /// <summary>True when the run ends in an Absolute frame on the run's last body (rule 3).</summary>
         public bool HasPreTurn;
         /// <summary>That frame's recorded surface-relative rotation (body-local, srfRelRotation).</summary>
@@ -333,13 +339,14 @@ namespace Parsek
                     run.PreTurnSurfaceRelative = TrajectoryMath.PureNormalize(f0.rotation);
                     run.PreTurnBodyName = f0.bodyName;
                     run.PreTurnUT = f0.ut;
-                    if (TryNextRecordedCos(endIdx, out double cos2a))
+                    if (TryNextRecordedCos(endIdx, out double cos2a, out Vector3d velocity, out Vector3d position))
                     {
                         run.Cos = cos2a;
                         if (Math.Abs(cos2a) >= MinLeadCos)
                         {
                             run.Lead = cos2a < 0.0 ? -1 : 1;
                             run.Source = GhostCoastLeadSource.NextRecorded;
+                            run.RollDeg = NextRecordedRollDegrees(run.PreTurnSurfaceRelative, velocity, position);
                             return run;
                         }
                     }
@@ -356,6 +363,8 @@ namespace Parsek
                 {
                     run.Lead = cos2b < 0.0 ? -1 : 1;
                     run.Source = GhostCoastLeadSource.WarpIn;
+                    run.RollDeg = GhostAttitudeAxes.RollDegrees(
+                        TrajectoryMath.PureRotateVector(ofr, GhostAttitudeAxes.ResolveTopReference(noseLocal)));
                 }
             }
             return run;
@@ -392,9 +401,11 @@ namespace Parsek
         /// 2,863 km, every Sun orbit) the surface-relative motion of a prograde orbit points
         /// backwards. A body with no usable rotation period gives no cosine (rule 2b decides).
         /// </summary>
-        private bool TryNextRecordedCos(int endIdx, out double cos)
+        private bool TryNextRecordedCos(int endIdx, out double cos, out Vector3d velocity, out Vector3d position)
         {
             cos = double.NaN;
+            velocity = default(Vector3d);
+            position = default(Vector3d);
             List<TrajectoryPoint> frames = stretches[endIdx].Frames;
             TrajectoryPoint f0 = frames[0];
             if (!TryFindDirectionFrame(endIdx, out TrajectoryPoint f1))
@@ -418,7 +429,28 @@ namespace Parsek
             Quaternion rot = TrajectoryMath.PureNormalize(f0.rotation);
             Vector3 nose = TrajectoryMath.PureRotateVector(rot, noseLocal);
             cos = (nose.x * v.x + nose.y * v.y + nose.z * v.z) / vLen;
+            velocity = v;
+            position = p0;
             return !double.IsNaN(cos);
+        }
+
+        /// <summary>
+        /// Rule 2a's roll: F0's recorded top reference expressed in the orbital frame at F0,
+        /// <c>LookRotation(v, P(F0))</c> in body-local axes, where <paramref name="velocity"/>
+        /// is the inertial velocity the cosine was read with (spin added back). The aligned
+        /// attitude decodes as <c>LookRotation(V, R) * ofr</c> with V and R in world axes, and
+        /// world = <c>bodyTransform.rotation</c> * body-local turns both frames alike, so the
+        /// angle is the one the decode reproduces.
+        /// </summary>
+        private double NextRecordedRollDegrees(Quaternion f0Rotation, Vector3d velocity, Vector3d position)
+        {
+            Quaternion orbitalFrame = TrajectoryMath.PureLookRotation(
+                new Vector3((float)velocity.x, (float)velocity.y, (float)velocity.z),
+                new Vector3((float)position.x, (float)position.y, (float)position.z));
+            Vector3 topBodyLocal = TrajectoryMath.PureRotateVector(
+                f0Rotation, GhostAttitudeAxes.ResolveTopReference(noseLocal));
+            return GhostAttitudeAxes.RollDegrees(
+                TrajectoryMath.PureRotateVector(TrajectoryMath.PureInverse(orbitalFrame), topBodyLocal));
         }
 
         private bool TryFindDirectionFrame(int endIdx, out TrajectoryPoint f1)

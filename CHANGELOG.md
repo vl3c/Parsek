@@ -15,7 +15,7 @@ Not released yet.
 
 ### Changed
 
-- **A coasting ghost faces the way the recorded ship did,** so it turns before a braking burn,
+- **A coasting ghost faces and rolls the way the recorded ship did,** so it turns before a burn,
   not during it. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A ghost's map line ahead ends where its flight section ends,** so a transfer arc shows from
   the start of its burn, in map view and Tracking Station. (MAP-LINES-BY-PROFILE-SECTION)

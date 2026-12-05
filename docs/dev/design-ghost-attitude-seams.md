@@ -84,7 +84,7 @@ as before, and never ease.
 - `Attitude seam: rec=<id> from=<Recorded|Aligned> to=<Recorded|Aligned> jumpDeg=<F1> ease=1.5s ut=<F1>` (Info for the watched ghost, Verbose otherwise).
 - `Attitude seam: watch handoff from=<idA> to=<idB> jumpDeg=<F1> ease=1.5s ut=<F1>` (Info); refusals `Attitude seam: watch handoff refused ... reason=<source-gone|time|body|distance>` (Verbose).
 - `Attitude ease done: rec=<id> maxStepDeg=<F2> frames=<n>` (Info watched, Verbose otherwise).
-- `Attitude seam skipped: rec=<id> reason=<ut-backwards|teleport> ...` (Verbose, rate-limited).
+- `Attitude seam skipped: rec=<id> reason=<ut-backwards|teleport> from=<cls> to=<cls> ut=<F1> jumpDeg=<F1> posJumpM=<F0|n/a>` (rate-limited per recording; Info for the watched ghost's Aligned -> Recorded change, Verbose otherwise): `jumpDeg` is the attitude change shown at once instead of eased, `posJumpM` the body-relative position jump that ruled the frame a teleport (`n/a` across two bodies).
 - `Orbit segment <key>: aligned attitude (controllable ghost, nose along velocity)` (Playback, first activation).
 
 ## 4. Residue
@@ -149,6 +149,30 @@ single frame.
       heat-shield-first now coasts and re-enters heat-shield-first (closes residue 4.1).
    c. **default**: `+1`, today's engines-behind.
    One lead per run, so placements inside a run never disagree.
+   **The roll comes from the same source.** The aligned attitude keeps the recorded roll
+   about the velocity line, per run: the vessel-local top reference
+   (`GhostAttitudeAxes.ResolveTopReference(nose)`, the same for both ends) is expressed in the
+   orbital frame (`LookRotation(V, R)`: +z velocity, +y radial-out, +x `Cross(radial,
+   velocity)`), and its angle from +y toward +x is `rollDeg`
+   (`GhostAttitudeAxes.RollDegrees`; a top within about 3 deg of the line gives 0).
+   a. next-recorded: the frame is built at F0 in body-local axes from the same inertial `v`
+      the cosine used and the radial `P(F0)`, and the top is `F0.rotation * top`. World is
+      `bodyTransform.rotation` times body-local for both, so the angle is the one the decode
+      reproduces.
+   b. warp-in: the top is `ofr * top` of the run's first placement (already orbital-frame).
+   c. default: `rollDeg = 0`, today's top-to-radial-out, bit for bit.
+   The aligned ofr is `RollAboutVelocity(rollDeg) * Inverse(LookRotation(lead * nose, top))`
+   (`GhostAttitudeAxes.ComposeRolledAlignedFrameRotation`, with `RollAboutVelocity(r) =
+   LookRotation(+z, (sin r, cos r, 0))`): the nose on the line at the leading end, the top at
+   the recorded roll. For both leads the same `rollDeg` is right, because the reversed
+   rotation also sends the top to +y before the roll. A recorded attitude on the line is then
+   reproduced exactly, so the pre-turn (rule 3) covers only how far the recorded nose is off
+   the line (plus the planet-spin drift of the body-fixed hold over its window), not a roll:
+   the first GA-2 flight's pre-turn read 114.4 deg, and on V's 1.0.4 play test recording the
+   two capture-run ends read 87 and 92 deg with roll 0 and 31 and 12 deg (the nose's own
+   distance from the line) with the recorded roll. The roll is one per run, so it holds
+   across an SOI change inside the run; a run end on another body or in a Relative stretch
+   falls back with the lead (warp-in roll, else 0).
 3. **Turn before the burn, not in it.** When rule 2a found the run's end frame, the last part
    of the run turns from the aligned attitude to that frame's recorded attitude, held fixed to
    the body (`body.bodyTransform.rotation * F0.rotation`, what the Recorded placement shows at
@@ -165,9 +189,9 @@ single frame.
    ease from what is on screen. No turn when the jump is under 0.5 deg, when the run end is in
    a Relative or parent-anchored body-fixed stretch, or when the playback UT went backwards.
 4. **Every aligned change eases.** Today only a Recorded <-> Aligned change eases. An aligned
-   placement whose run, lead or orbit segment differs from the previous frame's (an SOI change
-   inside a coast, where the body-relative velocity turns) now eases the same way instead of
-   snapping.
+   placement whose run, lead, roll or orbit segment differs from the previous frame's (an SOI
+   change inside a coast, where the body-relative velocity turns; a growing recording whose
+   rebuilt plan reads a new roll source) now eases the same way instead of snapping.
 5. **No one-frame turns.** The ease's clock advances by the frame's real time capped at 0.1 s,
    so a long frame (warp change, scene hitch, a busy ghost spawn) cannot finish a 180 deg ease
    in one step. Applies to the seam ease, the hand-off ease and the pre-turn. A ghost written
@@ -193,7 +217,8 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   `EndUT`, whose `Recording` getter walks the sections and segments on every aligned
   placement of every ghost every frame.
 - The aligned display sites (`PositionGhostFromOrbit`, the checkpoint frames branch) receive the
-  trajectory (threaded where they get none today), pick the signed aligned ofr, and register
+  trajectory (threaded where they get none today), pick the signed aligned ofr rolled by the
+  run's recorded roll (`GhostCoastRun.RollDeg`, read by the plan with the lead), and register
   the run key, lead, run end UT and pre-turn target on the `GhostPosEntry`, so the LateUpdate
   re-apply decodes identically. `ResolveFinalAttitude` passes them, the remaining game time and
   the warp rate in `GhostAttitudeFrame`; `GhostAttitudeSeams.Resolve` owns the pre-turn state
@@ -209,12 +234,12 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
 
 ### 5.3 Log lines (tag `GhostAttitude`)
 
-- `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|default> cos=<F2>` (Verbose, once per run per ghost; Info when watched).
+- `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|default> cos=<F2> rollDeg=<F1>` (Verbose, once per run per ghost; Info when watched; again when the run's lead, source or roll changes).
 - `Attitude pre-turn: rec=<id> runEnd=<F1> remainingGame=<F1> rate=<F0> jumpDeg=<F1> ut=<F1>` (Info watched, Verbose otherwise) and `Attitude pre-turn done: rec=<id> maxStepDeg=<F2> frames=<n> leftGame=<F1>`.
 - `Attitude pre-turn skipped: rec=<id> runEnd=<F1> jumpDeg=<F2> reason=already-there` (Verbose) when the run's end attitude is already on screen.
 - `Coast attitude plan <built|rebuilt>: rec=<id> runs=<n> sections=<n> segments=<n> endUT=<F1>` (Verbose, rate-limited) and `Coast attitude plans pruned: removed=<n> kept=<n>` (Verbose).
-- `Attitude seam: rec=<id> from=Aligned to=Aligned reason=<run|lead|segment> jumpDeg=...` for rule 4.
-- The existing `Attitude seam: ... from=Aligned to=Recorded jumpDeg=` is the lane's gate: near 0 after a pre-turn.
+- `Attitude seam: rec=<id> from=Aligned to=Aligned reason=<run|lead|roll|segment> jumpDeg=...` for rule 4.
+- The existing `Attitude seam: ... from=Aligned to=Recorded jumpDeg=` is the lane's gate: near 0 after a pre-turn. A warp-out whose position jump passes the teleport bound is not eased; its `Attitude seam skipped: ... reason=teleport from=Aligned to=Recorded ... jumpDeg=` (section 3) carries the same reading, Info when watched, and GA-2 gates either line under 20 deg.
 
 ### 5.4 Residue
 
@@ -222,3 +247,11 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   from its own warp-in attitude only; the watch hand-off ease covers the rest.
 - A run whose end frame is off the velocity line by more than about 72 deg (a normal or radial
   burn) coasts engines-behind and turns before the burn (rule 3).
+- A loop cycle with no phasing knob (`bodyFixedShiftSeconds` 0) appears to decode the aligned
+  attitude against the conic at the recorded UT while the Recorded frames and the pre-turn
+  target are held to the body's current rotation, so the two disagree by the body's extra
+  rotation over the loop offset (inferred from the readings, not yet traced in code). GA-2's host (Minmus, 241.2 deg over 1,077,471 s) reproduces its first
+  flight's 114.4 deg pre-turn to 0.1 deg offline (114.5), and the same turn is the ~170 km
+  position jump that makes its warp-out seam a teleport. The roll does not change it (the
+  recorded roll there is -1.0 deg); GA-2's pre-turn gate reds until the loop places the conic
+  and the body-fixed frames in one frame.

@@ -1351,7 +1351,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | GA-1-watch-attitude-seams | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-12-01 |
-| GA-2-watch-capture-burn | nightly | minmus-orbit-recorded | seam | Minmus | warp, time-jump | - | AUTHORED 2026-12-05, NEVER FLOWN |
+| GA-2-watch-capture-burn | nightly | minmus-orbit-recorded | seam | Minmus | warp, time-jump | - | FLOWN ONCE: 2026-12-05_0206 PASS |
 
 ### GC (2)
 
