@@ -395,7 +395,8 @@ namespace Parsek
                 allowActivation: allowActivation,
                 recordingId: rec.RecordingId, sectionIndex: splineSectionIdx,
                 pointFrameSource: "loop-flat-points",
-                flatPointSections: rec.TrackSections);
+                flatPointSections: rec.TrackSections,
+                coastTrajectory: rec);
         }
 
         void InterpolateAndPositionLoopRelative(

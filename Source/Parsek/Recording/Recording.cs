@@ -258,6 +258,15 @@ namespace Parsek
         // different roles never merge back. Persisted as `segmentRole`.
         public string SegmentRole;
 
+        // Split rule version 4 (docs/dev/design-split-rule-v4.md 1.6, 6.1; not wired while
+        // version 3 is current, so nothing sets these yet). SplitPending: a version-4 row the
+        // commit's optimization pass has not organized yet. SplitCommitEnd: on a pending row,
+        // its end was its line's end at the commit that added it, so a later pass reads that
+        // end as a commit end (3.9). Persisted as `splitPending` / `splitCommitEnd`, each
+        // written only while true (additive optional keys, no format bump).
+        public bool SplitPending;
+        public bool SplitCommitEnd;
+
         // Location context (Phase 10) — body, biome, situation at recording start and end
         public string StartBodyName;     // body at recording start (null = not set / legacy)
         public string StartBiome;        // biome at recording start (null = not set / unavailable)

@@ -71,6 +71,38 @@ namespace Parsek.Tests
                 FarWatchTransitions.DecideFollowRekey(watching, index, null, 3, "rec-a"));
         }
 
+        // Fails if: a rewatch's own leave (its restore exits watch mode while the far watch still
+        // ticks) warns as a lost target, or a loss outside that leave stops warning.
+        [Fact]
+        public void LostTarget_IsDesignedOnlyOnceARewatchLeaves()
+        {
+            foreach (RewatchState s in Enum.GetValues(typeof(RewatchState)))
+            {
+                bool leaving = s == RewatchState.Ending || s == RewatchState.Restoring
+                    || s == RewatchState.Returning;
+                Assert.Equal(leaving, FarWatchTransitions.IsLostTargetPartOfRewatchLeave(true, s));
+                Assert.False(FarWatchTransitions.IsLostTargetPartOfRewatchLeave(false, s));
+            }
+        }
+
+        // Fails if: the lost-target line stops reading the rewatch leave predicate, or loses
+        // its Warn for every other loss.
+        [Fact]
+        public void LostTarget_LogLevelReadsTheRewatchLeave()
+        {
+            string src = ReadParsekSource("Controllers/FarWatchController.cs");
+            int lost = src.IndexOf("follow watch lost its watch-mode target", StringComparison.Ordinal);
+            Assert.True(lost > 0);
+            int pred = src.IndexOf(
+                "FarWatchTransitions.IsLostTargetPartOfRewatchLeave(rewatch, RewatchSession.State)",
+                lost, StringComparison.Ordinal);
+            int info = src.IndexOf("ParsekLog.InfoRateLimited(Tag, lostKey,", lost, StringComparison.Ordinal);
+            int warn = src.IndexOf("ParsekLog.WarnRateLimited(Tag, lostKey, lostLine);", lost, StringComparison.Ordinal);
+            int hold = src.IndexOf("HoldRewatchDroneWithoutTarget(\"watch-target-lost\")", lost, StringComparison.Ordinal);
+            Assert.True(pred > 0 && info > pred && warn > info && hold > warn,
+                "pred=" + pred + " info=" + info + " warn=" + warn + " hold=" + hold);
+        }
+
         // Fails if: TransferWatchToNextSegment calls ExitWatchMode without the watch-switch flag,
         // so the exit ends the far watch (EndFarWatchOnWatchExit) on every chain boundary.
         [Fact]

@@ -731,11 +731,14 @@ The tracer's tiered model is the contract every new component emits through:
   `rigid-seam-tangent-discontinuity` (G1 descent seam), `parity-drift` (the oracle below),
   `retire-not-held` (a terminal member that held instead of hiding), `anchor-resolve-fail`
   (BodyAnchor / parent-anchor resolution failed → fail-closed), `clock-not-ready` (sampled at UT≤0).
-  `line-blink` carries THREE exemptions, each a POSITIVE fact about a real transition and never a
+  `line-blink` carries FOUR exemptions, each a POSITIVE fact about a real transition and never a
   widened window: `bodyChanged` (SOI / segment seam), `offWindowCovered` (the dark window was
-  polyline-painted end to end), and `windowTransitionExempt` (the toggle pair left the recording's
+  polyline-painted end to end), `windowTransitionExempt` (the toggle pair left the recording's
   rendered body-frame window and came back onto a clock it COVERS —
-  LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP, closed 2026-08-14). The third reads a three-state
+  LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP, closed 2026-08-14), and `tracedPathHandoffExempt` (the
+  dark half was the Director's designed StockConic -> TracedPath handoff and the lit half a proven
+  inside-window ON; `MapRenderTrace.ResolveTracedPathHandoffExempt`, contract in
+  `design-map-ts-render-tracer.md`). The third reads a three-state
   `RenderWindowCoverage` stamped by `GhostOrbitLinePatch` at exactly four sites, each one a branch
   whose condition IS the measurement (`Outside` at `past-body-frame-end` / `before-body-frame-start`
   and at `parking-conic-loiter-hold`; `Inside` at `director-stockconic-visible` and
@@ -904,6 +907,12 @@ or `TracedPathTreatment`.
   and in `Clear()`.
   Per-leg head-UT gate + contiguous-span merge; `[DefaultExecutionOrder(-50)]` so the publish
   precedes the orbit-patch read.
+- The forward pass's window is the head's map line group (section "The map line follows the
+  Mission Profile section" below; contract `docs/dev/design-map-lines-by-section.md`): it asks
+  `MapLineGroups` once per run, decides the window, the head-leg clip, the stay ellipse
+  (`DecideStayEllipse`, `DecideStockLineShowsAtHead`) and the run answer the arc Prefix reads
+  (`DecideGhostArcDraw`), all source-gated by `MapGroupDrawGateTests`. Forward arcs and the stay
+  ellipse are forward draws and never publish ownership.
 - The icon floor + `ghostsWithSuppressedIcon` + `IsIconSuppressed` are a KEPT PERMANENT
   fallback - the ONLY marker signal for below-atmosphere descent, off-arc / window-clamp, and
   no-bounds (loiter / terminal / atmospheric) ghosts; do not delete them.
@@ -926,6 +935,16 @@ or `TracedPathTreatment`.
   never LANDED, SPLASHED or PRELAUNCH) to `situation` and `lastSituation` together; the builder
   seeds both right after `pv.Load` (which leaves `lastSituation` at its default). Todo
   GHOST-MAP-VESSEL-SITUATION-EVENTS.
+- A ghost map vessel is never loaded (todo GHOST-MAP-VESSEL-NEVER-LOADED): stock's only
+  automatic load is `Vessel.Update`'s `Distance < vesselRanges.GetSituationRanges(situation).load`
+  test against the vessel's OWN ranges (a deep copy made in `Vessel.Awake`), so the builder
+  zeroes the load range of all seven situations right after `pv.Load`
+  (`Ghost/GhostMapLoadPolicy.cs`) and the test is never true. `GhostVesselNeverLoadPatch`
+  (a `Vessel.Load` Prefix) refuses a ghost for a caller that ignores the ranges, logging once
+  per ghost; `GhostVesselLoadedInertPatch` hardens only after a real load (Harmony runs a
+  postfix even when a prefix skipped the original). The marker therefore never builds its
+  part, never enters stock's loaded-vessel lists (`FlightGlobals.VesselsLoaded`, the vessel
+  cycle) and never fires `onVesselLoaded`. The camera drone keeps its own load path.
 - Both marker call sites (`ParsekFlightMapMarkers.DrawMapMarkers` flight-map,
   `ParsekTrackingStation.ClassifyAtmosphericMarkerSkip` TS) route the "draw our non-proto
   marker?" decision through `ShouldDrawNonProtoMarkerForGhost(pid)` (pure core
@@ -1032,64 +1051,42 @@ what its tooltip said.
   interval), and a RecordingId carries no prefix - 32 bare hex characters, unlike a
   RewindPoint's `rp_`.
 
-### The forward pass draws from the icon to the next orbit (owner rulings 2026-12-01)
+### The map line follows the Mission Profile section (owner rulings 2026-12-01 and 2026-12-03)
 
-Current behaviour. A ruling of 2026-12-03 replaces it once built: see the next section.
+As built in steps 3 to 7 of `docs/dev/design-map-lines-by-section.md` (2026-12-04 / 05, PRs
+#3021, #3025, #3031, #3038), which holds the contract, its logging and its lanes; this is the
+summary. It replaced the 2026-12-01 window rule (draw from the icon to the next new orbit, todos
+MAP-PASSED-SEGMENTS-DRAWN and MAP-FUTURE-ORBITS-DRAWN), whose "nothing passed, nothing of the next
+orbit" holds between groups.
 
-Player rule: a ghost's map line shows the orbit or path it is on now and the climb, burn or
-descent that comes right after it. It never shows what the ghost already left, and a later
-orbit or transfer appears only once the ghost is on it (stock shows non-active vessels the same
-way). Todos MAP-PASSED-SEGMENTS-DRAWN and MAP-FUTURE-ORBITS-DRAWN.
+- The unit is a GROUP: the Mission Profile section the ghost's head is in (`MapLineGroups`, built
+  per recording line from the shared section lookup and cached by its inputs), cut further only at
+  a change of body and, inside an orbit section, where a maneuver changes the orbit. The edges are
+  the Profile's: a departure opens its group at its first burn's start, an arrival closes its group
+  at its last burn's end. One group draws at a time, nothing of the next one.
+- Only the part ahead of the head draws: the forward run's window is `[head, group stop]`, traced
+  legs are drawn from the head on (the head leg clipped through the run's stored answer), forward
+  arcs from the head on (sample UTs kept from sampling), and seam bridges inside the group only.
+- A stay (an orbit the ghost stays in, bound and clear) is a full ellipse: stock's line when it
+  shows at the head (the arc Prefix draws it whole while the live orbit is the stay's conic), else
+  the forward pass's own ellipse from the stay's stored elements (`DecideStayEllipse`, with
+  `DecideStockLineShowsAtHead` reading the line Postfix's own predicates). A stay with only a
+  measured orbit keeps its traced line (todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT).
+- The arc Prefix (`GhostOrbitArcPatch`) reads the forward run's stored answer for the frame and
+  decides once (`MapLineGroups.DecideGhostArcDraw`): the full stay, a grouped open conic from the
+  head to the group's stop, or today's clip with no answer.
+- A recording with no traced legs enters the same window decision after the walk (the leg-less
+  entry), so its stock line gets the run's answer too.
+- Fallbacks keep the 2026-12-01 window and today's clip, decided per frame and logged (`Map group
+  fallback:`, `Arc group fallback:`): a loop unit or looped playback (re-aimed arrivals with
+  them), an overlap copy, a loop-shifted or epoch-shifted ghost, an EVA recording, a recording on
+  no line or before its line, and an arc frame with no stored answer (`MapGroupFallback` holds the
+  reasons).
+- Not moved: map-vessel and Tracking Station eligibility, marker authority, the debris rule, the
+  below-surface rule for a conic, and every must-not-regress item of section 12.
 
-The forward pass still computes the render run (`ForwardRenderWindow.ComputeForwardWindow`:
-stop at the next full-revolution orbit or SOI change, start at the previous one), but it draws
-the run from `ForwardRenderWindow.ResolveDrawFromUT(runStart, head)` to
-`GhostTrajectoryPolylineRenderer.ResolveDrawStopUT` (the start of the first new orbit after the
-head; a conic heading for the ground, recorded or predicted, and a continuation of the orbit the
-head is on do not stop it): no leg or arc outside that window draws, and `DecideSeamBridges` skips a conic outside it
-(`IsBridgeConicOutsideDrawWindow`). The current element is unchanged: stock draws the arc the
-head is on, the head-gated pass draws the leg it is on in full, and a crash coast with no map
-vessel still forward-draws its current arc. The `Render run:` line logs `drawFrom=` and
-`drawStop=`.
-Lane `FRM-2-map-draws-no-passed-segments`.
-
-### NEXT, not built: lines by Mission Profile section (owner ruling 2026-12-03)
-
-The section above is what the renderer does today. The owner ruled its replacement on 2026-12-03
-(`docs/dev/design-mission-profile.md` 4.10 holds the ruling, his wording and the measurement behind
-it; todo MAP-LINES-BY-PROFILE-SECTION). Stated here so nobody extends today's window rule in the
-meantime:
-
-- The unit the map draws is a GROUP: the Mission Profile section the ghost is in, cut further only
-  at a change of body and, inside an orbit section, where a maneuver changes the orbit. Today's
-  unit (the element the head is on plus the legs up to the next new orbit) follows how the flight
-  was recorded: time warp or physics, row cuts.
-- The edges are the Profile's: a maneuver that leaves an orbit opens its group at its first burn's
-  start, a maneuver that arrives in an orbit closes its group at its last burn's end. So a
-  transfer burn is drawn with the transfer arc after it, not with the parking orbit before it, and
-  that arc shows from the start of the burn. This replaces one clause of the 2026-12-01 rule ("a
-  later orbit or transfer appears only once the ghost is on it"); between groups that rule holds:
-  nothing of the next group is drawn.
-- Only the part of the group AHEAD of the ghost is drawn ("people care about where the ghost is
-  going, not where it has been"). A traced leg is drawn from the head on, where today the head's
-  leg is drawn in full; an open arc is clipped from the head on (`GhostOrbitArcPatch`'s clip start
-  becomes the later of the segment start and the head). The exception is an orbit the ghost stays
-  in: every stay with known bound elements keeps its full ellipse, whatever its length. An
-  orbit-change maneuver (orbit to orbit) belongs to the orbit before it and is drawn ahead on it; a
-  maneuver that ends in a fall or a departure (deorbit, transfer, escape, injection) belongs to the
-  group after it and is not drawn on the orbit.
-- Not moved: map-vessel and Tracking Station entry eligibility, marker authority, the debris rule,
-  dock and undock edges, the below-surface rule for a conic, seam bridges inside a group, loops and
-  re-aimed arrivals (their units keep today's rules until looked at on their own), and every
-  must-not-regress item of section 12. No new line, colour or marker.
-- Source of the groups: one shared pure function from a recording to its Profile sections, in the
-  Missions module, built first for the Recordings table section headers (design-mission-profile.md
-  4.9). The map reads it per recording; a recording no mission plan covers keeps today's window.
-  Groups are computed when drawn and stored nowhere, so old flights follow too.
-
-It gets its own short design and a clean review before the build, because this file's draw window
-is pinned by lanes (`FRM-2-map-draws-no-passed-segments`, FW-23, RF-7M) that will be re-pinned.
-That design is `docs/dev/design-map-lines-by-section.md`.
+Lanes: `FRM-2-map-draws-no-passed-segments`, `FRM-3-map-lines-by-section`, FW-23, RF-7M and
+V1-map-dwell-mun-orbit pin the groups, the full stay and the head clip.
 
 ### The supply route overview line - RETIRED 2026-11-12
 
@@ -1293,6 +1290,28 @@ on a stale velocity; the attitude eases from the last recorded one to the tail's
 in a Relative section, on another body, or a recorded next segment keeps the hold. The flight
 slide re-applies its pose body-fixed (a `SinglePoint` ghost-pos entry), not through the Orbit
 entry that would rebuild the tail start.
+
+**One placement resolver for both plain icons (2026-12-05, map icons plan step 3).** The
+flight-map marker and the Tracking Station marker (with its focus target, selection and the
+ghost CommNet node's sample branch) no longer resolve the icon separately: both construct a
+`GhostMapPlacementResolver` (`Controllers/`, pure `Plan` + `[NoInlining]` shell `TryResolve`)
+and call nothing else. The rules, in order: nothing outside the recording's span, the tail
+included; the orbit tail, then the slide below; an `OrbitalCheckpoint` stretch is refused (a
+conic phase, the stock icon's); a Relative stretch only through `bodyFixedFrames` that cover the
+UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
+interpolated between the two samples around the UT, never past the first or last sample, with a
+Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended
+Landed or Splashed holds its last sample up to its end (`TryGetSurfaceHoldUT`; the Tracking
+Station marker's time gate reads the same span through `IsInsidePlacementSpan`), any other ending
+with no tail shows nothing there. A refusal inside the recording still rides the drawn polyline
+where it owns the phase (`ShouldRidePolylineOnRefusal`: the polyline draws a frameless orbit
+checkpoint stretch through its conic gap fill), in both scenes. The flight scene adds the 3D
+model's pose ahead of these through a probe (`TryResolveMeshPose`: a positioned visible model,
+unless the polyline owns the phase). The Tracking Station used to answer the lower bracket
+sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
+inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
+unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
+step 5. The bullets above name the two old resolvers as they were on 2026-11-21.
 
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle
 evaluates an orbit tail at its loop UT, so the inertial tail sits where it was in space while

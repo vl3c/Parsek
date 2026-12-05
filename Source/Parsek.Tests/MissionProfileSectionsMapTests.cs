@@ -445,7 +445,7 @@ namespace Parsek.Tests
                     out double boundsStart, out double boundsEnd, out _, out _, out _));
                 Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(group, rec.OrbitSegments, head,
                     default(MapLineGroups.ArcPidFacts), true, boundsStart, boundsEnd, RecordingOptimizer.StockBodyFacts,
-                    out double staySma, out double stayEcc));
+                    out double staySma, out double stayEcc, out _));
                 Assert.Equal(head < 600 ? 700000 : head < 900 ? 720000 : 8000000, staySma);
                 var answer = new MapLineGroups.RunArcAnswer
                 {
@@ -468,6 +468,167 @@ namespace Parsek.Tests
                     Assert.Equal(MapLineGroups.MapArcDraw.Sample, seed.Draw);
                     Assert.True(seed.StayNotLive);
                     Assert.False(seed.LogFullStay);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ step 7 FRM-3 marks
+
+        private static double StockMu(string body) => body == "Kerbin" ? 3.5316e12 : body == "Mun" ? 6.5138398e10 : double.NaN;
+
+        private static GhostTrajectoryPolylineRenderer.BodySurfaceProvider StockSurface()
+            => (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+            {
+                info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = body == "Mun" ? 200000 : 600000 };
+                return body == "Kerbin" || body == "Mun";
+            };
+
+        /// <summary>What the forward pass and the arc Prefix decide for the FRM-3 preset with the
+        /// head at <paramref name="rel"/> seconds after its start, the map vessel bound and clear
+        /// (pid 42, live orbit the head's conic): the group, the run window, the run legs and arcs,
+        /// and the arc plan of the head's conic.</summary>
+        internal struct Frm3Reading
+        {
+            public MapLineGroup Group;
+            public GhostTrajectoryPolylineRenderer.ForwardRunWindow Window;
+            public bool StockFull;
+            public GhostTrajectoryPolylineRenderer.StayEllipsePlan Stay;
+            public int RunLegs, RunArcs;
+            public List<int> Arcs;
+            public bool HasConic;
+            public OrbitSegment Conic;
+            public double Period;
+            public MapLineGroups.ArcDrawPlan Arc;
+        }
+
+        internal static Frm3Reading ReadFrm3(Recording rec, MapLineGroup[] g, double t0, double rel)
+        {
+            double head = t0 + rel;
+            var r = new Frm3Reading { Group = g[MapLineGroups.Find(g, head)] };
+            List<OrbitSegment> segs = TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
+            ForwardRenderWindow.ForwardWindow w = ForwardRenderWindow.ComputeForwardWindow(segs, head, StockMu, rec.EndUT, rec.StartUT);
+            bool boundsFound = TrajectoryMath.TryGetOrbitWindowForMapDisplay(rec.OrbitSegments, head, out _,
+                out double boundsStart, out double boundsEnd, out _, out _, out _);
+            r.StockFull = GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(r.Group, rec.OrbitSegments, head,
+                default(MapLineGroups.ArcPidFacts), boundsFound, boundsStart, boundsEnd, RecordingOptimizer.StockBodyFacts,
+                out double staySma, out double stayEcc, out OrbitSegment stayConic);
+            var read = new GhostTrajectoryPolylineRenderer.StayStockRead
+            {
+                // The line shows on a conic and hides on a traced stretch (a leg draws there).
+                MemberId = rec.RecordingId, Pid = 42u, StockLineShows = boundsFound,
+                StockLinePid = r.StockFull ? 42u : 0u, StaySma = staySma, StayEcc = stayEcc, StayConic = stayConic,
+                LiveSma = staySma, LiveEcc = stayEcc,
+            };
+            r.Stay = GhostTrajectoryPolylineRenderer.DecideStayEllipse(r.Group, segs, head, read, RecordingOptimizer.StockBodyFacts);
+            r.Window = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, r.Group, segs, head, rec.EndUT,
+                StockSurface(), r.StockFull || r.Stay.Draw);
+            foreach (var leg in GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec))
+                if (r.Window.Draw && GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                        leg.startUT, leg.endUT, r.Window.From, r.Window.Stop, head))
+                    r.RunLegs++;
+            r.Arcs = r.Window.Draw
+                ? GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(segs, r.Window.From, r.Window.Stop, head,
+                    StockSurface(), false, r.Window.StayEllipse && r.Stay.HasStayOrbit, r.Stay.StayOrbit)
+                : new List<int>();
+            r.RunArcs = r.Arcs.Count;
+            r.HasConic = boundsFound;
+            if (boundsFound)
+            {
+                r.Conic = rec.OrbitSegments.First(s => head >= s.startUT && head < s.endUT);
+                bool hyperbolic = r.Conic.eccentricity > 1.0;
+                r.Period = hyperbolic ? double.NaN
+                    : 2 * Math.PI * Math.Sqrt(Math.Pow(r.Conic.semiMajorAxis, 3) / StockMu(r.Conic.bodyName));
+                var answer = new MapLineGroups.RunArcAnswer
+                {
+                    Answered = true, Group = r.Group, HeadUT = head, RunDataEndUT = rec.EndUT,
+                    StockLinePid = r.StockFull ? 42u : 0u, StaySma = staySma, StayEcc = stayEcc,
+                };
+                r.Arc = MapLineGroups.DecideGhostArcDraw(42u, default(MapLineGroups.ArcPidFacts), answer, head,
+                    boundsStart, boundsEnd, r.Period, hyperbolic, r.Conic.semiMajorAxis, r.Conic.eccentricity);
+            }
+            return r;
+        }
+
+        internal static string Brief(Frm3Reading r, double t0)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "group={0} {1} end={2:F1} full={3} stay={4}/{5} draw={6} from={7:F1} stop={8:F1} legs={9} arcs={10} [{11}] conic={12} span={13:F1} period={14:F1} arc={15} head={16} toGroup={17} fullStay={18} clip={19:F1}..{20:F1}",
+                r.Group.Rule, r.Group.Body, r.Group.EndUT - t0, r.StockFull, r.Stay.Draw, r.Stay.Reason, r.Window.Draw,
+                r.Window.From - t0, r.Window.Stop - t0, r.RunLegs, r.RunArcs, string.Join(",", r.Arcs),
+                r.HasConic ? r.Conic.bodyName + "/" + r.Conic.semiMajorAxis.ToString("F0", CultureInfo.InvariantCulture) : "-",
+                r.Conic.endUT - r.Conic.startUT, r.Period, r.Arc.Draw, r.Arc.FromHead, r.Arc.ToGroup, r.Arc.LogFullStay,
+                r.Arc.FromUT - t0, r.Arc.ToUT - t0);
+        }
+
+        // catches (7.3, the FRM-3 pre-registration): a reading other than the one the lane's
+        // clauses pin at its six marks, read off the injected preset by the forward pass's and the
+        // arc Prefix's own decisions with the map vessel bound and clear. Heads are the marks'
+        // dwell starts (seconds after the recording's start; the lane adds 81.16).
+        [Fact]
+        public void Step7_Frm3Preset_MarkReadings()
+        {
+            Recording rec = SyntheticRecordingTests.LoadedProfileSectionsMapForTests(out double t0);
+            var tree = new RecordingTree { Id = "t-frm3", RootRecordingId = rec.RecordingId, TreeName = "FRM-3" };
+            rec.TreeId = tree.Id;
+            tree.Recordings[rec.RecordingId] = rec;
+            MapLineGroup[] g = GroupsOf(LineOf(RecordingSections.BuildForTree(
+                new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts }), rec.RecordingId));
+            output.WriteLine(Brief(g));
+            Assert.Equal(new[] { "291.2", "2611.2", "3811.2", "16778.3", "21801.6", "27801.6" },
+                g.Select(x => F(x.EndUT)).ToArray());
+            foreach (var leg in GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec))
+                output.WriteLine("leg " + F(leg.startUT - t0) + ".." + F(leg.endUT - t0));
+            foreach (double rel in new[] { 1000.0, 1012.0, 3000.0, 3012.0, 3800.0, 3812.0, 8000.0, 8012.0,
+                         19000.0, 19012.0, 24000.0, 24012.0 })
+            {
+                Frm3Reading r = ReadFrm3(rec, g, t0, rel);
+                string why = "rel=" + F(rel) + " " + Brief(r, t0);
+                output.WriteLine("FRM-3 " + why);
+                Assert.True(r.Window.Draw, why);
+                Assert.Equal(t0 + rel, r.Window.From);
+                Assert.Equal(r.Group.EndUT, r.Window.Stop);
+                if (rel < 1100)
+                {
+                    // frm3-on-parking: a stay over more than one period (stock's full ellipse, no
+                    // full-stay line); the plane change ahead is the one run leg.
+                    Assert.True(r.Group.Rule == MapGroupRule.Orbit && r.RunLegs == 1 && r.RunArcs == 0, why);
+                    Assert.True(r.StockFull && r.Arc.Draw == MapLineGroups.MapArcDraw.StockStay && !r.Arc.LogFullStay, why);
+                }
+                else if (rel < 3100)
+                {
+                    // frm3-on-short-stay: 1200 s stored under its 1958 s period, drawn whole.
+                    Assert.True(r.Group.Rule == MapGroupRule.Orbit && r.RunLegs == 0 && r.RunArcs == 0, why);
+                    Assert.True(r.Arc.Draw == MapLineGroups.MapArcDraw.StockStay && r.Arc.LogFullStay, why);
+                    Assert.Equal("1200.0", F(r.Conic.endUT - r.Conic.startUT));
+                }
+                else if (rel < 3900)
+                {
+                    // frm3-on-transfer-burn: the transfer conic is the one run arc.
+                    Assert.True(r.Group.Rule == MapGroupRule.Transfer && r.Group.Body == "Kerbin" && r.RunArcs == 1, why);
+                    Assert.False(r.HasConic, why);
+                }
+                else if (rel < 9000)
+                {
+                    // frm3-on-transfer-coast: clipped from the head to the conic's end (the SOI
+                    // change, the group's end); nothing of the Mun group is a run arc.
+                    Assert.True(r.Group.Rule == MapGroupRule.Transfer && r.RunArcs == 0 && r.RunLegs == 0, why);
+                    Assert.True(r.Arc.Draw == MapLineGroups.MapArcDraw.Sample && r.Arc.FromHead && !r.Arc.ToGroup, why);
+                    Assert.Equal("16778.3", F(r.Arc.ToUT));
+                }
+                else if (rel < 20000)
+                {
+                    // frm3-in-mun-soi: the hyperbola clipped from the head; the capture is the run leg.
+                    Assert.True(r.Group.Rule == MapGroupRule.Transfer && r.Group.Body == "Mun"
+                        && r.RunLegs == 1 && r.RunArcs == 0, why);
+                    Assert.True(r.Arc.Draw == MapLineGroups.MapArcDraw.Sample && r.Arc.FromHead && !r.Arc.ToGroup, why);
+                    Assert.Equal("21771.6", F(r.Arc.ToUT));
+                }
+                else
+                {
+                    // frm3-on-mun-orbit: a stay stored over more than one period; nothing ahead.
+                    Assert.True(r.Group.Rule == MapGroupRule.Orbit && r.Group.Body == "Mun"
+                        && r.RunLegs == 0 && r.RunArcs == 0, why);
+                    Assert.True(r.StockFull && r.Arc.Draw == MapLineGroups.MapArcDraw.StockStay && !r.Arc.LogFullStay, why);
                 }
             }
         }
@@ -707,8 +868,10 @@ namespace Parsek.Tests
         // catches (7.3): the FRM-3 sequence (ascent, circularization, parking orbit over a
         // period, plane change, a short second parking orbit, transfer, Mun hyperbola, capture,
         // Mun orbit) read by the real analyzer into other groups than the lane's marks assume.
+        // Hand-built sections; the injected preset's own reading is
+        // SyntheticRecordingTests.ProfileSectionsMap_ProfileReadsTheIntendedSections.
         [Fact]
-        public void ProfileSectionsMap_ProfileReadsTheIntendedSections()
+        public void ProfileSectionsSequence_HandBuilt_ReadsTheIntendedSections()
         {
             Recording r = new ProfilePiece("profile-sections-map").Launch()
                 .Sec(SegmentEnvironment.SurfaceStationary, 0, 5)

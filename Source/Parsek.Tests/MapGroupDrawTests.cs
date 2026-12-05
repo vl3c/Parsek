@@ -1121,7 +1121,7 @@ namespace Parsek.Tests
             MapLineGroups.ArcPidFacts facts, bool boundsFound, double bs, double be,
             Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
             => GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(group, segs, head, facts, boundsFound, bs, be, bodyFacts,
-                out _, out _);
+                out _, out _, out _);
 
         // catches (R6, 4.7, FRM-2's frm2-on-parking): a stay stored over less than a period, the
         // stock line holding the head, not drawn as its full ellipse; and the cases that must

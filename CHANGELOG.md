@@ -15,18 +15,34 @@ Not released yet.
 
 ### Changed
 
+- **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or
+  splashed ghost keeps its icon after its last recorded point. (GHOST-MAP-ONE-PLACEMENT)
+- **A coasting ghost faces and rolls the way the recorded ship did,** so it turns before a burn,
+  not during it. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A ghost's map line ahead ends where its flight section ends,** so a transfer arc shows from
   the start of its burn, in map view and Tracking Station. (MAP-LINES-BY-PROFILE-SECTION)
 - **A ghost's climb, burn or descent line is drawn from the ghost on,** not from where the
   flight started, in map view and Tracking Station.
 - **An orbit a ghost stays in shows its full ellipse,** and its other orbit lines start at the
   ghost, in map view and Tracking Station.
+- **A ghost with no orbit line of its own, such as a crashed flight's, shows the same:** its full
+  ellipse while in orbit and its arcs from the ghost on.
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
   tree lines are gone.
 - **Identical Timeline rows at the same time show once with a count,** such as a tourism
   contract's per-tourist objectives: "... +1950 funds (x2)". (TIMELINE-REPEATED-ROWS)
+- **The Timeline's Launch row names the mission too:** "Launch: Mission (Ship)" when the two
+  names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
+- **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
+- **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
 - **Debris appears without an on-screen message,** both when it spawns at the end of its
   recording and when it comes near your vessel. (DEBRIS-APPEAR-NO-TOAST)
+
+### Fixed
+
+- **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
+- **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
+  contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
 
 ## 1.0.4
 

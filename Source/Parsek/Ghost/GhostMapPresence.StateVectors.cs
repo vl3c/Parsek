@@ -1351,6 +1351,15 @@ namespace Parsek
             Vector3d vel = ResolveStateVectorSeedVelocity(
                 traj, point, body, resolution, "create", recordingIndex, rateLimit: false);
 
+            // A degenerate seed would build a NaN conic that stock removes with the OrbitDriver:
+            // create nothing this tick; a later point seeds the ghost.
+            if (RefuseDegenerateStateVectorSeed(
+                    "create", recordingIndex, traj, point, ut, 0u, body, resolution.Branch, worldPos, vel))
+            {
+                retryLater = true;
+                return null;
+            }
+
             Orbit orbit = new Orbit();
             OrbitReseed.FromWorldPosAndRecordedVelocity(orbit, body, worldPos, vel, ut);
 
@@ -1519,11 +1528,27 @@ namespace Parsek
                     recordingIndex, traj, point, loopEpochShiftSeconds, vessel, body,
                     ref inertialPathFired, ref inertialDeclineReason, ref inertialLonForLog);
 
+            // A degenerate body-fixed seed (zero, radial or non-finite velocity) would build a
+            // NaN conic and stock would remove the OrbitDriver: keep the orbit the ghost has and
+            // leave every drive and renderer state as it is. Checked before the segment-drive
+            // clear, which describes an orbit this tick does not apply.
+            Vector3d? bodyFixedSeedVelocity = null;
+            if (!inertialPathFired)
+            {
+                bodyFixedSeedVelocity = ResolveStateVectorSeedVelocity(
+                    traj, point, body, resolution, "update", recordingIndex, rateLimit: true);
+                if (RefuseDegenerateStateVectorSeed(
+                        "update", recordingIndex, traj, point, ut, vessel.persistentId, body,
+                        resolution.Branch, worldPos, bodyFixedSeedVelocity.Value))
+                    return false;
+            }
+
             ClearStaleSegmentDriveForStateVectorReseed(vessel, recordingIndex, loopEpochShiftSeconds);
 
             if (!inertialPathFired)
                 ReseedStateVectorOrbitBodyFixed(
-                    recordingIndex, traj, point, ut, vessel, body, resolution, worldPos, loopEpochShiftSeconds);
+                    recordingIndex, traj, point, ut, vessel, body, resolution, worldPos, loopEpochShiftSeconds,
+                    bodyFixedSeedVelocity);
             vessel.orbitDriver.updateFromParameters();
             NormalizeGhostOrbitDriverTargetIdentity(vessel, "update-state-vector");
 
@@ -1802,13 +1827,53 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Refuses a state-vector seed that would build a NaN conic
+        /// (<see cref="OrbitReseed.ClassifyDegenerateStateVectorSeed"/>): logs the
+        /// <c>&lt;site&gt;-state-vector-refused</c> line, rate-limited per recording, site and
+        /// reason, and returns true. The caller keeps the orbit the ghost has (update) or
+        /// creates nothing this tick (create).
+        /// </summary>
+        internal static bool RefuseDegenerateStateVectorSeed(
+            string site, int recordingIndex, IPlaybackTrajectory traj, TrajectoryPoint point,
+            double ut, uint ghostPid, CelestialBody body, string branch, Vector3d worldPos,
+            Vector3d seedVelocity)
+        {
+            string reason = OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                worldPos - body.position, seedVelocity);
+            if (reason == null)
+                return false;
+            var refused = NewDecisionFields(site + "-state-vector-refused");
+            refused.RecordingId = traj?.RecordingId;
+            refused.RecordingIndex = recordingIndex;
+            refused.VesselName = traj?.VesselName;
+            refused.Source = "StateVector";
+            refused.Branch = MapResolutionBranch(branch);
+            refused.Body = body.name;
+            refused.GhostPid = ghostPid;
+            refused.StateVecAlt = point.altitude;
+            refused.StateVecSpeed = point.velocity.magnitude;
+            refused.UT = ut;
+            refused.Reason = string.Format(ic,
+                "{0} seedSpeed={1:F3} recordedUT={2:F2}{3}",
+                reason, seedVelocity.magnitude, point.ut,
+                site == "update" ? " keptOrbit=true" : " retryLater=true");
+            ParsekLog.WarnRateLimited(Tag,
+                "sv-seed-refused-" + site + "-" + (traj?.RecordingId ?? "(null)") + "-" + reason,
+                BuildGhostMapDecisionLine(refused),
+                5.0);
+            return true;
+        }
+
+        /// <summary>
         /// Body-fixed state-vector seed: rebuilds the ghost orbit from the resolved world position
         /// and the recorded velocity at the loop-shifted epoch <c>ut + loopEpochShiftSeconds</c>.
+        /// <paramref name="seedVelocity"/> is the velocity the caller already resolved (and
+        /// checked); null resolves it here. A degenerate seed leaves the orbit as it is.
         /// </summary>
         internal static void ReseedStateVectorOrbitBodyFixed(
             int recordingIndex, IPlaybackTrajectory traj, TrajectoryPoint point, double ut,
             Vessel vessel, CelestialBody body, StateVectorWorldFrame resolution, Vector3d worldPos,
-            double loopEpochShiftSeconds)
+            double loopEpochShiftSeconds, Vector3d? seedVelocity = null)
         {
             // Loop replay: push the orbit epoch forward by (liveUT - effUT) so the icon, drawn at
             // getPositionAtUT(liveUT), lands on the world position recorded at effUT instead of
@@ -1817,8 +1882,10 @@ namespace Parsek
             // same loop-shifted epoch via the reconstructed inertial position) so we don't re-seed
             // it back into the body-fixed frame; the body-fixed seed still runs for every other
             // reason and as the safety fallback when the inertial reconstruction declined.
-            Vector3d vel = ResolveStateVectorSeedVelocity(
+            Vector3d vel = seedVelocity ?? ResolveStateVectorSeedVelocity(
                 traj, point, body, resolution, "update", recordingIndex, rateLimit: true);
+            if (OrbitReseed.ClassifyDegenerateStateVectorSeed(worldPos - body.position, vel) != null)
+                return;
             OrbitReseed.FromWorldPosAndRecordedVelocity(
                 vessel.orbitDriver.orbit,
                 body,

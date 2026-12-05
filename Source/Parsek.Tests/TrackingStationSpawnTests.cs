@@ -750,23 +750,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TrySelectTrackingStationFocusFrames_OrdinaryParentAnchoredDebris_UsesBodyFixedPrimary()
+        public void PlacementPlan_OrdinaryParentAnchoredDebris_UsesBodyFixedPrimary()
         {
             Recording rec = MakeTrackingStationDebrisRecording("ts-debris", "ts-parent");
             TrackSection section = rec.TrackSections[0];
 
-            bool selected = ParsekTrackingStation.TrySelectTrackingStationFocusFrames(
-                rec,
-                105.0,
-                out List<TrajectoryPoint> frames,
-                out string reason);
+            int cache = -1;
+            GhostMapPlacementResolver.PlacementPlan plan =
+                GhostMapPlacementResolver.Plan(rec, 105.0, ref cache);
 
-            Assert.True(selected, reason);
-            Assert.Same(section.bodyFixedFrames, frames);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, plan.Source);
+            Assert.Equal(GhostMapPlacementResolver.SampleFrames.BodyFixedShadow, plan.Frames);
+            Assert.Equal(101.5, plan.Sampled.latitude, 6);
+            Assert.Equal(section.bodyFixedFrames[0].bodyName, plan.BodyName);
         }
 
         [Fact]
-        public void TrySelectTrackingStationFocusFrames_LoopAnchoredDebrisChain_UsesBodyFixedPrimary()
+        public void PlacementPlan_LoopAnchoredDebrisChain_UsesBodyFixedPrimary()
         {
             Recording child = MakeTrackingStationDebrisRecording("ts-loop-child", "ts-loop-parent");
             child.TreeId = "ts-loop-tree";
@@ -789,14 +789,14 @@ namespace Parsek.Tests
             {
                 TrackSection section = child.TrackSections[0];
 
-                bool selected = ParsekTrackingStation.TrySelectTrackingStationFocusFrames(
-                    child,
-                    105.0,
-                    out List<TrajectoryPoint> frames,
-                    out string reason);
+                int cache = -1;
+                GhostMapPlacementResolver.PlacementPlan plan =
+                    GhostMapPlacementResolver.Plan(child, 105.0, ref cache);
 
-                Assert.True(selected, reason);
-                Assert.Same(section.bodyFixedFrames, frames);
+                Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, plan.Source);
+                Assert.Equal(GhostMapPlacementResolver.SampleFrames.BodyFixedShadow, plan.Frames);
+                Assert.Equal(101.5, plan.Sampled.latitude, 6);
+                Assert.Equal(section.bodyFixedFrames[0].bodyName, plan.BodyName);
             }
             finally
             {

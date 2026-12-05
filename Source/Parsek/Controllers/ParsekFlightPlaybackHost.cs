@@ -816,7 +816,8 @@ namespace Parsek
                 skipOrbitSegments: surfaceSkip,
                 recordingId: previewRecording?.RecordingId,
                 pointFrameSource: "preview-flat-points",
-                flatPointSections: previewRecording?.TrackSections);
+                flatPointSections: previewRecording?.TrackSections,
+                coastTrajectory: previewRecording);
 
             if (previewGhostState != null && previewRecording != null)
             {
@@ -1140,7 +1141,8 @@ namespace Parsek
                         out _, skipOrbitSegments: surfaceSkip,
                         recordingId: bgRec.RecordingId,
                         pointFrameSource: "chain-flat-points",
-                        flatPointSections: bgRec.TrackSections);
+                        flatPointSections: bgRec.TrackSections,
+                        coastTrajectory: bgRec);
 
                     // Update ghost map ProtoVessel orbit if segment changed
                     UpdateChainGhostOrbitIfNeeded(chain, bgRec.OrbitSegments, currentUT);
@@ -3459,7 +3461,7 @@ namespace Parsek
                     heldOrbitGhostSeen.Add(id);
                     h.Index = index;
                     bool placed = host.Positioner.TryPositionContinuationCoast(state.ghost, ref h.Segment,
-                        h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, id, state);
+                        h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, id, state, rec);
                     h.EncodeEndAttitude = false;
                     if (!placed && !h.FailureLogged)
                     {
@@ -3603,7 +3605,7 @@ namespace Parsek
             if (placement == WatchedHoldPlacement.EndOrbit)
             {
                 bool placed = host.Positioner.TryPositionContinuationCoast(state.ghost, ref h.Segment,
-                    h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, rec.RecordingId, state);
+                    h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, rec.RecordingId, state, rec);
                 h.EncodeEndAttitude = false;
                 if (placed)
                 {
