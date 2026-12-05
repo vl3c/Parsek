@@ -21,10 +21,11 @@
 # the old tokens are forbidden, and the new in-game category GhostMapLoad runs on this host
 # while the marker sits inside stock's default orbit load range (2250 m): 60 frames
 # unloaded, no onVesselLoaded, three direct Vessel.Load calls refused with at most one
-# refusal line, and its patches resolved. INTERIM: `total=2` is literal (the source
-# declares two GhostMapLoad tests), the split is regexed until the first flight; the
-# expected reading is passed=2 skipped=0. Every token below derived from code, none read off
-# a flight on this contract (READING).
+# refusal line, and its patches resolved. Flown green 2026-12-05 (`2026-12-05_0750`, PASS
+# attempt 1): `GhostMapVesselNearActive_NeverLoads: ghostPid=... distance=138.2
+# stockLoadRange=2250 frames=60 loadedEvents=0 beltCalls=3 beltRefusalLines=1 inertLines=0`,
+# `GhostMapLoadPatchesResolve patched=5/5 ghostFenceTargets=3/3`; the batch split is now
+# pinned whole (passed=2 skipped=0).
 #
 # THE ORIGINAL HOLE (the loaded-marker contract, kept for the record). Inside physics range a ghost's map marker (a GhostMapPresence ProtoVessel, one
 # sensorBarometer of the recorded vessel type) is a LOADED vessel. Decompiled
@@ -147,7 +148,7 @@ required  = [
   "GhostMapVesselNearActive_NeverLoads: ghostPid=[0-9]+ distance=[0-9]+\\.[0-9] stockLoadRange=2250 frames=60 loadedEvents=0 beltCalls=3 beltRefusalLines=[01] inertLines=0",
   "GhostMapLoadPatchesResolve patched=5/5 ghostFenceTargets=3/3 missing=\\[\\]",
   # INTERIM: total literal, split regexed until the first flight (expected passed=2 skipped=0).
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostMapLoad scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=GhostMapLoad scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
