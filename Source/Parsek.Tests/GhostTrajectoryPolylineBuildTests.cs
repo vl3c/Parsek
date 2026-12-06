@@ -2376,139 +2376,159 @@ namespace Parsek.Tests
             return pts;
         }
 
+        // Circle tangent at sample i of MakeArcPoints (prograde about +Z), unit length.
+        private static Vector3d ArcTangent(Vector3d[] arc, int i)
+        {
+            int lo = System.Math.Max(i - 1, 0), hi = System.Math.Min(i + 1, arc.Length - 1);
+            Vector3d d = arc[hi] - arc[lo];
+            return d / d.magnitude;
+        }
+
         [Fact]
         public void SeamBridge_EndpointsExact()
         {
-            // endA = B's first sample rotated by 10 deg about Z and 2% closer to the body: the bridge
-            // must START exactly on endA and END exactly on B's merge sample.
+            // endA = B's first sample rotated back by 10 deg about Z and 2% closer to the body: the
+            // curve must START exactly on endA and END exactly on B's join sample.
             var arc = MakeArcPoints(80, 700000.0);
             const double seamAngle = 10.0 * System.Math.PI / 180.0;
-            Vector3d endA = RotZ(arc[0], seamAngle) * 0.98;
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
+            Vector3d endA = RotZ(arc[0], -seamAngle) * 0.98;
+            const int join = 40;
+            const int segs = 60;
+            var outPts = new Vector3d[segs + 1];
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                endA, arc, arcScale: 1.0, mergeCount: merge,
-                maxAngleRad: GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians,
-                outPoints: outPts, seamAngleRad: out double measured);
+            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA, RotZ(ArcTangent(arc, 0), -seamAngle), arc[join], ArcTangent(arc, join),
+                floorRadius: 600000.0, segments: segs, outPoints: outPts, tangentScale: out double scale);
 
             Assert.True(ok);
-            Assert.Equal(seamAngle, measured, 6);
-            Assert.True((outPts[0] - endA).magnitude < 1.0,
+            Assert.True(scale > 0.0);
+            Assert.True((outPts[0] - endA).magnitude < 1e-6,
                 "bridge start must land on the leg end (off by " + (outPts[0] - endA).magnitude + " m)");
-            Assert.True((outPts[merge] - arc[merge]).magnitude < 1.0,
-                "bridge end must land on B's merge sample (off by " + (outPts[merge] - arc[merge]).magnitude + " m)");
+            Assert.True((outPts[segs] - arc[join]).magnitude < 1e-6,
+                "bridge end must land on B's join sample (off by " + (outPts[segs] - arc[join]).magnitude + " m)");
         }
 
-        // === Small-gap CHORD bridge (launch->escape seam render) ===
-        // The sub-5-deg launch-aligned ascent->escape gap is filled by a STRAIGHT chord, not the merge
-        // slice (whose ~200-370km bulge dwarfs the gap). These pin the pure chord builder + the four-band
-        // angle classifier that routes a seam to skip / chord / merge-slice.
+        // === Small-gap bridge (launch->escape seam render) ===
+        // The sub-5-deg launch-aligned ascent->escape gap used to be a straight chord because the
+        // fixed merge slice bulged 200-370 km. The smooth curve's length now scales with the gap,
+        // so a small gap draws a short curve that stays close to its chord.
 
         [Fact]
-        public void SeamBridgeChord_EndpointsExactAndStraight()
+        public void SeamBridgeCurve_SmallGap_ShortAndNoBulge()
         {
-            Vector3d endA = new Vector3d(700000.0, 0.0, 0.0);
-            Vector3d conicNear = new Vector3d(690000.0, 60000.0, 0.0); // ~5 deg away, slightly nearer
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
-
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(
-                endA, conicNear, arcScale: 1.0, mergeCount: merge, outPoints: outPts);
-
-            Assert.True(ok);
-            Assert.True((outPts[0] - endA).magnitude < 1e-6, "chord must start exactly on the leg end");
-            Assert.True((outPts[merge] - conicNear).magnitude < 1e-6, "chord must end exactly on the conic near point");
-            // A straight chord has zero perpendicular deviation from its endpoint-to-endpoint line.
-            Assert.True(GhostTrajectoryPolylineRenderer.MaxChordDeviation(outPts, merge + 1) < 1e-6,
-                "the chord must be perfectly straight (no bulge)");
-            Assert.True((outPts[merge / 2] - (endA + conicNear) * 0.5).magnitude < 1e-6,
-                "the midpoint must be the average of the two endpoints");
+            const double r = 700000.0;
+            var arc = MakeArcPoints(80, r);
+            // 2 deg behind the conic seam (a ~24 km gap): the join length scales with the gap.
+            Vector3d endA = RotZ(arc[0], -2.0 * System.Math.PI / 180.0);
+            double gap = (arc[0] - endA).magnitude;
+            double joinLen = GhostTrajectoryPolylineRenderer.ComputeBridgeJoinLength(gap, r, 0.0, double.NaN);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.BridgeJoinGapFactor * gap, joinLen, 6);
+            int join = GhostTrajectoryPolylineRenderer.ResolveBridgeJoinIndex(arc, 60, joinLen);
+            Assert.InRange(join, 1, 60);
+            var outPts = new Vector3d[61];
+            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA, ArcTangent(arc, 0), arc[join], ArcTangent(arc, join), 600000.0, 60, outPts, out _));
+            double chord = (outPts[60] - outPts[0]).magnitude;
+            Assert.True(chord < 6.0 * gap, "a small gap must draw a short bridge (chord " + chord + " m)");
+            // Following the conic's own curvature: the curve's sag off its chord stays a small
+            // fraction of the chord (a circular arc over the same span sags chord^2 / 8r).
+            double dev = GhostTrajectoryPolylineRenderer.MaxChordDeviation(outPts, 61);
+            Assert.True(dev < chord * 0.05, "no bulge: deviation " + dev + " m over a " + chord + " m chord");
         }
 
         [Fact]
-        public void SeamBridgeChord_AppliesArcScale()
+        public void SeamBridgeCurve_IsScaleInvariant()
         {
-            // The conic near point arrives in body-LOCAL metres; arcScale converts it to the leg's space.
-            Vector3d endA = new Vector3d(70.0, 0.0, 0.0);
-            Vector3d conicNearLocal = new Vector3d(690000.0, 60000.0, 0.0);
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
-            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(
-                endA, conicNearLocal, arcScale: 1e-4, mergeCount: merge, outPoints: outPts));
-            Assert.True((outPts[merge] - conicNearLocal * 1e-4).magnitude < 1e-9,
-                "the chord end must apply arcScale to the conic near point");
+            // The draw builds in scaled space; the same curve in metres scaled down must match.
+            var arc = MakeArcPoints(80, 700000.0);
+            Vector3d endA = RotZ(arc[0], -0.1) * 0.99;
+            var metres = new Vector3d[61];
+            var scaled = new Vector3d[61];
+            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA, ArcTangent(arc, 0), arc[30], ArcTangent(arc, 30), 600000.0, 60, metres, out _));
+            const double k = 1.0 / 6000.0;
+            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA * k, ArcTangent(arc, 0), arc[30] * k, ArcTangent(arc, 30), 600000.0 * k, 60, scaled, out _));
+            for (int i = 0; i <= 60; i++)
+                Assert.True((scaled[i] - metres[i] * k).magnitude < 1e-6, "point " + i + " not scale-invariant");
         }
 
         [Fact]
-        public void SeamBridgeChord_DegenerateInputs_ReturnFalse()
+        public void SeamBridgeCurve_DegenerateInputs_ReturnFalse()
         {
             Vector3d a = new Vector3d(700000.0, 0, 0), b = new Vector3d(690000, 60000, 0);
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(a, b, 1.0, 60, null));
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(a, b, 1.0, 0, new Vector3d[61]));
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(a, b, 1.0, 60, new Vector3d[10]));
+            Vector3d ty = new Vector3d(0, 1, 0);
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(a, ty, b, ty, 0, 60, null, out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(a, ty, b, ty, 0, 0, new Vector3d[61], out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(a, ty, b, ty, 0, 60, new Vector3d[10], out _));
         }
 
         [Fact]
-        public void ClassifySeamBridgeByAngle_FourBands()
+        public void ClassifySeamBridge_ThreeBands()
         {
             double deg = System.Math.PI / 180.0;
             // > 45 deg or infinite -> honest gap, no bridge.
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(double.PositiveInfinity));
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(double.PositiveInfinity, 0.5));
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(60.0 * deg));
-            // (5, 45] -> the conic merge slice (existing moderate-misalignment smoother).
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(20.0 * deg));
-            // (0.5, 5] -> the new straight chord (the launch->escape gap lives here, ~0.5-4.6 deg).
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Chord,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(4.6 * deg));
-            // <= 0.5 deg -> the leg already meets the conic; no (degenerate) bridge.
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(60.0 * deg, 1.0));
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(1.0 * deg, double.NaN));
+            // Anything between the meet floor and 45 deg is one smooth curve (no chord band).
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(20.0 * deg, 20.0 * deg));
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(4.6 * deg, 4.6 * deg));
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(0.3 * deg, 0.3 * deg));
+            // At or below the 0.1 deg meet floor -> the leg already meets the conic.
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(0.2 * deg));
-            // Boundaries: 5 deg -> chord (inclusive), 45 deg -> merge slice (inclusive), 0.5 deg -> meets.
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Chord,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians));
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians));
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(0.05 * deg, 0.05 * deg));
+            // A purely radial gap (angle 0) still bridges when the gap ratio is above the floor.
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(0.0, 0.01));
+            // Boundaries: 45 deg -> curve (inclusive), the meet floor -> meets (inclusive).
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(
+                    GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, 0.5));
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians));
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(
+                    0.0, GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians));
         }
 
         [Fact]
         public void SeamBridge_ZeroAngle_DegeneratesToArcLeadIn()
         {
-            // Seam closed (endA == B[0]): the bridge IS B's lead-in, point for point.
+            // Seam closed (endA == B[0], same direction): the curve follows B's lead-in, so as the
+            // gap closes the bridge degenerates continuously into the conic (no pop at the handoff).
             var arc = MakeArcPoints(80, 700000.0);
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
+            const int join = 30;
+            var outPts = new Vector3d[61];
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], arc, 1.0, merge,
-                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, outPts, out double measured);
+            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], ArcTangent(arc, 0), arc[join], ArcTangent(arc, join), 600000.0, 60, outPts, out _);
 
             Assert.True(ok);
-            Assert.True(measured < 1e-6);
-            for (int i = 0; i <= merge; i += 15)
-                Assert.True((outPts[i] - arc[i]).magnitude < 1.0,
-                    "zero-angle bridge point " + i + " must equal B's sample");
+            for (int i = 0; i <= 60; i += 10)
+            {
+                double best = double.PositiveInfinity;
+                for (int k = 0; k <= join; k++)
+                    best = System.Math.Min(best, (outPts[i] - arc[k]).magnitude);
+                Assert.True(best < 1500.0, "zero-gap bridge point " + i + " must ride B's lead-in (off " + best + " m)");
+            }
         }
 
         [Fact]
         public void SeamBridge_AngleTooLarge_NoBridge()
         {
-            // 90 deg seam > the 45 deg gate: no bridge (honest gap instead of a wild spiral).
+            // 90 deg seam > the 45 deg gate: no bridge (honest gap instead of a long fabricated curve).
             var arc = MakeArcPoints(80, 700000.0);
-            Vector3d endA = RotZ(arc[0], 90.0 * System.Math.PI / 180.0);
-            var outPts = new Vector3d[61];
+            Vector3d endA = RotZ(arc[0], -90.0 * System.Math.PI / 180.0);
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                endA, arc, 1.0, 60,
-                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, outPts, out double measured);
+            var measure = GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(endA, arc[0], arc[1] - arc[0]);
 
-            Assert.False(ok);
-            Assert.Equal(System.Math.PI / 2.0, measured, 6);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge, measure.Kind);
+            Assert.Equal(System.Math.PI / 2.0, measure.AngleRad, 6);
         }
 
         [Fact]
@@ -2516,20 +2536,27 @@ namespace Parsek.Tests
         {
             var arc = MakeArcPoints(80, 700000.0);
             var outPts = new Vector3d[61];
+            Vector3d t = ArcTangent(arc, 0);
             // Zero-length A end.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                Vector3d.zero, arc, 1.0, 60, 10.0, outPts, out _));
-            // Antiparallel rays (no unique axis) - even with a permissive gate.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                -arc[0], arc, 1.0, 60, 10.0, outPts, out _));
-            // Null / too-short buffers.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], null, 1.0, 60, 10.0, outPts, out _));
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], arc, 1.0, 60, 10.0, new Vector3d[10], out _));
-            // mergeCount beyond the arc sample count.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], MakeArcPoints(30, 700000.0), 1.0, 60, 10.0, outPts, out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                Vector3d.zero, t, arc[30], t, 0.0, 60, outPts, out _));
+            // Coincident ends (no chord).
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[30], t, arc[30], t, 0.0, 60, outPts, out _));
+            // Zero tangent.
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], Vector3d.zero, arc[30], t, 0.0, 60, outPts, out _));
+            // Non-finite input.
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                new Vector3d(double.NaN, 0, 0), t, arc[30], t, 0.0, 60, outPts, out _));
+            // A tangent pointing back across the gap (the curve would loop).
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], -t, arc[30], t, 0.0, 60, outPts, out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], t, arc[30], -t, 0.0, 60, outPts, out _));
+            // A degenerate seam measures as an infinite angle -> no bridge.
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
+                GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(Vector3d.zero, arc[0], t).Kind);
         }
 
         [Fact]
@@ -2543,64 +2570,52 @@ namespace Parsek.Tests
                 GhostTrajectoryPolylineRenderer.SeamBridgeAngleRad(Vector3d.zero, x)));
         }
 
-        // The FOUR-BAND seam-bridge routing (re-aim launch-aligned-ascent render polish), asserted
-        // through the production classifier rather than re-implemented inline. The cell used to
-        // compare each measured angle against BridgeMinAngleRadians itself and call the 4.59 deg
-        // near-meet a SKIP - which is not what production does: (0.5 deg, 5 deg] routes to
-        // SeamBridgeKind.Chord, and only <= 0.5 deg skips as meets-conic. Re-pointing
-        // DecideSeamBridges at a different band therefore left the old cell green. Renamed to the
-        // routing it now drives; the two thresholds stay pinned because the bands are named by them.
+        // The seam-bridge band routing (re-aim launch-aligned-ascent render polish), asserted
+        // through the production measurement MeasureDrawnSeam rather than re-implemented inline.
+        // The near-meet population the design doc reports (0.31-4.59 deg) used to route to a
+        // straight chord; with the gap-scaled smooth curve it is an ordinary short curve, and only
+        // a seam at or below the 0.1 deg meet floor skips as already meeting the conic.
         [Fact]
-        public void SeamBridge_AngleBandRouting_MeetsConicChordAndMergeSlice()
+        public void SeamBridge_AngleBandRouting_MeetsConicCurveAndTooLarge()
         {
-            // Threshold pinned at 5 deg...
-            Assert.Equal(5.0 * System.Math.PI / 180.0,
-                GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians, 9);
-            // ...and comfortably below the 45 deg max (the merge-slice band is non-empty).
-            Assert.True(GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians
-                < GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians);
-            // ...and the chord floor at 0.5 deg (the meets-conic band).
-            Assert.Equal(0.5 * System.Math.PI / 180.0,
-                GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians, 9);
+            // Thresholds pinned: the 0.1 deg meet floor, comfortably below the 45 deg max.
+            Assert.Equal(0.1 * System.Math.PI / 180.0,
+                GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians, 9);
+            Assert.Equal(45.0 * System.Math.PI / 180.0,
+                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, 9);
 
             // Leg endpoint near Kerbin's surface (radius ~670 km from centre).
             const double r = 670000.0;
             Vector3d legRel = new Vector3d(r, 0.0, 0.0);
 
-            // 0.31 deg: the aligned-seam population the design doc reports. Below the 0.5 deg chord
-            // floor - the leg already meets the conic, so nothing is drawn.
-            AssertSeamBand(legRel, 0.31, GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic);
-
-            // 4.59 deg: the largest redundant launch bridge from the aa48920e playtest (a ~54 km
-            // chord). Above the chord floor, at/below the 5 deg merge floor -> a zero-bulge straight
-            // CHORD, not a skip and not the ~74 deg merge slice that used to bulge 200-370 km here.
-            AssertSeamBand(legRel, 4.59, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Chord);
-
-            // 10 deg and 26.77 deg (the 8538d9e1 case, a ~310 km chord): genuine moderate
-            // misalignments inside the designed 5-45 deg range -> the merge slice still draws.
-            AssertSeamBand(legRel, 10.0, GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice);
-            AssertSeamBand(legRel, 26.77, GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice);
-
-            // Past the 45 deg max the bridge is an honest gap, not a wild spiral.
+            // 0.05 deg (~0.6 km): the leg meets the conic, nothing is drawn.
+            AssertSeamBand(legRel, 0.05, GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic);
+            // 0.31 deg and 4.59 deg (the aa48920e launch near-meets): a short smooth curve.
+            AssertSeamBand(legRel, 0.31, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            AssertSeamBand(legRel, 4.59, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            // 10 deg and 26.77 deg: genuine moderate misalignments draw.
+            AssertSeamBand(legRel, 10.0, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            AssertSeamBand(legRel, 26.77, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            // Past the 45 deg max the bridge is an honest gap.
             AssertSeamBand(legRel, 60.0, GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge);
 
             // A degenerate (zero-length) endpoint yields an infinite angle -> same honest gap.
             Assert.Equal(
                 GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(
-                    GhostTrajectoryPolylineRenderer.SeamBridgeAngleRad(Vector3d.zero, legRel)));
+                GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(
+                    Vector3d.zero, legRel, new Vector3d(0, 1, 0)).Kind);
         }
 
-        // Rotates the leg endpoint by `degrees` about Z, measures the seam angle with the SAME pure
-        // helper DecideSeamBridges calls, and asserts the production classifier's band for it.
+        // Rotates the seam ahead of the leg endpoint by `degrees` about Z, measures it with the
+        // SAME pure helper the bridge draw calls, and asserts the production band for it.
         private static void AssertSeamBand(
             Vector3d legRel, double degrees, GhostTrajectoryPolylineRenderer.SeamBridgeKind expected)
         {
             Vector3d seam = RotZ(legRel, degrees * System.Math.PI / 180.0);
-            double angleRad = GhostTrajectoryPolylineRenderer.SeamBridgeAngleRad(legRel, seam);
-            Assert.Equal(
-                expected,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(angleRad));
+            Vector3d onward = RotZ(new Vector3d(0, 1, 0), degrees * System.Math.PI / 180.0);
+            var measure = GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(legRel, seam, onward);
+            Assert.Equal(expected, measure.Kind);
+            Assert.True(measure.GapAhead, "the seam lies ahead of the leg end");
         }
 
         // The adjacency rule, both sides (playtest 7): a conic neighbours a leg seam when it shares
@@ -3240,9 +3255,9 @@ namespace Parsek.Tests
             Assert.True(GhostTrajectoryPolylineRenderer.HasFrameRotationDrift(359.9, 0.1));
         }
 
-        // A START-side bridge feeds the conic's TAIL REVERSED through the same pure helper: slice[0]
-        // (the conic's end, full seam rotation) must land exactly on the leg start, slice[M] (the tail
-        // merge sample) exactly on the conic.
+        // A START-side bridge feeds the conic's TAIL REVERSED: slice[0] (the conic's end) is the
+        // seam, and the curve must start exactly on the leg start, end exactly on the tail's join
+        // sample, and arrive along the reversed slice (back along the conic, away from the seam).
         [Fact]
         public void SeamBridge_ReversedTailSlice_EndpointsExact()
         {
@@ -3252,21 +3267,29 @@ namespace Parsek.Tests
             var slice = new Vector3d[merge + 1];
             int lastIdx = arc.Length - 1;
             for (int i = 0; i <= merge; i++) slice[i] = arc[lastIdx - i];
-            // Leg start = the conic end rotated 8 deg about Z (the landing leg under live rotation).
+            // Leg start = the conic end rotated 8 deg further along (the landing leg starts past
+            // the drawn conic end under live rotation), leaving back toward the conic.
             const double seamAngle = 8.0 * System.Math.PI / 180.0;
             Vector3d legStart = RotZ(arc[lastIdx], seamAngle);
+            Vector3d legOutward = -RotZ(ArcTangent(arc, lastIdx), seamAngle);
+            var measure = GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(
+                legStart, slice[0],
+                GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(slice, merge, 0));
+            Assert.Equal(seamAngle, measure.AngleRad, 6);
+            Assert.True(measure.GapAhead, "the leg start lies past the conic end: a real gap");
+            int join = 25;
             var outPts = new Vector3d[merge + 1];
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                legStart, slice, 1.0, merge,
-                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, outPts, out double measured);
+            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                legStart, legOutward, slice[join],
+                GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(slice, merge, join),
+                300000.0, merge, outPts, out _);
 
             Assert.True(ok);
-            Assert.Equal(seamAngle, measured, 6);
-            Assert.True((outPts[0] - legStart).magnitude < 1.0,
+            Assert.True((outPts[0] - legStart).magnitude < 1e-6,
                 "reversed-tail bridge must start exactly on the leg start");
-            Assert.True((outPts[merge] - arc[lastIdx - merge]).magnitude < 1.0,
-                "reversed-tail bridge must end exactly on the conic's tail merge sample");
+            Assert.True((outPts[merge] - arc[lastIdx - join]).magnitude < 1e-6,
+                "reversed-tail bridge must end exactly on the conic's tail join sample");
         }
 
         // ---- DiffDrawnSets (polyline render-EVENT appear/disappear set diff) ----

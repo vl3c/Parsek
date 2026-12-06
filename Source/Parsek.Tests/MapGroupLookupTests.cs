@@ -1187,7 +1187,7 @@ namespace Parsek.Tests
             if (Count(maskedClass, "if (StayEllipseUpToDate(have, existing, key))") != 1
                 || Count(maskedClass, "StayEllipseUpToDate(") != 2)
                 bad.Add("the stay ellipse must be reused only through StayEllipseUpToDate");
-            if (Count(maskedClass, "TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);") != 1
+            if (Count(maskedClass, "TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);") != 1
                 || Count(maskedClass, "TrimArcUnderBridge(") != 2)
                 bad.Add("a forward arc under a seam bridge must be trimmed through TrimArcUnderBridge");
             if (Count(maskedClass, ArcAnswer + "(") != 1) bad.Add(ArcAnswer + ": expected the definition only");
@@ -1937,7 +1937,7 @@ namespace Parsek.Tests
             // 47 (s3, s4, s9). The stay ellipse's reuse and the bridge trim decided inline.
             AssertReds(real, RendererMain, r.Replace("if (StayEllipseUpToDate(have, existing, key))",
                 "if (have && existing.hasStayKey && existing.arcs != null)"), "StayEllipseUpToDate");
-            AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);",
+            AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);",
                 "pd.drawStartIndex = BridgeMergeSampleCount;"), "TrimArcUnderBridge");
             // 48 (step 8, n8). The parking hold read as always on, or a parabolic live orbit
             // counted as an ellipse.

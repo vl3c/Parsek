@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
+  sized to the gap they close. (MAP-SEAM-BRIDGE-SMOOTH-CURVES)
 - **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.
   (PLAYBACK-MAINLOOP-COST-PER-RECORDING)
 - **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or

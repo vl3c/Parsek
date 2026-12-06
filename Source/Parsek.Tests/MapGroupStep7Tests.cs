@@ -521,21 +521,43 @@ namespace Parsek.Tests
         {
             int n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
             int start = 0, end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, n, ref start, ref end);
             Assert.Equal(n, start);
             Assert.Equal(179, end);
             start = 100; end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, n, ref start, ref end);
             Assert.Equal(100, start); // the head clip's later start stays
 
             start = 0; end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, n, ref start, ref end);
             Assert.Equal(0, start);
             Assert.Equal(179 - n, end);
             start = 150; end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, n, ref start, ref end);
             Assert.Equal(150, start);
             Assert.Equal(151, end); // never at or below the clipped start
+        }
+
+        // catches (todo MAP-SEAM-BRIDGE-SMOOTH-CURVES): the arc under a bridge trimmed by the
+        // fixed merge count instead of the bridge's own join, leaving a hole between a short
+        // bridge's join and the arc, or a join outside [1, BridgeMergeSampleCount].
+        [Fact]
+        public void TrimArcUnderBridge_TrimsToTheJoinIndex()
+        {
+            int n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
+            int start = 0, end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, 12, ref start, ref end);
+            Assert.Equal(12, start);
+            start = 0; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, 12, ref start, ref end);
+            Assert.Equal(179 - 12, end);
+            // Clamped: a join of 0 still trims the seam sample, a join past the cap trims the cap.
+            start = 0; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, 0, ref start, ref end);
+            Assert.Equal(1, start);
+            start = 0; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, 500, ref start, ref end);
+            Assert.Equal(n, start);
         }
 
         // catches (review note 3): a non-stay conic stored over more than one period (an

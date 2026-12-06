@@ -791,17 +791,20 @@ namespace Parsek.Display
 
         /// <summary>
         /// PURE (3.4): the drawn range of a forward arc of <paramref name="len"/> samples a seam
-        /// bridge replaces the end of. A bridge at the leg's start replaces the arc's last
-        /// <see cref="BridgeMergeSampleCount"/> samples, never ending at or before the drawn
-        /// start (a head clip keeps its later start); one at the leg's end replaces its first
-        /// ones, keeping a head clip's later start.
+        /// bridge replaces the end of. The bridge joins the arc <paramref name="joinIndex"/> samples
+        /// in from the seam (clamped to [1, <see cref="BridgeMergeSampleCount"/>]). A bridge at the
+        /// leg's start replaces the arc's last <paramref name="joinIndex"/> samples, never ending at
+        /// or before the drawn start (a head clip keeps its later start); one at the leg's end
+        /// replaces its first ones, keeping a head clip's later start.
         /// </summary>
-        internal static void TrimArcUnderBridge(bool atLegStart, int len, ref int drawStart, ref int drawEnd)
+        internal static void TrimArcUnderBridge(bool atLegStart, int len, int joinIndex,
+            ref int drawStart, ref int drawEnd)
         {
+            int join = Math.Min(Math.Max(joinIndex, 1), BridgeMergeSampleCount);
             if (atLegStart)
-                drawEnd = Math.Max(len - 1 - BridgeMergeSampleCount, drawStart + 1);
+                drawEnd = Math.Max(len - 1 - join, drawStart + 1);
             else
-                drawStart = Math.Max(drawStart, BridgeMergeSampleCount);
+                drawStart = Math.Max(drawStart, join);
         }
 
         /// <summary>PURE (3.5): a stay set already holds the ellipse of <paramref name="key"/>.</summary>
@@ -1050,28 +1053,29 @@ namespace Parsek.Display
         internal const float AnchorMaxRelResidual = 0.05f;
 
         // ------------------------------------------------------------------
-        // SEAM BRIDGE (playtest 6): the body-fixed head leg (A, drawn at the LIVE planet rotation)
-        // and the first inertial run element (B, the recorded conic) are separated by the body
-        // rotation accrued over the loop shift - a visible angular gap that only closes as the icon
-        // reaches the handoff. The bridge fills it WITH B'S OWN CURVATURE: it draws B's first
-        // BridgeMergeSampleCount samples with the seam rotation UNWOUND along them (sample i rotated
-        // by seamAngle*(1 - i/M) about the seam axis), so bridge[0] lands exactly on A's drawn end
-        // and bridge[M] lands exactly on B's sample M. While the bridge draws, B's own VectorLine
-        // draw range starts at sample M, so the lead-in is REPLACED, never double-drawn - and as the
-        // gap closes (seamAngle -> 0) the bridge degenerates continuously into B's own lead-in, so
-        // the handoff has no pop.
+        // SEAM BRIDGE (playtest 6, smooth curves 2026-12-06): a drawn leg and the adjacent
+        // same-body conic can meet with a gap (the body-fixed leg drawn at the LIVE planet
+        // rotation against the inertial conic, a residual-rejected anchor, a sampling seam). The
+        // bridge closes it with a cubic Hermite curve from the leg's drawn end to a JOIN point ON
+        // the conic, tangent-continuous at both ends: it leaves the leg along the leg's own last
+        // drawn direction and enters the conic along the conic's drawn direction at the join. The
+        // join sits a gap-scaled arc length along the conic (ComputeBridgeJoinLength), so a small
+        // gap blends over a short stretch and a large one over a longer one. While the bridge
+        // draws, a cached forward arc's draw range starts at the join sample (TrimArcUnderBridge),
+        // so the conic's lead-in is REPLACED, never double-drawn.
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// Number of B samples the seam bridge consumes (bridge point count = this + 1). One third of
-        /// the 180-sample forward arc: long enough to unwind a few degrees of seam rotation gently,
-        /// short enough that most of B still draws as itself.
+        /// The most conic samples a bridge may blend over (the join index is in [1, this]), and the
+        /// bridge line's point count minus one (every bridge draws this + 1 points, a fixed buffer
+        /// per line, so no per-frame allocation). One third of the 180-sample forward arc.
         /// </summary>
         internal const int BridgeMergeSampleCount = 60;
 
         /// <summary>
-        /// Max seam angle (radians, 45 deg) the bridge will span. A larger gap (a loop whose cadence
-        /// is far from rotation-aligned) would draw a wild spiral; an honest gap reads better.
+        /// Max seam angle (radians, 45 deg) the bridge will span, measured between the leg's DRAWN
+        /// end and the conic's near endpoint. A larger angle after a correct measurement means
+        /// genuinely discontinuous data; an honest gap reads better than a long fabricated curve.
         /// </summary>
         internal const double BridgeMaxAngleRadians = 0.7853981633974483;
 
@@ -1091,32 +1095,27 @@ namespace Parsek.Display
         internal const double BridgeSeamSharedBoundaryToleranceSeconds = 1.0;
 
         /// <summary>
-        /// Min seam angle (radians, 5 deg) below which no bridge draws: the leg already MEETS the conic
-        /// (an anchored leg calibrated onto the seam, a closed rotation gap, or the now-common re-aim
-        /// launch-aligned ascent whose end lands within a few km of the escape conic). The bridge always
-        /// draws a fixed ~74 deg conic merge slice (<see cref="BridgeMergeSampleCount"/> samples) whose
-        /// off-chord bulge is ~200-370 km REGARDLESS of the gap, so for a near-meet (5 deg at Kerbin
-        /// radius is a ~50 km chord; the launch alignment collapses the seam to ~0-3 deg) it draws a
-        /// disproportionate arc that reads as a spurious extra segment beside the correct trajectory.
-        /// Above 5 deg the gap is comparable to the bridge's own bulge - the moderate-misalignment range
-        /// (5-45 deg) the bridge is designed to smooth - so it still draws. Was 1e-4 rad (~0.006 deg),
-        /// which only skipped a perfectly degenerate seam and let the launch-aligned near-meet bridge.
+        /// Meet floor (radians-equivalent, 0.1 deg): when the gap between the leg's drawn end and the
+        /// conic's near endpoint, divided by the local radius, is at or below this, the leg already
+        /// meets the conic (an anchored leg, a closed rotation gap) and no bridge draws. 0.1 deg is
+        /// about 1.2 km at 700 km from Kerbin's centre, under a pixel at any map zoom that shows the
+        /// planet. The ratio also catches a purely radial gap, which an angle alone reads as zero.
         /// </summary>
-        internal const double BridgeMinAngleRadians = 0.08726646259971647; // 5 deg
+        internal const double BridgeMeetFloorRadians = 0.0017453292519943296; // 0.1 deg
 
         /// <summary>
-        /// Below the 5 deg merge-slice floor (<see cref="BridgeMinAngleRadians"/>) the seam still has a
-        /// small but VISIBLE gap - most often the re-aim launch-aligned ascent, whose forward-drawn end
-        /// LEADS the icon by the rotation over the remaining ascent and so lands a few degrees (tens to
-        /// ~120 km) short of the inertial escape conic, a gap that shrinks to 0 as the icon climbs to the
-        /// handoff. The merge slice cannot fill it (its ~200-370 km bulge is worse than the gap, which is
-        /// why the 5 deg floor mutes it), but a STRAIGHT CHORD can - it links the leg's drawn end straight
-        /// to the conic's near endpoint with zero bulge. So in (this, 5 deg] a chord bridge draws instead
-        /// of the merge slice. BELOW this floor the leg already meets the conic within a few km (an
-        /// anchored leg, a closed rotation gap), so neither bridge draws - a sub-this chord would be a
-        /// degenerate near-zero-length line. 0.5 deg at Kerbin escape radius (~1370 km) is a ~12 km chord.
+        /// Join length factor: the bridge blends over this many times the seam gap (plus the conic's
+        /// travel over the seam time gap) along the conic, so the curve turns gently instead of
+        /// hooking. Bounded by <see cref="BridgeJoinMinRadiusFraction"/> and
+        /// <see cref="BridgeJoinMaxRadiusFraction"/>.
         /// </summary>
-        internal const double BridgeChordMinAngleRadians = 0.008726646259971648; // 0.5 deg
+        internal const double BridgeJoinGapFactor = 3.0;
+
+        /// <summary>Shortest join length, as a fraction of the local radius (0.01 R, about 0.6 deg of arc).</summary>
+        internal const double BridgeJoinMinRadiusFraction = 0.01;
+
+        /// <summary>Longest join length, as a fraction of the local radius (1 R, about 57 deg of arc).</summary>
+        internal const double BridgeJoinMaxRadiusFraction = 1.0;
 
         /// <summary>
         /// Pure leg-construction (§1.3). Collects every non-orbital sample from
@@ -1407,14 +1406,13 @@ namespace Parsek.Display
                 public int arcIndex;          // cached forward-arc index (-1 when on-demand sampled)
                 public string sampleKeyRecordingId; // on-demand source: owning recording id
                 public OrbitSegment sampleSegment;  // on-demand source: the conic to sample
-                // Index into pendingForwardArcs whose draw range gets clipped at the merge sample,
+                // Index into pendingForwardArcs whose draw range gets clipped at the join sample,
                 // applied ONLY when this bridge actually DRAWS (review MINOR-2: a decide-time clip
                 // with a failed bridge draw left a one-frame hole in the arc). -1 = no clip.
                 public int clipArcPendingIndex;
-                // SMALL-GAP CHORD (launch->escape seam render): when true, the bridge is a STRAIGHT chord
-                // from the leg's drawn end to the conic's near endpoint (no merge-slice, no bulge, no conic
-                // clip), drawn for a sub-5 deg gap the merge slice mutes (BridgeChordMinAngleRadians,5deg].
-                public bool chord;
+                // Recorded seconds between the leg's seam UT and the conic's seam UT (>= 0): the
+                // conic's travel over it lengthens the bridge (ComputeBridgeJoinLength).
+                public double seamTimeGapSeconds;
             }
             private readonly List<PendingBridgeDraw> pendingBridges = new List<PendingBridgeDraw>();
             private int pendingBridgeFrame = -1;
@@ -1442,7 +1440,8 @@ namespace Parsek.Display
             private readonly List<BridgeLegSpan> bridgeLegSpanScratch = new List<BridgeLegSpan>();
 
             // Reusable scratches for the bridge geometry (fixed size: merge count + 1): the arc-side
-            // sample slice (lead-in forward / tail reversed) and the unwound output points.
+            // sample slice (lead-in forward / tail reversed, index growing away from the seam) and
+            // the curve's output points.
             private readonly Vector3d[] bridgeArcSliceScratch = new Vector3d[BridgeMergeSampleCount + 1];
             private readonly Vector3d[] bridgePointScratch = new Vector3d[BridgeMergeSampleCount + 1];
 
@@ -2553,7 +2552,7 @@ namespace Parsek.Display
 
                 // SEAM BRIDGE draws (playtest 6/7, review MINOR-2 reorder): run AFTER the legs (each
                 // leg's fresh scratchScaledSpace supplies its bridge endpoints) but BEFORE the arcs,
-                // so a bridge that actually DRAWS can clip its target arc's lead-in/tail at the merge
+                // so a bridge that actually DRAWS can clip its target arc's lead-in/tail at the join
                 // sample - and a failed bridge leaves the arc unclipped (no one-frame hole). Bridges
                 // read only cached offsets, never the arcs' draw output, so the reorder is safe.
                 int bridgeDrawn = 0;
@@ -2563,7 +2562,7 @@ namespace Parsek.Display
                     for (int b = 0; b < pendingBridges.Count; b++)
                     {
                         var bridge = pendingBridges[b];
-                        if (!TryDrawSeamBridge(fwdScene, bridge, frame)) continue;
+                        if (!TryDrawSeamBridge(fwdScene, bridge, frame, out int joinIndex)) continue;
                         bridgeDrawn++;
                         if (bridge.clipArcPendingIndex >= 0
                             && bridge.clipArcPendingIndex < pendingForwardArcs.Count
@@ -2573,7 +2572,7 @@ namespace Parsek.Display
                         {
                             var pd = pendingForwardArcs[bridge.clipArcPendingIndex];
                             int len = clipSet.arcs[bridge.arcIndex].bodyRelOffsets.Length;
-                            TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);
+                            TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);
                             pendingForwardArcs[bridge.clipArcPendingIndex] = pd;
                         }
                     }
@@ -2865,36 +2864,22 @@ namespace Parsek.Display
             }
 
             /// <summary>
-            /// SEAM BRIDGE draw, one (leg, side) pair (playtest 6, generalized playtest 7): connects
-            /// the leg's drawn endpoint to the adjacent inertial conic with the CONIC'S OWN curvature,
-            /// the seam rotation unwound along it (<see cref="TryBuildSeamBridgeLocalPoints"/>). The
-            /// leg endpoint comes from its scratchScaledSpace (fresh - the leg drew earlier in this
-            /// same onPreCull pass, so the bridge tracks it EVERY frame at any warp); the conic
-            /// samples are the cached forward-arc offsets (lead-in for an end-side bridge, tail
-            /// REVERSED for a start-side bridge) or the on-demand samples for a stock-drawn current
-            /// element, re-projected with the same strobe-free scaled-centre geometry the arc draw
-            /// uses. Returns false (the sweep hides any prior line) when the leg did not draw this
-            /// frame, the caches are gone, the body is unresolvable, or the seam is degenerate.
+            /// Fills <see cref="bridgeArcSliceScratch"/> with the bridge's conic samples (body-local
+            /// metres), index growing away from the seam: an end-side bridge takes the conic's
+            /// LEAD-IN forward, a start-side one its TAIL reversed (slice[0] = the conic end). Hands
+            /// back the conic's body and the seconds between the two samples at the seam (NaN when
+            /// unknown), which give the conic's speed there for the time-gap part of the join length.
+            /// False when the cached arc or the on-demand samples are gone.
             /// </summary>
-            private bool TryDrawSeamBridge(GameScenes scene, PendingBridgeDraw bridge, int frame)
+            private bool TryFillBridgeConicSlice(GameScenes scene, PendingBridgeDraw bridge,
+                out string bodyName, out double nearSampleDtSeconds)
             {
-                if (!polylineCache.TryGetValue(bridge.legRecordingId, out var legSet)
-                    || legSet.legs == null
-                    || bridge.legIndex < 0 || bridge.legIndex >= legSet.legs.Length)
-                    return false;
-                var leg = legSet.legs[bridge.legIndex];
-                int m = leg.PointCount;
-                // The leg must have ACTUALLY drawn this frame: its scratchScaledSpace is then fresh
-                // for this frame's camera, and a bridge without its leg line would float alone.
-                if (m < 1 || leg.scratchScaledSpace == null || leg.lastDrawnFrame != frame)
-                    return false;
-
-                // Conic-side sample slice into the fixed 61-point scratch. End-side bridges unwind the
-                // conic's LEAD-IN forward (slice[0]=conic start gets the full seam rotation, lands on
-                // the leg end). Start-side bridges unwind the conic's TAIL reversed (slice[0]=conic end
-                // gets the full rotation, lands on the leg start; slice[60]=the tail merge sample) -
-                // the output polyline's point order does not matter for rendering.
-                string bodyName;
+                // Conic-side sample slice into the fixed 61-point scratch, index growing away from
+                // the seam: an end-side bridge takes the conic's LEAD-IN forward, a start-side one its
+                // TAIL reversed (slice[0] = the conic end). The seconds between the two samples at the
+                // seam give the conic's speed there for the time-gap part of the join length.
+                bodyName = null;
+                nearSampleDtSeconds = double.NaN;
                 if (bridge.arcIndex >= 0)
                 {
                     if (!forwardArcCache.TryGetValue(bridge.arcRecordingId, out var fset)
@@ -2908,6 +2893,10 @@ namespace Parsek.Display
                     for (int i = 0; i <= BridgeMergeSampleCount; i++)
                         bridgeArcSliceScratch[i] = bridge.atLegStart ? offs[last - i] : offs[i];
                     bodyName = arc.bodyName;
+                    double[] uts = arc.sampleUTs;
+                    if (uts != null && uts.Length == offs.Length)
+                        nearSampleDtSeconds = bridge.atLegStart
+                            ? uts[last] - uts[last - 1] : uts[1] - uts[0];
                 }
                 else
                 {
@@ -2920,7 +2909,50 @@ namespace Parsek.Display
                         bridgeArcSliceScratch[i] = bridge.atLegStart
                             ? samples[BridgeMergeSampleCount - i] : samples[i];
                     bodyName = bridge.sampleSegment.bodyName;
+                    if (sampleBody != null)
+                        nearSampleDtSeconds = ComputeBridgeSampleSpanSeconds(
+                            bridge.sampleSegment.startUT, bridge.sampleSegment.endUT,
+                            ForwardRenderWindow.ComputePeriod(
+                                bridge.sampleSegment.semiMajorAxis, sampleBody.gravParameter))
+                            / BridgeMergeSampleCount;
                 }
+                return true;
+            }
+
+            /// <summary>
+            /// SEAM BRIDGE draw, one (leg, side) pair (playtest 6, generalized playtest 7, smooth curve
+            /// 2026-12-06): joins the leg's DRAWN endpoint to a point on the adjacent conic with a
+            /// tangent-continuous cubic Hermite curve (<see cref="TryBuildSeamBridgeCurve"/>). The leg
+            /// endpoint and its direction come from the leg's scratchScaledSpace (fresh - the leg drew
+            /// earlier in this same onPreCull pass, conic-anchored or body-fixed exactly as it shows),
+            /// so the seam is measured where it is drawn (<see cref="MeasureDrawnSeam"/>): this is
+            /// where the angle, meet and overshoot gates run. The conic samples are the cached
+            /// forward-arc offsets (lead-in for an end-side bridge, tail REVERSED for a start-side
+            /// bridge) or the on-demand samples for a stock-drawn current element, re-projected with
+            /// the same strobe-free scaled-centre geometry the arc draw uses. The join sits a
+            /// gap-scaled length along the conic (<see cref="ComputeBridgeJoinLength"/>,
+            /// <see cref="ResolveBridgeJoinIndex"/>), returned in <paramref name="joinIndex"/> for the
+            /// arc trim. Returns false (the sweep hides any prior line) when the leg did not draw this
+            /// frame, the caches are gone, the body is unresolvable, a gate refuses the drawn seam, or
+            /// the curve is degenerate.
+            /// </summary>
+            private bool TryDrawSeamBridge(GameScenes scene, PendingBridgeDraw bridge, int frame, out int joinIndex)
+            {
+                joinIndex = 0;
+                if (!polylineCache.TryGetValue(bridge.legRecordingId, out var legSet)
+                    || legSet.legs == null
+                    || bridge.legIndex < 0 || bridge.legIndex >= legSet.legs.Length)
+                    return false;
+                var leg = legSet.legs[bridge.legIndex];
+                int m = leg.PointCount;
+                // The leg must have ACTUALLY drawn this frame: its scratchScaledSpace is then fresh
+                // for this frame's camera, and a bridge without its leg line would float alone. Two
+                // drawn points give the leg's end direction.
+                if (m < 2 || leg.scratchScaledSpace == null || leg.lastDrawnFrame != frame)
+                    return false;
+
+                if (!TryFillBridgeConicSlice(scene, bridge, out string bodyName, out double nearSampleDtSeconds))
+                    return false;
 
                 CelestialBody body = ResolveBodyByName(scene, bodyName);
                 if (body == null) return false;
@@ -2930,31 +2962,89 @@ namespace Parsek.Display
                     ? scaledXform.position
                     : (Vector3)ScaledSpace.LocalToScaledSpace(body.position);
 
-                // Leg endpoint in scaled space, body-relative (the leg's points are absolute scaled).
+                // Everything below in scaled space, body-relative: the slice converted in place, the
+                // leg's drawn end and its outward direction read from the points it just drew.
+                double invScale = ScaledSpace.InverseScaleFactor;
+                for (int i = 0; i <= BridgeMergeSampleCount; i++)
+                    bridgeArcSliceScratch[i] *= invScale;
                 int pi = bridge.atLegStart ? 0 : m - 1;
+                int pn = bridge.atLegStart ? 1 : m - 2;
                 Vector3d legEndRel = (Vector3d)(leg.scratchScaledSpace[pi] - center);
-                double seamAngleRad;
-                if (bridge.chord)
-                {
-                    // SMALL-GAP CHORD (launch->escape seam render): a straight line from the leg's drawn
-                    // end to the conic's NEAR endpoint (bridgeArcSliceScratch[0] is the conic sample
-                    // nearest the leg for either side, after the slice fill above). No rotation, no clip.
-                    if (!TryBuildSeamBridgeChordLocalPoints(
-                            legEndRel, bridgeArcSliceScratch[0], ScaledSpace.InverseScaleFactor,
-                            BridgeMergeSampleCount, bridgePointScratch))
-                        return false;
-                    seamAngleRad = SeamBridgeAngleRad(
-                        legEndRel, bridgeArcSliceScratch[0] * ScaledSpace.InverseScaleFactor);
-                }
-                else if (!TryBuildSeamBridgeLocalPoints(
-                        legEndRel, bridgeArcSliceScratch, ScaledSpace.InverseScaleFactor,
-                        BridgeMergeSampleCount, BridgeMaxAngleRadians, bridgePointScratch,
-                        out seamAngleRad))
-                    return false;
+                Vector3d legOutward = (Vector3d)(leg.scratchScaledSpace[pi] - leg.scratchScaledSpace[pn]);
 
                 string lineKey = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0}|{1}|{2}", bridge.legRecordingId, bridge.legIndex,
                     bridge.atLegStart ? "s" : "e");
+                string sideName = bridge.atLegStart ? "start" : "end";
+
+                // Gates on the seam AS DRAWN (an anchored leg already sits on its conic, so it meets
+                // it; a body-fixed leg is measured at the rotation it is drawn at).
+                Vector3d seamRel = bridgeArcSliceScratch[0];
+                SeamBridgeMeasure measure = MeasureDrawnSeam(
+                    legEndRel, seamRel,
+                    ResolveSliceOnwardTangent(bridgeArcSliceScratch, BridgeMergeSampleCount, 0));
+                double angleDeg = measure.AngleRad * (180.0 / System.Math.PI);
+                if (measure.Kind == SeamBridgeKind.SkipAngleTooLarge)
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-angle." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (angle too large): rec={0} leg={1} side={2} " +
+                            "angleDeg={3:F1} max={4:F1} measured=drawn anchored={5}",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg,
+                            BridgeMaxAngleRadians * (180.0 / System.Math.PI), leg.wasAnchored),
+                        5.0);
+                    return false;
+                }
+                if (measure.Kind == SeamBridgeKind.SkipMeetsConic)
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-nearmeet." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (leg already meets conic): rec={0} leg={1} side={2} " +
+                            "angleDeg={3:F3} gapRatio={4:F5} floor={5:F5} measured=drawn anchored={6}",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg,
+                            measure.GapRatio, BridgeMeetFloorRadians, leg.wasAnchored),
+                        5.0);
+                    return false;
+                }
+                if (!measure.GapAhead)
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-overshoot." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (overshoot): rec={0} leg={1} side={2} angleDeg={3:F2} " +
+                            "measured=drawn anchored={4} - previous end passed the next start, no real gap",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg, leg.wasAnchored),
+                        5.0);
+                    return false;
+                }
+
+                // Dynamic length: blend over a gap-scaled stretch of the conic, then the curve.
+                double gapLength = (seamRel - legEndRel).magnitude;
+                double localRadius = seamRel.magnitude;
+                double conicSpeed = nearSampleDtSeconds > 0.0 && !double.IsInfinity(nearSampleDtSeconds)
+                    ? (bridgeArcSliceScratch[1] - bridgeArcSliceScratch[0]).magnitude / nearSampleDtSeconds
+                    : double.NaN;
+                double joinLength = ComputeBridgeJoinLength(
+                    gapLength, localRadius, bridge.seamTimeGapSeconds, conicSpeed);
+                int join = ResolveBridgeJoinIndex(bridgeArcSliceScratch, BridgeMergeSampleCount, joinLength);
+                Vector3d conicOnward = ResolveSliceOnwardTangent(
+                    bridgeArcSliceScratch, BridgeMergeSampleCount, join);
+                double tangentScale = 0.0;
+                if (join < 1
+                    || !TryBuildSeamBridgeCurve(
+                        legEndRel, legOutward, bridgeArcSliceScratch[join], conicOnward,
+                        body.Radius * invScale, BridgeMergeSampleCount, bridgePointScratch,
+                        out tangentScale))
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-curve." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (no smooth curve - degenerate or a tangent points back " +
+                            "across the gap): rec={0} leg={1} side={2} angleDeg={3:F2} join={4}",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg, join),
+                        5.0);
+                    return false;
+                }
+                joinIndex = join;
+
                 if (!bridgeLineByRecording.TryGetValue(lineKey, out var entry))
                 {
                     entry = new BridgeLineEntry
@@ -2994,22 +3084,21 @@ namespace Parsek.Display
                 entry.atLegStart = bridge.atLegStart;
                 entry.bodyName = bodyName;
 
-                // Lazy: the chord-deviation + slice-span diagnostics (playtest-11 straightness report)
-                // compute only when the rate limit actually emits. Both scratches are consumed
-                // synchronously within this call, so the capture is safe.
+                // Lazy: the curve diagnostics compute only when the rate limit actually emits. The
+                // scratches are consumed synchronously within this call, so the capture is safe.
+                double kmPerUnit = ScaledSpace.ScaleFactor / 1000.0;
                 ParsekLog.VerboseRateLimited(DriverTag, "bridge-draw." + lineKey,
                     () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "Seam bridge drawn: rec={0} leg={1} side={2} src={3} angleDeg={4:F2} body={5} " +
-                        "merge={6} chordDevKm={7:F1} sliceSpanDeg={8:F2}",
-                        bridge.legRecordingId, bridge.legIndex, bridge.atLegStart ? "start" : "end",
-                        bridge.chord ? "chord" : (bridge.arcIndex >= 0 ? "cached-arc" : "sampled-conic"),
-                        seamAngleRad * (180.0 / System.Math.PI), bodyName ?? "?",
-                        BridgeMergeSampleCount,
-                        MaxChordDeviation(bridgePointScratch, BridgeMergeSampleCount + 1)
-                            * ScaledSpace.ScaleFactor / 1000.0,
-                        SeamBridgeAngleRad(
-                            bridgeArcSliceScratch[0], bridgeArcSliceScratch[BridgeMergeSampleCount])
-                            * (180.0 / System.Math.PI)),
+                        "shape=hermite join={6} gapKm={7:F1} joinLenKm={8:F1} seamDt={9:F1}s " +
+                        "tangentKm={10:F1} curveDevKm={11:F1} anchored={12}",
+                        bridge.legRecordingId, bridge.legIndex, sideName,
+                        bridge.arcIndex >= 0 ? "cached-arc" : "sampled-conic",
+                        angleDeg, bodyName ?? "?", join,
+                        gapLength * kmPerUnit, joinLength * kmPerUnit, bridge.seamTimeGapSeconds,
+                        tangentScale * kmPerUnit,
+                        MaxChordDeviation(bridgePointScratch, BridgeMergeSampleCount + 1) * kmPerUnit,
+                        leg.wasAnchored),
                     2.0);
                 return true;
             }
@@ -4140,13 +4229,14 @@ namespace Parsek.Display
             /// conic STARTING at the leg's endUT (next side), found across all chain members via the
             /// tested <see cref="IsBridgeAdjacentConic"/> rule (below-surface conics excluded - they are
             /// not drawn). Geometry source per side: the matching cached forward arc's inertial samples
-            /// when one exists (its pending draw is then CLIPPED at the merge sample so bridge + arc
+            /// when one exists (its pending draw is then CLIPPED at the join sample so bridge + arc
             /// never double-draw), else on-demand inertial samples from the conic itself
             /// (<see cref="GetBridgeConicSamples"/> - the CURRENT element the icon rides, drawn by
-            /// stock, which cannot be clipped; the bridge converges into it). Gates per side: seam
-            /// angle in (<see cref="BridgeMinAngleRadians"/>, <see cref="BridgeMaxAngleRadians"/>] and
-            /// the signed-gap rule <see cref="IsSeamGapAhead"/> (no bridge when the previous element's
-            /// end OVERSHOOTS the next element's start - the maintainer's overshoot rule). Returns the
+            /// stock, which cannot be clipped; the bridge converges into it). The geometric gates
+            /// (angle, meet floor, overshoot) do NOT run here: this pass runs before the legs draw and
+            /// cannot know where a leg will be drawn (the conic anchor may or may not accept it, and an
+            /// anchored future leg is drawn at its own UT, not at the planet's current rotation), so
+            /// <see cref="TryDrawSeamBridge"/> measures the seam on the leg's drawn points. Returns the
             /// number of bridges armed.
             /// </summary>
             private int DecideSeamBridges(
@@ -4191,7 +4281,8 @@ namespace Parsek.Display
                                 cand.clipFromUT, cand.clipToUT, atLegStart))
                         {
                             ParsekLog.VerboseRateLimited(DriverTag,
-                                "bridge-clipped." + cand.recordingId + "." + cand.legIndex,
+                                "bridge-clipped." + cand.recordingId + "." + cand.legIndex
+                                    + (atLegStart ? ".s" : ".e"),
                                 string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                     "Seam bridge skipped (leg end not drawn): rec={0} leg={1} side={2} " +
                                     "clipFrom={3:F1} clipTo={4:F1}",
@@ -4261,7 +4352,8 @@ namespace Parsek.Display
                                 && interveningLegIdx < bridgeLegScratch.Count
                                 ? bridgeLegScratch[interveningLegIdx].recordingId : "?";
                             ParsekLog.VerboseRateLimited(DriverTag,
-                                "bridge-interveningleg." + cand.recordingId + "." + cand.legIndex,
+                                "bridge-interveningleg." + cand.recordingId + "." + cand.legIndex
+                                    + (atLegStart ? ".s" : ".e"),
                                 string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                     "Seam bridge skipped (intermediate ascent leg - continuation leg {0} " +
                                     "precedes the conic): rec={1} leg={2} side={3} angleDeg=n/a " +
@@ -4273,9 +4365,8 @@ namespace Parsek.Display
                             continue;
                         }
 
-                        // 2. Conic-side geometry: prefer the matching cached forward arc (clippable);
+                        // 2. Conic-side source: prefer the matching cached forward arc (clippable);
                         //    fall back to on-demand sampling (the stock-drawn current element).
-                        Vector3d seamRel, travelDir;
                         string cachedArcRec = null;
                         int cachedArcIdx = -1;
                         if (forwardArcCache.TryGetValue(segRecordingId, out var fset) && fset.arcs != null)
@@ -4294,97 +4385,16 @@ namespace Parsek.Display
                                 break;
                             }
                         }
-                        if (cachedArcIdx >= 0)
-                        {
-                            var offs = forwardArcCache[cachedArcRec].arcs[cachedArcIdx].bodyRelOffsets;
-                            int last = offs.Length - 1;
-                            seamRel = atLegStart ? offs[last] : offs[0];
-                            travelDir = atLegStart ? offs[last] - offs[last - 1] : offs[1] - offs[0];
-                        }
-                        else
-                        {
-                            var samples = GetBridgeConicSamples(segRecordingId, seg, body, tail: atLegStart);
-                            if (samples == null) continue;
-                            seamRel = atLegStart
-                                ? samples[BridgeMergeSampleCount] : samples[0];
-                            travelDir = atLegStart
-                                ? samples[BridgeMergeSampleCount] - samples[BridgeMergeSampleCount - 1]
-                                : samples[1] - samples[0];
-                        }
 
-                        // 3. Leg-side endpoint, body-fixed at the LIVE rotation (metre space - the same
-                        //    frame as the conic samples; angles/signs are scale-invariant).
-                        int pi = atLegStart ? 0 : leg.PointCount - 1;
-                        Vector3d legRel = body.GetWorldSurfacePosition(
-                            leg.lats[pi], leg.lons[pi], leg.alts[pi]) - body.position;
-
-                        // 4. Gates: angle window + the signed-gap (overshoot) rule.
-                        // Three bands: (a) > max -> no bridge (honest gap); (b) (5deg, max] -> the conic
-                        // merge slice (the existing moderate-misalignment smoother); (c) (chord-floor,
-                        // 5deg] -> a STRAIGHT CHORD (launch->escape seam render): the merge slice's fixed
-                        // ~200-370 km bulge mutes itself below 5deg, but the launch-aligned ascent's
-                        // forward-drawn end still lands a few degrees short of the inertial escape conic - a
-                        // small but visible gap a zero-bulge chord can close; (d) <= chord-floor -> no
-                        // bridge (the leg already meets the conic within a few km - anchored / closed gap -
-                        // so a chord would be a degenerate near-zero-length line).
-                        double angleRad = SeamBridgeAngleRad(legRel, seamRel);
-                        SeamBridgeKind kind = ClassifySeamBridgeByAngle(angleRad);
-                        if (kind == SeamBridgeKind.SkipAngleTooLarge)
-                        {
-                            if (!double.IsInfinity(angleRad))
-                                ParsekLog.VerboseRateLimited(DriverTag,
-                                    "bridge-angle." + cand.recordingId + "." + cand.legIndex,
-                                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                        "Seam bridge skipped (angle too large): rec={0} leg={1} side={2} " +
-                                        "angleDeg={3:F1} max={4:F1}",
-                                        cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
-                                        angleRad * (180.0 / System.Math.PI),
-                                        BridgeMaxAngleRadians * (180.0 / System.Math.PI)),
-                                    5.0);
-                            continue;
-                        }
-                        if (kind == SeamBridgeKind.SkipMeetsConic)
-                        {
-                            // Anchored / exact meet: the leg endpoint already sits on the conic. Drawing
-                            // anything here would be a degenerate near-zero-length line.
-                            ParsekLog.VerboseRateLimited(DriverTag,
-                                "bridge-nearmeet." + cand.recordingId + "." + cand.legIndex,
-                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "Seam bridge skipped (leg already meets conic): rec={0} leg={1} " +
-                                    "side={2} angleDeg={3:F2} floor={4:F2}",
-                                    cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
-                                    angleRad * (180.0 / System.Math.PI),
-                                    BridgeChordMinAngleRadians * (180.0 / System.Math.PI)),
-                                5.0);
-                            continue;
-                        }
-                        // Chord (small visible gap, zero-bulge straight connector) or the conic merge slice.
-                        bool chord = kind == SeamBridgeKind.Chord;
-                        bool gapAhead = atLegStart
-                            ? IsSeamGapAhead(seamRel, legRel, travelDir)  // prev=conic end, next=leg start
-                            : IsSeamGapAhead(legRel, seamRel, travelDir); // prev=leg end, next=conic start
-                        if (!gapAhead)
-                        {
-                            ParsekLog.VerboseRateLimited(DriverTag,
-                                "bridge-overshoot." + cand.recordingId + "." + cand.legIndex,
-                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "Seam bridge skipped (overshoot): rec={0} leg={1} side={2} " +
-                                    "angleDeg={3:F2} - previous end passed the next start, no real gap",
-                                    cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
-                                    angleRad * (180.0 / System.Math.PI)),
-                                5.0);
-                            continue;
-                        }
-
-                        // 5. Arm. The cached arc's clip is RESOLVED here (the pending-list index) but
-                        // APPLIED only when the bridge actually draws (review MINOR-2): bridges draw
-                        // BEFORE arcs in the onPreCull pass, and a failed bridge leaves its arc
-                        // unclipped so no one-frame hole opens at the merge sample.
-                        // A chord ends exactly where the conic begins (its near endpoint), so the conic
-                        // draws in full - no merge-sample clip. Only the merge slice REPLACES the conic's
-                        // lead-in and therefore needs the clip.
+                        // 3. Arm. The angle, meet-floor and overshoot gates run at the draw, on the
+                        // leg's DRAWN end (TryDrawSeamBridge): an anchored future leg is drawn at its
+                        // own UT on its conic, so measuring it here at the planet's current rotation
+                        // read the planet's spin as a seam gap. The cached arc's clip is RESOLVED here
+                        // (the pending-list index) but APPLIED only when the bridge actually draws
+                        // (review MINOR-2): bridges draw BEFORE arcs in the onPreCull pass, and a
+                        // failed bridge leaves its arc unclipped so no one-frame hole opens at the join.
                         int clipIdx = -1;
-                        if (!chord && cachedArcIdx >= 0)
+                        if (cachedArcIdx >= 0)
                         {
                             for (int p = 0; p < pendingForwardArcs.Count; p++)
                             {
@@ -4407,7 +4417,8 @@ namespace Parsek.Display
                             sampleKeyRecordingId = segRecordingId,
                             sampleSegment = seg,
                             clipArcPendingIndex = clipIdx,
-                            chord = chord,
+                            seamTimeGapSeconds = System.Math.Max(0.0, atLegStart
+                                ? seamUT - conicSeamUT : conicSeamUT - seamUT),
                         });
                         pendingBridgeFrame = drawFrame;
                         armed++;
