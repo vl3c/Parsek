@@ -127,6 +127,16 @@ namespace Parsek
             if (SplitRulesKeepApart(a, b))
                 return false;
 
+            // Version 4 (design 3.9): an organized row, a join at a commit end, or one at a
+            // UT of the pass's cut set; the version-2 join view above still applies.
+            string v4Refusal = SplitRuleV4.MergeRefusal(a, b, SplitRuleV4.PassCutSet(a));
+            if (v4Refusal != null)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' - split rules v4 {v4Refusal}");
+                return false;
+            }
+
             // Neither has ghosting-trigger events (snapshot would be wrong for merged recording)
             if (GhostingTriggerClassifier.HasGhostingTriggerEvents(a)) return false;
             if (GhostingTriggerClassifier.HasGhostingTriggerEvents(b)) return false;
@@ -468,7 +478,9 @@ namespace Parsek
             DeorbitBurnStart,
             DirectDescentBurnStart,
             SuppressedBurnShortRow,
-            SuppressedInterplanetaryTransfer
+            SuppressedInterplanetaryTransfer,
+            // Version-4 rules (SplitRuleV4.Pass.cs): a boundary in the pass's cut set.
+            ManeuverCut
         }
 
         /// <summary>
@@ -943,6 +955,7 @@ namespace Parsek
             int skippedLoopRange = 0;
             int skippedNewerRules = 0;
             int skippedNotCommitted = 0;
+            int skippedOrganized = 0;
 
             // A superseded recording is never split (mirror of CanAutoMerge's supersede
             // guard). The supersede relation names it by RecordingId, so a fresh-id second
@@ -963,6 +976,12 @@ namespace Parsek
                 if (IsSplitRuleVersionNewerThanBuild(rec))
                 {
                     skippedNewerRules++;
+                    continue;
+                }
+                // An organized version-4 row is never touched again (design 1.6).
+                if (SplitRuleV4.IsOrganizedRow(rec))
+                {
+                    skippedOrganized++;
                     continue;
                 }
                 var ensureStats = RecordingStore.EnsureCheckpointSectionsForTopLevelOrbitSegments(
@@ -1013,12 +1032,26 @@ namespace Parsek
                     bool isSplittable = currentRules
                         ? IsSplittableBoundaryV2(rec, s, passMap, out reason)
                         : IsSplittableEnvOrBodyBoundary(rec, s, out reason);
+                    // Version 4 (design 3.9): only where version 2 found no boundary, never an OR.
+                    if (!isSplittable && reason == SplitBoundaryReason.NotABoundary
+                        && SplitRuleV4.IsPassCut(rec, s, out _))
+                    {
+                        isSplittable = true;
+                        reason = SplitBoundaryReason.ManeuverCut;
+                    }
 
                     if (isSplittable)
                     {
                         if (CanAutoSplitIgnoringGhostTriggers(rec, s))
                         {
                             int placed = PlaceSplitOutsideDiscontinuity(rec, s, ref discontinuities);
+                            if (reason == SplitBoundaryReason.ManeuverCut
+                                && !SplitRuleV4.PlacePassCut(rec, s, placed))
+                            {
+                                tally.Evaluated++;
+                                tally.Discontinuity++;
+                                continue;
+                            }
                             if (placed < 0)
                             {
                                 tally.Evaluated++;
@@ -1039,6 +1072,8 @@ namespace Parsek
                         // EVA atmo/surface continuous gate). Counted as evaluated and as
                         // "splittable-but-rejected" so the summary log surfaces a recording
                         // where every boundary is rejected for the same downstream reason.
+                        if (reason == SplitBoundaryReason.ManeuverCut)
+                            SplitRuleV4.DropPassCut(rec, s, "halves");
                         tally.Evaluated++;
                         tally.SplittableButRejected++;
                         continue;
@@ -1085,6 +1120,13 @@ namespace Parsek
                 ParsekLog.Verbose("Optimizer",
                     $"FindSplitCandidatesForOptimizer: kept {skippedLoopRange.ToString(CultureInfo.InvariantCulture)} " +
                     "recording(s) whole: the player set a loop range on them");
+            }
+
+            if (skippedOrganized > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"FindSplitCandidatesForOptimizer: kept {skippedOrganized.ToString(CultureInfo.InvariantCulture)} " +
+                    "organized version-4 recording(s) as they are");
             }
 
             if (skippedNewerRules > 0)
@@ -1264,8 +1306,11 @@ namespace Parsek
                 }
                 if (holders == 0)
                     continue;
+                // A version-4 old tip a later flight extended keeps its terminal fields as commit
+                // evidence (design-split-rule-v4.md 5.4); it reads as a chain middle here, so its
+                // stamp moves to the new tip at the link.
                 if (holders > 1
-                    || holder.TerminalStateValue.HasValue
+                    || (holder.TerminalStateValue.HasValue && !SplitRuleV4.IsLinkedOldTip(holder, pieces))
                     || !VesselLaunchIdentity.RecordingsShareLaunch(holder, tip))
                 {
                     skippedAmbiguous++;
@@ -1887,6 +1932,11 @@ namespace Parsek
             // Both halves are judged by the rules the recording was committed under (Q5); the
             // role is the original's until the optimizer pass names the new row.
             second.SplitRuleVersion = original.SplitRuleVersion;
+            // Version 4 (design 1.5): both halves stay pending; the commit marker goes with the
+            // end, to the second half, as the terminal fields do.
+            second.SplitPending = original.SplitPending;
+            second.SplitCommitEnd = original.SplitCommitEnd;
+            original.SplitCommitEnd = false;
             second.SegmentRole = original.SegmentRole;
             // Both halves are the same vessel — share Generation. (#284)
             second.Generation = original.Generation;

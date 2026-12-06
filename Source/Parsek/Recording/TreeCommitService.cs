@@ -42,6 +42,11 @@ namespace Parsek
             // split rules, like the tree commit's append (owner ruling Q5).
             RecordingOptimizer.StampSplitRulesAtCommit(rec, "direct commit");
             RecordingStore.AddCommittedInternal(rec);
+            // Version 4 (design 1.5): the commit's marker, after the stamp, before any pass.
+            RecordingTree directTree = RecordingStore.FindCommittedTreeById(rec.TreeId);
+            LogCommitEnds(directTree != null
+                ? SplitRuleV4.MarkCommitEnds(directTree, ParsekScenario.Instance?.RecordingSupersedes)
+                : SplitRuleV4.MarkCommitEndAlone(rec), rec.TreeId ?? rec.RecordingId, "direct commit");
             RecordingStore.Log($"[Parsek] Committed recording from {rec.VesselName} " +
                 $"({rec.Points.Count} points). Total committed: {RecordingStore.CommittedRecordings.Count}");
             ParsekLog.Verbose("RecordingStore", $"CommitRecordingDirect: {rec.DebugName}");
@@ -82,7 +87,7 @@ namespace Parsek
         /// nothing of <paramref name="tree"/> reached the timeline. True when the tree is on
         /// the timeline after the call, an already-committed reference-equal tree included.
         /// </returns>
-        public static bool CommitTree(RecordingTree tree)
+        public static bool CommitTree(RecordingTree tree, TreeCommitKind kind = TreeCommitKind.Flight)
         {
             if (tree == null) return false;
             // A predicted chute touchdown committed while stock still holds its craft records
@@ -91,7 +96,7 @@ namespace Parsek
             if (tree.Recordings != null)
                 foreach (Recording rec in tree.Recordings.Values)
                     PredictedTouchdownStockFate.StampIfStockHoldsVesselNow(rec, "CommitTree");
-            bool committed = CommitTreeCore(tree);
+            bool committed = CommitTreeCore(tree, kind);
             // Rewind design section 1.8 rule 3: a tree that uses the vessel of another flight's
             // Re-Fly slot seals that slot for good; write it into the slot tip's MergeState.
             // Skipped while a Re-Fly marker is live (the merge's marker clear writes it).
@@ -104,7 +109,7 @@ namespace Parsek
             return committed;
         }
 
-        private static bool CommitTreeCore(RecordingTree tree)
+        private static bool CommitTreeCore(RecordingTree tree, TreeCommitKind kind)
         {
 
             // First-commit guard data (collapse-seal-into-mergestate plan §4.1):
@@ -119,10 +124,37 @@ namespace Parsek
             var alreadyCommittedRecordingIds = CollectCommittedTreeRecordingIds(RecordingStore.CommittedTrees);
 
             int replaceCommittedTreeIndex = -1;
+            // Version 4 (design 5.4): the committed version-4 rows a live copy holds, kept as they
+            // are (no session re-merge, no forced rewrite); a later flight is appended after them.
+            HashSet<string> keptVersion4Ids = null;
             for (int i = 0; i < RecordingStore.CommittedTrees.Count; i++)
             {
                 if (RecordingStore.CommittedTrees[i].Id == tree.Id)
                 {
+                    if (ShouldRunLaterFlightAppend(RecordingStore.CommittedTrees[i], tree, kind,
+                            ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId, out string appendSkip))
+                    {
+                        keptVersion4Ids = AppendLaterFlightsOfVersion4Rows(
+                            RecordingStore.CommittedTrees[i], tree, out List<LaterFlightLink> version4Links);
+                        // The link writes the committed old tips: only once the commit is certain
+                        // to go through (the replace gate or the flown-again union below; both
+                        // read the same pure predicates, which the link's writes do not move).
+                        if (version4Links.Count > 0)
+                        {
+                            if (ShouldReplaceCommittedTree(RecordingStore.CommittedTrees[i], tree, out _)
+                                || IsCommittedTreeFlownAgain(RecordingStore.CommittedTrees[i], tree, out _))
+                                ApplyLaterFlightLinks(version4Links, tree.Id);
+                            else
+                                ParsekLog.Warn("RecordingStore",
+                                    $"CommitTree: split rules v4 links not written for tree={tree.Id}: the commit will " +
+                                    $"be refused, so the committed old tips stay as they are " +
+                                    $"(links={version4Links.Count.ToString(CultureInfo.InvariantCulture)})");
+                        }
+                    }
+                    else if (appendSkip == "ending-rewrite")
+                        ParsekLog.Verbose("RecordingStore",
+                            $"CommitTree: split rules v4 append skipped for tree={tree.Id}: an ending rewrite of the " +
+                            "committed tree, not a later flight - the clone replaces the committed rows");
                     if (ReferenceEquals(RecordingStore.CommittedTrees[i], tree))
                     {
                         RecordingStore.Log($"[Parsek] WARNING: Tree '{tree.Id}' already committed — skipping duplicate");
@@ -242,6 +274,13 @@ namespace Parsek
             // carries unchanged keeps its sidecars and epoch (design 4.7 / 10.16).
             HashSet<string> unchangedRouteSourceIds =
                 CommittedListOptimizer.CollectUnchangedRouteSourceIds(tree);
+            if (keptVersion4Ids != null && keptVersion4Ids.Count > 0)
+            {
+                unchangedRouteSourceIds = unchangedRouteSourceIds != null
+                    ? new HashSet<string>(unchangedRouteSourceIds, StringComparer.Ordinal)
+                    : new HashSet<string>(StringComparer.Ordinal);
+                unchangedRouteSourceIds.UnionWith(keptVersion4Ids);
+            }
             ApplySessionMergeToRecordings(tree, unchangedRouteSourceIds);
             ApplyRewindProvisionalMergeStates(tree, alreadyCommittedRecordingIds);
             PromoteNormalStagingRewindPoints(tree);
@@ -705,6 +744,14 @@ namespace Parsek
             return true;
         }
 
+        private static void LogCommitEnds(int marked, string id, string path)
+        {
+            if (marked > 0)
+                ParsekLog.Verbose("Optimizer",
+                    $"Split rules v4: commit ends marked={marked.ToString(CultureInfo.InvariantCulture)} " +
+                    $"at {path} id={id ?? "<none>"}");
+        }
+
         /// <summary>
         /// Adds tree recordings to committed list, flushes to disk, rebuilds background map,
         /// captures baseline, and creates a milestone.
@@ -735,6 +782,10 @@ namespace Parsek
                 ReFlownSlotRecordingIds(ParsekScenario.Instance?.ActiveReFlySessionMarker, tree.Id));
             if (addedFromTree > 0 || replacedFromTree > 0)
                 RecordingStore.BumpStateVersion();
+            // Version 4 (design 1.5): the commit's marker on the committed tree (a tree commit
+            // and a Re-Fly merge alike), after the stamps of the append and before the pass.
+            LogCommitEnds(SplitRuleV4.MarkCommitEnds(tree, ParsekScenario.Instance?.RecordingSupersedes),
+                tree.Id, "tree commit");
 
             // Flush to disk immediately to close the crash window.
             // If RunOptimizationPass runs after this, it will re-dirty modified

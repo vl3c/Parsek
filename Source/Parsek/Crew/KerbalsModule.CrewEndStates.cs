@@ -930,9 +930,21 @@ namespace Parsek
             // The tree that owns the recording: a commit preview passes its pending tree, whose
             // split branch points are not committed yet.
             HashSet<string> breakupSeats;
+            RecordingTree crewTree = ownerTree ?? RecordingStore.FindCommittedTreeById(rec.TreeId);
             HashSet<string> carriedAway = CollectCrewCarriedAwayBySplit(
-                rec, ownerTree ?? RecordingStore.FindCommittedTreeById(rec.TreeId), replacements,
+                rec, crewTree, replacements,
                 out breakupSeats);
+            // Split rule version 4 (design-split-rule-v4.md 5.4): an old tip a later flight
+            // extended keeps its terminal fields as commit evidence, not an ending, so its crew
+            // read as a chain middle's (no terminal: Unknown), never Aboard from the kept terminal.
+            TerminalState? endTerminal = rec.TerminalStateValue;
+            if (crewTree?.Recordings != null && SplitRuleV4.IsLinkedOldTip(rec, crewTree.Recordings.Values))
+            {
+                endTerminal = null;
+                ParsekLog.Verbose(Tag,
+                    $"PopulateCrewEndStates: recording='{rec.RecordingId}' is a split rules v4 old tip a later " +
+                    "flight extended - its kept terminal is commit evidence, crew read as a chain middle's");
+            }
 
             // Owner ruling Q6b: where each kerbal sat. The end snapshot names his last seat; a
             // kerbal it does not list keeps his start seat. A seat a breakup piece took is not
@@ -994,8 +1006,8 @@ namespace Parsek
                         $"recording='{rec.RecordingId}' sat in a part KSP destroyed");
                 }
                 var state = useGhostOnlyChainHandoffFallback
-                    ? InferGhostOnlyChainHandoffEndState(rec.TerminalStateValue)
-                    : InferCrewEndState(name, rec.TerminalStateValue, inferenceEndCrew,
+                    ? InferGhostOnlyChainHandoffEndState(endTerminal)
+                    : InferCrewEndState(name, endTerminal, inferenceEndCrew,
                         rec.TerminalRemnantSurvives, partDestroyed);
                 state = ApplySplitDeparture(name, state, endCrewSet, carriedAway, rec.RecordingId);
                 rec.CrewEndStates[name] = state;
