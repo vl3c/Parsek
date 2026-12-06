@@ -15,8 +15,7 @@ RENDER_MANIFEST
 		SeamEndpointOracle.DefaultRatioTolerance = 1.005
 		GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount = 60
 		GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians = 0.78539816339744828
-		GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians = 0.087266462599716474
-		GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians = 0.0087266462599716477
+		GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians = 0.0017453292519943296
 		GhostTrajectoryPolylineRenderer.BridgeMaxSeamGapSeconds = 120
 		GhostTrajectoryPolylineRenderer.BridgeSeamSharedBoundaryToleranceSeconds = 1
 		GhostTrajectoryPolylineRenderer.AnchorMaxResidualKm = 50

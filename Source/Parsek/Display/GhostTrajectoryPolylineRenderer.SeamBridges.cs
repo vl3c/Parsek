@@ -5,13 +5,13 @@ using Vectrosity;
 
 namespace Parsek.Display
 {
-    // Seam bridges between a run leg and its conic: bridge conic samples, the angle classifier, merge-slice and chord point builds, and the run-leg hide decisions.
+    // Seam bridges between a run leg and its conic: bridge conic samples, the drawn-seam gate, the gap-scaled join and the tangent-continuous curve build, and the run-leg hide decisions.
     internal static partial class GhostTrajectoryPolylineRenderer
     {
         // SEAM BRIDGE lines (playtest 6, generalized playtest 7): fillers connecting each drawn
         // body-fixed leg to its adjacent inertial conics. Keyed per (legRecordingId|legIndex|side) so
         // a leg can carry a start-side AND an end-side bridge simultaneously (the Duna descent legs).
-        // One fixed-size (BridgeMergeSampleCount+1) VectorLine per key, rebuilt point-wise per frame
+        // One fixed-size (BridgeMergeSampleCount+1) VectorLine per key, refilled point-wise per frame
         // while bridging; hidden by the bridge deactivation sweep when not drawn. Destroyed with the
         // forward arcs in Clear() / ReleaseForRecording so no Vectrosity GameObject leaks.
         private sealed class BridgeLineEntry
@@ -150,7 +150,7 @@ namespace Parsek.Display
         }
 
         /// <summary>
-        /// PURE: angle (radians) between two body-relative rays, used by the decide-side bridge gate.
+        /// PURE: angle (radians) between two body-relative rays, used by the seam-bridge gate.
         /// Returns PositiveInfinity for a degenerate (near-zero) input so the gate always rejects it.
         /// xUnit-testable (System.Math only, no Unity ECalls).
         /// </summary>
@@ -164,125 +164,194 @@ namespace Parsek.Display
             return System.Math.Atan2(cross, dot);
         }
 
-        /// <summary>How the decide-side gate treats a seam given its leg-to-conic angle.</summary>
-        internal enum SeamBridgeKind { SkipAngleTooLarge, SkipMeetsConic, Chord, MergeSlice }
+        /// <summary>
+        /// PURE: the seam gap |b - a| as a fraction of the local radius max(|a|, |b|) - the
+        /// radians-equivalent size of the gap, which (unlike the ray angle) also sees a purely
+        /// radial offset. PositiveInfinity for a degenerate or non-finite input. xUnit-testable.
+        /// </summary>
+        internal static double SeamBridgeGapRatio(Vector3d a, Vector3d b)
+        {
+            double r = System.Math.Max(a.magnitude, b.magnitude);
+            double gap = (b - a).magnitude;
+            if (!(r > 1e-9) || double.IsNaN(gap) || double.IsInfinity(gap) || double.IsInfinity(r))
+                return double.PositiveInfinity;
+            return gap / r;
+        }
+
+        /// <summary>How the seam-bridge gate treats a seam.</summary>
+        internal enum SeamBridgeKind { SkipAngleTooLarge, SkipMeetsConic, Curve }
 
         /// <summary>
-        /// PURE four-band seam-bridge classifier by leg-to-conic angle (launch-&gt;escape seam render):
-        /// (a) infinite / &gt; <see cref="BridgeMaxAngleRadians"/> (45 deg) -&gt; SkipAngleTooLarge (honest
-        /// gap; the merge slice would draw a wild spiral); (b) (5 deg, 45 deg] -&gt; MergeSlice (the
-        /// moderate-misalignment smoother); (c) (<see cref="BridgeChordMinAngleRadians"/> 0.5 deg, 5 deg]
-        /// -&gt; Chord (a small but visible gap the merge slice mutes itself on - a zero-bulge straight
-        /// chord closes it); (d) &lt;= 0.5 deg -&gt; SkipMeetsConic (the leg already meets the conic within
-        /// a few km; a chord would be degenerate). xUnit-testable.
+        /// PURE three-band seam-bridge classifier over the DRAWN seam: (a) a non-finite angle or one
+        /// above <see cref="BridgeMaxAngleRadians"/> (45 deg) -&gt; SkipAngleTooLarge (discontinuous
+        /// data: an honest gap); (b) a gap ratio (<see cref="SeamBridgeGapRatio"/>) at or below
+        /// <see cref="BridgeMeetFloorRadians"/> (0.1 deg) -&gt; SkipMeetsConic (the leg already meets
+        /// the conic); (c) otherwise -&gt; Curve, the gap-scaled tangent-continuous bridge.
+        /// xUnit-testable.
         /// </summary>
-        internal static SeamBridgeKind ClassifySeamBridgeByAngle(double angleRad)
+        internal static SeamBridgeKind ClassifySeamBridge(double angleRad, double gapRatio)
         {
-            if (double.IsInfinity(angleRad) || angleRad > BridgeMaxAngleRadians)
+            if (double.IsNaN(angleRad) || double.IsInfinity(angleRad) || angleRad > BridgeMaxAngleRadians)
                 return SeamBridgeKind.SkipAngleTooLarge;
-            if (angleRad <= BridgeChordMinAngleRadians)
+            if (double.IsNaN(gapRatio) || double.IsInfinity(gapRatio))
+                return SeamBridgeKind.SkipAngleTooLarge;
+            if (gapRatio <= BridgeMeetFloorRadians)
                 return SeamBridgeKind.SkipMeetsConic;
-            if (angleRad <= BridgeMinAngleRadians)
-                return SeamBridgeKind.Chord;
-            return SeamBridgeKind.MergeSlice;
+            return SeamBridgeKind.Curve;
+        }
+
+        /// <summary>The draw-side reading of one seam (see <see cref="MeasureDrawnSeam"/>).</summary>
+        internal struct SeamBridgeMeasure
+        {
+            public double AngleRad;
+            public double GapRatio;
+            public SeamBridgeKind Kind;
+            public bool GapAhead;
         }
 
         /// <summary>
-        /// PURE seam-bridge geometry (playtest 6): fills <paramref name="outPoints"/> with
-        /// <paramref name="mergeCount"/>+1 body-relative points connecting <paramref name="endARel"/>
-        /// (the body-fixed head leg's drawn end) to <c>arcRelPoints[mergeCount]*arcScale</c> (a point
-        /// ON the inertial arc B), following B'S OWN SHAPE with the seam rotation unwound along it:
-        /// point i is <c>arcRelPoints[i]*arcScale</c> rotated about the seam axis (the minimal-rotation
-        /// axis from B's first sample ray to A's end ray - for same-latitude seam points that IS the
-        /// body spin axis, the conic-anchor precedent) by <c>seamAngle*(1 - i/mergeCount)</c>, with a
-        /// radial blend so point 0 lands EXACTLY on <paramref name="endARel"/>. Returns false (no
-        /// bridge) when inputs are degenerate, the rays are antiparallel (no unique axis), or the seam
-        /// angle exceeds <paramref name="maxAngleRad"/>. Rodrigues rotation in doubles - no Unity
-        /// ECalls, so it is directly xUnit-testable.
+        /// PURE seam measurement over the geometry AS DRAWN: <paramref name="drawnLegEndRel"/> is the
+        /// leg's drawn endpoint (its scratch point, already conic-anchored when the anchor accepted
+        /// the leg, body-fixed at the live rotation otherwise), <paramref name="conicNearRel"/> the
+        /// conic sample at the seam and <paramref name="conicOnward"/> the conic's direction there
+        /// pointing AWAY from the seam (along the conic for an end-side bridge, back along it for a
+        /// start-side one). All body-relative in one frame. GapAhead is the signed-gap rule
+        /// (<see cref="IsSeamGapAhead"/>): false when the leg end has already passed the conic seam
+        /// (the two lines overlap, a bridge would double back). xUnit-testable.
         /// </summary>
-        /// <param name="endARel">Bridge start: head leg's last drawn point, body-relative.</param>
-        /// <param name="arcRelPoints">B's body-relative sample offsets (forward-arc cache).</param>
-        /// <param name="arcScale">Scale applied to every arc sample (1 for metre-space tests; the
-        /// Driver passes ScaledSpace.InverseScaleFactor so the output is scaled-space-relative).</param>
-        /// <param name="mergeCount">B sample index where the bridge merges into B (uses 0..mergeCount).</param>
-        /// <param name="maxAngleRad">Seam-angle gate; larger gaps draw no bridge.</param>
-        /// <param name="outPoints">Filled with mergeCount+1 body-relative points.</param>
-        /// <param name="seamAngleRad">The seam angle actually measured (diagnostic).</param>
-        internal static bool TryBuildSeamBridgeLocalPoints(
-            Vector3d endARel, Vector3d[] arcRelPoints, double arcScale, int mergeCount,
-            double maxAngleRad, Vector3d[] outPoints, out double seamAngleRad)
+        internal static SeamBridgeMeasure MeasureDrawnSeam(
+            Vector3d drawnLegEndRel, Vector3d conicNearRel, Vector3d conicOnward)
         {
-            seamAngleRad = double.NaN;
-            if (arcRelPoints == null || outPoints == null) return false;
-            if (mergeCount < 1 || arcRelPoints.Length <= mergeCount) return false;
-            if (outPoints.Length < mergeCount + 1) return false;
-
-            Vector3d b0 = arcRelPoints[0] * arcScale;
-            double aMag = endARel.magnitude, bMag = b0.magnitude;
-            if (aMag < 1e-9 || bMag < 1e-9) return false;
-
-            Vector3d axisRaw = Vector3d.Cross(b0 / bMag, endARel / aMag);
-            double sinA = axisRaw.magnitude;
-            double cosA = Vector3d.Dot(b0 / bMag, endARel / aMag);
-            double angle = System.Math.Atan2(sinA, cosA);
-            seamAngleRad = angle;
-            if (angle > maxAngleRad) return false;
-            // Antiparallel rays have no unique rotation axis; also covered by any sane maxAngleRad,
-            // but guard explicitly so a caller passing a huge gate cannot divide by ~0 below.
-            if (sinA < 1e-12)
+            double angle = SeamBridgeAngleRad(drawnLegEndRel, conicNearRel);
+            double ratio = SeamBridgeGapRatio(drawnLegEndRel, conicNearRel);
+            return new SeamBridgeMeasure
             {
-                if (cosA < 0.0) return false;
-                // Aligned rays (seam closed): the bridge IS B's lead-in, with only the radial blend.
-                for (int i = 0; i <= mergeCount; i++)
-                {
-                    double w = (double)i / mergeCount;
-                    Vector3d p = arcRelPoints[i] * arcScale;
-                    double radial = 1.0 + (aMag / bMag - 1.0) * (1.0 - w);
-                    outPoints[i] = p * radial;
-                }
-                return true;
-            }
-
-            Vector3d axis = axisRaw / sinA;
-            double radial0 = aMag / bMag;
-            for (int i = 0; i <= mergeCount; i++)
-            {
-                double w = (double)i / mergeCount;
-                Vector3d p = arcRelPoints[i] * arcScale;
-                double theta = angle * (1.0 - w);
-                // Rodrigues: v cos(t) + (axis x v) sin(t) + axis (axis . v)(1 - cos(t)).
-                double ct = System.Math.Cos(theta), st = System.Math.Sin(theta);
-                Vector3d rotated = p * ct
-                    + Vector3d.Cross(axis, p) * st
-                    + axis * (Vector3d.Dot(axis, p) * (1.0 - ct));
-                // Radial blend so bridge[0] lands EXACTLY on endARel (the rotation preserves |p|, and
-                // A's end can sit at a slightly different radius than B's first sample).
-                double radial = 1.0 + (radial0 - 1.0) * (1.0 - w);
-                outPoints[i] = rotated * radial;
-            }
-            return true;
+                AngleRad = angle,
+                GapRatio = ratio,
+                Kind = ClassifySeamBridge(angle, ratio),
+                GapAhead = IsSeamGapAhead(drawnLegEndRel, conicNearRel, conicOnward),
+            };
         }
 
         /// <summary>
-        /// PURE small-gap CHORD builder (launch-&gt;escape seam render): a STRAIGHT line from the leg's
-        /// drawn end (<paramref name="endARel"/>, scaled body-relative) to the conic's near endpoint
-        /// (<paramref name="conicNearRel"/>, the conic's first sample in body-LOCAL metres, scaled by
-        /// <paramref name="arcScale"/>). Used instead of <see cref="TryBuildSeamBridgeLocalPoints"/>'s
-        /// conic-merge slice when the seam gap is small (a few degrees): the merge slice's fixed
-        /// ~200-370 km off-chord bulge would dwarf the gap, but a chord just closes it with zero bulge.
-        /// outPoints[0] == endARel (leg end), outPoints[mergeCount] == the conic near endpoint, linearly
-        /// interpolated between. No rotation, no radial blend, no conic clip (the chord ends exactly where
-        /// the conic begins). xUnit-testable (no Unity ECalls).
+        /// PURE dynamic bridge length: the arc length along the conic the bridge blends over,
+        /// <see cref="BridgeJoinGapFactor"/> times the seam gap plus the conic's travel over the seam
+        /// time gap (<paramref name="conicSpeed"/> times <paramref name="seamTimeGapSeconds"/>; skipped
+        /// when either is unknown), clamped to [<see cref="BridgeJoinMinRadiusFraction"/>,
+        /// <see cref="BridgeJoinMaxRadiusFraction"/>] times <paramref name="localRadius"/>. Monotonic
+        /// in the gap and the time gap. All lengths in one unit (the caller's scaled space). Zero for a
+        /// degenerate input (no bridge). xUnit-testable.
         /// </summary>
-        internal static bool TryBuildSeamBridgeChordLocalPoints(
-            Vector3d endARel, Vector3d conicNearRel, double arcScale, int mergeCount, Vector3d[] outPoints)
+        internal static double ComputeBridgeJoinLength(
+            double gapLength, double localRadius, double seamTimeGapSeconds, double conicSpeed)
         {
-            if (outPoints == null || mergeCount < 1 || outPoints.Length < mergeCount + 1) return false;
-            Vector3d b0 = conicNearRel * arcScale;
-            for (int i = 0; i <= mergeCount; i++)
+            if (!(gapLength > 0.0) || double.IsInfinity(gapLength)
+                || !(localRadius > 0.0) || double.IsInfinity(localRadius))
+                return 0.0;
+            double raw = BridgeJoinGapFactor * gapLength;
+            if (conicSpeed > 0.0 && !double.IsInfinity(conicSpeed)
+                && seamTimeGapSeconds > 0.0 && !double.IsInfinity(seamTimeGapSeconds))
+                raw += conicSpeed * seamTimeGapSeconds;
+            double min = BridgeJoinMinRadiusFraction * localRadius;
+            double max = BridgeJoinMaxRadiusFraction * localRadius;
+            if (raw < min) return min;
+            if (raw > max) return max;
+            return raw;
+        }
+
+        /// <summary>
+        /// PURE join-point pick: walks <paramref name="slice"/> from the seam (index 0) outward,
+        /// summing segment lengths, and returns the first index whose distance along the conic
+        /// reaches <paramref name="joinLength"/>, clamped to [1, <paramref name="maxIndex"/>] (the
+        /// slice may be shorter than the wanted length: the bridge then joins at its last sample).
+        /// 0 for a degenerate input (null, too short, non-finite length). xUnit-testable.
+        /// </summary>
+        internal static int ResolveBridgeJoinIndex(Vector3d[] slice, int maxIndex, double joinLength)
+        {
+            if (slice == null || maxIndex < 1 || slice.Length <= maxIndex) return 0;
+            if (double.IsNaN(joinLength) || double.IsInfinity(joinLength)) return 0;
+            double along = 0.0;
+            for (int i = 1; i <= maxIndex; i++)
             {
-                double w = (double)i / mergeCount;
-                outPoints[i] = endARel * (1.0 - w) + b0 * w;
+                along += (slice[i] - slice[i - 1]).magnitude;
+                if (along >= joinLength) return i;
+            }
+            return maxIndex;
+        }
+
+        /// <summary>
+        /// PURE drawn direction of the conic at slice index <paramref name="index"/>, pointing away
+        /// from the seam: the central difference of its neighbours (one-sided at the slice's last
+        /// index). This is the direction the drawn conic polyline itself turns through there, so a
+        /// curve entering along it continues the drawn line. xUnit-testable.
+        /// </summary>
+        internal static Vector3d ResolveSliceOnwardTangent(Vector3d[] slice, int maxIndex, int index)
+        {
+            if (slice == null || maxIndex < 1 || slice.Length <= maxIndex) return Vector3d.zero;
+            int lo = System.Math.Max(index - 1, 0);
+            int hi = System.Math.Min(index + 1, maxIndex);
+            if (hi <= lo) return Vector3d.zero;
+            return slice[hi] - slice[lo];
+        }
+
+        /// <summary>
+        /// PURE smooth seam bridge: fills <paramref name="outPoints"/>[0..segments] with a cubic
+        /// Hermite curve from <paramref name="start"/> (the leg's drawn end) to <paramref name="end"/>
+        /// (the join point on the conic), leaving the start along <paramref name="startDir"/> (the
+        /// leg's own direction, pointing out of the leg) and arriving along <paramref name="endDir"/>
+        /// (the conic's onward direction at the join). Both tangents are scaled to the chord length
+        /// (<paramref name="tangentScale"/>), the standard choice that keeps a near-circular blend
+        /// close to a circular arc. A radial blend then sets each point's distance from the body
+        /// centre to the cubic Hermite of the endpoint radii and their radial rates, which leaves the
+        /// endpoints and both end tangents EXACTLY unchanged (the correction's derivative cancels at
+        /// both ends) while keeping the curve from cutting inside the conic or bulging past it; a
+        /// radius is never below <paramref name="floorRadius"/> (the body surface, lowered to the
+        /// lower endpoint radius so the endpoints stay exact). Body-relative points, any one unit.
+        /// False (no bridge) for a null or short buffer, non-finite or degenerate inputs, or a
+        /// tangent pointing back across the chord (the curve would loop). xUnit-testable.
+        /// </summary>
+        internal static bool TryBuildSeamBridgeCurve(
+            Vector3d start, Vector3d startDir, Vector3d end, Vector3d endDir,
+            double floorRadius, int segments, Vector3d[] outPoints, out double tangentScale)
+        {
+            tangentScale = 0.0;
+            if (outPoints == null || segments < 1 || outPoints.Length < segments + 1) return false;
+            if (!IsFiniteVec(start) || !IsFiniteVec(end) || !IsFiniteVec(startDir) || !IsFiniteVec(endDir))
+                return false;
+            double r0 = start.magnitude, r1 = end.magnitude;
+            if (r0 < 1e-9 || r1 < 1e-9) return false;
+            Vector3d chord = end - start;
+            double chordLen = chord.magnitude;
+            double d0m = startDir.magnitude, d1m = endDir.magnitude;
+            if (chordLen < 1e-9 || d0m < 1e-12 || d1m < 1e-12) return false;
+            Vector3d d0 = startDir / d0m, d1 = endDir / d1m;
+            Vector3d chordDir = chord / chordLen;
+            if (Vector3d.Dot(d0, chordDir) <= 0.0 || Vector3d.Dot(d1, chordDir) <= 0.0) return false;
+
+            tangentScale = chordLen;
+            Vector3d m0 = d0 * chordLen, m1 = d1 * chordLen;
+            Vector3d u0 = start / r0, u1 = end / r1;
+            double dr0 = Vector3d.Dot(m0, u0), dr1 = Vector3d.Dot(m1, u1);
+            double floor = double.IsNaN(floorRadius) || double.IsInfinity(floorRadius) || floorRadius < 0.0
+                ? 0.0
+                : System.Math.Min(floorRadius, System.Math.Min(r0, r1));
+
+            outPoints[0] = start;
+            outPoints[segments] = end;
+            for (int i = 1; i < segments; i++)
+            {
+                double t = (double)i / segments;
+                double t2 = t * t, t3 = t2 * t;
+                double h00 = 2.0 * t3 - 3.0 * t2 + 1.0;
+                double h10 = t3 - 2.0 * t2 + t;
+                double h01 = -2.0 * t3 + 3.0 * t2;
+                double h11 = t3 - t2;
+                Vector3d p = start * h00 + m0 * h10 + end * h01 + m1 * h11;
+                double pm = p.magnitude;
+                if (!(pm > 1e-12)) return false;
+                double radius = r0 * h00 + dr0 * h10 + r1 * h01 + dr1 * h11;
+                if (radius < floor) radius = floor;
+                outPoints[i] = p * (radius / pm);
             }
             return true;
         }
