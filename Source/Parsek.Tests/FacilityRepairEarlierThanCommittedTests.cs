@@ -302,6 +302,26 @@ namespace Parsek.Tests
             Assert.Equal(GameActionNotCountedReason.FacilityAlreadyIntact, committed.NotCountedReason);
         }
 
+        // catches: the Repair note naming a repair the walk does not count. After the early
+        // repair the building is wrecked again with no ledger row yet, so the committed repair
+        // covers it in the index while the walk still finds the building intact there.
+        [Fact]
+        public void DestroyedAgainBeforeItsRowLands_TheNoteDoesNotNameTheNotCountedRepair()
+        {
+            GameAction committed;
+            var ledger = OldTimeline(out committed);
+            ledger.Add(Repair(1 * Year, 20, 4000f));
+
+            double now = 1.5 * Year;
+            var index = IndexOf(ledger);
+            var covering = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, Down(), now);
+            Assert.Single(covering);
+            Assert.Equal(committed.UT, covering[0].UT);
+            Assert.True(covering[0].OwnedNotCounted);
+            Assert.Empty(StockUiReservationPredicates.FacilityRepairsLeftToIntactRule(index, Down(), now));
+            Assert.Null(StockUiReservationPredicates.NoteFacilityRepair(index, Down(), now, Fmt));
+        }
+
         [Fact]
         public void ANeverRewoundCareer_IsUnchanged()
         {
