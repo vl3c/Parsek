@@ -4,7 +4,11 @@ id = "STR-4-transponders-and-negotiations-across-rewind"
 # STR-4: RECOVERY TRANSPONDER FITTING AND AGGRESSIVE NEGOTIATIONS ACROSS A REWIND-TO-LAUNCH
 # (todo CROSS-SYSTEM-COVERAGE-GAPS-2026-10-16, "strategies across any timeline operation":
 # "Still open: ... Aggressive Negotiations and Recovery Transponder"). AUTHORED 2026-11-06
-# (branch `str4`), NEVER FLOWN.
+# (branch `str4`); LIVE-PROVEN 2026-11-07 (`2026-11-07_0408`). SPEC CHANGED 2026-12-06 (owner ruling 2026-12-06, todo
+# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED), RE-FLIGHT OWED: the post-rewind upgrade click
+# (expected REJECTED), its dismiss and its three refusal tokens are removed, because an ordinary
+# committed upgrade no longer refuses an earlier one; the `str4-refused` marker stays as the
+# anchor the crossing tokens read.
 #
 # WHAT IS ALREADY LIVE. Aggressive Negotiations ran in game after that line was written: RW-9
 # (a discounted repair), RW-23 (a discounted part purchase), RW-24 (its committed activation
@@ -45,8 +49,9 @@ id = "STR-4-transponders-and-negotiations-across-rewind"
 #     excludes it; a leg there would discount twice);
 #   - the strategy's reputation leg is its own `ReputationPenalty` (StrategyConverter) row with
 #     no conversion cause (an upgrade is not a cause type), untagged at the Space Center;
-#   - after the rewind every T1 row is committed future: the upgrade is refused
-#     `blocked-committed`, and the warp past T1 applies the upgrade, its leg, the deactivation
+#   - after the rewind every T1 row is committed future (no upgrade is clicked: since owner
+#     ruling 2026-12-06 an earlier one would be bought, RW-27), and the warp past T1 applies
+#     the upgrade, its leg, the deactivation
 #     and the activation once (`PatchStrategies` switches Recovery Transponders off and
 #     Aggressive Negotiations on without cost or capture), so the pools after the crossing
 #     equal the pools before the rewind;
@@ -69,7 +74,7 @@ id = "STR-4-transponders-and-negotiations-across-rewind"
 #   rewind     InvokeRewindToLaunch tree=latest: clock ~45; Recovery Transponders on (the
 #              rewind save's), the Runway at 0, every T1 row committed future. No load may
 #              switch a strategy here.
-#   refused    upgrade the Runway again -> REJECTED blocked-committed; the dialog dismissed.
+#   refused    (marker only since 2026-12-06; no click).
 #   crossing   warp to 260: the Runway patched 0 -> 1 once, Recovery Transponders off, Aggressive
 #              Negotiations on; the pools equal the pools before the rewind.
 #   check      the Settings Probe onto the pad (its rollout under Aggressive Negotiations), the
@@ -120,7 +125,7 @@ id = "STR-4-transponders-and-negotiations-across-rewind"
 # (9) flight_efficiency.py after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "STR-4 (strategies x Rewind-to-Launch): on career-pad-craft-purchase Recovery Transponder Fitting is activated before a pad Flea V is recorded, committed and recovered under it; at T1 it is switched off, Aggressive Negotiations switched on and the Runway upgraded at its discount; a Rewind-to-Launch refuses a second upgrade as committed, and the warp past T1 applies the upgrade, its reputation leg, the deactivation and the activation once: the pools equal the pools before the rewind, and LedgerGroundTruth finds the pools and the strategy list exact."
+description = "STR-4 (strategies x Rewind-to-Launch): on career-pad-craft-purchase Recovery Transponder Fitting is activated before a pad Flea V is recorded, committed and recovered under it; at T1 it is switched off, Aggressive Negotiations switched on and the Runway upgraded at its discount; after a Rewind-to-Launch the warp past T1 applies the upgrade, its reputation leg, the deactivation and the activation once: the pools equal the pools before the rewind, and LedgerGroundTruth finds the pools and the strategy list exact."
 instanceProfile = "stock-minimal"
 tags = ["STR-4", "strategy", "strategy-conversion", "career", "ledger", "ledger-groundtruth",
         "rewind", "rewind-to-launch", "facility-upgrade", "recovery", "editor", "stock-ui",
@@ -135,8 +140,8 @@ craft = []
 kind = "seam"
 
 # Budget arithmetic: 2 x 300 LoadGame + 4 x 60 KscAction + 5 x 120 warps + 180 StartRecording
-# + 120 CommitTree + 120 exit + 60 marker Recover + 60 refused upgrade + 300 rewind + 120
-# GoToEditor + 180 LaunchFromEditor + 6 x 120 SaveGame + 540 RunTests = 4020; runtime 4800
+# + 120 CommitTree + 120 exit + 60 marker Recover + 300 rewind + 120
+# GoToEditor + 180 LaunchFromEditor + 6 x 120 SaveGame + 540 RunTests = 3960; runtime 4800
 # adds the inert steps and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
@@ -184,9 +189,7 @@ steps = [
   { cmd = "MissionMark",    args = { label = "str4-rewound" },                             expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SaveGame",       args = { name = "str4-03-after-rtl" },                        expect = "OK", budget = 120 },
-  # ---- a second upgrade is refused as committed (FacilityUpgradeSpendPatch) ----
-  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
+  # ---- the anchor the crossing tokens read (no upgrade click since owner ruling 2026-12-06) ----
   { cmd = "MissionMark",    args = { label = "str4-refused" },                             expect = "OK" },
   # ---- the crossing: the T1 rows apply once ----
   { cmd = "WarpToUT",       args = { ut = "260", maxRate = "100" },                        expect = "OK", budget = 120 },
@@ -234,11 +237,8 @@ required = [
   # The strategy's reputation leg on the construction, its own row (no funds leg: see forbidden).
   "MISSIONMARK label=str4-an-active ut=(?:(?!MISSIONMARK label=str4-before-rewind )[\\s\\S])*?Strategy conversion recorded: type=ReputationPenalty, currency=Reputation, delta=-[0-9][0-9.E+-]*, UT=(?:19[0-9]|20[0-9])\\.[0-9], reason=StructureConstruction",
 
-  # ---- after the rewind: a second upgrade refused as committed, nothing charged ----
+  # ---- after the rewind ----
   "MISSIONMARK label=str4-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=str4-rewound ut=",
-  "MISSIONMARK label=str4-rewound ut=(?:(?!MISSIONMARK label=str4-refused )[\\s\\S])*?kscaction upgrade-facility not applied: target=SpaceCenter/Runway levelBefore=0 levelAfter=0 fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 ",
-  "MISSIONMARK label=str4-rewound ut=(?:(?!MISSIONMARK label=str4-refused )[\\s\\S])*?kscaction refused action=upgrade-facility reason=blocked-committed target=SpaceCenter/Runway",
-  "MISSIONMARK label=str4-rewound ut=(?:(?!MISSIONMARK label=str4-refused )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false",
 
   # ---- the crossing: the upgrade, the deactivation and the activation applied once ----
   "MISSIONMARK label=str4-refused ut=(?:(?!MISSIONMARK label=str4-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[0-9]+ \\[[^\\]]*FacilityUpgrade@",
@@ -261,9 +261,9 @@ forbidden = [
   "result: hardFailures=[1-9]",
   "warptout refused",
   "invokerewindtolaunch refused",
-  # The strategy verbs must all apply; the one expected refusal is the committed upgrade.
+  # The strategy verbs must all apply; no upgrade is clicked after the rewind.
   "kscaction refused action=(?:activate-strategy|deactivate-strategy)",
-  "kscaction refused action=upgrade-facility reason=(?!blocked-committed )",
+  "kscaction refused action=upgrade-facility ",
   # A funds leg on an observed row (the construction or a rollout) is the double discount.
   "Strategy conversion recorded: type=Funds[A-Za-z]*, currency=Funds, [^\\r\\n]*reason=(?:StructureConstruction|VesselRollout)",
   # The discount is never kept as an untagged pool adjustment, and no guard clamps.

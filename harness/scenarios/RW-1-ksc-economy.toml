@@ -50,11 +50,11 @@ id = "RW-1-ksc-economy"
 #   KSC        at ~186000: accept f1fb89dc (+37500), upgrade the Runway (-75000).
 #   rewind 1   InvokeRewindToLaunch tree=latest from the Space Center: clock ~185786. Accept
 #              f1fb89dc again: REFUSED by ContractAcceptPatch's committed-future check (it runs
-#              before the slot and reservation checks). Upgrade the Runway again: REFUSED by
-#              FacilityUpgradePatch, the Runway reading level 0 on both sides of the call (the
-#              level stays as at the clock until the crossing). Each refusal raises the
-#              action-blocked dialog, dismissed.
-#   rewind 2   the same tree again (RW-11): clock ~185786 again; the Runway upgrade REFUSED again.
+#              before the slot and reservation checks); the refusal raises the action-blocked
+#              dialog, dismissed. The Runway is NOT clicked: since owner ruling 2026-12-06 an
+#              upgrade the timeline makes later may be bought earlier with free money (the later
+#              row is then not counted), so the old refusal is gone; RW-27 proves the new rule.
+#   rewind 2   the same tree again (RW-11): clock ~185786 again; nothing clicked.
 #   crossing   WarpToUT 186100 at the Space Center (maxRate 100): the clock cursor reaches the
 #              committed rows (`Clock-crossing reached committed-future rows`), the Runway is
 #              patched 0 -> 1 once, the accept applies.
@@ -69,9 +69,8 @@ id = "RW-1-ksc-economy"
 # :663-668 upgrade). A REJECTED step met by `expect = "REJECTED"` is a met step (KB-3, L8,
 # L10 fly it). A seam PRE-check refusal (insufficient-funds, contract-not-offered) also reads
 # REJECTED, so the `kscaction refused ... reason=blocked-committed` tokens are what say the
-# committed-timeline backstop refused each click. Funds at the refusals: the rewind patches
-# live funds to the projected minimum, ~120046 (157546.18 - 2932 + 2932 + 37500 - 75000), so
-# the seam's 75000 pre-check passes and Parsek's guard is the refuser.
+# committed-timeline backstop refused the click. Funds after a rewind: the rewind patches
+# live funds to the projected minimum, ~120046 (157546.18 - 2932 + 2932 + 37500 - 75000).
 #
 # DEPARTURES FROM THE BRIEF (rw1-brief.md), each following the code or the host:
 #   - NO TECH RESEARCH (RW-4 tech half, RW-11 as written). The host holds 20.17 science and
@@ -81,12 +80,11 @@ id = "RW-1-ksc-economy"
 #     (TestCommandKscAction.cs:284). A pad hop earns a fraction of the 25 missing. RW-11 runs
 #     on the Runway upgrade instead: the purchase state rule covers facility levels too
 #     (PurchaseStateRule.TryGetItem, PurchaseKind.FacilityLevel).
-#   - THE SECOND BUY AFTER THE SECOND REWIND IS BLOCKED, NOT "already owned". The committed
-#     row is still after the clock, so FacilityUpgradePatch refuses the click before stock
-#     charges anything and no second row exists. `is already owned at ut=` (FundsModule.cs:837)
-#     only prints in the walk for a SECOND row of an item already owned, and the tech form is
-#     `is already researched at` (ScienceModule.cs:691). The lane forbids every path to a
-#     second row instead.
+#   - NO SECOND BUY AFTER EITHER REWIND (changed 2026-12-06). Until owner ruling 2026-12-06
+#     FacilityUpgradePatch refused it; since then an ordinary committed upgrade no longer
+#     holds the Upgrade, and a buy before the old row is RW-27's subject (the early row
+#     charged, the old row `is already owned at ut=` (FundsModule.cs) and not counted). This
+#     lane keeps one row per item and forbids every path to a second one.
 #   - NO HIRE (RW-10). The host's roster has NO applicant: every kerbal is Crew or a tourist
 #     reserved for an offered Tourism contract. Stock fills the pool at run time with random
 #     names (KerbalRoster.AddApplicant, CrewGenerator.RandomCrewMemberPrototype), and
@@ -107,8 +105,6 @@ id = "RW-1-ksc-economy"
 # `Load classified:` (LoadReconcilePolicy.cs:381).
 #
 # PRE-REGISTERED READINGS (check these first if the first flight reds):
-#   - `kscaction refused action=upgrade-facility reason=insufficient-funds` after a rewind: live
-#     funds fell under 75000; read the post-rewind PatchFunds target (expected ~120046).
 #   - `kscaction refused ... reason=contract-not-offered` / `unknown-contract`: the rewound
 #     world does not carry f1fb89dc as Offered (a premise miss, or the twin-offer withdrawal
 #     withdrew it; read `PatchContracts: withdrew offer`).
@@ -122,7 +118,12 @@ id = "RW-1-ksc-economy"
 #     resource / id before anything else.
 #   - recordings 36: H split on the pad (L8's pad flight measured 1).
 #
-# STATUS: LIVE-PROVEN 2026-10-28 on its first flight, `2026-10-28_0743` PASS attempt 1 (147 s, DLL 92b715f7). The accept and
+# STATUS: SPEC CHANGED 2026-12-06, RE-FLIGHT OWED (owner ruling 2026-12-06, todo
+# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED): the two post-rewind Runway upgrade clicks, their
+# dismisses and their refusal tokens are removed (an ordinary committed upgrade no longer
+# holds the Upgrade); the dismiss count is now exactly 1. The accept refusal, the crossing
+# and every one-row-per-item forbidden token are unchanged.
+# Before: LIVE-PROVEN 2026-10-28 on its first flight, `2026-10-28_0743` PASS attempt 1 (147 s, DLL 92b715f7). The accept and
 # the Runway upgrade were refused blocked-committed after the first rewind, the upgrade
 # again after the second; the crossings applied each once (ContractAccept@186000.34 with
 # FundsEarning, then FacilityUpgrade@186000.36; Runway level 0 -> 1, f1fb89dc Active in the
@@ -147,7 +148,7 @@ id = "RW-1-ksc-economy"
 # retry `once`; (7) recordings window 35..36; (8) operator, ~15 min expected; (9)
 # flight_efficiency.py after the first green flight.
 tier = "operator"
-description = "Rewind ledger campaign, the Space Center economy (RW-3 / RW-4 / RW-9 / RW-11): on cs-career-mun4 a pad flight is recorded and committed, a survey contract is accepted and the Runway upgraded at the Space Center; after a Rewind-to-Launch the same accept and upgrade are refused by the committed rows, after a second rewind to the same launch the upgrade is refused again, warping past the rows applies them once, and LedgerGroundTruth closes the career."
+description = "Rewind ledger campaign, the Space Center economy (RW-3 / RW-4 / RW-9 / RW-11): on cs-career-mun4 a pad flight is recorded and committed, a survey contract is accepted and the Runway upgraded at the Space Center; after a Rewind-to-Launch the same accept is refused by the committed row (the upgrade is no longer refused, owner ruling 2026-12-06), a second rewind lands on the same launch, warping past the rows applies them once, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["RW-1", "career", "ledger", "rewind", "rewind-to-launch", "repeated-rewinds",
         "action-blocking", "contracts", "facilities", "editor", "ground-truth",
@@ -162,8 +163,8 @@ craft = []
 kind = "seam"
 
 # Budget arithmetic: 300 LoadGame + 120 warp + 2 x (120 GoToEditor + 180 LaunchFromEditor)
-# + 180 StartRecording + 120 warp + 120 CommitTree + 120 Recover + 5 x 60 KscAction
-# + 2 x 300 rewind + 120 warp + 120 warp + 120 SaveGame + 540 RunTests = 3240; runtime 4200
+# + 180 StartRecording + 120 warp + 120 CommitTree + 120 Recover + 3 x 60 KscAction
+# + 2 x 300 rewind + 120 warp + 120 warp + 120 SaveGame + 540 RunTests = 3120; runtime 4200
 # adds the inert steps and FlushAndQuit.
 steps = [
   # scene = "spacecenter": the host's three vessels are Mun debris (CS-6b's boot).
@@ -190,19 +191,15 @@ steps = [
   { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" },               expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rw1-ksc-committed" },                        expect = "OK" },
 
-  # ---- rewind 1: both clicks refused by the committed rows ----
+  # ---- rewind 1: the accept refused by the committed row ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "rw1-rewound-1" },                            expect = "OK" },
   { cmd = "KscAction",      args = { action = "accept-contract", contract = "f1fb89dc-a471-42cf-94da-de4bb1080512" }, expect = "REJECTED", budget = 60 },
   { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
-  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" },               expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
 
-  # ---- rewind 2, to the same launch: the same purchase refused again ----
+  # ---- rewind 2, to the same launch ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "rw1-rewound-2" },                            expect = "OK" },
-  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" },               expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
   # The rewind save carries the settings of H's recording start; asserted so the check
   # launch stays unrecorded (the ground truth skips with a live tree).
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
@@ -289,15 +286,8 @@ required = [
   "MISSIONMARK label=rw1-rewound-1 ut=[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[ContractAcceptPatch\\] blocking accept for guid=f1fb89dc-a471-42cf-94da-de4bb1080512 - committed future accept ut=\\d+ nowUT=\\d+ recording=\\(ksc\\)",
   "MISSIONMARK label=rw1-rewound-1 ut=[\\s\\S]*?kscaction accept-contract not applied: target=f1fb89dc-a471-42cf-94da-de4bb1080512 stateBefore=Offered stateAfter=Offered fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 scienceBefore=(\\S+) scienceAfter=\\2 scienceDelta=0",
   "kscaction refused action=accept-contract reason=blocked-committed target=f1fb89dc-a471-42cf-94da-de4bb1080512",
-  # ---- rewind 1, RW-4 / RW-9: the upgrade refused, the Runway at level 0 on the clock ----
-  "MISSIONMARK label=rw1-rewound-1 ut=[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[FacilityUpgradePatch\\] Blocking facility upgrade: 'SpaceCenter/Runway' - 1 committed future upgrade\\(s\\), last ut=\\d+ toLevel=\\d+ nowUT=\\d+ rebuilds=0 repairs=0[\\s\\S]*?MISSIONMARK label=rw1-rewound-2 ut=",
-  "MISSIONMARK label=rw1-rewound-1 ut=[\\s\\S]*?kscaction upgrade-facility not applied: target=SpaceCenter/Runway levelBefore=0 levelAfter=0 fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 scienceBefore=(\\S+) scienceAfter=\\2 scienceDelta=0[\\s\\S]*?MISSIONMARK label=rw1-rewound-2 ut=",
-  # ---- rewind 2, RW-11: the same purchase refused again, at level 0 again ----
-  "MISSIONMARK label=rw1-rewound-2 ut=[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[FacilityUpgradePatch\\] Blocking facility upgrade: 'SpaceCenter/Runway' - 1 committed future upgrade\\(s\\), last ut=\\d+ toLevel=\\d+ nowUT=\\d+ rebuilds=0 repairs=0",
-  "MISSIONMARK label=rw1-rewound-2 ut=[\\s\\S]*?kscaction upgrade-facility not applied: target=SpaceCenter/Runway levelBefore=0 levelAfter=0 fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 scienceBefore=(\\S+) scienceAfter=\\2 scienceDelta=0",
-  "\\A(?:[\\s\\S]*?kscaction refused action=upgrade-facility reason=blocked-committed target=SpaceCenter/Runway){2}",
-  # All three blocked dialogs were up and were dismissed.
-  "\\A(?:[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false){3}",
+  # The accept's blocked dialog was up and was dismissed (exactly one, forbidden below).
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false",
 
   # ---- the crossing, RW-9: the rows reached at the Space Center, the Runway raised once ----
   "MISSIONMARK label=rw1-rewound-2 ut=[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rw1-crossed ut=",
@@ -349,6 +339,9 @@ forbidden = [
   "PatchFacilities: 'SpaceCenter/Runway' level 1 -> 0 ",
   # The seam's own pre-checks never refuse (a pre-check refusal reads REJECTED too).
   "kscaction refused action=(?:accept-contract|upgrade-facility) reason=(?!blocked-committed )",
+  # Only the accept's dialog: no upgrade click is made after a rewind (owner ruling 2026-12-06).
+  "(?:uiaction dismiss ok popup=actionblocked [\\s\\S]*?){2}",
+  "kscaction refused action=upgrade-facility ",
   # The check launch is not a duplicate of H's rollout (LedgerRolloutAdoption.cs:125 / :140).
   "OnVesselRolloutSpending: skipping duplicate rollout",
   # Nothing completes or fails a contract in this walk.

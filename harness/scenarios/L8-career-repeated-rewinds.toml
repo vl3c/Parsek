@@ -19,13 +19,13 @@ tier = "nightly"
 #              the warps stay in flight because stock's recovery summary locks warp at the KSC.
 #   KSC 1      at ~1000: upgrade the Tracking Station (-150000), research basicRocketry (-5).
 #   rewind 1   Rewind-to-Launch A from the Space Center: clock 45 (launch - 15 s lead). The two
-#              KSC rows are kept as committed future, so the upgrade is refused
-#              (blocked-committed) and the action-blocked dialog dismissed.
+#              KSC rows are kept as committed future. No upgrade is clicked: since owner ruling
+#              2026-12-06 an ordinary committed upgrade no longer refuses an earlier one (RW-27).
 #   KSC 2      warp to 600: hire Verhat Kerman (-62113, fresh-career's measured cost).
 #   flight B   VAB launch of the probe (rollout -300), record, warp to 900, stop, CommitTree,
 #              Recover (+300 on the pad).
 #   KSC 3      at ~900: upgrade Mission Control (-75000), research engineering101 (-5).
-#   rewind 2   Rewind-to-Launch B (the latest tree): clock ~590. Both upgrades refused.
+#   rewind 2   Rewind-to-Launch B (the latest tree): clock ~590; nothing clicked.
 #   rewind 3   Rewind-to-Launch A again, by id (ListHandles kind=committed rec0tree): clock 45,
 #              BEFORE every row of the walk, the deepest layering: three timelines of rows,
 #              all committed future.
@@ -51,7 +51,13 @@ tier = "nightly"
 # reconcile and recalc one frame (todo HIRE-RECALC-BEFORE-STOCK-DEBIT): the lane requires the
 # deferral line and forbids every guard clamp and the hire's reconcile warning.
 #
-# STATUS: AUTHORED 2026-10-17 (branch `claude/career-rewind-ledger-tlmab9`). The first reading
+# STATUS: SPEC CHANGED 2026-12-06, RE-FLIGHT OWED (owner ruling 2026-12-06, todo
+# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED): the three post-rewind upgrade clicks (expected
+# REJECTED), their dismisses, the two blocked-committed refusal tokens and the dialog count are
+# removed, and `action-blocking` leaves D8; an ordinary committed upgrade no longer holds the
+# Upgrade, so those clicks would now buy the level early. The walk, the ledger block and the
+# ground truth are unchanged (the refused clicks changed nothing).
+# Before: AUTHORED 2026-10-17 (branch `claude/career-rewind-ledger-tlmab9`). The first reading
 # run (`2026-10-17_0632`) was INVALID: the recovery summary locked warp, the rewind verb was
 # FLIGHT-only, and both pad trees were auto-discarded. The second (`2026-10-17_0700`) met every
 # step and read the final pools right (funds 216769, science 90, rep 0) but was PARSEK-FAIL on
@@ -82,11 +88,9 @@ tier = "nightly"
 #   - A ledger divergence on funds with every token green: compare the oracle's
 #     `fundsReserved=` against the last `PatchFunds` target before the quit; equal values
 #     with a different expectation mean a manifest constant, not a product drift.
-#   - `kscaction ... applied=true` for a REJECTED step: the kept row did not block the
-#     control after that rewind; a product finding (the reservation layering).
 #   - `kscaction refused ... reason=upgrade-not-applied` on an OK upgrade: stock did not
 #     apply it and Parsek's guard did not block it (funds, or the facility already at level).
-description = "Career x repeated rewinds on career-pad-craft: record and recover two flights with KSC spending after each, rewind to the launch three times (the newer tree, then the older one by id), check every kept row still blocks its control, then run LedgerGroundTruth after the third rewind; the rewind-aware ledger oracle gates the final pools."
+description = "Career x repeated rewinds on career-pad-craft: record and recover two flights with KSC spending after each, rewind to the launch three times (the newer tree, then the older one by id), then run LedgerGroundTruth after the third rewind; the rewind-aware ledger oracle gates the final pools."
 instanceProfile = "stock-minimal"
 tags = ["L8", "career", "ledger", "rewind", "repeated-rewinds", "recovery", "editor",
         "ingame-batch", "ground-truth", "timeline-ops", "reading-run"]
@@ -122,8 +126,6 @@ steps = [
   # ---- rewind 1: A's launch, from the Space Center ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "l8-rewound-1" },                             expect = "OK" },
-  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/TrackingStation" }, expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
 
   # ---- KSC 2 and flight B: the probe ----
   { cmd = "WarpToUT",       args = { ut = "600", maxRate = "100" },                        expect = "OK", budget = 120 },
@@ -145,10 +147,6 @@ steps = [
   # ---- rewind 2: B's launch (the latest tree) ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "l8-rewound-2" },                             expect = "OK" },
-  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/MissionControl" }, expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
-  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/TrackingStation" }, expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
 
   # ---- rewind 3: A's launch again, by id ----
   { cmd = "ListHandles",    args = { kind = "committed" }, label = "trees",                expect = "OK" },
@@ -165,7 +163,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-D8  = ["funds", "science", "kerbals", "facilities", "recalc-engine", "ksp-state-patcher", "action-blocking"]
+D8  = ["funds", "science", "kerbals", "facilities", "recalc-engine", "ksp-state-patcher"]
 D14 = ["career", "scene-ksc", "scene-flight"]
 
 [expectations]
@@ -183,9 +181,6 @@ required = [
   "kscaction action=upgrade-facility target=SpaceCenter/MissionControl applied=true",
   "kscaction action=research-node target=engineering101 applied=true",
   "\\A(?:[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT ){3}",
-  "kscaction refused action=upgrade-facility reason=blocked-committed target=SpaceCenter/TrackingStation",
-  "kscaction refused action=upgrade-facility reason=blocked-committed target=SpaceCenter/MissionControl",
-  "\\A(?:[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false){3}",
   "OnKscSpending: deferring the reconcile and recalc one frame for KerbalHire",
   "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=LedgerGroundTruth scene=FLIGHT",
   "SKIPPED: KerbalExperienceReassertTest\\.SurvivingCareerLogEntriesAreOnTheLiveRoster[^\\r\\n]*No KerbalExperience rows at or before the clock in the effective ledger \\(aheadOfClock=[1-9][0-9]*\\)",
