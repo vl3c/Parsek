@@ -575,7 +575,7 @@ namespace Parsek.TestCommands
         /// two-sided window would go false the instant it overshot and never re-satisfy.
         /// </summary>
         internal static bool HasReached(double currentUT, double targetUT, double toleranceSeconds)
-            => currentUT >= targetUT - toleranceSeconds;
+            => WarpLadder.HasReached(currentUT, targetUT, toleranceSeconds);
 
         /// <summary>
         /// The index of the BOTTOM rung: the lowest index above 0 whose rate is above 1x, or
@@ -584,12 +584,7 @@ namespace Parsek.TestCommands
         /// the rung out leaves nothing above 1x to select anyway.
         /// </summary>
         internal static int BottomRungIndex(IList<float> warpRates)
-        {
-            if (warpRates == null) return -1;
-            for (int i = 1; i < warpRates.Count; i++)
-                if (warpRates[i] > 1.0f) return i;
-            return -1;
-        }
+            => WarpLadder.BottomRungIndex(warpRates);
 
         /// <summary>
         /// The minimum REAL seconds rung <paramref name="index"/> must be able to run for:
@@ -597,7 +592,7 @@ namespace Parsek.TestCommands
         /// <see cref="MinRealSecondsAtRate"/>.
         /// </summary>
         internal static double MinRealSecondsForRung(int index, int bottomRungIndex)
-            => index > 0 && index == bottomRungIndex ? BottomRungMinRealSeconds : MinRealSecondsAtRate;
+            => WarpLadder.MinRealSecondsForRung(index, bottomRungIndex, MinRealSecondsAtRate, BottomRungMinRealSeconds);
 
         /// <summary>
         /// Whether the applier requests <paramref name="desiredIndex"/> with stock's INSTANT
@@ -608,7 +603,7 @@ namespace Parsek.TestCommands
         /// stock's ramp.
         /// </summary>
         internal static bool ShouldSetRateInstantly(int desiredIndex, int currentIndex)
-            => desiredIndex <= 0 || desiredIndex < currentIndex;
+            => WarpLadder.ShouldSetRateInstantly(desiredIndex, currentIndex);
 
         /// <summary>
         /// Select the rails rate INDEX to request this frame.
@@ -632,34 +627,14 @@ namespace Parsek.TestCommands
         internal static int SelectRateIndex(
             double remainingSeconds, IList<float> warpRates, int maxAllowedIndex, double maxRateCap)
         {
-            if (warpRates == null || warpRates.Count == 0) return 0;
-            if (double.IsNaN(remainingSeconds) || remainingSeconds <= 0.0) return 0;
-
-            // ONLY the upper clamp, and its absence is what an out-of-range ceiling
-            // would cost: without it a stale ceiling indexes past the array and throws.
-            // There is deliberately NO lower clamp - a negative ceiling makes the
-            // descending loop below run zero times and fall through to 0, which is the
-            // same answer a clamp would produce, so a `if (ceiling < 0) ceiling = 0;`
-            // would be a line no test could ever discriminate. (Mutation-tested by the
-            // review panel, which found exactly that: the assertion pinning it passed
-            // against code without it.)
-            int ceiling = maxAllowedIndex;
-            if (ceiling > warpRates.Count - 1) ceiling = warpRates.Count - 1;
-
             // The 1x wait never leaves rung 0, whatever a ladder holds above it: its
             // lock-free admission (OneXWaitIgnoresTimeWarpLock) relies on that.
             if (OneXWaitIgnoresTimeWarpLock(maxRateCap)) return 0;
-
-            bool capped = maxRateCap > UncappedMaxRate;
-            int bottom = BottomRungIndex(warpRates);
-            for (int i = ceiling; i > 0; i--)
-            {
-                double rate = warpRates[i];
-                if (rate <= 0.0) continue;
-                if (capped && rate > maxRateCap) continue;
-                if (rate * MinRealSecondsForRung(i, bottom) <= remainingSeconds) return i;
-            }
-            return 0;
+            // The shared ladder (WarpLadder, also the Mission Rewatch jump's) with this verb's
+            // margins. It clamps only the ceiling's upper end: a negative ceiling runs its
+            // descending loop zero times and answers 0, the answer a lower clamp would give.
+            return WarpLadder.SelectRateIndex(remainingSeconds, warpRates, maxAllowedIndex,
+                maxRateCap > UncappedMaxRate ? maxRateCap : 0.0, MinRealSecondsAtRate, BottomRungMinRealSeconds);
         }
 
         /// <summary>

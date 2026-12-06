@@ -1608,6 +1608,12 @@ namespace Parsek
                 using (ParsekUiScale.BeginHost("Flight"))
                     DrawFlightWindows();
             }
+            else if (!showUI && !parsekDialogOpen && !uiHiddenByF2 && RewatchHooks.CallIsInVisitFlight())
+            {
+                // A rewatch's F opens the Profile window with the main window closed: it draws alone.
+                using (ParsekUiScale.BeginHost("Flight"))
+                    ui.DrawMissionProfileWindowIfOpen(windowRect);
+            }
         }
 
         // Every Parsek window in FLIGHT, inside the UI-scale host scope: the rects, the
@@ -2713,6 +2719,8 @@ namespace Parsek
             bool rightBracket = Input.GetKeyDown(KeyCode.RightBracket);
             bool vKey = Input.GetKeyDown(KeyCode.V);
             bool wKey = Input.GetKeyDown(KeyCode.W);
+            // F in a rewatch toggles the rewatched mission's Profile window (design-mission-rewatch.md 13).
+            bool fKey = Input.GetKeyDown(KeyCode.F);
 
             // Suppress watch-mode shortcuts while a text field (recording rename,
             // settings text fields, etc.) holds keyboard focus. W is the load-bearing
@@ -2763,6 +2771,38 @@ namespace Parsek
             {
                 watchMode.CycleToNextWatchable();
             }
+
+            // F - the rewatched mission's Profile window, only in a rewatch's Watching state
+            // (owner ruling 2026-12-01 19:57Z: "F is good"; a normal watch keeps no F). Stock F
+            // (SAS hold) is input-locked on the drone (FarWatchController.InputLockMaskFor); the
+            // raw poll here is unaffected by the lock, as W and V are.
+            if (fKey)
+                ToggleRewatchProfileFromKey();
+        }
+
+        /// <summary>
+        /// The rewatch's F key: opens the rewatched mission's Profile window (its rows ahead of the
+        /// clock carry the jump's `&gt;`), or closes it. A press outside a rewatch's Watching state,
+        /// or while a text field holds focus, does nothing.
+        /// </summary>
+        internal bool ToggleRewatchProfileFromKey()
+        {
+            if (!RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused()))
+                return false;
+            string treeId = RewatchSession.MissionTreeId;
+            Mission mission = string.IsNullOrEmpty(treeId) ? null : MissionStore.FindOriginalMission(treeId);
+            if (ui == null || string.IsNullOrEmpty(treeId))
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "F: no Profile window to toggle (ui=" + (ui != null)
+                    + " tree=" + (treeId ?? "(none)") + ")");
+                return false;
+            }
+            string title = mission != null && !string.IsNullOrEmpty(mission.Name) ? mission.Name
+                : RewatchHooks.CallOverlayFacts().MissionName;
+            bool open = ui.ToggleProfileWindowForRewatch(treeId, mission != null ? mission.Id : null, title);
+            ParsekLog.Info(RewatchDecisions.Tag, "F: Profile window " + (open ? "opened" : "closed")
+                + " mission=\"" + (title ?? "") + "\" tree=" + treeId + " mainWindow=" + (showUI ? "open" : "closed"));
+            return true;
         }
 
         /// <summary>

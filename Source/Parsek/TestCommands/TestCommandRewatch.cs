@@ -16,6 +16,11 @@ namespace Parsek.TestCommands
         /// code in the visit's flight and answers what it did.
         /// </summary>
         Probe,
+        /// <summary>
+        /// The jump to a mission moment (design 13): warps to a Profile row (or a UT) the way the
+        /// row's `&gt;` does and answers once it arrived at 1x.
+        /// </summary>
+        Jump,
     }
 
     /// <summary>The mission-only rule's entry points a probe drives (design 8 row 2).</summary>
@@ -56,6 +61,12 @@ namespace Parsek.TestCommands
     /// <c>OK state=Idle scene=SPACECENTER restored=&lt;n&gt; deleted=&lt;m&gt; verified=&lt;bool&gt;</c>
     /// once the cold return's Space Center is up. <c>Rewatch op=status</c> answers at once.
     /// <c>Rewatch op=abandon</c> (test-only) answers OK, then quits the game without leaving.
+    /// <c>Rewatch op=jump to=next|last</c>, <c>row=&lt;key&gt;</c> or <c>ut=&lt;ut&gt;</c> (exactly
+    /// one; the visit's flight, Watching): the jump of design 13 through the session's one entry
+    /// point (<c>to=next</c> the earliest moment ahead, <c>to=last</c> the latest, a row by its
+    /// Profile key, a plain UT with no lead), TWO-PHASE, answers <c>OK row= targetUT= fromUT= ut=
+    /// errS= maxRate= seams= watched=</c> once it arrived at 1x; ERROR <c>jump-cancelled:&lt;why&gt;</c>
+    /// or <c>jump-refused:&lt;token&gt;</c>; REJECTED for the parse and the row picks.
     /// </summary>
     internal static class TestCommandRewatch
     {
@@ -64,6 +75,9 @@ namespace Parsek.TestCommands
         internal const string TreeKey = "tree";
         internal const string CheckKey = "check";
         internal const string TargetKey = "target";
+        internal const string ToKey = "to";
+        internal const string RowKey = "row";
+        internal const string UtKey = "ut";
 
         /// <summary>Start crosses the rewind's load and the flight start's; stop the cold return.</summary>
         internal const double BudgetSeconds = 240.0;
@@ -85,9 +99,21 @@ namespace Parsek.TestCommands
         internal const string TargetMissingReason = "target-missing";
         internal const string TargetNotFoundReason = "target-not-found";
         internal const string NoFlightReason = "no-flight";
+        internal const string JumpTargetMissingReason = "jump-target-missing";
+        internal const string JumpTargetAmbiguousReason = "jump-target-ambiguous";
+        internal const string ToInvalidReason = "to-invalid";
+        internal const string UtInvalidReason = "ut-invalid";
+        internal const string RowNotFoundReason = "row-not-found";
+        internal const string NoLaterRowReason = "no-later-row";
+        internal const string NoProfileReason = "no-profile";
+        internal const string JumpRefusedReasonPrefix = "jump-refused:";
+        internal const string JumpCancelledReasonPrefix = "jump-cancelled:";
+        /// <summary>Real seconds a queued jump may wait for the session to start it.</summary>
+        internal const double JumpStartWaitSeconds = 10.0;
 
-        internal static readonly string[] OpValues = { "start", "stop", "status", "abandon", "probe" };
-        internal static readonly string[] ArgKeys = { OpKey, TreeKey, CheckKey, TargetKey };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "abandon", "probe", "jump" };
+        internal static readonly string[] ArgKeys = { OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey };
+        internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
@@ -101,6 +127,12 @@ namespace Parsek.TestCommands
             internal string Tree;
             internal RewatchProbeCheck Check;
             internal string Target;
+            /// <summary>op=jump: "next", "last", or null.</summary>
+            internal string To;
+            /// <summary>op=jump: a Profile row key, or null.</summary>
+            internal string Row;
+            /// <summary>op=jump: a plain target UT, or NaN.</summary>
+            internal double Ut;
         }
 
         /// <summary>The checks that name a target (a body name, or a vessel's persistent id).</summary>
@@ -134,11 +166,25 @@ namespace Parsek.TestCommands
         /// </summary>
         internal static string TryParseArgs(string op, string tree, string check, string target, out Args args)
         {
+            return TryParseArgs(op, tree, check, target, null, null, null, out args);
+        }
+
+        /// <summary>
+        /// Pure parse with the jump's keys: op=jump needs exactly one of <c>to</c> (next or last),
+        /// <c>row</c> (a non-empty key) and <c>ut</c> (a finite number); no other op reads them.
+        /// </summary>
+        internal static string TryParseArgs(string op, string tree, string check, string target,
+            string to, string row, string ut, out Args args)
+        {
             args = default(Args);
+            args.Ut = double.NaN;
             if (string.IsNullOrEmpty(op))
                 return OpMissingReason;
+            if (op != "jump" && (to != null || row != null || ut != null))
+                return System.Array.IndexOf(OpValues, op) >= 0 ? ArgUnreadReason : OpInvalidReason;
             switch (op)
             {
+                case "jump": return TryParseJump(tree, check, target, to, row, ut, out args);
                 case "start": args.Op = RewatchOp.Start; break;
                 case "stop": args.Op = RewatchOp.Stop; break;
                 case "status": args.Op = RewatchOp.Status; break;
@@ -161,6 +207,132 @@ namespace Parsek.TestCommands
             if (reason == null && (check != null || target != null))
                 reason = ArgUnreadReason;
             return reason;
+        }
+
+        private static string TryParseJump(string tree, string check, string target, string to, string row,
+            string ut, out Args args)
+        {
+            args = default(Args);
+            args.Op = RewatchOp.Jump;
+            args.Ut = double.NaN;
+            if (tree != null || check != null || target != null)
+                return ArgUnreadReason;
+            int named = (to != null ? 1 : 0) + (row != null ? 1 : 0) + (ut != null ? 1 : 0);
+            if (named == 0)
+                return JumpTargetMissingReason;
+            if (named > 1)
+                return JumpTargetAmbiguousReason;
+            if (to != null)
+            {
+                if (System.Array.IndexOf(ToValues, to) < 0)
+                    return ToInvalidReason;
+                args.To = to;
+                return null;
+            }
+            if (row != null)
+            {
+                if (row.Trim().Length == 0)
+                    return RowNotFoundReason;
+                args.Row = row;
+                return null;
+            }
+            double v;
+            if (!double.TryParse(ut, NumberStyles.Float, CultureInfo.InvariantCulture, out v)
+                || double.IsNaN(v) || double.IsInfinity(v))
+                return UtInvalidReason;
+            args.Ut = v;
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: the seam's pick of the jump's row from the built Profile rows (to=next, to=last,
+        /// row=), or a plain-UT request (ut=, no lead). Returns the refusal, or null with the request.
+        /// </summary>
+        internal static string ResolveJump(Args args, IList<MissionProfileRow> rows, double nowUT,
+            out RewatchJumpRequest request)
+        {
+            return ResolveJump(args, rows, nowUT, null, out request);
+        }
+
+        /// <summary>
+        /// <see cref="ResolveJump(Args, IList{MissionProfileRow}, double, out RewatchJumpRequest)"/>
+        /// with the watched vessel's line: to=next and to=last pick on that line only (a debris
+        /// line's later moments are no moment of the vessel the watch follows).
+        /// </summary>
+        internal static string ResolveJump(Args args, IList<MissionProfileRow> rows, double nowUT, string lineId,
+            out RewatchJumpRequest request)
+        {
+            request = default(RewatchJumpRequest);
+            if (args.Op != RewatchOp.Jump)
+                return OpInvalidReason;
+            if (!double.IsNaN(args.Ut))
+            {
+                request = new RewatchJumpRequest
+                {
+                    RowKey = null,
+                    Label = "UT " + args.Ut.ToString("F1", CultureInfo.InvariantCulture),
+                    RowUT = args.Ut,
+                    TargetUT = args.Ut,
+                    LeadSeconds = 0.0,
+                    Source = "seam",
+                };
+                return null;
+            }
+            if (rows == null)
+                return NoProfileReason;
+            MissionProfileRow row;
+            if (args.To == "next")
+                row = RewatchJumpRows.FindNextMoment(rows, nowUT, lineId);
+            else if (args.To == "last")
+                row = RewatchJumpRows.FindLastMoment(rows, nowUT, lineId);
+            else
+            {
+                row = RewatchJumpRows.FindByKey(rows, args.Row);
+                if (row == null || !RewatchJumpRows.IsMoment(row))
+                    return RowNotFoundReason;
+            }
+            if (row == null)
+                return NoLaterRowReason;
+            request = RewatchJumpRows.BuildRequest(rows, row, "seam");
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: the pending jump's poll. Until the session started a jump after the request (its
+        /// count moved), wait while the request is still queued in the visit, at most
+        /// <see cref="JumpStartWaitSeconds"/>, else fail; once started, OK on Arrived, failed on
+        /// Cancelled or when the visit ended under it.
+        /// </summary>
+        internal static RewatchCompletion DecideJumpCompletion(bool started, RewatchJumpOutcome outcome,
+            bool pending, bool inVisit, double elapsedSeconds)
+        {
+            if (!started)
+                return pending && inVisit && elapsedSeconds <= JumpStartWaitSeconds
+                    ? RewatchCompletion.KeepWaiting : RewatchCompletion.CompleteFailed;
+            switch (outcome)
+            {
+                case RewatchJumpOutcome.Arrived: return RewatchCompletion.CompleteOk;
+                case RewatchJumpOutcome.Cancelled: return RewatchCompletion.CompleteFailed;
+                default: return inVisit ? RewatchCompletion.KeepWaiting : RewatchCompletion.CompleteFailed;
+            }
+        }
+
+        /// <summary>The jump's OK payload.</summary>
+        internal static List<KeyValuePair<string, string>> BuildJumpPayload(string rowKey, double targetUT,
+            double fromUT, double arrivedUT, double errorSeconds, double maxRate, int seams, string watched)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("row", string.IsNullOrEmpty(rowKey) ? "ut" : rowKey.Replace(' ', '_')),
+                new KeyValuePair<string, string>("targetUT", targetUT.ToString("R", ic)),
+                new KeyValuePair<string, string>("fromUT", fromUT.ToString("R", ic)),
+                new KeyValuePair<string, string>("ut", arrivedUT.ToString("R", ic)),
+                new KeyValuePair<string, string>("errS", errorSeconds.ToString("0.###", ic)),
+                new KeyValuePair<string, string>("maxRate", maxRate.ToString("R", ic)),
+                new KeyValuePair<string, string>("seams", seams.ToString(ic)),
+                new KeyValuePair<string, string>("watched", watched ?? string.Empty),
+            };
         }
 
         private static string TryParseProbe(string tree, string check, string target, out Args args)

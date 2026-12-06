@@ -224,6 +224,8 @@ Not released yet.
 - **A rewatch shows what you watch:** the top box reads "Rewatching: mission, vessel, T+time".
 - **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
   then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
+- **In a rewatch, F opens the mission's Profile;** a row's > warps there, stopping 10 s before it
+  (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
 - **Starting a rewatch is faster and says so:** "Preparing the rewatch..." shows while your save
   is copied, which no longer pauses the game to checksum every file.
 - **The watch camera's horizon turns ease over a second;** a ghost standing still faces north.
