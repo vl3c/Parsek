@@ -6,10 +6,12 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// A watched ghost that ends under time warp keeps its watch on the held ghost until warp
-    /// ends; only then does the watch end, the vessel spawn and the camera move to it. Before,
-    /// the watch ended mid-warp and retargeted the camera onto the player's vessel while rails
-    /// warp kept it packed, which the player saw as the view turning brown.
+    /// A watched ghost that ends under time warp drops the warp to 1x at its end and spawns at
+    /// once (owner ruling 2026-12-01 16:44Z, todo WATCH-END-SPAWN-WAITS-FOR-WARP). When stock
+    /// leaves the warp running anyway, the old shape stays: the watch is kept on the held ghost
+    /// until warp ends, and only then does the watch end and the vessel spawn (never a camera
+    /// retargeted onto the player's vessel while rails warp keeps it packed, which the player saw
+    /// as the view turning brown).
     /// </summary>
     [Collection("Sequential")]
     public class WarpHeldWatchHandoffTests : IDisposable
@@ -66,6 +68,166 @@ namespace Parsek.Tests
                 warpActive, heldIndex, watchedIndex, heldId, warpHeldId, queued));
         }
 
+        [Theory]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]   // unwatched: the warp-deferred spawn as before
+        [InlineData(false, true, false)]   // at 1x: the spawn runs anyway
+        [InlineData(false, false, false)]
+        public void ShouldExitWarpForWatchedEndSpawn_TruthTable(bool warpActive, bool isWatched, bool expected)
+        {
+            Assert.Equal(expected, ParsekPlaybackPolicy.ShouldExitWarpForWatchedEndSpawn(warpActive, isWatched));
+        }
+
+        [Fact]
+        public void FormatWatchedEndSpawnWarpDropLine_NamesTheWatchAndTheRateDroppedFrom()
+        {
+            string far = ParsekPlaybackPolicy.FormatWatchedEndSpawnWarpDropLine(112, "Minmus III - SPL", "rec-112",
+                true, RailsSnapshot(10000f, 6));
+            Assert.Equal("Watched ghost end spawn: time warp dropped to 1x for the spawn: #112 \"Minmus III - SPL\" " +
+                "id=rec-112 watch=far fromRate=10000 fromIndex=6 rails - the spawn runs now and the watch ends", far);
+
+            var physics = new FarWatchWarpSnapshot { Valid = true, RateIndex = 3, Physics = true, Rate = 4f };
+            string near = ParsekPlaybackPolicy.FormatWatchedEndSpawnWarpDropLine(0, "Rover", "rec-0", false, physics);
+            Assert.Contains("watch=near fromRate=4 fromIndex=3 physics ", near);
+        }
+
+        [Fact]
+        public void WatchedGhostEndingUnderWarp_DropsWarpTo1x_SpawnsNowAndEndsTheWatch()
+        {
+            var rec = MakeRecording("rec-steam");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = IndexOf(rec);
+
+            bool warp = true;
+            int drops = 0;
+            int watchedIndex = index;
+            var calls = new List<string>();
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            var policy = new ParsekPlaybackPolicy(engine, NewHost())
+            {
+                IsWarpActiveOverrideForTesting = () => warp,
+                CurrentRealTimeOverrideForTesting = () => 30f,
+                CurrentUTOverrideForTesting = () => 3000.0,
+                TimelineInactiveIdsOverrideForTesting = c => new Dictionary<string, TimelineInactiveReason>(),
+                WatchedRecordingIndexOverrideForTesting = () => watchedIndex,
+                ExitWatchModeOverrideForTesting = () =>
+                {
+                    calls.Add("exit-watch:warp=" + warp);
+                    watchedIndex = -1;
+                },
+                SpawnVesselOrChainTipOverrideForTesting = (r, i) =>
+                {
+                    calls.Add("spawn:warp=" + warp);
+                    r.VesselSpawned = true;
+                    r.SpawnedVesselPersistentId = 2072799772u;
+                },
+                DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                DropWarpForWatchedEndSpawnOverrideForTesting = () =>
+                {
+                    drops++;
+                    warp = false;
+                    return RailsSnapshot(10f, 2);
+                },
+                StartEndWatchHoldOverrideForTesting = (until, pending, max) => calls.Add("hold"),
+                StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown:" + reason + ":" + pid),
+            };
+            engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
+
+            engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
+
+            // At the end itself: the warp drop, then the 1x completion: the spawn, then the
+            // watch-end countdown (todo WATCH-END-COUNTDOWN) with the camera held; nothing
+            // queued for a warp end and no warp-deferral hold.
+            Assert.Equal(1, drops);
+            Assert.Equal(new List<string> { "spawn:warp=False", "hold", "countdown:ghost-spawned:2072799772" }, calls);
+            Assert.Empty(policy.pendingSpawnRecordingIds);
+            Assert.Null(policy.pendingWatchRecordingId);
+            Assert.Null(policy.warpHeldWatchRecordingId);
+            Assert.False(policy.heldGhosts.ContainsKey(index));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Policy]")
+                && l.Contains("Watched ghost end spawn: time warp dropped to 1x for the spawn: #" + index)
+                && l.Contains("id=rec-steam watch=near fromRate=10 fromIndex=2 rails"));
+            Assert.DoesNotContain(logLines, l => l.Contains("camera hand-off waits for warp end"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Deferred spawn during warp"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Ghost held during warp-deferred spawn"));
+
+            // The flush at the next frame has nothing left to do; the countdown's end hands over.
+            policy.FlushDeferredSpawns();
+            Assert.Equal(3, calls.Count);
+            policy.CompleteEndSpawnCountdown("rec-steam", 2072799772u);
+            Assert.Equal(new List<string> { "spawn:warp=False", "hold", "countdown:ghost-spawned:2072799772",
+                "exit-watch:warp=False", "activate:2072799772" }, calls);
+        }
+
+        [Fact]
+        public void WatchedGhostlessCompletionUnderWarp_DropsWarpAndSpawnsNow()
+        {
+            var rec = MakeRecording("rec-ghostless");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = IndexOf(rec);
+
+            bool warp = true;
+            int watchedIndex = index;
+            var calls = new List<string>();
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            var policy = new ParsekPlaybackPolicy(engine, NewHost())
+            {
+                IsWarpActiveOverrideForTesting = () => warp,
+                CurrentRealTimeOverrideForTesting = () => 30f,
+                WatchedRecordingIndexOverrideForTesting = () => watchedIndex,
+                ExitWatchModeOverrideForTesting = () => { calls.Add("exit-watch"); watchedIndex = -1; },
+                SpawnVesselOrChainTipOverrideForTesting = (r, i) =>
+                {
+                    calls.Add("spawn");
+                    r.VesselSpawned = true;
+                    r.SpawnedVesselPersistentId = 77u;
+                },
+                DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                DropWarpForWatchedEndSpawnOverrideForTesting = () => { warp = false; return RailsSnapshot(1000f, 5); },
+                StartEndWatchHoldOverrideForTesting = (until, pending, max) => calls.Add("hold"),
+                StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown:" + pid),
+            };
+
+            engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
+
+            // No ghost to hold: no countdown, the hand-off runs at once after the spawn.
+            Assert.Equal(new List<string> { "spawn", "exit-watch", "activate:77" }, calls);
+            Assert.Empty(policy.pendingSpawnRecordingIds);
+            Assert.Null(policy.pendingWatchRecordingId);
+        }
+
+        [Fact]
+        public void UnwatchedGhostEndingUnderWarp_KeepsTheWarpDeferredSpawn()
+        {
+            var rec = MakeRecording("rec-unwatched");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = IndexOf(rec);
+
+            int drops = 0;
+            var calls = new List<string>();
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            var policy = new ParsekPlaybackPolicy(engine, NewHost())
+            {
+                IsWarpActiveOverrideForTesting = () => true,
+                CurrentRealTimeOverrideForTesting = () => 30f,
+                WatchedRecordingIndexOverrideForTesting = () => -1,
+                ExitWatchModeOverrideForTesting = () => calls.Add("exit-watch"),
+                SpawnVesselOrChainTipOverrideForTesting = (r, i) => calls.Add("spawn"),
+                DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                DropWarpForWatchedEndSpawnOverrideForTesting = () => { drops++; return RailsSnapshot(1000f, 5); },
+            };
+            engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
+
+            engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
+
+            Assert.Equal(0, drops);
+            Assert.Empty(calls);
+            Assert.Contains(rec.RecordingId, policy.pendingSpawnRecordingIds);
+            Assert.True(policy.heldGhosts.ContainsKey(index));
+            Assert.Contains(logLines, l => l.Contains("Deferred spawn during warp") && l.Contains("Mining Rover RC"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Watched ghost end spawn"));
+        }
+
         [Fact]
         public void DecideHeldGhostAction_WarpWatchHold_SkipsRetryAndTimeout()
         {
@@ -88,7 +250,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WatchedGhostEndingUnderWarp_KeepsWatchUntilWarpEnds_ThenExitsSpawnsAndActivates()
+        public void WatchedGhostEndingUnderWarp_DropRefused_KeepsWatchUntilWarpEnds_ThenExitsSpawnsAndActivates()
         {
             var rec = MakeRecording("rec-rover");
             RecordingStore.AddRecordingWithTreeForTesting(rec);
@@ -118,11 +280,15 @@ namespace Parsek.Tests
                     r.SpawnedVesselPersistentId = 110406740u;
                 },
                 DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                // Stock leaves the warp running: the warp-deferred shape is the fallback.
+                DropWarpForWatchedEndSpawnOverrideForTesting = () => RailsSnapshot(1000f, 5),
             };
             engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
 
             engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
 
+            Assert.Contains(logLines, l => l.Contains("[Policy]")
+                && l.Contains("time warp still above 1x after the drop") && l.Contains("rec-rover"));
             // Completion under warp: the watch stays on the held ghost, nothing spawns.
             Assert.Empty(calls);
             Assert.True(policy.heldGhosts.ContainsKey(index));
@@ -158,7 +324,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void PlayerLeavesTheHeldWatchDuringWarp_SpawnsAtWarpEndWithoutSwitching()
+        public void PlayerLeavesTheHeldWatchDuringWarp_DropRefused_SpawnsAtWarpEndWithoutSwitching()
         {
             var rec = MakeRecording("rec-left");
             RecordingStore.AddRecordingWithTreeForTesting(rec);
@@ -183,6 +349,7 @@ namespace Parsek.Tests
                     r.SpawnedVesselPersistentId = 4242u;
                 },
                 DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                DropWarpForWatchedEndSpawnOverrideForTesting = () => RailsSnapshot(100f, 4),
             };
             engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
             engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
@@ -197,7 +364,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WatchedCompletionUnderWarpWithNoGhost_ExitsTheWatchAtOnce()
+        public void WatchedCompletionUnderWarpWithNoGhost_DropRefused_ExitsTheWatchAtOnce()
         {
             var rec = MakeRecording("rec-no-ghost");
             RecordingStore.AddRecordingWithTreeForTesting(rec);
@@ -212,6 +379,7 @@ namespace Parsek.Tests
                 WatchedRecordingIndexOverrideForTesting = () => index,
                 ExitWatchModeOverrideForTesting = () => exits++,
                 SpawnVesselOrChainTipOverrideForTesting = (r, i) => { },
+                DropWarpForWatchedEndSpawnOverrideForTesting = () => RailsSnapshot(10f, 2),
             };
 
             engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
@@ -270,6 +438,11 @@ namespace Parsek.Tests
                 VesselSnapshot = new ConfigNode("VESSEL"),
                 TerminalStateValue = TerminalState.Landed,
             };
+        }
+
+        private static FarWatchWarpSnapshot RailsSnapshot(float rate, int index)
+        {
+            return new FarWatchWarpSnapshot { Valid = true, RateIndex = index, Physics = false, Rate = rate };
         }
 
         private static TrajectoryPlaybackFlags MakeFlags(Recording rec)

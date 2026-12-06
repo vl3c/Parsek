@@ -29,8 +29,10 @@ Source/Parsek/Recording/SidecarFileCommitBatch.cs
 Source/Parsek/InGameTests/
 
 # Generic safe-write helpers (temp + rename of the caller's own target, and the
-# .loadmeta sidecar KSP writes next to a root save).
-Source/Parsek/LogIO/FileIOUtils.cs 12
+# .loadmeta sidecar KSP writes next to a root save, and the load sweep's restore of a
+# fixed-path store file an interrupted move-aside swap left missing: the ledger, game-state,
+# milestone and settings files, none in the three directories).
+Source/Parsek/LogIO/FileIOUtils.cs 16
 # Analyzer codec round trip: its own temp file.
 Source/Parsek/Analyzer/Rules/Inv10CodecRoundtrip.cs 1
 # Career-start snapshot: the root temp written by SaveGame, and its move INTO Parsek/Saves.
@@ -59,6 +61,13 @@ Source/Parsek/TestCommands/ParsekTestCommandAddon.CaptureScreenshot.cs 1
 # Harness NewGame command: stock's New Game overwrite of the run's own saves/<save> folder
 # (files, then directories, keeping the top-level Ships/), at the main menu with no game loaded.
 Source/Parsek/TestCommands/ParsekTestCommandAddon.NewGame.cs 4
+# Mission Rewatch's return point (design-mission-rewatch.md 5.2, 6.2): the marker's own
+# temp + rename and the copy / point directory under GameData/Parsek/PluginData/Rewatch
+# (5 hits), and the restore that puts a WHOLE save folder back as it was before the visit
+# (6.2: a file the marker does not list is deleted, sidecars included). Like NewGame, every
+# save that could name a deleted sidecar is the visit's own and is replaced with the folder,
+# so the collector's rule has nothing left to protect there.
+Source/Parsek/Controllers/RewatchReturnPoint.cs 7
 # Part parity sweep (automation / in-game test only): op=reset removes its own label directory
 # under <KSP root>/parsek-partparity/<label>/, and the sweep deletes its own inflight.txt there
 # (once when a stale one is resolved at step start, once after each case) and its own

@@ -1013,7 +1013,9 @@ required  = [
   # measurement, and this lane's own run REFUTED that removal.
   "phase=GhostCreated surface=ProtoIcon pid=\\d+ .*body=Kerbin scene=TRACKSTATION",
   "OrbitReseed\\] TryFromHistoricalLatLonAltAndRecordedVelocityWithEpoch: body=Kerbin",
-  "ShouldPopulateTerminalOrbitFromLastSegment: .*explicit endpoint body=Kerbin",
+  # Either keep branch reads the same premise: c68d32c45 (2026-11-30) moved this flight's
+  # keep from the explicit-endpoint branch to the endpoint-aligned-segment branch.
+  "ShouldPopulateTerminalOrbitFromLastSegment: preserved cached terminal orbit .*(?:explicit endpoint|endpoint-aligned segment) body=Kerbin",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
 ]

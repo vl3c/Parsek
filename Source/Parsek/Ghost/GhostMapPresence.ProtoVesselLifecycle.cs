@@ -226,6 +226,7 @@ namespace Parsek
             uint ghostPid = vessel.persistentId;
             bool hadLastKnown = lastKnownByChainPid.TryGetValue(chainPid, out LastKnownGhostFrame last);
 
+            RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
             BeginGhostTeardown();
             try
             {
@@ -791,6 +792,7 @@ namespace Parsek
             // Snapshot last-known frame before Die() destroys the vessel.
             bool hadLastKnown = TryGetLastKnownFrame(recordingIndex, out LastKnownGhostFrame last);
 
+            RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
             BeginGhostTeardown();
             try { vessel.Die(); }
             catch (Exception ex)
@@ -1977,6 +1979,9 @@ namespace Parsek
                 // stock updateSituation would announce (none) -> ORBITING and pay the orbit
                 // milestone. Seed both from the orbit; GhostMapSituationPatch keeps them equal.
                 GhostMapSituationPolicy.SeedOnCreate(v, logContext);
+                // Stock loads an unloaded vessel only from Vessel.Update's own-ranges test
+                // (and MakeActive, refused for a ghost): a zero load range keeps it unloaded.
+                GhostMapLoadPolicy.ApplyNeverLoadRanges(v, logContext);
                 string driverState = "no-orbitDriver";
                 if (v.orbitDriver != null)
                 {
@@ -2156,6 +2161,9 @@ namespace Parsek
                 p.skinMaxTemp = double.PositiveInfinity;
                 p.crashTolerance = float.PositiveInfinity;
                 p.gTolerance = double.PositiveInfinity;
+                // FlightIntegrator._CheckPartPressure explodes a part whose static pressure
+                // exceeds maxPressure (deep in an ocean or a dense atmosphere).
+                p.maxPressure = double.PositiveInfinity;
                 p.breakingForce = float.PositiveInfinity;
                 p.breakingTorque = float.PositiveInfinity;
                 count++;

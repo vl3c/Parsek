@@ -11,6 +11,15 @@ namespace Parsek
         internal const string ExcludedSentence =
             "Part of this span is not in the mission: excluded on the Missions tab (Advanced).";
 
+        // 4.9 conclusion 5: what the recording did not fly, read from the orbit predicted when
+        // it stopped.
+        internal const string PredictedSentence =
+            "Predicted: the recording stopped before this; read from the orbit predicted then.";
+
+        internal static string PredictedTailSentence(double seconds)
+            => "The last " + ProfileLabels.Duration(seconds)
+               + " is predicted: the recording stopped; read from the orbit predicted then.";
+
         // ------------------------------------------------------------------ hovers
 
         private static string LineHover(ProfileRowContext ctx, MissionProfileLine line)
@@ -72,6 +81,8 @@ namespace Parsek
             sb.Append('.');
             if (p.Kind == ProfilePhaseKind.Unclassified)
                 sb.Append(" No rule named this span: ").Append(p.UnclassifiedReason ?? "unknown").Append('.');
+            if (p.PredictedSeconds > 0)
+                sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence : PredictedTailSentence(p.PredictedSeconds));
             if (p.Clipped) sb.Append(' ').Append(ExcludedSentence);
             return sb.ToString();
         }
@@ -85,11 +96,18 @@ namespace Parsek
         {
             if (!o.IsKnown) return "";
             if (o.Tier == ProfileEvidenceTier.Inferred) return ProfileLabels.About(o.HeldAltitude);
-            if (!o.HasElements) return "";
-            return o.Kind == ProfileOrbitKind.InOrbit ? ProfileLabels.OrbitShape(o) : ProfileLabels.ApPe(o);
+            if (!o.HasShape) return "";
+            string shape = o.Kind == ProfileOrbitKind.InOrbit ? ProfileLabels.OrbitShape(o) : ProfileLabels.ApPe(o);
+            return o.IsMeasuredOnly ? shape + " (" + ProfileLabels.MeasuredWording + ")" : shape;
         }
 
         private static string EventHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
+        {
+            string hover = FlownEventHover(ctx, line, e, label);
+            return e.Predicted ? hover + " " + PredictedSentence : hover;
+        }
+
+        private static string FlownEventHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
         {
             switch (e.Kind)
             {
@@ -103,7 +121,10 @@ namespace Parsek
                     return label + ".";
                 default:
                     string result = EventResult(line, e);
-                    return string.IsNullOrEmpty(result) ? label + "." : label + ": " + result + ".";
+                    if (string.IsNullOrEmpty(result)) return label + ".";
+                    bool measured = e.After.IsMeasuredOnly
+                        && (e.Kind == ProfileEventKind.SoiEntry || e.Kind == ProfileEventKind.SoiExit);
+                    return label + ": " + result + (measured ? " (" + ProfileLabels.MeasuredWording + ")" : "") + ".";
             }
         }
 
@@ -158,22 +179,23 @@ namespace Parsek
                 sb.Append(" Orbit after the burn is unknown: the vessel stayed in physics range and no orbit sample was recorded.");
                 return;
             }
-            if (!o.HasElements)
+            if (!o.HasShape)
             {
                 sb.Append(" Orbit after: ").Append(o.Kind == ProfileOrbitKind.Falling ? "falling" : "leaving");
                 if (!string.IsNullOrEmpty(o.Encounter)) sb.Append("; ").Append(o.Encounter).Append(" encounter");
                 sb.Append('.');
                 return;
             }
+            string orbitAfter = o.IsMeasuredOnly ? " Orbit after (" + ProfileLabels.MeasuredWording + "): " : " Orbit after: ";
             if (o.Energy == ProfileOrbitEnergy.Escaping && double.IsInfinity(o.ApoapsisAltitude))
             {
-                sb.Append(" Orbit after: escape, Pe ").Append(ProfileLabels.Distance(o.PeriapsisAltitude));
+                sb.Append(orbitAfter).Append("escape, Pe ").Append(ProfileLabels.Distance(o.PeriapsisAltitude));
                 if (!string.IsNullOrEmpty(o.Encounter) && !o.EncounterIsExit)
                     sb.Append("; ").Append(o.Encounter).Append(" encounter");
                 sb.Append('.');
                 return;
             }
-            sb.Append(" Orbit after: ").Append(ProfileLabels.ApPe(o));
+            sb.Append(orbitAfter).Append(ProfileLabels.ApPe(o));
             string inc = ProfileLabels.Inclination(o.InclinationDeg);
             if (!string.IsNullOrEmpty(inc)) sb.Append(", ").Append(inc);
             if (!string.IsNullOrEmpty(o.Encounter) && !o.EncounterIsExit)

@@ -166,6 +166,16 @@ required  = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "Held ghost spawn succeeded on retry",
+  # Todo GHOST-MAP-RENDEZVOUS-PAYS: no Rendezvous against the ghost, no world-first from it.
+  # The ghost's map vessel used to load about 70 m from the active Kerbal X in LKO and
+  # stock's Rendezvous tracked it (`2026-11-22_1139`, `2026-11-23_1438`); the 2026-12-01
+  # fence refused it and this lane required that refusal line. Retired 2026-12-05 (todo
+  # GHOST-MAP-VESSEL-NEVER-LOADED, map-icons step 2): a ghost map vessel is never loaded,
+  # so `onVesselLoaded` (fired only from Vessel.Load) never fires for it and the fence has
+  # nothing to refuse; its line is now forbidden, and the tracker line stays as a belt.
+  "\\[FarWatchFence\\] refused Rendezvous\\.OnVesselLoaded for a ghost map vessel",
+  "\\[Rendezvous\\]: Now tracking Ghost: ",
+  "\\[Progress Node Complete\\]: Rendezvous",
   # The orbital spawn route's own lines (both read off `2026-09-23_2054`, where the
   # 1 s retry spawned the vessel).
   "Spawning vessel: \"Single Point Holder\"",

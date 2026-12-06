@@ -436,5 +436,21 @@ namespace Parsek.Display
             if (!double.IsNaN(headUT) && segEndUT <= headUT) return true;
             return !double.IsNaN(drawStopUT) && segStartUT >= drawStopUT;
         }
+
+        /// <summary>
+        /// PURE: is the leg's end sample on this side drawn (design-map-lines-by-section.md 3.6,
+        /// step 6)? A seam bridge starts at the leg's first or last sample, so a leg the group
+        /// clips (a closing burn drawn from its first burn start, a head leg drawn from the head
+        /// or as its bracket pair, a leg cut at the stop) has no drawn end on a clipped side, and
+        /// a bridge there would float. Read through <see cref="ResolveLegDrawWindow"/>, the range
+        /// the leg draw itself narrows to. A leg with no clip draws whole.
+        /// </summary>
+        internal static bool IsBridgeLegSideDrawn(double[] recordedUTs, int pointCount, bool hasClip,
+            double clipFromUT, double clipToUT, bool atLegStart)
+        {
+            if (!hasClip) return true;
+            ResolveLegDrawWindow(recordedUTs, pointCount, clipFromUT, clipToUT, out int first, out int last);
+            return atLegStart ? first == 0 : last == pointCount - 1;
+        }
     }
 }

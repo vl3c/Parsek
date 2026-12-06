@@ -274,6 +274,10 @@ namespace Parsek.TestCommands
                 GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
                 GameEvents.onLevelWasLoaded.Add(OnLevelWasLoaded);
                 GameEvents.onFlightReady.Add(OnSeamFlightReady);
+                // A step awaiting its completion expects the scene to stay: the claimed
+                // player vessel's leave to the Space Center waits for it.
+                ClaimedPlayerVesselLeave.SeamStepPendingProvider =
+                    () => instance != null && instance.awaitingCompletion;
                 // Parallel harness runs: move this window to the harness's virtual desktop
                 // and hand the foreground back (PARSEK_AUTOMATION_DESKTOP_ID /
                 // PARSEK_AUTOMATION_RETURN_FOREGROUND); one Info line, report-only.
@@ -1126,6 +1130,13 @@ namespace Parsek.TestCommands
                 TryCompleteKscMarkerRecover(now);
                 return;
             }
+            // CleanVessel, in the .CleanVessel.cs partial: stock's auto-clean of a named
+            // unloaded vessel, answered once its recovery was observed and it is gone.
+            if (completionVerb == TestCommandCleanVessel.Verb)
+            {
+                TryCompleteCleanVessel(now);
+                return;
+            }
             // ReFlyRevert, in the .ReFlyRevert.cs partial: the Esc menu's Revert during a
             // live Re-Fly, answered on the chosen button's outcome.
             if (completionVerb == TestCommandReFlyRevert.Verb)
@@ -1202,6 +1213,14 @@ namespace Parsek.TestCommands
             if (completionVerb == TestCommandFarWatch.Verb)
             {
                 TryCompleteFarWatch(now);
+                return;
+            }
+
+            // Rewatch, in the .Rewatch.cs partial: start answers at Watching, stop once the
+            // cold return's Space Center settled.
+            if (completionVerb == TestCommandRewatch.Verb)
+            {
+                TryCompleteRewatch(now);
                 return;
             }
 
@@ -1414,6 +1433,7 @@ namespace Parsek.TestCommands
             recoverIntoReFlyDialog = false;
             RemoveTsRecoverListeners();
             RemoveKscRecoverListeners();
+            RemoveCleanVesselListeners();
             // A fly-site click's scene-load listener must never outlive its command either.
             RemoveFlyClickListener();
             // A DriveVessel callback must never outlive its command either: a stale one
@@ -1847,6 +1867,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.EvaMove(ParsedCommand cmd) => EvaMoveImpl(cmd);
         // FarWatch: body + two-phase completion in ParsekTestCommandAddon.FarWatch.cs.
         void ITestCommandExecutor.FarWatch(ParsedCommand cmd) => FarWatchImpl(cmd);
+        // Rewatch: body + two-phase completion in ParsekTestCommandAddon.Rewatch.cs.
+        void ITestCommandExecutor.Rewatch(ParsedCommand cmd) => RewatchImpl(cmd);
         // The Tracking Station route: bodies + two-phase completion in
         // ParsekTestCommandAddon.TrackingStationRoute.cs.
         void ITestCommandExecutor.GoToTrackingStation(ParsedCommand cmd) => GoToTrackingStationImpl(cmd);
@@ -1855,6 +1877,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.MemoryProbe(ParsedCommand cmd) => MemoryProbeImpl(cmd);
         // PlaceBeside: body in the sibling ParsekTestCommandAddon.PlaceBeside.cs (single-phase).
         void ITestCommandExecutor.PlaceBeside(ParsedCommand cmd) => PlaceBesideImpl(cmd);
+        // CleanVessel: body + two-phase completion in ParsekTestCommandAddon.CleanVessel.cs.
+        void ITestCommandExecutor.CleanVessel(ParsedCommand cmd) => CleanVesselImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -1938,10 +1962,12 @@ namespace Parsek.TestCommands
                 case "PickUpFlag": exec.PickUpFlag(cmd); break;
                 case "EvaMove": exec.EvaMove(cmd); break;
                 case "FarWatch": exec.FarWatch(cmd); break;
+                case "Rewatch": exec.Rewatch(cmd); break;
                 case "GoToTrackingStation": exec.GoToTrackingStation(cmd); break;
                 case "LeaveTrackingStation": exec.LeaveTrackingStation(cmd); break;
                 case "MemoryProbe": exec.MemoryProbe(cmd); break;
                 case "PlaceBeside": exec.PlaceBeside(cmd); break;
+                case "CleanVessel": exec.CleanVessel(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;
@@ -2334,6 +2360,26 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, TestCommandLoadGame.BackupFaultArgInvalidReason);
                 return;
             }
+            // loadFault= (the load-fault hold). The dispatcher already refused a bad spelling and
+            // a load that does not start at the main menu; re-parsed for the phase, fail-closed
+            // all the same, and armed below after the last refusal like backupFault=.
+            string loadFaultArg = ArgOrNull(cmd, TestCommandLoadGame.LoadFaultKey);
+            if (!TestCommandLoadGame.TryParseLoadFault(loadFaultArg, out string loadFaultPhase))
+            {
+                ParsekLog.Warn(Tag,
+                    $"loadgame rejected reason={TestCommandLoadGame.LoadFaultArgInvalidReason} loadFault={loadFaultArg}");
+                SetExecResult("REJECTED", null, TestCommandLoadGame.LoadFaultArgInvalidReason);
+                return;
+            }
+            string loadFaultSceneRefusal =
+                TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, MapScene(HighLogic.LoadedScene));
+            if (loadFaultSceneRefusal != null)
+            {
+                ParsekLog.Warn(Tag,
+                    $"loadgame rejected reason={loadFaultSceneRefusal} loadFault={loadFaultArg} scene={HighLogic.LoadedScene}");
+                SetExecResult("REJECTED", null, loadFaultSceneRefusal);
+                return;
+            }
             // THE ADMIT SIDE OF RF-3/A1 IS LOGGED HERE, and it has to be: the refusal Warns
             // with its reason, but a load that was ADMITTED past the recording-active guard
             // used to be indistinguishable in KSP.log from a load taken with no recorder at
@@ -2406,6 +2452,9 @@ namespace Parsek.TestCommands
             // ParsekScenario.OnLoad is this load's: it consumes the fault or drops it.
             if (armBackupFault)
                 PreParsekBackup.ArmAutomationFaultForNextAttempt("LoadGame backupFault=fail");
+            if (loadFaultPhase != null)
+                PreParsekBackup.ArmAutomationLoadFault(
+                    loadFaultPhase, armed, "LoadGame " + TestCommandLoadGame.LoadFaultKey + "=" + loadFaultPhase);
 
             // playerLoad=true: the player's load of a save file. Stock's player load paths
             // (QuickSaveLoad's F9, the pause-menu and main-menu Load) fire onGameStatePostLoad

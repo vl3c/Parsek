@@ -2247,6 +2247,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void RunOptimizationPass_LiveContinuation_KeepsBoringTail_PlainPassTrimsIt()
+        {
+            // INFLIGHT-COMMIT-TRIMS-LIVE-TAIL: an in-flight commit after which the player keeps
+            // flying passes the active recording id; its quiet tail stays so the restore resumes
+            // it in place. The plain pass (the next commit, a cold load) trims it as before.
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            try
+            {
+                var rec = MakeRecordingWithBoringTail(17000, 17030, 17630,
+                    SegmentEnvironment.SurfaceMobile, SegmentEnvironment.SurfaceStationary);
+                rec.RecordingId = "live_rover";
+                rec.VesselName = "Rover";
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+
+                CommittedListOptimizer.RunOptimizationPass("live_rover");
+                Assert.Equal(17630, Assert.Single(RecordingStore.CommittedRecordings).EndUT);
+
+                CommittedListOptimizer.RunOptimizationPass();
+                double trimmedEnd = Assert.Single(RecordingStore.CommittedRecordings).EndUT;
+                Assert.True(trimmedEnd < 17630 && trimmedEnd >= 17030,
+                    $"plain pass should trim the tail, endUT={trimmedEnd}");
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        [Fact]
         public void RunOptimizationPass_UnsplitDrillRecording_KeepsResourceChangingTail_OnEveryPass()
         {
             // A recording that stays on the surface (rover drive, then parked with the drill

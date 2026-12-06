@@ -41,6 +41,8 @@ namespace Parsek.Tests
             typeof(RecordingGroupStore),
             // RecordingStore services (ARCH-RECORDINGSTORE-GOD-OBJECT): statics moved off the store.
             typeof(RecordingSidecarStore),
+            // SAVE-CLEAN-RECORDINGS-RECHECKED: the save gate's verified stamps.
+            typeof(SidecarVerifiedStamps),
             typeof(RecordingFileJanitor),
             typeof(SceneEntryVesselScope),
             typeof(CommittedTreeRestoreAttempt),
@@ -51,6 +53,8 @@ namespace Parsek.Tests
             // WARP-REQUEST-SURVIVES-A-FAILED-REWIND: a Warp to time request belongs to the game
             // it was armed in; no Warp to time path crosses a Cold load between arm and consume.
             typeof(WarpToTimeRequest),
+            // CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY: the claimed-vessel leave's queued message.
+            typeof(ClaimedPlayerVesselLeave),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -90,6 +94,7 @@ namespace Parsek.Tests
             FacilityStatePatcher.ResetForTesting();
             RecordingGroupStore.ResetForTesting();
             WarpToTimeRequest.ResetForTesting();
+            ClaimedPlayerVesselLeave.ResetForTesting();
             ResetColdLoaderStores();
         }
 
@@ -478,6 +483,13 @@ namespace Parsek.Tests
             // ParsekScenario.OnLoad (every load, Cold included): the far-watch drone ids are
             // dropped by CameraDroneIdentity.ClearOnLoad before anything reads them.
             [typeof(CameraDroneIdentity)] = () => CameraDroneIdentity.ClearOnLoad("load Cold"),
+            // ParsekScenario.OnLoad (every load, after the classification): a Cold load that is
+            // not the visit's own return clears the Mission Rewatch session.
+            [typeof(RewatchSession)] = () => RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER,
+                LoadReconcilePolicy.ColdReasonMainMenu),
+            // ParsekScenario.OnLoad (every load, Cold included): the OnLoadContext constructor
+            // takes the command seam's one-shot load fault (LoadGame loadFault=<phase>).
+            [typeof(PreParsekBackup)] = () => PreParsekBackup.TakeAutomationLoadFault(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).
@@ -503,9 +515,14 @@ namespace Parsek.Tests
             // LoadLedgerHeldWindow's Save cell: InstallAfterLoad(the loaded clock, the saved floor).
             [typeof(LedgerHeldWindow)] = () => LedgerHeldWindow.InstallAfterLoad(
                 0.0, LedgerHeldWindow.ReadSaved(EmptyScenarioNode()), "Load (Cold)"),
-            // The rewind vessel holds' Save cell: Replace(LoadFrom(node)).
-            [typeof(RewindVesselHold)] = () => RewindVesselHold.Replace(
-                RewindVesselHold.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The rewind vessel holds' Save cell: Replace(LoadFrom(node)), then the stock revert
+            // launch vessels saved beside them: ReplaceRevertLaunches(LoadRevertLaunchesFrom(node)).
+            [typeof(RewindVesselHold)] = () =>
+            {
+                RewindVesselHold.Replace(RewindVesselHold.LoadFrom(EmptyScenarioNode()), "load Cold");
+                RewindVesselHold.ReplaceRevertLaunches(
+                    RewindVesselHold.LoadRevertLaunchesFrom(EmptyScenarioNode()), "load Cold");
+            },
             // The removed replay flags' Save cell: Replace(LoadFrom(node)).
             [typeof(RemovedReplayFlags)] = () => RemovedReplayFlags.Replace(
                 RemovedReplayFlags.LoadFrom(EmptyScenarioNode()), "load Cold"),
@@ -888,7 +905,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=15"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=16"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 

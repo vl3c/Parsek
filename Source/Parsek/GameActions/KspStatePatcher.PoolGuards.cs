@@ -94,6 +94,83 @@ namespace Parsek
             return Math.Abs(delta) > 0.10 * currentPool;
         }
 
+        /// <summary>How a pool patch logs a large drawdown.</summary>
+        internal enum DrawdownLogKind
+        {
+            /// <summary>Not a suspicious drawdown: nothing to log.</summary>
+            None,
+            /// <summary>The drawdown is this patch taking back a payment stock made again
+            /// (design 3.15 step 5): one Info line naming the take-back.</summary>
+            TakeBack,
+            /// <summary>The #402 Warn: an earning channel may be missing.</summary>
+            Warn,
+        }
+
+        /// <summary>
+        /// Pure (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK): how a patch whose write is a
+        /// suspicious drawdown (<paramref name="suspicious"/>, <see cref="IsSuspiciousDrawdown"/>)
+        /// logs it. When the patch takes back <paramref name="takenBackTotal"/> stock paid again
+        /// for a repeat of a credited identity and the drawdown without that take-back
+        /// (<paramref name="delta"/> + take-back) is no longer suspicious, the drop is the
+        /// take-back itself: <see cref="DrawdownLogKind.TakeBack"/>. Any drawdown the take-back
+        /// does not explain keeps the Warn.
+        /// </summary>
+        internal static DrawdownLogKind ClassifySuspiciousDrawdownLog(
+            bool suspicious, double delta, double currentPool, double takenBackTotal)
+        {
+            if (!suspicious)
+                return DrawdownLogKind.None;
+            if (takenBackTotal > 0.0 && !double.IsNaN(takenBackTotal) && !double.IsInfinity(takenBackTotal)
+                && !IsSuspiciousDrawdown(delta + takenBackTotal, currentPool))
+                return DrawdownLogKind.TakeBack;
+            return DrawdownLogKind.Warn;
+        }
+
+        /// <summary>
+        /// The drawdown log of one pool patch (#402): the Warn, or, for a drawdown that is the
+        /// patch's own take-back (<see cref="ClassifySuspiciousDrawdownLog"/>), one Info line
+        /// naming it. Returns the kind logged.
+        /// </summary>
+        internal static DrawdownLogKind EmitSuspiciousDrawdownLog(
+            string patchName, bool suspicious, double delta, double current, double target,
+            StockPoolMeasurement measurement, bool hasSeed)
+        {
+            double takenBackTotal = measurement != null ? measurement.TakenBackTotal : 0.0;
+            DrawdownLogKind kind = ClassifySuspiciousDrawdownLog(suspicious, delta, current, takenBackTotal);
+            if (kind == DrawdownLogKind.Warn)
+            {
+                ParsekLog.Warn(Tag,
+                    $"{patchName}: suspicious drawdown delta={delta.ToString("F1", IC)} " +
+                    $"from current={current.ToString("F1", IC)} " +
+                    $"(>10% of pool, target={target.ToString("F1", IC)}) \u2014 " +
+                    $"earning channel may be missing. HasSeed={hasSeed}");
+            }
+            else if (kind == DrawdownLogKind.TakeBack)
+            {
+                ParsekLog.Info(Tag,
+                    $"{patchName}: drawdown delta={delta.ToString("F1", IC)} from current={current.ToString("F1", IC)} " +
+                    $"(target={target.ToString("F1", IC)}) is the take-back of " +
+                    $"{takenBackTotal.ToString("F1", IC)} stock paid again for " +
+                    $"{measurement.TakenBack.Count.ToString(IC)} row(s) the ledger already credited " +
+                    $"({FormatTakenBackIds(measurement)}) - not a missing earning channel");
+            }
+            return kind;
+        }
+
+        private static string FormatTakenBackIds(StockPoolMeasurement measurement)
+        {
+            if (measurement == null || measurement.TakenBack.Count == 0)
+                return "none";
+            const int maxIds = 5;
+            var ids = new List<string>();
+            for (int i = 0; i < measurement.TakenBack.Count && i < maxIds; i++)
+                ids.Add(measurement.TakenBack[i].Key ?? "");
+            string joined = string.Join(", ", ids.ToArray());
+            return measurement.TakenBack.Count > maxIds
+                ? joined + ", +" + (measurement.TakenBack.Count - maxIds).ToString(IC) + " more"
+                : joined;
+        }
+
         /// <summary>
         /// Clears the per-resource clamp-toast session latches. Called at a genuine
         /// new-session boundary (a fresh save load) so the first guarded clamp in a new
@@ -237,6 +314,11 @@ namespace Parsek
             EmitTakeBacks(pool, m, actions);
 
             string summary = StockPoolReference.FormatMeasurement(m);
+            for (int i = 0; i < m.TakenBackRecredited.Count; i++)
+                ParsekLog.Info(StockShadowTakeBack.Tag,
+                    $"Patch{resource}: row {m.TakenBackRecredited[i].Key} had its duplicate payment taken back " +
+                    $"and its walk effect rose by {m.TakenBackRecredited[i].Value.ToString("R", IC)} " +
+                    "(its witness left the effective ledger): credited by the write, not stepped as a stock payment");
             if (StockPoolReference.IsTakeBackFoundUnpaid(m, epsilon))
                 ParsekLog.Warn(StockShadowTakeBack.Tag,
                     $"Patch{resource}: take-back found no stock payment: took back " +
@@ -276,7 +358,8 @@ namespace Parsek
         /// </summary>
         internal static void EmitTakeBacks(StockPool pool, StockPoolMeasurement m, IReadOnlyList<GameAction> actions)
         {
-            if (m == null || (m.TakenBack.Count == 0 && m.TakeBackRepeatsRefused.Count == 0))
+            if (m == null || (m.TakenBack.Count == 0 && m.TakeBackRepeatsRefused.Count == 0
+                && m.SettledFromOlderSave.Count == 0))
                 return;
             var byId = new Dictionary<string, GameAction>(StringComparer.Ordinal);
             if (actions != null)
@@ -300,6 +383,14 @@ namespace Parsek
                 state.TakenBack.TryGetValue(m.TakeBackRepeatsRefused[i].Key, out already);
                 ParsekLog.Warn(StockShadowTakeBack.Tag,
                     StockShadowTakeBack.FormatTakeBackRefused(pool, m.TakeBackRepeatsRefused[i].Value, already, row));
+            }
+            for (int i = 0; i < m.SettledFromOlderSave.Count; i++)
+            {
+                GameAction row;
+                byId.TryGetValue(m.SettledFromOlderSave[i].Key, out row);
+                ParsekLog.Info(StockShadowTakeBack.Tag,
+                    StockShadowTakeBack.FormatSettledFromOlderSave(pool, m.SettledFromOlderSave[i].Value,
+                        state.LastPatchUT, m.SettledFromOlderSave[i].Key, row));
             }
         }
 

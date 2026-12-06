@@ -48,6 +48,7 @@ namespace Parsek
         // vessel switch the cached activePos belongs to a different craft and must be
         // discarded (otherwise the next scan would see a teleport-sized delta).
         private uint lastProximityActiveVesselPid;
+        private bool proximitySkippedForWatch;
 
         // ────────────────────────────────────────────────────────────
         //  Phase 6d: Ghost labels, spawn warnings, chain status
@@ -101,7 +102,7 @@ namespace Parsek
 
             ParsekLog.Info("Ghoster",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted, {2} kept live (Re-Fly vessel)",
+                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted, {2} kept live (Re-Fly vessel or another launch)",
                     chains.Count, ghostedCount, exemptCount));
         }
 
@@ -141,6 +142,11 @@ namespace Parsek
 
         internal static string LiveVesselGuidOrNull(uint pid)
         {
+            if (VesselGhoster.ResolveClaimedVesselForTesting != null)
+            {
+                VesselGhoster.ClaimedVesselForGhosting seamed = VesselGhoster.ResolveClaimedVesselForTesting(pid);
+                return seamed != null ? seamed.LaunchGuid : null;
+            }
             Vessel vessel = FlightRecorder.FindVesselByPid(pid);
             return vessel != null && vessel.id != Guid.Empty ? vessel.id.ToString("N") : null;
         }
@@ -158,9 +164,13 @@ namespace Parsek
             exemptCount = 0;
             // A live Re-Fly session's vessel is never despawned, however far ahead a committed
             // claim on it lies (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER). Its chain stays
-            // active; only the despawn is withheld. Any other claimed vessel, the active one
-            // included, is ghosted (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY).
+            // active; only the despawn is withheld. A live vessel on a claimed pid that is
+            // another launch of the craft (its launch guid, or the fresh rollout of this scene)
+            // is not the claimed vessel and stays live too; any other claimed vessel, the active
+            // one included, is ghosted (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY).
             uint reFlyVesselPid = ResolveReFlyVesselPid();
+            uint freshRolloutPid = SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid;
+            var notHeld = new List<KeyValuePair<uint, string>>();
             foreach (var kvp in chains)
             {
                 uint pid = kvp.Key;
@@ -198,9 +208,22 @@ namespace Parsek
                 // and only those that exist in the scene. Tree recordings may reference vessels
                 // that were never spawned (e.g., synthetic test data or vessels in a different
                 // SOI/scene).
+                notHeld.Clear();
                 List<uint> claimPids = VesselGhoster.RemoveChainGhostExemptions(
-                    ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull),
+                    ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull, freshRolloutPid, notHeld),
                     pid, chain, reFlyVesselPid, ref exemptCount);
+                for (int n = 0; n < notHeld.Count; n++)
+                {
+                    uint otherPid = notHeld[n].Key;
+                    if (!VesselGhoster.ClaimedVesselInScene(otherPid))
+                        continue;
+                    exemptCount++;
+                    ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                        "Chain vessel pid={0} kept live: {1} (chain={2} spawnUT={3:F1} chainLaunch={4} " +
+                        "liveLaunch={5}) - another launch of the claimed vessel's craft, not the claimed vessel",
+                        otherPid, notHeld[n].Value, pid, chain.SpawnUT, chain.LaunchGuid ?? "(none)",
+                        LiveVesselGuidOrNull(otherPid) ?? "(none)"));
+                }
                 for (int c = 0; c < claimPids.Count; c++)
                 {
                     uint claimPid = claimPids[c];
@@ -270,6 +293,16 @@ namespace Parsek
                 // Skip the active vessel — it's already in-game
                 if (leaf.RecordingId == activeRecordingId)
                     continue;
+
+                // A chain head the optimizer split off is a tree leaf too, but its vessel goes
+                // on in the chain tip (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+                if (!string.IsNullOrEmpty(leaf.ChainId) && RecordingChainQueries.IsChainMidSegment(leaf))
+                {
+                    ParsekLog.Info("Flight",
+                        $"SpawnTreeLeaves: leaf '{leaf.VesselName}' id={leaf.RecordingId} skipped: " +
+                        GhostPlaybackLogic.IntermediateChainSegmentSpawnReason);
+                    continue;
+                }
 
                 if (leaf.VesselSnapshot == null)
                 {
@@ -566,6 +599,33 @@ namespace Parsek
 
         internal void SpawnVesselOrChainTip(Recording rec, int index)
         {
+            // Mission Rewatch (design-mission-rewatch.md 6.1): once the rewatched mission ended
+            // (Ending) or a leave is under way, no real vessel (and no vessel-name link) is
+            // written into the rewound flight the restore is about to put back.
+            if (RewatchHooks.CallBlocksRealSpawns())
+            {
+                ParsekLog.InfoRateLimited(RewatchDecisions.Tag,
+                    "rewatch-spawn-refused|" + (rec?.RecordingId ?? "(none)"),
+                    $"Spawn refused for #{index} ({rec?.VesselName ?? "(unknown)"}) " +
+                    $"rec={rec?.RecordingId ?? "(none)"}: the rewatch is ending, no real vessel in its flight");
+                return;
+            }
+
+            // Spawner-side backstop for the chain-tip rule: every flight end-of-recording spawn
+            // (completion, warp-deferred flush, held-ghost retry, chain tip) passes here, and a
+            // non-tip chain segment's vessel goes on in the chain tip, so its own end spawn would
+            // be a duplicate (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+            if (rec != null && !string.IsNullOrEmpty(rec.ChainId)
+                && RecordingChainQueries.IsChainMidSegment(rec))
+            {
+                ParsekLog.InfoRateLimited("Spawner",
+                    "mid-chain-spawn-refused|" + (rec.RecordingId ?? "(none)"),
+                    $"Spawn refused for #{index} ({rec.VesselName ?? "(unknown)"}) " +
+                    $"rec={rec.RecordingId ?? "(none)"} chain={rec.ChainId} idx={rec.ChainIndex}: " +
+                    GhostPlaybackLogic.IntermediateChainSegmentSpawnReason);
+                return;
+            }
+
             // Spawner-side backstop for ComputePlaybackFlags' live-flown hold: every flight
             // end-of-recording spawn (completion, warp-deferred flush, held-ghost retry, chain
             // tip) passes here, and the recording being flown is the live vessel, so its
@@ -804,12 +864,48 @@ namespace Parsek
         /// in the future and would spawn a real vessel. Runs every 1.5s from Update().
         /// Fires a one-time screen notification when a new candidate enters range.
         /// </summary>
+        /// <summary>
+        /// Pure: does the proximity scan stand down? While any watch runs (a near watch, a far
+        /// watch with its camera drone, and so a rewatch) the active vessel is the camera's,
+        /// not the player's: the drone parks on the watched ghost, so its own end spawn read as
+        /// "a vessel is close" (owner request 2026-12-01 20:10Z, todo WATCH-PROXIMITY-TOAST).
+        /// </summary>
+        internal static bool ShouldSkipProximityForWatch(bool watchingGhost, bool cameraDroneExists)
+        {
+            return watchingGhost || cameraDroneExists;
+        }
+
+        /// <summary>The watch stand-down of <see cref="UpdateProximityCheck"/>, logged once per watch and at its end.</summary>
+        private bool SkipProximityForWatch()
+        {
+            bool watching = host.IsWatchingGhost;
+            bool drone = CameraDroneIdentity.Exists;
+            bool skip = ShouldSkipProximityForWatch(watching, drone);
+            if (skip && !proximitySkippedForWatch)
+            {
+                proximitySkippedForWatch = true;
+                host.proximityVelocitySamples.Clear();
+                ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Proximity check skipped while a watch runs (watching={0} drone={1}): no proximity notice and no Real Spawn Control candidates until it ends",
+                    watching, drone));
+            }
+            else if (!skip && proximitySkippedForWatch)
+            {
+                proximitySkippedForWatch = false;
+                ParsekLog.Info("Flight", "Proximity check resumed: the watch ended");
+            }
+            return skip;
+        }
+
         internal void UpdateProximityCheck()
         {
             if (Time.time < nextProximityCheckTime) return;
             nextProximityCheckTime = Time.time + ProximityCheckIntervalSec;
 
             host.nearbySpawnCandidates.Clear();
+
+            // No proximity scan, notice or Real Spawn Control candidate while a watch runs.
+            if (SkipProximityForWatch()) return;
 
             if (FlightGlobals.ActiveVessel == null) return;
 
@@ -1240,8 +1336,8 @@ namespace Parsek
 
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Warped to departure of \"{0}\" ({1:F0}s)",
-                    rec.VesselName, targetUT - currentUT), 5f);
+                    "Warped to departure of \"{0}\" ({1})",
+                    rec.VesselName, ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 5f);
         }
 
         /// <summary>
@@ -1308,8 +1404,8 @@ namespace Parsek
 
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Fast-forwarded to \"{0}\" ({1:F0}s)",
-                    rec.VesselName, targetUT - currentUT), 3f);
+                    "Fast-forwarded to \"{0}\" ({1})",
+                    rec.VesselName, ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 3f);
         }
 
         /// <summary>
@@ -1366,7 +1462,8 @@ namespace Parsek
 
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Fast-forwarded to {0} ({1:F0}s)", label, targetUT - currentUT), 3f);
+                    "Fast-forwarded to {0} ({1})", label,
+                    ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 3f);
         }
 
         /// <summary>
@@ -1432,8 +1529,8 @@ namespace Parsek
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Warped to departure of \"{0}\" ({1:F0}s)",
-                    rec.VesselName, targetUT - currentUT), 5f);
+                    "Warped to departure of \"{0}\" ({1})",
+                    rec.VesselName, ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 5f);
             return true;
         }
 

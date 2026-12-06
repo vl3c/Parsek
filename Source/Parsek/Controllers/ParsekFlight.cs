@@ -497,6 +497,13 @@ namespace Parsek
             public string anchorRecordingId;
             public int anchorSectionIndex;
 
+            // True when the placement showed a controllable ghost's ALIGNED attitude (nose along
+            // the orbital velocity); false for the recorded attitude. Set by each placement site,
+            // read only by the final writer's seam ease (GhostAttitudeSeams).
+            public bool attitudeAligned;
+            // The aligned placement's coast run, segment and pre-turn target
+            // (design-ghost-attitude-seams.md 5), read by the same seam ease.
+            public GhostCoastPlacement coast;
         }
 
         internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();
@@ -1180,6 +1187,34 @@ namespace Parsek
         /// </summary>
         internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => cachedLoopUnits;
 
+        // The map group lookup over this controller's own recording-to-sections cache
+        // (docs/dev/design-map-lines-by-section.md 2.2, 2.7): the Recordings table's tree
+        // builder (the whole committed tree as the mission, ERS-effective ids, live body
+        // facts), read by the polyline Driver through IRecordingSectionSource to decide each
+        // run's forward window (3.1). Instance state, built on the first question.
+        private RecordingSectionCache mapSectionCache;
+        private MapGroupLookup mapGroupLookup;
+
+        /// <summary>
+        /// The map group lookup, synced to the current section cache key (the committed list,
+        /// the supersede rows, the display names): when the key moved the cache drops its
+        /// trees and the lookup its groups. A steady frame reads three integers.
+        /// </summary>
+        internal MapGroupLookup CurrentMapGroupLookup
+        {
+            get
+            {
+                if (mapSectionCache == null)
+                {
+                    mapSectionCache = new RecordingSectionCache(RecordingsTableUI.BuildSectionMap);
+                    mapGroupLookup = new MapGroupLookup(mapSectionCache, RecordingOptimizer.ResolveBodyFacts);
+                }
+                if (mapSectionCache.Sync(RecordingsTableUI.CurrentSectionCacheKey()))
+                    mapGroupLookup.Invalidate();
+                return mapGroupLookup;
+            }
+        }
+
         // Phase 4 decision-only shadow (design §6.7): the flight-map scene adapter the
         // ShadowRenderDriver runs the new pipeline against. The shadow is always enabled
         // (ShadowRenderDriver.Enabled is always true now that 8e S4 dropped the director-drive gate;
@@ -1238,6 +1273,8 @@ namespace Parsek
             Log("Parsek Flight loaded.");
 
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
+            GameEvents.onHideUI.Add(OnHideUIForRewatchOverlay);
+            GameEvents.onShowUI.Add(OnShowUIForRewatchOverlay);
             GameEvents.onFlightReady.Add(OnFlightReady);
             GameEvents.onVesselWillDestroy.Add(OnVesselWillDestroy);
             GameEvents.onVesselSituationChange.Add(OnVesselSituationChange);
@@ -1297,6 +1334,9 @@ namespace Parsek
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
+            // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
+            // drawn standing at its first point before its start.
+            engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.
@@ -1538,6 +1578,10 @@ namespace Parsek
             // The UI-scale lock sweep runs before the pause gate so a window hidden by
             // the pause menu never leaves the game input locked.
             ParsekUiScale.SweepStaleLocks();
+            // The Mission Rewatch entry curtain (black until the pad framing is on screen) is drawn
+            // first, before the pause gate returns, so an open pause menu never uncovers the drone's
+            // parking orbit.
+            farWatch?.DrawRewatchCurtain();
             if (PauseMenuGate.IsPauseMenuOpen())
             {
                 // The Watching box is hidden under the pause menu: free its click block.
@@ -1563,10 +1607,24 @@ namespace Parsek
             // (ParsekDialogGate). Markers and ghost labels stay, as world-anchored marks.
             bool parsekDialogOpen = ParsekDialogGate.IsParsekDialogOpen();
 
+            // Mission Rewatch (design-mission-rewatch.md 2, step 3): the Watching box reads
+            // "Rewatching: ..." while Watching; it stays hidden under the entry curtain, during the
+            // end countdown and the leave, and while F2 hides the game's UI.
+            RewatchOverlayMode rewatchOverlay = RewatchHooks.CallOverlayFacts().Mode;
+            bool rewatchBoxHidden = RewatchOverlayHidden(rewatchOverlay,
+                farWatch != null && farWatch.IsRewatchCurtainDrawn, uiHiddenByF2);
+            NoteRewatchOverlay(rewatchOverlay, rewatchBoxHidden);
             if (watchMode.IsWatchingGhost && !parsekDialogOpen)
             {
-                using (ParsekUiScale.BeginHost("WatchOverlay"))
-                    watchMode.DrawWatchModeOverlay();
+                if (rewatchBoxHidden)
+                {
+                    watchMode.ReleaseWatchOverlayInput("rewatch-overlay-hidden");
+                }
+                else
+                {
+                    using (ParsekUiScale.BeginHost("WatchOverlay"))
+                        watchMode.DrawWatchModeOverlay();
+                }
             }
             else if (parsekDialogOpen)
             {
@@ -1584,6 +1642,12 @@ namespace Parsek
             {
                 using (ParsekUiScale.BeginHost("Flight"))
                     DrawFlightWindows();
+            }
+            else if (!showUI && !parsekDialogOpen && !uiHiddenByF2 && RewatchHooks.CallIsInVisitFlight())
+            {
+                // A rewatch's F opens the Profile window with the main window closed: it draws alone.
+                using (ParsekUiScale.BeginHost("Flight"))
+                    ui.DrawMissionProfileWindowIfOpen(windowRect);
             }
         }
 
@@ -1750,6 +1814,8 @@ namespace Parsek
         private void UnregisterGameEvents()
         {
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneChangeRequested);
+            GameEvents.onHideUI.Remove(OnHideUIForRewatchOverlay);
+            GameEvents.onShowUI.Remove(OnShowUIForRewatchOverlay);
             GameEvents.onFlightReady.Remove(OnFlightReady);
             GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroy);
             GameEvents.onVesselSwitching.Remove(OnVesselSwitchingForFarWatch);
@@ -2021,6 +2087,12 @@ namespace Parsek
             return watchMode.TryGetWatchedGhostAnchorWorldPosition(out worldPosition, out rendered);
         }
 
+        /// <summary>The rewatch's map Tab body (the seam's probe; the key runs it from the watch camera).</summary>
+        internal RewatchTabRecenterTarget RecenterRewatchMapCameraLikeTheTabKey()
+        {
+            return watchMode.RecenterRewatchMapCamera("seam");
+        }
+
         /// <summary>
         /// The W key's body (<see cref="HandleInput"/>) for the seam's <c>FarWatch op=cycle</c>:
         /// the watch-mode cycle, run only while a ghost is watched, as the key is.
@@ -2053,6 +2125,20 @@ namespace Parsek
             return watchMode.ResolveWatchPlaybackUT(rec, state, currentUT, index);
         }
 
+        /// <summary>
+        /// The mission loop unit of member <paramref name="index"/> waits for its next launch
+        /// (the span clock's inter-cycle tail, every member hidden): the far watch's mission copy
+        /// step must not read the span-end clock as a flying copy (item 31).
+        /// </summary>
+        internal bool IsMissionBetweenLaunchesForFarWatch(int index, Recording rec, double currentUT)
+        {
+            if (engine == null || rec == null)
+                return false;
+            return engine.TryResolveUnitMemberPlaybackUT(
+                    index, currentUT, rec.StartUT, rec.EndUT, out _, out bool betweenLaunches)
+                && betweenLaunches;
+        }
+
         private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
         {
             if (engine == null || engine.overlapGhosts == null || watchMode == null || !watchMode.IsWatchingGhost
@@ -2072,6 +2158,8 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        /// <summary>The far watch is a Mission Rewatch's (design-mission-rewatch.md 5.4).</summary>
+        internal bool IsRewatchForWatch => farWatch != null && farWatch.IsRewatch;
         internal bool IsFarWatchFollowingSettledForWatch =>
             farWatch != null && farWatch.State == FarWatchState.Following && farWatch.IsFollowingGhost;
         internal string FarWatchStateNameForWatch => farWatch != null ? farWatch.State.ToString() : "none";
@@ -2325,8 +2413,13 @@ namespace Parsek
             // the scene-entry initial focus fired before this point and was ignored.
             ParsekScenario.NoteFlightSceneReadyForVesselSwitchFlag();
             LogFlightReadyFocus();
-            // A loaded game never holds a camera drone: every save strips it (design 9).
-            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u);
+            // A loaded game never holds a camera drone: every save strips it (design 9). The one
+            // drone a load brings on purpose is a Mission Rewatch flight start's own
+            // (design-mission-rewatch.md 5.3), which the check skips.
+            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u,
+                RewatchSession.State == RewatchState.Entering ? RewatchSession.DronePid : 0u);
+            // Mission Rewatch: the far watch adopts that drone with no ship (design 5.4).
+            RewatchSession.OnFlightReady(this);
             Log("Flight ready. Checking for pending recordings...");
             RecorderStateLog.RecState("OnFlightReady", CaptureRecorderState());
 
@@ -2488,9 +2581,17 @@ namespace Parsek
             }
 
             // Phase 6b: Evaluate ghost chains and ghost claimed vessels
+            uint flightReadyPlayerPid = activeVessel != null ? activeVessel.persistentId : 0u;
+            bool playerGhostedBeforeChainFeed = flightReadyPlayerPid != 0
+                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
             SpawnHost.EvaluateAndApplyGhostChains();
+            bool playerGhostedByChainFeed = !playerGhostedBeforeChainFeed && flightReadyPlayerPid != 0
+                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
             PlaybackHost.RestoreReFlyInvokeHoldsFromMarker(Planetarium.GetUniversalTime());
             PlaybackHost.RestoreRewindVesselHolds(Planetarium.GetUniversalTime());
+            // A flight load outside Re-Fly onto a vessel a committed flight claims: the chain
+            // feed ghosted it, so the player leaves for the Space Center (design 12.5).
+            OnFlightReadyClaimedPlayerVesselLeave(flightReadyPlayerPid, playerGhostedByChainFeed);
 
             // Capture active vessel PID at scene entry for stateless spawn dedup bypass.
             // After revert, the pad vessel shares the same PID as recorded vessels — at
@@ -2681,6 +2782,8 @@ namespace Parsek
             bool rightBracket = Input.GetKeyDown(KeyCode.RightBracket);
             bool vKey = Input.GetKeyDown(KeyCode.V);
             bool wKey = Input.GetKeyDown(KeyCode.W);
+            // F in a rewatch toggles the rewatched mission's Profile window (design-mission-rewatch.md 13).
+            bool fKey = Input.GetKeyDown(KeyCode.F);
 
             // Suppress watch-mode shortcuts while a text field (recording rename,
             // settings text fields, etc.) holds keyboard focus. W is the load-bearing
@@ -2700,7 +2803,12 @@ namespace Parsek
             // [ or ] during a far watch (design-far-watch.md 12.2): the watch ends and the camera
             // returns to the ship, in a follow watch and a hold watch alike (stock's own vessel
             // cycling is input-locked while the drone holds focus).
-            if (farWatch != null && farWatch.IsRunning && (leftBracket || rightBracket))
+            // [ or ] during the watch-end countdown ends the watch at once, an end spawn's
+            // hand-off included (todo WATCH-END-COUNTDOWN).
+            if ((leftBracket || rightBracket) && watchMode.TrySkipEndCountdownByKey())
+            {
+            }
+            else if (farWatch != null && farWatch.IsRunning && (leftBracket || rightBracket))
             {
                 farWatch.OnCycleKey(leftBracket);
             }
@@ -2726,6 +2834,67 @@ namespace Parsek
             {
                 watchMode.CycleToNextWatchable();
             }
+
+            // F - the rewatched mission's Profile window, only in a rewatch's Watching state
+            // (owner ruling 2026-12-01 19:57Z: "F is good"; a normal watch keeps no F). Stock F
+            // (SAS hold) is input-locked on the drone (FarWatchController.InputLockMaskFor); the
+            // raw poll here is unaffected by the lock, as W and V are.
+            if (fKey)
+                ToggleRewatchProfileFromKey();
+        }
+
+        /// <summary>
+        /// The rewatch's F key: opens the rewatched mission's Profile window (its rows ahead of the
+        /// clock carry the jump's `&gt;`), or closes it. A press outside a rewatch's Watching state,
+        /// or while a text field holds focus, does nothing.
+        /// </summary>
+        internal bool ToggleRewatchProfileFromKey()
+        {
+            if (!RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused()))
+                return false;
+            return ToggleRewatchProfile("F", out bool _, out string _, out string _);
+        }
+
+        /// <summary>
+        /// The F key's body, shared by the key and the seam's <c>Rewatch op=profile</c> (which skips
+        /// only the keyboard read and the text-field focus guard): toggles the rewatched mission's
+        /// Profile through <c>ParsekUI.ToggleProfileWindowForRewatch</c>. False, with one Warn,
+        /// when the visit names no tree or the flight has no UI. <paramref name="source"/> heads
+        /// the log line ("F" for the key, "seam" for the op).
+        /// </summary>
+        internal bool ToggleRewatchProfile(string source, out bool open, out string treeId, out string title)
+        {
+            open = false;
+            if (!ResolveRewatchProfileTarget(out treeId, out Mission mission, out title))
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, source + ": no Profile window to toggle (ui=" + (ui != null)
+                    + " tree=" + (treeId ?? "(none)") + ")");
+                return false;
+            }
+            open = ui.ToggleProfileWindowForRewatch(treeId, mission != null ? mission.Id : null, title);
+            ParsekLog.Info(RewatchDecisions.Tag, source + ": Profile window " + (open ? "opened" : "closed")
+                + " mission=\"" + (title ?? "") + "\" tree=" + treeId + " mainWindow=" + (showUI ? "open" : "closed"));
+            return true;
+        }
+
+        /// <summary>Whether the Profile window is open on the rewatched mission (the seam's open / close variants).</summary>
+        internal bool IsRewatchProfileOpen()
+        {
+            string treeId = RewatchSession.MissionTreeId;
+            return ui != null && !string.IsNullOrEmpty(treeId) && ui.IsProfileWindowOpenForRewatch(treeId);
+        }
+
+        /// <summary>
+        /// The window the F key toggles: the visit's tree, its original mission (or none) and the
+        /// title (the mission's name, else the overlay's). False when there is no tree or no UI.
+        /// </summary>
+        internal bool ResolveRewatchProfileTarget(out string treeId, out Mission mission, out string title)
+        {
+            treeId = RewatchSession.MissionTreeId;
+            mission = string.IsNullOrEmpty(treeId) ? null : MissionStore.FindOriginalMission(treeId);
+            title = mission != null && !string.IsNullOrEmpty(mission.Name) ? mission.Name
+                : RewatchHooks.CallOverlayFacts().MissionName;
+            return ui != null && !string.IsNullOrEmpty(treeId);
         }
 
         /// <summary>
@@ -2959,6 +3128,16 @@ namespace Parsek
                 watchMode.EnterWatchMode(index);
                 return;
             }
+            if (d == FarWatchWatchRequest.RefusedNotRewatchMission)
+            {
+                // The mission-only rule (design-mission-rewatch.md 2): one line per refused press.
+                var committedForLog = RecordingStore.CommittedRecordings;
+                string name = index >= 0 && index < committedForLog.Count && committedForLog[index] != null
+                    ? committedForLog[index].VesselName : "(none)";
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Watch refused rec=#{0} vessel='{1}': not a vessel of the rewatched mission", index, name));
+                return;
+            }
             ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "watch request refused rec=#{0} decision={1} state={2} reason={3}",
                 index, d, stateBefore, hover ?? "(none)"));
@@ -3033,6 +3212,95 @@ namespace Parsek
         }
 
         internal FarWatchController FarWatch => farWatch;
+
+        /// <summary>
+        /// Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatch
+        /// flight's drone with no ship. The session reaches the far watch only through here.
+        /// </summary>
+        internal bool AdoptRewatchDroneForSession(Vessel drone, int rootIndex, out string refusal)
+        {
+            refusal = null;
+            if (farWatch == null)
+            {
+                refusal = "no-far-watch";
+                return false;
+            }
+            return farWatch.AdoptRewatchDrone(drone, rootIndex, out refusal);
+        }
+
+        /// <summary>
+        /// Loads the Space Center with the scene-exit interceptor's one-shot bypass token armed,
+        /// so the Merge / Discard dialog and its persistent write do not run (Mission Rewatch's
+        /// cold return, design-mission-rewatch.md 6.3).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void LoadSpaceCenterPastTheSceneExitInterceptor(string reason)
+        {
+            ParsekLog.Info("Flight", "Space Center load past the scene-exit interceptor reason=" + (reason ?? "(none)"));
+            SceneExitInterceptor.s_AllowNextLoadScene = true;
+            SceneExitInterceptor.s_AllowNextLoadSceneDestination = GameScenes.SPACECENTER;
+            HighLogic.LoadScene(GameScenes.SPACECENTER);
+        }
+
+        /// <summary>
+        /// Loads <paramref name="destination"/> past the scene-exit interceptor the same way
+        /// (Mission Rewatch's return to the main menu after a pause-menu Main Menu, design 6.1).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void LoadScenePastTheSceneExitInterceptor(GameScenes destination, string reason)
+        {
+            ParsekLog.Info("Flight", "Scene load past the scene-exit interceptor dest=" + destination
+                + " reason=" + (reason ?? "(none)"));
+            SceneExitInterceptor.s_AllowNextLoadScene = true;
+            SceneExitInterceptor.s_AllowNextLoadSceneDestination = destination;
+            HighLogic.LoadScene(destination);
+        }
+
+        // F2 (stock's onHideUI / onShowUI): the rewatch overlay hides with the game's UI.
+        private bool uiHiddenByF2;
+        private RewatchOverlayMode lastRewatchOverlayMode = RewatchOverlayMode.None;
+        private bool lastRewatchBoxHidden;
+
+        private void OnHideUIForRewatchOverlay()
+        {
+            uiHiddenByF2 = true;
+            if (RewatchHooks.CallIsRunning())
+                ParsekLog.Verbose(RewatchDecisions.Tag, "overlay: F2 hid the game's UI; the Rewatching box hides with it");
+        }
+
+        private void OnShowUIForRewatchOverlay()
+        {
+            uiHiddenByF2 = false;
+            if (RewatchHooks.CallIsRunning())
+                ParsekLog.Verbose(RewatchDecisions.Tag, "overlay: F2 showed the game's UI again");
+        }
+
+        /// <summary>
+        /// Pure: the Watching box is held back in a rewatch when the session hides it (the entry,
+        /// the countdown, a leave), while the entry curtain is drawn, or while F2 hides the UI.
+        /// Outside a rewatch it is never held back here.
+        /// </summary>
+        internal static bool RewatchOverlayHidden(RewatchOverlayMode mode, bool curtainDrawn, bool uiHidden)
+        {
+            if (mode == RewatchOverlayMode.None)
+                return false;
+            return mode == RewatchOverlayMode.Hidden || curtainDrawn || uiHidden;
+        }
+
+        // One line per change of what the rewatch overlay does (OnGUI runs several times a frame).
+        private void NoteRewatchOverlay(RewatchOverlayMode mode, bool hidden)
+        {
+            if (mode == lastRewatchOverlayMode && hidden == lastRewatchBoxHidden)
+                return;
+            if (mode != RewatchOverlayMode.None || lastRewatchOverlayMode != RewatchOverlayMode.None)
+                ParsekLog.Info(RewatchDecisions.Tag, "overlay mode=" + mode + " boxHidden=" + hidden
+                    + " (curtain=" + (farWatch != null && farWatch.IsRewatchCurtainDrawn) + " f2=" + uiHiddenByF2 + ")");
+            lastRewatchOverlayMode = mode;
+            lastRewatchBoxHidden = hidden;
+        }
+
+        /// <summary>The far watch has adopted a rewatch drone (the seam's start completion reads it).</summary>
+        internal bool IsRewatchAdopted => farWatch != null && farWatch.IsRewatch;
 
         /// <summary>A far watch was just started for <paramref name="index"/> and has not entered watch mode yet (12.2).</summary>
         internal bool IsFarWatchStartingFor(int index)
@@ -3239,6 +3507,33 @@ namespace Parsek
             worldRotation = Quaternion.identity;
             return watchMode != null && watchMode.TryGetWatchedGhostRootPose(out worldPosition, out worldRotation);
         }
+        /// <summary>
+        /// W in a far watch to a newer copy of the watched recording (design-far-watch.md 13 #30):
+        /// the W buttons' decision for the slot's copy, which is not the watched copy. The range
+        /// is read from the ship (<see cref="GhostDistanceToShipForFarWatch"/>).
+        /// </summary>
+        internal FarWatchWatchRequest DecideFarWatchRequestForLoopCopy(int index, out double distanceToShip,
+            out bool onShipBody)
+        {
+            distanceToShip = double.NaN;
+            onShipBody = false;
+            if (farWatch == null)
+                return FarWatchWatchRequest.RefusedNoReading;
+            var committed = RecordingStore.CommittedRecordings;
+            bool resolvable = index >= 0 && index < committed.Count && committed[index] != null
+                && engine != null && engine.ghostStates.ContainsKey(index);
+            onShipBody = resolvable && IsGhostOnShipBody(index);
+            distanceToShip = resolvable ? GhostDistanceToShipForFarWatch(index) : double.NaN;
+            return farWatch.DecideWatchRequest(index, resolvable, false, onShipBody, distanceToShip,
+                "w-loop-copy", false, out _);
+        }
+
+        /// <summary>Carries out a far-watch-owned W decision for a loop copy (the hand-back).</summary>
+        internal bool ActOnFarWatchRequestForLoopCopy(FarWatchWatchRequest d, int index, string recordingId)
+        {
+            return farWatch != null && farWatch.ActOnWatchRequest(d, index, recordingId);
+        }
+
         /// <summary>The loop cycle the engine slot of <paramref name="index"/> draws, or -1.</summary>
         internal long SlotLoopCycleForFarWatch(int index)
         {
@@ -3578,39 +3873,100 @@ namespace Parsek
         /// Pure: every vessel pid an active chain holds back on a flight load, the chain key
         /// first, then each claim folded into it (a tug that docks to a depot and carries it to
         /// a station ends both: the walker folds the station's chain into the depot's, and
-        /// ghosting the key alone leaves the stale station live for the tip to adopt). A folded
-        /// claim whose live vessel is conclusively another launch of the same craft (a
-        /// craft-baked pid) is left out; the key keeps its pid-only ghosting.
+        /// ghosting the key alone leaves the stale station live for the tip to adopt). A pid
+        /// whose live vessel is conclusively another launch of the same craft (a craft-baked
+        /// pid: the claim's launch guid and the live one both known and not joined by a link
+        /// row) is left out, the key included (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY:
+        /// a fresh launch of the claimed vessel's craft keeps its pid when the claimed vessel is
+        /// not live). An unknown guid on either side keeps the pid held: every doubt seals.
         /// <paramref name="liveGuidOf"/> answers the live vessel's launch guid for a pid (null
         /// when unknown or not live).
         /// </summary>
         internal static List<uint> SelectChainPidsToGhost(
             uint chainKey, GhostChain chain, Func<uint, string> liveGuidOf)
         {
+            return SelectChainPidsToGhost(chainKey, chain, liveGuidOf, 0u, null);
+        }
+
+        /// <summary>
+        /// <see cref="SelectChainPidsToGhost(uint, GhostChain, Func{uint, string})"/> for the
+        /// flight load, which also knows the vessel that rolled out fresh from the editor in
+        /// this scene (<paramref name="freshRolloutPid"/>, 0 = none,
+        /// <see cref="SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid"/>): a brand-new
+        /// launch is never the vessel a committed flight claims, even when the claim carries no
+        /// launch guid. Every pid left out is added to <paramref name="notHeld"/> (when not null)
+        /// with its reason, <see cref="ChainClaimNotHeldOtherLaunch"/> or
+        /// <see cref="ChainClaimNotHeldFreshRollout"/>.
+        /// </summary>
+        internal static List<uint> SelectChainPidsToGhost(
+            uint chainKey, GhostChain chain, Func<uint, string> liveGuidOf, uint freshRolloutPid,
+            List<KeyValuePair<uint, string>> notHeld)
+        {
             var pids = new List<uint>();
+            var seen = new HashSet<uint>();
             if (chainKey != 0)
-                pids.Add(chainKey);
+            {
+                seen.Add(chainKey);
+                string keyGuid = chain != null && chain.OriginalVesselPid == chainKey ? chain.LaunchGuid : null;
+                TryHoldChainClaim(chainKey, keyGuid, chainKey, liveGuidOf, freshRolloutPid, pids, notHeld);
+            }
             if (chain == null || chain.ClaimedVessels == null)
                 return pids;
             List<ChainClaimedVessel> held = chain.HeldBackVessels();
             for (int i = 0; i < held.Count; i++)
             {
                 ChainClaimedVessel claim = held[i];
-                if (claim.Pid == 0 || pids.Contains(claim.Pid))
+                if (claim.Pid == 0 || !seen.Add(claim.Pid))
                     continue;
-                string liveGuid = liveGuidOf != null ? liveGuidOf(claim.Pid) : null;
-                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(liveGuid, claim.LaunchGuid))
-                {
-                    ParsekLog.Verbose("Ghoster",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Folded chain claim not held back: pid={0} chain={1} liveLaunch={2} claimLaunch={3} " +
-                            "(another launch of the same craft)",
-                            claim.Pid, chainKey, liveGuid, claim.LaunchGuid ?? "(none)"));
-                    continue;
-                }
-                pids.Add(claim.Pid);
+                TryHoldChainClaim(claim.Pid, claim.LaunchGuid, chainKey, liveGuidOf, freshRolloutPid, pids, notHeld);
             }
             return pids;
+        }
+
+        internal const string ChainClaimNotHeldOtherLaunch = "other-launch";
+        internal const string ChainClaimNotHeldFreshRollout = "fresh-rollout";
+
+        /// <summary>
+        /// Pure: why the live vessel on a chain-claimed pid is not the claimed vessel, or null
+        /// when it is (or may be) and stays held. <see cref="ChainClaimNotHeldFreshRollout"/>
+        /// when it is the vessel that rolled out fresh from the editor in this scene;
+        /// <see cref="ChainClaimNotHeldOtherLaunch"/> when its launch guid and the claim's are
+        /// both known and differ with no link row joining them
+        /// (<see cref="VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks"/>).
+        /// </summary>
+        internal static string ResolveChainClaimNotHeldReason(
+            uint pid, string claimGuid, string liveGuid, uint freshRolloutPid)
+        {
+            if (pid == 0)
+                return null;
+            if (freshRolloutPid != 0 && pid == freshRolloutPid)
+                return ChainClaimNotHeldFreshRollout;
+            if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(liveGuid, claimGuid))
+                return ChainClaimNotHeldOtherLaunch;
+            return null;
+        }
+
+        private static void TryHoldChainClaim(
+            uint pid, string claimGuid, uint chainKey, Func<uint, string> liveGuidOf, uint freshRolloutPid,
+            List<uint> pids, List<KeyValuePair<uint, string>> notHeld)
+        {
+            string liveGuid = liveGuidOf != null ? liveGuidOf(pid) : null;
+            string reason = ResolveChainClaimNotHeldReason(pid, claimGuid, liveGuid, freshRolloutPid);
+            if (reason == null)
+            {
+                pids.Add(pid);
+                return;
+            }
+            if (notHeld != null)
+                notHeld.Add(new KeyValuePair<uint, string>(pid, reason));
+            // Asked per frame by the Space Center / Tracking Station disposal gate: rate-limited
+            // per pid and reason (a changed answer prints at once).
+            ParsekLog.VerboseRateLimited("Ghoster",
+                string.Format(CultureInfo.InvariantCulture, "chain-claim-not-held|{0}|{1}|{2}", pid, chainKey, reason),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Chain claim not held back: pid={0} chain={1} reason={2} liveLaunch={3} claimLaunch={4} " +
+                    "(not the claimed vessel)",
+                    pid, chainKey, reason, liveGuid ?? "(none)", claimGuid ?? "(none)"));
         }
 
         /// <summary>

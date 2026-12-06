@@ -89,25 +89,46 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The slowest horizontal speed (m/s) whose direction the horizon heading follows. Below it
+        /// the direction is noise (a vertical liftoff's first metres read 0.1 m/s pointing anywhere,
+        /// the owner's Steam rewatch 2026-12-01), so the heading holds the last forward.
+        /// </summary>
+        internal const float HorizonUsableSpeedMetersPerSecond = 1f;
+
+        /// <summary>
         /// Computes the forward vector used by horizon-locked watch mode from an
         /// already-resolved heading velocity. Returns the projected horizon velocity and
-        /// the fallback source for diagnostics/tests.
+        /// the fallback source for diagnostics/tests. A ghost with no usable velocity and no
+        /// last forward (a watch entry on a stationary ghost, the pad countdown) faces the
+        /// surface north stock's FlightCamera frames a landed vessel in (<c>FoRModes.SRF_NORTH</c>:
+        /// north along <paramref name="northAxis"/>, the body's spin axis, in the horizon plane);
+        /// a zero <paramref name="northAxis"/>, or a pole, keeps the arbitrary perpendicular.
         /// </summary>
         internal static (Vector3 forward, Vector3 horizonVelocity, HorizonForwardSource source)
-            ComputeWatchHorizonForward(Vector3 up, Vector3 headingVelocity, Vector3 lastForward)
+            ComputeWatchHorizonForward(Vector3 up, Vector3 headingVelocity, Vector3 lastForward,
+                Vector3 northAxis = default(Vector3))
         {
             Vector3 horizonVelocity = Vector3.ProjectOnPlane(headingVelocity, up);
             Vector3 forward = horizonVelocity;
             HorizonForwardSource source = HorizonForwardSource.ProjectedVelocity;
-            if (forward.sqrMagnitude < 0.01f)
+            float usable = HorizonUsableSpeedMetersPerSecond;
+            if (forward.sqrMagnitude < usable * usable)
             {
                 forward = Vector3.ProjectOnPlane(lastForward, up);
                 if (forward.sqrMagnitude < 0.0001f)
                 {
-                    forward = Vector3.Cross(up, Vector3.right);
-                    if (forward.sqrMagnitude < 0.0001f)
-                        forward = Vector3.Cross(up, Vector3.forward);
-                    source = HorizonForwardSource.ArbitraryPerpendicularFallback;
+                    forward = Vector3.ProjectOnPlane(northAxis, up);
+                    if (northAxis.sqrMagnitude > 0.0001f && forward.sqrMagnitude > 0.0001f * northAxis.sqrMagnitude)
+                    {
+                        source = HorizonForwardSource.StationaryNorth;
+                    }
+                    else
+                    {
+                        forward = Vector3.Cross(up, Vector3.right);
+                        if (forward.sqrMagnitude < 0.0001f)
+                            forward = Vector3.Cross(up, Vector3.forward);
+                        source = HorizonForwardSource.ArbitraryPerpendicularFallback;
+                    }
                 }
                 else
                 {
@@ -129,7 +150,7 @@ namespace Parsek
                 double altitude,
                 Vector3 up, Vector3 surfaceVelocity, GhostSurfaceVelocitySource surfaceSource,
                 Vector3 playbackVelocity, Vector3 rotatingFrameVelocity,
-                Vector3 lastForward)
+                Vector3 lastForward, Vector3 northAxis = default(Vector3))
         {
             Vector3 headingVelocity = ResolveWatchHeadingVelocity(
                 hasAtmosphere, atmosphereDepth, inverseRotThresholdAltitude, altitude,
@@ -137,7 +158,7 @@ namespace Parsek
                 playbackVelocity, rotatingFrameVelocity,
                 out string headingFrame);
             var (forward, horizonVelocity, source) =
-                ComputeWatchHorizonForward(up, headingVelocity, lastForward);
+                ComputeWatchHorizonForward(up, headingVelocity, lastForward, northAxis);
             return (forward, horizonVelocity, headingVelocity, headingFrame, source);
         }
 

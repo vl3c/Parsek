@@ -25,6 +25,20 @@ namespace Parsek.Tests
     internal static class SourceScanText
     {
         /// <summary>
+        /// <paramref name="source"/> with every line ending made <c>\n</c> (a <c>\r\n</c> pair
+        /// and a lone <c>\r</c> alike). A gate that anchors on a multi-line literal or splits on
+        /// <c>\n</c> reads its sources through this, so a Windows checkout
+        /// (<c>core.autocrlf=true</c>) gets the same verdicts as a Linux one.
+        /// </summary>
+        internal static string NormalizeLineEndings(string source)
+            => source == null ? null : source.Replace("\r\n", "\n").Replace('\r', '\n');
+
+        /// <summary>A source file read with its line endings normalized
+        /// (<see cref="NormalizeLineEndings"/>).</summary>
+        internal static string ReadSourceText(string path)
+            => NormalizeLineEndings(System.IO.File.ReadAllText(path));
+
+        /// <summary>
         /// Returns <paramref name="source"/> with every <c>//</c> line comment (<c>///</c>
         /// doc comments included) and every <c>/* */</c> block comment replaced by spaces,
         /// leaving string and character literals untouched: <c>"http://x"</c> and

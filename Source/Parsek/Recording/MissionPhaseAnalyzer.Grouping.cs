@@ -30,6 +30,8 @@ namespace Parsek
             public string Rule;
             public string Reason;
             public ProfileAnchorInput Anchor;
+            // The parent line's leg this child line opens in (4.8.3, last paragraph).
+            public ProfilePhase ParentLeg;
         }
 
         private sealed class GroupState
@@ -70,10 +72,11 @@ namespace Parsek
             }
             if (!st.HasCurrent)
                 Begin(st, ctx.Items[0].Start, ProfilePhaseKind.Unclassified, ctx.Items[0].Body, null,
-                    "no rule claimed the line");
+                    ReasonNoRuleClaimedLine);
             ApplyDockMarks(st);
             BuildPhasesFromMarks(ctx, st.Marks);
             BuildSubPhases(ctx, st);
+            NameLegs(ctx);
         }
 
         private static bool IsLaunchStart(Ctx ctx)
@@ -170,8 +173,9 @@ namespace Parsek
                 Item it = ctx.Items[i];
                 if (it.Type == ItemType.Floor && (it.Regime == ProfileRegime.Surface || it.PassStart)) return false;
                 if (it.Type == ItemType.Floor && it.Regime == ProfileRegime.Low && i > k + 1) return false;
-                if (it.Type == ItemType.Burn && IsOrbitOrLeaving(it.After)) return true;
-                if (it.Type == ItemType.Coast && (IsOrbitOrLeaving(it.StartOrbit) || IsOrbitOrLeaving(it.EndOrbit)))
+                if (it.Type == ItemType.Burn && IsOrbitOrLeaving(ManeuverAfter(it))) return true;
+                if (it.Type == ItemType.Coast && !it.InsideManeuver
+                    && (IsOrbitOrLeaving(it.StartOrbit) || IsOrbitOrLeaving(it.EndOrbit)))
                     return true;
             }
             return false;
@@ -225,7 +229,10 @@ namespace Parsek
             Item prev = k > 0 ? ctx.Items[k - 1] : null;
             if (prev == null)
             {
-                BeginFromOrbit(st, it.Start, it, "space-start");
+                if (OpensInParentLeg(ctx, it))
+                    Begin(st, it.Start, ProfilePhaseKind.Transfer, it.Body, RuleParentLeg).ParentLeg = ctx.Line.ParentLeg;
+                else
+                    BeginFromOrbit(st, it.Start, it, "space-start");
                 return;
             }
             if (prev.Type == ItemType.Floor)
@@ -240,6 +247,35 @@ namespace Parsek
                 return;
             }
             if (!SameBodyStrict(prev.Body, it.Body)) OnSoiChange(st, k);
+        }
+
+        // A child line released in space whose own recording does not show where it went opens
+        // in the parent line's leg at the separation (4.8.3, last paragraph). "Does not show"
+        // is the recording ending in mid-coast: nothing but coasting on the body it was released
+        // over, and no coast that went around. A line with a maneuver, an atmosphere or ground
+        // stretch, or an SOI change of its own shows where it went and reads by its own rules.
+        private static bool OpensInParentLeg(Ctx ctx, Item first)
+        {
+            ProfilePhase leg = ctx.Line.ParentLeg;
+            if (leg == null || leg.Kind != ProfilePhaseKind.Transfer) return false;
+            foreach (Item i in ctx.Items)
+            {
+                if (i.Type != ItemType.Coast) return false;
+                if (WentAround(ctx, i)) return false;
+                if (!string.IsNullOrEmpty(i.Body) && !string.IsNullOrEmpty(first.Body) && !SameBodyStrict(i.Body, first.Body))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>The parent line's top-level phase at a child's separation instant when it
+        /// is a leg (a Transfer), else null: the one fact the builder hands a child line
+        /// (4.8.3, last paragraph).</summary>
+        internal static ProfilePhase ParentLegAt(PhasePlan parent, double separationUT)
+        {
+            if (parent == null || double.IsNaN(separationUT)) return null;
+            ProfilePhase p = PhaseAt(parent.Phases, separationUT, false);
+            return p != null && p.Kind == ProfilePhaseKind.Transfer ? p : null;
         }
 
         private static void AfterAscent(GroupState st, int k)
@@ -296,25 +332,25 @@ namespace Parsek
                     Begin(st, ut, ProfilePhaseKind.Transfer, coast.Body, rule);
                     break;
                 case ProfileOrbitKind.Falling:
-                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, "falling with no ascent or deorbit recorded");
+                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, ReasonFallingNoAscent);
                     break;
                 default:
-                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, "orbit unknown");
+                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, ReasonOrbitUnknown);
                     break;
             }
         }
 
         // An SOI change is never a phase boundary inside a transfer (it is an event); it opens a
-        // transfer when the line was in an orbit, and it ends a transfer when the vessel arrives
-        // in a bound clear orbit with nothing later to change it.
+        // transfer when the line was in an orbit, and it ends a transfer when rule (ii) found
+        // the stay starting at the SOI exit itself.
         private static void OnSoiChange(GroupState st, int k)
         {
             Ctx ctx = st.Ctx;
             Item it = ctx.Items[k];
             if (st.Current == ProfilePhaseKind.Transfer)
             {
-                if (it.StartOrbit.Kind == ProfileOrbitKind.InOrbit && NothingLaterInSpace(ctx, k))
-                    Begin(st, it.Start, ProfilePhaseKind.Orbit, it.Body, "soi-into-orbit");
+                if (it.Visit != null && it.Visit.StayAtEntry)
+                    Begin(st, it.Start, ProfilePhaseKind.Orbit, it.Body, RuleSoiIntoOrbit);
                 return;
             }
             if (st.Current == ProfilePhaseKind.Orbit || st.Current == ProfilePhaseKind.Unclassified
@@ -322,17 +358,14 @@ namespace Parsek
                 Begin(st, it.Start, ProfilePhaseKind.Transfer, ctx.Items[k - 1].Body, "soi-exit");
         }
 
-        private static bool NothingLaterInSpace(Ctx ctx, int k)
-        {
-            for (int i = k + 1; i < ctx.Items.Count; i++)
-                if (ctx.Items[i].Type != ItemType.Coast || !SameBodyStrict(ctx.Items[i].Body, ctx.Items[k].Body))
-                    return false;
-            return true;
-        }
-
+        // A phase edge sits on the maneuver, never on one firing (4.8.2): a leaving edge at its
+        // first burn's start, an arriving edge at its last burn's end. Every burn of a maneuver
+        // carries the maneuver's name, so each edge is placed once, from the burn it sits on.
         private static void OnBurn(GroupState st, int k)
         {
             Item b = st.Ctx.Items[k];
+            Maneuver m = b.Maneuver;
+            bool first = m == null || m.First == k, last = m == null || m.Last == k;
             if (k > 0 && st.Ctx.Items[k - 1].Type == ItemType.Floor && st.Current == ProfilePhaseKind.Ascent)
                 CloseAscentAtBurn(st, b);
             switch (b.BurnKind)
@@ -341,30 +374,36 @@ namespace Parsek
                 case ProfileBurnKind.Capture:
                 case ProfileBurnKind.CaptureAerobraking:
                 case ProfileBurnKind.PeriapsisRaise:
-                    Begin(st, b.BurnEnd, ProfilePhaseKind.Orbit, b.Body, b.BurnRule);
+                    if (last) Begin(st, b.BurnEnd, ProfilePhaseKind.Orbit, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Injection:
-                    Begin(st, b.BurnEnd, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
+                    if (last) Begin(st, b.BurnEnd, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Transfer:
                 case ProfileBurnKind.Return:
                 case ProfileBurnKind.Escape:
-                    Begin(st, b.BurnStart, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
+                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Deorbit:
-                    Begin(st, b.BurnStart, ProfilePhaseKind.Deorbit, b.Body, b.BurnRule);
+                    if (first)
+                        Begin(st, b.BurnStart, st.Ctx.HasAtmosphere(b.Body) ? ProfilePhaseKind.Deorbit : ProfilePhaseKind.Descent,
+                            b.Body, b.BurnRule);
                     break;
-                case ProfileBurnKind.Descent:
-                    Begin(st, b.BurnStart, ProfilePhaseKind.Descent, b.Body, b.BurnRule);
+                case ProfileBurnKind.Landing:
+                    if (first && m != null && m.OpensDescent)
+                        Begin(st, b.BurnStart, ProfilePhaseKind.Descent, b.Body, b.BurnRule);
+                    break;
+                case ProfileBurnKind.PeriapsisLowering:
+                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Aerobraking, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Phasing:
                 case ProfileBurnKind.Approach:
-                    if (st.Current != ProfilePhaseKind.Rendezvous)
+                    if (first && st.Current != ProfilePhaseKind.Rendezvous)
                         Begin(st, b.BurnStart, ProfilePhaseKind.Rendezvous, b.Body, b.BurnRule,
                             null, NextAnchor(st.Ctx, ProfileEventKind.Docking, b.BurnEnd));
                     break;
                 default:
-                    if (st.Current == ProfilePhaseKind.Unclassified && b.After.Kind == ProfileOrbitKind.InOrbit)
+                    if (last && st.Current == ProfilePhaseKind.Unclassified && ManeuverAfter(b).Kind == ProfileOrbitKind.InOrbit)
                         Begin(st, b.BurnEnd, ProfilePhaseKind.Orbit, b.Body, "orbit-reached");
                     break;
             }
@@ -438,7 +477,13 @@ namespace Parsek
                     UnclassifiedReason = m.Reason,
                     Anchor = m.Anchor,
                 };
-                if (p.Kind == ProfilePhaseKind.Transfer) p.TargetBody = ArrivalBody(ctx, p);
+                if (m.ParentLeg != null)
+                {
+                    p.TargetBody = m.ParentLeg.TargetBody;
+                    p.Escape = m.ParentLeg.Escape;
+                    p.FreeReturnBody = m.ParentLeg.FreeReturnBody;
+                }
+                else if (p.Kind == ProfilePhaseKind.Transfer) p.TargetBody = ArrivalBody(ctx, p);
                 ReadPhaseNumbers(ctx, p);
                 ctx.Plan.Phases.Add(p);
             }
@@ -449,7 +494,7 @@ namespace Parsek
             string body = null;
             foreach (Sec s in ctx.Secs)
             {
-                if (s.Start >= p.EndUT - 1e-6) break;
+                if (s.Start > p.EndUT + 1e-6) break;
                 if (!string.IsNullOrEmpty(s.Body)) body = s.Body;
             }
             return string.Equals(body, p.Body, StringComparison.Ordinal) ? null : body;
@@ -472,7 +517,7 @@ namespace Parsek
             double max = double.NaN;
             foreach (Sec s in ctx.Secs)
             {
-                if (s.End < p.StartUT || s.Start > p.EndUT || s.OnRails || s.Relative) continue;
+                if (s.End < p.StartUT || s.Start > p.EndUT || s.OnRails || s.Relative || s.Predicted) continue;
                 if (!float.IsNaN(s.S.maxAltitude) && (double.IsNaN(max) || s.S.maxAltitude > max)) max = s.S.maxAltitude;
                 if (s.Regime == ProfileRegime.Air && s.End <= p.EndUT + 1e-6) p.ExitAltitude = LastAltitude(s);
             }

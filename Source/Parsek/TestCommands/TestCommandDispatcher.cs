@@ -338,6 +338,8 @@ namespace Parsek.TestCommands
         void EvaMove(ParsedCommand cmd);
         // ----- FarWatch (the camera drone: start / stop / status) -----
         void FarWatch(ParsedCommand cmd);
+        // ----- Rewatch (Mission Rewatch: start / stop / status / abandon) -----
+        void Rewatch(ParsedCommand cmd);
         // ----- The Tracking Station route (the building click at the Space Center, and the
         // Tracking Station's Leave button): the in-session scene change a player makes -----
         void GoToTrackingStation(ParsedCommand cmd);
@@ -346,6 +348,8 @@ namespace Parsek.TestCommands
         void MemoryProbe(ParsedCommand cmd);
         // ----- PlaceBeside (the active vessel put in orbit beside another, stock's Rendezvous cheat) -----
         void PlaceBeside(ParsedCommand cmd);
+        // ----- CleanVessel (stock's auto-clean of a named unloaded vessel in FLIGHT: a recovery) -----
+        void CleanVessel(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -808,6 +812,10 @@ namespace Parsek.TestCommands
                 ["EvaMove"] = VerbSceneRequirement.RequiresFlight,
                 // FarWatch: FLIGHT only (the drone lives in the flight scene); its own budget.
                 ["FarWatch"] = VerbSceneRequirement.RequiresFlight,
+                // Rewatch: start at the Space Center, stop / abandon in the visit's flight,
+                // status anywhere; the executor refuses a wrong scene (rewatch-wrong-scene,
+                // rewatch-not-watching). Its own budget (start crosses two loads).
+                ["Rewatch"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The Tracking Station route: the GoToEditor row. Each verb is valid in ONE
                 // scene (GoToTrackingStation at the Space Center, LeaveTrackingStation in the
                 // Tracking Station) and no scene requirement kind names either, so the wrong
@@ -820,6 +828,9 @@ namespace Parsek.TestCommands
                 ["MemoryProbe"] = VerbSceneRequirement.RequiresGameLoaded,
                 // PlaceBeside: RequiresFlight, it moves the active vessel.
                 ["PlaceBeside"] = VerbSceneRequirement.RequiresFlight,
+                // CleanVessel: RequiresFlight, stock's auto-clean runs on a FLIGHT vessel; the
+                // default 60 s budget (the clean is synchronous, the completion a few frames).
+                ["CleanVessel"] = VerbSceneRequirement.RequiresFlight,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -936,6 +947,17 @@ namespace Parsek.TestCommands
                             Arg(parsed, TestCommandLoadGame.BackupFaultKey), out _))
                         return DispatchResult.Reject(
                             TestCommandLoadGame.BackupFaultArgInvalidReason);
+                    // loadFault= (the load-fault hold): the same fail-closed spelling check,
+                    // then the main-menu term (only a load from the main menu is Cold, and only
+                    // a Cold load reaches the phases). It relaxes no guard.
+                    if (!TestCommandLoadGame.TryParseLoadFault(
+                            Arg(parsed, TestCommandLoadGame.LoadFaultKey), out string loadFaultPhase))
+                        return DispatchResult.Reject(
+                            TestCommandLoadGame.LoadFaultArgInvalidReason);
+                    string loadFaultSceneRefusal =
+                        TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, state.Scene);
+                    if (loadFaultSceneRefusal != null)
+                        return DispatchResult.Reject(loadFaultSceneRefusal);
                     if (state.Recording
                         && !(allowLiveRecorderReFly && state.ActiveReFlyMarker))
                         return DispatchResult.Reject("recording-active");
@@ -1095,6 +1117,9 @@ namespace Parsek.TestCommands
                 case "Recover":
                 case "TrackingStationRecover":
                 case "KscMarkerRecover":
+                // CleanVessel recovers a vessel: never over a LoadGame's scene change or a
+                // re-fly merge journal mid-finalize (a live Re-Fly session itself is fine).
+                case "CleanVessel":
                 // The Tracking Station route changes scene through stock's own save + load:
                 // never over a LoadGame's scene change or a re-fly merge journal mid-finalize.
                 case "GoToTrackingStation":
@@ -1351,6 +1376,11 @@ namespace Parsek.TestCommands
         /// not flown yet.</summary>
         internal const double FarWatchSeconds = TestCommandFarWatch.BudgetSeconds;
 
+        /// <summary>Rewatch: the return point, the rewind's load and the flight start (start),
+        /// or the restore and the cold return (stop) (<see cref="TestCommandRewatch.BudgetSeconds"/>),
+        /// unmeasured: the verb has not flown yet.</summary>
+        internal const double RewatchSeconds = TestCommandRewatch.BudgetSeconds;
+
         /// <summary>EvaGroundScience (coverage wave 10): not-eva defer + the place gate
         /// (kerbal landed and standing) + the preview build + the confirm presses and
         /// face-away re-turns + the ground vessel load, or the pick-up's retract animation +
@@ -1517,6 +1547,8 @@ namespace Parsek.TestCommands
                     return EvaMoveSeconds;
                 case "FarWatch":
                     return FarWatchSeconds;
+                case "Rewatch":
+                    return RewatchSeconds;
                 case "EvaGroundScience":
                     return EvaGroundScienceSeconds;
                 case "ExitToSpaceCenter":

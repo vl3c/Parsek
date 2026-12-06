@@ -258,6 +258,22 @@ load Cold, as today. The helper:
 It does NOT null the committed-list notification events (the batch reset does; the new scene's
 controllers subscribe to them) and does not touch settings.
 
+**A Cold load that throws partway holds the save** (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER).
+Stock's `ScenarioRunner.AddModule` catches an exception out of `OnLoad` and keeps the module, so
+after the reset above a throw would leave the stores empty or half loaded and the next `OnSave`
+would write them over the career. Before the reset the Cold load takes a copy of the node it was
+handed; OnLoad's catch runs `HoldSaveAfterColdLoadFault`, whose pure `DecideLoadFaultHold` holds
+a Cold load that threw before its last save-scoped store (the routes) loaded, and a load that
+threw before its classification while no load had run (it would have been Cold). The hold is the
+pre-Parsek backup hold with kind `LoadFault`: the gate keeps Parsek inert in that save, the
+subscriptions the load made are released, every `OnSave` writes the copied node back verbatim
+and writes no mirror file, one settled-scene screen message says so, and a load from the main
+menu clears the hold and retries the load. A throw after the routes loaded (the loop reconcile,
+the optimizer, the reaper, the collector) does not hold: the stores are the save's. A non-Cold
+load never holds: memory's stores were never reset. The committed-tree guard
+(`PreserveRecordingStateIfLoadFault`) is not reached while held and stays as the fallback when
+no hold can arm (no save folder).
+
 A pure inventory gate (xUnit) lists every `static` field in `RecordingStore`, `GameStateStore`,
 `MilestoneStore`, `GameStateRecorder`, `LedgerOrchestrator`, `KspStatePatcher`,
 `ParsekScenario`, `InertRecordingTrees`, `RewindContext`, `RewindInvokeContext` and `RouteRunPrompt` by reflection and requires each to be either reset by the helper (proved by a
@@ -407,6 +423,23 @@ disk, so the next `OnSave` writes the same name again and a later load can still
 version. Computing a missing hash from the head (a save from an older build) happens only for a
 recording that hydrated from that head.
 
+**An unreadable head never drops a committed tree** (owner ruling 2026-12-05, todo
+UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). When a committed recording's sidecar is there but
+cannot be read on a cold load (a head torn or zero-filled by a power loss, so no head or version
+holds the named hash; a read exception such as another program holding the file; bytes the probe
+rejects), `ParsekScenario.LoadRecordingTrees` sets the whole tree aside through
+`InertRecordingTrees` (reason `sidecar-unreadable-<first failure>`): the node is written back
+verbatim on every save, its recording ids stay known to the ledger reconcile, the sweeps, the
+reaper and the file collector (which therefore keeps every version it names), and the next cold
+load reads it again normally. A missing trajectory head keeps the old handling (the recording
+loads empty with its named hashes), and a failing never-committed Re-Fly provisional is still
+dropped for the load sweep. A tree whose active (`isActive=True`) or pending (`isPending=True`)
+node the same save also holds is not set aside either (`ResolveUnreadableSidecarSetAside`, one
+Warn): such a save was written during a committed-tree restore attempt or a resumed Re-Fly
+session, whose clone restores against the committed original (the attempt re-arm of 4.3, the
+Re-Fly keep-beside), and an inert node would be skipped on save once the clone commits under
+the same id. That tree keeps the per-recording drop (an unreadable root drops the whole tree).
+
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a
 `.bak.<guid>` backup (the `File.Replace` backup argument, or `File.Move` for a delete) and deletes
@@ -422,6 +455,15 @@ the backup after a successful batch (`CleanupCommittedBackups`). For the three h
    the backup is deleted too.
 4. A failure in steps 2-3 leaves the `.incoming.` file in place, logged; the next collection
    hashes and files it (4.5). Nothing is deleted on an error path.
+
+**Staged bytes are durable before they become a head** (todo SAFE-WRITE-NO-FLUSH-BEFORE-SWAP). A
+rename can reach the disk before the data it names, which after a power loss leaves a head
+zero-filled or torn while the `.sfs` names its new hash. Every staged file is written through
+`FileIOUtils.SafeWriteConfigNode` / `SafeWriteBytes`, which flush the temp file to the device
+before their own swap, and a version promoted to head (`SidecarVersionResolution.TryPromote`, a
+`File.Copy`) is flushed after the copy; renames of files already on disk (the retained backups)
+need no flush. The `.pann` cache opts out (`flushToDisk: false`): it is regenerable and written
+for many recordings during a cold load.
 
 A `DeleteExisting` change (a recording deleted by a discard, a merge-journal rollback, an
 optimizer merge) is a retention too: the deleted head goes through the same steps.
@@ -528,8 +570,10 @@ once per process.
 | `_versions/<id>.<hash><suffix>` | no referrer and no memory recording names `(id, hash)`; moved to `_versions/_quarantine/<yyyy-MM-dd>/`, never deleted at that point (GC-15) |
 | `_versions/_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date |
 | `_versions/<id><suffix>.incoming.<guid>` | always filed first: hashed and renamed (4.4), then judged as above |
-| head `<id><suffix>` (all kinds) | no referrer and no memory names `id`; moved to `_quarantine/<yyyy-MM-dd>/` (the UTC day it was quarantined), never deleted at that point |
+| head `<id><suffix>` (every kind but the readable mirrors) | no referrer and no memory names `id`; moved to `_quarantine/<yyyy-MM-dd>/` (the UTC day it was quarantined), never deleted at that point |
+| readable mirror `<id>.prec.txt`, `<id>_vessel.craft.txt`, `<id>_ghost.craft.txt` at the head position | no referrer and no memory names `id`; deleted at once, never quarantined (owner ruling 2026-12-01) |
 | `_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date (`ParsekFileCollector.QuarantineGraceDays`); an empty dated folder goes with it |
+| a readable mirror in `_quarantine` (dated or flat) | still there after the collection's restore step: deleted at once, named or not, whatever its age |
 | `Parsek/RewindPoints/<rp>.sfs` | no referrer's and no memory's `REWIND_POINTS` lists `rp` |
 | `Parsek/Saves/parsek_rw_<id>.sfs` | no referrer and no memory names it as `rewindSave` or `resumeRewindSave` |
 | any other `Parsek/Saves/*.sfs` (`parsek_career_start.sfs`, unknown names) | never |
@@ -551,6 +595,20 @@ still there, a save that names the recording again brings the file back to its p
   quarantine and is never purged while anything names it;
 - a file quarantined into the folder's root (before the folders were dated) is filed into
   today's folder, so its 14 days start then.
+
+**Readable mirrors are derived and are never held** (owner ruling 2026-12-01). The `.txt`
+mirrors the debug setting `writeReadableSidecarMirrors` writes are rebuilt from the
+authoritative sidecars and never read back as data, so the quarantine holds only real files.
+The collector deletes an unnamed mirror at once instead of moving it into `_quarantine`, and
+deletes any mirror it finds in `_quarantine` (placed there before the ruling, or a named copy
+whose head mirror exists) on the next collection, without the 14 days; a mirror the restore step
+moves back beside its named head stays. A mirror is recognised only by the exact name the mirror
+writer gives it (`RecordingSidecarStore.IsReadableMirrorFileName`: a hashed head's name plus
+`.txt`, ordinal); any other spelling keeps the real-file rule. A live mirror beside a named head is
+never touched, and turning the setting off still deletes the live mirrors at the next sidecar
+write (`ReconcileReadableSidecarMirrors`, unretained deletes). Mirrors never reach `_versions`:
+retention covers the three hashed kinds only, and the janitor and the mirror reconcile delete
+mirrors outright.
 
 An unnamed `_versions` copy gets the same grace (GC-15, owner question 2026-10-24): it moves into
 `_versions/_quarantine/yyyy-MM-dd/` under its own name (which carries its hash), goes back to
@@ -832,7 +890,7 @@ cache cannot be stale). Not part of this design until measured.
 - `[RecordingStore] Sidecar version resolved: rec=<id> kind=<prec|vessel|ghost> hash=<h> source=<head|version> promoted=<bool>` (Verbose per recording; one Info summary per load with counts by source).
 - `[RecordingStore] Sidecar retained: rec=<id> kind=<k> hash=<h> reason=<rewrite|delete> outcome=<filed|identical-exists|same-as-head|left-incoming>` (Verbose; batch summary per OnSave / flush).
 - `[RecordingStore] Sidecar version read without promote: rec=<id> kind=<k> hash=<h> reason=<multiple-owners|promote-failed>` (Info), and `... annotation cache dropped: rec=<id> reason=version-read` (Verbose).
-- `[FileCollector] Collection: referrers=<n> scanned=<n> cached=<n> incomingFiled=<n> versionsDeleted=<n> versionsQuarantined=<n> versionsRestored=<n> versionsPurged=<n> headsQuarantined=<n> rewindPointFilesDeleted=<n> rewindSavesDeleted=<n> bytesFreed=<n> ms=<n>` (Info), and `... skipped reason=<unreadable-referrer path=...|journal-open|rewind|...>` (Warn for unreadable, Verbose otherwise).
+- `[FileCollector] Collection: referrers=<n> scanned=<n> cached=<n> incomingFiled=<n> versionsDeleted=<n> versionsQuarantined=<n> versionsRestored=<n> versionsPurged=<n> headsQuarantined=<n> quarantineRestored=<n> quarantinePurged=<n> quarantineDated=<n> mirrorsDeleted=<n> mirrorBytes=<n> transientDeleted=<n> rewindPointFilesDeleted=<n> rewindSavesDeleted=<n> bytesFreed=<n> ms=<n>` (Info), and `... skipped reason=<unreadable-referrer path=...|journal-open|rewind|...>` (Warn for unreadable, Verbose otherwise).
 - `[MergeDialog] Quicksave not refreshed after <merge|discard> (the player's F5 point is kept)` (Verbose).
 
 ---

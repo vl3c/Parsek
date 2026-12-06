@@ -210,6 +210,13 @@ namespace Parsek
         /// every leg the identity has now is covered (ruling 7: the launch leg too), the names
         /// its legs carried and the replaced decision's names become prior names, the replaced
         /// decision is removed, and the new one is indexed under every identity guid.
+        /// <para>The debris rule (owner ruling 2026-12-04, design 6.1): a decision made on a
+        /// ship row (<paramref name="rec"/> not debris) does NOT cover the identity's debris
+        /// legs (a booster that kept the launch guid, 8.17): they are classified uncovered and
+        /// keep their stock "X Debris" name, their names are not prior names, and a debris
+        /// leg the replaced decision had renamed gets its captured name back. A decision made
+        /// on a debris row (the player renamed the debris itself) covers every leg, as
+        /// before.</para>
         /// </summary>
         internal static bool TryRecordDecision(
             VesselIdentity.Resolution res, Recording rec, string name, VesselNameSource source,
@@ -252,10 +259,19 @@ namespace Parsek
             guids.Sort(StringComparer.OrdinalIgnoreCase);
             d.Guids.AddRange(guids);
             var priors = new List<string>();
+            bool coverDebris = rec.IsDebris;
+            int debrisUncovered = 0;
             foreach (string legId in identity.LegIds)
             {
-                d.CoveredLegIds.Add(legId);
                 List<Recording> copies = res.Copies(legId);
+                if (!coverDebris && IsDebrisLeg(copies))
+                {
+                    d.UncoveredLegIds.Add(legId);
+                    debrisUncovered++;
+                    RestoreReplacedDebrisLegName(replaced, legId, copies);
+                    continue;
+                }
+                d.CoveredLegIds.Add(legId);
                 // A leg the replaced decision already renamed keeps its original capture.
                 if (replaced != null && replaced.CapturedNames.TryGetValue(legId, out string kept))
                     d.CapturedNames[legId] = kept;
@@ -319,6 +335,7 @@ namespace Parsek
                 " '" + (rec.VesselName ?? "") + "' -> '" + trimmed + "' source=" + source +
                 " seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) +
                 " legs=" + identity.LegIds.Count.ToString(CultureInfo.InvariantCulture) +
+                " debrisUncovered=" + debrisUncovered.ToString(CultureInfo.InvariantCulture) +
                 " guids=" + d.Guids.Count.ToString(CultureInfo.InvariantCulture) +
                 " priors=" + d.PriorNames.Count.ToString(CultureInfo.InvariantCulture) +
                 " replacedSeq=" + (replaced != null ? replaced.Seq.ToString(CultureInfo.InvariantCulture) : "none") +
@@ -328,6 +345,49 @@ namespace Parsek
             DisplayNames.NoteChanged("vessel-name-decision", rec.RecordingId);
             decision = d;
             return true;
+        }
+
+        /// <summary>Whether a leg is debris: any of its object copies says so.</summary>
+        internal static bool IsDebrisLeg(List<Recording> copies)
+        {
+            if (copies == null) return false;
+            for (int i = 0; i < copies.Count; i++)
+                if (copies[i] != null && copies[i].IsDebris) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="d"/> names its identity's debris legs too: it covers at
+        /// least one debris leg. True for a decision made on a debris row, and for a decision
+        /// recorded before the debris rule (2026-12-04), which keeps its coverage; false for a
+        /// ship-row decision, whose later debris legs are classified uncovered.
+        /// </summary>
+        internal static bool DecisionCoversDebris(VesselNameDecision d, VesselIdentity.Resolution res)
+        {
+            if (d == null || res == null) return false;
+            foreach (string legId in d.CoveredLegIds)
+                if (IsDebrisLeg(res.Copies(legId))) return true;
+            return false;
+        }
+
+        // A debris leg a ship-row decision leaves uncovered: when the decision it replaces had
+        // renamed the leg (a decision from before the debris rule), its copies still show that
+        // name; put the leg's own captured name back so it reads as stock named it.
+        private static void RestoreReplacedDebrisLegName(
+            VesselNameDecision replaced, string legId, List<Recording> copies)
+        {
+            if (replaced == null || copies == null || !replaced.CoveredLegIds.Contains(legId)) return;
+            if (!replaced.CapturedNames.TryGetValue(legId, out string captured) || string.IsNullOrEmpty(captured))
+                return;
+            foreach (Recording copy in copies)
+            {
+                if (copy == null || !string.Equals(copy.VesselName, replaced.Name, StringComparison.Ordinal))
+                    continue;
+                copy.VesselName = captured;
+                ParsekLog.Verbose(Tag, "Debris leg " + legId + " name restored to '" + captured +
+                    "' (the new decision leaves debris uncovered; replaced seq=" +
+                    replaced.Seq.ToString(CultureInfo.InvariantCulture) + ")");
+            }
         }
 
         /// <summary>
@@ -465,6 +525,7 @@ namespace Parsek
                 VesselNameDecision d = ResolveDecision(identity);
                 if (d == null) continue;
                 result.IdentitiesWithDecision++;
+                int coversDebris = -1; // lazily: -1 unknown, 0 no, 1 yes
                 foreach (string legId in identity.LegIds)
                 {
                     List<Recording> copies = res.Copies(legId);
@@ -472,13 +533,24 @@ namespace Parsek
                     if (!d.IsClassified(legId))
                     {
                         bool covered = false;
-                        foreach (Recording copy in copies)
-                            if (copy != null && d.CoversCapturedName(copy.VesselName))
-                            {
-                                covered = true;
-                                d.CapturedNames[legId] = copy.VesselName;
-                                break;
-                            }
+                        // The debris rule: a ship-row decision never covers a debris leg,
+                        // whatever its captured name (TryRecordDecision).
+                        bool debrisRefused = false;
+                        if (IsDebrisLeg(copies))
+                        {
+                            if (coversDebris < 0) coversDebris = DecisionCoversDebris(d, res) ? 1 : 0;
+                            debrisRefused = coversDebris == 0;
+                        }
+                        if (!debrisRefused)
+                        {
+                            foreach (Recording copy in copies)
+                                if (copy != null && d.CoversCapturedName(copy.VesselName))
+                                {
+                                    covered = true;
+                                    d.CapturedNames[legId] = copy.VesselName;
+                                    break;
+                                }
+                        }
                         if (covered) { d.CoveredLegIds.Add(legId); result.NewlyCovered++; }
                         else { d.UncoveredLegIds.Add(legId); result.NewlyUncovered++; }
                         storeChanged = true;

@@ -90,7 +90,7 @@ namespace Parsek.Tests
             Assert.False(Ledger.LoadFromNode(original));
 
             Assert.Empty(Ledger.Actions);
-            Assert.True(Ledger.IsHeldFromNewerVersion);
+            Assert.True(Ledger.IsHeldUnreadable);
             Assert.Single(logLines, l => l.Contains("[WARN][Ledger]")
                 && l.Contains("written by a newer Parsek: version=1 > current=0")
                 && l.Contains("held verbatim (2 row(s))"));
@@ -108,7 +108,7 @@ namespace Parsek.Tests
             // The next load of a readable ledger (built before the hold, so no reset ran in
             // between) releases the hold, and the next save writes that ledger, not the held one.
             Assert.True(Ledger.LoadFromNode(readable));
-            Assert.False(Ledger.IsHeldFromNewerVersion);
+            Assert.False(Ledger.IsHeldUnreadable);
             Assert.Equal(2, Ledger.Actions.Count);
             Assert.Equal("0", Ledger.BuildSaveNode().GetValue("version"));
             Assert.Null(Ledger.BuildSaveNode().GetValue("futureLedgerKey"));
@@ -121,7 +121,7 @@ namespace Parsek.Tests
             ConfigNode original = LedgerNodeWithVersion("3");
             original.Save(path);
             Assert.False(Ledger.LoadFromFile(path));
-            Assert.True(Ledger.IsHeldFromNewerVersion);
+            Assert.True(Ledger.IsHeldUnreadable);
 
             // A session row (not a seed) is reported, not written.
             Ledger.AddAction(new GameAction { UT = 50.0, Type = GameActionType.FundsSpending, FundsSpent = 10f });
@@ -134,20 +134,92 @@ namespace Parsek.Tests
                 && l.Contains("1 row(s) made this session are not saved"));
         }
 
-        [Theory]
-        [InlineData("-1")]
-        [InlineData(null)]
-        public void Ledger_PreBaselineVersion_StartsEmpty_WithAnInfoLine(string version)
+        [Fact]
+        public void Ledger_PreBaselineVersion_StartsEmpty_WithAnInfoLine()
         {
-            Assert.False(Ledger.LoadFromNode(LedgerNodeWithVersion(version)));
+            Assert.False(Ledger.LoadFromNode(LedgerNodeWithVersion("-1")));
 
             Assert.Empty(Ledger.Actions);
-            Assert.False(Ledger.IsHeldFromNewerVersion);
+            Assert.False(Ledger.IsHeldUnreadable);
             Assert.Contains(logLines, l => l.Contains("[INFO][Ledger]")
-                && l.Contains("pre-1.0 version='" + (version ?? "(missing)") + "'")
+                && l.Contains("pre-1.0 version='-1'")
                 && l.Contains("starting with empty ledger"));
             Assert.DoesNotContain(logLines, l => l.Contains("[WARN][Ledger]"));
             Assert.Empty(Ledger.BuildSaveNode().GetNodes("GAME_ACTION"));
+        }
+
+        // catches: rows under a missing or unparseable version wiped as a "pre-1.0" ledger.
+        // Every writer stamps a version (the alpha number is the baseline, 0), so such rows are a
+        // damaged node and the next save must write them back, not an empty ledger.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("zero")]
+        public void Ledger_MissingVersionWithRows_IsHeld_AndReEmittedUnchanged(string version)
+        {
+            ConfigNode original = LedgerNodeWithVersion(version);
+            string originalText = original.ToString();
+
+            Assert.False(Ledger.LoadFromNode(original));
+
+            Assert.Empty(Ledger.Actions);
+            Assert.True(Ledger.IsHeldUnreadable);
+            Assert.Single(logLines, l => l.Contains("[WARN][Ledger]")
+                && l.Contains("has rows but a missing or unreadable version='" + (version ?? "(missing)") + "'")
+                && l.Contains("held verbatim (2 row(s))"));
+            Assert.DoesNotContain(logLines, l => l.Contains("starting with empty ledger"));
+            Assert.Equal(originalText, Ledger.BuildSaveNode().ToString());
+        }
+
+        [Fact]
+        public void Ledger_MissingVersionWithoutRows_StartsEmpty()
+        {
+            var node = new ConfigNode("LEDGER");
+            node.AddValue("recordingSchemaGeneration", "4");
+
+            Assert.False(Ledger.LoadFromNode(node));
+
+            Assert.False(Ledger.IsHeldUnreadable);
+            Assert.Contains(logLines, l => l.Contains("[INFO][Ledger]")
+                && l.Contains("pre-1.0 version='(missing)'") && l.Contains("starting with empty ledger"));
+        }
+
+        // catches: a node whose read throws partway being cleared (the next save then writes an
+        // empty ledger over the save's rows) instead of held like a newer one.
+        [Fact]
+        public void Ledger_NodeWhoseReadThrowsPartway_IsHeld_AndReEmittedUnchanged()
+        {
+            ConfigNode original = LedgerNodeWithVersion("0");
+            string originalText = original.ToString();
+            Ledger.LoadFaultAfterRowsForTesting = _ => throw new InvalidOperationException("injected read fault");
+
+            Assert.False(Ledger.LoadFromNode(original));
+
+            Assert.Empty(Ledger.Actions);
+            Assert.True(Ledger.IsHeldUnreadable);
+            Assert.Single(logLines, l => l.Contains("[WARN][Ledger]")
+                && l.Contains("could not be read (InvalidOperationException: injected read fault)")
+                && l.Contains("held verbatim (2 row(s))"));
+            Assert.Equal(originalText, Ledger.BuildSaveNode().ToString());
+
+            // The held node also reaches the mirror file, never an empty ledger.
+            string path = Path.Combine(tempDir, "ledger.pgld");
+            Assert.True(Ledger.SaveToFile(path));
+            Assert.Equal(2, ConfigNode.Load(path).GetNodes("GAME_ACTION").Length);
+        }
+
+        [Fact]
+        public void Ledger_FileWhoseReadThrowsPartway_IsHeld()
+        {
+            string path = Path.Combine(tempDir, "ledger.pgld");
+            LedgerNodeWithVersion("0").Save(path);
+            Ledger.LoadFaultAfterRowsForTesting = _ => throw new InvalidOperationException("injected read fault");
+
+            Assert.False(Ledger.LoadFromFile(path));
+
+            Assert.True(Ledger.IsHeldUnreadable);
+            Assert.Equal(2, Ledger.BuildSaveNode().GetNodes("GAME_ACTION").Length);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Ledger]")
+                && l.Contains("Ledger file '" + path + "' could not be read"));
         }
 
         [Fact]
@@ -165,7 +237,7 @@ namespace Parsek.Tests
 
             Assert.Equal(1, stepRuns);
             Assert.Equal(2, Ledger.Actions.Count);
-            Assert.False(Ledger.IsHeldFromNewerVersion);
+            Assert.False(Ledger.IsHeldUnreadable);
         }
 
         [Fact]
@@ -176,7 +248,7 @@ namespace Parsek.Tests
 
             Assert.False(Ledger.LoadFromNode(original));
 
-            Assert.True(Ledger.IsHeldFromNewerVersion);
+            Assert.True(Ledger.IsHeldUnreadable);
             Assert.Empty(Ledger.Actions);
             Assert.Contains(logLines, l => l.Contains("[WARN][Ledger]") && l.Contains("could not be upgraded to 1 (no-upgrade-path)"));
         }
@@ -196,9 +268,9 @@ namespace Parsek.Tests
                 LedgerOrchestrator.RecalculateAndPatch();
 
             Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
-                && l.Contains("deferred KSP state patch (ledger held from a newer Parsek version)"));
+                && l.Contains("deferred KSP state patch (ledger held unreadable)"));
             Assert.Contains(logLines, l => l.Contains("[INFO][LedgerOrchestrator]")
-                && l.Contains("KSP state patch skipped (ledger held from a newer Parsek version)"));
+                && l.Contains("KSP state patch skipped (ledger held unreadable)"));
             Assert.DoesNotContain(logLines, l => l.Contains("[KspStatePatcher]") && l.Contains("PatchAll complete"));
         }
 
@@ -212,7 +284,7 @@ namespace Parsek.Tests
             LedgerOrchestrator.RecalculateAndPatch();
 
             Assert.Contains(logLines, l => l.Contains("[KspStatePatcher]") && l.Contains("PatchAll complete"));
-            Assert.DoesNotContain(logLines, l => l.Contains("ledger held from a newer Parsek version"));
+            Assert.DoesNotContain(logLines, l => l.Contains("ledger held unreadable"));
         }
     }
 }

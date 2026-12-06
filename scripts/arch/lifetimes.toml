@@ -160,6 +160,7 @@ stockContractsLoadedHandler = "process: GameEvents subscription; the deferred pa
 rescueDeferralDrainHandler = "process: GameEvents subscription; the RescueAcceptDeferrals list it drains is replaced by every Cold load"
 DeferredContractPatchState = "save: readonly holder whose pending patch ResetForSaveLoad cancels"
 PartPurchaseLiveUtProviderForTesting = "test-hook"
+PatchStepFaultForTesting = "test-hook: fault injector"
 protoTechNodesReflectionWarnEmitted = "process: once-per-process Warn latch"
 ResourceScanLiveUtProviderForTesting = "test-hook"
 scienceSubjectsReflectionWarnEmitted = "process: once-per-process Warn latch"
@@ -177,12 +178,15 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 CrashReconcileInProgress = "load-transition: batch crash-reconcile marker that spans the cold load it triggers"
 cachedAutoMerge = "process: settings cache"
 coldLoadsThisProcess = "process: count of cold loads this process (names the boot load)"
+SidecarGateCalls = "process: monotonic count of save-gate sidecar checks; each save logs its own delta"
+SidecarGatePasses = "process: monotonic count of save-gate sidecar passes; each save logs its own delta"
 prelaunchEntryLedgerActionIds = "process: Revert-to-editor target rows; mirrors stock FlightDriver.PreLaunchState, which survives an F9"
 lastWrittenSaveStamp = "process: the stamp the last OnSave of the process wrote"
 CurrentTimelineUTProviderForTesting = "test-hook"
 initialLoadDone = "process: the cold-branch selector, false until the first cold branch"
 lastOnSaveScene = "process: scene of the last OnSave"
 lastSaveFolder = "process: folder-change detector owned by DetectSaveFolderChange"
+rewatchColdReturnArmed = "load-transition: Mission Rewatch's cold return, armed before its Space Center load and consumed by that load's classification"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -227,6 +231,17 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 launchIdentityHydrateRuleInstalled = "process: write-once marker of the type initialiser"
 SkipSidecarCurrencyCheckForTesting = "test-hook"
 WriteReadableSidecarMirrorsOverrideForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.SidecarVerifiedStamps"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the save gate's verified stamps, also cleared by a save-folder change"
+[type.fields]
+DeepChecks = "process: monotonic count of deep sidecar checks; each save logs its own delta"
+StampHits = "process: monotonic count of checks answered by a stamp; each save logs its own delta"
+PayloadReads = "process: monotonic count of full sidecar payload reads by the save gate; each save logs its own delta"
+RacyWindowOverrideForTesting = "test-hook"
+UtcNowProviderForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.RecordingFileJanitor"
@@ -355,6 +370,7 @@ default = "save"
 reason = "LoadFromNodeCore replaces the actions, the held nodes and the progress seed from the save"
 [type.fields]
 StateVersion = "process: monotonic change counter caches key on"
+LoadFaultAfterRowsForTesting = "test-hook: fault injector"
 
 [[type]]
 name = "Parsek.NoSaveSceneExit"
@@ -509,6 +525,7 @@ reason = "the ghost orbit arc-clip Harmony patch"
 [type.fields]
 drawnArcTapArmed = "scoped: armed by the DumpMapGeometry seam verb for one capture, disarmed in its finally and on timeout (ParsekTestCommandAddon.SetMapGeometryTapsArmed)"
 drawnArcClips = "scoped: filled only while the arc tap is armed; SetDrawnArcTapArmed(false) clears it"
+arcLogStates = "process: log-only state per ghost map vessel pid (the arc lines' composed rate-limit keys and the last fallback reason printed), capped at ArcLogStateCap and cleared there; read and written only with verbose logging on"
 
 [[type]]
 name = "Parsek.TestCommands.EvaMoveInputPatch"
@@ -634,6 +651,7 @@ reason = "the per-player settings.cfg store; its other fields are pinned untagge
 [type.fields]
 storedWatchOverlayX = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
 storedWatchOverlayY = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
+storedRenderProbe = "process: settings cache of the render probe toggle, read from settings.cfg once and never reset by a load"
 
 [[type]]
 name = "Parsek.WatchModeController"
@@ -716,11 +734,20 @@ reason = "launch identity rules"
 [type.fields]
 GuidLinkRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 SnapshotHydrateRule = "process: dependency-inversion rule installed once by RecordingSidecarStore.EnsureLaunchIdentityHydrateRuleInstalled"
+linkRowsVersion = "process: version counter VesselNameStore moves through NoteLinkRowsChanged whenever the link rows change; caches key on it, never reset"
 
 [[type]]
 name = "Parsek.WarpToTimeRequest"
 default = "load-transition"
 reason = "a Warp to time jump armed before a rewind reload or a flight exit and consumed once the Space Center settles (its own doc comment: like RewindContext); a rewind that does not launch drops the pending jump, and the Cold reset (ResetSaveScopedSessionState, a SaveScopedSessionResetTests type) and the main-menu transition drop both"
+
+[[type]]
+name = "Parsek.ClaimedPlayerVesselLeave"
+default = "load-transition"
+reason = "the claimed player vessel's leave queues its screen message in FLIGHT and the Space Center it loads posts it; the Cold reset (ResetSaveScopedSessionState, a SaveScopedSessionResetTests type) drops a stale one"
+[type.fields]
+ic = "process: constant culture"
+SeamStepPendingProvider = "process: installed once by the armed command seam's Awake, null in every player build"
 
 [[type]]
 name = "Parsek.Rendering.TerrainCacheBuckets"
@@ -763,6 +790,20 @@ reason = "the Re-Fly supersede merge"
 SealCreditWalkCountForTesting = "process: instrumentation counter ResolveReplayNotCounted increments; only test resets zero it"
 
 [[type]]
+name = "Parsek.SlotInteractionSeal"
+default = "process"
+reason = "the slot interaction seal's committed-tree claim cache, keyed on the live scenario's identity and every version the claim walk reads; EnsureCacheCurrent drops it when any of them moves, so a load (a new scenario) rebuilds it by itself"
+[type.fields]
+treeClaimCache = "process: cache keyed on the scenario identity, RecordingStore.StateVersion, the committed tree count, the supersede, ledger and tombstone versions and the launch identity link rows version"
+cacheScenarioIdentity = "process: the cache's scenario-identity key"
+cacheStoreVersion = "process: the cache's RecordingStore.StateVersion key"
+cacheTreeCount = "process: the cache's committed tree count key"
+cacheSupersedeVersion = "process: the cache's supersede state version key"
+cacheLedgerVersion = "process: the cache's Ledger.StateVersion key"
+cacheTombstoneVersion = "process: the cache's tombstone state version key"
+cacheLinkVersion = "process: the cache's VesselLaunchIdentity.LinkRowsVersion key"
+
+[[type]]
 name = "Parsek.TreeDiscardPurge"
 reason = "the discarded-tree purge"
 [type.fields]
@@ -777,13 +818,6 @@ resolved = "process: cache keyed on the home body's reference identity"
 homeBodyNameOverrideForTesting = "test-hook"
 LiveHomeBodyReaderForTesting = "test-hook"
 BodyNameReaderForTesting = "test-hook"
-
-[[type]]
-name = "Parsek.ParsekTrackingStation"
-reason = "the Tracking Station scene addon"
-[type.fields]
-tsTailPositionLogKeys = "process: rate-limit keys of the per-frame tail line, composed from the recording id alone, so an entry never goes stale"
-tsTailSlideLogKeys = "process: rate-limit keys of the per-frame tail-slide line, composed from the recording id alone, so an entry never goes stale"
 
 [[type]]
 name = "Parsek.StockExplosionPrefabCache"
@@ -818,9 +852,65 @@ reason = "the far-watch camera drone's ids and the player ship it stands in for 
 SwitchTokenHeld = "scoped: true only inside Parsek's own ForceSetActiveVessel call (BeginSwitch / EndSwitch in a try / finally)"
 
 [[type]]
+name = "Parsek.RewatchSession"
+default = "load-transition"
+reason = "the Mission Rewatch session (design-mission-rewatch.md 4): armed at the Space Center and carried across the rewind's load, the visit's flight start and the cold return; never written into a save; OnScenarioLoad ends it at the cold return and clears it on any other Cold load"
+[type.fields]
+RealtimeForTesting = "test-hook"
+RestoreForTesting = "test-hook"
+ColdReturnForTesting = "test-hook"
+ColdReturnArmOnlyForTesting = "test-hook"
+FlightStartGaveUpForTesting = "test-hook"
+WarpRateIndexForTesting = "test-hook"
+WarpRateForTesting = "test-hook"
+WarpTo1xForTesting = "test-hook"
+PausedForTesting = "test-hook"
+EntryVerdictForTesting = "test-hook"
+StartForTesting = "test-hook"
+WarpKeyPressedForTesting = "test-hook"
+WarpRatesForTesting = "test-hook"
+SetWarpRateForTesting = "test-hook"
+LowWarpModeForTesting = "test-hook"
+JumpMessageForTesting = "test-hook"
+JumpSeamsForTesting = "test-hook"
+WatchedRecordingIdForTesting = "test-hook"
+WatchedLineEndForTesting = "test-hook"
+PhysicsWarpRatesForTesting = "test-hook"
+FrameBoundRealSForTesting = "test-hook"
+EndingWarpLockForTesting = "test-hook"
+startAttempts = "process: count of rewatch starts run this process (the seam's start completion reads it)"
+jumpCount = "process: count of jumps started this process (the seam's jump completion reads it)"
+hasLastReturn = "process: the last visit's return result, read by the seam's stop answer after the cold return"
+lastRestored = "process: the last visit's return result (files put back)"
+lastDeleted = "process: the last visit's return result (files deleted)"
+lastVerified = "process: the last visit's return result (re-digest clean)"
+lastReturnColdLoaded = "process: the last visit's return result (the return load read cold reason rewatch-return)"
+lastLeaveReason = "process: the last visit's leave reason"
+diskCheckedReal = "process: the entry gate's disk cache (time of the last folder walk)"
+diskCheckedFolder = "process: the entry gate's disk cache (the folder it walked)"
+diskFreeBytes = "process: the entry gate's disk cache (free bytes)"
+diskFolderBytes = "process: the entry gate's disk cache (folder bytes)"
+
+[[type]]
+name = "Parsek.RewatchHooks"
+default = "process"
+reason = "the Mission Rewatch session's entry points for the far watch and the Missions window, installed once by the session's static initialiser and never changed"
+
+[[type]]
+name = "Parsek.RewatchReturnPoint"
+reason = "the Mission Rewatch return point I/O; only the static below is tagged"
+[type.fields]
+RootOverrideForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.FarWatchAwardScope"
 default = "scene"
-reason = "the far-watch award stamp, read only in the frame it was taken, so a stale one is inert; the far-watch teardown and abort and the test runner's between-run reset clear it"
+reason = "the far-watch award stamp (the drone's, or a ghost map vessel host's), read only in the frame it was taken, so a stale one is inert; the far-watch teardown and abort and the test runner's between-run reset clear it"
+
+[[type]]
+name = "Parsek.RecordReachCaptureCache"
+default = "process"
+reason = "the unpaid world-record reach capture's reflection fields and validated seed index (REPLAY-RECORD-UNPAID-REACH-LOST); every read re-checks a slot against GameStateStore and rescans on a miss, so it carries nothing across a load"
 
 [[type]]
 name = "Parsek.FarWatchWarpLimitPatch"
@@ -834,7 +924,19 @@ default = "process"
 reason = "how many career fence targets resolved when Harmony applied the patches, once per process"
 
 [[type]]
+name = "Parsek.Patches.GhostMapCareerFenceTargets"
+default = "process"
+reason = "how many ghost-only contract fence targets resolved when Harmony applied the patches, once per process"
+
+[[type]]
 name = "Parsek.MilestoneNodeDetails"
 reason = "the progress-node detail sync of the milestone patch; only the static below is tagged"
 [type.fields]
 refFieldsByType = "process: reflection cache per stock node type"
+
+[[type]]
+name = "Parsek.PreParsekBackup"
+reason = "the save hold; only the statics below are tagged (heldSaveFolder stays in the pinned untagged set)"
+[type.fields]
+heldKind = "process: why the held save is held (failed backup or cold-load fault), set and cleared with heldSaveFolder; a held save stays held across its scene changes until a load from the main menu clears it"
+automationLoadFaultPhase = "load-transition: the command seam's one-shot load fault (LoadGame loadFault=<phase>), armed before a load and taken by the next OnLoad's context, or dropped by an inert one"

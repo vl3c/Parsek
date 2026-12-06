@@ -4,6 +4,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
+call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
 call CommittedMilestoneReach.ClearSubjectScienceMirror
 call ParsekScenario.DropHeldSaveAttemptEvents
@@ -27,7 +28,9 @@ call DiscardReFlyLoadIntent.TryConsume
 call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
+call ParsekScenario.ConsumeRewatchColdReturn
 call LoadReconcilePolicy.ResolveColdReason
+call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
 call ParsekScenario.LogLoadClassification
 phase save-scoped-reset
@@ -139,6 +142,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase quit-without-saving-reap
 call NoSaveSceneExit.ReapDroppedFlightSidecars
 phase file-collection
@@ -158,6 +163,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
+call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
 call CommittedMilestoneReach.ClearSubjectScienceMirror
 call ParsekScenario.DropHeldSaveAttemptEvents
@@ -181,7 +187,9 @@ call DiscardReFlyLoadIntent.TryConsume
 call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
+call ParsekScenario.ConsumeRewatchColdReturn
 call LoadReconcilePolicy.ResolveColdReason
+call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
 call ParsekScenario.LogLoadClassification
 phase crew-groups
@@ -246,6 +254,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
+call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
 call CommittedMilestoneReach.ClearSubjectScienceMirror
 call ParsekScenario.DropHeldSaveAttemptEvents
@@ -269,7 +278,9 @@ call DiscardReFlyLoadIntent.TryConsume
 call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
+call ParsekScenario.ConsumeRewatchColdReturn
 call LoadReconcilePolicy.ResolveColdReason
+call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
 call ParsekScenario.LogLoadClassification
 call KerbalLoadRepairDiagnostics.Begin
@@ -376,6 +387,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -394,6 +407,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
+call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
 call CommittedMilestoneReach.ClearSubjectScienceMirror
 call ParsekScenario.DropHeldSaveAttemptEvents
@@ -417,7 +431,9 @@ call DiscardReFlyLoadIntent.TryConsume
 call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
+call ParsekScenario.ConsumeRewatchColdReturn
 call LoadReconcilePolicy.ResolveColdReason
+call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
 call ParsekScenario.LogLoadClassification
 call KerbalLoadRepairDiagnostics.Begin
@@ -530,6 +546,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -547,6 +565,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
+call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
 call CommittedMilestoneReach.ClearSubjectScienceMirror
 call ParsekScenario.DropHeldSaveAttemptEvents
@@ -570,7 +589,9 @@ call DiscardReFlyLoadIntent.TryConsume
 call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
+call ParsekScenario.ConsumeRewatchColdReturn
 call LoadReconcilePolicy.ResolveColdReason
+call RewatchSession.OnScenarioLoad
 call KerbalLoadRepairDiagnostics.Begin
 phase crew-groups
 call ParsekScenario.LoadCrewAndGroupState
@@ -648,6 +669,9 @@ call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase revert-strip
 call ParsekScenario.ReleaseRevertCleanupOutsideFlight
 phase tree-state-restore
+phase revert-vessel-holds
+call KerbalsModule.ReadLoadedSaveUT
+call ParsekScenario.ApplyStockRevertVesselHolds
 phase revert-milestones
 call MilestoneStore.RestoreMutableState
 call PendingTreeSlot.UnstashPendingTreeOnRevert
@@ -692,6 +716,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -709,6 +735,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
+call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
 call CommittedMilestoneReach.ClearSubjectScienceMirror
 call ParsekScenario.DropHeldSaveAttemptEvents
@@ -732,7 +759,9 @@ call DiscardReFlyLoadIntent.TryConsume
 call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
+call ParsekScenario.ConsumeRewatchColdReturn
 call LoadReconcilePolicy.ResolveColdReason
+call RewatchSession.OnScenarioLoad
 call KerbalLoadRepairDiagnostics.Begin
 phase crew-groups
 call ParsekScenario.LoadCrewAndGroupState
@@ -840,6 +869,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -858,6 +889,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
+call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
 call CommittedMilestoneReach.ClearSubjectScienceMirror
 call ParsekScenario.DropHeldSaveAttemptEvents
@@ -881,7 +913,9 @@ call DiscardReFlyLoadIntent.TryConsume
 call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
+call ParsekScenario.ConsumeRewatchColdReturn
 call LoadReconcilePolicy.ResolveColdReason
+call RewatchSession.OnScenarioLoad
 call KerbalLoadRepairDiagnostics.Begin
 phase crew-groups
 call ParsekScenario.LoadCrewAndGroupState
@@ -988,6 +1022,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply

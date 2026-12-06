@@ -146,6 +146,9 @@ namespace Parsek
             // Tell the engine which slot a continuation coast waits on to take its vessel over.
             engine.IsContinuationCoastTakeover = (idx, ut) => IsContinuationCoastTakeoverSlot(idx, ut);
 
+            // Tell the engine which slot the watch moves to at its end, so warp keeps it built.
+            engine.IsWatchSuccessorWarpExemptSlot = (idx, watched, ut) => IsWatchSuccessorWarpExemptSlot(idx, watched, ut);
+
             ParsekLog.Info("Policy", "ParsekPlaybackPolicy created and subscribed to engine events");
         }
 
@@ -220,6 +223,8 @@ namespace Parsek
             int debrisGone = 0;
             int skippedTimelineInactive = 0;
             int staleStampOtherLaunch = 0;
+            List<RecordingTree> pickUpSearchTrees = null;
+            List<string> pickUpSearchTreeStates = null;
 
             for (int i = 0; i < committed.Count; i++)
             {
@@ -252,6 +257,39 @@ namespace Parsek
                         $"is an adoption stamp held by another launch of the craft " +
                         $"(recGuid={VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid) ?? "(none)"} " +
                         $"liveGuid={spawnedVesselGuid}) - treating the stamped vessel as gone");
+                }
+
+                // A recorded kerbal picked the vessel up (a foreign ground part retrieval or a
+                // construction pick-up, adopted at its destroy as an InventoryTransfer member
+                // stamped Disassembled): another flight took it over, it did not die. Keep the
+                // claim untouched so that flight's commit can mark this terminal spawn
+                // superseded (spawned-pid-match) and a rewind's strip scope keeps the pid as
+                // committed history; a reset here would re-spawn the vessel the kerbal carries.
+                // A discarded pick-up leaves no member, and the next frame counts the death.
+                if (pickUpSearchTrees == null)
+                    pickUpSearchTrees = CollectPickUpSearchTrees(
+                        host.activeTree, PendingTreeSlot.PendingTree, RecordingStore.CommittedTrees,
+                        out pickUpSearchTreeStates);
+                Recording pickUpMember = ForeignInventoryTransfer.FindPickUpMemberOfSpawnClaim(
+                    rec, pickUpSearchTrees, out int pickUpTreeIndex);
+                if (pickUpMember != null)
+                {
+                    // The claim stays kept on every flight frame, so the line is formatted
+                    // only when the rate limiter lets it print.
+                    if (ParsekLog.TryClaimRateLimitSlot(
+                            "I|Policy|spawn-claim-picked-up|" + (rec.RecordingId ?? "(none)") + "|" +
+                            (pickUpMember.RecordingId ?? "(none)") + "|" +
+                            pickUpSearchTreeStates[pickUpTreeIndex],
+                            ParsekLog.DefaultRateLimitSeconds, out int pickUpSuppressed))
+                    {
+                        string pickUpLine = FormatSpawnClaimPickedUpLog(
+                            i, rec, pickUpMember, pickUpSearchTrees[pickUpTreeIndex],
+                            pickUpSearchTreeStates[pickUpTreeIndex]);
+                        ParsekLog.Info("Policy", pickUpSuppressed > 0
+                            ? pickUpLine + " | suppressed=" + pickUpSuppressed.ToString(CultureInfo.InvariantCulture)
+                            : pickUpLine);
+                    }
+                    continue;
                 }
 
                 // A recovered vessel is gone because the player recovered it, not because it
@@ -410,6 +448,60 @@ namespace Parsek
             Func<Recording, string> snapshotGuidReader = null)
         {
             return VesselLaunchIdentity.SpawnClaimStillHeld(rec, foundPid, foundGuid, snapshotGuidReader);
+        }
+
+        /// <summary>
+        /// The trees <see cref="RunSpawnDeathChecks"/> searches for the kerbal pick-up that took
+        /// a gone spawned vessel, in order: the live active tree (the pick-up's flight, not yet
+        /// committed), the pending tree (awaiting the merge dialog), then the committed trees
+        /// (after the commit, so the claim is not reset a frame later). A discarded tree is in
+        /// none of them. <paramref name="states"/> names each entry's source for the log. Pure.
+        /// </summary>
+        internal static List<RecordingTree> CollectPickUpSearchTrees(
+            RecordingTree activeTree, RecordingTree pendingTree,
+            IReadOnlyList<RecordingTree> committedTrees, out List<string> states)
+        {
+            var trees = new List<RecordingTree>();
+            states = new List<string>();
+            if (activeTree != null)
+            {
+                trees.Add(activeTree);
+                states.Add("active");
+            }
+            if (pendingTree != null && !ReferenceEquals(pendingTree, activeTree))
+            {
+                trees.Add(pendingTree);
+                states.Add("pending");
+            }
+            if (committedTrees != null)
+            {
+                for (int i = 0; i < committedTrees.Count; i++)
+                {
+                    RecordingTree tree = committedTrees[i];
+                    if (tree == null || ReferenceEquals(tree, activeTree)
+                        || ReferenceEquals(tree, pendingTree))
+                        continue;
+                    trees.Add(tree);
+                    states.Add("committed");
+                }
+            }
+            return trees;
+        }
+
+        internal static string FormatSpawnClaimPickedUpLog(
+            int index, Recording rec, Recording member, RecordingTree memberTree, string treeState)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Spawned vessel picked up by a recorded kerbal: #{0} \"{1}\" (id={2}) pid={3} " +
+                "member={4} tree={5} ({6}) - not a spawn death, spawn claim kept for the " +
+                "supersede at that flight's commit",
+                index,
+                rec?.VesselName ?? "",
+                rec?.RecordingId ?? "(none)",
+                rec != null ? rec.SpawnedVesselPersistentId : 0u,
+                member?.RecordingId ?? "(none)",
+                memberTree?.Id ?? "(none)",
+                treeState ?? "unknown");
         }
 
         /// <summary>
@@ -960,6 +1052,18 @@ namespace Parsek
             return evt != null && !evt.LoopFirstRun && watchedRecordingIndex == evt.Index;
         }
 
+        /// <summary>
+        /// A non-tip chain segment's completion that reaches the spawn branch: one that first
+        /// fires past the chain end (before it, the mid-chain hold and watch auto-follow run).
+        /// Such a completion never spawns, whatever its flags say: only the chain tip spawns,
+        /// as at the Space Center and in the loop first-run path
+        /// (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+        /// </summary>
+        internal static bool ShouldRefuseMidChainCompletionSpawn(PlaybackCompletedEvent evt)
+        {
+            return evt != null && evt.Flags.isMidChain && evt.PastEffectiveEnd;
+        }
+
         private void HandlePlaybackCompleted(PlaybackCompletedEvent evt)
         {
             if (TryHoldCompletionForContinuationCoast(evt))
@@ -1014,13 +1118,28 @@ namespace Parsek
                 return;
             }
 
+            // A non-tip chain segment whose completion first fires past the chain end (a load
+            // past it) never spawns: its vessel goes on in the chain tip. The ghost ends below.
+            if (ShouldRefuseMidChainCompletionSpawn(evt))
+            {
+                ParsekLog.Info("Policy",
+                    $"Spawn refused for #{evt.Index} \"{evt.Trajectory?.VesselName}\" id={evt.Flags.recordingId}: " +
+                    $"{GhostPlaybackLogic.IntermediateChainSegmentSpawnReason}, completion past the chain end " +
+                    $"(chainEndUT={evt.Flags.chainEndUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"needsSpawn={evt.Flags.needsSpawn})");
+            }
+
             // Spawn vessel if needed
             bool spawned = false;
-            if (evt.Flags.needsSpawn && evt.PastEffectiveEnd)
+            if (evt.Flags.needsSpawn && evt.PastEffectiveEnd && !evt.Flags.isMidChain)
             {
                 bool isWarp = IsWarpActiveOverrideForTesting != null
                     ? IsWarpActiveOverrideForTesting()
                     : IsAnyWarpActiveFromGlobalsCore();
+                // The watched ghost's spawn is never deferred: warp goes to 1x now and the
+                // completion takes the 1x path below (owner ruling 2026-12-01 16:44Z).
+                if (ShouldExitWarpForWatchedEndSpawn(isWarp, isWatched))
+                    isWarp = ExitWarpForWatchedEndSpawn(evt);
                 var committedForRetire = RecordingStore.CommittedRecordings;
                 if (!evt.Flags.isMidChain
                     && evt.Index >= 0 && evt.Index < committedForRetire.Count)
@@ -1091,14 +1210,6 @@ namespace Parsek
                     var committed = RecordingStore.CommittedRecordings;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
-                        // If watching, the watch ends for the spawn (item 17, owner ruling
-                        // 2026-12-01 11:29Z): the camera stays on the player's vessel
-                        if (isWatched)
-                        {
-                            ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);
-                            host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);
-                        }
-
                         if (SpawnVesselOrChainTipOverrideForTesting != null)
                             SpawnVesselOrChainTipOverrideForTesting(committed[evt.Index], evt.Index);
                         else
@@ -1107,13 +1218,26 @@ namespace Parsek
                         // Check if spawn actually succeeded
                         spawned = committed[evt.Index].VesselSpawned;
 
+                        // A watched spawn counts down with the camera held, then hands the
+                        // vessel over (todo WATCH-END-COUNTDOWN); the ghost stays meanwhile.
+                        if (isWatched && TryStartEndSpawnCountdown(evt, committed[evt.Index], spawned))
+                            return;
+
+                        // Otherwise the watch ends for the spawn (item 17, owner ruling
+                        // 2026-12-01 11:29Z): the camera stays on the player's vessel
+                        if (isWatched)
+                        {
+                            ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);
+                            ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
+                        }
+
                         // If spawn succeeded and we were watching, announce the spawned vessel
                         // (focus goes to it only when the player's vessel is gone)
                         if (spawned && isWatched)
                         {
                             uint spawnedPid = committed[evt.Index].SpawnedVesselPersistentId;
                             if (spawnedPid != 0)
-                                host.OnWatchedGhostSpawnedFromPolicy(spawnedPid);
+                                NotifyWatchedGhostSpawned(spawnedPid);
                         }
 
                         // A permanent CannotSpawnSafely verdict is not a blocked spawn: no retry
@@ -1206,7 +1330,7 @@ namespace Parsek
                     var scenarioForActivation = ParsekScenario.Instance;
                     var supersedesForActivation = object.ReferenceEquals(null, scenarioForActivation)
                         ? null : scenarioForActivation.RecordingSupersedes;
-                    if (evt.Index >= 0 && evt.Index < committed.Count
+                    bool waitsForContinuation = evt.Index >= 0 && evt.Index < committed.Count
                         && GhostPlaybackLogic.TryGetPendingWatchActivationUT(
                             committed[evt.Index],
                             committed,
@@ -1214,7 +1338,18 @@ namespace Parsek
                             engine.HasActiveGhost,
                             out pendingContinuationUT,
                             supersedesForActivation,
-                            CurrentWatchedIdentityGuid()))
+                            CurrentWatchedIdentityGuid());
+                    // The watch ends here: the countdown replaces the few-second hold (not in a
+                    // rewatch, whose own Ending countdown follows the old hold).
+                    bool countdown = WatchEndCountdown.ShouldCountDownEndHold(waitsForContinuation)
+                        && RegularEndCountdownRuns(WatchEndCountdown.ReasonGhostEnded, evt.Index, evt.Flags.recordingId);
+                    if (countdown)
+                    {
+                        holdSeconds = WatchEndCountdown.Seconds;
+                        holdUntilRealTime = holdStartedRealTime + holdSeconds;
+                        holdMaxRealTime = holdUntilRealTime;
+                    }
+                    if (waitsForContinuation)
                     {
                         GhostPlaybackLogic.ComputePendingWatchHoldWindow(
                             holdSeconds,
@@ -1236,6 +1371,8 @@ namespace Parsek
                         }
                     }
                     StartEndWatchHold(holdUntilRealTime, pendingContinuationUT, holdMaxRealTime);
+                    if (countdown)
+                        StartEndHoldCountdown(evt);
 
                     // Trigger explosion if terminal was Destroyed
                     engine.TriggerExplosionIfDestroyed(evt.State, evt.Trajectory, evt.Index,

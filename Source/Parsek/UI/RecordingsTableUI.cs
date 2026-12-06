@@ -538,6 +538,9 @@ namespace Parsek
             public string Key;
             public string DisplayName;
             public List<int> Members;
+            // A single-row block that a mission folder flattened out of its launched vessel's
+            // block carries that block's key, so the folder draws the run's section headers.
+            public string SectionRunKey;
         }
         private int[] sortedIndices; // maps display row -> CommittedRecordings index
         // Keyed on the store's StateVersion, which every committed-list membership mutation
@@ -696,9 +699,34 @@ namespace Parsek
         // wrap gaps collapsed to 0 (incorrect), shrinking body fixed-width sum by 4 px
         // per wrap-wrap transition and making Name.ExpandWidth absorb the extra.
         private GUIStyle bodyCellWrapStyle;
-        // Space(5) before Name shifts Name text right inside the ExpandWidth cell so it
-        // sits under the header "Name" text (which is 5 px inset by its colHdr box padding).
-        private const float NameColumnLeadGap = 5f;
+        // Space(1) before Name: with the name cell's own left padding (the column header's,
+        // 4 px) the Name text starts 5 px into the ExpandWidth cell, under the header "Name"
+        // text (5 px inset by its colHdr box padding).
+        private const float NameColumnLeadGap = 1f;
+
+        // The body rows' controls drawn in the body cell's line box (owner, 2026-12-04: rows
+        // spaced like the Mission Profile window's). Each copies the body cell's vertical
+        // padding and margins, so every row is one text line high whatever cells it carries.
+        // Built in EnsurePhaseStyles.
+        // Leaf name: regular, rich text for the invisible caret slot (TreeCaret.InlineEmptySlot).
+        private GUIStyle rowNameLabel;
+        // Vessel block header: regular, plain text.
+        private GUIStyle rowBlockHeaderLabel;
+        // Folder header (missions, Debris, Crew, the player's folders, STASH): bold, plain text.
+        private GUIStyle rowFolderHeaderLabel;
+        // The folder rename arrow: the folder style with no padding (a 15 px box).
+        private GUIStyle rowRenameArrowLabel;
+        // Section header ("Suborbital flight"): bold, rich text for the invisible caret slot.
+        private GUIStyle rowSectionHeaderLabel;
+        private GUIStyle rowToggle;
+        private GUIStyle rowButtonFlush;
+        private GUIStyle rowButtonCompact;
+        private GUIStyle rowTextFieldFlush;
+        private GUIStyle rowTextField;
+        // The Missions tab's Interact column draws the shared Re-Fly cell with the skin's
+        // default button height (owner, 2026-12-02: "use the default button height ... for
+        // consistency"); set only around that call.
+        private bool rowButtonsKeepSkinHeight;
         // Left-only inset for DrawBodyCenteredButton and the Period wrap: the button
         // / Period val visible rect starts this many px into the cell and extends to
         // the cell's right edge, shifting the rectangle right (asymmetric inset) so
@@ -1136,11 +1164,7 @@ namespace Parsek
                     return;
                 }
                 // Remap UI expansion / known-empty state for the root and any cascaded subgroups.
-                RemapGroupUIState(oldName, newName);
-                RemapGroupUIState(oldName + RecordingGroupStore.DebrisSubgroupSuffix,
-                    newName + RecordingGroupStore.DebrisSubgroupSuffix);
-                RemapGroupUIState(oldName + RecordingGroupStore.CrewSubgroupSuffix,
-                    newName + RecordingGroupStore.CrewSubgroupSuffix);
+                RemapMissionGroupUIState(oldName, newName);
                 ParsekLog.Info("UI",
                     $"Group '{oldName}' renamed to '{newName}' (linked to main mission + subgroups)");
                 return;
@@ -1164,12 +1188,60 @@ namespace Parsek
         // rename so the renamed folder keeps its expanded/known state.
         private void RemapGroupUIState(string oldName, string newName)
         {
+            RemapGroupUIState(expandedGroups, KnownEmptyGroups, oldName, newName);
+        }
+
+        /// <summary>
+        /// A mission rename moved a tree's root folder from <paramref name="oldRoot"/> to
+        /// <paramref name="newRoot"/> (<c>MissionGroupLink.RenameMissionGroup</c>, from this
+        /// tab's folder rename or the Missions tab's title rename): carries the root's and
+        /// its auto "/ Debris" and "/ Crew" subfolders' view state across, so the renamed
+        /// folder stays expanded. The one remap both rename paths call.
+        /// </summary>
+        internal void RemapMissionGroupUIState(string oldRoot, string newRoot)
+        {
+            int moved = RemapMissionGroupUIState(expandedGroups, KnownEmptyGroups, oldRoot, newRoot);
+            ParsekLog.Verbose("UI",
+                $"Folder view state remapped for mission rename '{oldRoot ?? "<null>"}' -> " +
+                $"'{newRoot ?? "<null>"}': moved={moved}");
+        }
+
+        /// <summary>Pure: <see cref="RemapGroupUIState(HashSet{string}, List{string}, string, string)"/>
+        /// over a mission's root folder and its two auto subfolders. Returns the entries moved.</summary>
+        internal static int RemapMissionGroupUIState(HashSet<string> expanded, List<string> knownEmpty,
+            string oldRoot, string newRoot)
+        {
+            if (string.IsNullOrEmpty(oldRoot) || string.IsNullOrEmpty(newRoot) || oldRoot == newRoot)
+                return 0;
+            return RemapGroupUIState(expanded, knownEmpty, oldRoot, newRoot)
+                + RemapGroupUIState(expanded, knownEmpty,
+                    oldRoot + RecordingGroupStore.DebrisSubgroupSuffix,
+                    newRoot + RecordingGroupStore.DebrisSubgroupSuffix)
+                + RemapGroupUIState(expanded, knownEmpty,
+                    oldRoot + RecordingGroupStore.CrewSubgroupSuffix,
+                    newRoot + RecordingGroupStore.CrewSubgroupSuffix);
+        }
+
+        /// <summary>Pure: moves one folder's expansion and known-empty entries from
+        /// <paramref name="oldName"/> to <paramref name="newName"/>. Returns the entries moved.</summary>
+        internal static int RemapGroupUIState(HashSet<string> expanded, List<string> knownEmpty,
+            string oldName, string newName)
+        {
             if (string.IsNullOrEmpty(oldName) || string.IsNullOrEmpty(newName) || oldName == newName)
-                return;
-            if (expandedGroups.Remove(oldName))
-                expandedGroups.Add(newName);
-            int emptyIdx = KnownEmptyGroups.IndexOf(oldName);
-            if (emptyIdx >= 0) KnownEmptyGroups[emptyIdx] = newName;
+                return 0;
+            int moved = 0;
+            if (expanded != null && expanded.Remove(oldName))
+            {
+                expanded.Add(newName);
+                moved++;
+            }
+            int emptyIdx = knownEmpty != null ? knownEmpty.IndexOf(oldName) : -1;
+            if (emptyIdx >= 0)
+            {
+                knownEmpty[emptyIdx] = newName;
+                moved++;
+            }
+            return moved;
         }
 
         private string GenerateUniqueGroupName()

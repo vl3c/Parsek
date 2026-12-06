@@ -1,0 +1,110 @@
+schema = 1
+id = "FW-34-far-watch-origin-steam-mods"
+# =====================================================================================
+# FAR WATCH ON THE OWNER'S MODDED INSTALL: FW-33 ON STEAM-MIRROR (SCATTERER, EVE, PARALLAX).
+#
+# AUTHORED 2026-12-04 (branch `far-watch-drone-origin-per-tick`, design
+# `docs/dev/design-far-watch.md` 6.3 step 6, todo RENDER-PROBE-WHITE-MASK). LIVE-PROVEN on its first
+# admitted flight, `2026-12-03_2233_..._run2` PASS attempt 1: maxOriginDistM=0.0 over 2131
+# samples, recentres=1808, Scatterer and EVE loaded.
+#
+# WHY: FW-33 proves the cause of the owner's Scatterer / EVE lag is gone on stock (the drone
+# stays on the floating origin at render time). This lane flies the same follow on the
+# `steam-mirror` copy of the owner's Steam install, every mod he plays with loaded, so the
+# re-centre is proven where he saw the lag, and frames of the follow are kept
+# (`fw34-follow-*` screenshots in the run's `_shots` folder) for a look at the atmosphere
+# and the clouds. A still frame cannot show a lag; the gate is the origin distance, as in
+# FW-33, read with Scatterer's and EVE's own per-frame work running.
+#
+# HOST AND GEOMETRY: FW-33's verbatim (FW-10's `kerbin-splashdown-recorded`, stock parts
+# only, so it loads on the modded install): the coast member index 1 followed at 1x from
+# UT ~21995 to 22030.
+#
+# FAST-LANE CHECKLIST: as FW-33; three screenshots inside the window add no wait. The
+# modded boot is slower (Kopernicus, Parallax), so the budget is wider. tier operator:
+# steam-mirror is in no cadence tier.
+# =====================================================================================
+tier = "operator"
+description = "FW-33 on the steam-mirror copy of the owner's Steam install (Scatterer, EVE, Parallax and the rest): a 35 s far follow at 1x keeps the drone on the floating origin at render time (under 100 m, the per-tick re-centre counted), with three screenshots of the follow kept for a look at the atmosphere and clouds. Live-proven 2026-12-04."
+instanceProfile = "steam-mirror"
+tags = ["FW-34", "steam-mirror", "modded", "far-watch", "loop-playback", "watch-mode", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21984" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  # The pod unpacks before the start (see the header).
+  { cmd = "WarpToUT", args = { ut = "21994", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", index = "1" },                  expect = "OK", budget = 120 },
+  # The measurement window: following at 1x.
+  { cmd = "WarpToUT", args = { ut = "22005", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "fw34-follow-1" },          expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "22017", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "fw34-follow-2" },          expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "22030", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "fw34-follow-3" },          expect = "OK" },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "farwatch start index=1 mode=follow via=seam tree=",
+  # 1. The re-centre ran while following.
+  "\\[CameraDrone\\] ticks=[0-9]+ writes=[0-9]+ [^\\n]* recentres=[1-9][0-9]*",
+  # 2. The render-time distance stayed near the origin (under 100 m, at least 100 samples).
+  "\\[FarWatch\\] origin distance over the watch samples=[1-9][0-9]{2,} maxOriginDistM=[0-9]{1,2}\\.[0-9] ghostRec=",
+  # 3. The drone stood at the ghost the engine drew (bound 10 km).
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+]
+forbidden = [
+  "far-watch-active",
+  "farwatch rejected reason=",
+  "origin recentre on the drone failed",
+  "maxOriginDistM=[0-9]{3,}",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -2334,8 +2334,62 @@ namespace Parsek.Tests
 
             Assert.Equal(396.87, rec.TerminalOrbitEpoch);
             Assert.Equal(0.4, rec.TerminalOrbitMeanAnomalyAtEpoch);
-            Assert.Contains(logLines, l => l.Contains("healed stale cached terminal orbit")
-                && l.Contains("heal-old-capture"));
+            // Same body and shape, only the epoch and mean anomaly move: Info, never Warn.
+            Assert.Contains(logLines, l => l.Contains("[INFO][Flight]")
+                && l.Contains("healed stale cached terminal orbit")
+                && l.Contains("heal-old-capture")
+                && l.Contains("(same orbit shape, epoch "));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]")
+                && l.Contains("healed stale cached terminal orbit"));
+        }
+
+        [Fact]
+        public void HealWithAnotherOrbitShape_StillWarns()
+        {
+            var rec = BuildLiveCaptureAfterSegment("heal-other-shape", "Kerbin", 1200.0);
+            rec.TerminalOrbitEccentricity = 0.2;
+
+            ParsekFlight.PopulateTerminalOrbitFromLastSegment(rec);
+
+            Assert.Equal(0.0104, rec.TerminalOrbitEccentricity);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Flight]")
+                && l.Contains("healed stale cached terminal orbit")
+                && l.Contains("heal-other-shape"));
+            Assert.DoesNotContain(logLines, l => l.Contains("(same orbit shape"));
+        }
+
+        [Fact]
+        public void CachedTerminalOrbitShapeMatchesSegment_IgnoresOnlyEpochAndMeanAnomaly()
+        {
+            var seg = new OrbitSegment
+            {
+                bodyName = "Sun", semiMajorAxis = 10006067984.4, eccentricity = 0.1, inclination = 2.0,
+                longitudeOfAscendingNode = 30.0, argumentOfPeriapsis = 40.0, meanAnomalyAtEpoch = 1.0, epoch = 100.0
+            };
+            Recording Cached() => new Recording
+            {
+                TerminalOrbitBody = "Sun", TerminalOrbitSemiMajorAxis = 10006067984.4,
+                TerminalOrbitEccentricity = 0.1, TerminalOrbitInclination = 2.0, TerminalOrbitLAN = 30.0,
+                TerminalOrbitArgumentOfPeriapsis = 40.0, TerminalOrbitMeanAnomalyAtEpoch = 2.5,
+                TerminalOrbitEpoch = 27699626.63
+            };
+
+            Assert.True(ParsekFlight.CachedTerminalOrbitShapeMatchesSegment(Cached(), seg));
+            // The Steam play test's heal (2026-12-04): the same Sun orbit re-derived, its sma
+            // 5 mm off, the angles a few 1e-9 deg off.
+            var rederived = Cached();
+            rederived.TerminalOrbitSemiMajorAxis = 10006067984.415524;
+            rederived.TerminalOrbitArgumentOfPeriapsis = 40.0000000024;
+            Assert.True(ParsekFlight.CachedTerminalOrbitShapeMatchesSegment(rederived, seg));
+            var otherBody = Cached(); otherBody.TerminalOrbitBody = "Kerbin";
+            var otherSma = Cached(); otherSma.TerminalOrbitSemiMajorAxis += 1000.0;
+            var otherEcc = Cached(); otherEcc.TerminalOrbitEccentricity = 0.3;
+            var otherInc = Cached(); otherInc.TerminalOrbitInclination = 5.0;
+            var otherLan = Cached(); otherLan.TerminalOrbitLAN = 31.0;
+            var otherArgPe = Cached(); otherArgPe.TerminalOrbitArgumentOfPeriapsis = 41.0;
+            foreach (var r in new[] { otherBody, otherSma, otherEcc, otherInc, otherLan, otherArgPe })
+                Assert.False(ParsekFlight.CachedTerminalOrbitShapeMatchesSegment(r, seg));
+            Assert.False(ParsekFlight.CachedTerminalOrbitShapeMatchesSegment(new Recording(), seg));
         }
 
         [Fact]

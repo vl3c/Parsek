@@ -8858,6 +8858,471 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- profile-sections-map: a Mun flight whose map line has one group per section -----
+        //
+        // The subject of FRM-3-map-lines-by-section (design-map-lines-by-section.md 7.3). ONE
+        // committed, NON-looped single-recording tree opening ProfileSectionsMapStartOffsetSeconds
+        // after the host save's clock (FRM-2's host, gloops-airshow, UT 21.16): an ascent (flat
+        // points and two sections), a circularization burn, a Kerbin parking orbit stored over more
+        // than one period, a plane-change burn, a SHORT second parking orbit stored over 1,200 s
+        // (under its 1,958 s period), a transfer burn, the Kerbin transfer conic to the Mun's sphere
+        // of influence, the Mun hyperbola, a capture burn at its periapsis and a Mun orbit stored
+        // over more than one period, ending Orbiting. Every burn is an ExoPropulsive section sampled
+        // every 5 s from the conic before into the conic after, with an engine ignition and shutdown event on
+        // the snapshot's Spark (pid 101111), so the Profile reads each burn.
+        //
+        // The conics are placed, not arbitrary: the transfer's argument of periapsis (341.6 deg)
+        // puts it at the stock Mun's sphere of influence (sma 12,000 km, mean anomaly 1.7 at
+        // epoch 0) at ProfileSectionsMapSoiEntrySeconds, and the hyperbola is that crossing's
+        // Mun-relative state (periapsis 346 km at ProfileSectionsMapMunPeriapsisSeconds), so
+        // the icon meets the Mun where the map draws it. The parking orbits are phased to the
+        // transfer burn and the plane change sits on the first orbit's node. The ascent is not
+        // phased to the Space Center: its last point is the first parking conic's ground track
+        // at 80 km. The cell ProfileSectionsMap_ProfileReadsTheIntendedSections reads the groups
+        // the lane's marks assume; ProfileSectionsMap_ConicsMeetAtTheSoiChange the placement.
+
+        internal const string ProfileSectionsMapVesselName = "FRM Profile Sections";
+        internal const string ProfileSectionsMapRecordingId = "frm-profile-sections";
+        internal const double ProfileSectionsMapStartOffsetSeconds = 60.0;
+        // Section boundaries, seconds after the recording's start.
+        internal const double ProfileSectionsMapAscentEnd = 180.0;
+        internal const double ProfileSectionsMapCircEnd = 210.0;
+        internal const double ProfileSectionsMapPlaneStart = 2500.0;
+        internal const double ProfileSectionsMapPlaneEnd = 2530.0;
+        internal const double ProfileSectionsMapTransferStart = 3730.0;
+        internal const double ProfileSectionsMapTransferEnd = 3870.0;
+        internal const double ProfileSectionsMapSoiEntrySeconds = 16697.1;
+        internal const double ProfileSectionsMapMunPeriapsisSeconds = 21705.4;
+        internal const double ProfileSectionsMapCaptureStart = 21690.4;
+        internal const double ProfileSectionsMapCaptureEnd = 21720.4;
+        internal const double ProfileSectionsMapEnd = 27720.4;
+        internal const double ProfileSectionsMapParkingSma = 700000.0;
+        internal const double ProfileSectionsMapTransferSma = 6600000.0;
+        internal const double ProfileSectionsMapTransferArgPe = 341.6;
+        internal const double ProfileSectionsMapHyperbolaSma = -465221.8;
+        internal const double ProfileSectionsMapHyperbolaEcc = 1.744547;
+        internal const double ProfileSectionsMapHyperbolaArgPe = 44.3837;
+        internal const double ProfileSectionsMapMunOrbitSma = 349878.2;
+        internal const uint ProfileSectionsMapEnginePid = 101111;
+
+        internal static readonly TrajectoryMath.BoundaryFrame.BodyRotation ProfileSectionsMapKerbin =
+            new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Kerbin", Radius = 600000.0, GravParameter = 3.5316e12,
+                RotationPeriod = 21549.425, InitialRotationDeg = 90.0, Rotates = true,
+            };
+        internal static readonly TrajectoryMath.BoundaryFrame.BodyRotation ProfileSectionsMapMun =
+            new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Mun", Radius = 200000.0, GravParameter = 6.5138398e10,
+                RotationPeriod = 138984.38, InitialRotationDeg = 230.0, Rotates = true,
+            };
+
+        /// <summary>The preset's conics in order (absolute UTs from <paramref name="t0"/>, the
+        /// recording's start): parking 1, parking 2, transfer, hyperbola, Mun orbit.</summary>
+        internal static OrbitSegment[] ProfileSectionsMapConics(double t0)
+        {
+            double tEcc = 1.0 - ProfileSectionsMapParkingSma / ProfileSectionsMapTransferSma;
+            return new[]
+            {
+                Conic(t0 + ProfileSectionsMapCircEnd, t0 + ProfileSectionsMapPlaneStart, "Kerbin",
+                    ProfileSectionsMapParkingSma, 0.001, inc: 6.0, lan: 92.4846, argPe: 0.0,
+                    mna: 5.170154, epoch: t0 + ProfileSectionsMapCircEnd),
+                Conic(t0 + ProfileSectionsMapPlaneEnd, t0 + ProfileSectionsMapTransferStart, "Kerbin",
+                    ProfileSectionsMapParkingSma, 0.001, inc: 0.0, lan: 0.0, argPe: 0.0,
+                    mna: 1.662292, epoch: t0 + ProfileSectionsMapPlaneEnd),
+                Conic(t0 + ProfileSectionsMapTransferEnd, t0 + ProfileSectionsMapSoiEntrySeconds, "Kerbin",
+                    ProfileSectionsMapTransferSma, tEcc, inc: 0.0, lan: 0.0,
+                    argPe: ProfileSectionsMapTransferArgPe, mna: 0.0, epoch: t0 + ProfileSectionsMapTransferEnd),
+                Conic(t0 + ProfileSectionsMapSoiEntrySeconds, t0 + ProfileSectionsMapCaptureStart, "Mun",
+                    ProfileSectionsMapHyperbolaSma, ProfileSectionsMapHyperbolaEcc, inc: 0.0, lan: 0.0,
+                    argPe: ProfileSectionsMapHyperbolaArgPe, mna: 0.0,
+                    epoch: t0 + ProfileSectionsMapMunPeriapsisSeconds),
+                Conic(t0 + ProfileSectionsMapCaptureEnd, t0 + ProfileSectionsMapEnd, "Mun",
+                    ProfileSectionsMapMunOrbitSma, 0.01, inc: 0.0, lan: 0.0,
+                    argPe: ProfileSectionsMapHyperbolaArgPe, mna: 0.0,
+                    epoch: t0 + ProfileSectionsMapMunPeriapsisSeconds),
+            };
+        }
+
+        private static OrbitSegment Conic(double startUT, double endUT, string body, double sma, double ecc,
+            double inc, double lan, double argPe, double mna, double epoch)
+        {
+            return new OrbitSegment
+            {
+                startUT = startUT, endUT = endUT, bodyName = body, semiMajorAxis = sma, eccentricity = ecc,
+                inclination = inc, longitudeOfAscendingNode = lan, argumentOfPeriapsis = argPe,
+                meanAnomalyAtEpoch = mna, epoch = epoch,
+            };
+        }
+
+        /// <summary>The conic's body-fixed point at <paramref name="ut"/> (stored element frame,
+        /// lowered with the body's stock rotation; <c>TrajectoryMath.BoundaryFrame</c>).</summary>
+        internal static TrajectoryPoint ProfileSectionsMapConicPoint(OrbitSegment seg, double ut)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation body =
+                seg.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                seg, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(ut, out Vector3d pos, out Vector3d vel);
+            Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                pos, body, ut, out double lat, out double lon, out double alt));
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = seg.bodyName,
+                rotation = Quaternion.identity, velocity = ProfileSectionsMapRecordedVelocity(vel),
+            };
+        }
+
+        /// <summary>The velocity a recorder writes for a stored-frame (z polar) inertial
+        /// velocity: Y-up world axes (<c>v.obt_velocity = orbit.vel.xzy</c>). The world yaw and
+        /// the frame (inertial or surface-relative) are not stored; the reseed fits both from
+        /// the point pair (<c>RecordedTailVelocityResolver</c>).</summary>
+        internal static Vector3 ProfileSectionsMapRecordedVelocity(Vector3d storedFrameVelocity)
+            => new Vector3((float)storedFrameVelocity.x, (float)storedFrameVelocity.z, (float)storedFrameVelocity.y);
+
+        /// <summary>The stored-frame (inertial, z polar) position of a body-fixed point at
+        /// <paramref name="ut"/>: the inverse of <c>TryStoredFrameToBodyFixed</c>.</summary>
+        internal static Vector3d ProfileSectionsMapInertialPosition(double lat, double lon, double alt,
+            TrajectoryMath.BoundaryFrame.BodyRotation body, double ut)
+            => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(lat,
+                lon + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, ut), alt, body.Radius);
+
+        internal static RecordingBuilder ProfileSectionsMapRecording(double baseUT)
+        {
+            string id = ProfileSectionsMapRecordingId;
+            string name = ProfileSectionsMapVesselName;
+            double t0 = baseUT + ProfileSectionsMapStartOffsetSeconds;
+            OrbitSegment[] c = ProfileSectionsMapConics(t0);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic")
+                .WithLaunchIdentity("LaunchPad");
+
+            // Ascent: from the pad to the first parking conic's ground track at 80 km.
+            TrajectoryPoint top = ProfileSectionsMapConicPoint(c[0], t0 + ProfileSectionsMapAscentEnd);
+            double lat0 = -0.0972, lon0 = -74.5575;
+            // Ascent nodes (rel s, altitude m); the path between them is a smooth (Catmull-Rom)
+            // altitude with lat / lon linear in time, sampled every 5 s as a recorder samples.
+            double[] ts = { 0, 40, 80, 120, 150, ProfileSectionsMapAscentEnd };
+            double[] alts = { 77, 8000, 25000, 45000, 70000, 80000 };
+            double dLon = TrajectoryMath.BoundaryFrame.WrapLongitudeDeg(top.longitude - lon0);
+            Func<double, double> altAt = t =>
+            {
+                double tc = System.Math.Max(0.0, System.Math.Min(ProfileSectionsMapAscentEnd, t));
+                int k = 0;
+                while (k < ts.Length - 2 && tc > ts[k + 1]) k++;
+                double h = ts[k + 1] - ts[k], u = (tc - ts[k]) / h;
+                double m0 = k == 0 ? (alts[1] - alts[0]) / (ts[1] - ts[0])
+                    : (alts[k + 1] - alts[k - 1]) / (ts[k + 1] - ts[k - 1]);
+                double m1 = k + 2 >= ts.Length ? (alts[k + 1] - alts[k]) / h
+                    : (alts[k + 2] - alts[k]) / (ts[k + 2] - ts[k]);
+                double u2 = u * u, u3 = u2 * u;
+                return (2 * u3 - 3 * u2 + 1) * alts[k] + (u3 - 2 * u2 + u) * h * m0
+                    + (-2 * u3 + 3 * u2) * alts[k + 1] + (u3 - u2) * h * m1;
+            };
+            Func<double, Vector3d> ascentAt = t =>
+            {
+                double tc = System.Math.Max(0.0, System.Math.Min(ProfileSectionsMapAscentEnd, t));
+                double ff = tc / ProfileSectionsMapAscentEnd;
+                return ProfileSectionsMapInertialPosition(lat0 + (top.latitude - lat0) * ff, lon0 + dLon * ff,
+                    altAt(tc), ProfileSectionsMapKerbin, t0 + t);
+            };
+            var sections = new List<TrackSection>();
+            var atmo = new List<TrajectoryPoint>();
+            var exo = new List<TrajectoryPoint>();
+            for (double rel = 0; rel <= ProfileSectionsMapAscentEnd + 1e-6; rel += 5.0)
+            {
+                double f = rel / ProfileSectionsMapAscentEnd;
+                double lo = System.Math.Max(0.0, rel - 0.5), hi = System.Math.Min(ProfileSectionsMapAscentEnd, rel + 0.5);
+                Vector3d pLo = ascentAt(lo), pHi = ascentAt(hi);
+                var p = new TrajectoryPoint
+                {
+                    ut = t0 + rel, latitude = lat0 + (top.latitude - lat0) * f,
+                    longitude = lon0 + dLon * f,
+                    altitude = altAt(rel), bodyName = "Kerbin", rotation = Quaternion.identity,
+                    velocity = ProfileSectionsMapRecordedVelocity(new Vector3d(
+                        (pHi.x - pLo.x) / (hi - lo), (pHi.y - pLo.y) / (hi - lo), (pHi.z - pLo.z) / (hi - lo))),
+                };
+                if (rel <= 150) atmo.Add(p);
+                if (rel >= 150) exo.Add(p);
+            }
+            b.AddPartEvent(t0 + 1, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", 1f);
+            b.AddPartEvent(t0 + 150, ProfileSectionsMapEnginePid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2", 0f);
+            sections.Add(ProfileSectionsMapSection(SegmentEnvironment.Atmospheric, atmo));
+            // Every split-rule version (1, 2 and 3 alike) cuts this ascent at the atmosphere exit
+            // (persisted phase change at 150 s) into a second row with a fresh id, so no stamped
+            // version keeps it one recording. The seam flag (read by the optimizer only, not by
+            // the Profile or the map) keeps the lane's tree one recording, as 7.3 asks, so its
+            // rec= pins name one id.
+            TrackSection coast = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, exo);
+            coast.isBoundarySeam = true;
+            sections.Add(coast);
+
+            // Burns: points every 5 s blended from the conic before into the conic after, so the
+            // ends lie on the conics (the map draws a burn's interior samples as its leg).
+            AddProfileSectionsMapBurn(b, sections, c[0], c[0], t0 + ProfileSectionsMapAscentEnd, t0 + ProfileSectionsMapCircEnd);
+            AddProfileSectionsMapBurn(b, sections, c[0], c[1], t0 + ProfileSectionsMapPlaneStart, t0 + ProfileSectionsMapPlaneEnd);
+            AddProfileSectionsMapBurn(b, sections, c[1], c[2], t0 + ProfileSectionsMapTransferStart, t0 + ProfileSectionsMapTransferEnd);
+            AddProfileSectionsMapBurn(b, sections, c[3], c[4], t0 + ProfileSectionsMapCaptureStart, t0 + ProfileSectionsMapCaptureEnd);
+
+            // The conics as on-rails checkpoint sections; the flat points and orbit segments are
+            // rebuilt from the sections at load, as from a recorder's.
+            foreach (OrbitSegment s in c)
+            {
+                sections.Add(new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                    source = TrackSectionSource.Checkpoint, startUT = s.startUT, endUT = s.endUT,
+                    frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { s },
+                    minAltitude = float.NaN, maxAltitude = float.NaN, sampleRateHz = 0.1f,
+                });
+            }
+            sections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
+            foreach (TrackSection sec in sections)
+                b.AddTrackSection(sec);
+
+            OrbitSegment last = c[c.Length - 1];
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, last.endUT, "frm3-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Mun", last.semiMajorAxis, last.eccentricity, last.inclination,
+                last.longitudeOfAscendingNode, last.argumentOfPeriapsis, last.meanAnomalyAtEpoch, last.epoch);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            for (int k = 0; k < 2; k++)
+            {
+                VesselSnapshotBuilder snap = VesselSnapshotBuilder.FlatProbeLander(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: last.semiMajorAxis, ecc: last.eccentricity, inc: last.inclination,
+                        lan: last.longitudeOfAscendingNode, argPe: last.argumentOfPeriapsis,
+                        mna: last.meanAnomalyAtEpoch, epoch: last.epoch, refBody: 2);
+                if (k == 0) b.WithGhostVisualSnapshot(snap);
+                else b.WithVesselSnapshot(snap);
+            }
+            return b;
+        }
+
+        private static TrackSection ProfileSectionsMapSection(SegmentEnvironment env, List<TrajectoryPoint> frames)
+        {
+            double lo = double.MaxValue, hi = double.MinValue;
+            foreach (TrajectoryPoint p in frames)
+            {
+                lo = System.Math.Min(lo, p.altitude);
+                hi = System.Math.Max(hi, p.altitude);
+            }
+            return new TrackSection
+            {
+                environment = env, referenceFrame = ReferenceFrame.Absolute, source = TrackSectionSource.Active,
+                startUT = frames[0].ut, endUT = frames[frames.Count - 1].ut, frames = frames,
+                checkpoints = new List<OrbitSegment>(), minAltitude = (float)lo, maxAltitude = (float)hi,
+                sampleRateHz = 1f,
+            };
+        }
+
+        private static void AddProfileSectionsMapBurn(RecordingBuilder b, List<TrackSection> sections,
+            OrbitSegment before, OrbitSegment after, double startUT, double endUT)
+        {
+            var frames = new List<TrajectoryPoint>();
+            for (double ut = startUT; ut <= endUT + 1e-6; ut += 5.0)
+            {
+                double f = (ut - startUT) / (endUT - startUT);
+                frames.Add(ProfileSectionsMapBlendPoint(before, after, System.Math.Min(ut, endUT), f, endUT - startUT));
+            }
+            sections.Add(ProfileSectionsMapSection(SegmentEnvironment.ExoPropulsive, frames));
+            b.AddPartEvent(startUT, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", 1f);
+            b.AddPartEvent(endUT, ProfileSectionsMapEnginePid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2", 0f);
+        }
+
+        /// <summary>The point <paramref name="f"/> of the way from <paramref name="before"/>'s
+        /// position to <paramref name="after"/>'s at <paramref name="ut"/> (stored frame, both on
+        /// one body), lowered to the body-fixed frame.</summary>
+        private static TrajectoryPoint ProfileSectionsMapBlendPoint(OrbitSegment before, OrbitSegment after, double ut, double f,
+            double duration)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation body =
+                before.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                before, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit a));
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                after, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit z));
+            a.GetStateAtUT(ut, out Vector3d pa, out Vector3d va);
+            z.GetStateAtUT(ut, out Vector3d pz, out Vector3d vz);
+            var rel = new Vector3d(pa.x + (pz.x - pa.x) * f, pa.y + (pz.y - pa.y) * f, pa.z + (pz.z - pa.z) * f);
+            // d/dt of the blend: the blended velocities plus the blend's own sweep from one
+            // conic's position to the other's.
+            double df = 1.0 / duration;
+            var vel = new Vector3d(
+                va.x + (vz.x - va.x) * f + (pz.x - pa.x) * df,
+                va.y + (vz.y - va.y) * f + (pz.y - pa.y) * df,
+                va.z + (vz.z - va.z) * f + (pz.z - pa.z) * df);
+            Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                rel, body, ut, out double lat, out double lon, out double alt));
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = before.bodyName,
+                rotation = Quaternion.identity, velocity = ProfileSectionsMapRecordedVelocity(vel),
+            };
+        }
+
+        // The Profile reads the preset into the groups FRM-3's marks assume (7.3): the real
+        // analyzer and the map's group build over the loaded recording (checkpoint sections
+        // bridged as at load), not over a hand-built line, and the version-1 split rules leave it
+        // one recording (no candidate), so the lane's injected tree is the line the cell reads.
+        [Fact]
+        public void ProfileSectionsMap_ProfileReadsTheIntendedSections()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                Recording rec = LoadedProfileSectionsMap(out double t0);
+                Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(new List<Recording> { rec }));
+
+                PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(rec);
+                RecordingSectionLine line = RecordingSections.LineOfPlan(rec.RecordingId, plan, "Kerbin", new[] { rec });
+                MapLineGroup[] g = MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why);
+                Assert.True(why == null, why + " " + MissionPhaseAnalyzerTests.Trace(plan));
+                var got = new List<string>();
+                foreach (MapLineGroup x in g)
+                    got.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1} {2:F1} {3:F1}",
+                        x.Rule, x.Body, x.StartUT - t0, x.EndUT - t0));
+                string all = string.Join(" | ", got) + " :: " + MissionPhaseAnalyzerTests.Trace(plan);
+                Assert.True(got.Count == 6, all);
+                Assert.Equal("Launch Kerbin 0.0 " + ProfileSectionsMapCircEnd.ToString("F1", CultureInfo.InvariantCulture), got[0]);
+                Assert.True(got[1] == "Orbit Kerbin 210.0 2530.0", all);
+                Assert.True(got[2] == "Orbit Kerbin 2530.0 3730.0", all);
+                Assert.True(got[3] == "Transfer Kerbin 3730.0 16697.1", all);
+                Assert.True(got[4] == "Transfer Mun 16697.1 21720.4", all);
+                Assert.True(got[5] == "Orbit Mun 21720.4 27720.4", all);
+                Assert.True(g[1].HasStayElements && g[2].HasStayElements && g[5].HasStayElements, all);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        // The placement (above): the transfer conic ends inside the Mun's sphere of influence at
+        // the stock Mun's position, and the hyperbola starts there, so the icon does not jump at
+        // the SOI change; every burn's points lie on the conics either side.
+        [Fact]
+        public void ProfileSectionsMap_ConicsMeetAtTheSoiChange()
+        {
+            double t0 = 21.16 + ProfileSectionsMapStartOffsetSeconds;
+            OrbitSegment[] c = ProfileSectionsMapConics(t0);
+            double ut = t0 + ProfileSectionsMapSoiEntrySeconds;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                c[2], ProfileSectionsMapKerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit transfer));
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                c[3], ProfileSectionsMapMun.GravParameter, out BallisticExtrapolator.TwoBodyOrbit hyperbola));
+            var mun = new OrbitSegment
+            {
+                bodyName = "Kerbin", semiMajorAxis = 12000000.0, eccentricity = 0.0, meanAnomalyAtEpoch = 1.7,
+                epoch = 0.0, startUT = 0.0, endUT = 1e9,
+            };
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                mun, ProfileSectionsMapKerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit munOrbit));
+            Vector3d ship = transfer.GetPositionAtUT(ut);
+            Vector3d munAt = munOrbit.GetPositionAtUT(ut);
+            Vector3d rel = hyperbola.GetPositionAtUT(ut);
+            Vector3d fromMun = new Vector3d(ship.x - munAt.x, ship.y - munAt.y, ship.z - munAt.z);
+            double soi = System.Math.Sqrt(fromMun.x * fromMun.x + fromMun.y * fromMun.y + fromMun.z * fromMun.z);
+            Assert.InRange(soi, 2429559.1 - 5000.0, 2429559.1 + 5000.0);
+            double gap = System.Math.Sqrt((fromMun.x - rel.x) * (fromMun.x - rel.x)
+                + (fromMun.y - rel.y) * (fromMun.y - rel.y) + (fromMun.z - rel.z) * (fromMun.z - rel.z));
+            Assert.True(gap < 20000.0, "gap=" + gap.ToString("F0", CultureInfo.InvariantCulture));
+            // The hyperbola's periapsis is above the Mun's surface and the capture sits on it.
+            Assert.InRange(c[3].semiMajorAxis * (1.0 - c[3].eccentricity), 300000.0, 400000.0);
+            Assert.Equal(ProfileSectionsMapMunPeriapsisSeconds,
+                (ProfileSectionsMapCaptureStart + ProfileSectionsMapCaptureEnd) / 2.0, 6);
+        }
+
+        // catches (FRM-3 run 2026-12-05_0215): a preset point with no velocity. The map vessel's
+        // reseed reads the recorded velocity of the points the ghost is between; a zero one gave
+        // stock a NaN orbit, stock removed the OrbitDriver, and the ghost lost its map line for
+        // the session. Every point carries a velocity the reseed's own pair fit
+        // (RecordedTailVelocityResolver, the frame and yaw a recorder does not store) accepts.
+        [Fact]
+        public void ProfileSectionsMap_EveryPointCarriesARecordedVelocity()
+        {
+            Recording rec = LoadedProfileSectionsMap(out _);
+            int pairs = 0;
+            Assert.True(rec.Points.Count > 20);
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                TrajectoryPoint p = rec.Points[i];
+                Vector3 v = p.velocity;
+                Assert.True(!float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+                    && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z),
+                    "non-finite velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                double speed = System.Math.Sqrt((double)v.x * v.x + (double)v.y * v.y + (double)v.z * v.z);
+                Assert.True(speed > 1.0, "no velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                if (i == 0) continue;
+                TrajectoryPoint q = rec.Points[i - 1];
+                // A section boundary repeats its sample (no gap); a pair across a gap the
+                // reseed does not pair is not read either.
+                if (q.bodyName != p.bodyName || p.ut - q.ut < RecordedTailVelocityResolver.MinPairGapSeconds
+                    || p.ut - q.ut > RecordedTailVelocityResolver.MaxPairGapSeconds) continue;
+                TrajectoryMath.BoundaryFrame.BodyRotation body =
+                    p.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
+                Assert.True(RecordedTailVelocityResolver.TryResolve(
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(q.latitude, q.longitude, q.altitude, body.Radius)),
+                    q.ut, new Vector3d(q.velocity.x, q.velocity.y, q.velocity.z),
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude, p.altitude, body.Radius)),
+                    p.ut, new Vector3d(p.velocity.x, p.velocity.y, p.velocity.z),
+                    body.RotationPeriod, false, out RecordedTailVelocityResolution res),
+                    "pair at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture) + " declined: " + res.DeclineReason
+                    + " residual=" + res.Residual.ToString("R", CultureInfo.InvariantCulture));
+                Assert.False(res.SampleWasRotatingFrame);
+                pairs++;
+            }
+            Assert.True(pairs >= 20, "pairs=" + pairs);
+        }
+
+        private static Vector3d YUp(Vector3d zUp) => new Vector3d(zUp.x, zUp.z, zUp.y);
+
+        internal static Recording LoadedProfileSectionsMapForTests(out double t0) => LoadedProfileSectionsMap(out t0);
+
+        private static Recording LoadedProfileSectionsMap(out double t0)
+        {
+            const double saveUT = 21.16;
+            t0 = saveUT + ProfileSectionsMapStartOffsetSeconds;
+            Recording rec = MaterializeSpawnSafetyRecording(
+                ProfileSectionsMapRecording(saveUT), ProfileSectionsMapRecordingId);
+            Assert.False(rec.LoopPlayback);
+            OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            double endBefore = rec.EndUT;
+            Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+            Assert.Equal(endBefore, rec.EndUT, 6);
+            Assert.Equal(5, rec.OrbitSegments.Count);
+            return rec;
+        }
+
+        /// <summary>
+        /// Injects the <c>profile-sections-map</c> preset behind
+        /// <c>FRM-3-map-lines-by-section</c>: <see cref="ProfileSectionsMapRecording"/> as one
+        /// committed single-recording tree, no RewindPoint sidecar. The clock is read off the
+        /// target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("profile-sections-map-fixture")]
+        public void InjectProfileSectionsMap()
+        {
+            InjectSingleSubjectPreset("profile-sections-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(ProfileSectionsMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + ProfileSectionsMapVesselName, content);
+                    Assert.Contains(ProfileSectionsMapRecordingId, content);
+                });
+        }
+
         // ----- ghost-commnet-relay: three copies of one relay craft on a synchronous orbit -----
         //
         // The subject of lanes CN-1 (FLIGHT) and CN-1T (TRACKSTATION), which prove the ghost

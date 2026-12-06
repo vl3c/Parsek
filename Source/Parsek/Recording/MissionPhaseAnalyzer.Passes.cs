@@ -218,7 +218,9 @@ namespace Parsek
             if (!g.Exits) return;
             Item after = items[last + 1];
             ProfileOrbit o = after.Type == ItemType.Coast ? after.StartOrbit : after.Before;
-            g.ExitsBound = o.Tier == ProfileEvidenceTier.Stored && o.Energy == ProfileOrbitEnergy.Bound
+            // Stored, or measured with its margin (FromMeasured leaves the energy unknown inside it).
+            g.ExitsBound = (o.Tier == ProfileEvidenceTier.Stored || o.Tier == ProfileEvidenceTier.Measured)
+                && o.Energy == ProfileOrbitEnergy.Bound
                 && string.IsNullOrEmpty(o.Encounter);
             g.ExitsEscaping = o.Kind == ProfileOrbitKind.Leaving;
             g.LineEndsInSpace = true;
@@ -227,8 +229,9 @@ namespace Parsek
                 if (items[i].Type == ItemType.Floor) g.LineEndsInSpace = false;
                 if (items[i].Type == ItemType.Burn && g.RaiseBurnItem < 0)
                 {
-                    ProfileOrbit raised = BurnAfterOrbit(ctx, i);
-                    if (raised.Kind == ProfileOrbitKind.InOrbit) g.RaiseBurnItem = i;
+                    // The raise is judged by its maneuver: a raise in two firings reaches its
+                    // orbit only after the second.
+                    if (ManeuverAfter(items[i]).Kind == ProfileOrbitKind.InOrbit) g.RaiseBurnItem = i;
                     break;
                 }
                 if (items[i].Type == ItemType.Floor) break;

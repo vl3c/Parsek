@@ -236,7 +236,7 @@ namespace Parsek.Tests
             Assert.Equal("scene load in progress", reason);
             Assert.Equal(FacilityStatePatcher.CrossedBuildingPatchMode.Skip,
                 FacilityStatePatcher.ResolveCrossedBuildingPatchMode(true, false, false, false, true, 45.0, 121.0, out reason));
-            Assert.Equal("ledger held from a newer Parsek version", reason);
+            Assert.Equal("ledger held unreadable", reason);
             Assert.Equal(FacilityStatePatcher.CrossedBuildingPatchMode.Skip,
                 FacilityStatePatcher.ResolveCrossedBuildingPatchMode(true, false, false, false, false, 45.0, 0.0, out reason));
             Assert.Equal("universe clock not ready", reason);

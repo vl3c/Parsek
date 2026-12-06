@@ -72,6 +72,20 @@ namespace Parsek
         Inertial,
     }
 
+    /// <summary>
+    /// What a rewatch's far watch does with the drone on a tick that has no follow target (its
+    /// ghost is gone while the session counts down; design-mission-rewatch.md 11.21).
+    /// </summary>
+    internal enum FarWatchLostTargetHold
+    {
+        /// <summary>Not a rewatch, no drone, or an inertial past-end hold: no write (the orbit keeps it).</summary>
+        None,
+        /// <summary>A body-fixed hold is set: write it this tick, as the far watch's own hold does.</summary>
+        WriteHold,
+        /// <summary>No hold yet: set the hold point where the drone stands, then write it.</summary>
+        SetAndWriteHold,
+    }
+
     /// <summary>One frame of the switch from the drone to the end spawn's vessel (item 17).</summary>
     internal enum FarWatchEndSpawnSwitchStep
     {
@@ -142,10 +156,16 @@ namespace Parsek
             return FarWatchMissionCopyStep.FollowFar;
         }
 
-        /// <summary>Whether a member's loop UT lies inside its own window (its copy is flying).</summary>
-        internal static bool IsCopyFlying(double loopUT, double startUT, double endUT)
+        /// <summary>
+        /// Whether a member's copy is flying: its loop UT lies inside its own window and the
+        /// mission is not waiting for its next launch. Between launches the span clock is pinned at
+        /// the span end, which is the last member's own end UT, so the window test alone reads a
+        /// waiting mission as flying while the engine hides (and destroys) every member.
+        /// </summary>
+        internal static bool IsCopyFlying(double loopUT, double startUT, double endUT, bool missionBetweenLaunches)
         {
-            return !double.IsNaN(loopUT) && endUT > startUT && loopUT >= startUT && loopUT <= endUT;
+            return !missionBetweenLaunches
+                && !double.IsNaN(loopUT) && endUT > startUT && loopUT >= startUT && loopUT <= endUT;
         }
 
         /// <summary>A drawn-copy sample is taken at most once per rendered frame.</summary>
@@ -371,6 +391,40 @@ namespace Parsek
         /// same hold the end spawn takes (<see cref="ChooseEndSpawnHold"/>), so a past-end tick
         /// just before the end-spawn switch never overwrites that orbit with a surface write.
         /// </summary>
+        /// <summary>
+        /// A rewatch's far watch stays Following after its target is gone while the session
+        /// counts down (design-mission-rewatch.md 4, 11.21): the follow tick returns before any
+        /// write, so the free drone would fall. It keeps the hold it had (a body-fixed past-end
+        /// hold is written on), takes one where it stands when it had none, and writes nothing
+        /// under an inertial past-end hold (an orbit end: the drone coasts on the ghost's orbit,
+        /// as that hold does). Outside a rewatch the far watch hands back and nothing is held here.
+        /// </summary>
+        internal static FarWatchLostTargetHold DecideRewatchLostTargetHold(bool rewatch, bool droneUsable,
+            bool surfaceHeld, bool inertialPastEndHold)
+        {
+            if (!rewatch || !droneUsable)
+                return FarWatchLostTargetHold.None;
+            if (surfaceHeld)
+                return FarWatchLostTargetHold.WriteHold;
+            if (inertialPastEndHold)
+                return FarWatchLostTargetHold.None;
+            return FarWatchLostTargetHold.SetAndWriteHold;
+        }
+
+        /// <summary>
+        /// A past-end hold that starts while a rewatch counts down to its leave (design-mission-rewatch.md
+        /// 11.21, playtest 2026-12-02 ~21:30Z): the drone is not written onto the recording's end
+        /// orbit. The countdown runs to about the end UT, so the followed recording's end comes in
+        /// the frames of the leave, and the end-orbit write moved the drone (and the camera) by
+        /// about 1.7 km under the restore message. The drone keeps the ghost's orbit its last follow
+        /// write gave it, which it coasts on for the few frames left. Outside a rewatch's Ending,
+        /// the placement runs as before.
+        /// </summary>
+        internal static bool KeepsDroneAtRewatchEnd(bool rewatch, bool sessionEnding)
+        {
+            return rewatch && sessionEnding;
+        }
+
         internal static FarWatchEndSpawnHold ChoosePastEndHold(TerminalState? terminal)
         {
             return terminal.HasValue && terminal.Value == TerminalState.Orbiting

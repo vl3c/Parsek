@@ -352,7 +352,7 @@ D5 = ["controlled-decoupled-child", "crash-coalescing"]
 #   tokens plus the ghostLifecycle declaration (ARMED, see the block).
 # `watch-mode-retarget-explosion-hold` <- THE cell: `Watch hold started for #<i>: 5s
 #   terminal=Destroyed`, the `FindNextWatchTarget` retarget scan for the watched index,
-#   `Stock FXMonger.Explode for ghost #<i> "Kerbal X"`, `Watch hold expired for #<i>`,
+#   `End explosion for ghost #<i> "Kerbal X": parts=`, `Watch hold expired for #<i>`,
 #   and the parent's `phase=MeshDestroyed ... reason=watch hold expired`. The retarget
 #   half is the SCAN and its designed empty result (code fact 2): no continuation is
 #   reachable from a crash, so `auto-followed during hold` is not produced and not
@@ -412,8 +412,10 @@ count = { min = 8 }
 # GROUP 4 - REWIND, MAP, WATCH (GS-4's tokens).
 # GROUP 5 - THE GHOST LIFECYCLE AND THE HOLD (the lane's heart; all [DERIVED]).
 #   MeshSpawned parent + probe + debris [MEASURED - GS-4].
-#   "Stock FXMonger.Explode for ghost #<i> \"Kerbal X\" at" GhostPlaybackEngine.cs:8740
-#       (VERBOSE, ExplosionFx). The ` at` after the closing quote keeps `Kerbal X
+#   "End explosion for ghost #<i> \"Kerbal X\": parts=" GhostPlaybackLogic.VesselEndBlasts.cs
+#       (VERBOSE, ExplosionFx; re-pinned 2026-12-01: the P9 Y7 per-part blasts, b836da1e8,
+#       replaced the one "Stock FXMonger.Explode for ghost" line with this one; the claim
+#       is unchanged). The `": parts=` after the closing quote keeps `Kerbal X
 #       Debris` / `Kerbal X Probe` from matching.
 #   "FindNextWatchTarget: currentIndex=<i>, chainId=null, chainIndex=-1, treeId=<t>, childBpId=null, supersedes=0"
 #       WatchModeController.cs:2504 (VERBOSE, rate-limited on a shared key; printed
@@ -458,7 +460,7 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X reason=ghost-created",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X Probe reason=ghost-created",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X Debris",
-             "Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X\" at",
+             "End explosion for ghost #[0-9]+ \"Kerbal X\": parts=",
              "FindNextWatchTarget: currentIndex=[0-9]+, chainId=null, chainIndex=-1, treeId=[0-9a-f]+, childBpId=null, supersedes=0",
              "Watch hold timer set: holdUntilRealTime=",
              "Watch hold started for #[0-9]+: 5s terminal=Destroyed",

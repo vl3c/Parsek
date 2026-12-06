@@ -153,7 +153,12 @@ namespace Parsek
         internal const float MinWindowWidth = 610f;
         internal const float MinWindowHeight = 150f;
         private const float ApproxRowHeight = 20f;
-        private const float TimeColumnWidth = 160f;
+        // The time column fits the widest date label (KSP's compact date, a three-digit
+        // year and day), measured once in the label style; the countdown row's "T- 1y 200d"
+        // is shorter. A fixed 160 px used to leave a wide gap before the event text.
+        private const string TimeColumnWidestLabel = "Y999, D999, 00:00";
+        private const float TimeColumnFallbackWidth = 120f;
+        private float timeColumnWidth = TimeColumnFallbackWidth;
         // Every row action (W, FF, R, Fly, Seal, Go to) is one Missions Interact pair
         // button wide, so the Timeline's actions line up with the Missions tab's.
         private const float RowActionButtonWidth = MissionsWindowUI.InteractPairButtonWidth;
@@ -403,6 +408,12 @@ namespace Parsek
         internal const int OpenScrollContextRows = 2;
         private bool openScrollPending;
         private readonly List<float> openScrollRowTops = new List<float>();
+
+        // The rows DrawEntryList draws this pass (entry index + "(xN)" count), reused per
+        // frame; the last folded-repeat total is logged only when it changes.
+        private readonly List<int> drawRowIndices = new List<int>();
+        private readonly List<int> drawRowCounts = new List<int>();
+        private int lastLoggedRepeatsHidden = -1;
 
         internal bool OpenScrollPendingForTesting => openScrollPending;
 
@@ -706,6 +717,9 @@ namespace Parsek
             timelineCountdownStyle = new GUIStyle(GUI.skin.label);
             timelineCountdownStyle.normal.textColor = ParsekUI.CountdownTextColor;
 
+            timeColumnWidth = ResolveTimeColumnWidth(
+                timelineGrayStyle.CalcSize(new GUIContent(TimeColumnWidestLabel)).x);
+
             // Toggle button: "on" state reuses the button's own rounded-corner texture
             // but tints it darker via the on-state background color trick. Explicit
             // 4px horizontal margin gives adjacent buttons a visible gap (inter-button
@@ -935,8 +949,11 @@ namespace Parsek
             // it during the one frame before the scene exit takes over.
             bool warpPending = WarpToTimeRequest.HasPending;
             bool warpDeferredKsc = WarpToTimeRequest.HasDeferredKscWarp;
-            disabledReason = WarpToTimeDisabledReason(actionable, tooltip, warpPending, warpDeferredKsc);
-            return actionable && !warpPending && !warpDeferredKsc;
+            // Mission Rewatch (design-mission-rewatch.md 2): a warp rewinds or loads the Space
+            // Center, which would leave the rewatch's world behind with the session running.
+            bool rewatching = RewatchHooks.CallIsRunning();
+            disabledReason = WarpToTimeDisabledReason(actionable, tooltip, warpPending, warpDeferredKsc, rewatching);
+            return actionable && !warpPending && !warpDeferredKsc && !rewatching;
         }
 
         [System.Runtime.CompilerServices.MethodImpl(
@@ -1137,7 +1154,38 @@ namespace Parsek
                 MilestoneStore.Milestones,
                 GameStateStore.IsEventVisibleToCurrentTimeline,
                 GetCurrentGameMode(),
-                EffectiveState.ComputeRetiredLedgerActions());
+                EffectiveState.ComputeRetiredLedgerActions(),
+                BuildLaunchRowMissionNameResolver(RecordingStore.CommittedTrees));
+        }
+
+        /// <summary>
+        /// The Launch row's mission name source: a recording's tree's mission display name
+        /// (<see cref="MissionStore.DisplayNameForTree(RecordingTree)"/>, design
+        /// design-vessel-and-mission-names.md 7.10), read through the committed trees; a
+        /// recording whose tree is not committed falls back to its tree id's original
+        /// mission. Null for a recording with no tree. A mission rename bumps
+        /// <see cref="DisplayNames"/>, which drops this window's cache, so the row follows it.
+        /// </summary>
+        internal static Func<Recording, string> BuildLaunchRowMissionNameResolver(
+            IReadOnlyList<RecordingTree> trees)
+        {
+            Dictionary<string, RecordingTree> byId = null;
+            return rec =>
+            {
+                if (rec == null || string.IsNullOrEmpty(rec.TreeId))
+                    return null;
+                if (byId == null)
+                {
+                    byId = new Dictionary<string, RecordingTree>(StringComparer.Ordinal);
+                    if (trees != null)
+                        for (int i = 0; i < trees.Count; i++)
+                            if (trees[i] != null && !string.IsNullOrEmpty(trees[i].Id))
+                                byId[trees[i].Id] = trees[i];
+                }
+                return byId.TryGetValue(rec.TreeId, out RecordingTree tree)
+                    ? MissionStore.DisplayNameForTree(tree)
+                    : MissionStore.DisplayNameForTree(rec.TreeId, null, null);
+            };
         }
 
         private static Game.Modes? GetCurrentGameMode()
@@ -1814,7 +1862,7 @@ namespace Parsek
             {
                 TimelineScrollTarget target = pendingScrollTarget;
                 int scrollTargetRow = FindScrollTargetRow(
-                    cachedTimeline, e => IsEntryVisible(e, currentUT), target);
+                    cachedTimeline, e => IsEntryVisible(e, currentUT), target, currentUT);
                 if (scrollTargetRow >= 0)
                 {
                     timelineScrollPos.y = scrollTargetRow * ApproxRowHeight;
@@ -1848,15 +1896,23 @@ namespace Parsek
             bool countdownRowDrawn = false;
             rowHover.BeginList(Event.current.type == EventType.Repaint);
 
-            for (int i = 0; i < cachedTimeline.Count; i++)
+            // Identical visible rows at the same time draw as one row with an "(xN)" count.
+            int repeatsHidden = CollapseRepeatedRows(cachedTimeline, e => IsEntryVisible(e, currentUT),
+                currentUT, drawRowIndices, drawRowCounts);
+            if (repeatsHidden != lastLoggedRepeatsHidden)
             {
-                var entry = cachedTimeline[i];
-                bool entryVisible = IsEntryVisible(entry, currentUT);
-                bool showCountdownTime = TryConsumeCountdownTimeLabel(
-                    entry.UT, currentUT, entryVisible, ref countdownRowDrawn);
+                lastLoggedRepeatsHidden = repeatsHidden;
+                ParsekLog.Verbose("Timeline",
+                    "Repeated rows: " + repeatsHidden.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " identical same-time row(s) folded into an (xN) count");
+            }
 
-                // Visibility check
-                if (!entryVisible) continue;
+            for (int r = 0; r < drawRowIndices.Count; r++)
+            {
+                int i = drawRowIndices[r];
+                var entry = cachedTimeline[i];
+                bool showCountdownTime = TryConsumeCountdownTimeLabel(
+                    entry.UT, currentUT, true, ref countdownRowDrawn);
 
                 // Draw divider before the first future entry
                 if (!dividerDrawn && entry.UT > currentUT)
@@ -1866,7 +1922,7 @@ namespace Parsek
                 }
 
                 bool isFuture = entry.UT > currentUT;
-                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime);
+                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r]);
                 if (measureOpenScroll && !dividerDrawn)
                     openScrollRowTops.Add(GUILayoutUtility.GetLastRect().y);
             }
@@ -2014,16 +2070,110 @@ namespace Parsek
         internal static int FindScrollTargetRow(IReadOnlyList<TimelineEntry> entries,
             Func<TimelineEntry, bool> isVisible, TimelineScrollTarget target)
         {
+            return FindScrollTargetRow(entries, isVisible, target, double.NaN);
+        }
+
+        /// <summary>
+        /// Pure: as above, counting drawn rows, so a repeat folded into its row's "(xN)"
+        /// count (<see cref="CollapseRepeatedRows"/>) is not a row of its own; a target that
+        /// matches only a folded repeat scrolls to the row that carries it.
+        /// </summary>
+        internal static int FindScrollTargetRow(IReadOnlyList<TimelineEntry> entries,
+            Func<TimelineEntry, bool> isVisible, TimelineScrollTarget target, double currentUT)
+        {
             if (entries == null || isVisible == null || target.IsEmpty) return -1;
-            int visibleRow = 0;
+            int visibleRow = -1;
+            TimelineEntry anchor = null;
             for (int i = 0; i < entries.Count; i++)
             {
                 TimelineEntry e = entries[i];
                 if (!isVisible(e)) continue;
+                if (anchor == null || !IsRepeatedRow(anchor, e, currentUT))
+                {
+                    anchor = e;
+                    visibleRow++;
+                }
                 if (target.Matches(e)) return visibleRow;
-                visibleRow++;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// Two rows read as one event shown twice when they are less than this far apart in
+        /// UT: one capture writes its sibling rows at the same frame, so the bound only keeps
+        /// float noise from splitting them, never folds rows a player would see as separate.
+        /// </summary>
+        internal const double RepeatedRowUtToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: true when <paramref name="candidate"/> draws exactly like
+        /// <paramref name="anchor"/> at the same time, so the Timeline shows it as the
+        /// anchor's "(xN)" count instead of a second identical line (owner request
+        /// 2026-12-04: a tourism contract's per-tourist objectives read four times). Same
+        /// source, type, text, color and strike / player-action style, UTs within
+        /// <see cref="RepeatedRowUtToleranceSeconds"/> and on the same side of now
+        /// (<paramref name="currentUT"/>; NaN skips that check). Recording rows also need
+        /// the same recording, because their buttons act on it.
+        /// </summary>
+        internal static bool IsRepeatedRow(TimelineEntry anchor, TimelineEntry candidate, double currentUT)
+        {
+            if (anchor == null || candidate == null || ReferenceEquals(anchor, candidate)) return false;
+            if (anchor.Source != candidate.Source || anchor.Type != candidate.Type) return false;
+            if (string.IsNullOrEmpty(anchor.DisplayText)
+                || !string.Equals(anchor.DisplayText, candidate.DisplayText, StringComparison.Ordinal))
+                return false;
+            if (anchor.IsEffective != candidate.IsEffective
+                || anchor.IsPlayerAction != candidate.IsPlayerAction
+                || anchor.DisplayColor != candidate.DisplayColor)
+                return false;
+            if (!(Math.Abs(candidate.UT - anchor.UT) < RepeatedRowUtToleranceSeconds)) return false;
+            if (!double.IsNaN(currentUT) && (anchor.UT > currentUT) != (candidate.UT > currentUT))
+                return false;
+            if (anchor.Source == TimelineSource.Recording
+                && !string.Equals(anchor.RecordingId, candidate.RecordingId, StringComparison.Ordinal))
+                return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the rows the Timeline draws, in order. Each visible entry either starts a
+        /// row or, when it repeats the row's first entry (<see cref="IsRepeatedRow"/>) and
+        /// only hidden entries lie between them, adds one to that row's count.
+        /// <paramref name="rowIndices"/> receives each row's entry index and
+        /// <paramref name="rowCounts"/> its count (1 = no repeats); both are cleared first.
+        /// Returns how many entries were folded into a count.
+        /// </summary>
+        internal static int CollapseRepeatedRows(IReadOnlyList<TimelineEntry> entries,
+            Func<TimelineEntry, bool> isVisible, double currentUT,
+            List<int> rowIndices, List<int> rowCounts)
+        {
+            rowIndices.Clear();
+            rowCounts.Clear();
+            if (entries == null || isVisible == null) return 0;
+            int folded = 0;
+            TimelineEntry anchor = null;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                TimelineEntry e = entries[i];
+                if (!isVisible(e)) continue;
+                if (anchor != null && IsRepeatedRow(anchor, e, currentUT))
+                {
+                    rowCounts[rowCounts.Count - 1]++;
+                    folded++;
+                    continue;
+                }
+                anchor = e;
+                rowIndices.Add(i);
+                rowCounts.Add(1);
+            }
+            return folded;
+        }
+
+        /// <summary>Pure: a row's text with its repeat count, "text (x2)"; count 1 leaves it as is.</summary>
+        internal static string FormatRepeatedRowText(string text, int count)
+        {
+            if (count <= 1) return text;
+            return (text ?? "") + " (x" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
         }
 
         private void DrawNowDivider(double currentUT)
@@ -2035,9 +2185,11 @@ namespace Parsek
             GUILayout.BeginHorizontal();
             // First column: the current-time label, sized to the UT column so the rule starts
             // where the entry rows' description column does.
+            // The label is wider than the column ("(now)" and the rule glyphs), so it keeps its
+            // own width rather than widening the column for every row.
             string nowLabel = $"\u2500\u2500 {utText} (now)";
             GUILayout.Label(new GUIContent(nowLabel, NowDividerTooltip), timelineGrayStyle,
-                GUILayout.Width(TimeColumnWidth));
+                GUILayout.ExpandWidth(false));
             GUILayout.Space(14f);
             // Second column: a thin rule that fills the remaining width and grows on resize,
             // so the "now" line is unmistakable across the whole window.
@@ -2045,6 +2197,17 @@ namespace Parsek
                 GUILayout.ExpandWidth(true), GUILayout.Height(2f));
             GUILayout.EndHorizontal();
             GUILayout.Space(3);
+        }
+
+        /// <summary>Pure: the time column width from the measured width of its widest
+        /// label, rounded up with a few pixels of slack; the fallback when the measure is
+        /// not usable.</summary>
+        internal static float ResolveTimeColumnWidth(float measuredWidestLabel)
+        {
+            if (float.IsNaN(measuredWidestLabel) || float.IsInfinity(measuredWidestLabel)
+                || measuredWidestLabel <= 0f)
+                return TimeColumnFallbackWidth;
+            return (float)System.Math.Ceiling(measuredWidestLabel) + 6f;
         }
 
         internal static bool TryConsumeCountdownTimeLabel(
@@ -2070,7 +2233,8 @@ namespace Parsek
         }
 
         private void DrawEntryRow(
-            TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime)
+            TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime,
+            int repeatCount)
         {
             GUILayout.BeginHorizontal();
 
@@ -2100,14 +2264,14 @@ namespace Parsek
             // UT column
             string time = FormatTimelineEntryTimeLabel(entry.UT, currentUT, showCountdownTime);
             GUILayout.Label(time, showCountdownTime ? timelineCountdownStyle : style,
-                GUILayout.Width(TimeColumnWidth));
+                GUILayout.Width(timeColumnWidth));
 
             // Visual spacer between UT and description — matches the breathing room
             // that appears before the R / FF / L / Go to buttons on the far right.
             GUILayout.Space(14f);
 
             // Description text.
-            string description = entry.DisplayText;
+            string description = FormatRepeatedRowText(entry.DisplayText, repeatCount);
             // Row hover: only the row hovered on the last Repaint gets a tooltip (its text is
             // memoized per entry), so no hover string is built per row per frame. Either way
             // this is ONE Label, so the Layout and Repaint control counts stay identical.
@@ -2332,9 +2496,12 @@ namespace Parsek
         /// <param name="planReason">
         /// The warp planner's own refusal wording, already player-facing.
         /// </param>
+        // A running rewatch comes first: it greys the button whatever the date.
         internal static string WarpToTimeDisabledReason(
-            bool actionable, string planReason, bool hasPendingWarp, bool hasDeferredKscWarp)
+            bool actionable, string planReason, bool hasPendingWarp, bool hasDeferredKscWarp, bool rewatching = false)
         {
+            if (rewatching)
+                return RewatchHooks.NotWhileRewatchingText;
             if (!actionable)
                 return string.IsNullOrEmpty(planReason) ? "Enter a time to warp to" : planReason;
             if (hasPendingWarp)

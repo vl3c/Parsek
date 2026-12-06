@@ -43,6 +43,9 @@ namespace Parsek
             internal string Name;
             internal ConfigNode Snapshot;
             internal IClaimedVesselRemovalTarget Target;
+            // The seamed vessel's launch guid ("N" form; null = unknown), read by the chain
+            // feed's launch-identity check.
+            internal string LaunchGuid;
         }
 
         /// <summary>Test seam replacing the live vessel lookup and snapshot (null = not found).</summary>

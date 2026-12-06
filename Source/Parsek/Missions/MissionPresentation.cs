@@ -63,6 +63,62 @@ namespace Parsek
             "are. One click drops the whole chapter, the next brings all of it back. Does not " +
             "hide the ghost.";
 
+        /// <summary>
+        /// The ship row's rename hint (owner ruling 2026-12-04): double-clicking one of the
+        /// mission's own ship rows renames that ship (a vessel name decision); the mission
+        /// keeps its name. Appended to the row's hover only on a row that can be renamed.
+        /// </summary>
+        internal const string VesselRowRenameHover = "Double-click to rename this ship.";
+
+        // Why a ship row cannot be renamed from the Missions tab (the Verbose log's reason).
+        internal const string VesselRowRenameRefusedPerson = "eva-kerbal";
+        internal const string VesselRowRenameRefusedPartner = "partner-vessel";
+        internal const string VesselRowRenameRefusedDebris = "debris";
+        internal const string VesselRowRenameRefusedNoRecording = "no-recording";
+
+        /// <summary>
+        /// Whether a Missions-tab ship row can be renamed, and why not. Null when it can: one
+        /// of the mission's own vessels whose head recording is committed and not debris. An
+        /// EVA kerbal (its name is the kerbal's), another mission's vessel recorded into this
+        /// flight (a partner, renamed from its own mission) and debris are refused.
+        /// </summary>
+        internal static string VesselRowRenameRefusal(MissionVesselRow row, Recording head)
+        {
+            string byRow = VesselRowRenameRefusalByRow(row);
+            if (byRow != null) return byRow;
+            if (head == null) return VesselRowRenameRefusedNoRecording;
+            if (!string.IsNullOrEmpty(head.EvaCrewName)) return VesselRowRenameRefusedPerson;
+            if (head.IsDebris) return VesselRowRenameRefusedDebris;
+            return null;
+        }
+
+        /// <summary>
+        /// The part of <see cref="VesselRowRenameRefusal"/> the row model alone answers (the
+        /// per-frame draw reads this one; the arm runs the full check on the head recording).
+        /// </summary>
+        internal static string VesselRowRenameRefusalByRow(MissionVesselRow row)
+        {
+            if (row == null) return VesselRowRenameRefusedNoRecording;
+            if (row.IsPerson) return VesselRowRenameRefusedPerson;
+            if (row.IsPartner) return VesselRowRenameRefusedPartner;
+            return null;
+        }
+
+        /// <summary>
+        /// The ship row's hover: the event chain, then " - Aboard: ..." (a vessel's final
+        /// composition; never "\n", the help strip is one line), then the rename hint on a
+        /// renamable row. Null when there is nothing to say.
+        /// </summary>
+        internal static string VesselRowTooltip(string eventPhrase, string aboard, bool renamable)
+        {
+            string tooltip = string.IsNullOrEmpty(eventPhrase) ? null : eventPhrase;
+            if (!string.IsNullOrEmpty(aboard))
+                tooltip = tooltip != null ? tooltip + DetailFragmentSeparator + "Aboard: " + aboard : "Aboard: " + aboard;
+            if (renamable)
+                tooltip = tooltip != null ? tooltip + DetailFragmentSeparator + VesselRowRenameHover : VesselRowRenameHover;
+            return tooltip;
+        }
+
         /// <summary>The mission bar's Profile button hover (design-mission-profile.md 2.1).</summary>
         internal const string ProfileButtonTooltip =
             "The mission's phases: orbits, burns, transfers, landings, docking and EVA, with the numbers.";

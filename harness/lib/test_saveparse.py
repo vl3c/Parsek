@@ -1187,60 +1187,63 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
-        # 2026-11-07_2214, PASS attempt 1 (mission wall 212 s, branch head
-        # d25869f, automation DLL sha256 prefix deeb466b), --keep-parsek, from
-        # the run's own `_save` snapshot. B23's Duna->Ike machine flown from the
-        # UNSTRIPPED `duna-direct-recorded` with no kill pair, so the hop joined
-        # B17's committed tree ccb5e4af: ONE tree that crosses Duna's SOI and
-        # Ike's, the shape the lone-moon hold engages on.
+        # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation
+        # DLL sha256 prefix 04711f0d), --keep-parsek, from the run's own `_save`
+        # snapshot. Re-harvested on a build carrying PR #2588: the first harvest
+        # (2026-11-07_2214) carried COMMITTED-RESTORE-APPENDS-TO-ROOT's stray Ike tail
+        # on the root. B23's Duna->Ike machine flown from the UNSTRIPPED
+        # `duna-direct-recorded` with no kill pair, so the hop joined B17's committed
+        # tree ccb5e4af: ONE tree that crosses Duna's SOI and Ike's, the shape the
+        # lone-moon hold engages on.
         #
-        # FOUR recordings, not B17's two: the load-time split left the restore
-        # on the root 311d98e3 (activeRec on the SOI line), and the commit-time
-        # optimizer re-split the resumed recording into 311d98e3 the pad head
-        # [4,653,504..4,653,682] (no terminal), cb6acf4e Kerbin->Duna
-        # (Orbiting Duna), 9e2f5bfa the Duna->Ike hop [9,160,396.8..9,181,507.7]
-        # (Orbiting Ike), plus B17's booster debris 3397c2e5 (Destroyed).
+        # THREE recordings: the load-time split cut the root into 311d98e3 the pad
+        # head [4,653,504..4,653,682] (no terminal) and the tail 0efa81df, moved the
+        # tree's active recording to the tail, and the restore resumed there, so the
+        # Duna->Ike hop is recorded on 0efa81df after its Kerbin->Duna coast (one
+        # row Kerbin->Sun->Duna->Ike, Orbiting Ike; the commit-time optimizer keeps
+        # the same-class Exo SOI changes cohesive), plus B17's booster debris
+        # 3397c2e5 (Destroyed). The root's sections are all Kerbin.
         #
         # The save also carries the tree a SECOND time as `isActive = True`:
         # after the commit the committed-spawned restore resumed the tree on the
         # live probe and FlushAndQuit wrote it (SaveActiveTreeIfAny). saveparse
         # dedupes it, so `trees` stays 1.
         "duna-ike-recorded": {
-            "trees": 1, "committedTrees": 1, "recordings": 4,
+            "trees": 1, "committedTrees": 1, "recordings": 3,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
-            "terminalStates": {"Orbiting": 2, "Destroyed": 1},
+            "terminalStates": {"Orbiting": 1, "Destroyed": 1},
             "branchPoints": {"JointBreak": 1},
-            "minAuthoritativeSidecars": 16,
+            "minAuthoritativeSidecars": 12,
             "recordingIds": ["311d98e32547491e8dd37aec2526d25d",
-                             "cb6acf4e1f4043878db57c89ffc9948f",
-                             "9e2f5bfae0b6414893f2c4a0be740a57",
+                             "0efa81dfa23641869f760671ee9bf152",
                              "3397c2e5d9f2433caca2e419d7e356b7"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: EVE + GILLY IN ONE TREE --
         # PROVENANCE: eve-gilly-recorded <- B37-eve-gilly-continuation, run
-        # 2026-11-07_2220, PASS attempt 1 (wall 510 s, branch head 9bd50bf,
-        # automation DLL sha256 prefix deeb466b), --keep-parsek, from the run's
-        # own `_save` snapshot. B24's Eve->Gilly machine flown from the
-        # UNSTRIPPED `eve-orbit-recorded` with no kill pair, so the hop joined
-        # B16's committed tree 16af6b5e (already=true; SOI line Eve to Gilly,
-        # activeRec=75a6ab25 the root, after the load-time split).
+        # 2026-12-01_1923, PASS attempt 1 (wall 665 s, main 1dddb9ef2, automation
+        # DLL sha256 prefix 04711f0d), --keep-parsek, from the run's own `_save`
+        # snapshot. Re-harvested on a build carrying PR #2588: the first harvest
+        # (2026-11-07_2220) carried the stray Gilly tail on the root 75a6ab25.
+        # B24's Eve->Gilly machine flown from the UNSTRIPPED `eve-orbit-recorded`
+        # with no kill pair, so the hop joined B16's committed tree 16af6b5e
+        # (already=true; SOI line Eve to Gilly on the load-split tail).
         #
-        # TEN recordings, eve-orbit-recorded's eight plus two: the commit-time
-        # optimizer re-split the resumed root into 75a6ab25 the pad head
-        # [34.7..187.0] (no terminal), e3b89e4d Kerbin->Eve (Orbiting Eve) and
-        # fcb6f503 the Eve->Gilly hop [15,764,031.8..15,879,276.7] (Orbiting
+        # NINE recordings, eve-orbit-recorded's eight plus one: the load-time split
+        # cut the root into 75a6ab25 the pad head [34.7..187.0] (no terminal) and
+        # the tail d10ac112, which the restore resumed, so the Eve->Gilly hop is
+        # recorded on d10ac112 after its Kerbin->Eve coast (one row, Orbiting
         # Gilly). The five JointBreak branches and six Destroyed debris are B16's.
         # Like duna-ike-recorded, the save also carries the `isActive = True`
         # in-flight copy of the tree; saveparse dedupes it.
         "eve-gilly-recorded": {
-            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "trees": 1, "committedTrees": 1, "recordings": 9,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
-            "terminalStates": {"Orbiting": 3, "Destroyed": 6},
+            "terminalStates": {"Orbiting": 2, "Destroyed": 6},
             "branchPoints": {"JointBreak": 5},
-            "minAuthoritativeSidecars": 40,
+            "minAuthoritativeSidecars": 36,
             "recordingIds": ["081b06e81737471fb5d85f3e0e92d49b",
                              "0b4193a0540e4fa7af9890fe4ba5c10d",
                              "2f3bf43348534202b226afbb6ae00ce9",
@@ -1248,36 +1251,36 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "7d373f22d0a04ff2a58d43bbcca47757",
                              "8eda6186afcd46db81551ada10dcef9a",
                              "c5403bf4a1144815bfa0d8691e38a587",
-                             "e3b89e4d1a9b4333ba533e08409bb3f6",
-                             "fbc705e91fcd4b5a8176cf5493807a0b",
-                             "fcb6f503102a4b2785b76ee9cafd47f0"],
+                             "d10ac112aec2465b80ed4386f98d526b",
+                             "fbc705e91fcd4b5a8176cf5493807a0b"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: JOOL + LAYTHE IN ONE TREE --
         # PROVENANCE: jool-laythe-recorded <- B38-jool-laythe-continuation, run
-        # 2026-11-07_2230, PASS attempt 1 (wall 632 s, branch head a45c46f,
-        # automation DLL sha256 prefix deeb466b), --keep-parsek, from the run's
-        # own `_save` snapshot. B25's Jool->Laythe machine flown from the
-        # UNSTRIPPED `jool-orbit-recorded` with no kill pair, so the hop joined
-        # B22's committed tree 6ec68e87 (already=true; SOI line Jool to Laythe,
-        # activeRec=ddcc6d00 the root, after the load-time split).
+        # 2026-12-01_1936, PASS attempt 1 (wall 977 s, main 1dddb9ef2, automation
+        # DLL sha256 prefix 04711f0d), --keep-parsek, from the run's own `_save`
+        # snapshot. Re-harvested on a build carrying PR #2588: the first harvest
+        # (2026-11-07_2230) carried the stray Laythe tail on the root ddcc6d00.
+        # B25's Jool->Laythe machine flown from the UNSTRIPPED `jool-orbit-recorded`
+        # with no kill pair, so the hop joined B22's committed tree 6ec68e87
+        # (already=true; SOI line Jool to Laythe on the load-split tail).
         #
-        # SEVEN recordings, jool-orbit-recorded's five plus two: the commit-time
-        # optimizer re-split the resumed root into ddcc6d00 the pad head
-        # [26.3..224.5] (no terminal), 6ec75480 Kerbin->Jool (Orbiting Jool) and
-        # 96d1d5b9 the Jool->Laythe hop [27,787,319.5..28,816,903.4] (Orbiting
-        # Laythe). Like the other two Group A fixtures, the save also carries the
-        # `isActive = True` in-flight copy of the tree; saveparse dedupes it.
+        # SIX recordings, jool-orbit-recorded's five plus one: the load-time split
+        # cut the root into ddcc6d00 the pad head [26.3..224.5] (no terminal) and
+        # the tail 192d9252, which the restore resumed, so the Jool->Laythe hop is
+        # recorded on 192d9252 after its Kerbin->Jool coast (one row, Orbiting
+        # Laythe), the shape of the B39-B42 fixtures below. Like the other two
+        # Group A fixtures, the save also carries the `isActive = True` in-flight
+        # copy of the tree; saveparse dedupes it.
         "jool-laythe-recorded": {
-            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "trees": 1, "committedTrees": 1, "recordings": 6,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
-            "terminalStates": {"Orbiting": 4, "Destroyed": 2},
+            "terminalStates": {"Orbiting": 3, "Destroyed": 2},
             "branchPoints": {"JointBreak": 3},
-            "minAuthoritativeSidecars": 28,
-            "recordingIds": ["1d6fa27e66bd47fc85baffe90522bef3",
-                             "6ec754809cdd40bd99a98ede1ecb8f9b",
-                             "96d1d5b93f6e49dabd42473955c90e8e",
+            "minAuthoritativeSidecars": 24,
+            "recordingIds": ["192d925225b74e19bd963867fe3939ad",
+                             "1d6fa27e66bd47fc85baffe90522bef3",
                              "98c11e0d19804aecb1b7e66a94f8ede7",
                              "ad34ea8948ba4c1fb839bbc691f21deb",
                              "b13418e758764bb8adf061cff8236f1b",
@@ -4484,11 +4487,21 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # lib/test_far_watch_pod_fixtures.py), so they pin their source's payload.
     RECORDED_FIXTURES["kerbin-splashdown-pod-in-air"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     RECORDED_FIXTURES["kerbin-splashdown-pod-suborbital"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-25's host, the same builder: the capsule on FW-4's arc re-timed for the snap-back.
+    RECORDED_FIXTURES["kerbin-splashdown-pod-snapback"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-30's host, built by harness/tools/build_kerbin_splashdown_overlap_loop.py: the source with
+    # W1's Kerbal X loopPlayback / loopIntervalSeconds values set to a 600 s overlap loop; every
+    # other byte and every recording sidecar stay the source's (gated by
+    # lib/test_kerbin_splashdown_overlap_loop.py), so it pins its source's payload.
+    RECORDED_FIXTURES["kerbin-splashdown-overlap-loop"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     # FW-15's host, built by harness/tools/build_refly_a_recorded_replay_scope.py: the source
     # plus one PLAYBACK_REPLAY_SCOPE latch node in the ParsekScenario node; every other byte and
     # every recording sidecar stay the source's (gated by lib/test_refly_a_recorded_replay_scope.py),
     # so it pins its source's payload.
     RECORDED_FIXTURES["refly-a-recorded-replay-scope"] = RECORDED_FIXTURES["refly-a-recorded"]
+    # DUP-1's host, built by harness/tools/build_duna_ike_recorded_replay_scope.py the same way
+    # (the latch names the DD1 chain head; gated by lib/test_duna_ike_recorded_replay_scope.py).
+    RECORDED_FIXTURES["duna-ike-recorded-replay-scope"] = RECORDED_FIXTURES["duna-ike-recorded"]
     # FW-16's host, built by harness/tools/build_refly_a_recorded_end_spawn.py: the source with
     # the probe recording's spawnedPid line and its spawned vessel dropped, plus the replay-scope
     # latch on the probe; every recording sidecar stays the source's (gated by

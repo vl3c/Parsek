@@ -304,7 +304,7 @@ namespace Parsek.Tests
             Assert.Contains("bool isLoopCycle = state != null && state.loopCycleIndex >= 0;", orbit);
             Assert.Contains("Vector3d worldPos = planetTurn.Apply(body.position, rawOrbitWorldPos);", orbit);
             // The Orbit re-apply would rebuild the unturned conic; a turned pose is held body-fixed.
-            int turnedReturn = orbit.IndexOf("RegisterBodyFixedPoseEntry(ghost, body, worldPos, recordingId, ut);", StringComparison.Ordinal);
+            int turnedReturn = orbit.IndexOf("RegisterBodyFixedPoseEntry(ghost, body, worldPos, recordingId, ut, attitudeAligned", StringComparison.Ordinal);
             int orbitEntry = orbit.IndexOf("mode = ParsekFlight.GhostPosMode.Orbit,", StringComparison.Ordinal);
             Assert.True(turnedReturn > 0 && turnedReturn < orbitEntry);
 

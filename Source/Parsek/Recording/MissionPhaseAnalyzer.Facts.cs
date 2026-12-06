@@ -37,6 +37,8 @@ namespace Parsek
             public string Body;
             public double Start;
             public double End;
+            // Past the flown end: a finalizer section, or a span of a predicted conic (4.9).
+            public bool Predicted;
             public bool OnRails => S.referenceFrame == ReferenceFrame.OrbitalCheckpoint;
             public bool Relative => S.referenceFrame == ReferenceFrame.Relative;
         }
@@ -73,12 +75,25 @@ namespace Parsek
             public bool ElementsFromTerminal;
             public OrbitSegment FirstElements;
             public OrbitSegment LastElements;
+            // Measured tier (4.8.1), only when no stored elements: near the coast's start and
+            // near its end (one measurement serves both when there is one).
+            public bool HasMeasured;
+            public MeasuredOrbit.Elements MeasuredFirst;
+            public MeasuredOrbit.Elements MeasuredLast;
             public double HeldAltitude = double.NaN;
             public string EncounterBody;
             public bool DirectEncounter;
             public bool EncounterIsExit;
             public ProfileOrbit StartOrbit;
             public ProfileOrbit EndOrbit;
+            // A coast between two burns of one maneuver: it decides nothing (4.8.2).
+            public bool InsideManeuver;
+            // (iv): the ground follows before a revolution, so the coast is falling.
+            public bool ForcedFalling;
+            // The predicted conic ends the line on the ground with no atmosphere between
+            // (4.9 conclusion 5): the coast is falling, structurally.
+            public bool PredictedFall;
+            public Visit Visit;
 
             // Burn.
             public double BurnStart;
@@ -90,6 +105,7 @@ namespace Parsek
             public ProfileBurnKind BurnKind;
             public string BurnRule;
             public bool InTransfer;
+            public Maneuver Maneuver;
 
             // Atmosphere pass membership (Air items entered from space).
             public PassGroup Pass;
@@ -125,6 +141,146 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(body)) lastBody = body;
                 }
             }
+            AppendPredictedTail(ctx, cursor, lastBody);
+        }
+
+        // ------------------------------------------------------------------ predicted tail
+
+        /// <summary>A predicted conic is sampled this often for its atmosphere entry, which is
+        /// then bisected.</summary>
+        internal const double PredictedTailSampleSeconds = 5.0;
+
+        // The line's end past its last flown section (4.9 conclusion 5): what the finalizer
+        // predicted in the last piece, its Predicted sections and its predicted conics, clipped
+        // to start at the flown end and to end at the piece's end. A conic of a line that ends
+        // on the ground (Destroyed, Landed, Splashed) becomes a coast down to its first
+        // descending crossing of the atmosphere top and an atmosphere span from there to its
+        // end, so the descent is read back from the predicted entry; on any other ending it
+        // stays one coast. The spans are marked predicted; their elements are never stored
+        // evidence (FindElements skips isPredicted segments) and their altitudes are not read.
+        private static void AppendPredictedTail(Ctx ctx, double flownEnd, string lastBody)
+        {
+            Recording last = ctx.Line.Pieces[ctx.Line.Pieces.Count - 1];
+            if (last == null || double.IsInfinity(flownEnd)) return;
+            bool groundEnd = last.TerminalStateValue == TerminalState.Destroyed
+                || last.TerminalStateValue == TerminalState.Landed
+                || last.TerminalStateValue == TerminalState.Splashed;
+            var spans = new List<Sec>();
+            if (last.TrackSections != null)
+                foreach (TrackSection s in last.TrackSections)
+                {
+                    if (s.source != TrackSectionSource.Predicted || double.IsNaN(s.startUT) || double.IsNaN(s.endUT)) continue;
+                    var sec = new Sec
+                    {
+                        Rec = last, S = s, Body = SectionBody(s) ?? lastBody ?? last.StartBodyName,
+                        Start = s.startUT, End = s.endUT, Predicted = true,
+                    };
+                    sec.Regime = RegimeOf(ctx, sec);
+                    spans.Add(sec);
+                }
+            if (last.OrbitSegments != null)
+                foreach (OrbitSegment seg in last.OrbitSegments)
+                    if (seg.isPredicted && seg.semiMajorAxis != 0 && !double.IsNaN(seg.semiMajorAxis)
+                        && seg.endUT > flownEnd + 1e-6)
+                        AddPredictedConic(ctx, last, seg, Math.Max(seg.startUT, flownEnd), groundEnd, spans);
+            spans.Sort((a, b) => a.Start.CompareTo(b.Start));
+            double endCap = double.IsNaN(last.EndUT) || last.EndUT <= flownEnd ? double.PositiveInfinity : last.EndUT;
+            double cursor = flownEnd;
+            bool entered = false;
+            foreach (Sec sec in spans)
+            {
+                double start = Math.Max(sec.Start, cursor), end = Math.Min(sec.End, endCap);
+                if (end <= start + 1e-6) continue;
+                sec.Start = start;
+                sec.End = end;
+                // Past a predicted atmosphere entry of a ground ending nothing climbs back out.
+                if (entered && sec.Regime == ProfileRegime.Coast) sec.Regime = ProfileRegime.Air;
+                if (sec.Regime == ProfileRegime.Air) entered = groundEnd;
+                if (!string.IsNullOrEmpty(sec.Body)) lastBody = sec.Body;
+                ctx.Secs.Add(sec);
+                ctx.SectionView.Add(sec.S);
+                cursor = end;
+            }
+            if (cursor > flownEnd) ctx.Plan.PredictedFromUT = flownEnd;
+        }
+
+        // Every phase and sub-phase learns how much of its end is predicted, and every event at
+        // or after the flown end is marked predicted (the hover says so).
+        private static void MarkPredicted(Ctx ctx)
+        {
+            double from = ctx.Plan.PredictedFromUT;
+            if (double.IsNaN(from)) return;
+            MarkPredicted(ctx.Plan.Phases, from);
+        }
+
+        private static void MarkPredicted(List<ProfilePhase> phases, double from)
+        {
+            foreach (ProfilePhase p in phases)
+            {
+                p.PredictedSeconds = Math.Max(0, p.EndUT - Math.Max(p.StartUT, from));
+                foreach (ProfileEvent e in p.Events)
+                    e.Predicted = e.UT > from + 1e-6;
+                MarkPredicted(p.SubPhases, from);
+            }
+        }
+
+        private static void AddPredictedConic(Ctx ctx, Recording rec, OrbitSegment seg, double start, bool groundEnd,
+            List<Sec> spans)
+        {
+            double entry = groundEnd ? PredictedEntryUT(ctx, seg, start) : double.NaN;
+            if (double.IsNaN(entry) || entry > start + 1e-6)
+                spans.Add(PredictedConicSec(rec, seg, start, double.IsNaN(entry) ? seg.endUT : entry, ProfileRegime.Coast));
+            if (!double.IsNaN(entry))
+                spans.Add(PredictedConicSec(rec, seg, Math.Max(start, entry), seg.endUT, ProfileRegime.Air));
+        }
+
+        private static Sec PredictedConicSec(Recording rec, OrbitSegment seg, double start, double end, ProfileRegime regime)
+        {
+            var s = new TrackSection
+            {
+                environment = regime == ProfileRegime.Air ? SegmentEnvironment.Atmospheric : SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                source = TrackSectionSource.Predicted,
+                startUT = start,
+                endUT = end,
+                checkpoints = new List<OrbitSegment> { seg },
+                minAltitude = float.NaN,
+                maxAltitude = float.NaN,
+            };
+            return new Sec { Rec = rec, S = s, Body = seg.bodyName, Start = start, End = end, Regime = regime, Predicted = true };
+        }
+
+        // The first UT at or after `start` where the predicted conic is at or below the
+        // atmosphere top of its body (the conic's own radius, so no frame enters); NaN on an
+        // airless or unknown body, or when the conic stays above the top over its span.
+        private static double PredictedEntryUT(Ctx ctx, OrbitSegment seg, double start)
+        {
+            var f = ctx.Facts(seg.bodyName);
+            if (!f.Known || f.AtmosphereDepth <= 0 || !(f.GravParameter > 0) || seg.endUT <= start) return double.NaN;
+            double top = f.Radius + f.AtmosphereDepth;
+            if (seg.semiMajorAxis * (1 - seg.eccentricity) >= top) return double.NaN;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    seg, f.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
+                return double.NaN;
+            Func<double, bool> inside = ut => orbit.GetPositionAtUT(ut).magnitude <= top;
+            if (inside(start)) return start;
+            int n = (int)Math.Min(4000, Math.Max(2, Math.Ceiling((seg.endUT - start) / PredictedTailSampleSeconds)));
+            double step = (seg.endUT - start) / n, lo = start;
+            for (int i = 1; i <= n; i++)
+            {
+                double hi = i == n ? seg.endUT : start + i * step;
+                if (inside(hi))
+                {
+                    for (int k = 0; k < 50 && hi - lo > 1e-3; k++)
+                    {
+                        double mid = 0.5 * (lo + hi);
+                        if (inside(mid)) hi = mid; else lo = mid;
+                    }
+                    return hi;
+                }
+                lo = hi;
+            }
+            return double.NaN;
         }
 
         // A later piece that starts before the previous piece's last section ends wins the
@@ -257,7 +413,9 @@ namespace Parsek
             }
             if (open != null)
             {
-                open.End = ctx.Plan.EndUT;
+                // An engine still lit when the recording stopped burns to the flown end, never
+                // into the prediction.
+                open.End = double.IsNaN(ctx.Plan.PredictedFromUT) ? ctx.Plan.EndUT : ctx.Plan.PredictedFromUT;
                 ctx.Firings.Add(open);
             }
         }
@@ -454,9 +612,26 @@ namespace Parsek
                 Item c = ctx.Items[i];
                 if (c.Type != ItemType.Coast) continue;
                 FindElements(ctx, c, i == ctx.Items.Count - 1, lastBurnEnd);
-                if (!c.HasElements) c.HeldAltitude = HeldAltitude(ctx, c);
+                if (!c.HasElements) MeasureCoast(ctx, c);
+                if (!c.HasElements && !c.HasMeasured) c.HeldAltitude = HeldAltitude(ctx, c);
+                c.PredictedFall = i == ctx.Items.Count - 1 && PredictedConicHitsGround(ctx, c);
             }
-            MarkEncounters(ctx);
+            MarkDirectEncounters(ctx);
+            RefreshSides(ctx);
+            BuildManeuvers(ctx);
+            BuildVisits(ctx);
+            ApplyGroundBeatsPeriapsis(ctx);
+            RefreshSides(ctx);
+            // 4.8.3: (ii) is decided for a visit before (i) looks at it.
+            ReadArrivalStays(ctx);
+            WalkDepartures(ctx);
+            RefreshSides(ctx);
+        }
+
+        // The orbit facts of every coast end, every burn side and every maneuver side, from the
+        // coast facts as they stand (elements, holds, encounters, the ground).
+        private static void RefreshSides(Ctx ctx)
+        {
             for (int i = 0; i < ctx.Items.Count; i++)
             {
                 Item c = ctx.Items[i];
@@ -469,6 +644,11 @@ namespace Parsek
                 if (ctx.Items[i].Type != ItemType.Burn) continue;
                 ctx.Items[i].Before = BurnBeforeOrbit(ctx, i);
                 ctx.Items[i].After = BurnAfterOrbit(ctx, i);
+            }
+            foreach (Maneuver m in ctx.Maneuvers)
+            {
+                m.Before = ctx.Items[m.First].Before;
+                m.After = ctx.Items[m.Last].After;
             }
         }
 
@@ -504,6 +684,99 @@ namespace Parsek
             c.ElementsFromTerminal = true;
         }
 
+        // Measured tier (4.8.1): a coast the stored tier found nothing for is handed to the
+        // two-position solve once, with its flown physics points on its body (an Absolute
+        // section's frames, a Relative section's body-fixed frames, never its anchor-local
+        // frames; never an on-rails or predicted span), each section's points clipped to the
+        // span the line's de-duplication kept, and the line's engine and RCS events around it.
+        // A refusal leaves the coast to the held altitude and the structural tier.
+        private static void MeasureCoast(Ctx ctx, Item c)
+        {
+            if (string.IsNullOrEmpty(c.Body)) return;
+            var points = new List<MeasuredOrbit.Sample>();
+            for (int i = c.First; i <= c.Last; i++)
+            {
+                Sec s = ctx.Secs[i];
+                if (s.Predicted || s.OnRails || s.S.source == TrackSectionSource.Predicted) continue;
+                List<TrajectoryPoint> frames = s.Relative ? s.S.bodyFixedFrames
+                    : s.S.referenceFrame == ReferenceFrame.Absolute ? s.S.frames : null;
+                if (frames == null) continue;
+                for (int k = 0; k < frames.Count; k++)
+                {
+                    TrajectoryPoint p = frames[k];
+                    if (p.ut < s.Start - 1e-6 || p.ut > s.End + 1e-6) continue;
+                    if (!string.Equals(p.bodyName, c.Body, StringComparison.Ordinal)) continue;
+                    points.Add(new MeasuredOrbit.Sample(p.ut, p.latitude, p.longitude, p.altitude));
+                }
+            }
+            if (points.Count == 0) return;
+            var f = ctx.Facts(c.Body);
+            var body = f.Known
+                ? new MeasuredOrbit.BodyConstants(f.Radius, f.GravParameter, f.RotationPeriod)
+                : new MeasuredOrbit.BodyConstants(double.NaN, double.NaN, double.NaN);
+            ctx.Plan.MeasureAttempts++;
+            MeasuredOrbit.TryMeasureCoast(points, c.Start, c.End, ThrustEventsNear(ctx, c.Start, c.End), body,
+                out MeasuredOrbit.CoastMeasurement m);
+            if (!m.HasFirst && !m.HasLast)
+            {
+                string reason = m.LastRefusal ?? m.FirstRefusal ?? "unknown";
+                ctx.Plan.MeasureRefusals[reason] = ctx.Plan.MeasureRefusals.TryGetValue(reason, out int n) ? n + 1 : 1;
+                return;
+            }
+            ctx.Plan.Measured++;
+            c.HasMeasured = true;
+            // A coast is thrust-free: one slot measured serves both, as one checkpoint does.
+            c.MeasuredFirst = m.HasFirst ? m.First : m.Last;
+            c.MeasuredLast = m.HasLast ? m.Last : m.First;
+        }
+
+        // The line's engine and RCS part events within the usable-point clearance of
+        // [start, end], from one sorted list built on first use (binary search, no rescan).
+        private static List<double> ThrustEventsNear(Ctx ctx, double start, double end)
+        {
+            if (ctx.ThrustEventUTs == null)
+            {
+                ctx.ThrustEventUTs = new List<double>();
+                foreach (Recording r in ctx.Line.Pieces)
+                {
+                    if (r?.PartEvents == null) continue;
+                    foreach (PartEvent e in r.PartEvents)
+                        if (IsThrustEvent(e.eventType)) ctx.ThrustEventUTs.Add(e.ut);
+                }
+                ctx.ThrustEventUTs.Sort();
+            }
+            List<double> all = ctx.ThrustEventUTs;
+            double lo = start - MeasuredOrbit.EdgeClearanceSeconds, hi = end + MeasuredOrbit.EdgeClearanceSeconds;
+            int from = all.BinarySearch(lo);
+            if (from < 0) from = ~from;
+            while (from > 0 && all[from - 1] >= lo) from--;
+            var near = new List<double>();
+            for (int i = from; i < all.Count && all[i] <= hi; i++) near.Add(all[i]);
+            return near;
+        }
+
+        private static bool IsThrustEvent(PartEventType t)
+            => t == PartEventType.EngineIgnited || t == PartEventType.EngineShutdown
+               || t == PartEventType.EngineThrottle || t == PartEventType.RCSActivated
+               || t == PartEventType.RCSStopped || t == PartEventType.RCSThrottle;
+
+        // The line ends on the ground (Destroyed, Landed, Splashed) at the end of this coast,
+        // and the predicted conic in it has its periapsis under the atmosphere top or, on an
+        // airless body, under the surface.
+        private static bool PredictedConicHitsGround(Ctx ctx, Item c)
+        {
+            Recording last = ctx.Line.Pieces[ctx.Line.Pieces.Count - 1];
+            TerminalState? t = last?.TerminalStateValue;
+            if (t != TerminalState.Destroyed && t != TerminalState.Landed && t != TerminalState.Splashed) return false;
+            Sec s = ctx.Secs[c.Last];
+            if (!s.Predicted || s.S.checkpoints == null || s.S.checkpoints.Count == 0) return false;
+            OrbitSegment seg = s.S.checkpoints[0];
+            var f = ctx.Facts(seg.bodyName);
+            if (!f.Known) return false;
+            double pe = seg.semiMajorAxis * (1 - seg.eccentricity);
+            return !double.IsNaN(pe) && pe < f.Radius + Math.Max(0, f.AtmosphereDepth);
+        }
+
         // Inferred tier: a physics coast whose altitude holds (tightly for two minutes, or
         // within 2 % for a quarter of the circular period at that radius) is bound and clear.
         // Per-section min / max altitude is a bound only, never a sample.
@@ -537,9 +810,8 @@ namespace Parsek
         }
 
         // Encounter (hindsight): a coast that ends in an SOI change is an encounter of the next
-        // body; walking back over burns that only corrected the orbit (the semi-major axis moved
-        // by at most BurnCorrectionRelSma) marks the coasts before them too.
-        private static void MarkEncounters(Ctx ctx)
+        // body. Rule (i) (WalkDepartures) marks the coasts before it that were on the way.
+        private static void MarkDirectEncounters(Ctx ctx)
         {
             List<Item> items = ctx.Items;
             for (int i = 0; i + 1 < items.Count; i++)
@@ -551,14 +823,6 @@ namespace Parsek
                 c.EncounterBody = next.Body;
                 c.DirectEncounter = true;
                 c.EncounterIsExit = string.Equals(ctx.Facts(c.Body).ParentName, next.Body, StringComparison.Ordinal);
-                int k = i;
-                while (k - 2 >= 0 && items[k - 1].Type == ItemType.Burn && items[k - 2].Type == ItemType.Coast
-                    && SameBodyStrict(items[k - 2].Body, c.Body) && IsCorrection(items[k - 2], items[k]))
-                {
-                    items[k - 2].EncounterBody = c.EncounterBody;
-                    items[k - 2].EncounterIsExit = c.EncounterIsExit;
-                    k -= 2;
-                }
             }
         }
 
@@ -566,12 +830,28 @@ namespace Parsek
 
         private static bool SameBodyStrict(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);
 
+        // The correction test of 4.8.3 (i). A measured side holds it only with each measured
+        // semi-major axis moved 1 % either way; inside the margin it reads as an unknown orbit
+        // does (no correction).
         private static bool IsCorrection(Item before, Item after)
         {
-            if (!before.HasElements || !after.HasElements) return false;
-            double a0 = before.LastElements.semiMajorAxis, a1 = after.FirstElements.semiMajorAxis;
+            if (!(before.HasElements || before.HasMeasured) || !(after.HasElements || after.HasMeasured)) return false;
+            bool m0 = !before.HasElements, m1 = !after.HasElements;
+            double a0 = m0 ? before.MeasuredLast.SemiMajorAxis : before.LastElements.semiMajorAxis;
+            double a1 = m1 ? after.MeasuredFirst.SemiMajorAxis : after.FirstElements.semiMajorAxis;
+            return SmaWithinCorrection(a0, m0, a1, m1);
+        }
+
+        /// <summary>The semi-major axis test of <c>IsCorrection</c>; a measured value
+        /// (<paramref name="m0"/> / <paramref name="m1"/>) is moved 1 % either way and the
+        /// change must stay within the correction ratio at every corner.</summary>
+        internal static bool SmaWithinCorrection(double a0, bool m0, double a1, bool m1)
+        {
             if (double.IsNaN(a0) || double.IsNaN(a1) || Math.Sign(a0) != Math.Sign(a1)) return false;
-            return Math.Abs(a1 - a0) / Math.Max(1.0, Math.Abs(a0)) <= RecordingOptimizer.BurnCorrectionRelSma;
+            if (!m0 && !m1)
+                return Math.Abs(a1 - a0) / Math.Max(1.0, Math.Abs(a0)) <= RecordingOptimizer.BurnCorrectionRelSma;
+            return MeasuredOrbit.TryRelativeChangeBounds(a0, m0, a1, m1, out _, out double high)
+                   && high <= RecordingOptimizer.BurnCorrectionRelSma;
         }
 
         // The orbit facts at one end of coast i, strongest tier first.
@@ -582,10 +862,20 @@ namespace Parsek
             ProfileOrbit o;
             if (c.HasElements)
                 o = FromSegment(atEnd ? c.LastElements : c.FirstElements, f, ProfileEvidenceTier.Stored);
+            else if (c.HasMeasured)
+                o = FromMeasured(atEnd ? c.MeasuredLast : c.MeasuredFirst, f, c.Body);
             else if (!double.IsNaN(c.HeldAltitude))
                 o = Held(c.HeldAltitude, c.Body);
             else
                 o = StructuralCoastOrbit(ctx, i);
+            if (c.PredictedFall && o.Kind == ProfileOrbitKind.Unknown && string.IsNullOrEmpty(c.EncounterBody))
+                o = Falling(ctx, c.Body, ProfileEvidenceTier.Structural);
+            if (c.ForcedFalling && o.Kind != ProfileOrbitKind.Falling)
+            {
+                o.Periapsis = ctx.HasAtmosphere(c.Body) ? ProfilePeriapsis.InAir : ProfilePeriapsis.SubSurface;
+                if (o.Tier == ProfileEvidenceTier.None) o.Tier = ProfileEvidenceTier.Structural;
+                if (o.Energy == ProfileOrbitEnergy.Unknown) o.Energy = ProfileOrbitEnergy.Bound;
+            }
             o.Body = c.Body;
             if (!string.IsNullOrEmpty(c.EncounterBody))
             {
@@ -649,7 +939,44 @@ namespace Parsek
                 InclinationDeg = double.NaN,
             };
 
-        /// <summary>The two-axis orbit facts of stored elements around a body.</summary>
+        /// <summary>
+        /// The two-axis orbit facts of a measured orbit (4.8.1), every threshold read with the
+        /// radius margin (<see cref="MeasuredOrbit.CompareRadius"/>): bound when closed and the
+        /// apoapsis is inside the SOI, escaping when open or the apoapsis is past it; the
+        /// periapsis under the surface, in the air, or clear of the floor. A reading inside the
+        /// margin leaves that axis unknown.
+        /// </summary>
+        internal static ProfileOrbit FromMeasured(MeasuredOrbit.Elements m, RecordingOptimizer.BodyFacts f, string body)
+        {
+            var o = new ProfileOrbit
+            {
+                Tier = ProfileEvidenceTier.Measured,
+                Body = body,
+                HasMeasured = true,
+                Measured = m,
+                InclinationDeg = m.InclinationDeg,
+                HeldAltitude = double.NaN,
+            };
+            double radius = f.Known ? f.Radius : 0;
+            o.ApoapsisAltitude = m.ApoapsisRadius - radius;
+            o.PeriapsisAltitude = m.PeriapsisRadius - radius;
+            if (!f.Known) return o;
+            double soi = double.IsNaN(f.SoiRadius) || f.SoiRadius <= 0 ? double.PositiveInfinity : f.SoiRadius;
+            MeasuredOrbit.MarginReading apVsSoi = MeasuredOrbit.CompareRadius(m.ApoapsisRadius, soi);
+            if (!m.Closed || apVsSoi == MeasuredOrbit.MarginReading.Above) o.Energy = ProfileOrbitEnergy.Escaping;
+            else if (apVsSoi == MeasuredOrbit.MarginReading.Below) o.Energy = ProfileOrbitEnergy.Bound;
+            double floor = f.Radius + Math.Max(0, f.AtmosphereDepth);
+            MeasuredOrbit.MarginReading peVsSurface = MeasuredOrbit.CompareRadius(m.PeriapsisRadius, f.Radius);
+            MeasuredOrbit.MarginReading peVsFloor = MeasuredOrbit.CompareRadius(m.PeriapsisRadius, floor);
+            if (peVsSurface == MeasuredOrbit.MarginReading.Below) o.Periapsis = ProfilePeriapsis.SubSurface;
+            else if (peVsFloor == MeasuredOrbit.MarginReading.Above) o.Periapsis = ProfilePeriapsis.Clear;
+            else if (peVsSurface == MeasuredOrbit.MarginReading.Above && peVsFloor == MeasuredOrbit.MarginReading.Below)
+                o.Periapsis = ProfilePeriapsis.InAir;
+            return o;
+        }
+
+        /// <summary>The two-axis orbit facts of stored elements around a body (the axes through
+        /// <see cref="ProfileOrbitShape.Classify"/>, the formula the map shares).</summary>
         internal static ProfileOrbit FromSegment(OrbitSegment seg, RecordingOptimizer.BodyFacts f, ProfileEvidenceTier tier)
         {
             var o = new ProfileOrbit
@@ -673,11 +1000,9 @@ namespace Parsek
                 o.Energy = closed ? ProfileOrbitEnergy.Bound : ProfileOrbitEnergy.Escaping;
                 return o;
             }
-            double soi = double.IsNaN(f.SoiRadius) || f.SoiRadius <= 0 ? double.PositiveInfinity : f.SoiRadius;
-            o.Energy = closed && ap <= soi ? ProfileOrbitEnergy.Bound : ProfileOrbitEnergy.Escaping;
-            double floor = f.Radius + Math.Max(0, f.AtmosphereDepth);
-            o.Periapsis = pe < f.Radius ? ProfilePeriapsis.SubSurface
-                : pe < floor ? ProfilePeriapsis.InAir : ProfilePeriapsis.Clear;
+            ProfileOrbitShape shape = ProfileOrbitShape.Classify(a, e, f.Radius, f.AtmosphereDepth, f.SoiRadius);
+            o.Energy = shape.Energy;
+            o.Periapsis = shape.Periapsis;
             return o;
         }
     }

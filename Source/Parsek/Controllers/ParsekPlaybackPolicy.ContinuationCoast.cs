@@ -90,6 +90,56 @@ namespace Parsek
         internal Action<int, double> PlaceTakeoverPastItsEndOverrideForTesting;
         internal Action<float, double, float> StartEndWatchHoldOverrideForTesting;
 
+        // The watched recording's successor for the warp hide, cached per watched index, store
+        // version and watched identity (the engine asks once per ghost per frame at high warp).
+        private int watchSuccessorCacheWatched = -1;
+        private int watchSuccessorCacheVersion = int.MinValue;
+        private string watchSuccessorCacheGuid;
+        private int watchSuccessorCacheIndex = -1;
+
+        /// <summary>
+        /// The slot the watch on <paramref name="watchedIndex"/> moves to at its end: the
+        /// auto-follow's own pick (<see cref="GhostPlaybackLogic.FindNextWatchTarget"/>, the chain
+        /// continuation or the same-vessel branch child) with every ghost counted as live, since
+        /// the point is to build it (todo WATCH-CHAIN-SEAM-WARP-HIDDEN). -1 when none.
+        /// </summary>
+        internal int ResolveWatchSuccessorIndex(int watchedIndex)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null)
+                return -1;
+            int version = RecordingStore.StateVersion;
+            string guid = CurrentWatchedIdentityGuid();
+            if (watchedIndex == watchSuccessorCacheWatched && version == watchSuccessorCacheVersion
+                && string.Equals(guid, watchSuccessorCacheGuid, StringComparison.Ordinal))
+                return watchSuccessorCacheIndex;
+            var scenario = ParsekScenario.Instance;
+            int successor = GhostPlaybackLogic.FindNextWatchTarget(committed[watchedIndex], committed,
+                RecordingStore.CommittedTrees, _ => true,
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes, guid);
+            watchSuccessorCacheWatched = watchedIndex;
+            watchSuccessorCacheVersion = version;
+            watchSuccessorCacheGuid = guid;
+            watchSuccessorCacheIndex = successor;
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Watch successor resolved for the warp hide: watched=#{0} id={1} successor=#{2}",
+                watchedIndex, committed[watchedIndex].RecordingId, successor));
+            return successor;
+        }
+
+        /// <summary>
+        /// The engine's question for the warp hide: is <paramref name="index"/> the watched
+        /// slot's successor with the clock near or past the watched recording's end?
+        /// </summary>
+        internal bool IsWatchSuccessorWarpExemptSlot(int index, int watchedIndex, double currentUT)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null)
+                return false;
+            return GhostPlaybackLogic.IsWatchSuccessorWarpExempt(index, watchedIndex,
+                ResolveWatchSuccessorIndex(watchedIndex), currentUT, committed[watchedIndex].EndUT);
+        }
+
         /// <summary>The chain / tree auto-follow target of a watched completion (-1 when none).</summary>
         private int FindNextWatchTargetOnCompletion(int index, Recording rec)
         {
@@ -766,7 +816,8 @@ namespace Parsek
             else
             {
                 placed = host.Positioner.TryPositionContinuationCoast(coast.State.ghost, ref coast.Segment,
-                    coast.EncodeEndAttitude, currentUT, coast.OrbitCacheKey, coast.RecordingId, coast.State);
+                    coast.EncodeEndAttitude, currentUT, coast.OrbitCacheKey, coast.RecordingId,
+                    attitudeTraj: CoastTrajectoryAt(index, coast.RecordingId), state: coast.State);
             }
             coast.EncodeEndAttitude = false;
             if (placed && coast.State != null)
@@ -888,10 +939,17 @@ namespace Parsek
             }
             continuationCoastSerial++;
             bool placed = host.Positioner.TryPositionContinuationCoast(st.ghost, ref segment, encode, currentUT,
-                ContinuationCoastOrbitCacheKeyBase - continuationCoastSerial, rec.RecordingId, st);
+                ContinuationCoastOrbitCacheKeyBase - continuationCoastSerial, rec.RecordingId, st, rec);
             ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                 "Takeover ghost placed on its end orbit for the hand-over: #{0} id={1} ut={2:F1} orbit={3} body={4} placed={5}",
                 takeoverIndex, rec.RecordingId, currentUT, source, segment.bodyName ?? "(none)", placed));
+        }
+
+        // The coasting recording, for the coast attitude plan; null when the slot moved.
+        private static IPlaybackTrajectory CoastTrajectoryAt(int index, string recordingId)
+        {
+            IPlaybackTrajectory traj = RecordingAt(index);
+            return traj != null && traj.RecordingId == recordingId ? traj : null;
         }
 
         private static IPlaybackTrajectory RecordingAt(int index)

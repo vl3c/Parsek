@@ -142,7 +142,12 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 Name = "RewindVesselHold", Store = typeof(RewindVesselHold),
                 Save = n => RewindVesselHold.SaveInto(n), Reset = RewindVesselHold.ResetForTesting,
-                Load = n => RewindVesselHold.Replace(RewindVesselHold.LoadFrom(n), "round-trip test"),
+                Load = n =>
+                {
+                    RewindVesselHold.Replace(RewindVesselHold.LoadFrom(n), "round-trip test");
+                    RewindVesselHold.ReplaceRevertLaunches(
+                        RewindVesselHold.LoadRevertLaunchesFrom(n), "round-trip test");
+                },
                 Spec = () => new FieldSpec(typeof(RewindVesselHold)),
                 NestedSpecs = () => new[]
                 {
@@ -227,6 +232,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 Spec = () => new FieldSpec(typeof(GameStateStore))
                     .Derived("once-per-folder load guard; the load itself sets it", "initialLoadDone", "lastSaveFolder")
                     .Derived("test-only logging switch", "SuppressLogging")
+                    .NotPersisted("what this process last wrote to each mirror file; a write-skip cache, cleared by a Cold load", "lastMirrorWrites")
                     .Fill("unreadableEventNodes", () => new List<ConfigNode> { UnreadableEventNode("a"), UnreadableEventNode("b") })
                     .Compare("baselines", CompareBaselines),
                 NestedSpecs = ScenarioRecordSaveRoundTripTests.Specs,

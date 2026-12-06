@@ -228,15 +228,18 @@ namespace Parsek
         /// The Re-Fly cell drawn at a caller-set width and left inset, for the Missions tab's
         /// Interact column (whose buttons all share one width and one left edge). The same
         /// decision, dialogs and log lines as <see cref="DrawReFlyColumnCell(Recording, int, double)"/>;
-        /// only the geometry differs, and it is restored before this returns.
+        /// only the geometry differs (and the buttons keep the skin's default height, like the
+        /// Missions tab's other buttons), and it is restored before this returns.
         /// </summary>
         internal void DrawReFlyColumnCell(Recording rec, int ri, double now,
             float cellWidth, float leftInset)
         {
             float prevWidth = reFlyCellWidth;
             float prevInset = reFlyCellLeftInset;
+            bool prevKeepSkinHeight = rowButtonsKeepSkinHeight;
             reFlyCellWidth = cellWidth;
             reFlyCellLeftInset = leftInset;
+            rowButtonsKeepSkinHeight = true;
             try
             {
                 DrawReFlyColumnCell(rec, ri, now);
@@ -245,6 +248,7 @@ namespace Parsek
             {
                 reFlyCellWidth = prevWidth;
                 reFlyCellLeftInset = prevInset;
+                rowButtonsKeepSkinHeight = prevKeepSkinHeight;
             }
         }
 
@@ -701,8 +705,8 @@ namespace Parsek
             double delta = leadTarget - now;
             string launchDate = KSPUtil.PrintDateCompact(rec.StartUT, true);
             string message = string.Format(ic,
-                "Fast-forward to just before \"{0}\" launch at {1}?\n\nTime will advance by {2:F0} seconds.",
-                rec.VesselName, launchDate, delta);
+                "Fast-forward to just before \"{0}\" launch at {1}?\n\nTime will advance by {2}.",
+                rec.VesselName, launchDate, ParsekTimeFormat.FormatSpanWords(delta));
 
             var flight = parentUI.Flight;
             var capturedRec = rec;
@@ -750,8 +754,9 @@ namespace Parsek
                             TimeJumpManager.ExecuteForwardJump(ffTarget);
                             ParsekLog.ScreenMessage(
                                 string.Format(ic,
-                                    "Fast-forwarded to \"{0}\" ({1:F0}s)",
-                                    capturedRec.VesselName, jumpDelta), 3f);
+                                    "Fast-forwarded to \"{0}\" ({1})",
+                                    capturedRec.VesselName,
+                                    ParsekTimeFormat.FormatSpanShort(jumpDelta)), 3f);
                         }
                     }),
                     new DialogGUIButton("Cancel", () =>

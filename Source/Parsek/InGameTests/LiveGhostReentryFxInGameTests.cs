@@ -55,7 +55,7 @@ namespace Parsek.InGameTests
                 GhostPlaybackEngine engine = flight.Engine;
                 Dictionary<int, GameObject> ghosts = engine.GetGhostGameObjects();
                 int live = 0;
-                bool suppressed = GhostPlaybackLogic.ShouldSuppressVisualFx(TimeWarp.CurrentRate);
+                bool suppressed = GhostPlaybackLogic.ShouldSuppressSteadyFx(TimeWarp.CurrentRate);
                 float now = Time.realtimeSinceStartup;
                 var hotThisFrame = new HashSet<int>();
                 if (ghosts != null)

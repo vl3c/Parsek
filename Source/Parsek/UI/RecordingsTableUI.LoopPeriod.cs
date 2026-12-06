@@ -311,7 +311,7 @@ namespace Parsek
                     : LoopTiming.DefaultLoopIntervalSeconds;
                 GUI.enabled = false;
                 var globalDisplayUnit = settings != null ? settings.AutoLoopDisplayUnit : LoopTimeUnit.Sec;
-                GUILayout.TextField(ParsekUI.FormatLoopValue(globalVal, globalDisplayUnit) + UnitSuffix(globalDisplayUnit), bodyCellTextFieldFlush, GUILayout.Width(valueBtnW));
+                GUILayout.TextField(ParsekUI.FormatLoopValue(globalVal, globalDisplayUnit) + UnitSuffix(globalDisplayUnit), rowTextFieldFlush, GUILayout.Width(valueBtnW));
                 DisabledHoverEcho.CarryLastControl(false, LoopPeriodDisabledReason(true, true));
                 GUI.enabled = true;
             }
@@ -339,7 +339,7 @@ namespace Parsek
                         GUI.contentColor = LoopPeriodClampColor;
                     try
                     {
-                        GUILayout.TextField(displayText, bodyCellTextFieldFlush, GUILayout.Width(valueBtnW));
+                        GUILayout.TextField(displayText, rowTextFieldFlush, GUILayout.Width(valueBtnW));
                     }
                     finally
                     {
@@ -367,7 +367,7 @@ namespace Parsek
 
                     // Editing: use buffer, track rect for click-outside
                     GUI.SetNextControlName("LoopPeriod_" + ri);
-                    string newText = GUILayout.TextField(loopPeriodEditText, bodyCellTextFieldFlush, GUILayout.Width(valueBtnW));
+                    string newText = GUILayout.TextField(loopPeriodEditText, rowTextFieldFlush, GUILayout.Width(valueBtnW));
                     loopPeriodEditRect = GUILayoutUtility.GetLastRect();
                     if (newText != loopPeriodEditText)
                         loopPeriodEditText = newText;
@@ -388,7 +388,7 @@ namespace Parsek
             if (GUILayout.Button(
                     new GUIContent(ParsekUI.UnitLabel(rec.LoopTimeUnit),
                         "Click to cycle the period unit: seconds, minutes, hours, then auto. Auto follows the interval set in Settings > Looping."),
-                    bodyCellButtonFlush, GUILayout.Width(unitBtnW)))
+                    RowButtonFlush, GUILayout.Width(unitBtnW)))
             {
                 var newUnit = CycleRecordingUnit(rec.LoopTimeUnit);
                 rec.LoopTimeUnit = newUnit;

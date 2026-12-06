@@ -1,0 +1,615 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The one position resolver both plain ghost icons read: the flight map marker
+    /// (<see cref="ParsekFlightMapMarkers"/>) and the Tracking Station marker, focus target and
+    /// selection (<see cref="ParsekTrackingStation"/>). The two scenes used to resolve the icon
+    /// with different rules (the Tracking Station stepped from sample to sample and clamped at a
+    /// stretch edge; flight held the icon at the edge of a docking-frame stretch and read orbit
+    /// checkpoint stretches as samples), so the same ghost could sit at two places. The rules,
+    /// in order:
+    /// <list type="number">
+    /// <item>nothing outside the recording's span, the tail included;</item>
+    /// <item>the orbit tail past the last recorded point, then the slide to a late predicted
+    /// tail;</item>
+    /// <item>an orbit checkpoint stretch is refused: it is a conic phase, drawn by the stock
+    /// icon;</item>
+    /// <item>a docking-frame (Relative) stretch only through its recorded body-fixed frames, and
+    /// only where they cover the UT, never clamped to an end;</item>
+    /// <item>otherwise the recorded points, interpolated between the two samples around the UT,
+    /// never past the first or last sample, with a Relative endpoint read through its
+    /// body-fixed shadow (<see cref="FlatPointFrameDispatch"/>) or refused;</item>
+    /// <item>one exception to the last-sample rule: a recording that ended on the surface
+    /// (Landed or Splashed) holds its last sample until its end, because a background
+    /// recording keeps raising its end to the current UT while the vessel sits still with no
+    /// samples and no tail. Any other ending with no tail shows nothing past its last sample
+    /// (it would be parked in mid-air).</item>
+    /// </list>
+    /// A refusal is not always the end: where the trajectory polyline owns the phase, the scene
+    /// rides the drawn line instead (<see cref="ShouldRidePolylineOnRefusal"/>; the polyline
+    /// draws across a frameless orbit checkpoint stretch through its conic gap fill).
+    /// The flight scene adds today's 3D model rule ahead of these, through the
+    /// <see cref="MeshPoseProbe"/> it constructs the resolver with: a positioned, visible ghost
+    /// model wins unless the polyline owns the phase. The Tracking Station has no model.
+    /// The published polyline head is not read here yet; when the polyline decide pass
+    /// publishes the head of the leg it owns, it becomes a placement source ahead of the
+    /// samples (map icons plan, step 5).
+    /// <see cref="Plan"/> is the pure core; <see cref="TryResolve"/> is the Unity shell that
+    /// finds the body and lifts the plan to a world position.
+    /// </summary>
+    internal sealed class GhostMapPlacementResolver
+    {
+        /// <summary>What answered the placement.</summary>
+        internal enum PlacementSource
+        {
+            None,
+            MeshPose,
+            OrbitTail,
+            TailSlide,
+            Samples
+        }
+
+        /// <summary>Why no placement exists at the UT.</summary>
+        internal enum PlacementRefusal
+        {
+            None,
+            RecordingNull,
+            OutsideRecording,
+            NoSamples,
+            OutsideSamples,
+            CheckpointSection,
+            RelativeNotCovered,
+            RelativeEndpointWithoutShadow,
+            MissingBody,
+            TailPropagationFailed,
+            TailSlideFailed
+        }
+
+        /// <summary>Which sample list a <see cref="PlacementSource.Samples"/> plan read.</summary>
+        internal enum SampleFrames
+        {
+            None,
+            FlatPoints,
+            BodyFixedShadow
+        }
+
+        /// <summary>The pure decision: the source, and what the shell needs to place it.</summary>
+        internal struct PlacementPlan
+        {
+            public PlacementSource Source;
+            public PlacementRefusal Refusal;
+            public SampleFrames Frames;
+            public OrbitSegment Segment;
+            public double LastPointUT;
+            public TrajectoryPoint Sampled;
+            public string BodyName;
+            /// <summary>True when a surface ending holds the last sample
+            /// (<see cref="TryGetSurfaceHoldUT"/>).</summary>
+            public bool SurfaceHold;
+        }
+
+        /// <summary>A resolved placement: world position, body and, for samples, the
+        /// interpolated body-fixed point.</summary>
+        internal struct GhostMapPlacement
+        {
+            public PlacementSource Source;
+            public PlacementRefusal Refusal;
+            public SampleFrames Frames;
+            public Vector3d WorldPos;
+            public CelestialBody Body;
+            public TrajectoryPoint Sampled;
+            public bool SurfaceHold;
+        }
+
+        /// <summary>
+        /// The flight scene's 3D model pose for a committed recording index: true with the
+        /// model's world position when the ghost model is visible and positioned.
+        /// </summary>
+        internal delegate bool MeshPoseProbe(int recordingIndex, out Vector3d worldPos);
+
+        /// <summary>UT slack at the recording and sample ends (the tail lookup's own).</summary>
+        internal const double EndSlackSeconds = 1e-6;
+
+        private readonly string logTag;
+        private readonly string logPrefix;
+        private readonly string keyPrefix;
+        private readonly MeshPoseProbe meshPoseProbe;
+        private readonly Func<string, CelestialBody> bodyLookup;
+
+        // Rate-limit keys composed once per recording id (and refusal), not every frame.
+        private readonly Dictionary<string, string> tailKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> slideKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> sampleKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> holdKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string[]> refusalKeys =
+            new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+        /// <param name="logTag">The scene's log subsystem tag.</param>
+        /// <param name="logPrefix">The scene's marker name in log lines ("Map marker",
+        /// "TS marker").</param>
+        /// <param name="keyPrefix">The scene's rate-limit key prefix.</param>
+        /// <param name="meshPoseProbe">The flight model pose, or null where no model exists.</param>
+        /// <param name="bodyLookup">Finds a body by name; null reads <c>FlightGlobals.Bodies</c>.</param>
+        internal GhostMapPlacementResolver(
+            string logTag, string logPrefix, string keyPrefix, MeshPoseProbe meshPoseProbe,
+            Func<string, CelestialBody> bodyLookup = null)
+        {
+            this.bodyLookup = bodyLookup;
+            this.logTag = logTag ?? "GhostMap";
+            this.logPrefix = logPrefix ?? "Marker";
+            this.keyPrefix = keyPrefix ?? "marker-";
+            this.meshPoseProbe = meshPoseProbe;
+        }
+
+        /// <summary>
+        /// Today's flight rule for the 3D model: the positioned, visible ghost model answers
+        /// unless <paramref name="meshPoseAllowed"/> is false (the polyline owns the phase, so
+        /// the model transform is stale between reseeds). False where the scene has no model.
+        /// </summary>
+        internal bool TryResolveMeshPose(int recordingIndex, bool meshPoseAllowed, out Vector3d worldPos)
+        {
+            worldPos = Vector3d.zero;
+            if (!meshPoseAllowed || meshPoseProbe == null)
+                return false;
+            return meshPoseProbe(recordingIndex, out worldPos);
+        }
+
+        /// <summary>
+        /// PURE core: which source answers <paramref name="ut"/> for <paramref name="rec"/>,
+        /// and what places it. <paramref name="cachedIndex"/> is the caller's waypoint cache
+        /// for the flat points list (a body-fixed shadow is walked cold, never written back).
+        /// </summary>
+        internal static PlacementPlan Plan(Recording rec, double ut, ref int cachedIndex)
+        {
+            var plan = default(PlacementPlan);
+            if (rec == null)
+                return Refuse(PlacementRefusal.RecordingNull);
+            if (double.IsNaN(ut) || double.IsInfinity(ut)
+                || ut < rec.StartUT - EndSlackSeconds || ut > rec.EndUT + EndSlackSeconds)
+                return Refuse(PlacementRefusal.OutsideRecording);
+
+            if (GhostPlaybackLogic.TryFindTailSegment(rec, ut, out OrbitSegment tail))
+            {
+                plan.Source = PlacementSource.OrbitTail;
+                plan.Segment = tail;
+                plan.BodyName = tail.bodyName;
+                return plan;
+            }
+            if (GhostPlaybackLogic.TryFindTailSlide(rec, ut, out OrbitSegment slide, out double lastPointUT))
+            {
+                plan.Source = PlacementSource.TailSlide;
+                plan.Segment = slide;
+                plan.LastPointUT = lastPointUT;
+                plan.BodyName = slide.bodyName;
+                return plan;
+            }
+
+            // A surface ending holds its last sample: every rule below then reads that UT.
+            bool surfaceHold = TryGetSurfaceHoldUT(rec, ut, out double holdUT);
+            double sampleUT = surfaceHold ? holdUT : ut;
+
+            PlacementPlan sampled;
+            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, sampleUT);
+            TrackSection section = sectionIdx >= 0 ? rec.TrackSections[sectionIdx] : default(TrackSection);
+            if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                return Refuse(PlacementRefusal.CheckpointSection);
+            if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.Relative)
+            {
+                // The section's lat/lon/alt are anchor-local metres; only the recorded
+                // body-fixed frames place it, and only inside their own span.
+                if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(section, sampleUT, out _, out _))
+                    return Refuse(PlacementRefusal.RelativeNotCovered);
+                int shadowIndex = -1;
+                sampled = PlanFromSamples(
+                    section.bodyFixedFrames, null, sampleUT, ref shadowIndex, SampleFrames.BodyFixedShadow);
+            }
+            else
+            {
+                sampled = PlanFromSamples(
+                    rec.Points, rec.TrackSections, sampleUT, ref cachedIndex, SampleFrames.FlatPoints);
+            }
+            sampled.SurfaceHold = surfaceHold && sampled.Refusal == PlacementRefusal.None;
+            return sampled;
+        }
+
+        /// <summary>
+        /// True with the last flat sample's UT when <paramref name="ut"/> lies after the last
+        /// recorded point but inside the recording, and the recording ended on the surface. The
+        /// surface test is the terminal state (<see cref="ParsekFlight.IsSurfaceTerminalState"/>,
+        /// Landed or Splashed, the same definition the spawn and ghost CommNet paths read): it is
+        /// stamped at commit from the vessel's own situation, so it holds for a background
+        /// recording whose end the recorder kept raising after its last sample. A per-point or
+        /// per-section situation is not used: an on-rails landed vessel records no section for
+        /// that time. Pure.
+        /// </summary>
+        internal static bool TryGetSurfaceHoldUT(Recording rec, double ut, out double holdUT)
+        {
+            holdUT = 0.0;
+            if (rec?.Points == null || rec.Points.Count == 0)
+                return false;
+            if (!ParsekFlight.IsSurfaceTerminalState(rec.TerminalStateValue))
+                return false;
+            double lastPointUT = rec.Points[rec.Points.Count - 1].ut;
+            if (!(ut > lastPointUT + EndSlackSeconds) || ut > rec.EndUT + EndSlackSeconds)
+                return false;
+            holdUT = lastPointUT;
+            return true;
+        }
+
+        /// <summary>
+        /// The time gate for a marker that draws from the recording: inside the recorded
+        /// points, on an orbit tail past them (<see cref="GhostPlaybackLogic.IsInsidePointsOrTail"/>),
+        /// or held at the last sample of a surface ending (<see cref="TryGetSurfaceHoldUT"/>),
+        /// so the Tracking Station's gate admits every time this resolver places. Pure.
+        /// </summary>
+        internal static bool IsInsidePlacementSpan(Recording rec, double ut)
+        {
+            return GhostPlaybackLogic.IsInsidePointsOrTail(rec, ut)
+                || TryGetSurfaceHoldUT(rec, ut, out _);
+        }
+
+        /// <summary>
+        /// Whether a scene rides the drawn polyline when the resolver refused: only while the
+        /// polyline owns the phase, and never for a time outside the recording (rule 1). The
+        /// polyline draws across a frameless orbit checkpoint stretch (its conic gap fill), so
+        /// a refused checkpoint time still has an on-line position there. The ride itself
+        /// self-gates on the leg having drawn this frame. Both scenes read this. Pure.
+        /// </summary>
+        internal static bool ShouldRidePolylineOnRefusal(PlacementRefusal refusal, bool polylineOwnsPhase)
+        {
+            if (!polylineOwnsPhase)
+                return false;
+            switch (refusal)
+            {
+                case PlacementRefusal.None:
+                case PlacementRefusal.RecordingNull:
+                case PlacementRefusal.OutsideRecording:
+                    return false;
+                default:
+                    return true;
+            }
+        }
+
+        /// <summary>
+        /// The flight marker's ride decision: while the polyline owns the phase it rides over a
+        /// placed position (the line is drawn rotated off the body-fixed track on an anchored
+        /// leg) and over a refusal <see cref="ShouldRidePolylineOnRefusal"/> allows. Pure.
+        /// </summary>
+        internal static bool ShouldAttemptPolylineRide(
+            bool placed, PlacementRefusal refusal, bool polylineOwnsPhase)
+        {
+            return polylineOwnsPhase && (placed || ShouldRidePolylineOnRefusal(refusal, true));
+        }
+
+        private static PlacementPlan Refuse(PlacementRefusal refusal)
+        {
+            return new PlacementPlan { Source = PlacementSource.None, Refusal = refusal };
+        }
+
+        /// <summary>
+        /// Interpolates <paramref name="samples"/> at <paramref name="ut"/>, refusing outside
+        /// the first and last sample. <paramref name="dispatchSections"/> (the flat list only)
+        /// replaces a Relative endpoint with its body-fixed shadow, or refuses. Endpoints on two
+        /// bodies are not interpolated: the nearer one answers. Pure.
+        /// </summary>
+        internal static PlacementPlan PlanFromSamples(
+            List<TrajectoryPoint> samples, List<TrackSection> dispatchSections,
+            double ut, ref int cachedIndex, SampleFrames frames)
+        {
+            if (samples == null || samples.Count == 0)
+                return Refuse(PlacementRefusal.NoSamples);
+            double firstUT = samples[0].ut;
+            double lastUT = samples[samples.Count - 1].ut;
+            if (ut < firstUT - EndSlackSeconds || ut > lastUT + EndSlackSeconds)
+                return Refuse(PlacementRefusal.OutsideSamples);
+
+            TrajectoryPoint before;
+            TrajectoryPoint after;
+            float t = 0f;
+            if (samples.Count == 1)
+            {
+                before = samples[0];
+                after = samples[0];
+            }
+            else
+            {
+                double sampleUT = ut < firstUT ? firstUT : (ut > lastUT ? lastUT : ut);
+                if (!TrajectoryMath.InterpolatePoints(samples, ref cachedIndex, sampleUT,
+                        out before, out after, out t))
+                    return Refuse(PlacementRefusal.OutsideSamples);
+            }
+
+            if (dispatchSections != null
+                && !FlatPointFrameDispatch.TryDispatchEndpoints(
+                    dispatchSections, ref before, ref after, out _))
+                return Refuse(PlacementRefusal.RelativeEndpointWithoutShadow);
+
+            if (!string.Equals(before.bodyName, after.bodyName, StringComparison.Ordinal))
+            {
+                TrajectoryPoint nearer = t < 0.5f ? before : after;
+                before = nearer;
+                after = nearer;
+                t = 0f;
+            }
+
+            TrajectoryPoint sampled = before;
+            sampled.ut = ut;
+            sampled.latitude = before.latitude + (after.latitude - before.latitude) * t;
+            sampled.longitude = before.longitude + (after.longitude - before.longitude) * t;
+            sampled.altitude = TrajectoryMath.InterpolateAltitude(before.altitude, after.altitude, t);
+
+            return new PlacementPlan
+            {
+                Source = PlacementSource.Samples,
+                Refusal = PlacementRefusal.None,
+                Frames = frames,
+                Sampled = sampled,
+                BodyName = sampled.bodyName,
+            };
+        }
+
+        /// <summary>The refusal's log and caller reason string. Pure.</summary>
+        internal static string DescribeRefusal(PlacementRefusal refusal)
+        {
+            switch (refusal)
+            {
+                case PlacementRefusal.None: return "none";
+                case PlacementRefusal.RecordingNull: return "recording-null";
+                case PlacementRefusal.OutsideRecording: return "outside-recording";
+                case PlacementRefusal.NoSamples: return "no-points";
+                case PlacementRefusal.OutsideSamples: return "outside-samples";
+                case PlacementRefusal.CheckpointSection: return "checkpoint-section";
+                case PlacementRefusal.RelativeNotCovered: return "relative-body-fixed-primary-out-of-range";
+                case PlacementRefusal.RelativeEndpointWithoutShadow: return "relative-endpoint-without-shadow";
+                case PlacementRefusal.MissingBody: return "body-missing";
+                case PlacementRefusal.TailPropagationFailed: return "tail-propagation-failed";
+                case PlacementRefusal.TailSlideFailed: return "tail-slide-failed";
+                default: return refusal.ToString();
+            }
+        }
+
+        /// <summary>
+        /// Live: the plain icon's world position for <paramref name="rec"/> (committed index
+        /// <paramref name="recordingIndex"/>, for logs) at <paramref name="ut"/>.
+        /// <paramref name="bodyFixedShiftSeconds"/> is the loop member's phasing derotation of
+        /// the recorded points (identity at 0; the inertial tail ignores it).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool TryResolve(
+            Recording rec, int recordingIndex, double ut, double bodyFixedShiftSeconds,
+            ref int cachedIndex, out GhostMapPlacement placement)
+        {
+            PlacementPlan plan = Plan(rec, ut, ref cachedIndex);
+            placement = new GhostMapPlacement
+            {
+                Source = plan.Source,
+                Refusal = plan.Refusal,
+                Frames = plan.Frames,
+                Sampled = plan.Sampled,
+                SurfaceHold = plan.SurfaceHold,
+            };
+            if (plan.Refusal != PlacementRefusal.None)
+                return Refused(ref placement, plan.Refusal, rec, recordingIndex, ut);
+
+            CelestialBody body = bodyLookup != null
+                ? bodyLookup(plan.BodyName)
+                : FindBodyByName(plan.BodyName);
+            // A reference test: a body is never destroyed while the scene runs, and Unity's
+            // overloaded null would read a headless test body as missing.
+            if (ReferenceEquals(body, null))
+                return Refused(ref placement, PlacementRefusal.MissingBody, rec, recordingIndex, ut);
+            placement.Body = body;
+
+            Vector3d world;
+            switch (plan.Source)
+            {
+                case PlacementSource.OrbitTail:
+                    if (!GhostPlaybackLogic.TryGetTailWorldPosition(plan.Segment, body, ut, out world))
+                        return Refused(ref placement, PlacementRefusal.TailPropagationFailed, rec, recordingIndex, ut);
+                    LogTail(rec, ut, plan.Segment);
+                    break;
+                case PlacementSource.TailSlide:
+                    if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
+                            rec, plan.Segment, body, plan.LastPointUT, ut, bodyFixedShiftSeconds, out world))
+                        return Refused(ref placement, PlacementRefusal.TailSlideFailed, rec, recordingIndex, ut);
+                    LogSlide(rec, ut, plan.LastPointUT, plan.Segment);
+                    break;
+                default:
+                    world = body.GetWorldSurfacePosition(
+                        plan.Sampled.latitude,
+                        TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                            plan.Sampled.longitude, bodyFixedShiftSeconds, body),
+                        plan.Sampled.altitude);
+                    if (plan.SurfaceHold)
+                        LogSurfaceHold(rec, recordingIndex, ut, plan);
+                    else
+                        LogSamples(rec, recordingIndex, ut, plan);
+                    break;
+            }
+            placement.WorldPos = world;
+            return true;
+        }
+
+        private bool Refused(
+            ref GhostMapPlacement placement, PlacementRefusal refusal,
+            Recording rec, int recordingIndex, double ut)
+        {
+            placement.Source = PlacementSource.None;
+            placement.Refusal = refusal;
+            placement.WorldPos = Vector3d.zero;
+            if (!ParsekLog.IsVerboseEnabled)
+                return false;
+            ParsekLog.VerboseRateLimitedComposed(logTag,
+                RefusalKey(rec?.RecordingId, refusal),
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingId = rec?.RecordingId,
+                    RecordingIndex = recordingIndex,
+                    UT = ut,
+                    Text = DescribeRefusal(refusal),
+                },
+                s => string.Format(CultureInfo.InvariantCulture,
+                    "{0} placement refused: rec=#{1} id={2} ut={3:F1} reason={4}",
+                    s.Prefix, s.RecordingIndex, s.RecordingId ?? "(none)", s.UT, s.Text),
+                5.0);
+            return false;
+        }
+
+        private void LogTail(Recording rec, double ut, OrbitSegment segment)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(logTag,
+                Key(tailKeys, "tail-", rec.RecordingId),
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingId = rec.RecordingId,
+                    UT = ut,
+                    A = segment.startUT,
+                    B = segment.endUT,
+                    Predicted = segment.isPredicted,
+                    Text = segment.bodyName,
+                },
+                s => string.Format(CultureInfo.InvariantCulture,
+                    "{0} follows orbit tail: rec={1} ut={2:F1} segment=[{3:F1},{4:F1}] predicted={5} body={6}",
+                    s.Prefix, s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.Predicted, s.Text ?? "(null)"),
+                5.0);
+        }
+
+        private void LogSlide(Recording rec, double ut, double lastPointUT, OrbitSegment segment)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(logTag,
+                Key(slideKeys, "tail-slide-", rec.RecordingId),
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingId = rec.RecordingId,
+                    UT = ut,
+                    A = lastPointUT,
+                    B = segment.startUT,
+                    Text = segment.bodyName,
+                },
+                s => string.Format(CultureInfo.InvariantCulture,
+                    "{0} slides to the predicted tail: rec={1} ut={2:F1} lastPointUT={3:F1} tailStartUT={4:F1} body={5}",
+                    s.Prefix, s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.Text ?? "(null)"),
+                5.0);
+        }
+
+        private void LogSamples(Recording rec, int recordingIndex, double ut, PlacementPlan plan)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(logTag,
+                Key(sampleKeys, "samples-", rec.RecordingId),
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingId = rec.RecordingId,
+                    RecordingIndex = recordingIndex,
+                    UT = ut,
+                    Predicted = plan.Frames == SampleFrames.BodyFixedShadow,
+                    Text = plan.BodyName,
+                },
+                s => string.Format(CultureInfo.InvariantCulture,
+                    "{0} placed from samples: rec=#{1} id={2} ut={3:F1} frames={4} body={5}",
+                    s.Prefix, s.RecordingIndex, s.RecordingId ?? "(none)", s.UT,
+                    s.Predicted ? "body-fixed-shadow" : "flat-points", s.Text ?? "(null)"),
+                5.0);
+        }
+
+        private void LogSurfaceHold(Recording rec, int recordingIndex, double ut, PlacementPlan plan)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(logTag,
+                Key(holdKeys, "surface-hold-", rec.RecordingId),
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingId = rec.RecordingId,
+                    RecordingIndex = recordingIndex,
+                    UT = ut,
+                    A = plan.Sampled.ut,
+                    B = rec.EndUT,
+                    Text = plan.BodyName,
+                },
+                s => string.Format(CultureInfo.InvariantCulture,
+                    "{0} holds the surface ending at its last sample: rec=#{1} id={2} ut={3:F1} lastPointUT={4:F1} endUT={5:F1} body={6}",
+                    s.Prefix, s.RecordingIndex, s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.Text ?? "(null)"),
+                5.0);
+        }
+
+        // The per-frame lines' values, handed to a lambda that captures nothing, so a call the
+        // rate limiter swallows formats nothing.
+        private struct LogState
+        {
+            public string Prefix;
+            public string RecordingId;
+            public int RecordingIndex;
+            public double UT;
+            public double A;
+            public double B;
+            public bool Predicted;
+            public string Text;
+        }
+
+        private string Key(Dictionary<string, string> cache, string kind, string recordingId)
+        {
+            string id = recordingId ?? "(none)";
+            if (!cache.TryGetValue(id, out string key))
+            {
+                key = ParsekLog.ComposeKey(logTag, keyPrefix + kind + id);
+                cache[id] = key;
+            }
+            return key;
+        }
+
+        private string RefusalKey(string recordingId, PlacementRefusal refusal)
+        {
+            string id = recordingId ?? "(none)";
+            if (!refusalKeys.TryGetValue(id, out string[] keys))
+            {
+                keys = new string[(int)PlacementRefusal.TailSlideFailed + 1];
+                refusalKeys[id] = keys;
+            }
+            int slot = (int)refusal;
+            if (slot < 0 || slot >= keys.Length)
+                return ParsekLog.ComposeKey(logTag, keyPrefix + "refused-" + id);
+            if (keys[slot] == null)
+                keys[slot] = ParsekLog.ComposeKey(
+                    logTag, keyPrefix + "refused-" + DescribeRefusal(refusal) + "-" + id);
+            return keys[slot];
+        }
+
+        // A plain loop, so the shell captures no local in a closure on a lookup.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static CelestialBody FindBodyByName(string bodyName)
+        {
+            if (string.IsNullOrEmpty(bodyName))
+                return null;
+            List<CelestialBody> bodies = FlightGlobals.Bodies;
+            if (bodies == null)
+                return null;
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                CelestialBody candidate = bodies[i];
+                if (candidate != null && candidate.name == bodyName)
+                    return candidate;
+            }
+            return null;
+        }
+    }
+}

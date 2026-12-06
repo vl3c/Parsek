@@ -212,8 +212,11 @@ allowedAnomalies = []
 [expectations.recordings]
 # The host's five plus G's flight (the pod's launch recording and the stand's child, VN-8
 # measured two legs for a pad decouple), plus the Re-Fly attempts; MEASURED 9 on
-# `2026-10-31_2346` (three committed trees).
-count = { min = 9, max = 9 }
+# `2026-10-31_2346` (three committed trees). 10 since COMMITTED-RESTORE-RESUMES-ACROSS-GAP
+# (2026-11-30): the host's spawned leaf ends at UT 619.6 and is flown again at 979.5, a real
+# unrecorded gap, so its flight continues in a switch-continuation segment (MEASURED 10 on
+# the 2026-12-03 nightly, `2026-12-04_0234`).
+count = { min = 10, max = 10 }
 
 [expectations.logContracts]
 required = [

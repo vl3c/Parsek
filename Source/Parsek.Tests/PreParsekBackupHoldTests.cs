@@ -29,7 +29,48 @@ namespace Parsek.Tests
         {
             ParsekGameModeGate.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
+            PreParsekBackup.ResetHoldForTesting();
             ParsekLog.ResetTestOverrides();
+        }
+
+        // catches: a player build (seam not armed) arming the load fault, or an empty phase
+        // armed as a fault that can never fire.
+        [Theory]
+        [InlineData(false, "ledger-load")]
+        [InlineData(true, "")]
+        [InlineData(true, null)]
+        public void ArmAutomationLoadFault_RefusedUnlessTheSeamIsArmed(bool seamArmed, string phase)
+        {
+            PreParsekBackup.ResetHoldForTesting();
+            Assert.False(PreParsekBackup.ArmAutomationLoadFault(phase, seamArmed, "test"));
+            Assert.Null(PreParsekBackup.AutomationLoadFaultPhaseForTesting);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Backup]") && l.Contains("Load fault arm refused: seamArmed="));
+            Assert.Null(PreParsekBackup.TakeAutomationLoadFault());
+        }
+
+        // catches: a load fault that survives the load it was armed for (it would throw on a
+        // later, unrelated load) or that a held or inert load keeps.
+        [Fact]
+        public void ArmAutomationLoadFault_IsTakenOnce_AndAnInertLoadDropsIt()
+        {
+            PreParsekBackup.ResetHoldForTesting();
+            Assert.True(PreParsekBackup.ArmAutomationLoadFault("ledger-load", true, "LoadGame loadFault=ledger-load"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Backup]")
+                && l.Contains("Load fault armed by the automation seam (LoadGame loadFault=ledger-load): "
+                    + "the next OnLoad throws entering phase=ledger-load"));
+            Assert.Equal("ledger-load", PreParsekBackup.TakeAutomationLoadFault());
+            Assert.Contains(logLines, l => l.Contains("Load fault taken by this OnLoad: it throws entering phase=ledger-load"));
+            Assert.Null(PreParsekBackup.TakeAutomationLoadFault());
+
+            Assert.True(PreParsekBackup.ArmAutomationLoadFault("routes", true, "test"));
+            PreParsekBackup.DropUnusedAutomationFault("an inert load makes no backup attempt");
+            Assert.Null(PreParsekBackup.AutomationLoadFaultPhaseForTesting);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Backup]")
+                && l.Contains("Load fault disarmed unused (phase=routes): an inert load makes no backup attempt"));
+
+            Assert.True(PreParsekBackup.ArmAutomationLoadFault("routes", true, "test"));
+            PreParsekBackup.ResetHoldForTesting();
+            Assert.Null(PreParsekBackup.AutomationLoadFaultPhaseForTesting);
         }
 
         [Fact]

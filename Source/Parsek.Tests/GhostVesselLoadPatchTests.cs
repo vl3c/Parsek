@@ -96,25 +96,51 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The Vessel.Load postfix acts on ghost map vessels only: a real vessel that
-        /// loads must keep its colliders and stock tolerances.
+        /// The Vessel.Load postfix acts on ghost map vessels only, and only when the load
+        /// really happened: a real vessel that loads keeps its colliders and stock
+        /// tolerances, and a ghost load the never-load prefix refused (Harmony still runs
+        /// the postfix) is not hardened or logged as a load.
         /// </summary>
         [Fact]
-        public void LoadedInertGate_OnlyGhostMapPids()
+        public void LoadedInertGate_OnlyGhostMapPidsThatReallyLoaded()
         {
             const uint ghostPid = 3236074800u;
             const uint realPid = 2614652043u;
             GhostMapPresence.ghostMapVesselPids.Add(ghostPid);
             try
             {
-                Assert.True(GhostVesselLoadedInertPatch.ShouldMakeInert(ghostPid));
-                Assert.False(GhostVesselLoadedInertPatch.ShouldMakeInert(realPid));
+                Assert.True(GhostVesselLoadedInertPatch.ShouldMakeInert(ghostPid, loaded: true));
+                Assert.False(GhostVesselLoadedInertPatch.ShouldMakeInert(ghostPid, loaded: false));
+                Assert.False(GhostVesselLoadedInertPatch.ShouldMakeInert(realPid, loaded: true));
+                Assert.False(GhostVesselLoadedInertPatch.ShouldMakeInert(realPid, loaded: false));
             }
             finally
             {
                 GhostMapPresence.ghostMapVesselPids.Remove(ghostPid);
             }
-            Assert.False(GhostVesselLoadedInertPatch.ShouldMakeInert(ghostPid));
+            Assert.False(GhostVesselLoadedInertPatch.ShouldMakeInert(ghostPid, loaded: true));
+        }
+
+        /// <summary>
+        /// The Vessel.Load belt refuses exactly the ghost map vessels: a real vessel (and a
+        /// pid that stopped being a ghost) loads as stock would.
+        /// </summary>
+        [Fact]
+        public void NeverLoadBelt_RefusesOnlyGhostMapPids()
+        {
+            const uint ghostPid = 3236074800u;
+            const uint realPid = 2614652043u;
+            GhostMapPresence.ghostMapVesselPids.Add(ghostPid);
+            try
+            {
+                Assert.True(GhostVesselNeverLoadPatch.ShouldRefuse(ghostPid));
+                Assert.False(GhostVesselNeverLoadPatch.ShouldRefuse(realPid));
+            }
+            finally
+            {
+                GhostMapPresence.ghostMapVesselPids.Remove(ghostPid);
+            }
+            Assert.False(GhostVesselNeverLoadPatch.ShouldRefuse(ghostPid));
         }
 
         [Fact]

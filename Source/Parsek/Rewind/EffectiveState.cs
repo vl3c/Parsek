@@ -92,6 +92,7 @@ namespace Parsek
             }
 
             SupersedeCommit.ResetWorldActionSafetyCacheForTesting();
+            SlotInteractionSeal.ResetCacheForTesting();
         }
 
         /// <summary>

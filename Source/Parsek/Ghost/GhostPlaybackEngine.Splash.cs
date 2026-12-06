@@ -71,8 +71,11 @@ namespace Parsek
                 && (splashDyingScratch.Count > 0 || destroyedEnd);
 
             // Standing conditions, not logged: FX off (high warp, out of range) or a frame that
-            // must not start effects (a seek, a hidden prime, a watch sync).
-            bool fxOn = !suppressVisualFx && allowTransientEffects;
+            // must not start effects (a seek, a hidden prime, a watch sync). The frame's FX flag
+            // only covers the steady effects at warp (ShouldSuppressSteadyFx), so the splash, a
+            // one-off, adds the one-off warp gate itself.
+            bool fxOn = !suppressVisualFx && allowTransientEffects
+                && !GhostPlaybackLogic.ShouldSuppressVisualFx(lastFrameWarpRate);
             if (!fxOn && !judgeWaterDeaths) return;
             if (!TryReadGhostSplashFrame(state, out CelestialBody body, out double rootAltitude,
                     out Vector3 downAxis, out bool onMainBody))

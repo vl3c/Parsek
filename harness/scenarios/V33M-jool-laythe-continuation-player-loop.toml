@@ -80,10 +80,10 @@ D14 = ["jool", "laythe", "scene-flight", "scene-ksc", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Pinned at harvest: `jool-laythe-recorded` ships N = 7 `.prec` sidecars (B22's five with
-# the root now the pad head, plus Kerbin->Jool and the Jool->Laythe hop), so {N, N + 1} (a
-# load-time optimizer split adds at most one here).
-count = { min = 7, max = 8 }
+# Pinned at harvest: `jool-laythe-recorded` ships N = 6 `.prec` sidecars since the
+# 2026-12-01 re-harvest (B22's five with the root now the pad head, plus the tail
+# Kerbin->Jool->Laythe), so {N, N + 1} (a load-time optimizer split adds at most one here).
+count = { min = 6, max = 7 }
 
 [expectations.logContracts]
 # CANDIDATE, not required (see the header): "MOON HOLD keeps the destination loiter whole: dest=Jool moons=1 ",

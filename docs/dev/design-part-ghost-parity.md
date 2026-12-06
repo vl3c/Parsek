@@ -3685,7 +3685,8 @@ mutation run `2026-11-23_0607` 27 reds, every clean run 0); a rendered missing, 
 injected into each of 5472 cases of their newest runs is never shown as anything but a fail.
 
 **Armed:** PP-1, PP-2, PP-3, PP-4 (`gating = true`, roster `PARTPARITY_ARMED_SPECS`) and, of the
-effects lanes, PP-7 alone ("PP-7 armed" below). **Report-only:** PP-5 and PP-6, and the effects
+effects lanes, PP-7 alone ("PP-7 armed" below), and the P7 motion lanes PP-14 / PP-15 (2026-12-04,
+Appendix H.3). **Report-only:** PP-5 and PP-6 (their `pp5mo` / `pp6mo` motion labels too), and the effects
 lanes PP-8 to PP-10. A canopy follows the airflow, so every picture measure of a chute case moves run to
 run (PP-5: colour blob moves up to 5012 px, IoU 0.26; PP-6: 6768 px, 0.21) and no band holds; the
 canopy cap of D.4 keeps them at warn, which only the viewer can judge. Their baselines are
@@ -3976,12 +3977,12 @@ measures are radial around the source point, projected into the view.
 | --- | --- | --- | --- |
 | presence | any bin with core px on one side (`PresenceMinPx`) and none in the same bin on the other: `burst-missing` / `burst-extra` | either | - |
 | onset | first bin with envelope px, ghost minus real | over 1 bin | - |
-| peak time | bin of the largest envelope, ghost minus real | over 2 bins | 1 bin |
+| peak time | the peak plateau's envelope-weighted centre bin (the bins within 10 % of the largest envelope; since 2026-12-01, before: the largest bin), ghost minus real | over 2 bins | 1 bin |
 | duration | last bin with core px, ghost minus real, over the real duration | over 40 % | 20 % |
 | peak area | largest core area, ghost over real | outside [0.6, 1.6] | outside [0.8, 1.25] |
 | radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real; 0 where a ghost that draws in the window draws no envelope in that bin (since flight `_1922`) | outside [0.7, 1.4] | outside [0.85, 1.18] |
 | centroid offset | core centroid from the source point at each side's own first core bin (since flight `_1839`, G.7 "Burst and dust controls"), ghost minus real, over the source part's box diameter | over 0.5 (0.3 until flight `_2044`, G.7 "Burst and dust controls") | 0.15 |
-| colour | E.4's chromaticity and hue L1 over unsaturated core px, at each side's own peak bin and averaged over the bins paired by the onset delta (since flight `_1839`) | E.4's lines | E.4's |
+| colour | E.4's chromaticity and hue L1 over unsaturated core px, pooled over each side's own peak plateau (since 2026-12-01; at each side's own peak bin since flight `_1839`) and averaged over the bins paired by the onset delta | E.4's lines | E.4's |
 | brightness | E.4's ratio | - | outside [0.5, 2.0] |
 | smoke | the smoke layer's presence and peak area, as above with `SmokeMinPx` | either / area as peak area | - |
 | schedule | per side the list of blasts; count, prefab index and power must match, positions within 1 m (rig) | count or index differs | power differs inside one index |
@@ -4277,8 +4278,10 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   nearest-rank 95th percentile (`PartParityMetrics.NearestRankPercentile`) of the envelope pixels'
   distances from the side's OWN projected source point (`burst.views[].source.realPx` /
   `ghostPx`; each side is photographed from its own pose).
-- One side over the bins (`MeasureSide`): `onsetBin` (first envelope), `peakBin` (largest
-  envelope, earliest on a tie), `lastCoreBin`, `peakCorePx` (largest core).
+- One side over the bins (`MeasureSide`): `onsetBin` (first envelope), `peakBin` (the peak
+  plateau's envelope-weighted centre, rounded half up: `PeakPlateau`, the bins whose envelope is
+  at least 0.9 of the largest, `BurstPeakPlateauFraction`; before 2026-12-01 the largest bin,
+  earliest on a tie), `lastCoreBin`, `peakCorePx` (largest core).
 - Compare (`Compare`, ghost minus real): `onsetDeltaBins`, `peakTimeDeltaBins`;
   `durationDelta` = last core bins' delta over the real duration, which runs from the trigger to
   the end of its last core bin (`lastCoreBin + 1` bins: G.3 does not say where the duration
@@ -4287,7 +4290,10 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   `hueL1`, `brightnessRatio`; and `chromaDistanceMean` / `hueL1Mean` over every bin where both
   are defined (G.3's "averaged over the bins"). Changed after flight `_1839` (G.7, "Burst and
   dust controls"): `centroidOffset` at each side's own first core bin, the colour and brightness
-  at each side's own peak bin, the means over the bins paired by the onset delta.
+  at each side's own peak bin, the means over the bins paired by the onset delta. Changed
+  2026-12-01: the peak colour and brightness are pooled over each side's peak plateau
+  (`PooledPlateau`: chromaticity and luminance as envelope-weighted means, the hue histograms
+  summed); the radius ratio, read at the real `peakBin`, is now read at the real plateau's centre.
 - Presence is read over the WINDOW, not bin by bin (a G.3 wording changed): one side's largest
   core at `PresenceMinPx` (`SmokeMinPx` on the smoke layer) and the other side drawing no core
   in any bin is `burst-missing` / `burst-extra` (`smoke-missing` / `smoke-extra`). The per-bin
@@ -5642,8 +5648,20 @@ the shifted ghosts read 0.76 and 1.0 with every disc, tile and other measure unc
 shift of the same discs crosses the radius fail line first: 1.48 at 6 px in Python). The burst
 fixture was rebuilt (`WriteBurstFixture`; atlas unchanged, `source.diameterPx` 8 -> 4, the
 shifted top-view offset 0.366 -> 0.733).
-Open: `custom-l20`'s far flame view read `peak-time=+2bins` (a fail) on `_2044`, possibly a bin
-edge on the biggest custom blast; not yet read.
+`custom-l20`'s far flame view on `_2044` (read 2026-12-01, todo BURST-PEAK-PLATEAU): the case
+failed on `colour=peak` (chroma 0.107, hue L1 0.316), with `peak-time=+2bins` (a warn) and
+`brightness=0.474` beside it. The fire matches bin for bin (chromaticity, luminance and hue at
+the same bin index within a few hundredths); the envelope holds near its top for three bins, the
+real's largest at bin 3 (2073 px, bin 4 2049) and the ghost's at bin 5 (2193 px, bin 4 2168,
+bin 3 2065), so "the largest bin" picked bins two apart and the peak colour compared a fire two
+bins older. The peak is now the plateau's centre and the peak colour is pooled over it (the
+`MeasureSide` and `Compare` entries above). Re-judged over the sidecars of all six P9 burst
+flights (`_1119` to `_2044`, Python twin, the recorded bins): every burst control reads `ok`
+(`ctl-burst-late` still fails onset), `custom-l20` passes colour on all three of `_1839`,
+`_1922` and `_2044` (it failed colour at peak on `_1839` and `_2044`), and over all cases colour
+fails 44 -> 42, colour warns 61 -> 51, peak-time fails 12 -> 11 and warns 135 -> 117; no part
+case gained a fail (`ctl-burst-late` gained a peak-time fail on `_1922`, as a burst 0.5 s late
+should).
 
 X8 as built (2026-11-28, branch `p9-fxc1`; C# compiled and unit-tested, never run in KSP; lane
 FXC-1 only, FXC-2 and its mission shell not started). The rig is
@@ -5733,14 +5751,37 @@ the pictures match at m6, m375, m3 and the splash (sheet on `p9-y-flights` a4028
 `docs/dev/research/p9-y-flights/fxc1/`). Against the checklist above: item 1 holds (8 of 8 marks,
 the splash near the predicted UT); item 2 half: `ctl-aero-hot` read `ok` (the `detailLevel` switch
 holds at Mach 3.75), `ctl-aero-cold` read `bad`; item 3 not yet: 10 ghost shots late. Two open
-readings (todo FXC1-FIRST-FLIGHT-READINGS, not fixed):
+readings (todo FXC1-FIRST-FLIGHT-READINGS, fixed 2026-12-01 on branch `fx-instrument-readings`):
 
 - The ghost layers read `all=-1` on most marks (measured only at m375 aero 9634, m2 81, m15 57 /
-  glow 1379): -1 is `DiffAll` on a missing frame, and a LATE ghost shot keeps none, which fits the
-  10 late shots; which shots were late, and why, is the first thing to read.
-- `ctl-aero-cold` at `above` read aero 5570 against noiseMax 4199: the plain frames themselves
-  differ there, so "exactly zero" is the wrong bound for this pose; the frames, then the control's
-  mask or threshold, need a look.
+  glow 1379): -1 is `DiffAll` on a missing frame, and a LATE ghost shot keeps none. Read: every
+  LATE shot was 0.12 s past its UT (above-B, m6-B, m375-C, m3-A8 / B, m25-A8 / B, m2-A8, m15-A8,
+  splash-S8), the end of a burst. The real leg took its burst one physics step per frame
+  (A1 ... A8 0.02 s apart at about 20 ms a frame); the ghost leg's frames took about 33 ms, so
+  Unity ran two fixed steps in many of them and the ghost's burst drifted 0.02 s a shot. Fix: the
+  ghost leg caps `Time.maximumDeltaTime` at the fixed step while it shoots a mark (one step per
+  frame, the game clock waits for the frame; `ghost frame step locked` / `restored` lines) and
+  waits only for a shot still ahead (an empty nested wait cost each shot a frame), so each ghost
+  shot lands on its real UT: `2026-12-01_2024` read `late=0`, every ghost shot within 0.02 s.
+- `ctl-aero-cold` at `above` read aero 5570 against noiseMax 4199: read from the kept frames, A8
+  against B differs by 0 px (B is two frames after A8), and plain frames two apart differ by up to
+  129 px; A1 - B is nine frames of the background's own motion. Fix: the cold control compares B
+  with A8 against the two-frame noise (`AeroColdVerdict(near, noise2)`, `TwoFrameNoise`), and
+  every mark's layer line also logs `near(A8-B)` and `noise2(Ak-Ak+2)` on both sides.
+  `ctl-aero-hot` takes the same near-frame rule (`2026-12-01_2004` read the old A1 rule `bad`,
+  5534 against 8095 of mostly background motion; `_2024` reads 7673 against 5547, ok). The aero
+  layer picture (A1 - B) is unchanged.
+- The sheet's "ghost flame dimmer at Mach 3.75" (todo FXC1-MACH375-FLAME-DIMMER): one frame of a
+  flicker. Over the eight plain frames of each mark the flame regions agree (red summed in
+  thousands, real against ghost: m6 784 / 786, m375 628 / 627, m3 27 / 29; lit pixels 9328 /
+  11182, 8309 / 8330, 1314 / 1310; bright pixels at m375 1688 / 1678), while A1 alone read 1036
+  real against 544 ghost at m375, both sides swinging by a factor of two frame to frame; the
+  ghost's `intensity` 0.823 against stock's FxScalar 0.836. No playback change. Each mark now
+  logs `mark <m> <side> flame mean(A1..A8) luminance= lit=` (`FlameMean`, inside the probe rect
+  grown 160 px), so the next sheet can read the mean beside the A1 picture. Its first two
+  readings (luminance, real / ghost): m375 281582 / 303617 (`_2004`) and 250498 / 202643
+  (`_2024`), m6 355159 / 296202 and 346984 / 351722: the ghost within 20 % either way, no steady
+  dimming.
 
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 
@@ -6230,7 +6271,16 @@ Per side the case reads a PROGRESS curve p(t) in [0, 1] over the time t since th
   A transform that moves less than all three on a side is left out. The side's p(t) is the
   travel-weighted mean, each transform weighted by its travel in its channel over that channel's
   still threshold. Each side is normalised by its OWN frame 0 and its own final pose, so an
-  end-pose difference (P6's finding) does not bend the curve.
+  end-pose difference (P6's finding) does not bend the curve. A spin the real frames cannot
+  follow is left out of BOTH sides (2026-12-01, `PartParityMotionRules.AliasedOnRealFrames`):
+  a transform whose scout turns more than 180 deg within the largest real frame interval and
+  whose real rotation travel is under 0.8 of the scout's (kept when nothing else on the part moves,
+  so the case still has something to time). The real frames read the shortest arc
+  between two poses, so such a spin is undersampled (the ReStock MiniDrill's bit: 534 deg read
+  against the scout's 1778, real frames 0.76 s apart) and its weight is a third of the scout's,
+  which weighed the two sides differently and read a 1.45 s lag no pose showed. The arrays of an
+  excluded transform stay in the sidecar; `staggerDev` and `travelRatio` (report-only) still
+  read it.
 - Picture progress (secondary, recomputable in Python from the atlas). Per view, a(t) = tolerant
   mismatch pixels (section 6) between frame t and frame 0 of the same row, b(t) = against the row's
   last frame, p = a / (a + b) (0 when both are 0).
@@ -6584,8 +6634,9 @@ motion families) > instrument > incomplete. The instrument gate recomputes, for 
 `ceil(2 %)` of the motion cases (at least one; `random.Random(<runId>)`), each frame's measures and
 picture progress from the motion atlas, and for EVERY motion case the H.1 crossings and measures
 from the sidecar's per-frame arrays (a pure function, exact to 1e-9); `scout-render-disagree` on
-any case is a mismatch. The lanes are report-only (`gating = false`); arming follows the P5 rule
-(two matching reading runs, a baseline section per label with regression keys
+any case is a mismatch. The orbit lanes PP-14 / PP-15 are armed since 2026-12-04 (`gating =
+true`; the air labels `pp5mo` / `pp6mo` stay report-only with their lanes); arming followed the
+P5 rule (two matching reading runs, a baseline section per label with regression keys
 `<caseId>/motion/<measure>`, an accepted list for the known differences of H.6).
 
 Built (M4, `harness/lib/partparity.py`). Entry points: `judge_case` hands a motion case (a `motion`
@@ -6623,9 +6674,58 @@ What the instrument check reads, so M3 writes it so:
 A null in a progress array is read as the C# NaN it stands for: every comparison with it is false
 and arithmetic through it is not measured (`motion_snapped`, `motion_stepped`,
 `motion_shape_deviation` and `motion_interpolate` tolerate it like `motion_crossing`; the C#
-writes no NaN into the pose arrays today). Not yet motion-aware: the P5 regression gate, which
-reads a failing motion case as `unexplained-fail` when armed; the motion keys of the baseline
-arrive with arming.
+writes no NaN into the pose arrays today).
+
+The P5 regression gate is motion-aware (built 2026-12-01, `harness/lib/partparity.py`; PP-14 /
+PP-15 armed 2026-12-04 on the owner's go, with two matching reading runs each and a baseline
+section per label written by `harness/tools/part_parity_baseline.py`, "Armed" below):
+
+- A motion case is gated by its timing, never by its frames' pictures: `case_measures` is empty
+  for it (no picture band, no picture drift), and `unmeasured_reason` asks only for its `timing`
+  block (a judge error on a baselined case is unmeasured, as every other case's).
+- `motion_fail_reasons`: each timing measure over its H.3 fail line is a numeric reason in group
+  `motion:<measure>` (`lagS`, `durationRatio`, `curveShapeDev`, `angleMaxDevDeg`); the
+  `motion-not-modelled` and `motion-snap` flags are `motion:flag:<flag>`, an unmeasured lag or
+  duration `motion:unmeasured`, the judged last frame's picture failure (servos and control
+  surfaces) `motion:last-frame`; all case-level (view `*`).
+- Bands in fail lines, as the FX measures (`motion_severity`: 1.0 at the line; the lag against
+  the case's own line from this run's real duration, the servo angle against its own; the lag's
+  sign and the duration ratio's side of 1 are sides). The baseline entry's `motion` object keeps
+  `[lo, hi]` of the raw values for each measure some reading run read at 0.5 of its line or more.
+  A standing fail reds past max(1, hi + max(0.5, 0.5 x hi)) of its band's far end on its side
+  (`motion_drift_limit`); a measure with no band reds at the line itself; a fail inside the
+  limit is a near-line note. Passing and warn readings never red. Tolerances `motionAbs` /
+  `motionRel` are stored with the others.
+- The accepted list takes `motion:<measure>`, `motion:flag:motion-not-modelled`,
+  `motion:flag:motion-snap`, `motion:unmeasured`, `motion:last-frame` and `motion:*` (every motion
+  group, never a picture one), each with view `*`; a `noisy` entry waives the drift rule up to
+  1.75 times its limit, as an FX entry's.
+- The one ruled difference the reading runs show is `landingleg1-2`'s duration ratio (0.58 to
+  0.80; the real foot keeps turning to its droop after the clip, owner ruling 2026-11-22:
+  suspension droop is not modelled). Its accepted entry (modded-compat, where it fails;
+  `motion:durationRatio`, kind `ruled`, not `noisy`) went in with the motion baseline sections
+  (`test_every_accepted_case_is_baselined_on_its_profile` refuses an entry for a case no section
+  holds). Replayed over the archived runs, a baseline from PP-15
+  `2026-11-30_2000` reds every case the 2026-11-30 fixes moved when judged against `_1516`
+  (84 drifts and 11 unaccepted fails, every one a known pre-fix difference) and PP-14 `_2032`
+  against `_2040` reads nothing but the leg's state-timeout (unmeasured).
+- Armed 2026-12-04 (owner go; main b4d9b4ab1, automation DLL sha256 prefix 1370f76b on both
+  installs, copy leases). Reading runs, all PASS attempt 1, controls ok, recompute 0 mismatches,
+  0 setup faults: PP-14 `2026-12-04_0927` (90 cases 90 pass, 450 s) and `_0935` (89 pass / 1
+  warn, the stock LT-2 strut's duration ratio 0.80, 442 s); PP-15 `_0942` and `_0951` (99 cases
+  97 pass / 1 warn / 1 fail each: the MiniDrill's duration ratio 0.79 and the strut's 0.575;
+  518 s / 511 s). Run to run the largest timing move is 0.06 fail lines on stock and 0.063 on
+  modded (`part_parity_baseline.py spread`, which reads the motion measures since this change);
+  nothing on stock comes within half a line but the strut. `pp14` (90 cases) and `pp15` (99) are
+  pinned from both runs; the only motion bands are the strut on both installs and the MiniDrill
+  on modded. `part_parity_baseline.py check` reads `gate=ok` on all four runs (PP-15: the
+  strut's accepted fail). No stock entry: the stock strut reads 0.80 (warn), its band sits at half
+  a fail line, so a stock fail would read past its drift limit and red as drift whatever the list said and leave-one-out in both
+  directions per lane. The writer had refused both sweeps first: its completeness check read the
+  atlas names from the still and FX keys only, so every motion case was `motion-atlas-missing`
+  (fixed: `claimed_atlases` adds `motionAtlas` and the P9 block atlas). Armed confirmation
+  flights on the branch, same DLL: PP-14 `2026-12-04_1021` PASS (89 pass / 1 warn, 447 s) and
+  PP-15 `_1029` PASS (97 / 1 / 1, the accepted strut fail, 523 s), both `gate=ok`, reds 0.
 
 ### H.4 Lanes and wall time
 
@@ -6647,7 +6747,7 @@ Rev 1 estimated about 99 / 110 orbit cases (about 53 / 64 of P6's motion familie
 | PP-5 / PP-6 (third label `pp5mo` / `pp6mo`), air | stock-minimal / modded-compat | 10 chute cases (5 semi, 5 full); 3 | about 70 s (a semi wave about 15 s, a full wave about 35 s: semi done 1.7 to 3.5 s after the press, full 4.9 to 13 s, D.4) | 1 | 3000 (from 2400) |
 
 Each orbit lane: LoadGame, the four settings, `WarpToUT`, `op=reset motion=all`, three (two as flown) `op=run
-motion=all controls=true maxSeconds=480`, quit without saving; tier `operator`, report-only,
+motion=all controls=true maxSeconds=480`, quit without saving; tier `operator`, armed since 2026-12-04,
 `[retry] policy = "none"`, one slot each, on the installs PP-1 to PP-4 use. The orbit lanes are new
 lanes and not a label in PP-3 / PP-4, because those are ARMED and the P5 gate reds a label with no
 baseline section (`no-baseline`, Appendix F). The chutes join PP-5 / PP-6 (report-only) as a third
@@ -6846,6 +6946,8 @@ Two decisions follow the reading flight, each about a fix, not about P7:
   build, the canopy clip over stock's speeds, interpolation between servo samples) and records
   nothing new; the reading flight shows how visible each is at playback speed.
 - Whether the P7 lanes are armed once two reading runs match (P5 rule), or stay report-only.
+  Decided 2026-12-04 (owner go): PP-14 / PP-15 armed (H.3 "Armed"); the air labels stay
+  report-only with PP-5 / PP-6.
 
 ### H.9 Review disposition
 

@@ -340,8 +340,10 @@ count = { min = 8, max = 8 }
 #   - `[Anchor] parent-anchored predicted tail: ... Kerbal X Probe ... active=T` in BOTH
 #     cycles (a line, a later rewind, a later line): the core's ghost is on screen past its
 #     last track section (GhostPlaybackEngine.LogParentAnchoredPredictedTailDrawn);
-#   - exactly six `Stock FXMonger.Explode for ghost #<i> "Kerbal X Debris" at` lines per
-#     cycle, bracketed like GROUP 7: each booster explodes at its predicted impact;
+#   - exactly six `End explosion for ghost #<i> "Kerbal X Debris": parts=` lines per
+#     cycle, bracketed like GROUP 7: each booster explodes at its predicted impact
+#     (re-pinned 2026-12-01: the P9 Y7 per-part blasts, b836da1e8, replaced the one
+#     `Stock FXMonger.Explode for ghost` line with this one; the claim is unchanged);
 #   - forbidden: a booster's ghost ending on the endpoint coverage miss, the pre-fix ending;
 #   - forbidden, flown clean `2026-11-23_2007` (todo DEBRIS-GHOST-HANGS-PAST-THE-SAMPLING-RANGE): a frame that moves
 #     a ghost 100 m or more where its own speed predicts under 10 m, the GS-8 gate. `_1133`
@@ -381,8 +383,8 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              "Rewind-to-Launch initiated to UT[^\\n]*\\n(?:(?![^\\n]*(?:phase=MeshDestroyed |Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*phase=MeshDestroyed [^\\n]*vessel=Kerbal X Probe reason=engine teardown[^\\n]*\\n(?:(?:(?![^\\n]*(?:phase=MeshDestroyed |Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*phase=MeshDestroyed [^\\n]*\\n){7}(?:(?![^\\n]*(?:phase=MeshDestroyed |Rewind-to-Launch initiated))[^\\n]*\\n)*(?:[^\\n]*flushandquit: Application\\.Quit[^\\n]*\\n(?:(?![^\\n]*(?:phase=MeshDestroyed |Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*phase=MeshDestroyed [^\\n]*vessel=Kerbal X Probe reason=engine teardown[^\\n]*(?:\\n(?:(?![^\\n]*(?:phase=MeshDestroyed |Rewind-to-Launch initiated))[^\\n]*\\n)*|\\Z))?(?![^\\n]*(?:phase=MeshDestroyed |Rewind-to-Launch initiated))[^\\n]*\\Z",
              # GROUP 8 - the predicted falls (flown on `_1133`, see the header).
              "\\[Anchor\\] parent-anchored predicted tail: recording=#[0-9]+ vessel=\"Kerbal X Probe\" recordingId=[0-9a-f]+ active=T [\\s\\S]*?Rewind-to-Launch initiated to UT[\\s\\S]*?\\[Anchor\\] parent-anchored predicted tail: recording=#[0-9]+ vessel=\"Kerbal X Probe\" recordingId=[0-9a-f]+ active=T ",
-             "Rewind-to-Launch initiated to UT[^\\n]*\\n(?:(?:(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at[^\\n]*\\n){6}(?:(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*Rewind-to-Launch initiated to UT",
-             "Rewind-to-Launch initiated to UT[^\\n]*\\n(?:(?:(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at[^\\n]*\\n){6}(?:(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\n)*(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\Z",
+             "Rewind-to-Launch initiated to UT[^\\n]*\\n(?:(?:(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=[^\\n]*\\n){6}(?:(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*Rewind-to-Launch initiated to UT",
+             "Rewind-to-Launch initiated to UT[^\\n]*\\n(?:(?:(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=[^\\n]*\\n){6}(?:(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\n)*(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\Z",
              # From GS-4 (2026-10-14 merge): D12 crew-swap + D16 sfs-scenario-node
              # (see [dimensionsCovered]).
              "\\[CrewReservation\\] Swapped '[^']+' \\u2192 '[^']+' in part '",

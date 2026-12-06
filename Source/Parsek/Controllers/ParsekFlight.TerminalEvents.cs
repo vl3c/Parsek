@@ -68,10 +68,13 @@ namespace Parsek
             // The pickup path is gated on VesselType DroppedPart / Debris, which is
             // never the active vessel (that is the EVA kerbal doing the picking). A
             // vessel this tree does not record is a foreign loose part: it joins the
-            // tree as the kerbal's InventoryTransfer member, stamped at once.
+            // tree as the kerbal's InventoryTransfer member, stamped at once. A deployed
+            // ground part an earlier flight placed, retrieved by the kerbal, dies with the
+            // construction panel closed and joins the same way.
             string recordingId;
             if (!activeTree.BackgroundMap.TryGetValue(v.persistentId, out recordingId))
-                return SurfaceCapture.TryAdoptForeignConstructionPickup(v);
+                return SurfaceCapture.TryAdoptForeignConstructionPickup(v)
+                    || SurfaceCapture.TryAdoptForeignGroundPartRetrieval(v);
 
             Recording rec;
             if (string.IsNullOrEmpty(recordingId)

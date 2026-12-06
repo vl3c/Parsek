@@ -1,0 +1,151 @@
+schema = 1
+id = "FRM-3-map-lines-by-section"
+# =====================================================================================
+# FRM-3: THE MAP LINE OF A MUN FLIGHT FOLLOWS ITS PROFILE SECTIONS.
+#
+# THE DESIGN: docs/dev/design-map-lines-by-section.md (7.3 "NEW FRM-3", 7.4 step 7). The
+# forward pass draws one group of the recording's map line at a time: the group the head is
+# in (a launch, an orbit stay, a transfer, a fall), from the head to the group's end. A stay
+# is stock's full ellipse even when its stored span is under one period; an open conic is
+# clipped from the head; a burn ahead inside the group is a run leg, a conic ahead inside it
+# a run arc, and nothing of the next group draws.
+#
+# THE HOST: `gloops-airshow` (sandbox, UT 21.16, no recordings of its own; FRM-1 / FRM-2's
+# host) plus the synthetic preset `profile-sections-map`
+# (SyntheticRecordingTests.ProfileSectionsMapRecording, fact InjectProfileSectionsMap): ONE
+# committed, NON-looped single-recording tree "FRM Profile Sections" (frm-profile-sections)
+# opening at save + 60 s = 81.16. Its sections (UT): ascent 81.2-261.2, circularization burn
+# to 291.2, Kerbin parking orbit (a 700 km, inc 6) to 2581.2 (over one 1958 s period), plane
+# change burn to 2611.2, a SHORT second parking orbit (inc 0) to 3811.2 (1200 s, under its
+# period), transfer burn to 3951.2, the Kerbin transfer conic to the Mun SOI change at
+# 16778.3, the Mun hyperbola to 21771.6, a capture burn at its periapsis to 21801.6 and a
+# Mun orbit to 27801.6 (over one 5095 s period), Orbiting. The conics are placed on the stock
+# Mun (the transfer reaches its sphere of influence where the hyperbola starts). Every burn is
+# an ExoPropulsive section sampled every 5 s with an engine ignition / shutdown. The Profile
+# reads six groups: Launch [81.2,291.2), Orbit [291.2,2611.2), Orbit [2611.2,3811.2),
+# Transfer Kerbin [3811.2,16778.3), Transfer Mun [16778.3,21801.6), Orbit Mun
+# [21801.6,27801.6) (xUnit SyntheticRecordingTests.ProfileSectionsMap_ProfileReadsTheIntendedSections).
+#
+# THE STEPS (Tracking Station: the same polyline Driver as the flight map, no vessel, no
+# focus): boot into the Tracking Station; for each of six marks the ladder to the mark's UT,
+# then 1x for 12 s so the 2 s rate-limited `Render run:` line prints several times, then the
+# mark; quit.
+#
+# WHAT IT PROVES (every clause PRE-REGISTERED from xUnit
+# MissionProfileSectionsMapTests.Step7_Frm3Preset_MarkReadings, which reads the preset with
+# the forward pass's and the arc Prefix's own decisions at each dwell's start and end):
+#   frm3-on-parking (head 1081-1093): the parking group, `runLegs+=1` (the plane change ahead,
+#     the case the old closed-orbit return never drew) and `runArcs+=0`, stopping at 2611.2.
+#   frm3-on-short-stay (3081-3093): `Arc full stay: ... span=1200.0 period=1958.x`, a stored
+#     span under one period drawn whole; the group stops at 3811.2 with nothing ahead.
+#   frm3-on-transfer-burn (3881-3893): the transfer group, `runArcs+=1` (the transfer conic).
+#   frm3-on-transfer-coast (8081-8093): `Arc clip ... clipFrom=head clipTo=segment
+#     clipToUT=16778.3`; forbidden: a run arc on the coast (the Mun hyperbola is the next group).
+#   frm3-in-mun-soi (19081-19093): the Mun transfer group, `runLegs+=1` (the capture),
+#     `Arc clip ... hyperbolic=True ... clipFrom=head clipTo=segment clipToUT=21771.6`.
+#   frm3-on-mun-orbit (24081-24093): the Mun orbit group, `runLegs+=0 runArcs+=0`.
+# Departure from 7.3: the Mun orbit (and the first parking orbit) is stored over more than one
+# period, as 7.3 lists it, so stock draws it whole through the full-period path, which prints
+# no `Arc full stay:` line; that mark pins the run census and the group instead.
+# Forbidden besides: `[ERROR]`, a `Render run:` of an orbit or transfer group whose drawStop is
+# not its groupEnd, and a failed group build.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - FRM-1 / FRM-2's host, one injected recording, no flight.
+#   2 no idle waits - explicit-UT WarpToUT waits only; the 1x ones are the rate limit.
+#   3 minimal dwells - 12 s of 1x per mark, the least that prints the run line several times.
+#   4/5 not applicable (no burn flown, no coast mission). 6 fail fast - retry "once".
+#   7 tight windows - count pinned to the preset's 1.
+#   8 tier - operator, measured: the first green flight took 437 s, under the 1,800 s
+#     longhaul line. 9 flight_efficiency.py owed on the PC on that flight (2026-12-05_0407).
+#
+# STATUS: AUTHORED 2026-12-04 (map lines by section step 7). First flight 2026-12-05_0215
+# PARSEK-FAIL on its preset's zero point velocities (fixed); LIVE-PROVEN 2026-12-05_0407 PASS
+# attempt 1 (437 s), every pre-registered clause matched.
+# =====================================================================================
+tier = "operator"
+description = "Map lines by section (design-map-lines-by-section.md 7.3): on gloops-airshow plus the profile-sections-map preset (one non-looped Mun flight: ascent, circularization, a parking orbit, a plane change, a short second parking orbit, transfer, Mun hyperbola, capture, Mun orbit), booted into the Tracking Station, at six marks the forward pass draws the head's own profile group: the burn or conic ahead inside it, a short stay whole, an open conic from the head, nothing of the next group."
+instanceProfile = "stock-minimal"
+tags = ["FRM-3", "map-render", "tracking-station", "injected-recordings", "regression"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "profile-sections-map"
+# gloops-airshow is a new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "1081", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "1093", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm3-on-parking" },                    expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "3081", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "3093", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm3-on-short-stay" },                 expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "3881", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "3893", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm3-on-transfer-burn" },              expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "8081", maxRate = "100" },                 expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",    args = { ut = "8093", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm3-on-transfer-coast" },             expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "19081", maxRate = "1000" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",    args = { ut = "19093", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm3-in-mun-soi" },                    expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "24081", maxRate = "100" },                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",    args = { ut = "24093", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm3-on-mun-orbit" },                  expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "mun", "sandbox", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
+  "Map group: rec=frm-profile-sections idx=-?[0-9]+/[0-9]+ kind=\\S+ ",
+  # frm3-on-parking: the plane change ahead is a run leg; the stay ends at the burn's end.
+  "Render run: rec=frm-profile-sections pid=[0-9]+ [^\\n]*runLegs\\+=1 runArcs\\+=0 drawFrom=10[89][0-9]\\.[0-9] [^\\n]*drawStop=2611\\.2 group=Orbit groupStart=291\\.2 groupEnd=2611\\.2 piece=stay groupSrc=profile[\\s\\S]*MISSIONMARK label=frm3-on-parking ut=",
+  # frm3-on-short-stay: the 1200 s stay under its 1958 s period is drawn whole.
+  "MISSIONMARK label=frm3-on-parking ut=[\\s\\S]*Render run: rec=frm-profile-sections pid=[0-9]+ [^\\n]*runLegs\\+=0 runArcs\\+=0 drawFrom=30[89][0-9]\\.[0-9] [^\\n]*drawStop=3811\\.2 group=Orbit groupStart=2611\\.2 groupEnd=3811\\.2 piece=stay groupSrc=profile[\\s\\S]*MISSIONMARK label=frm3-on-short-stay ut=",
+  "MISSIONMARK label=frm3-on-parking ut=[\\s\\S]*Arc full stay: pid=[0-9]+ rec=frm-profile-sections span=1200\\.0 period=195[0-9]\\.[0-9] scene=TRACKSTATION[\\s\\S]*MISSIONMARK label=frm3-on-short-stay ut=",
+  # frm3-on-transfer-burn: the transfer conic ahead is the one run arc.
+  "MISSIONMARK label=frm3-on-short-stay ut=[\\s\\S]*Render run: rec=frm-profile-sections pid=[0-9]+ [^\\n]*runArcs\\+=1 drawFrom=38[89][0-9]\\.[0-9] [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm3-on-transfer-burn ut=",
+  # frm3-on-transfer-coast: the conic the ghost is on, clipped from the head to the SOI change.
+  "MISSIONMARK label=frm3-on-transfer-burn ut=[\\s\\S]*Render run: rec=frm-profile-sections pid=[0-9]+ [^\\n]*runLegs\\+=0 runArcs\\+=0 drawFrom=80[89][0-9]\\.[0-9] [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm3-on-transfer-coast ut=",
+  "MISSIONMARK label=frm3-on-transfer-burn ut=[\\s\\S]*Arc clip pid=[0-9]+ hyperbolic=False [^\\n]*scene=TRACKSTATION clipFrom=head clipTo=segment clipFromUT=[0-9]+\\.[0-9] clipToUT=16778\\.3[\\s\\S]*MISSIONMARK label=frm3-on-transfer-coast ut=",
+  # frm3-in-mun-soi: the hyperbola clipped from the head; the capture ahead is a run leg.
+  "MISSIONMARK label=frm3-on-transfer-coast ut=[\\s\\S]*Render run: rec=frm-profile-sections pid=[0-9]+ [^\\n]*runLegs\\+=1 runArcs\\+=0 drawFrom=190[89][0-9]\\.[0-9] [^\\n]*drawStop=21801\\.6 group=Transfer groupStart=16778\\.3 groupEnd=21801\\.6 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm3-in-mun-soi ut=",
+  "MISSIONMARK label=frm3-on-transfer-coast ut=[\\s\\S]*Arc clip pid=[0-9]+ hyperbolic=True [^\\n]*scene=TRACKSTATION clipFrom=head clipTo=segment clipFromUT=[0-9]+\\.[0-9] clipToUT=21771\\.6[\\s\\S]*MISSIONMARK label=frm3-in-mun-soi ut=",
+  # frm3-on-mun-orbit: the last stay, nothing ahead.
+  "MISSIONMARK label=frm3-in-mun-soi ut=[\\s\\S]*Render run: rec=frm-profile-sections pid=[0-9]+ [^\\n]*runLegs\\+=0 runArcs\\+=0 drawFrom=240[89][0-9]\\.[0-9] [^\\n]*drawStop=27801\\.6 group=Orbit groupStart=21801\\.6 groupEnd=27801\\.6 piece=stay groupSrc=profile[\\s\\S]*MISSIONMARK label=frm3-on-mun-orbit ut=",
+]
+forbidden = [
+  "Map groups: build failed",
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A run arc on the transfer coast (the head past the burn, before the SOI change): the
+  # hyperbola is the next group's.
+  "Render run: rec=frm-profile-sections [^\\n]*runArcs\\+=[1-9] drawFrom=(?:394[7-9]|39[5-9][0-9]|[4-9][0-9]{3}|1[0-5][0-9]{3}|16[0-6][0-9]{2}|167[0-7][0-9])\\.[0-9] [^\\n]*group=Transfer groupStart=3811\\.2 ",
+  # An orbit or transfer group's run drawn past (or short of) its group's end.
+  "Render run: rec=frm-profile-sections [^\\n]*drawStop=(\\S+) group=(?:Orbit|Transfer) groupStart=\\S+ groupEnd=(?!\\1 )",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

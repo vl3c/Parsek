@@ -128,13 +128,26 @@ namespace Parsek
         {
             if (!parentUI.InFlightMode || parentUI.Flight == null)
             {
-                // Keep the column width stable when not in flight (greyed placeholder).
+                // At the Space Center the same button is the mission's Rewatch
+                // (design-mission-rewatch.md 2, owner 2026-12-01 10:42Z).
+                if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
+                {
+                    DrawMissionRewatchButton(mission, width, style);
+                    return;
+                }
+                // Keep the column width stable elsewhere (greyed placeholder).
                 GUI.enabled = false;
                 GUILayout.Button("Watch", style, GUILayout.Width(width));
                 DisabledHoverEcho.CarryLastControl(false, MissionWatchDisabledReason(false, false));
                 GUI.enabled = true;
                 return;
             }
+
+            // The rewatched mission's button in the visit's flight is a plain Watch for the
+            // mission's vessels, never W* and never an exit (owner ruling 2026-12-01 15:34Z:
+            // only [ or ] leave a rewatch). Other missions' buttons are greyed by the far
+            // watch's mission-only refusal ("Not available while rewatching").
+            bool rewatchedMission = RewatchHooks.CallIsWatchingMission(mission?.TreeId);
 
             var flight = parentUI.Flight;
             // [ERS-exempt] reason: the watch path feeds ghost-engine APIs (HasActiveGhost /
@@ -145,30 +158,148 @@ namespace Parsek
             int watchTarget = ResolveMissionWatchTarget(mission, view, committed, flight,
                 out bool isWatchingThisMission, out string farRefusal);
 
+            if (rewatchedMission)
+                isWatchingThisMission = false;
             bool canWatch = watchTarget >= 0 || isWatchingThisMission;
             GUI.enabled = canWatch;
             string label = isWatchingThisMission ? "W*" : "Watch";
             bool missionWatchClicked = GUILayout.Button(label, style, GUILayout.Width(width));
             DisabledHoverEcho.CarryLastControl(canWatch, MissionWatchDisabledReason(true, canWatch, farRefusal));
             if (missionWatchClicked)
-                PressMissionWatch(mission, watchTarget, isWatchingThisMission, flight);
+                PressMissionWatch(mission, watchTarget, isWatchingThisMission, flight, rewatchedMission);
             GUI.enabled = true;
         }
 
+        /// <summary>
+        /// The mission's Watch button at the Space Center: labelled Rewatch, enabled by the
+        /// rewatch entry gate (design-mission-rewatch.md 5.1), the first failing reason as its
+        /// hover; a click opens the Rewatch confirmation (owner ruling 2026-12-01 16:48Z), whose
+        /// Rewatch button asks the session to start (the start itself runs from the next Update).
+        /// </summary>
+        private void DrawMissionRewatchButton(Mission mission, float width, GUIStyle style)
+        {
+            RewatchEntryVerdict verdict = RewatchHooks.CallEvaluateEntry(mission?.TreeId);
+            GUI.enabled = verdict.Allowed;
+            bool clicked = GUILayout.Button("Rewatch", style, GUILayout.Width(width));
+            DisabledHoverEcho.CarryLastControl(verdict.Allowed, verdict.Hover ?? string.Empty);
+            if (clicked && verdict.Allowed)
+                ShowMissionRewatchConfirmation(mission);
+            GUI.enabled = true;
+        }
+
+        // The Rewatch confirmation (owner ruling 2026-12-01 16:48Z: a rewatch takes time to
+        // load and set up, so the player confirms it, which also keeps a misclick from starting
+        // one). Only the row's button opens it; the seam's `Rewatch op=start` calls
+        // PressMissionRewatch directly and never sees it.
+        internal const string RewatchConfirmDialogName = "ParsekMissionRewatchConfirm";
+        internal const string RewatchConfirmTitle = "Confirm: Rewatch Mission";
+        internal const string RewatchConfirmButton = "Rewatch";
+        internal const string RewatchConfirmCancelButton = "Cancel";
+        private const string RewatchLogTag = "Rewatch";
+
+        /// <summary>
+        /// The Rewatch confirmation's body, the owner's wording (2026-12-01 16:52Z) with the
+        /// mission's name filled in. Pure for unit testing.
+        /// </summary>
+        internal static string BuildMissionRewatchConfirmMessage(string missionName)
+        {
+            string name = string.IsNullOrEmpty(missionName) ? "this mission" : "\"" + missionName + "\"";
+            return "Rewatch " + name + " from its launch?"
+                + "\n\nThe game saves now, loads the launch and plays the mission back as a ghost."
+                + " Leaving brings you back to current time with your save as it is now.";
+        }
+
+        /// <summary>
+        /// The confirm press's gate re-check: the entry gate is read again when Rewatch is
+        /// pressed, because the state can change while the dialog stands. True starts the
+        /// rewatch; false gives the refusal for the log line (the same token and hover the
+        /// greyed button shows). Pure for unit testing.
+        /// </summary>
+        internal static bool ShouldStartRewatchOnConfirm(RewatchEntryVerdict verdict, out string refusal)
+        {
+            if (verdict.Allowed)
+            {
+                refusal = null;
+                return true;
+            }
+            refusal = "reason=" + verdict.Token + " hover='" + (verdict.Hover ?? string.Empty) + "'";
+            return false;
+        }
+
+        private static void ShowMissionRewatchConfirmation(Mission mission)
+        {
+            string missionName = mission?.Name;
+            string treeId = mission?.TreeId;
+            ParsekLog.Info(RewatchLogTag,
+                $"Confirm dialog shown mission='{missionName}' tree={treeId}");
+            var capturedMission = mission;
+            PopupDialog.SpawnPopupDialog(
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new MultiOptionDialog(
+                    RewatchConfirmDialogName,
+                    BuildMissionRewatchConfirmMessage(missionName),
+                    RewatchConfirmTitle,
+                    HighLogic.UISkin,
+                    new DialogGUIButton(RewatchConfirmButton, () =>
+                        ConfirmMissionRewatch(capturedMission)),
+                    new DialogGUIButton(RewatchConfirmCancelButton, () =>
+                        ParsekLog.Info(RewatchLogTag,
+                            $"Confirm dialog cancelled mission='{missionName}' tree={treeId}"))
+                ),
+                false, HighLogic.UISkin);
+        }
+
+        // The confirm button's body, run inside the dialog's callback: the gate is read again,
+        // then the press queues the start (RewatchSession.RequestStart's field is read by the
+        // scenario's Update, not reset by any window draw, so a callback may set it).
+        internal static void ConfirmMissionRewatch(Mission mission)
+        {
+            RewatchEntryVerdict verdict = RewatchHooks.CallEvaluateEntry(mission?.TreeId);
+            if (!ShouldStartRewatchOnConfirm(verdict, out string refusal))
+            {
+                ParsekLog.Info(RewatchLogTag,
+                    $"Confirm dialog confirmed but the entry gate now refuses mission='{mission?.Name}' "
+                    + $"tree={mission?.TreeId} {refusal}");
+                return;
+            }
+            ParsekLog.Info(RewatchLogTag,
+                $"Confirm dialog confirmed mission='{mission?.Name}' tree={mission?.TreeId}");
+            PressMissionRewatch(mission);
+        }
+
+        /// <summary>
+        /// The Rewatch press (the confirm dialog's Rewatch button and the seam's
+        /// <c>Rewatch op=start</c>, which bypasses the dialog): queue the start.
+        /// </summary>
+        internal static void PressMissionRewatch(Mission mission)
+        {
+            ParsekLog.Info("Mission", $"Rewatch pressed for mission '{mission?.Name}' tree={mission?.TreeId}");
+            RewatchHooks.CallRequestStart(mission?.TreeId);
+        }
+
+
         /// <summary>The mission Watch button's click body (the row's and the seam's press).</summary>
         internal static void PressMissionWatch(Mission mission, int watchTarget, bool isWatchingThisMission,
-            ParsekFlight flight)
+            ParsekFlight flight, bool rewatchedMission = false)
         {
-            if (isWatchingThisMission)
+            switch (RewatchMissionOnly.DecideMissionWatchPress(rewatchedMission, isWatchingThisMission,
+                watchTarget, flight.WatchedRecordingIndex))
             {
-                flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
-                ParsekLog.Info("Mission", $"Watch exited for mission '{mission.Name}'");
-            }
-            else if (watchTarget >= 0)
-            {
-                flight.EnterWatchMode(watchTarget);
-                ParsekLog.Info("Mission",
-                    $"Watch entered for mission '{mission.Name}' on member recording #{watchTarget}");
+                case RewatchMissionOnly.MissionWatchPress.Exit:
+                    flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
+                    ParsekLog.Info("Mission", $"Watch exited for mission '{mission.Name}'");
+                    break;
+                case RewatchMissionOnly.MissionWatchPress.Enter:
+                    flight.EnterWatchMode(watchTarget);
+                    ParsekLog.Info("Mission",
+                        $"Watch entered for mission '{mission.Name}' on member recording #{watchTarget}"
+                        + (rewatchedMission ? " (the rewatched mission)" : ""));
+                    break;
+                default:
+                    if (rewatchedMission)
+                        ParsekLog.Info(RewatchLogTag, $"Watch pressed for the rewatched mission '{mission.Name}': " +
+                            $"already on rec=#{flight.WatchedRecordingIndex}, nothing to do (only [ or ] leave)");
+                    break;
             }
         }
 
@@ -217,8 +348,12 @@ namespace Parsek
         /// in the order the player would have to fix them. Pure for unit testing.
         /// </summary>
         internal static string MissionWarpToDisabledReason(
-            bool warpScene, bool looping, bool routeBound, bool unitBuilt, bool relaunchAhead)
+            bool warpScene, bool looping, bool routeBound, bool unitBuilt, bool relaunchAhead, bool rewatching = false)
         {
+            // A running rewatch comes first (design-mission-rewatch.md 2): the jump would move
+            // the rewound world's clock under the visit.
+            if (rewatching)
+                return RewatchHooks.NotWhileRewatchingText;
             if (!warpScene)
                 return "Warping works in flight or at the Space Center";
             if (!looping)
@@ -251,7 +386,8 @@ namespace Parsek
                 && RouteTreeGuard.RouteBindingForMission(mission, RecordingStore.CommittedTrees, out _);
 
             double now = periodicity.Solved ? periodicity.NowUT : Planetarium.GetUniversalTime();
-            bool actionable = warpScene && ShouldEnableWarpToWindow(
+            bool rewatching = RewatchHooks.CallIsRunning();
+            bool actionable = warpScene && !rewatching && ShouldEnableWarpToWindow(
                 looping,
                 periodicity.UnitBuilt,
                 periodicity.NextRelaunchUT,
@@ -262,7 +398,7 @@ namespace Parsek
             // before every relaunch (the gate needs now + 1.0) and for a NaN/Inf relaunch UT.
             string disabledReason = MissionWarpToDisabledReason(
                 warpScene, looping, routeBound, periodicity.UnitBuilt,
-                ShouldEnableWarpToWindow(true, true, periodicity.NextRelaunchUT, now));
+                ShouldEnableWarpToWindow(true, true, periodicity.NextRelaunchUT, now), rewatching);
             LogMissionWarpStateTransition(mission, actionable, disabledReason);
 
             GUI.enabled = actionable;
@@ -316,7 +452,7 @@ namespace Parsek
             string message = string.Format(ic,
                 "Fast-forward to just before \"{0}\" next launch at {1}?\n\nTime will advance by {2}.",
                 missionName, KSPUtil.PrintDateCompact(relaunchUT, true),
-                ParsekTimeFormat.FormatDurationFull(previewDelta));
+                ParsekTimeFormat.FormatSpanWords(previewDelta));
 
             var flight = parentUI.Flight;
             PopupDialog.SpawnPopupDialog(
@@ -328,6 +464,14 @@ namespace Parsek
                     HighLogic.UISkin,
                     new DialogGUIButton("Warp", () =>
                     {
+                        // The click-block on the greyed button's predicate: a rewatch that
+                        // started while the dialog stood refuses the jump.
+                        if (RewatchHooks.CallIsRunning())
+                        {
+                            ParsekLog.Info(RewatchLogTag, "Mission Warp to refused for '" + missionName
+                                + "': " + RewatchHooks.NotWhileRewatchingText);
+                            return;
+                        }
                         ParsekLog.Info("Mission", string.Format(ic,
                             "Warp to next window confirmed for '{0}': relaunchUT={1} inFlight={2}",
                             missionName, relaunchUT.ToString("R", ic), inFlight));
@@ -352,7 +496,8 @@ namespace Parsek
                                 target, label, target - curUT, relaunchUT));
                             TimeJumpManager.ExecuteForwardJump(target);
                             ParsekLog.ScreenMessage(string.Format(ic,
-                                "Fast-forwarded to {0} ({1:F0}s)", label, target - curUT), 3f);
+                                "Fast-forwarded to {0} ({1})", label,
+                                ParsekTimeFormat.FormatSpanShort(target - curUT)), 3f);
                         }
                     }),
                     new DialogGUIButton("Cancel", () =>

@@ -1347,7 +1347,7 @@ authoring summary.
 | `state` | `op=state window=<timeline\|missions> key=<name> state=<true\|false>\|value=<v>` | a window's SCALAR view state, the sibling of `expand` for the states that are single fields rather than sets. Timeline keys: `srcRecordings` / `srcActions` / `srcEvents` (the three filter-row source toggles, all reading `true` in every census dump), `archived`, `customRange` (reveals the window's only two sliders), `preset` (a VALUE key taking one of `Last Day` / `Last 7d` / `Last 30d` / `This Year` / `All`), `scrollY` (a VALUE key in pixels). Missions keys: `archived`, `scrollX` (`archivedMissions` was removed with the Missions tab's archive filter, 2026-09-30) (a VALUE key in pixels: the horizontal offset the window has only while a narrow screen caps it below its natural width; reads back 0 otherwise) (`expandedStats` was removed 2026-09-26 with the Recordings tab's Info toggle). `archived state=true` SHOWS archived rows (the Timeline's own positive sense, and the same persisted flag the Recordings tab's Archive checkbox writes in the opposite label sense). A mission's Collapse / Expand is not a state key: drive it with `op=expand window=missions key=mission:<id>`. TWO-SHAPED GRAMMAR: a bool key takes `state=` and REFUSES `value=`, a value key the mirror (`state-value-arg-not-for-key` / `state-bool-arg-not-for-key`), and neither has a default direction. `archived` IS ONE FLAG NAMED ONCE, valid on BOTH windows and always in the Timeline's positive sense: the Timeline's Archived toggle and the Recordings tab's Archive checkbox write the same PERSISTED bool (`GroupHierarchyStore.HideActive`) in opposite label senses, so a lane that sets it runs on a throwaway staged save. `key=srcRecordings state=false` is `REJECTED state-clamped-by-tab` while the tier filter is `rewindff` or `refly` - those tabs' own draw pass forces it back on - and the answer names the live tab. `scrollY` is the one key whose `after=` may legitimately differ from `want=`: the scroll view clamps it to its own content, which is why the payload reports the settled read-back |
 | `sort` | `op=sort window=<missions\|logistics\|spawncontrol> column=<name> dir=<asc\|desc>` | a sortable table's column and direction, written through the same two fields the header click writes PLUS that window's own cache invalidation (the Recordings tab needs `InvalidateSort`, Logistics needs both section row counts cleared; without them the table keeps its old row order under the new arrow). 20 Missions sort states, 16 Logistics and 8 Spawn Control were unphotographed. ON `window=missions` THE OP APPLIES TO THE SELECTED TAB: that one window hosts two tabs whose column sets collide, so the seam narrows the vocabulary to the live tab, answers `sort-column-not-on-tab` for the other tab's column, and reports `tab=` in the payload - put an `op=tab` step first. Both args are REQUIRED |
 | `select` | `op=select window=missions key=<vessel:<key>\|link:<id>\|leg:<intervalKey>\|all\|none> include=<true\|false> [mission=<id>]` | the Missions tab's per-vessel include affordance, its per-INTERVAL (leg) include (`leg:`, coverage wave 6: ONE `MissionCompositionNode.HeadLegId` through the interval checkbox's own body `MissionsWindowUI.ApplyIntervalInclusion`, so unticking a launch interval start-trims the loop) and its cross-tree partner-journey include, through `MissionVesselRowBuilder.ApplyVesselInclusion` and `Mission.IncludedForeignDockLinkIds` - the greyed / `" (partial)"` rows and an entire recursive renderer that had zero coverage. Key grammar is `expand`'s (split at the FIRST colon, so a mission interval key keeps its inner ones) and the bulk tokens CARRY their direction, so `include=` beside one is `select-include-with-bulk-key`. THIS IS THE ONE OP IN THE FAMILY THAT WRITES STATE PERSISTED WITH THE SAVE (`Mission.ExcludedIntervalKeys` / `IncludedForeignDockLinkIds` are serialized by the Mission codec), so a census lane using it runs on a THROWAWAY staged copy of its fixture - the op cannot enforce that, it is a lane rule. It reproduces the production click's conditional tail (`MissionStore.ClearLoopsConflictingWith` when including a link on a looping mission), because skipping it leaves two conflicting loops armed |
-| `edit` | `op=edit window=missions field=<recordingname\|groupname\|missiontitle> key=<row> [draft=<text>] [commit=<true\|false>]` | puts one of the in-place rename editors into EDIT MODE with a draft: a label becomes a `GUILayout.TextField`, so it is a LAYOUT change and not a restyle, and the arming gesture is a double-click the seam does not synthesise. `commit=` DEFAULTS TO FALSE, the opposite of the seam's other write ops, because none of these commits is "write a name" - a group or mission-title commit renames a root group plus its auto `/ Debris` and `/ Crew` subgroups plus `Mission.Name` atomically and rejects BOTH halves on a collision, and a recording commit silently drops a row that has left the committed list. `key=` means a RecordingId, a group NAME or a Mission id depending on `field=`, and the reject says which. `draft=` and not `text=` (that key is `op=find`'s). Assert on the payload's `armed=`, which is the settled read-back of the row-key sentinel; a commit step reports `armed=false` by design, its own body having cleared it. The other six in-place editors are NOT driveable - see the todo entry for why the two Logistics ones and the four period / auto-loop / warp ones need a different mechanism |
+| `edit` | `op=edit window=missions field=<recordingname\|groupname\|missiontitle\|vesselname> key=<row> [draft=<text>] [commit=<true\|false>]` | puts one of the in-place rename editors into EDIT MODE with a draft: a label becomes a `GUILayout.TextField`, so it is a LAYOUT change and not a restyle, and the arming gesture is a double-click the seam does not synthesise. `commit=` DEFAULTS TO FALSE, the opposite of the seam's other write ops, because none of these commits is "write a name" - a group or mission-title commit renames a root group plus its auto `/ Debris` and `/ Crew` subgroups plus `Mission.Name` atomically and rejects BOTH halves on a collision, and a recording commit silently drops a row that has left the committed list. `key=` means a RecordingId, a group NAME, a Mission id or (`vesselname`, the Missions tab's ship-row rename) a `<missionId>:<headRecordingId>` pair depending on `field=`, and the reject says which. `draft=` and not `text=` (that key is `op=find`'s). Assert on the payload's `armed=`, which is the settled read-back of the row-key sentinel; a commit step reports `armed=false` by design, its own body having cleared it. The other six in-place editors are NOT driveable - see the todo entry for why the two Logistics ones and the four period / auto-loop / warp ones need a different mechanism |
 | `raise` | `op=raise popup=<one of eight>` | calls ONE dialog's own production spawn site and STOPS, so the modal STANDS to be reported and photographed. The closed set is `actionblocked`, `savefailed`, `rewind`, `fastforward`, `seal`, and - since wave 6 - the three Logistics confirms `deleteroute`, `deletedormantroute`, `createroute`, each resolving "the first one" out of the store the window itself draws. (The two Settings wipe confirmations `wiperecordings` / `wipemilestones` left on 2026-09-26 with the Settings Data Management section.) Every row's spawn is reachable by a pure in-process call with data the host already carries. `deletedormantroute` will answer `dialog-target-unavailable` on any fixture with no dormant route, which is the normal shape - that bubble only grows on a rewound save. A raise while any Parsek popup stands is `REJECTED dialog-already-open` |
 | `dismiss` | `op=dismiss popup=<same> [press=<OK\|Cancel>]` | takes it down. NO `press=` is the DEFAULT and means `PopupDialog.DismissPopup`, because most of these confirms mutate the save; the seam REFUSES every mutating confirm (`press-not-allowed`), so the only pressable labels across the whole table are the informational `OK` and the confirms' `Cancel` |
 | `mock` | `op=mock window=<kerbals\|structure\|profile> mockState=<catalogue id\|none>` or `op=mock describe=true` | THE GUI STATE GALLERY primitive: hands ONE window a synthetic VIEW MODEL from a catalogue compiled into `Parsek.dll` while the real IMGUI draw code computes every rect and every string, so a census can photograph states no save reaches (43 states in P1: lost / retired / stand-in chains on Kerbals, the divergence banner and the Flow column on Career State, six unphotographed terminal statuses and the route pickup forms on Structure List). A PAIRED op - `mockState=none` is the clear (and a clear naming another window is refused rather than tearing down whatever was live), and every exit path clears unconditionally. SPELLED `mockState=` AND NOT `state=` because that key is ONE closed true/false vocabulary across three other ops, the same rule that made `op=find`'s filter `ctrl=` rather than `kind=`. ITS READ-BACK IS DRAW-PRODUCED AND THREE-PHASE, which is the whole point: phase 1 applies the window's chrome and captures it WITHOUT the mock, phase 2 installs the data and captures again, and every WITNESS string - derived from the payload through the real per-column formatters, the row carrying the state's declared branch first - must be present in the second capture over THAT WINDOW's own subtree and absent from the first. Reading back the field just written is the vacuous read-back `op=rect` had to be fixed for; a witness the unmocked window already draws witnesses nothing, which is what the baseline catches. NOTHING IT INJECTS CAN REACH A SAVE: every member is a UI-layer field no writer reads, enforced by `scripts/grep-audit-gui-mock-writeset.ps1`, and `SaveGame` refuses `save-refused-gui-mock` while a scope is live. A mocked capture announces itself forever through a `mock` block in its `.gui.json`. Ten typed refusals (`mock-arg-missing`, `mock-state-unknown`, `mock-window-unsupported`, `mock-state-window-mismatch`, `mock-refused-scene`, `mock-refused-session-live`, `mock-refused-mode` - the current complexity mode hides that window's launcher, so no player can have it on screen - `mock-not-applied`, `mock-restore-failed`, and `mock-scope-broken`, which means the model was there and WENT AWAY and sends an author to a missing suppression site). `SaveGame`, `LoadGame` and `RunTests` each refuse `save-refused-gui-mock` while a scope is live. NEVER FLOWN. The hlib gate that refused a committed spec driving it lifted when `tools/gui_mirror.py` learned the dump's `mock` block (a mocked capture files under the `mock` dataset, so it cannot pair against a real one in Compare); the first committed use is `GUI-4-census-missions-docked`'s two Mission Profile states, unflown. Design: `docs/dev/design-gui-state-gallery.md` |
@@ -1678,8 +1678,14 @@ in its 1280x720 window (the earlier ~5 GB VRAM figure was a fullscreen copy).
 Free RAM is 14.8 GB with no KSP running and 6.07 GB at its lowest with two
 copies flying. One, two and three copies all ran at full speed (no slowdown),
 three with 1.7 GB of RAM free; RAM is the limit. So: 2 copies while the owner
-uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 4.4 GB on disk (Squad and SquadExpansion
-are junctions to the dev install).
+uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 0.7 GB on disk (Squad and SquadExpansion
+are junctions to the dev install, and the 3.7 GB of Unity asset files in `KSP_x64_Data` are hard links
+to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files").
+
+**Disk floor.** `run.py` refuses a lane `INVALID(disk-floor)` before staging or booting KSP when the disk
+that holds the instance has under 15 GB free (`hlib.DISK_FLOOR_DEFAULT_GB`; `PARSEK_HARNESS_DISK_FLOOR_GB`
+overrides it, `0` turns it off). Not retryable and flake-exempt; every remaining lane of the selection
+refuses the same way until space is freed.
 
 **Provisioning a copy.**
 
@@ -1701,7 +1707,8 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 `docs/dev/design-autotest-stack-setup.md`, "Provisioning slot copies".
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
-stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080; copy k uses
+stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
+50100; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -1999,7 +2006,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   first half hour, and the five-hour long-haul set comes last. Inside a tier the
   reference install `stock-minimal` first, then `stock-tree`, then
   `modded-compat`, then `modded-restock`, then `c1-career` (V's career mirror, whose
-  only lanes sit on an operator-local fixture); inside that, spec file order. A test pins that every
+  only lanes sit on an operator-local fixture), then `steam-mirror` (a permanent copy of V's
+  Steam install with all its mods, no lane yet); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -2148,6 +2156,11 @@ cd harness && python tools/parallel_runner.py resume --name nightly-1
   (`<ended> <VERDICT> <id> attempts=N wall=Ns slot=S runIds=a,b`; `NO-REPORT`
   when the child left no report) and a final `# totals` line. The children
   still write `results/summary.txt` and every result JSON as usual.
+  The runner rewrites its files by a temp file and a rename; while another
+  process holds the target open (a `tail -f`, an antivirus scan) the rename is
+  retried for 10 s and then the text is copied over the file in place, so a
+  reader never ends the run. Watch the runner's console capture rather than
+  `summary.txt` all the same.
 - **End of run.** Once, after the last child exited and while the lock is
   still held: the run index append with every run id the reports name
   (`tools/run_index.py` `append_runs`), then `run.py --refresh-coverage` and
@@ -2878,6 +2891,41 @@ the lane's other checks still run.
 Not replayed: the C# log validator, the offline recording analyzer, the in-game
 `testResults` / batch tally row, the ghost-lifecycle row (`ghostlife`) and render
 composition.
+
+## Two-boot lanes: crash and relaunch (`relaunchAfter`)
+
+A lane that must prove what the NEXT start of the game does (lane MRW-4: KSP dies
+mid-rewatch, and the next start's main-menu recovery puts the save back) runs KSP twice in
+one attempt, on the same install, staged once. The step that ends a boot carries the
+step-level key `relaunchAfter`:
+
+```toml
+{ cmd = "Rewatch", args = { op = "abandon" }, expect = "OK", relaunchAfter = "exit" },
+{ cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+```
+
+- `"exit"`: the step quits the game itself (`FlushAndQuit`, `Rewatch op=abandon`); run.py
+  waits up to 120 s for the process to exit, else kills it (`KILLED` scope `relaunch-exit`).
+- `"kill"`: any other seam step; run.py kills the process tree right after the answer (a
+  crash: no quit path runs).
+- The next step must be a `LoadGame` of the staged save (the next boot's handshake);
+  `relaunchAfter` is refused on a mission-phase step, the last step, a step that expects
+  anything but `OK`, and an `autorun` driver.
+
+Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
+again exactly as the first time (same env, args, launch spacing, window handling) and
+stages nothing: the save, the channel files and `GameData/Parsek/PluginData/` stay as
+boot 1 left them. It works the same under `run.py --lease`, the slot lock and `--slot`
+(the attempt's lock covers every boot). After the drive the boots' logs are stitched into
+one `KSP.log` / `Player.log`, with `[harness] ---- relaunch: boot 2 of this attempt starts
+here ----` between them, so a logContract reads both boots and can order them by that
+line. The result record carries `kspExit.boots` and `kspExit.relaunches`. The C# log
+validator reads only the latest session (the last boot's), so its recording rules follow
+the last boot's steps. Staging every lane removes any set-aside boot log and the
+instance's rewatch return points, so a lane killed between its boots leaves nothing for
+the next. Contract: `docs/dev/design-autotest-harness-core.md` -> "Two-boot lanes (the
+relaunch)"; smoke legs `test_run_smoke.TwoBootSmokeTests` (fake modes `pass` and
+`rewatch-abandon-hang`), pure cells `test_hlib.RelaunchStepTests`.
 
 ## Watch lanes: looping a mission for the owner to watch (`run.py --hold`)
 

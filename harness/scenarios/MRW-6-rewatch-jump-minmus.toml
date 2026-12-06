@@ -1,0 +1,169 @@
+schema = 1
+id = "MRW-6-rewatch-jump-minmus"
+# =====================================================================================
+# MISSION REWATCH, JUMPS ACROSS A WHOLE MINMUS LANDING: IN A REWATCH OF A REAL CAREER'S
+# MINMUS LANDER, THE PROFILE OPENS THE WAY F OPENS IT, ITS ROWS WARP FORWARD TO MOMENTS
+# THAT ARE NOT NEXT TO EACH OTHER, A RUNNING JUMP STOPS ON THE ROW'S x, A PASSED ROW IS
+# REFUSED, AND THE SAVE COMES BACK EXACTLY AS IT WAS.
+#
+# AUTHORED 2026-12-02 (todo MISSION-REWATCH-JUMP, docs/dev/design-mission-rewatch.md 13;
+# owner request 2026-12-02: "use the Minmus III lander mission from my steam game save to
+# augment MRW-5 for warping to various moments (not only consecutive)"; seam commands are
+# fine "as long as they do what the buttons from the mission profile window would do").
+# LIVE-PROVEN on its first flight: `2026-12-02_1747` PASS attempt 1 (177 s, c1-career lease, deployed
+# sha256 prefix 9fcbbf2b56de2a11): errS -0.24, -0.25, -0.24, -0.23; the stop dropped rateIndex 5 to 1x;
+# Liftoff refused; restore verified, careerCompare clean.
+#
+# HOST: the operator-local fixture `minmus3-c1` (GITIGNORED, staged on the owner's PC only from
+# his Steam career with harness/tools/stage_local_fixture.py; owner decision 2026-12-02: a local
+# copy on the PC, never committed). It holds `persistent` only, and the committed tree
+# a42f8e2f0d6d438084c8dbf4b9875c51 ("Minmus III - SPL"): launch UT 520154.4, a Minmus transfer,
+# capture and orbit, landed at UT 1171464.6, with its launch save `parsek_rw_4e3237`. Every
+# Profile row sits on the root line aeeec27038ea49be9bbe2cba35a61067 (the tree's root recording).
+# The rows this lane jumps to (key -> target UT, lead 10 s, 30 s before a touchdown):
+#   event Burn 520762.44 (the circularization burn)      -> 520752.44
+#   event SoiEntry 655726.27 (Entered Minmus SOI)        -> 655716.27
+#   burns Deorbit 1170689.18 (Descent, Deorbit burns (4)) -> 1170679.18
+#   event Touchdown 1171374.12                           -> 1171344.12
+# and Liftoff 520155.53, already passed when it is pressed. The watched line's chain seams sit
+# at 520327.7, 520783.6, 664480.5, 1171195.6 and 1171374.1.
+#
+# WHAT IT PROVES (design 13; every press goes through the same entry point as the window's):
+#   1. `Rewatch op=profile show=open` opens the Profile through the F key's own body
+#      (`seam: Profile window opened`).
+#   2. Non-consecutive forward jumps by row key (`op=jump row=<key>`, the row's `>`): from the
+#      pad to the circularization burn, skipping the Circularization phase row; to Entered
+#      Minmus SOI across the transfer coast; on to the Minmus orbit's burns, skipping the
+#      capture burn and about 5.9 days of game time; and to the touchdown, skipping the Descent
+#      phase row. Each arrives at 1x under 1 s from its target, the far watch still following.
+#   3. A running jump stops on the row's `x` (`op=jumpstop`, reason profile-stop): a jump to the
+#      touchdown started across the 5.9 day coast (`await=start` answers once it runs above 1x)
+#      is stopped, and time warp goes back to 1x (`Jump cancelled reason=profile-stop ... time
+#      warp back to 1x`); the next jump starts from where it stopped.
+#   4. A row behind the clock is refused (`Liftoff`, `jump-refused:jump-target-passed`): time
+#      only moves forward in a rewatch.
+#   5. `Rewatch op=stop` restores the folder (`verified=True`) and returns cold; the save after
+#      equals the save before the entry (careerCompare mrw6-ref vs mrw6-after, gating).
+#
+# LOCAL FIXTURE RULES (harness/fixtures/local-saves/README.md): tier operator; no committed
+# suite reads the fixture; a run without it is refused pre-boot INVALID(staging). Every pin is
+# mechanism-level (the jump, stop and refusal lines, the restore), keyed on the row keys above.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the owner's own flight (no mission is flown here).
+#   2 no idle waits: the jumps are the waits; one 5 s explicit-UT WarpToUT at 1x.
+#   3 minimal dwells: 5 s at 1x after the last arrival.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: errS pinned under 1 s on every arrival.
+#   8 tier: operator (local fixture).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch jumps on the owner's Minmus III lander (operator-local fixture minmus3-c1, c1-career): Rewatch op=start enters the pad countdown; op=profile opens the Profile the way F does; op=jump row=<key> warps forward to non-consecutive moments (the circularization burn, Entered Minmus SOI, the Minmus orbit burns, the touchdown), each arriving at 1x under 1 s from target; op=jumpstop stops a running jump on the row's x and time warp goes back to 1x; a passed row (Liftoff) is refused; op=stop restores the folder (verified) and the save after equals the save before (careerCompare)."
+instanceProfile = "c1-career"
+tags = ["MRW-6", "rewatch", "far-watch", "watch-mode", "minmus", "career", "save-compare",
+        "warp-rails", "operator-local-fixture", "mission-profile", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/minmus3-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: LoadGame 300 + SaveGame 120 + Rewatch start 420 + six jumps 240 each +
+# jumpstop 60 + WarpToUT 60 + Rewatch stop 420 + SaveGame 120 + the inert steps = about 3000;
+# runtime 3600.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "mrw6-ref" },                                            expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "start", tree = "a42f8e2f0d6d438084c8dbf4b9875c51" }, label = "rw", expect = "OK", budget = 420 },
+  # F: the Profile opens on the rewatched mission.
+  { cmd = "Rewatch",    args = { op = "profile", show = "open" },                    label = "pf",  expect = "OK" },
+  # The circularization burn, skipping the Circularization phase row.
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762.44" },     label = "j1", expect = "OK", budget = 240 },
+  # Entered Minmus SOI, across the transfer coast.
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:SoiEntry:655726.27" }, label = "j2", expect = "OK", budget = 240 },
+  # The touchdown's > pressed, answered once the warp runs; then its x stops it mid-coast.
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374.12", await = "start" }, label = "j3", expect = "OK", budget = 240 },
+  { cmd = "Rewatch",    args = { op = "jumpstop" },                                   label = "xs",  expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "status" },                                                  expect = "OK" },
+  # The Minmus orbit's burns, skipping the capture burn, from where the stop left the clock.
+  { cmd = "Rewatch",    args = { op = "jump", row = "burns:aeeec27038ea49be9bbe2cba35a61067:Deorbit:1170689.18" }, label = "j4", expect = "OK", budget = 240 },
+  # The touchdown (30 s before it), skipping the Descent phase row.
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374.12" }, label = "j5", expect = "OK", budget = 240 },
+  # Liftoff is behind the clock: no going back.
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Liftoff:520155.53" },  label = "back", expect = "ERROR", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
+  # 1x after the arrival: the far watch keeps following.
+  { cmd = "WarpToUT",   args = { ut = "${j5.ut+5}", maxRate = "1" },                                 expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "profile", show = "close" },                                 expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
+  { cmd = "SaveGame",   args = { name = "mrw6-after" },                                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                          expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw6-ref", candidate = "mrw6-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # F's body, pressed by the seam: the Profile opens on the rewatched mission.
+  "\\[Rewatch\\] seam: Profile window opened mission=\"[^\"\\n]*\" tree=a42f8e2f0d6d438084c8dbf4b9875c51",
+  # Every jump is the row's own press (source=seam, the key the window's > carries).
+  "\\[Rewatch\\] Jump requested row=event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762\\.44 [^\\n]*source=seam",
+  "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762\\.44 [^\\n]*errS=-?0\\.[0-9]+ ",
+  "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:SoiEntry:655726\\.27 [^\\n]*errS=-?0\\.[0-9]+ ",
+  "\\[Rewatch\\] Jump arrived row=burns:aeeec27038ea49be9bbe2cba35a61067:Deorbit:1170689\\.18 [^\\n]*errS=-?0\\.[0-9]+ ",
+  "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374\\.12 [^\\n]*errS=-?0\\.[0-9]+ ",
+  # The x: the running jump to the touchdown stops and time warp goes back to 1x.
+  "\\[Rewatch\\] Jump cancelled reason=profile-stop row=event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374\\.12 [^\\n]*time warp back to 1x",
+  # The passed row is refused, nothing moves.
+  "\\[Rewatch\\] Jump refused reason=jump-target-passed row=event:aeeec27038ea49be9bbe2cba35a61067:Liftoff:520155\\.53 ",
+  # The jumps in order: two arrivals, the stop, two more arrivals, the refusal.
+  "(?s)\\[Rewatch\\] Jump arrived row=event:[^\\n]*:Burn:520762\\.44 .*?\\[Rewatch\\] Jump arrived row=event:[^\\n]*:SoiEntry:.*?\\[Rewatch\\] Jump cancelled reason=profile-stop .*?\\[Rewatch\\] Jump arrived row=burns:.*?\\[Rewatch\\] Jump arrived row=event:[^\\n]*:Touchdown:.*?\\[Rewatch\\] Jump refused reason=jump-target-passed ",
+  "\\[Rewatch\\] seam: Profile window closed ",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Jump cancelled reason=(?!profile-stop\\b)",
+  "\\[Rewatch\\] Jump refused reason=(?!jump-target-passed\\b)",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Ending reason=",
+  "end-hold-expired",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

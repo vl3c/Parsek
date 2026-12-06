@@ -22,6 +22,12 @@ namespace Parsek
         RefusedWatchSettling,
         /// <summary>A hold far watch runs (the drone stays beside the ship): no follow switch.</summary>
         RefusedHoldWatch,
+        /// <summary>
+        /// A Mission Rewatch runs and the ghost is not a vessel of the rewatched mission
+        /// (design-mission-rewatch.md 2, owner ruling 2026-12-01 15:53Z): refused, greyed with
+        /// "Not available while rewatching".
+        /// </summary>
+        RefusedNotRewatchMission,
     }
 
     /// <summary>What a player's switch to another vessel does (design-far-watch.md 8.5).</summary>
@@ -141,10 +147,29 @@ namespace Parsek
         /// runs only the settled Following state takes a W: a follow switch when it follows a
         /// ghost, a hand-back for a ghost near the ship.
         /// </summary>
+        /// <remarks>
+        /// The Mission Rewatch cell (<paramref name="rewatch"/>, design-mission-rewatch.md 5.4):
+        /// a rewatch has no ship and no near watch, so once the watch is settled in Following a W
+        /// is always a follow (the watched ghost again included: no toggle off, the rewatch
+        /// leaves by its own controls), and a ghost with no reading is refused. A ghost that is
+        /// not a vessel of the rewatched mission (<paramref name="rewatchMember"/> false) is
+        /// refused first (design-mission-rewatch.md 2: only the mission's vessels can be watched).
+        /// </remarks>
         internal static FarWatchWatchRequest DecideWatchRequest(
             FarWatchState state, bool followingGhost, bool ghostResolvable, bool isWatchedIndex,
-            bool ghostOnShipBody, double distanceToShip, bool startAllowed)
+            bool ghostOnShipBody, double distanceToShip, bool startAllowed, bool rewatch = false,
+            bool rewatchMember = true)
         {
+            if (rewatch)
+            {
+                if (!rewatchMember)
+                    return FarWatchWatchRequest.RefusedNotRewatchMission;
+                if (state != FarWatchState.Following)
+                    return FarWatchWatchRequest.RefusedWatchSettling;
+                if (isWatchedIndex)
+                    return FarWatchWatchRequest.FollowInFarWatch;
+                return ghostResolvable ? FarWatchWatchRequest.FollowInFarWatch : FarWatchWatchRequest.RefusedNoReading;
+            }
             if (isWatchedIndex)
                 return FarWatchWatchRequest.NearWatch;
             bool finite = IsFinite(distanceToShip);
@@ -182,6 +207,7 @@ namespace Parsek
                 case FarWatchWatchRequest.RefusedUnsafe: return startRefusalHover;
                 case FarWatchWatchRequest.RefusedWatchSettling: return SettlingHoverText;
                 case FarWatchWatchRequest.RefusedHoldWatch: return FarWatchShipSafety.StopWatchingFirstHoverText;
+                case FarWatchWatchRequest.RefusedNotRewatchMission: return CameraDroneIdentity.NotWhileRewatchingText;
                 default: return null;
             }
         }
@@ -295,7 +321,7 @@ namespace Parsek
             if (d == FarWatchWatchRequest.NearWatch)
                 return true;
             if (d == FarWatchWatchRequest.FarWatchDirect || d == FarWatchWatchRequest.FollowInFarWatch
-                || d == FarWatchWatchRequest.HandBackThenNearWatch)
+                || d == FarWatchWatchRequest.HandBackThenNearWatch || d == FarWatchWatchRequest.RefusedNotRewatchMission)
                 return false;
             return state == FarWatchState.Idle;
         }
@@ -387,6 +413,9 @@ namespace Parsek
             return skipUntilFrame >= 0 && frame <= skipUntilFrame;
         }
 
+        /// <summary>The jump kind a re-key to another loop copy reports on its post-window sample.</summary>
+        internal const string LoopCopyRekeyJumpKind = "LoopCopyRekey";
+
         /// <summary>The gee window is restarted when the ghost's body changes (an unknown previous body never restarts it).</summary>
         internal static bool ShouldRestartGeeWindow(string previousBody, string body)
         {
@@ -423,6 +452,41 @@ namespace Parsek
         internal static bool IsCrossBodyWrite(string droneBody, string targetBody)
         {
             return !string.Equals(droneBody, targetBody, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The active drone is put back on the floating origin every physics tick once it has
+        /// moved further than this (design-far-watch.md 6.3 step 6). Held packed at 1x, the drone
+        /// has no Krakensbane, so without it the camera crosses the world at orbital speed and
+        /// stock's 500 m threshold re-centres it several times a second; mods that read the camera
+        /// once per frame (Scatterer, EVE) then draw the atmosphere and clouds a step behind.
+        /// </summary>
+        internal const double OriginRecentreMeters = 1.0;
+
+        /// <summary>
+        /// Whether this physics tick puts the floating origin back on the drone (6.3 step 6):
+        /// only while the drone holds focus (the origin follows the active vessel), never during
+        /// Teardown, and only once it has drifted past <see cref="OriginRecentreMeters"/>.
+        /// A non-finite distance never shifts.
+        /// </summary>
+        internal static bool ShouldRecentreOriginOnDrone(bool droneActive, bool teardown, double droneDistanceFromOriginM)
+        {
+            if (!droneActive || teardown)
+                return false;
+            if (double.IsNaN(droneDistanceFromOriginM) || double.IsInfinity(droneDistanceFromOriginM))
+                return false;
+            return droneDistanceFromOriginM > OriginRecentreMeters;
+        }
+
+        /// <summary>
+        /// Whether a render-time origin distance sample counts (6.3 step 6): at 1x only (under
+        /// warp the drone moves further per tick by design) and only a finite distance.
+        /// </summary>
+        internal static bool ShouldSampleOriginDistance(double warpRate, double droneDistanceFromOriginM)
+        {
+            if (double.IsNaN(warpRate) || warpRate > 1.0 + 1e-6)
+                return false;
+            return !double.IsNaN(droneDistanceFromOriginM) && !double.IsInfinity(droneDistanceFromOriginM);
         }
 
         /// <summary>

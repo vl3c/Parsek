@@ -292,6 +292,17 @@ namespace Parsek
         internal System.Func<int, bool> IsGhostHeld;
 
         /// <summary>
+        /// Delegate set by the flight host: the slot is held before its start (the Mission Rewatch
+        /// countdown, design-mission-rewatch.md 5.4 as built): inside the hold window before its
+        /// activation start the ghost is drawn standing at its first point instead of being
+        /// destroyed. Null (every other scene) holds nothing.
+        /// </summary>
+        internal System.Func<int, bool> IsPreStartHeld;
+
+        // Slots drawn by the pre-start hold, for the one Info line per hold start.
+        private readonly HashSet<int> preStartHeldLogged = new HashSet<int>();
+
+        /// <summary>
         /// Delegate set by the policy: is the slot the later recording a continuation coast waits
         /// on to take its vessel over, with the clock at or past that recording's start (index,
         /// current UT)? Such a slot is exempt from the warp mesh hide, and past its end its
@@ -434,7 +445,10 @@ namespace Parsek
             // distances anyway — only the icon+text matters.
             bool suppressGhosts = GhostPlaybackLogic.ShouldSuppressGhostsInView(
                 ctx.mapViewEnabled, ctx.warpRate);
-            bool suppressVisualFx = GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate);
+            // The steady effects (plumes, RCS, reentry fire, engine sound) show at every warp the
+            // ghost is drawn at (owner ruling 2026-12-02); each one-off effect keeps its own gate.
+            bool suppressVisualFx = GhostPlaybackLogic.ShouldSuppressSteadyFx(ctx.warpRate);
+            NoteWarpFxPolicy(ctx.warpRate);
             RebuildAutoLoopLaunchScheduleCache(trajectories, ctx.autoLoopIntervalSeconds);
 
             ResetPerFramePlaybackCounters(suppressGhosts);
@@ -597,6 +611,11 @@ namespace Parsek
             // then let the loop render as usual.
             TryQueueLoopFirstRunSpawn(i, traj, f, ctx, activationStartUT, hasPointData);
 
+            if (TryRenderPreStartHold(i, traj, f, ctx, activationStartUT,
+                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                    ref state, ref ghostActive))
+                return;
+
             if (ctx.currentUT < activationStartUT)
             {
                 completedEventFired.Remove(i);
@@ -728,9 +747,11 @@ namespace Parsek
             // over branch-0 chain peers, so chainEndUT >= EndUT and
             // inRange implies !pastEffectiveEnd. Shadow firing here
             // therefore cannot collide with the past-end branch below.
-            int chainNextIndex = ResolveChainNextIndex != null
-                ? ResolveChainNextIndex(i)
-                : -1;
+            // The chain-next slot is read only by the shadow check (in range) and by the stale
+            // past-end cleanup step (a slot that still holds ghost state). The host resolver
+            // scans the whole committed list, so an ended slot with no ghost state, the common
+            // case for most of a long career, skips it (todo PLAYBACK-MAINLOOP-COST-PER-RECORDING).
+            int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange, state);
             bool continuationHasActiveGhost = chainNextIndex >= 0
                 && HasActiveGhost(chainNextIndex);
             // Defensive: never shadow the watched head. WatchModeController
@@ -806,6 +827,29 @@ namespace Parsek
             // which re-evaluates it after FireDeferredFrameEvents in this same frame.
             ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state,
                 chainNextIndex, continuationHasActiveGhost);
+        }
+
+        /// <summary>
+        /// Whether <see cref="UpdatePlaybackEntry"/> needs the chain-next slot for an entry that
+        /// reached the chain-seam step: the shadow check reads it only in range, and the stale
+        /// past-end cleanup step returns at once for a slot with no ghost state. Every other
+        /// entry would discard the value, so the O(committed) host lookup is not made. Pure.
+        /// </summary>
+        internal static bool ShouldResolveChainNextForEntry(bool inRange, bool hasGhostState)
+        {
+            return inRange || hasGhostState;
+        }
+
+        /// <summary>
+        /// The chain-next slot of entry <paramref name="i"/> when
+        /// <see cref="ShouldResolveChainNextForEntry"/> says it will be read, else -1 (the value
+        /// an engine with no resolver uses).
+        /// </summary>
+        private int ResolveChainNextIndexForEntry(int i, bool inRange, GhostPlaybackState state)
+        {
+            if (ResolveChainNextIndex == null || !ShouldResolveChainNextForEntry(inRange, state != null))
+                return -1;
+            return ResolveChainNextIndex(i);
         }
 
         /// <summary>
@@ -1124,7 +1168,9 @@ namespace Parsek
             int watched = ctx.protectedIndex;
             GhostPlaybackLogic.WarpHideWatchExemption exemption = ClassifyWarpHideWatchExemptionFor(i, watched);
             if (exemption == GhostPlaybackLogic.WarpHideWatchExemption.None)
-                return false;
+                // The recording the watch moves to at a chain seam or branch must be built at
+                // any warp, or the watch holds its ended ghost until the hide lifts.
+                return ExemptWatchSuccessorFromWarpHide(i, ctx);
             ParsekLog.InfoRateLimited("Engine", "warp-hide-watched-exempt-" + i.ToString(CultureInfo.InvariantCulture),
                 GhostPlaybackLogic.FormatWarpHideWatchExemptionLine(i, watched, exemption, ctx.warpRate), 5.0);
             return true;

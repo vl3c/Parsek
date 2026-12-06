@@ -756,5 +756,49 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Playback]")
                 && l.Contains("Ghost camera pre-cull skipped non-Re-Fly reapply entries: count=4"));
         }
+
+        // --- the loop-unit watch exit ---
+
+        [Theory]
+        [InlineData(true, false, false, false)]   // a mission loop member: the watch stays
+        [InlineData(true, true, true, false)]
+        [InlineData(false, true, false, false)]   // looping on its own Loop toggle, never a member: stays
+        [InlineData(false, false, false, true)]   // no loop at all: exit
+        [InlineData(false, false, true, true)]    // dropped from the mission loop: exit
+        [InlineData(false, true, true, true)]     // dropped from the mission loop, own toggle on: exit
+        public void ShouldExitWatchForLeftLoopUnit_KeepsAPlainLoopWatch(
+            bool isUnitMember, bool loopsOnItsOwn, bool wasUnitMember, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPlaybackHost.ShouldExitWatchForLeftLoopUnit(
+                isUnitMember, loopsOnItsOwn, wasUnitMember));
+        }
+
+        [Fact]
+        public void RecordingLoopsOnItsOwn_ReadsTheEnginesLoopDecision()
+        {
+            var launch = new Recording { RecordingId = "a", LaunchSiteName = "LaunchPad", LoopPlayback = true };
+            launch.Points.Add(new TrajectoryPoint { ut = 100 });
+            launch.Points.Add(new TrajectoryPoint { ut = 200 });
+            Assert.True(WatchModeController.RecordingLoopsOnItsOwn(launch));
+            launch.LoopPlayback = false;
+            Assert.False(WatchModeController.RecordingLoopsOnItsOwn(launch));
+
+            // A coast row the load's optimizer split off a looped recording: no launch site, no
+            // atmospheric phase, so the table offers no Loop toggle, but the row keeps the loop
+            // and the engine draws it looping (FW-30 flight 5, 2026-12-01_2336).
+            var coast = new Recording { RecordingId = "c", SegmentPhase = "exo", LoopPlayback = true };
+            coast.Points.Add(new TrajectoryPoint { ut = 212.2 });
+            coast.Points.Add(new TrajectoryPoint { ut = 853.7 });
+            Assert.False(Recording.IsLoopableRecording(coast));
+            Assert.True(WatchModeController.RecordingLoopsOnItsOwn(coast));
+
+            // Too short to loop, or a single point: the engine draws no cycle.
+            var blip = new Recording { RecordingId = "b", LaunchSiteName = "LaunchPad", LoopPlayback = true };
+            blip.Points.Add(new TrajectoryPoint { ut = 100 });
+            Assert.False(WatchModeController.RecordingLoopsOnItsOwn(blip));
+            blip.Points.Add(new TrajectoryPoint { ut = 100.5 });
+            Assert.False(WatchModeController.RecordingLoopsOnItsOwn(blip));
+            Assert.False(WatchModeController.RecordingLoopsOnItsOwn(null));
+        }
     }
 }

@@ -11,7 +11,8 @@ namespace Parsek.Tests
     /// <c>scripts/refactor/split_recordingstableui.py</c> is now <c>RecordingsTableUI.cs</c>
     /// (every field, constant, property, nested state type and the constructor, plus the
     /// lifecycle, navigation, rename and testing seams) and the nine
-    /// <c>RecordingsTableUI.&lt;Area&gt;.cs</c> files that script writes. A source gate that read
+    /// <c>RecordingsTableUI.&lt;Area&gt;.cs</c> files that script writes, plus the section headers
+    /// file (<c>RecordingsTableUI.SectionHeaders.cs</c>) added after the split. A source gate that read
     /// "RecordingsTableUI.cs" as a whole reads exactly that set as one text: the main file
     /// first, then the area files in ordinal file-name order, each file whole, so a member's
     /// body is never split across the join. A gate that reads ONE method (or an anchored span
@@ -24,6 +25,7 @@ namespace Parsek.Tests
         internal const string GroupTree = "RecordingsTableUI.GroupTree.cs";
         internal const string LoopPeriod = "RecordingsTableUI.LoopPeriod.cs";
         internal const string RewindColumns = "RecordingsTableUI.RewindColumns.cs";
+        internal const string SectionHeaders = "RecordingsTableUI.SectionHeaders.cs";
         internal const string SortAndStatus = "RecordingsTableUI.SortAndStatus.cs";
         internal const string TableRows = "RecordingsTableUI.TableRows.cs";
         internal const string UnfinishedFlights = "RecordingsTableUI.UnfinishedFlights.cs";
@@ -32,7 +34,7 @@ namespace Parsek.Tests
 
         internal static readonly string[] SplitFileNames =
         {
-            GroupAggregates, GroupTree, LoopPeriod, RewindColumns, SortAndStatus, TableRows,
+            GroupAggregates, GroupTree, LoopPeriod, RewindColumns, SectionHeaders, SortAndStatus, TableRows,
             UnfinishedFlights, WatchButton, Window,
         };
 

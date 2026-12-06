@@ -279,7 +279,7 @@ namespace Parsek.Tests
             Assert.Empty(refusedDuring);
             Assert.Same(stage, RecordingStore.FindRecordingById(StageId));
             Assert.Contains(logLines, l => l.Contains("[" + PredictedEndingRecovery.LogTag + "]")
-                && l.Contains("Deferred recovery of committed predicted crashes skipped")
+                && l.Contains("Deferred recovery of committed predicted endings skipped")
                 && l.Contains("a Re-Fly session is active"));
 
             // A payout row tagged to the stage is never read as the recovery.
