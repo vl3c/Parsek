@@ -89,6 +89,8 @@ Not released yet.
   from one stretch to the next. (DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM)
 - **Loading a save from the main menu no longer briefly gives the career reputation and firsts**
   from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
+- **Merging a Re-Fly no longer writes later flights' reputation and firsts into the career**
+  before its first save. (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE)
 
 ## 1.0.4
 
