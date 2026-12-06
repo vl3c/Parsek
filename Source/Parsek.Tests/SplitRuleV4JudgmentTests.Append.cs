@@ -297,7 +297,9 @@ namespace Parsek.Tests
             double commitEnd = SplitRuleV4.CommitEndOf(oldTip);
             FlyOn(liveTip, Build("ap-later", commitEnd, Burn(20), Rails(4000, "Kerbin", 900000, 0.05)));
 
-            HashSet<string> kept = TreeCommitService.AppendLaterFlightsOfVersion4Rows(committed, live);
+            HashSet<string> kept = TreeCommitService.AppendLaterFlightsOfVersion4Rows(
+                committed, live, out List<TreeCommitService.LaterFlightLink> links);
+            Assert.Single(links);
             Assert.Contains("ap1", kept);
             Assert.Same(oldTip, live.Recordings["ap1"]);
             Recording piece = live.Recordings.Values.Single(r => r.RecordingId != "ap1");

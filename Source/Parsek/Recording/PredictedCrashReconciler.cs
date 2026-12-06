@@ -385,7 +385,7 @@ namespace Parsek
             RecordingEndpointResolver.RefreshEndpointDecision(rec, context, logDecision: false);
             result.NewTerminal = rec.TerminalStateValue;
 
-            if (!TreeCommitService.CommitTree(clone))
+            if (!TreeCommitService.CommitTree(clone, TreeCommitKind.EndingRewrite))
             {
                 result.Reason = "commit-refused";
                 return LogRefused(result, committedTree, recordingId, context);
@@ -463,7 +463,7 @@ namespace Parsek
             }
             result.NewTerminal = rec.TerminalStateValue;
 
-            if (!TreeCommitService.CommitTree(clone))
+            if (!TreeCommitService.CommitTree(clone, TreeCommitKind.EndingRewrite))
             {
                 result.Reason = "commit-refused";
                 return LogDeletionRefused(result, committedTree, recordingId, context);

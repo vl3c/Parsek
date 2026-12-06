@@ -4,8 +4,71 @@ using System.Globalization;
 
 namespace Parsek
 {
+    /// <summary>
+    /// What a tree commit is (<see cref="TreeCommitService.CommitTree"/>). It decides one thing:
+    /// whether a copy of a committed tree (same id, another object) is read as a later flight of
+    /// its committed ships (split rule version 4, design-split-rule-v4.md 5.4).
+    /// </summary>
+    internal enum TreeCommitKind
+    {
+        /// <summary>A flight: a new tree, the pending tree, or the live copy a restore or a
+        /// resumed committed vessel flew on. A copy of a committed tree holding version-4 rows
+        /// gets the later-flight append.</summary>
+        Flight = 0,
+
+        /// <summary>A deliberate rewrite of a committed ending: a deep clone of a committed tree
+        /// whose ending the caller changed (a recovery of a predicted ending, owner ruling Q13;
+        /// a predicted ending stock contradicted; a predicted touchdown stock deleted, P-STOCK /
+        /// Q4d). No flight happened, so nothing is appended and no committed row is kept in
+        /// place of the clone: the clone replaces the committed tree as under split rules 1 to 3.</summary>
+        EndingRewrite = 1,
+    }
+
     internal static partial class TreeCommitService
     {
+        /// <summary>
+        /// One link of the version-4 append (design 5.4), planned before the commit decides and
+        /// written by <see cref="ApplyLaterFlightLinks"/> only once the commit is certain to go
+        /// through, so a refused commit leaves the committed old tip as it was.
+        /// </summary>
+        internal sealed class LaterFlightLink
+        {
+            internal Recording OldTip;
+            internal Recording Piece;
+            internal double CommitEnd;
+            /// <summary>The chain id the old tip takes when it was no chain piece yet (index 0);
+            /// null when it already was one.</summary>
+            internal string ChainIdForUnchainedOldTip;
+        }
+
+        /// <summary>
+        /// Whether the commit of <paramref name="incoming"/> runs the version-4 later-flight
+        /// append against <paramref name="committed"/> (design 5.4): only a copy of a committed
+        /// tree (same id, another object) committed as a flight (<see cref="TreeCommitKind.Flight"/>)
+        /// outside a Re-Fly session on that tree (5.3 governs a Re-Fly tree). An ending rewrite
+        /// (<see cref="TreeCommitKind.EndingRewrite"/>) is never a later flight: its clone's
+        /// predicted descent samples would read as flown data, and the kept committed row would
+        /// make the rewrite a no-op duplicate. <paramref name="reason"/> names a refusal (null
+        /// when it runs). Pure.
+        /// </summary>
+        internal static bool ShouldRunLaterFlightAppend(
+            RecordingTree committed, RecordingTree incoming, TreeCommitKind kind,
+            string activeReFlyTreeId, out string reason)
+        {
+            reason = null;
+            if (committed == null || incoming == null || ReferenceEquals(committed, incoming))
+                reason = "not-a-copy";
+            else if (!string.Equals(committed.Id, incoming.Id, StringComparison.Ordinal))
+                reason = "other-tree";
+            else if (string.Equals(activeReFlyTreeId, incoming.Id, StringComparison.Ordinal))
+                reason = "re-fly-session";
+            else if (kind == TreeCommitKind.EndingRewrite)
+                reason = "ending-rewrite";
+            else if (kind != TreeCommitKind.Flight)
+                reason = "unknown-kind";
+            return reason == null;
+        }
+
         /// <summary>
         /// Split rule version 4, a later flight of a committed ship (docs/dev/design-split-rule-v4.md
         /// 5.4, "append, never fold"). Runs at the commit of a live copy of
@@ -25,7 +88,8 @@ namespace Parsek
         ///   appended to the old tip's chain (same chain id and branch, the next index); the clone's
         ///   copy of the committed data is dropped (a difference from the committed data Warns and
         ///   the committed rows are kept anyway);</description></item>
-        ///   <item><description>the link writes the old tip in exactly the ways 5.4 lists: the
+        ///   <item><description>the link (written later, by <see cref="ApplyLaterFlightLinks"/>)
+        ///   writes the old tip in exactly the ways 5.4 lists: the
         ///   chain id and index 0 when it was no chain piece yet, the predicted part after the
         ///   commit end (<see cref="SplitRuleV4.DropPredictedPartAtLink"/>), and its derived crew
         ///   end states cleared so the next population reads it as a chain middle; the spawn
@@ -33,18 +97,23 @@ namespace Parsek
         /// </list>
         /// When the cut is refused the live copy stays (the version 1 to 3 path, Warn). One Info
         /// summary when anything was kept or appended. Returns the ids whose committed instance
-        /// the incoming tree now holds (the commit keeps their content as it is).
+        /// the incoming tree now holds (the commit keeps their content as it is). The old tip
+        /// is not written here: the link's writes on it come back in <paramref name="links"/>,
+        /// for <see cref="ApplyLaterFlightLinks"/> once the commit is certain to go through.
+        /// Run only when <see cref="ShouldRunLaterFlightAppend"/> says so.
         /// </summary>
-        internal static HashSet<string> AppendLaterFlightsOfVersion4Rows(RecordingTree committed, RecordingTree incoming)
+        internal static HashSet<string> AppendLaterFlightsOfVersion4Rows(
+            RecordingTree committed, RecordingTree incoming, out List<LaterFlightLink> links)
         {
             var kept = new HashSet<string>(StringComparer.Ordinal);
+            links = new List<LaterFlightLink>();
             if (committed?.Recordings == null || incoming?.Recordings == null || ReferenceEquals(committed, incoming)
                 || !string.Equals(committed.Id, incoming.Id, StringComparison.Ordinal))
                 return kept;
 
             var ids = new List<string>(incoming.Recordings.Keys);
             ids.Sort(StringComparer.Ordinal);
-            int appended = 0, keptWhole = 0, refused = 0, mismatched = 0, linked = 0;
+            int appended = 0, keptWhole = 0, refused = 0, mismatched = 0;
             foreach (string id in ids)
             {
                 if (string.IsNullOrEmpty(id) || !committed.Recordings.TryGetValue(id, out Recording oldTip)) continue;
@@ -97,46 +166,86 @@ namespace Parsek
                 }
 
                 // The link (5.4): chain fields on an old tip that was no chain piece yet; the new
-                // piece is the chain's next index.
-                if (string.IsNullOrEmpty(oldTip.ChainId))
-                {
-                    oldTip.ChainId = live.ChainId;
-                    oldTip.ChainIndex = 0;
-                    oldTip.MarkFilesDirty();
-                }
-                piece.ChainId = oldTip.ChainId;
+                // piece is the chain's next index. The old tip itself is written only by
+                // ApplyLaterFlightLinks, after the commit's replace / union decision.
+                bool unchained = string.IsNullOrEmpty(oldTip.ChainId);
+                piece.ChainId = unchained ? live.ChainId : oldTip.ChainId;
                 piece.ChainBranch = oldTip.ChainBranch;
-                piece.ChainIndex = oldTip.ChainIndex + 1;
+                piece.ChainIndex = (unchained ? 0 : oldTip.ChainIndex) + 1;
                 piece.TreeId = incoming.Id;
                 piece.SegmentRole = null;
                 SplitRuleV4.StartAppendedPiece(piece);
-                string dropped = SplitRuleV4.DropPredictedPartAtLink(oldTip, commitEnd);
-                if (oldTip.CrewEndStates != null || oldTip.CrewEndStatesResolved)
+                links.Add(new LaterFlightLink
                 {
-                    oldTip.CrewEndStates = null;
-                    oldTip.CrewEndStatesResolved = false;
-                    oldTip.MarkFilesDirty();
-                }
+                    OldTip = oldTip,
+                    Piece = piece,
+                    CommitEnd = commitEnd,
+                    ChainIdForUnchainedOldTip = unchained ? live.ChainId : null,
+                });
 
                 incoming.Recordings[id] = oldTip;
                 incoming.Recordings[piece.RecordingId] = piece;
                 kept.Add(id);
                 appended++;
-                if (dropped != null) linked++;
                 ParsekLog.Info("RecordingStore",
                     $"CommitTree: split rules v4 append: later flight of '{id}' (tree={committed.Id}) appended as " +
                     $"'{piece.RecordingId}' chain={piece.ChainId}:{piece.ChainIndex.ToString(CultureInfo.InvariantCulture)} " +
                     $"from the commit end {commitEnd.ToString("R", CultureInfo.InvariantCulture)} " +
-                    $"[{piece.StartUT.ToString("R", CultureInfo.InvariantCulture)},{piece.EndUT.ToString("R", CultureInfo.InvariantCulture)}]" +
-                    $" predictedPartDropped={(dropped ?? "none")}");
+                    $"[{piece.StartUT.ToString("R", CultureInfo.InvariantCulture)},{piece.EndUT.ToString("R", CultureInfo.InvariantCulture)}]");
             }
             if (appended > 0)
                 incoming.RebuildBackgroundMap();
             if (appended > 0 || keptWhole > 0 || refused > 0)
                 ParsekLog.Info("RecordingStore",
                     $"CommitTree: split rules v4 append summary tree={committed.Id} appended={appended} " +
-                    $"keptWhole={keptWhole} refused={refused} headMismatch={mismatched} predictedPartsDropped={linked}");
+                    $"keptWhole={keptWhole} refused={refused} headMismatch={mismatched}");
             return kept;
+        }
+
+        /// <summary>
+        /// The link's writes on each old tip (design 5.4), made once the commit of the appended
+        /// tree is certain to go through: the chain id and index 0 on an old tip that was no
+        /// chain piece yet, the predicted part after the commit end
+        /// (<see cref="SplitRuleV4.DropPredictedPartAtLink"/>), and its derived crew end states
+        /// cleared so the next population reads it as a chain middle. One Info summary when any
+        /// link was written.
+        /// </summary>
+        internal static void ApplyLaterFlightLinks(List<LaterFlightLink> links, string treeId)
+        {
+            if (links == null || links.Count == 0) return;
+            int written = 0, chained = 0, predictedDropped = 0, crewCleared = 0;
+            for (int i = 0; i < links.Count; i++)
+            {
+                LaterFlightLink link = links[i];
+                Recording oldTip = link?.OldTip;
+                if (oldTip == null) continue;
+                if (link.ChainIdForUnchainedOldTip != null && string.IsNullOrEmpty(oldTip.ChainId))
+                {
+                    oldTip.ChainId = link.ChainIdForUnchainedOldTip;
+                    oldTip.ChainIndex = 0;
+                    oldTip.MarkFilesDirty();
+                    chained++;
+                }
+                string dropped = SplitRuleV4.DropPredictedPartAtLink(oldTip, link.CommitEnd);
+                if (dropped != null) predictedDropped++;
+                if (oldTip.CrewEndStates != null || oldTip.CrewEndStatesResolved)
+                {
+                    oldTip.CrewEndStates = null;
+                    oldTip.CrewEndStatesResolved = false;
+                    oldTip.MarkFilesDirty();
+                    crewCleared++;
+                }
+                written++;
+                ParsekLog.Verbose("RecordingStore",
+                    $"CommitTree: split rules v4 link written on old tip '{oldTip.RecordingId}' (tree={treeId}) " +
+                    $"next='{link.Piece?.RecordingId}' chain={oldTip.ChainId}:{oldTip.ChainIndex.ToString(CultureInfo.InvariantCulture)} " +
+                    $"predictedPartDropped={(dropped ?? "none")}");
+            }
+            ParsekLog.Info("RecordingStore",
+                $"CommitTree: split rules v4 links written tree={treeId} links={written.ToString(CultureInfo.InvariantCulture)} " +
+                $"chained={chained.ToString(CultureInfo.InvariantCulture)} " +
+                $"predictedPartsDropped={predictedDropped.ToString(CultureInfo.InvariantCulture)} " +
+                $"crewEndStatesCleared={crewCleared.ToString(CultureInfo.InvariantCulture)}");
         }
     }
 }

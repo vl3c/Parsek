@@ -497,7 +497,7 @@ namespace Parsek
                     PredictedEndingRecovery.LogRefused(context, committedTree.Id, target.RecordingId, reason);
                     continue;
                 }
-                if (!TreeCommitService.CommitTree(clone))
+                if (!TreeCommitService.CommitTree(clone, TreeCommitKind.EndingRewrite))
                 {
                     PredictedEndingRecovery.LogRefused(context, committedTree.Id, target.RecordingId, "commit-refused");
                     continue;

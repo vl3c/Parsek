@@ -87,7 +87,7 @@ namespace Parsek
         /// nothing of <paramref name="tree"/> reached the timeline. True when the tree is on
         /// the timeline after the call, an already-committed reference-equal tree included.
         /// </returns>
-        public static bool CommitTree(RecordingTree tree)
+        public static bool CommitTree(RecordingTree tree, TreeCommitKind kind = TreeCommitKind.Flight)
         {
             if (tree == null) return false;
             // A predicted chute touchdown committed while stock still holds its craft records
@@ -96,7 +96,7 @@ namespace Parsek
             if (tree.Recordings != null)
                 foreach (Recording rec in tree.Recordings.Values)
                     PredictedTouchdownStockFate.StampIfStockHoldsVesselNow(rec, "CommitTree");
-            bool committed = CommitTreeCore(tree);
+            bool committed = CommitTreeCore(tree, kind);
             // Rewind design section 1.8 rule 3: a tree that uses the vessel of another flight's
             // Re-Fly slot seals that slot for good; write it into the slot tip's MergeState.
             // Skipped while a Re-Fly marker is live (the merge's marker clear writes it).
@@ -109,7 +109,7 @@ namespace Parsek
             return committed;
         }
 
-        private static bool CommitTreeCore(RecordingTree tree)
+        private static bool CommitTreeCore(RecordingTree tree, TreeCommitKind kind)
         {
 
             // First-commit guard data (collapse-seal-into-mergestate plan §4.1):
@@ -131,9 +131,30 @@ namespace Parsek
             {
                 if (RecordingStore.CommittedTrees[i].Id == tree.Id)
                 {
-                    if (!ReferenceEquals(RecordingStore.CommittedTrees[i], tree)
-                        && !string.Equals(ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId, tree.Id, StringComparison.Ordinal))
-                        keptVersion4Ids = AppendLaterFlightsOfVersion4Rows(RecordingStore.CommittedTrees[i], tree);
+                    if (ShouldRunLaterFlightAppend(RecordingStore.CommittedTrees[i], tree, kind,
+                            ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId, out string appendSkip))
+                    {
+                        keptVersion4Ids = AppendLaterFlightsOfVersion4Rows(
+                            RecordingStore.CommittedTrees[i], tree, out List<LaterFlightLink> version4Links);
+                        // The link writes the committed old tips: only once the commit is certain
+                        // to go through (the replace gate or the flown-again union below; both
+                        // read the same pure predicates, which the link's writes do not move).
+                        if (version4Links.Count > 0)
+                        {
+                            if (ShouldReplaceCommittedTree(RecordingStore.CommittedTrees[i], tree, out _)
+                                || IsCommittedTreeFlownAgain(RecordingStore.CommittedTrees[i], tree, out _))
+                                ApplyLaterFlightLinks(version4Links, tree.Id);
+                            else
+                                ParsekLog.Warn("RecordingStore",
+                                    $"CommitTree: split rules v4 links not written for tree={tree.Id}: the commit will " +
+                                    $"be refused, so the committed old tips stay as they are " +
+                                    $"(links={version4Links.Count.ToString(CultureInfo.InvariantCulture)})");
+                        }
+                    }
+                    else if (appendSkip == "ending-rewrite")
+                        ParsekLog.Verbose("RecordingStore",
+                            $"CommitTree: split rules v4 append skipped for tree={tree.Id}: an ending rewrite of the " +
+                            "committed tree, not a later flight - the clone replaces the committed rows");
                     if (ReferenceEquals(RecordingStore.CommittedTrees[i], tree))
                     {
                         RecordingStore.Log($"[Parsek] WARNING: Tree '{tree.Id}' already committed — skipping duplicate");

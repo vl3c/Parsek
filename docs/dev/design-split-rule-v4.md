@@ -1478,11 +1478,42 @@ is unreachable (`previewRecording` is never set).
 
 CODEC / COMPARE / LOG: `RecordingTreeRecordCodec`, `RecordingSidecarStore`, `Recording` (copy,
 stamp, forwards), `RecordingTree.LoadRecordingFrom`, `ParsekScenario.HydrationRepair` and
-`LoadSteps`, `TreeCommitService` and `TreeReplaceDiff` and `LedgerOrchestrator.CommitRows`' replace
-refresh (an organized version-4 row is never replaced, 5.4), the log-only reads (`ParsekKSC`
+`LoadSteps`, `TreeReplaceDiff` and `LedgerOrchestrator.CommitRows`' replace refresh (an organized
+version-4 row is never replaced by a later flight, 5.4), the log-only reads (`ParsekKSC`
 cadence and spawn lines, `ParsekTrackingStation` markers, the polyline renderer, the engine's unit
 line end, `LedgerOrchestrator.Recovery`, `MergeDialog.Commit`, `TimelineBuilder`), and the GUI
 gallery's synthetic models.
+
+COMMIT (`TreeCommitService.CommitTree` / `CommitTreeCore`, the append's one caller; filed as
+CODEC / COMPARE before the step-4 review, which found it a writer): the append runs only for a
+commit that is a flight. Three callers commit a deep clone of a committed tree on purpose, to
+rewrite a committed ending, and no flight happened: `ParsekScenario.ApplyRecoveryOfCommittedPredictions`
+(a recovery of a predicted ending, owner ruling Q13), `PredictedCrashReconciler.ApplyContradiction`
+(a predicted ending stock contradicted) and `PredictedCrashReconciler.ApplyStockDeletion` (a
+predicted touchdown stock deleted, P-STOCK / Q4d). Run through the append, the first two lost their
+rewrite (the committed row swapped back into the clone, the replace gate saw no difference and
+refused the commit as a duplicate) and the third appended the clone's predicted descent samples as
+a flown chain piece. The rule: a commit names its kind (`TreeCommitKind`, a parameter of
+`CommitTree`); those three pass `EndingRewrite`, and `TreeCommitService.ShouldRunLaterFlightAppend`
+runs the append only for `Flight` (a copy of a committed tree, outside a Re-Fly session on it), so
+an ending rewrite replaces the committed rows as under split rules 1 to 3 (one Verbose line). The
+other production callers are flights: the scene-exit commit of the active tree
+(`ParsekFlightMergeFlow`, the live copy a restore or a resumed committed vessel flew on) and the
+pending-tree commit (`CommitPendingTree`). The in-game tests commit fresh trees. The caller list
+and each kind are pinned by `SplitRuleV4JudgmentTests.CommitCallers_EveryProductionCommitTreeCall_IsClassified`,
+so a new commit caller is classified when it lands. The link's writes on the old tip (chain fields,
+the predicted part, the crew end states) are planned by the append and made only once the commit
+is certain to go through (`ApplyLaterFlightLinks`, behind the same pure predicates the replace gate
+and the flown-again union read, which the link's writes do not move), so a refused commit leaves
+the committed row as it was. Not deferred: the cut of the live copy itself, whose split bookkeeping
+retags the live recording's ledger actions, events and pending science after the commit end to the
+new piece's id; on a refused commit (a copy that lacks a committed recording and carries no
+flown-again evidence, so the later flight is dropped as a duplicate anyway) those rows name a piece
+that never reaches the timeline. Cells: the three rewrite twins at version 4 beside their version 3
+cells (`RecoveryOverridesPredictedCrashTests`, `PredictedTouchdownStockFateTests`), the commit-kind
+pair and the refused-commit cell in `SplitRuleV4JudgmentTests.CommitKind.cs`, with source gates on
+the two playback wirings of a linked old tip (`endIsLinkedOldTip` stamped in
+`ParsekFlightPlaybackHost`, the past-end explosion behind `ShouldPlayEndingEffectsAtPastEnd`).
 
 Needs an owner decision: none. No reader needed the old tip to give its fields up, so the
 `v4CommittedEndOrbit` fallback is not taken.
@@ -1833,7 +1864,8 @@ Report the numbers in the PR; any change to a rule here goes back through review
    As built (decisions where the text left a choice; versions 1 to 3 byte-identical throughout):
    - The append (`TreeCommitService.LaterFlightAppend.cs`, called from `CommitTreeCore` when an
      incoming tree shares a committed tree's id, before the union / replace decision, and not when
-     a live Re-Fly marker names the tree, 5.3) covers every committed version-4 row, organized or
+     a live Re-Fly marker names the tree, 5.3, nor for an ending rewrite, `TreeCommitKind.EndingRewrite`,
+     "5.4 reader audit", COMMIT) covers every committed version-4 row, organized or
      pending: a pending row held by a live copy is judged as it stands (1.6). A version-4 row
      whose live copy has no data past the commit end (`ResolveRecordedEndUT`, 1 ms tolerance)
      keeps its committed instance: the clone, a clone-only Q1b drop included, never replaces it.
@@ -1849,7 +1881,8 @@ Report the numbers in the PR; any change to a rule here goes back through review
      (as written); an old tip that already has a chain successor keeps the committed instance and
      appends nothing (a live copy of a non-tip row); a cut that cannot be made falls back to the
      version 1 to 3 replace (the flight is kept, the row changes).
-   - The link: the chain fields of an unchained old tip (`ChainId` of the live copy, index 0);
+   - The link, written only once the commit is certain to go through (`ApplyLaterFlightLinks`):
+     the chain fields of an unchained old tip (`ChainId` of the live copy, index 0);
      the predicted part (`SplitRuleV4.DropPredictedPartAtLink`: predicted orbit segments past the
      commit end removed or clipped, sections past it made only of predicted checkpoints removed,
      the predicted descent removed, an `ExplicitEndUT` past the commit end clamped to it, so the
