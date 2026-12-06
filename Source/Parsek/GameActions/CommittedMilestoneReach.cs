@@ -1118,7 +1118,10 @@ namespace Parsek
     /// backward clock only reseeds.
     /// <para>The first valid frame seeds. When a committed mirrored row already lies at or
     /// before that clock it also runs the pass once (reason <c>&lt;scene&gt;-clock-seed</c>),
-    /// as soon as stock's contract list has loaded: a scene whose load deferred the patch ran
+    /// as soon as stock's contract list has loaded (a career game with no contract system yet
+    /// keeps waiting; a sandbox or science game has none and runs at once,
+    /// <see cref="KspStatePatcher.DecideContractMirrorSeedReadiness"/>; the wait lasts at most
+    /// the scene, whose next instance builds a new cursor): a scene whose load deferred the patch ran
     /// no pass with a clock (the clock is not trusted inside OnLoad), so a contract the
     /// committed timeline already ended would otherwise stay Active in stock until the next
     /// crossing (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK). The pass is add-only, so
@@ -1131,11 +1134,17 @@ namespace Parsek
         private readonly string reason;
         private readonly Func<double, double> nextRowUTAfter;
         private readonly Action<double, string> apply;
-        private readonly Func<bool> seedPassReady;
+        private readonly Func<KspStatePatcher.ContractMirrorSeedReadiness> seedPassReadiness;
+
+        /// <summary>A wait line repeats at most once per this many waiting frames.</summary>
+        internal const int SeedWaitLogEveryFrames = 300;
+
+        private KspStatePatcher.ContractMirrorSeedReadiness? lastWaitLogged;
+        private int waitFrames;
+        private int waitFramesAtLastLog;
 
         private double lastUT = double.NaN;
         private bool seedPassPending;
-        private bool seedPassWaitLogged;
         private int cachedLedgerVersion = int.MinValue;
         private int cachedTombstoneVersion = int.MinValue;
         private double cachedAfterUT = double.NaN;
@@ -1146,19 +1155,19 @@ namespace Parsek
         /// on the ledger and tombstone versions.</param>
         /// <param name="apply">Test seam; defaults to <see cref="CommittedMilestoneReach.Apply"/>
         /// over the effective ledger.</param>
-        /// <param name="seedPassReady">Test seam; defaults to stock's contract list being
-        /// loaded (<see cref="KspStatePatcher.IsContractSystemReadyForMirror"/>).</param>
+        /// <param name="seedPassReadiness">Test seam; defaults to the live contract system
+        /// (<see cref="KspStatePatcher.ReadContractMirrorSeedReadiness"/>).</param>
         internal CommittedMilestoneClockCursor(
             string reasonPrefix,
             Func<double, double> nextRowUTAfter = null,
             Action<double, string> apply = null,
-            Func<bool> seedPassReady = null)
+            Func<KspStatePatcher.ContractMirrorSeedReadiness> seedPassReadiness = null)
         {
             reason = (string.IsNullOrEmpty(reasonPrefix) ? "scene" : reasonPrefix) + "-clock";
             this.nextRowUTAfter = nextRowUTAfter;
             this.apply = apply
                 ?? ((ut, why) => CommittedMilestoneReach.Apply(EffectiveState.ComputeELS(), ut, why));
-            this.seedPassReady = seedPassReady ?? KspStatePatcher.IsContractSystemReadyForMirror;
+            this.seedPassReadiness = seedPassReadiness ?? KspStatePatcher.ReadContractMirrorSeedReadiness;
         }
 
         /// <summary>True while the seed pass waits for stock's contract list.</summary>
@@ -1208,15 +1217,21 @@ namespace Parsek
         {
             if (!seedPassPending)
                 return false;
-            if (!seedPassReady())
+            KspStatePatcher.ContractMirrorSeedReadiness readiness = seedPassReadiness();
+            if (!KspStatePatcher.IsSeedReadinessRunnable(readiness))
             {
-                if (!seedPassWaitLogged)
+                waitFrames++;
+                // Per cursor (one per scene): the first wait, a changed reason, then one line
+                // per SeedWaitLogEveryFrames waiting frames.
+                if (lastWaitLogged != readiness || waitFrames - waitFramesAtLastLog >= SeedWaitLogEveryFrames)
                 {
-                    seedPassWaitLogged = true;
+                    lastWaitLogged = readiness;
+                    waitFramesAtLastLog = waitFrames;
                     ParsekLog.Verbose(CommittedMilestoneReach.Tag,
                         $"Clock cursor ({reason}): scene starts at clock " +
                         $"{currentUT.ToString("F1", CultureInfo.InvariantCulture)} past a committed mirrored row - " +
-                        "the seed pass waits for stock's contract list to load");
+                        $"the seed pass waits for stock's contract list to load (readiness={readiness}, " +
+                        $"waitFrames={waitFrames.ToString(CultureInfo.InvariantCulture)})");
                 }
                 return false;
             }
@@ -1224,7 +1239,8 @@ namespace Parsek
             ParsekLog.Verbose(CommittedMilestoneReach.Tag,
                 $"Clock cursor ({reason}): scene starts at clock " +
                 $"{currentUT.ToString("F1", CultureInfo.InvariantCulture)} past a committed mirrored row - " +
-                "running the seed pass once");
+                $"running the seed pass once (readiness={readiness}, " +
+                $"waitFrames={waitFrames.ToString(CultureInfo.InvariantCulture)})");
             apply(currentUT, reason + "-seed");
             lastUT = currentUT;
             return true;
