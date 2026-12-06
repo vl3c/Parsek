@@ -498,11 +498,15 @@ namespace Parsek
         /// <summary>
         /// Post-supersede tombstone refresh. The broad tombstone scope can remove
         /// career effects from the full ELS after the normal commit-time recalc has
-        /// already run, so this path walks the full timeline, bypasses live-tree
-        /// deferral, and still enables an authoritative repeatable-record patch.
-        /// Tech-tree patching stays disabled unless the current tombstone pass
-        /// retired a ScienceSpending row that may need a baseline-seeded unlock
-        /// removed.
+        /// already run, so this path walks the ELS (tombstoned rows already out),
+        /// bypasses live-tree deferral, and still enables an authoritative
+        /// repeatable-record patch. The walk is cut at the live clock when committed
+        /// rows lie past it (<see cref="DecideTombstoneWalkCutoff"/>), so the pools,
+        /// world-firsts and subject science the stock patch writes are the career at
+        /// now, never the committed future (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE:
+        /// Durable Save #1 follows this walk). Tech-tree patching stays disabled unless
+        /// the current tombstone pass retired a ScienceSpending row that may need a
+        /// baseline-seeded unlock removed; its cutoff is separate and unchanged.
         /// </summary>
         internal static void RecalculateAndPatchAfterTombstones(
             IReadOnlyCollection<string> currentTombstonedScienceSpendingNodeIds)
@@ -511,14 +515,50 @@ namespace Parsek
                 currentTombstonedScienceSpendingNodeIds.Count > 0;
             FacilityStatePatcher.ForceDefaultFacilitiesForNextPatch(
                 BuildTombstonedFacilityIdsForPatch());
+
+            bool onLoad = ParsekScenario.IsOnLoadInProgress;
+            bool rewindAdjust = RecordingStore.RewindUTAdjustmentPending;
+            double clockUT = ParsekScenario.GetCurrentTimelineUTForLedgerRecalc();
+            bool clockUsable = ShouldCommitWalkUseLiveClock(onLoad, rewindAdjust)
+                && IsCurrentUtReadyForCutoff(clockUT);
+            double? walkCutoff = DecideTombstoneWalkCutoff(
+                clockUT, clockUsable, clockUsable && HasActionsAfterUT(clockUT));
+            if (walkCutoff.HasValue)
+            {
+                ParsekLog.Info(Tag,
+                    "Tombstone refresh walk cut at the clock: cutoffUT=" +
+                    walkCutoff.Value.ToString("R", CultureInfo.InvariantCulture) +
+                    " (committed rows lie past it and stay out of stock)");
+            }
+            else
+            {
+                ParsekLog.Verbose(Tag,
+                    "Tombstone refresh walk: full replay (cutoffUT=null) - clockUsable=" + clockUsable +
+                    " onLoadInProgress=" + onLoad + " rewindUTAdjustmentPending=" + rewindAdjust);
+            }
+
             RecalculateAndPatchCore(
-                utCutoff: null,
+                utCutoff: walkCutoff,
                 bypassPatchDeferral: true,
                 authoritativeRepeatableRecordState: true,
                 techPatchCutoff: patchTechTree ? double.MaxValue : (double?)null,
                 excludeTombstonedTechFromBaseline: patchTechTree,
                 suppressSuspiciousDrawdownWarnings: false,
                 tombstonePath: true);
+        }
+
+        /// <summary>
+        /// Pure: the cutoff of the post-tombstone refresh walk. The live clock when it is
+        /// usable (not inside OnLoad, no rewind UT adjustment pending, positive) and committed
+        /// rows lie past it; null (the full walk) otherwise, where nothing is ahead of the
+        /// clock to leak or the clock cannot be trusted.
+        /// </summary>
+        internal static double? DecideTombstoneWalkCutoff(
+            double clockUT, bool clockUsable, bool hasActionsAfterClock)
+        {
+            if (!clockUsable || !hasActionsAfterClock)
+                return null;
+            return clockUT;
         }
 
         private static void RecalculateAndPatchCore(
