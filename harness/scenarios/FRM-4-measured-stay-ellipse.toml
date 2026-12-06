@@ -1,0 +1,133 @@
+schema = 1
+id = "FRM-4-measured-stay-ellipse"
+# =====================================================================================
+# FRM-4: A STAY FLOWN AS PHYSICS POINTS ONLY DRAWS ITS FULL ELLIPSE FROM THE MEASURED ORBIT.
+#
+# THE DESIGN: docs/dev/design-map-lines-by-section.md 3.5 ("Elements: stored first ... else
+# measured"), todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT. When the head is on an orbit stay
+# no stock line can show, the forward pass draws the stay's full ellipse from the stay piece's
+# stored conic, else the group's stored start orbit, else the group's MEASURED start orbit:
+# the Mission Profile's two-position solve over the recorded physics points (MeasuredOrbit),
+# lowered to the stored frame with the body's live initial rotation added back to its node
+# (MeasuredOrbitStoredFrame.TryToStoredFrameSegment), logged `Stay ellipse drawn: ...
+# tier=measured`. A refusal keeps the traced line and logs `Stay ellipse refused: ...
+# reason=measured-only measured=<why>`.
+#
+# WHY A NEW LANE: the five map lanes that fly the step 7 build (FRM-2, FRM-3,
+# V1-map-dwell-mun-orbit, FW-23, RF-7M) have no stay without stored conics, and the recorded
+# mun-landing lanes that do have one are looped, where the pre-section fallback window draws
+# no stay ellipse. So the measured tier is unproven in game; this lane is its live proof.
+#
+# THE HOST: `gloops-airshow` (sandbox, UT 21.16, no recordings of its own; FRM-1 / FRM-2 /
+# FRM-3's host) plus the synthetic preset `measured-stay-map`
+# (SyntheticRecordingTests.MeasuredStayMapRecording, fact InjectMeasuredStayMap): ONE
+# committed, NON-looped single-recording tree "FRM Measured Stay" (frm-measured-stay) opening
+# at save + 60 s = 81.16. Its sections (UT): FRM-3's ascent shape 81.2-261.2, a
+# circularization burn to 291.2, the Kerbin parking orbit (100 x 120 km, inc 25, period
+# 2000 s) flown for 1500 s to 1791.2 as an ExoBallistic Absolute PHYSICS section only (a
+# point every 5 s at the exact Kepler position, body-fixed at its own instant with Kerbin's
+# initial rotation 90, and the velocity a recorder writes; no orbit segment, no on-rails
+# checkpoint), a periapsis raise burn to 1821.2 and the raised orbit (100 x 400 km) as an
+# on-rails checkpoint to 4821.2, Orbiting. Every burn is an ExoPropulsive section sampled
+# every 5 s with an engine ignition / shutdown. The Profile reads three groups: Launch
+# [81.2,291.2), Orbit [291.2,1821.2) whose start orbit is measured only (sma 710.0 km,
+# ecc 0.0141, inc 25.0), Orbit [1821.2,4821.2) (xUnit
+# SyntheticRecordingTests.MeasuredStayMap_ProfileReadsAMeasuredOnlyStay). The whole flight up
+# to the raise is one traced leg (0-1735 s after its start).
+#
+# THE STEPS (Tracking Station: the same polyline Driver as the flight map, no vessel, no
+# focus): boot into the Tracking Station; the ladder to UT 1081 (inside the stay, 710 s
+# before the raise burn), then 1x for 12 s so the 5 s rate-limited `Stay ellipse drawn:` line
+# prints at least twice, then the mark; quit.
+#
+# WHAT IT PROVES (every clause PRE-REGISTERED from xUnit
+# MissionProfileSectionsMapTests.MeasuredStay_Frm4Preset_MarkReadings, which reads the preset
+# with the forward pass's own stay and window decisions at the dwell's start and end, the
+# Tracking Station's traced-stretch state and Kerbin's initial rotation 90, and matches the
+# production formatter's line against the clause below):
+#   frm4-on-measured-stay (head 1081-1093): `Stay ellipse drawn: rec=frm-measured-stay
+#     group=1 piece=-1 tier=measured reason=traced-stretch` (any of the three draw reasons
+#     is accepted; the cell reads traced-stretch: the head is on the traced leg, which hides
+#     the state-vector map vessel's stock line), its elements the truth conic's to 1e-4 deg;
+#     and the run drawn from the head to the group's end, `drawStop=1821.2 group=Orbit
+#     groupStart=291.2 groupEnd=1821.2 ... groupSrc=profile`.
+# Forbidden: `Stay ellipse refused: rec=frm-measured-stay` (the measured tier refused, or the
+# build before it), a `tier=stored` stay ellipse for this recording (it has no stored element
+# over the stay), `[ERROR]` and a failed group build.
+# Model fact the cell cannot read: the draw needs the ghost's map vessel (a pid of 0 while the
+# Orbiting ending will have one reads map-vessel-pending and draws nothing). The Tracking
+# Station seeds a state-vector map vessel from a 100 km, 2.2 km/s point at once
+# (ShouldCreateStateVectorOrbit), so 12 s of dwell has one.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - FRM-1 / FRM-2 / FRM-3's host, one injected recording, no flight.
+#   2 no idle waits - explicit-UT WarpToUT waits only; the 1x one is the rate limit.
+#   3 minimal dwells - 12 s of 1x, the least that prints the 5 s line twice.
+#   4/5 not applicable (no burn flown, no coast mission). 6 fail fast - retry "once".
+#   7 tight windows - count pinned to the preset's 1.
+#   8 tier - operator, as FRM-3 (whose first mark has the same ladder and dwell); expected
+#     well under FRM-3's 437 s (one mark, not six). 9 flight_efficiency.py owed on the first
+#     green flight.
+#
+# STATUS: AUTHORED 2026-12-06 (PR #3057, the measured stay ellipse), NEVER FLOWN (tag
+# `pending-flight`); owed: the first flight on the PR #3057 build.
+# =====================================================================================
+tier = "operator"
+description = "Measured stay ellipse (design-map-lines-by-section.md 3.5, todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): on gloops-airshow plus the measured-stay-map preset (one non-looped Kerbin flight whose 100 x 120 km parking orbit is flown as physics points only, no stored orbit, between a circularization and a raise burn), booted into the Tracking Station, at one mark inside the stay the forward pass draws the stay's full ellipse from the Profile's measured orbit (`Stay ellipse drawn: ... tier=measured`), never refused."
+instanceProfile = "stock-minimal"
+tags = ["FRM-4", "map-render", "tracking-station", "injected-recordings", "regression", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "measured-stay-map"
+# gloops-airshow is a new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "1081", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "1093", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm4-on-measured-stay" },              expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
+  "Map group: rec=frm-measured-stay idx=-?[0-9]+/[0-9]+ kind=\\S+ ",
+  # frm4-on-measured-stay: the stay's full ellipse from the measured orbit.
+  "Stay ellipse drawn: rec=frm-measured-stay group=1 piece=-1 tier=measured reason=(?:no-map-vessel|traced-stretch|stock-not-live)[\\s\\S]*MISSIONMARK label=frm4-on-measured-stay ut=",
+  # ... on a run drawn from the head to the stay group's end (the raise burn's end).
+  "Render run: rec=frm-measured-stay pid=[0-9]+ [^\\n]*drawFrom=10[89][0-9]\\.[0-9] [^\\n]*drawStop=1821\\.2 group=Orbit groupStart=291\\.2 groupEnd=1821\\.2 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm4-on-measured-stay ut=",
+]
+forbidden = [
+  "Map groups: build failed",
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The measured tier refused (or a build without it): the stay keeps its traced line.
+  "Stay ellipse refused: rec=frm-measured-stay ",
+  # The recording stores no element over the stay, so a stored-tier ellipse is a wrong source.
+  "Stay ellipse drawn: rec=frm-measured-stay [^\\n]*tier=stored",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

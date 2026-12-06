@@ -956,7 +956,9 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   `PolylineForwardArc` render-trace marker. A refusal logs `Stay ellipse refused: ... reason=measured-only
   measured=<why>` (`no-rotation-source`, `initial-rotation-unknown`, `not-in-orbit`, `no-state`,
   `not-stay`, `round-trip`, a `MeasuredOrbit` refusal) and keeps its traced line (3.2). A stay with
-  no elements of either kind logs `reason=no-elements`.
+  no elements of either kind logs `reason=no-elements`. Live proof owed: lane
+  `FRM-4-measured-stay-ellipse` (preset `measured-stay-map`, a Kerbin parking orbit flown as
+  physics points only; authored 2026-12-06, not yet flown).
 - Sampled once per stay piece by `OrbitArcSampler.SampleFullRevolution` (E from 0 to 2 pi) into
   `forwardArcCache` under the recording's own stay key (`StayEllipseDictKey`), keyed by
   `StayEllipseKey` (group index, piece index, `StayElementsHash` of the shape and place); a steady
