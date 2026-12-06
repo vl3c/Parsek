@@ -504,7 +504,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectProfileSectionsMap`.
                                         # No RP. Consumer:
                                         # FRM-3-map-lines-by-section.
-                                        "profile-sections-map")
+                                        "profile-sections-map",
+                                        # measured-stay-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: an ascent, a Kerbin
+                                        # parking orbit flown as physics
+                                        # points only (no stored orbit),
+                                        # a raise burn and the raised orbit.
+                                        # `--filter InjectMeasuredStayMap`.
+                                        # No RP. Consumer:
+                                        # FRM-4-measured-stay-ellipse.
+                                        "measured-stay-map")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")

@@ -798,6 +798,12 @@ namespace Parsek
                 // post-load steady state.
                 tip.SupersedeTargetId = null;
 
+                // Version 4 (design 5.3): HEAD is organized as it stands; TIP took the commit
+                // marker with the end (SplitAtSection) until the supersede clears it.
+                if (SplitRuleV4.OrganizeHeadAtSplit(origin))
+                    ParsekLog.Verbose(Tag,
+                        $"SplitOriginAtRewindUT: split rules v4 HEAD '{origin.RecordingId}' organized at the split");
+
                 // ChildBranchPointId move: reuse the optimizer split's
                 // helper. secondStartUT == tip.StartUT (= rewindUT post-split),
                 // NOT origin.StartUT.

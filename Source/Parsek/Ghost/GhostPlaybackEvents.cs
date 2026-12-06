@@ -155,6 +155,13 @@ namespace Parsek
         /// <summary>UT when the full chain sequence ends (for pastChainEnd check).</summary>
         public double chainEndUT;
 
+        /// <summary>
+        /// The row is a linked old tip (split rule v4, design-split-rule-v4.md 5.4): its end is a
+        /// chain seam, so the past-end path plays no ending effects (explosion, Destroyed splash)
+        /// from the terminal it keeps as commit-time evidence.
+        /// </summary>
+        public bool endIsLinkedOldTip;
+
         /// <summary>Pre-computed ShouldSpawnAtRecordingEnd result.</summary>
         public bool needsSpawn;
 

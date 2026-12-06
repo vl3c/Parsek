@@ -333,6 +333,13 @@ namespace Parsek.Display
             public int PieceIndex;
             /// <summary>The forward pass draws the ellipse this frame.</summary>
             public bool Draw;
+            /// <summary>The elements are the group's measured start orbit lowered to the stored
+            /// frame (<see cref="MeasuredOrbitStoredFrame.TryToStoredFrameSegment"/>), not a stored set.</summary>
+            public bool Measured;
+            /// <summary>Why the measured start orbit could not be lowered (a
+            /// <see cref="MeasuredOrbit"/> refusal, or <see cref="StayMeasuredNotInOrbit"/> /
+            /// <see cref="StayMeasuredNotStay"/>); null when the tier was not tried.</summary>
+            public string MeasuredRefusal;
             /// <summary>Why it is drawn (<c>no-map-vessel</c>, <c>traced-stretch</c>,
             /// <c>stock-not-live</c>) or not (the other <c>StayEllipse*</c> reasons).</summary>
             public string Reason;
@@ -349,6 +356,10 @@ namespace Parsek.Display
         internal const string StayEllipseOpenPiece = "open-piece";
         internal const string StayEllipseNoElements = "no-elements";
         internal const string StayEllipseMeasuredOnly = "measured-only";
+        // Why a measured start orbit gives no ellipse besides a MeasuredOrbit refusal.
+        internal const string StayMeasuredNotInOrbit = "not-in-orbit";
+        internal const string StayMeasuredNotStay = "not-stay";
+        internal const string StayMeasuredNoRotation = "no-rotation-source";
 
         /// <summary>
         /// PURE (design-map-lines-by-section.md 3.4, 3.5): the ellipse of the head's stay when no
@@ -358,17 +369,20 @@ namespace Parsek.Display
         /// <see cref="MapLineGroups.IsStayConic"/> passes (a falling conic is an open piece, drawn
         /// from the head as the current arc, 3.4), or on a traced stretch of the stay, whose
         /// elements are the first stay conic of the piece in <paramref name="segs"/>, else the
-        /// group's start orbit when it carries stored elements that pass the same test. A
-        /// measured orbit (Profile step 3) carries no node, argument of periapsis or anomaly
-        /// (<see cref="MeasuredOrbit"/>), so it gives no ellipse to draw
-        /// (<see cref="StayEllipseMeasuredOnly"/>); its stretch keeps its traced line (3.2).
+        /// group's start orbit when it carries stored elements that pass the same test, else
+        /// the group's measured start orbit (Profile step 3) lowered to the stored frame with
+        /// the body's initial rotation added back to its node
+        /// (<see cref="TryMeasuredStayElements"/>). A measured orbit that cannot be lowered or is
+        /// not a stay gives no ellipse to draw (<see cref="StayEllipseMeasuredOnly"/>, with
+        /// <see cref="StayEllipsePlan.MeasuredRefusal"/>); its stretch keeps its traced line (3.2).
         /// When the stay test counted the stock line as the full stay, the elements are the conic
         /// it read (<see cref="StayStockRead.StayConic"/>), so the ellipse is the one stock should
         /// be drawing.
         ///
         /// The forward pass draws it only when no stock line can show the stay this frame, read
         /// with the line's own predicates: no map vessel and none can come
-        /// (<see cref="StayStockRead.NoMapVesselEver"/>; a pid of 0 with an ending that will have
+        /// (<see cref="StayStockRead.NoMapVesselEver"/>, or a measured stay, whose stretch no map
+        /// vessel can show; a pid of 0 with an ending that will have
         /// one, or whose real vessel is drawn by stock, is left alone), or a map vessel whose
         /// stock line is hidden at the head this frame (<see cref="StayStockRead.StockLineShows"/>
         /// false: a traced stretch, where a drawn leg hides the line even when the map display
@@ -383,7 +397,8 @@ namespace Parsek.Display
         /// arc fallback fact keeps today's line and gets none.
         /// </summary>
         internal static StayEllipsePlan DecideStayEllipse(MapLineGroup group, IReadOnlyList<OrbitSegment> segs,
-            double headUT, StayStockRead stock, Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+            double headUT, StayStockRead stock, Func<string, RecordingOptimizer.BodyFacts> bodyFacts,
+            Func<string, double> initialRotationDeg = null)
         {
             var plan = new StayEllipsePlan { PieceIndex = -1 };
             if (group == null || group.Rule != MapGroupRule.Orbit || bodyFacts == null)
@@ -433,21 +448,40 @@ namespace Parsek.Display
                 if (plan.PieceIndex < 0)
                 {
                     ProfileOrbit start = group.StartOrbit;
-                    if (!(start.HasElements && IsStayElements(group, start.Elements, bodyFacts)))
+                    if (start.HasElements && IsStayElements(group, start.Elements, bodyFacts))
+                        plan.StayOrbit = start.Elements;
+                    else if (start.IsMeasuredOnly)
                     {
-                        plan.Reason = start.IsMeasuredOnly ? StayEllipseMeasuredOnly : StayEllipseNoElements;
+                        if (!TryMeasuredStayElements(group, start, bodyFacts, initialRotationDeg,
+                                out OrbitSegment measured, out plan.MeasuredRefusal))
+                        {
+                            plan.Reason = StayEllipseMeasuredOnly;
+                            return plan;
+                        }
+                        plan.StayOrbit = measured;
+                        plan.Measured = true;
+                    }
+                    else
+                    {
+                        plan.Reason = StayEllipseNoElements;
                         return plan;
                     }
-                    plan.StayOrbit = start.Elements;
                 }
             }
             if (stock.StockLinePid != 0u)
+            {
                 plan.StayOrbit = stock.StayConic;
+                plan.Measured = false;
+            }
             plan.HasStayOrbit = true;
 
             if (stock.Pid == 0u)
             {
-                plan.Draw = stock.NoMapVesselEver;
+                // A measured stay has no stored conic, so no map vessel can show it while the head
+                // is in it (the Tracking Station makes none before the terminal orbit, lane FRM-4
+                // 2026-12-06_1838; flight's state-vector one hides its line on the traced stretch
+                // and this ellipse stands for it there too): a pending map vessel waits for nothing.
+                plan.Draw = stock.NoMapVesselEver || plan.Measured;
                 plan.Reason = plan.Draw ? StayEllipseNoMapVessel : StayEllipseMapVesselPending;
             }
             else if (stock.FallbackFact)
@@ -466,6 +500,50 @@ namespace Parsek.Display
             else
                 plan.Reason = StayEllipseStockLine;
             return plan;
+        }
+
+        /// <summary>
+        /// PURE (3.5, todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): the group's measured start orbit
+        /// as stay elements: in orbit by the Profile's margin-aware reading
+        /// (<see cref="ProfileOrbit.Kind"/>, 2.3), lowered to the stored frame with the body's
+        /// initial rotation added back to the node (<see cref="MeasuredOrbitStoredFrame.TryToStoredFrameSegment"/>),
+        /// and a stay conic by the map's one test on the lowered elements. False, with the reason
+        /// in <paramref name="refusal"/>, otherwise.
+        /// </summary>
+        internal static bool TryMeasuredStayElements(MapLineGroup group, ProfileOrbit start,
+            Func<string, RecordingOptimizer.BodyFacts> bodyFacts, Func<string, double> initialRotationDeg,
+            out OrbitSegment elements, out string refusal)
+        {
+            elements = default(OrbitSegment);
+            refusal = null;
+            if (initialRotationDeg == null)
+            {
+                refusal = StayMeasuredNoRotation;
+                return false;
+            }
+            if (start.Kind != ProfileOrbitKind.InOrbit)
+            {
+                refusal = StayMeasuredNotInOrbit;
+                return false;
+            }
+            string body = !string.IsNullOrEmpty(start.Body) ? start.Body : group.Body;
+            RecordingOptimizer.BodyFacts f = string.IsNullOrEmpty(body)
+                ? default(RecordingOptimizer.BodyFacts) : bodyFacts(body);
+            if (!f.Known)
+            {
+                refusal = MeasuredOrbit.RefuseBodyUnknown;
+                return false;
+            }
+            if (!MeasuredOrbitStoredFrame.TryToStoredFrameSegment(start.Measured, body, f.GravParameter,
+                    initialRotationDeg(body), out elements, out refusal))
+                return false;
+            if (!IsStayElements(group, elements, bodyFacts))
+            {
+                elements = default(OrbitSegment);
+                refusal = StayMeasuredNotStay;
+                return false;
+            }
+            return true;
         }
 
         // A stored orbit that can stand for the group's stay: on the group's body, and a stay

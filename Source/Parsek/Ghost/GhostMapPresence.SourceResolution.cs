@@ -1047,14 +1047,18 @@ namespace Parsek
         /// keeps its map vessel whatever the flight's ending. A recording whose own terminal already
         /// fails the gate stays refused.
         /// </summary>
+        /// <param name="readOwnTerminalAsChainMiddle">The row is a linked old tip (split rule v4
+        /// 5.4): its own terminal is commit evidence at a chain seam, so it reads as a version 1 to
+        /// 3 chain middle's (none) and the rest of the rule runs unchanged.</param>
         internal static TerminalState? ResolveMapPresenceEligibilityTerminal(
             IPlaybackTrajectory traj,
             MapPresenceChainTipTerminalResolver resolveChainTip,
-            out string tipRecordingId)
+            out string tipRecordingId,
+            bool readOwnTerminalAsChainMiddle = false)
         {
             tipRecordingId = null;
             if (traj == null) return null;
-            TerminalState? own = traj.TerminalStateValue;
+            TerminalState? own = readOwnTerminalAsChainMiddle ? null : traj.TerminalStateValue;
             if (!IsTerminalStateEligibleForMapPresence(own)) return own;
             if (traj.OrbitSegments != null && traj.OrbitSegments.Count > 0) return own;
             if (resolveChainTip == null) return own;
@@ -1072,7 +1076,8 @@ namespace Parsek
             IPlaybackTrajectory traj, out string tipRecordingId)
         {
             return ResolveMapPresenceEligibilityTerminal(
-                traj, ResolveLiveChainTipTerminal, out tipRecordingId);
+                traj, ResolveLiveChainTipTerminal, out tipRecordingId,
+                readOwnTerminalAsChainMiddle: RecordingChainQueries.IsLinkedOldTip(traj as Recording));
         }
 
         internal static TrackingStationGhostSource ResolveMapPresenceGhostSource(

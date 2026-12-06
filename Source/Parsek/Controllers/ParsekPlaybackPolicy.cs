@@ -1053,6 +1053,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The real seconds a watched completion holds the camera on the ended ghost: longer for a
+        /// Destroyed end, never for a linked old tip's kept Destroyed (split rule v4 5.4: its end
+        /// is a chain seam, as a version 1 to 3 chain middle's). Pure.
+        /// </summary>
+        internal static float WatchHoldSecondsForEnd(PlaybackCompletedEvent evt)
+        {
+            bool destroyedEnd = evt != null && !evt.Flags.endIsLinkedOldTip
+                && evt.Trajectory?.TerminalStateValue == TerminalState.Destroyed;
+            return destroyedEnd ? 5f : 3f;
+        }
+
+        /// <summary>
         /// A non-tip chain segment's completion that reaches the spawn branch: one that first
         /// fires past the chain end (before it, the mid-chain hold and watch auto-follow run).
         /// Such a completion never spawns, whatever its flags say: only the chain tip spawns,
@@ -1320,8 +1332,7 @@ namespace Parsek
                     // No continuation found — hold ghost for camera (3-5 real seconds).
                     // Pending-activation holds also gate expiry on game UT inside WatchModeController
                     // so warp-rate changes do not expire the hold before the continuation can spawn.
-                    float holdSeconds = evt.Trajectory?.TerminalStateValue == TerminalState.Destroyed
-                        ? 5f : 3f;
+                    float holdSeconds = WatchHoldSecondsForEnd(evt);
                     float holdStartedRealTime = CurrentHoldRealTime();
                     float holdUntilRealTime = holdStartedRealTime + holdSeconds;
                     float holdMaxRealTime = holdUntilRealTime;
@@ -1374,9 +1385,11 @@ namespace Parsek
                     if (countdown)
                         StartEndHoldCountdown(evt);
 
-                    // Trigger explosion if terminal was Destroyed
-                    engine.TriggerExplosionIfDestroyed(evt.State, evt.Trajectory, evt.Index,
-                        EndHoldWarpRate(), isWatched: true);
+                    // Trigger explosion if terminal was Destroyed; a linked old tip's end is a
+                    // chain seam (split rule v4 5.4), whose kept Destroyed plays nothing.
+                    if (!evt.Flags.endIsLinkedOldTip)
+                        engine.TriggerExplosionIfDestroyed(evt.State, evt.Trajectory, evt.Index,
+                            EndHoldWarpRate(), isWatched: true);
 
                     ParsekLog.Info("Policy",
                         $"Watch hold started for #{evt.Index}: {holdSeconds:F0}s " +
@@ -2203,6 +2216,11 @@ namespace Parsek
             }
 
             if (rec.TerminalStateValue != TerminalState.Orbiting)
+                return false;
+
+            // A linked old tip (split rule v4 5.4) keeps its Orbiting and its snapshot as commit
+            // evidence, but its spawn stamp moved to the chain's tip: no spawn ever comes for it.
+            if (RecordingChainQueries.IsLinkedOldTip(rec))
                 return false;
 
             if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
