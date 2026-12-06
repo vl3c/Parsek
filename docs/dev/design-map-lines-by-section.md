@@ -951,14 +951,19 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   so the one Zup crossing stays in `TwoBodyOrbit`'s segment I/O). `TryMeasuredStayElements` takes it
   only when the start orbit reads in orbit by the Profile's margin-aware `ProfileOrbit.Kind` (2.3)
   and the lowered elements pass the stay test on the group's body; it is drawn exactly like stored
-  elements and logs `tier=measured`. The lowered segment's `startUT` / `endUT` are the measurement pair's (about
+  elements and logs `tier=measured`, with one difference: a measured stay draws with no map vessel
+  even while its ending will get one (`reason=no-map-vessel`, never `map-vessel-pending`), because
+  no map vessel can show a stay that has no conic (the Tracking Station makes none before the
+  terminal orbit, `before-terminal-orbit`; FRM-4's first flight drew nothing for the whole stay).
+  The lowered segment's `startUT` / `endUT` are the measurement pair's (about
   180 s), not the stay's; the ellipse is drawn whole regardless, so they show only on the
   `PolylineForwardArc` render-trace marker. A refusal logs `Stay ellipse refused: ... reason=measured-only
   measured=<why>` (`no-rotation-source`, `initial-rotation-unknown`, `not-in-orbit`, `no-state`,
   `not-stay`, `round-trip`, a `MeasuredOrbit` refusal) and keeps its traced line (3.2). A stay with
   no elements of either kind logs `reason=no-elements`. Live proof owed: lane
   `FRM-4-measured-stay-ellipse` (preset `measured-stay-map`, a Kerbin parking orbit flown as
-  physics points only; authored 2026-12-06, not yet flown).
+  physics points only; authored 2026-12-06; its first flight 2026-12-06_1838 was the pending
+  case above).
 - Sampled once per stay piece by `OrbitArcSampler.SampleFullRevolution` (E from 0 to 2 pi) into
   `forwardArcCache` under the recording's own stay key (`StayEllipseDictKey`), keyed by
   `StayEllipseKey` (group index, piece index, `StayElementsHash` of the shape and place); a steady

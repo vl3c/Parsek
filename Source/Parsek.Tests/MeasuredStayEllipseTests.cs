@@ -271,6 +271,34 @@ namespace Parsek.Tests
             Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseStockLine, stock.Reason);
         }
 
+        // catches (3.5, lane FRM-4's first flight 2026-12-06_1838): a measured stay with no map
+        // vessel yet while its ending will get one read as pending, so nothing drew for the whole
+        // stay (the Tracking Station makes no map vessel before the terminal orbit). Mirror: a
+        // stored stay in the same state stays pending, since its map vessel will show the conic.
+        [Fact]
+        public void MeasuredStay_PendingMapVessel_StillDraws()
+        {
+            var pending = NoVessel();
+            pending.NoMapVesselEver = false;
+
+            var measured = Plan(MeasuredStart(), pending, Rotation);
+            Assert.True(measured.Draw);
+            Assert.True(measured.Measured);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseNoMapVessel, measured.Reason);
+
+            // A refused measurement keeps the traced line: no ellipse, pending or not.
+            var refused = Plan(MeasuredStart(), pending, null);
+            Assert.False(refused.Draw);
+            Assert.False(refused.HasStayOrbit);
+
+            var storedSegs = new List<OrbitSegment> { MapLineFixtures.Conic(100, 400, 700000) };
+            var stored = GhostTrajectoryPolylineRenderer.DecideStayEllipse(
+                Stay(MeasuredStart()), storedSegs, 300, pending, Facts, Rotation);
+            Assert.False(stored.Measured);
+            Assert.False(stored.Draw);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseMapVesselPending, stored.Reason);
+        }
+
         // catches (3.5): a measured orbit drawn when it cannot be placed or is not a stay, instead
         // of the traced line with the reason logged.
         [Fact]

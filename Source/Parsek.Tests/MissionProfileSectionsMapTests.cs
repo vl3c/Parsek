@@ -377,9 +377,10 @@ namespace Parsek.Tests
                 Assert.Matches(laneClause, line);
             }
 
-            // The same head with no map vessel yet while the ending (Orbiting) will have one
-            // draws nothing (map-vessel-pending), so the lane's dwell needs the Tracking Station's
-            // state-vector map vessel, which a 100 km, 2.2 km/s point gets at once.
+            // The same head with no map vessel while the ending (Orbiting) will have one: the
+            // Tracking Station makes none before the terminal orbit (FRM-4's first flight,
+            // 2026-12-06_1838, source=None reason=before-terminal-orbit), so a measured stay draws
+            // anyway (no-map-vessel); a pending map vessel waits for nothing here.
             var pending = new GhostTrajectoryPolylineRenderer.StayStockRead
             {
                 MemberId = rec.RecordingId, Pid = 0u, NoMapVesselEver = false,
@@ -387,8 +388,9 @@ namespace Parsek.Tests
             };
             GhostTrajectoryPolylineRenderer.StayEllipsePlan none = GhostTrajectoryPolylineRenderer.DecideStayEllipse(
                 stay, rec.OrbitSegments, t0 + 1000.0, pending, RecordingOptimizer.StockBodyFacts, _ => 90.0);
-            Assert.False(none.Draw);
-            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseMapVesselPending, none.Reason);
+            Assert.True(none.Draw);
+            Assert.True(none.Measured);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseNoMapVessel, none.Reason);
         }
 
         // catches (4.2, shape B fixture form): cs-career-mun4's Mun orbit cut at each orbit

@@ -381,7 +381,8 @@ namespace Parsek.Display
         ///
         /// The forward pass draws it only when no stock line can show the stay this frame, read
         /// with the line's own predicates: no map vessel and none can come
-        /// (<see cref="StayStockRead.NoMapVesselEver"/>; a pid of 0 with an ending that will have
+        /// (<see cref="StayStockRead.NoMapVesselEver"/>, or a measured stay, whose stretch no map
+        /// vessel can show; a pid of 0 with an ending that will have
         /// one, or whose real vessel is drawn by stock, is left alone), or a map vessel whose
         /// stock line is hidden at the head this frame (<see cref="StayStockRead.StockLineShows"/>
         /// false: a traced stretch, where a drawn leg hides the line even when the map display
@@ -476,7 +477,11 @@ namespace Parsek.Display
 
             if (stock.Pid == 0u)
             {
-                plan.Draw = stock.NoMapVesselEver;
+                // A measured stay has no stored conic, so no map vessel can show it while the head
+                // is in it (the Tracking Station makes none before the terminal orbit, lane FRM-4
+                // 2026-12-06_1838; flight's state-vector one hides its line on the traced stretch
+                // and this ellipse stands for it there too): a pending map vessel waits for nothing.
+                plan.Draw = stock.NoMapVesselEver || plan.Measured;
                 plan.Reason = plan.Draw ? StayEllipseNoMapVessel : StayEllipseMapVesselPending;
             }
             else if (stock.FallbackFact)
