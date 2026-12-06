@@ -148,7 +148,9 @@ namespace Parsek
         /// an active one only Deactivate; null reads it as unknown, which names Activate for
         /// an activation row and Deactivate for a deactivation row. A facility repair's
         /// block depends on the building being destroyed NOW, which the row cannot know, so
-        /// a repair row never claims one.
+        /// a repair row never claims one. A facility level change names the Rebuild, and the
+        /// Upgrade too only when the row itself holds it (a Rebuild, or an upgrade with no
+        /// capture number; owner ruling 2026-12-06).
         /// </summary>
         internal static string ForTimelineRow(
             TimelineEntry entry, CommittedFutureIndex index, double currentUT,
@@ -161,7 +163,8 @@ namespace Parsek
             string key;
             if (!CommittedFutureIndex.TryClassify(entry.Action, out kind, out key)) return null;
             string control = TimelineHeldControl(
-                kind, key, index, currentUT, partPurchaseBlocked, strategyActiveNow, upgradePurchaseBlocked);
+                kind, key, index, currentUT, partPurchaseBlocked, strategyActiveNow, upgradePurchaseBlocked,
+                entry.Action);
             if (control == null) return null;
             return TimelineHoldsPrefix + control + " until " + FormatDate(entry.UT, formatDate) + ".";
         }
@@ -169,11 +172,13 @@ namespace Parsek
         /// <summary>The opening of every Timeline hold sentence.</summary>
         internal const string TimelineHoldsPrefix = "Holds ";
 
-        /// <summary>The stock control a future row of (kind, key) holds now, or null.</summary>
+        /// <summary>The stock control a future row of (kind, key) holds now, or null.
+        /// <paramref name="row"/> is the hovered ledger row, read where the hold depends on the
+        /// row itself (a facility level change); null answers for the key.</summary>
         internal static string TimelineHeldControl(
             CommittedFutureKind kind, string key, CommittedFutureIndex index, double currentUT,
             Func<string, bool> partPurchaseBlocked, Func<string, bool> strategyActiveNow = null,
-            Func<string, bool> upgradePurchaseBlocked = null)
+            Func<string, bool> upgradePurchaseBlocked = null, GameAction row = null)
         {
             switch (kind)
             {
@@ -189,9 +194,18 @@ namespace Parsek
                     return StockUiReservationPredicates.IsContractCancelBlocked(index, key, currentUT)
                         ? "Cancel in Mission Control" : null;
                 case CommittedFutureKind.FacilityUpgrade:
-                    // Any later level change (upgrade or Rebuild) holds both level controls.
-                    return StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, key, currentUT)
-                        ? "Upgrade and Rebuild on this facility" : null;
+                {
+                    // Any later level change holds the Rebuild. The Upgrade is held only by a
+                    // later Rebuild or an upgrade row with no capture number (owner ruling
+                    // 2026-12-06): an ordinary upgrade row leaves an earlier upgrade to the
+                    // purchase state rule, so its own hover names the Rebuild alone.
+                    if (!StockUiReservationPredicates.IsFacilityRebuildBlocked(index, key, null, currentUT))
+                        return null;
+                    bool upgradeHeld = StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, key, currentUT)
+                        && (row == null
+                            || StockUiReservationPredicates.HoldsFacilityUpgrade(row.FacilityDowngrade, row.CaptureSequence));
+                    return upgradeHeld ? "Upgrade and Rebuild on this facility" : "Rebuild on this facility";
+                }
                 case CommittedFutureKind.KerbalHire:
                     return StockUiReservationPredicates.IsKerbalHireBlocked(index, key, currentUT)
                         ? "Hire in the Astronaut Complex" : null;
@@ -304,11 +318,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The facility level-change explanation over every level change of the facility
-        /// timeline makes later (UT ascending): upgrades and Rebuilds (owner ruling
-        /// 2026-10-07). The Upgrade block lifts once the clock passes the last one, so every
-        /// row is listed, earliest first: <c>Upgraded to level 2 on A and to level 3 on B</c>,
-        /// <c>Rebuilt to level 1 on A and upgraded to level 2 on B</c>.
+        /// The Upgrade explanation over the rows that hold the facility's Upgrade (UT
+        /// ascending): the level changes the timeline makes later that hold it (Rebuilds, and
+        /// upgrade rows with no capture number; owner ruling 2026-12-06, which leaves an
+        /// ordinary numbered upgrade to the purchase state rule) and the repairs that cover
+        /// the current destruction. The block lifts once the clock passes the last one, so
+        /// every row is listed, earliest first: <c>Upgraded to level 2 on A and to level 3 on
+        /// B</c>, <c>Rebuilt to level 1 on A and upgraded to level 2 on B</c>.
         /// </summary>
         internal static ReservationText FacilityUpgrade(
             IReadOnlyList<CommittedFutureEntry> futureUpgrades, Func<double, string> formatDate)

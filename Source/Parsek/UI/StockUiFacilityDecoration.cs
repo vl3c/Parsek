@@ -14,9 +14,11 @@ namespace Parsek
     /// <summary>
     /// KSC facility context menu annotation on stock mechanisms (docs/dev/research/
     /// stock-ui-reservation-overlays-2026-09-25.md, section 5, the KSC facility row): a
-    /// facility a committed row changes level later, or whose current destruction a
-    /// committed row repairs later (the upgrade's free <c>ResetStructures</c> would repair it
-    /// now), gets a non-interactable Upgrade button (block at the control) carrying a stock
+    /// facility a committed Rebuild or an unnumbered committed upgrade changes level later
+    /// (an ordinary committed upgrade ahead leaves Upgrade to stock, owner ruling
+    /// 2026-12-06), or whose current destruction a committed row repairs later (the
+    /// upgrade's free <c>ResetStructures</c> would repair it now), gets a non-interactable
+    /// Upgrade button (block at the control) carrying a stock
     /// <see cref="TooltipController_Text"/> with the explanation (why). The mark and the
     /// block read the rows the <c>FacilityUpgradeSpendPatch</c> refusal reads, over the menu
     /// host's buildings, through <see cref="StockUiDecorationQuery.ForFacilityMenu"/>, with

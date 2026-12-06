@@ -17,10 +17,12 @@ namespace Parsek
         /// <summary>A facility LEVEL CHANGE: a <c>FacilityUpgrade</c> row, either an upgrade or a
         /// stock "Rebuild lvl N" (a level drop, marked <c>GameAction.FacilityDowngrade</c>; the
         /// entry's <see cref="CommittedFutureEntry.FacilityDowngrade"/> says which). Levels are
-        /// absolute, so any later committed level change holds every earlier one of that
-        /// facility: the Upgrade and Rebuild blocks both read this kind (owner ruling
-        /// 2026-10-07). A consumer that reads <see cref="CommittedFutureEntry.FacilityToLevel"/>
-        /// as a raise must check the direction. Key: facility id (<c>SpaceCenter/LaunchPad</c>).</summary>
+        /// absolute, so any later committed level change holds the facility's Rebuild (owner
+        /// ruling 2026-10-07); the Upgrade is held only by a later Rebuild or an upgrade row
+        /// with no capture number, an ordinary upgrade being left to the purchase state rule
+        /// (owner ruling 2026-12-06, <c>StockUiReservationPredicates.HoldsFacilityUpgrade</c>).
+        /// A consumer that reads <see cref="CommittedFutureEntry.FacilityToLevel"/> as a raise
+        /// must check the direction. Key: facility id (<c>SpaceCenter/LaunchPad</c>).</summary>
         FacilityUpgrade,
         /// <summary><c>ContractAccept</c>. Key: contract guid string.</summary>
         ContractAccept,
@@ -262,8 +264,9 @@ namespace Parsek
                     key = action.NodeId;
                     break;
                 case GameActionType.FacilityUpgrade:
-                    // Upgrades and Rebuilds alike (owner ruling 2026-10-07): a committed level
-                    // change of either direction holds every earlier one of the facility.
+                    // Upgrades and Rebuilds alike: a committed level change of either direction
+                    // holds the facility's Rebuild (owner ruling 2026-10-07); which of them hold
+                    // its Upgrade is the predicates' call (owner ruling 2026-12-06).
                     kind = CommittedFutureKind.FacilityUpgrade;
                     key = action.FacilityId;
                     break;
@@ -359,7 +362,9 @@ namespace Parsek
             // level is the exception: a Rebuild click ends the run that owns it, and an
             // upgrade click can take the facility past a committed Rebuild the walk owns, and
             // either would turn the skipped row back into a level change. So an owned facility
-            // row stays in the index and keeps holding the facility's controls until its UT.
+            // row stays in the index and keeps holding the facility's Rebuild until its UT
+            // (the Upgrade is held only by a later Rebuild or an unnumbered row, owner ruling
+            // 2026-12-06, so a committed Rebuild ahead keeps it held).
             HashSet<GameAction> alreadyOwned = PurchaseStateRule.CollectAlreadyOwned(effectiveActions);
             int skippedOwned = 0;
 

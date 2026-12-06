@@ -217,31 +217,87 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The level-change half of the Upgrade block: true while any committed level change
-        /// of this facility is still ahead, an upgrade or a stock Rebuild (owner ruling
-        /// 2026-10-07: levels are absolute, so a level change placed before a recorded one
-        /// would rewrite it). Once the clock passes the last one it lifts, so a later upgrade
-        /// the committed timeline never made is allowed (the F1 fix). The <c>SetLevel</c>
-        /// backstop and the Timeline row hover read this alone; the facility menu and the
+        /// True when a committed facility level change holds the facility's Upgrade while it
+        /// is ahead (owner ruling 2026-12-06, amending 2026-10-07 for ordinary upgrades): a
+        /// stock Rebuild (<see cref="CommittedFutureEntry.FacilityDowngrade"/>), because an
+        /// upgrade now could take the facility past the level that Rebuild starts its run
+        /// from and turn the row into a different jump; or an upgrade row with no capture
+        /// number (<see cref="CommittedFutureEntry.CaptureSequence"/> at or below 0, an older
+        /// save), because the purchase state rule never judges such a row and the walk would
+        /// charge it again. An ordinary numbered upgrade row holds nothing on Upgrade: buying
+        /// that level (or any level) earlier is a purchase the walk then owns, and the later
+        /// row is not counted and not applied (design 3.15 step 6, <c>PurchaseStateRule</c>).
+        /// Every level change still holds the Rebuild
+        /// (<see cref="FacilityLevelChangeBlockers"/>).
+        /// </summary>
+        internal static bool HoldsFacilityUpgrade(CommittedFutureEntry entry)
+        {
+            return entry != null && entry.Kind == CommittedFutureKind.FacilityUpgrade
+                && HoldsFacilityUpgrade(entry.FacilityDowngrade, entry.CaptureSequence);
+        }
+
+        /// <summary><see cref="HoldsFacilityUpgrade(CommittedFutureEntry)"/> over a level
+        /// change's direction and capture number (the Timeline row hover reads its ledger row).</summary>
+        internal static bool HoldsFacilityUpgrade(bool facilityDowngrade, long captureSequence)
+        {
+            return facilityDowngrade || captureSequence <= 0;
+        }
+
+        /// <summary>The committed level changes of the facility still ahead that hold its
+        /// Upgrade (<see cref="HoldsFacilityUpgrade"/>), UT ascending in walk order. Empty for
+        /// a null index or a null or empty id.</summary>
+        internal static List<CommittedFutureEntry> FacilityUpgradeLevelChangeHolders(
+            CommittedFutureIndex index, string facilityId, double currentUT)
+        {
+            var result = new List<CommittedFutureEntry>();
+            if (index == null || string.IsNullOrEmpty(facilityId)) return result;
+            var rows = index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT);
+            for (int i = 0; i < rows.Count; i++)
+                if (HoldsFacilityUpgrade(rows[i])) result.Add(rows[i]);
+            return result;
+        }
+
+        /// <summary>How many committed upgrade rows of the facility still ahead hold nothing
+        /// on Upgrade (numbered ordinary upgrades, <see cref="HoldsFacilityUpgrade"/> false):
+        /// an upgrade now is left to the purchase state rule for each of them.</summary>
+        internal static int FacilityUpgradesLeftToPurchaseRule(
+            CommittedFutureIndex index, string facilityId, double currentUT)
+        {
+            if (index == null || string.IsNullOrEmpty(facilityId)) return 0;
+            var rows = index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT);
+            int n = 0;
+            for (int i = 0; i < rows.Count; i++)
+                if (!HoldsFacilityUpgrade(rows[i])) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// The level-change half of the Upgrade block, with no buildings read: true while a
+        /// committed level change of this facility that holds the Upgrade is still ahead
+        /// (<see cref="HoldsFacilityUpgrade"/>: a Rebuild, or an upgrade row with no capture
+        /// number). An ordinary numbered upgrade ahead does not hold it (owner ruling
+        /// 2026-12-06): an upgrade bought earlier than the timeline's is charged now, and the
+        /// later row stays on the timeline not counted. The <c>SetLevel</c> backstop and the
+        /// Timeline row hover read this alone; the facility menu and the
         /// <c>UpgradeFacility</c> refusal read the full block over the buildings too.
         /// </summary>
         internal static bool IsFacilityUpgradeBlocked(CommittedFutureIndex index, string facilityId, double currentUT)
         {
-            return index != null && index.HasFuture(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT);
+            return FacilityUpgradeLevelChangeHolders(index, facilityId, currentUT).Count > 0;
         }
 
         /// <summary>
-        /// The Upgrade block: true while a committed level change of the facility is still
-        /// ahead (<see cref="IsFacilityUpgradeBlocked(CommittedFutureIndex, string, double)"/>),
-        /// or a committed repair covers the current destruction of one of its buildings
+        /// The Upgrade block: true while a committed level change of the facility that holds
+        /// the Upgrade is still ahead
+        /// (<see cref="IsFacilityUpgradeBlocked(CommittedFutureIndex, string, double)"/>), or
+        /// a committed repair covers the current destruction of one of its buildings
         /// (<see cref="CommittedRepairsCoveringFacility"/>): stock's <c>UpgradeFacility</c>
         /// runs the free <c>ResetStructures</c> repair first, and leaves Upgrade clickable on
         /// an out-of-service facility, so an upgrade now would repair the building ahead of
         /// the recorded repair and rewrite it (owner principle 2026-10-07,
-        /// FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR). The same rows hold the
-        /// Rebuild (<see cref="IsFacilityRebuildBlocked"/>). The greyed Upgrade button and the
-        /// <c>UpgradeFacility</c> refusal read this one predicate. A null or empty id (a
-        /// building with no upgradeable facility) is never blocked.
+        /// FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR). The greyed Upgrade button,
+        /// the <c>UpgradeFacility</c> refusal and its text read this one predicate. A null or
+        /// empty id (a building with no upgradeable facility) is never blocked.
         /// </summary>
         internal static bool IsFacilityUpgradeBlocked(CommittedFutureIndex index, string facilityId,
             IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings, double currentUT)
@@ -249,13 +305,34 @@ namespace Parsek
             return FacilityUpgradeBlockers(index, facilityId, buildings, currentUT).Count > 0;
         }
 
-        /// <summary>The rows behind the buildings-aware Upgrade block, UT ascending:
-        /// <see cref="FacilityLevelChangeBlockers"/>, or none for a null or empty id.</summary>
+        /// <summary>The rows behind the buildings-aware Upgrade block, UT ascending: the level
+        /// changes that hold the Upgrade (<see cref="FacilityUpgradeLevelChangeHolders"/>) and
+        /// the covering repairs (<see cref="CommittedRepairsCoveringFacility"/>), or none for
+        /// a null or empty id.</summary>
         internal static List<CommittedFutureEntry> FacilityUpgradeBlockers(CommittedFutureIndex index, string facilityId,
             IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings, double currentUT)
         {
-            if (string.IsNullOrEmpty(facilityId)) return new List<CommittedFutureEntry>();
-            return FacilityLevelChangeBlockers(index, facilityId, buildings, currentUT);
+            var result = new List<CommittedFutureEntry>();
+            if (index == null || string.IsNullOrEmpty(facilityId)) return result;
+            result.AddRange(FacilityUpgradeLevelChangeHolders(index, facilityId, currentUT));
+            result.AddRange(CommittedRepairsCoveringFacility(index, buildings, currentUT));
+            SortLevelChangesBeforeRepairs(result);
+            return result;
+        }
+
+        /// <summary>The blockers' order: UT ascending; at one UT a level change before a
+        /// repair, then by key, so the order is fixed.</summary>
+        private static void SortLevelChangesBeforeRepairs(List<CommittedFutureEntry> rows)
+        {
+            rows.Sort((x, y) =>
+            {
+                int c = x.UT.CompareTo(y.UT);
+                if (c != 0) return c;
+                // A level change before a repair at one UT; then by key, so the order is fixed.
+                c = (x.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0)
+                    .CompareTo(y.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0);
+                return c != 0 ? c : string.CompareOrdinal(x.Key, y.Key);
+            });
         }
 
         /// <summary>
@@ -327,14 +404,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Every committed future row that holds a level change of the facility now, the
-        /// menu's Upgrade (<c>SpaceCenterBuilding.UpgradeFacility</c>) and "Rebuild lvl N"
-        /// (<c>DowngradeFacility</c>) alike, UT ascending: each level change of the facility
-        /// still ahead, and each committed repair that covers the current destruction of one
-        /// of its destroyed buildings (<see cref="CommittedRepairsCoveringFacility"/>): both
-        /// stock methods reset every building for free (<c>ResetStructures</c>) before
-        /// <c>SetLevel</c>, so either would repair now what the committed row repairs later.
-        /// Empty when nothing holds it.
+        /// Every committed future row that holds the menu's "Rebuild lvl N"
+        /// (<c>DowngradeFacility</c>) now, UT ascending: each level change of the facility
+        /// still ahead, an upgrade or a Rebuild, numbered or not (a Rebuild now would end the
+        /// run that owns a later upgrade, or turn a later row into a different jump), and
+        /// each committed repair that covers the current destruction of one of its destroyed
+        /// buildings (<see cref="CommittedRepairsCoveringFacility"/>): stock resets every
+        /// building for free (<c>ResetStructures</c>) before <c>SetLevel</c>, so it would
+        /// repair now what the committed row repairs later. The Upgrade reads a narrower set
+        /// (<see cref="FacilityUpgradeBlockers"/>, owner ruling 2026-12-06). Empty when
+        /// nothing holds it.
         /// </summary>
         internal static List<CommittedFutureEntry> FacilityLevelChangeBlockers(
             CommittedFutureIndex index, string facilityId,
@@ -344,24 +423,18 @@ namespace Parsek
             if (index == null) return result;
             result.AddRange(index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT));
             result.AddRange(CommittedRepairsCoveringFacility(index, buildings, currentUT));
-            result.Sort((x, y) =>
-            {
-                int c = x.UT.CompareTo(y.UT);
-                if (c != 0) return c;
-                // A level change before a repair at one UT; then by key, so the order is fixed.
-                c = (x.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0)
-                    .CompareTo(y.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0);
-                return c != 0 ? c : string.CompareOrdinal(x.Key, y.Key);
-            });
+            SortLevelChangesBeforeRepairs(result);
             return result;
         }
 
         /// <summary>
-        /// The Rebuild block (owner ruling 2026-10-07): a Rebuild now is refused while a level
-        /// change of the facility is committed later (it would turn that row into a different
-        /// jump, or undo it), and while a committed repair covers the facility's current
-        /// destruction (the Rebuild's free repair would rewrite it). The greyed Rebuild button
-        /// and the <c>DowngradeFacility</c> refusal read this one predicate.
+        /// The Rebuild block (owner ruling 2026-10-07, unchanged by the 2026-12-06 ruling that
+        /// frees the Upgrade): a Rebuild now is refused while any level change of the facility
+        /// is committed later (it would turn that row into a different jump, or undo it, or
+        /// end the run that owns an upgrade bought early), and while a committed repair covers
+        /// the facility's current destruction (the Rebuild's free repair would rewrite it). The
+        /// greyed Rebuild button and the <c>DowngradeFacility</c> refusal read this one
+        /// predicate.
         /// </summary>
         internal static bool IsFacilityRebuildBlocked(CommittedFutureIndex index, string facilityId,
             IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings, double currentUT)
@@ -503,10 +576,7 @@ namespace Parsek
             CommittedFutureIndex index, string facilityId, double currentUT, Func<double, string> formatDate)
         {
             return ReservationExplanation.FacilityUpgrade(
-                index != null
-                    ? index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT)
-                    : new List<CommittedFutureEntry>(),
-                formatDate);
+                FacilityUpgradeLevelChangeHolders(index, facilityId, currentUT), formatDate);
         }
 
         /// <summary>The Upgrade block's text over its rows: a level change alone reads as
@@ -825,10 +895,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// KSC facility context menu: a facility a committed row changes level later (an
-        /// upgrade or a Rebuild), or whose current destruction a committed row repairs later
-        /// (the upgrade's free <c>ResetStructures</c> would repair it now), is marked and its
-        /// Upgrade button refused, over the buildings-aware
+        /// KSC facility context menu: a facility a committed Rebuild or an unnumbered
+        /// committed upgrade changes level later, or whose current destruction a committed row
+        /// repairs later (the upgrade's free <c>ResetStructures</c> would repair it now), is
+        /// marked and its Upgrade button refused; an ordinary numbered committed upgrade ahead
+        /// leaves it to stock (owner ruling 2026-12-06), over the buildings-aware
         /// <c>StockUiReservationPredicates.IsFacilityUpgradeBlocked</c>, the same predicate and
         /// text the <c>FacilityUpgradeSpendPatch</c> refusal reads
         /// (<c>FacilityUpgradePatch.TryBlockFacilityUpgradeFor</c>). While
@@ -974,8 +1045,9 @@ namespace Parsek
             else if (replaying)
                 why = "unmarked: action replay in progress (the upgrade refusal is bypassed too)";
             else
-                why = "unmarked: no committed future level change of this facility, "
-                    + "and no committed future repair covers its destruction";
+                why = "unmarked: no committed future level change of this facility holds the upgrade "
+                    + "(a Rebuild or an unnumbered upgrade; an ordinary committed upgrade is left to the "
+                    + "purchase state rule), and no committed future repair covers its destruction";
             ParsekLog.Verbose(Tag, "decorate screen=" + StockUiScreen.FacilityMenu
                 + " facility=" + (string.IsNullOrEmpty(d.Id) ? "<none>" : d.Id)
                 + " (" + (reason ?? "refresh") + ") " + why);
