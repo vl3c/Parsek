@@ -138,25 +138,64 @@ namespace Parsek.Display
             public int GroupIndex;
             public int PieceIndex;
             public string Reason;
+            /// <summary>The drawn elements are a measured orbit's (<c>tier=measured</c>).</summary>
+            public bool Measured;
+            /// <summary>A refused measured orbit's reason (<c>measured=</c>), or null.</summary>
+            public string MeasuredRefusal;
         }
 
         private static readonly Func<StayEllipseLogState, string> StayEllipseDrawnFormatter = FormatStayEllipseDrawnLine;
         private static readonly Func<StayEllipseLogState, string> StayEllipseRefusedFormatter = FormatStayEllipseRefusedLine;
 
-        /// <summary>The <c>Stay ellipse drawn:</c> line. Only stored elements are drawn
-        /// (<c>tier=stored</c>): a measured orbit carries no node or argument of periapsis. Pure.</summary>
+        /// <summary>The <c>Stay ellipse drawn:</c> line: <c>tier=stored</c> for stored elements,
+        /// <c>tier=measured</c> for the group's measured start orbit lowered to the stored frame.
+        /// Pure.</summary>
         internal static string FormatStayEllipseDrawnLine(StayEllipseLogState s)
             => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Stay ellipse drawn: rec={0} group={1} piece={2} tier=stored reason={3}",
-                s.RecordingId, s.GroupIndex, s.PieceIndex, s.Reason);
+                "Stay ellipse drawn: rec={0} group={1} piece={2} tier={3} reason={4}",
+                s.RecordingId, s.GroupIndex, s.PieceIndex, s.Measured ? "measured" : "stored", s.Reason);
 
         /// <summary>The <c>Stay ellipse refused:</c> line: the head is on a stay piece with no
-        /// stored elements to draw (<c>measured-only</c>, <c>no-elements</c>), so its traced
-        /// line stands for it. Pure.</summary>
+        /// elements to draw (<c>measured-only</c> with the lowering's <c>measured=</c> reason,
+        /// <c>no-elements</c>), so its traced line stands for it. Pure.</summary>
         internal static string FormatStayEllipseRefusedLine(StayEllipseLogState s)
-            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Stay ellipse refused: rec={0} group={1} reason={2}",
-                s.RecordingId, s.GroupIndex, s.Reason);
+            => s.MeasuredRefusal == null
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Stay ellipse refused: rec={0} group={1} reason={2}",
+                    s.RecordingId, s.GroupIndex, s.Reason)
+                : string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Stay ellipse refused: rec={0} group={1} reason={2} measured={3}",
+                    s.RecordingId, s.GroupIndex, s.Reason, s.MeasuredRefusal);
+
+        /// <summary>
+        /// The live body's initial rotation in degrees (stock <c>CelestialBody.initialRotation</c>,
+        /// the constant part of <c>rotationAngle</c>), which the measured stay ellipse adds back to
+        /// its node (3.5); NaN for an unknown body, a body that does not rotate (the measured tier
+        /// refuses those already) or no live body registry (headless).
+        /// </summary>
+        internal static double ReadBodyInitialRotationDeg(string bodyName)
+        {
+            if (string.IsNullOrEmpty(bodyName)) return double.NaN;
+            try
+            {
+                return ReadBodyInitialRotationDegCore(bodyName);
+            }
+            catch (Exception)
+            {
+                return double.NaN;
+            }
+        }
+
+        // Keeps the FlightGlobals read (and its static initializer, which fails headless) out of
+        // every method a test calls.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadBodyInitialRotationDegCore(string bodyName)
+        {
+            if (FlightGlobals.Bodies == null) return double.NaN;
+            CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
+            if (object.ReferenceEquals(body, null) || !body.rotates) return double.NaN;
+            return body.initialRotation;
+        }
 
         private static readonly Func<StayEllipseLogState, string> LeglessFallbackFormatter = FormatLeglessFallbackLine;
 
@@ -3444,7 +3483,8 @@ namespace Parsek.Display
                     leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);
                 StayEllipsePlan stayPlan = boundaryOverlapSecondary
                     ? default(StayEllipsePlan)
-                    : DecideStayEllipse(mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts);
+                    : DecideStayEllipse(mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts,
+                        stayInitialRotation);
                 if (stayPlan.Reason == StayEllipseMeasuredOnly || stayPlan.Reason == StayEllipseNoElements)
                     LogStayEllipseRefused(stayRead.MemberId ?? rec.RecordingId, mapGroup.Group, stayPlan);
                 ForwardRunWindow runWindow = DecideForwardRunWindow(
@@ -3875,7 +3915,7 @@ namespace Parsek.Display
                     new StayEllipseLogState
                     {
                         RecordingId = recordingId, GroupIndex = group.Index, PieceIndex = plan.PieceIndex,
-                        Reason = plan.Reason,
+                        Reason = plan.Reason, Measured = plan.Measured,
                     }, StayEllipseDrawnFormatter, 5.0);
             }
 
@@ -3887,7 +3927,7 @@ namespace Parsek.Display
                     new StayEllipseLogState
                     {
                         RecordingId = recordingId, GroupIndex = group != null ? group.Index : -1,
-                        PieceIndex = -1, Reason = plan.Reason,
+                        PieceIndex = -1, Reason = plan.Reason, MeasuredRefusal = plan.MeasuredRefusal,
                     }, StayEllipseRefusedFormatter, 5.0);
 
             /// <summary>
@@ -4197,6 +4237,10 @@ namespace Parsek.Display
             // per-frame allocation).
             private readonly Func<string, RecordingOptimizer.BodyFacts> stayBodyFacts =
                 RecordingOptimizer.ResolveBodyFacts;
+
+            // The body's initial rotation the measured stay ellipse adds back to its node (3.5),
+            // one delegate for the Driver's life.
+            private readonly Func<string, double> stayInitialRotation = ReadBodyInitialRotationDeg;
 
             /// <summary>
             /// The <c>piece=</c> token of the <c>Render run:</c> line (7.1), LOG ONLY: called after
