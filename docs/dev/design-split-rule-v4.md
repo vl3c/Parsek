@@ -1354,7 +1354,8 @@ For an organized version-4 row (R-LATER, "Never"):
   made tip-aware: the old tip gives the fields up as revision 3 said, and the commit stores the
   terminal orbit it read as one optional key on the old tip (`v4CommittedEndOrbit`, written only on
   an appended chain, read only by version 4), so B' still reads what A read. The fallback is a
-  save-format addition (additive, no bump) and is taken only on that evidence.
+  save-format addition (additive, no bump) and is taken only on that evidence. Done in build step 4: "5.4 reader
+  audit" below (no reader needed the fallback).
 - The commit's pass organizes the new recording, judging its maneuvers with the organized rows as
   past, the old tip's end a commit end and the organized end there (a burn 30 s after the commit
   end is a new maneuver, not part of the last one before it).
@@ -1364,6 +1365,127 @@ on-rails checkpoint after the burn; the terminal orbit decides A1), fly the vess
 two minutes of the commit end. Assertions: the first commit's rows are byte-equal after the second
 commit apart from the old tip's link fields; the A1 row boundary is still there; the new burn is a
 separate maneuver in a new row; no piece was folded.
+
+#### 5.4 reader audit (build step 4, 2026-12-06)
+
+The RISK grep above, done. Every production read of `TerminalStateValue` / `TerminalOrbit*` under
+`Source/Parsek` (141 files, about 1,340 lines; the 32 files under `InGameTests/` are test code and
+not classified) was assigned to its method and given one verdict. The predicate is
+`LinkedOldTip.Is(rec, rows)` (`Recording/LinkedOldTip.cs`: a version-4 row with a later piece of
+its `ChainId` and branch; `SplitRuleV4.IsLinkedOldTip` and `RecordingChainQueries.IsLinkedOldTip`,
+the committed-list form, forward to it). It lives outside the judgment so the pure ending deciders
+can ask it without depending on `SplitRuleV4`. Every gate asks it over the rows its reader already
+reads (the tree's recordings, the effective set it was handed, or the committed list where the
+reader already walks it), and it is false at once for a version 1 to 3 row, so those readers are
+byte-identical. The flight engine names no `Recording`, so the playback host computes the flag
+`TrajectoryPlaybackFlags.endIsLinkedOldTip` and the engine reads it.
+
+GATED (read the kept fields as the vessel's ending; now read a linked old tip as a chain middle,
+or follow its chain to the tip). One cell each in `SplitRuleV4JudgmentTests.OldTipReaders.cs`,
+every cell over the appended shape at version 4 and again at version 3 (unchanged answer):
+
+| Reader | Cell (`OldTipReader_...`) |
+|---|---|
+| `GhostPlaybackEngine.HandlePastEndGhost` (Completion.cs: explosion) and `EvaluateGhostSplash` (Splash.cs: the Destroyed end splash), flag set in `ParsekFlightPlaybackHost` | `EnginePastEnd_PlaysNoEndingAtTheSeam` |
+| `GhostPlaybackEngine.TriggerExplosionIfDestroyed` (the sink of the loop cycle, the loop pause, the expiring copy), `TryHandleEarlyDestroyedDebrisCompletion`, `ParsekPlaybackPolicy` watched completion hold and its explosion (`WatchHoldSecondsForEnd`) | `EngineEndingSinkAndWatchHold_PlayNoEndingAtTheSeam` |
+| `ParsekKSC.TriggerExplosionIfDestroyed` (every KSC explosion site) | `KscEnd_PlaysNoEndingAtTheSeam` |
+| `PredictedEndingRecovery.SelectRecoveryTargets` | `PredictedEndingRecovery_LeavesTheOldTip` |
+| `PredictedCrashReconciler.EvaluatePass` (`linkedOldTips=` in the pass line) | `PredictedCrashReconciler_SkipsTheOldTip` |
+| `PredictedTouchdownStockFate.EvaluatePass` (`linkedOldTips=` in the pass line) | `PredictedTouchdownStockFate_SkipsTheOldTip` |
+| `ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn` | `TerminalRealSpawnMapRetention_RefusesTheOldTip` |
+| `GhostMapPresence.ResolveMapPresenceEligibilityTerminal` (TS, flight map and polyline eligibility) | `MapPresenceEligibility_ReadsTheOldTipAsAMiddle` |
+| `RecordingTree.AreAllLeavesTerminal` and `AreAllActiveCrashBlockersDebris` (one line-end rule) | `DestructionGate_SkipsTheOldTip` |
+| `PredictedTakeoverLeaf.ResolveInTree` | `PredictedTakeoverLeaf_PicksTheTip` |
+| `MissionEventDigest.AddTerminalRows` | `MissionEventDigest_WritesNoEndAtTheSeam` |
+| `MissionStructureListBuilder.IsCloseOut` | `MissionLogCloseOut_KeepsTheActionAtTheSeam` |
+| `TimelineRowHover.ResolveLaunchEnd` (`IsLaterEnd`) | `TimelineLaunchEnd_EndsAtTheTip` |
+| `RecordingsTableUI.GetGroupStatus` | `GroupStatus_IgnoresTheOldTipEnding` |
+| `ParsekScenario.IsTerminalEventTarget` (the pending-tree recovery / destruction stamp, `InFlightRecoveryRequest`, `RecoveryDispatchScope.ResolveOwner`) | `TerminalEventTarget_IsTheTipNotTheOldTip` |
+| `RewindInvoker.ResolveInPlaceContinuationDebrisToKill` | `InPlaceDebrisKill_SparesTheOldTipVessel` |
+| `MissionProfileLineBuilder.JoinEndings` (`DebrisLineTerminal`: the chain tip's ending) | `ProfileDebrisEnding_ReadsTheChainTip` |
+
+Gated by the 5.4 text itself (cells in `SplitRuleV4JudgmentTests.Append.cs`): crew end states,
+the merge partner take-over, `MoveChainSpawnStampsToTip`.
+
+TIP-AWARE already (resolve the chain tip, or refuse a chain middle, before reading; a linked old
+tip on branch 0 is a chain middle to `IsChainMidSegment`):
+- The spawn decision and everything behind it: `GhostPlaybackLogic.SpawnDecision`
+  (`TryRejectSpawnForTreeShape`, `ShouldSpawnAtKscEnd`, `IsSpawnSettledUnspawnable`,
+  `IsNearbySpawnCandidateEligible`), `TrackingStationLifecycle`'s spawn gate, `VesselSpawner.*`
+  (end of recording, terminal orbit, validation, rotation, crew roster, KSC retirement),
+  `TerminalOrbitSpawnSafety`, `SpawnWarpOutcome`, `TimeJumpManager.Placement.TryResolveReadyEnd`,
+  `ParsekFlightSpawnHost` (`SpawnTreeLeaves`, the chain-tip spawn and map vessel),
+  `ParsekPlaybackPolicy` (spawn death checks, deferred spawns, held ghosts),
+  `ParsekKSC.SpawnAtKscEnd`, `VesselGhoster` and `GhostExtender`, `ChainTipBlockedGhost`,
+  `ChainTipStaleVessel`, `ChainTipRouteCargo` (`IsFinalSpawnSegment`), the blocked chain tip and
+  held orbit ghosts in `ParsekFlightPlaybackHost`, `SelectiveSpawnUI.ComputeDepartureInfo`
+  (candidates pass the spawn decision), `InFlightCommitOptimization` (chain tips),
+  `CoexistingTreeSiblingSpawn` (the blocker is moved to its latest segment, the spawning row is a
+  tip), `FarWatchController.EndSpawnTerminalOf`, `ParsekScenario.VesselStrip`.
+- Past-end map ownership: `GhostMapPresence.TryDecideSuccessorTookOverPastEnd` (and the TS
+  refresh removal), `ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold`
+  (`hasFutureSegment`).
+- Chain walks: `GhostChainWalker` (`IsTreeFullyTerminated` skips `HasNextChainSegment`,
+  `ResolveTermination` reads the tip), `MissionStructureListBuilder.AddTerminalSteps` and
+  `AddDataAboardSteps` (`ContinuesInChain`), `TimelineBuilder`'s spawn entry (`isMidChain`),
+  `ParsekFlight.IsCommittedSpawnedRecordingRestorable` (`HasNextChainSegmentInTree`),
+  `ParsekPlaybackPolicy.HandlePlaybackCompleted` (mid-chain return, spawn only off the chain) and
+  the continuation coast it reaches, `UnfinishedFlightClassifier`, `SupersedeCommit`,
+  `UnfinishedFlightSealHandler` / `StashHandler` and the `Inv12SplitClosedSlot` rule (the slot
+  or chain tip), `MissionPhaseAnalyzer` (the line's last piece; the rendezvous returns before its
+  `ended` read when a later piece covers the instant), `MissionComposition`,
+  `MissionProfileBuilder.Summary`, `MissionProfileLines.AddEndAnchor`,
+  `RewatchJumpRows.WatchedLineEndUT` (all the line's last piece).
+- The optimizer: an organized version-4 row is never trimmed, split, merged or folded
+  (`IsOrganizedRow`, `MergeRefusal`, the fold refusal), so `RecordingOptimizer*` and
+  `CommittedListOptimizer` read version 1 to 3 rows and pending ones; `SplitRuleV4.TerminalOf` /
+  `BuildJoinView` are tier 2, the reader the kept fields are kept for.
+
+OWN END (the fields as the flown state at the row's own end, inside its own span; the link
+dropped the predicted part and clamped `ExplicitEndUT`, so no predicted span is left to read; a
+version 1 to 3 split head can carry the state at its cut the same way, as
+`MissionStructureListBuilder.AddTerminalSteps` notes): the ghost positioner's landed clearance and
+tail lift, `GhostMapPlacementResolver.TryGetSurfaceHoldUT`, `GhostPlaybackLogic.TailPosition`,
+`RecordingEndpointResolver`, `OrbitSeedResolver`, the rest of `GhostMapPresence` (the terminal
+orbit and endpoint tail sources, the ProtoVessel, TS and flight map lifecycles, overlap instances),
+`GhostCommNet` / `GhostCommNetManager`'s held source (held until the next piece takes over at the
+seam), `FarWatchController.HoldPastRecordingEnd`, `ParsekFlight.PadEvidence`,
+`LaunchSiteOnlyGhost` (every point must stay in the zone anyway), `ReaimedTrajectory` (forwards),
+and the per-row displays: the recordings table row status and end position, the TS ghost popup's
+"End state" (`GhostTrackingStationPatch` -> `ParsekTrackingStation.BuildGhostPopupText`).
+
+FINAL (keyed on an ending an old tip cannot carry: Recovered, a flown Destroyed, Disassembled,
+Docked and Boarded end the vessel, so no later flight continues it; or excluding every row that
+has a terminal, which leaves the old tip out as it should): `InFlightRecoveryRequest`'s lab
+science sum, `ForeignInventoryTransfer`, `LedgerOrchestrator.AddVesselRecoveryCostActions`,
+`RecoveredRecordingEvidence`, `EffectiveState.RecoveredRecordingIndex`, `ReFlyInvokeHold`
+(recovery rows after the cut are retagged to the new piece), `TryClearRecoveredSpawnClaim`,
+`MissionProfileLines` dock and EVA anchors, `ReFlyAwardTagging`, `VesselIdentity.IsOpenLiveLeg`,
+`RecordingTree.IsBackgroundMapEligible`, the `GhostPlaybackLogic.Visibility` predicates (their
+effects run through the gated sinks).
+
+LIVE / WRITER (the recorder, finalizers, merge flow, scene exit, switch continuation and the Q1b
+restore drop write or read the live recording; a linked old tip is a committed row, and its live
+clone, when a later flight restores the tree, is dropped at the commit because 5.4 keeps the
+committed instance): `ParsekFlight.Finalization` / `.TerminalOrbit` / `.TerminalEvents` /
+`.RecorderSession` / `.SplitBranching` / `.MergeFlow`, `ParsekFlightMergeFlow`,
+`ParsekFlightSwitchContinuation`, `BackgroundRecorder.*`, `IncompleteBallisticSceneExitFinalizer`,
+`RecordingFinalizationCache*`, `EscapeTrajectoryTerminal`, `PredictedEndingTakeover` (5.4 item 3),
+`PredictedTouchdownStockFate.ApplyFlightSceneLeave`, `SwitchSegmentBuilder`,
+`SwitchSegmentNoOpClassifier`, `ReFlyAutoSealPreview`, `ParsekScenario.QuickloadDiscard` /
+`.Trim`, `SessionMerger`, `RewindLauncher`. `ParsekFlightPlaybackHost`'s manual preview explosion
+is unreachable (`previewRecording` is never set).
+
+CODEC / COMPARE / LOG: `RecordingTreeRecordCodec`, `RecordingSidecarStore`, `Recording` (copy,
+stamp, forwards), `RecordingTree.LoadRecordingFrom`, `ParsekScenario.HydrationRepair` and
+`LoadSteps`, `TreeCommitService` and `TreeReplaceDiff` and `LedgerOrchestrator.CommitRows`' replace
+refresh (an organized version-4 row is never replaced, 5.4), the log-only reads (`ParsekKSC`
+cadence and spawn lines, `ParsekTrackingStation` markers, the polyline renderer, the engine's unit
+line end, `LedgerOrchestrator.Recovery`, `MergeDialog.Commit`, `TimelineBuilder`), and the GUI
+gallery's synthetic models.
+
+Needs an owner decision: none. No reader needed the old tip to give its fields up, so the
+`v4CommittedEndOrbit` fallback is not taken.
 
 ### 5.5 Loops
 
@@ -1742,10 +1864,14 @@ Report the numbers in the PR; any change to a rule here goes back through review
      commit end, and the supersede commit clears TIP.
    - The repeat-pass cell's correction cut is an L2 inside a transfer leg (role `transfer`);
      its burn start lies inside the window and moves to the burn end.
-   NOT BUILT: the 5.4 RISK grep. `TerminalStateValue` / `TerminalOrbit*` are read at 924 sites in
-   133 production files; they were not classified into tip-aware and not, so a cell per non-tip-
-   aware reader (or the `v4CommittedEndOrbit` fallback) is still owed before step 5. The readers
-   5.4 names are covered (the three gated ones and the four already tip-aware).
+   BUILT 2026-12-06 (second hand-off): the 5.4 RISK grep, every production reader of
+   `TerminalStateValue` / `TerminalOrbit*` classified in "5.4 reader audit" (5.4). Seventeen
+   readers that took a linked old tip's kept fields for the vessel's ending are gated on
+   `LinkedOldTip.Is` (`Recording/LinkedOldTip.cs`) or the playback flag built from it, one cell
+   each in `SplitRuleV4JudgmentTests.OldTipReaders.cs` (version 4 against version 3 on the
+   appended shape); every other reader is tip-aware already, reads the row's own end, keys on an
+   ending an old tip cannot carry, reads the live recording, or is a codec or a log line. No
+   reader needed the `v4CommittedEndOrbit` fallback.
 5. Flip `SplitRuleVersionCurrent` to 4. NOT BEFORE the saved-before-commit cell of step 4 exists
    and passes (revision 5, review finding 1: without it most version-4 flights would read organized
    with no cut). Codec round trip, the forward-gate cell, one CHANGELOG line
@@ -2516,16 +2642,16 @@ Step 3 (judgment cells through the real pass):
   against `EffectiveTipRecordingId` on every fixture tree (3.1 LINE, 11.4).
 
 Step 4 (dispatch, the production calls, each with its cell over the real pass, commit or union):
-- DONE 2026-12-06 except the 5.4 RISK grep (7.3 step 4 lists the cells and the as-built
-  decisions). Done 2026-12-05: the fence placement (decided: no cut, 7.3 step 3), the judgment
+- DONE 2026-12-06, the 5.4 RISK grep included (7.3 step 4 lists the cells and the as-built
+  decisions; the classification is "5.4 reader audit"). Done 2026-12-05: the fence placement (decided: no cut, 7.3 step 3), the judgment
   ahead of the trim, both stamps, the commit ends on the tree commit, the direct commit and the
   Re-Fly merge, the pass calls, `CanAutoMerge`'s branch, the splitter and supersede calls, the
   copies, the merge survivor cell, the 3.10 logs, the saved-before-commit cells, the version-4
   row pins and the shapes through the real version-4 pass. Done 2026-12-06: the 5.4 append and
   its refusals, the old-tip readers, the fork-at-a-commit-end proof, R12, the repeat-pass
   time-jump cell, the version-4 `PlaceSplitOutsideDiscontinuity` cell and the later flight
-  through the real version-4 pass. Open: the classification of every terminal-field reader
-  (5.4 RISK), owed before step 5.
+  through the real version-4 pass, and the classification of every terminal-field reader (5.4
+  RISK, 17 readers gated with a cell each, no fallback).
 - From step 3 (2026-12-05): keep the judgment ahead of the pass's boring-tail trim (3.9 order; on
   trimmed rows the held tier and G1-missing read differently); do not let the scan's placement
   move a cut across a fence (`ResolveCutPlace` snaps to the nearest section boundary, which can lie

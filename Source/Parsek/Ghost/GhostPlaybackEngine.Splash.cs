@@ -43,16 +43,19 @@ namespace Parsek
         /// row whose last pose has its lowest part at the water splashes there. The continuity rule
         /// still holds: an end reached by a jump reseeds.
         /// </summary>
+        /// <param name="endIsChainSeam">The end is a chain seam, not the vessel's ending (a linked
+        /// old tip, split rule v4 5.4): its kept terminal is not read as a Destroyed ending.</param>
         private void EvaluateGhostSplashAtEnd(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double endUT,
-            bool suppressVisualFx, bool allowTransientEffects)
+            bool suppressVisualFx, bool allowTransientEffects, bool endIsChainSeam = false)
         {
-            EvaluateGhostSplash(index, traj, state, endUT, GhostSplashTrigger.End, suppressVisualFx, allowTransientEffects);
+            EvaluateGhostSplash(index, traj, state, endUT, GhostSplashTrigger.End, suppressVisualFx, allowTransientEffects,
+                endIsChainSeam);
         }
 
         private void EvaluateGhostSplash(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, GhostSplashTrigger trigger,
-            bool suppressVisualFx, bool allowTransientEffects)
+            bool suppressVisualFx, bool allowTransientEffects, bool endIsChainSeam = false)
         {
             if (state == null) return;
             state.splashWaterDeathPids?.Clear();
@@ -65,8 +68,8 @@ namespace Parsek
             // skips (an in-view crash at high warp).
             splashDyingScratch.Clear();
             CollectDestroyedPartsDueThisFrame(traj, state, ut, splashDyingScratch);
-            bool destroyedEnd = trigger == GhostSplashTrigger.End
-                && traj != null && traj.TerminalStateValue == TerminalState.Destroyed;
+            bool destroyedEnd = IsDestroyedEndForSplash(
+                trigger, traj, endIsChainSeam || IsLinkedOldTipEndThisFrame(frameFlags, index));
             bool judgeWaterDeaths = GhostPlaybackLogic.GhostSplashReplacesWaterDeathExplosion
                 && (splashDyingScratch.Count > 0 || destroyedEnd);
 
@@ -400,5 +403,18 @@ namespace Parsek
         }
 
         #endregion
+
+        /// <summary>
+        /// Pure: does the splash evaluation read a Destroyed ending (every part dies with this
+        /// pose)? Only at the end trigger, and never at a chain seam: a linked old tip (split
+        /// rule v4 5.4) keeps its commit-time terminal, but its vessel flies on in the next piece.
+        /// </summary>
+        internal static bool IsDestroyedEndForSplash(
+            GhostSplashTrigger trigger, IPlaybackTrajectory traj, bool endIsChainSeam)
+        {
+            return trigger == GhostSplashTrigger.End
+                && !endIsChainSeam
+                && traj != null && traj.TerminalStateValue == TerminalState.Destroyed;
+        }
     }
 }

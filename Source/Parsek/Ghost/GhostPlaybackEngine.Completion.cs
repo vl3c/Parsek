@@ -17,6 +17,11 @@ namespace Parsek
             if (completedEventFired.Contains(index))
                 return true;
 
+            // A linked old tip (split rule v4 5.4) keeps its Destroyed as commit evidence: its
+            // debris goes on in the chain's later piece, so it has no early end.
+            if (flags.endIsLinkedOldTip)
+                return false;
+
             if (!GhostPlaybackLogic.TryGetEarlyDestroyedDebrisExplosionUT(traj, out double explosionUT))
                 return false;
 
@@ -175,13 +180,30 @@ namespace Parsek
                 // a Destroyed ending): the end evaluation, before the explosion, which spares the
                 // parts it finds in the water (owner ruling Q1 b).
                 EvaluateGhostSplashAtEnd(i, traj, state, ResolveRecordingEndpointPlaybackUT(traj),
-                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true,
+                    endIsChainSeam: f.endIsLinkedOldTip);
 
-                // Trigger explosion if destroyed
-                TriggerExplosionIfDestroyed(state, traj, i, ctx.warpRate);
+                // Trigger explosion if destroyed; a linked old tip's end is a chain seam (split
+                // rule v4 5.4): the Destroyed it keeps was a prediction its later flight dropped.
+                if (ShouldPlayEndingEffectsAtPastEnd(f))
+                    TriggerExplosionIfDestroyed(state, traj, i, ctx.warpRate);
+                else
+                    ParsekLog.VerboseRateLimited("Engine", $"past-end-linked-old-tip-{i}",
+                        $"past-end ending effects skipped for ghost #{i} \"{traj?.VesselName}\": linked old tip " +
+                        $"(terminal={traj?.TerminalStateValue?.ToString() ?? "none"} kept as commit evidence; the chain goes on)");
             }
 
             QueuePastEndCompletedEvent(i, traj, f, ctx.currentUT, state, ghostActive, hasPointData);
+        }
+
+        /// <summary>
+        /// Pure: does the past-end path play the ending effects (the Destroyed explosion or quiet
+        /// end) from the row's terminal? Not for a linked old tip (split rule v4 5.4), whose end
+        /// is a chain seam like a version 1 to 3 chain middle's.
+        /// </summary>
+        internal static bool ShouldPlayEndingEffectsAtPastEnd(TrajectoryPlaybackFlags f)
+        {
+            return !f.endIsLinkedOldTip;
         }
 
         /// <summary>

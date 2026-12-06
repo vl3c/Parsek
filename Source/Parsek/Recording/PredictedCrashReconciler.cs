@@ -85,6 +85,9 @@ namespace Parsek
         public readonly Dictionary<PredictedCrashReconcileOutcome, int> Counts =
             new Dictionary<PredictedCrashReconcileOutcome, int>();
         public int Candidates;
+        // Predicted crashes on a linked old tip (split rule v4 5.4), never candidates: the
+        // later flight continued the vessel, so the kept prediction is commit evidence.
+        public int LinkedOldTips;
         // The earliest predicted crash UT + margin among candidates not yet due.
         public double NextDueUT = double.PositiveInfinity;
         // A candidate stock may still remove, or one awaiting confirmation: look again soon.
@@ -258,6 +261,11 @@ namespace Parsek
                         rec, isOwnedElsewhere, isRemovedByPlayer);
                     if (!candidate.IsPredictedCrash)
                         continue;
+                    if (LinkedOldTip.Is(rec, recordings))
+                    {
+                        result.LinkedOldTips++;
+                        continue;
+                    }
                     result.Candidates++;
 
                     bool due = sceneSettled && IsFinite(candidate.PredictedCrashUT) && IsFinite(nowUT)
@@ -519,7 +527,7 @@ namespace Parsek
                 "Pass: scene={0} nowUT={1} candidates={2} contradicted={3} applied={4} failed={5} " +
                 "awaitingConfirmation={6} stockMayStillRemove={7} stockStillSimulating={8} " +
                 "vesselGone={9} vesselIsActive={10} notDueYet={11} ownedElsewhere={12} noLaunchGuid={13} " +
-                "nextDueUT={14} recheck={15} removedByPlayer={16}",
+                "nextDueUT={14} recheck={15} removedByPlayer={16} linkedOldTips={17}",
                 scene ?? "(none)",
                 FormatUT(nowUT),
                 pass.Candidates,
@@ -536,7 +544,8 @@ namespace Parsek
                 pass.Count(PredictedCrashReconcileOutcome.NoLaunchGuid),
                 FormatUT(pass.NextDueUT),
                 pass.NeedsRecheck ? "true" : "false",
-                pass.Count(PredictedCrashReconcileOutcome.RemovedByPlayer));
+                pass.Count(PredictedCrashReconcileOutcome.RemovedByPlayer),
+                pass.LinkedOldTips);
         }
 
         private static bool IsFinite(double v)

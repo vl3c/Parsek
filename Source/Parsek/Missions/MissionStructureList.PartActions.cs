@@ -393,13 +393,21 @@ namespace Parsek
         // a stop), and a stage that leaves takes its running engines with it: neither is the
         // player switching an engine off. A recovery or a crash also changes parts in its
         // last moment (a chute is cut as the vessel is recovered).
+        // A linked old tip (split rule v4 5.4) ends at a chain seam: its kept Destroyed is a
+        // prediction the later flight dropped, so its last moment closes nothing out.
+        private static bool IsLinkedOldTipOf(BuildContext ctx, Recording rec)
+        {
+            return ctx.Tree?.Recordings != null && LinkedOldTip.Is(rec, ctx.Tree.Recordings.Values);
+        }
+
         private static bool IsCloseOut(BuildContext ctx, Recording rec, PartEvent pe, List<BranchPoint> splits)
         {
             if (pe.eventType == PartEventType.ScienceExperimentRun) return false;
             if (rec.TerminalStateValue.HasValue
                 && (rec.TerminalStateValue.Value == TerminalState.Recovered
                     || rec.TerminalStateValue.Value == TerminalState.Destroyed)
-                && pe.ut >= rec.EndUT - EndCloseOutSeconds)
+                && pe.ut >= rec.EndUT - EndCloseOutSeconds
+                && !IsLinkedOldTipOf(ctx, rec))
                 return true;
             if (pe.eventType != PartEventType.EngineShutdown) return false;
             if (Math.Abs(pe.ut - rec.EndUT) <= ContinuationSeedEpsilonSeconds) return true;
