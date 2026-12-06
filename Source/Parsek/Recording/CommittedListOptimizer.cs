@@ -998,6 +998,59 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The cut of the version-4 append (docs/dev/design-split-rule-v4.md 5.4): the live copy
+        /// <paramref name="live"/> of a committed version-4 row, held in the not yet committed
+        /// tree <paramref name="liveTree"/>, is split at the old tip's commit end
+        /// <paramref name="commitEnd"/> with the bookkeeping an optimizer split does for its
+        /// second half: a fresh id and the identity fields, the ledger rows, game-state events and
+        /// pending science after the cut retagged, an awaiting stock payout moved, the child
+        /// branch point and every branch point parent or child link after the cut repointed in
+        /// <paramref name="liveTree"/>, and the tree's active recording moved to the tail. The
+        /// cut is the first section boundary at or after the commit end, else the commit end
+        /// itself (<see cref="RecordingOptimizer.SplitAtUT"/>). Returns the second half, which the
+        /// caller adds to the tree in place of nothing (the live head it leaves is dropped), or
+        /// null when the recording cannot be cut there (nothing changed).
+        /// </summary>
+        internal static Recording SplitLaterFlightOffLiveCopy(RecordingTree liveTree, Recording live, double commitEnd)
+        {
+            if (liveTree == null || live == null || string.IsNullOrEmpty(live.RecordingId)
+                || double.IsNaN(commitEnd) || double.IsInfinity(commitEnd))
+                return null;
+            const double eps = 1e-6;
+            int sectionIndex = -1;
+            if (live.TrackSections != null)
+                for (int i = 1; i < live.TrackSections.Count; i++)
+                    if (live.TrackSections[i].startUT >= commitEnd - eps)
+                    {
+                        sectionIndex = i;
+                        break;
+                    }
+            Recording second = sectionIndex > 0
+                ? RecordingOptimizer.SplitAtSection(live, sectionIndex)
+                : RecordingOptimizer.SplitAtUT(live, commitEnd);
+            if (second == null)
+                return null;
+            CopySplitIdentityFields(live, second);
+            RetagLedgerActionsAfterOptimizationSplit(live, second);
+            InFlightRecoveryRequest.MoveAwaitingStockPayout(live.RecordingId, second.RecordingId, "split-rules-v4-append");
+            DeriveSplitSegmentBodyNames(live, second);
+            bool moves = false;
+            if (!string.IsNullOrEmpty(live.ChildBranchPointId) && liveTree.BranchPoints != null)
+                foreach (BranchPoint bp in liveTree.BranchPoints)
+                    if (bp != null && string.Equals(bp.Id, live.ChildBranchPointId, StringComparison.Ordinal))
+                    {
+                        moves = bp.UT >= second.StartUT - 0.0001;
+                        break;
+                    }
+            AssignSplitChildBranchPoint(live, second, moves);
+            SplitParentLinks.RepointToTail(liveTree, live.RecordingId, second, second.StartUT, null,
+                "Split rules v4 append");
+            MoveActiveRecordingToSplitTail(liveTree, live, second);
+            second.FilesDirty = true;
+            return second;
+        }
+
+        /// <summary>
         /// Adds (or replaces) <paramref name="rec"/> in the first committed tree whose id is
         /// <paramref name="treeId"/>; a null or empty id, or no such tree, changes nothing.
         /// </summary>
@@ -1129,6 +1182,10 @@ namespace Parsek
             if (RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(piece)
                 || RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(survivor))
                 return "it carries split rules newer than this build (held verbatim)";
+            // Version 4 (design 5.4): a committed row is organized once and a later flight is
+            // appended after it, never folded into it.
+            if (SplitRuleV4.IsOrganizedRow(piece))
+                return "organized under split rules v4 (a later flight is appended, never folded)";
             if (survivor != null)
             {
                 int pieceVersion = RecordingOptimizer.EffectiveSplitRuleVersion(piece);

@@ -1306,8 +1306,11 @@ namespace Parsek
                 }
                 if (holders == 0)
                     continue;
+                // A version-4 old tip a later flight extended keeps its terminal fields as commit
+                // evidence (design-split-rule-v4.md 5.4); it reads as a chain middle here, so its
+                // stamp moves to the new tip at the link.
                 if (holders > 1
-                    || holder.TerminalStateValue.HasValue
+                    || (holder.TerminalStateValue.HasValue && !SplitRuleV4.IsLinkedOldTip(holder, pieces))
                     || !VesselLaunchIdentity.RecordingsShareLaunch(holder, tip))
                 {
                     skippedAmbiguous++;

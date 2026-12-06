@@ -124,10 +124,16 @@ namespace Parsek
             var alreadyCommittedRecordingIds = CollectCommittedTreeRecordingIds(RecordingStore.CommittedTrees);
 
             int replaceCommittedTreeIndex = -1;
+            // Version 4 (design 5.4): the committed version-4 rows a live copy holds, kept as they
+            // are (no session re-merge, no forced rewrite); a later flight is appended after them.
+            HashSet<string> keptVersion4Ids = null;
             for (int i = 0; i < RecordingStore.CommittedTrees.Count; i++)
             {
                 if (RecordingStore.CommittedTrees[i].Id == tree.Id)
                 {
+                    if (!ReferenceEquals(RecordingStore.CommittedTrees[i], tree)
+                        && !string.Equals(ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId, tree.Id, StringComparison.Ordinal))
+                        keptVersion4Ids = AppendLaterFlightsOfVersion4Rows(RecordingStore.CommittedTrees[i], tree);
                     if (ReferenceEquals(RecordingStore.CommittedTrees[i], tree))
                     {
                         RecordingStore.Log($"[Parsek] WARNING: Tree '{tree.Id}' already committed — skipping duplicate");
@@ -247,6 +253,13 @@ namespace Parsek
             // carries unchanged keeps its sidecars and epoch (design 4.7 / 10.16).
             HashSet<string> unchangedRouteSourceIds =
                 CommittedListOptimizer.CollectUnchangedRouteSourceIds(tree);
+            if (keptVersion4Ids != null && keptVersion4Ids.Count > 0)
+            {
+                unchangedRouteSourceIds = unchangedRouteSourceIds != null
+                    ? new HashSet<string>(unchangedRouteSourceIds, StringComparer.Ordinal)
+                    : new HashSet<string>(StringComparer.Ordinal);
+                unchangedRouteSourceIds.UnionWith(keptVersion4Ids);
+            }
             ApplySessionMergeToRecordings(tree, unchangedRouteSourceIds);
             ApplyRewindProvisionalMergeStates(tree, alreadyCommittedRecordingIds);
             PromoteNormalStagingRewindPoints(tree);

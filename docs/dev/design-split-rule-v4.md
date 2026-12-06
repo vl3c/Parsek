@@ -1685,13 +1685,67 @@ Report the numbers in the PR; any change to a rule here goes back through review
    move). Review notes of steps 1 to 3 taken here: the fixture sort on a `/`-normalised path;
    the `FrozenSource` lexer reads interpolation holes (a `//` or a quote inside a hole no longer
    hides the rest of the line), with cells, and every existing hash unchanged.
-   NOT YET BUILT (the next hand-off): the 5.4 append through `StartAppendedPiece` with
-   `SplitPieceFoldRefusal` and the union refusing an organized row; the old-tip readers behind
-   `IsLinkedOldTip` (crew end states, the partner finder's skip, the live drop on the clone, the
-   predicted-part drop) and the 5.4 RISK grep's cells; the fork-at-a-commit-end cell; the
-   byte-equality cell R12 with its exception list; the repeat-pass cell with a correction cut
-   inside a time-jump window and a version-4 `PlaceSplitOutsideDiscontinuity` cell; the
-   reviewer's later flight re-run through the real version-4 pass.
+   BUILT 2026-12-06, except the 5.4 RISK grep over every terminal-field reader (below). Cells
+   in `SplitRuleV4JudgmentTests.Append.cs`, all over the real commit, merge and pass with version 4
+   forced: `LaterFlight_ThroughTheRealCommitAndPass_CommitOnesRowsByteEqual_TheLaterFlightAppended`
+   (the reviewer's flight, commit 1 and commit 2 through the real `TreeCommitService.CommitTree`:
+   every row of commit 1 the same object and byte-equal, the A1 boundary kept, the later deorbit
+   cut in the appended rows, all organized, a second pass byte-equal; the later-flight case of
+   R12), `R12_OrganizedRows_ByteEqualAfterAnotherTreesCommitAndAColdLoad` (another tree's commit
+   and pass, then both trees through the codecs, the load normalization finding nothing and the
+   pass), `Link_UnchainedOldTipWithAPredictedTailAndASpawnStamp_WritesOnlyTheListedFields` (the
+   old tip equals its commit-1 bytes with exactly the listed edits; the live copy's own Q1b drop
+   never reaches it), `Append_FromAMarkedClone_TheNewPieceUnmarkedUntilItsOwnCommit`,
+   `CrewEndStates_LinkedOldTip_ReadAsAChainMiddle_Version4Only`,
+   `MergePartnerFinder_SkipsALinkedOldTip_Version4Only`,
+   `FoldRefusal_AnOrganizedVersion4Piece_Refused_OthersNotByThisRule`,
+   `TipAwareReaders_OnTheAppendedShape_ReadTheOldTipAsAChainMiddle` (the spawn decision the
+   flight, KSC and Tracking Station gates read, the past-end map ownership rule and the slot
+   walk the unfinished-flight classifier reads), `ForkAtACommitEnd_TheRealReFlyMerge_MakesNone`
+   (the proof over the real commit path), `TimeJump_ACorrectionCutInsideAWindow_MovedToItsEdge_RoundsSettle_SecondPassUnchanged`
+   and `TimeJump_ADepartureCutInsideAWindowWithNoBoundaryAtItsEdges_Dropped` (the version-4
+   `PlaceSplitOutsideDiscontinuity` cell). Mutations, each red in its cell and restored: the
+   append call removed from the commit, `StartAppendedPiece` replaced by a plain stamp, the
+   partner finder's skip and the crew rule disabled, the placement reading the unplaced UT, and
+   both HEAD marker clears (the split's move and `OrganizeHeadAtSplit`) removed together.
+   As built (decisions where the text left a choice; versions 1 to 3 byte-identical throughout):
+   - The append (`TreeCommitService.LaterFlightAppend.cs`, called from `CommitTreeCore` when an
+     incoming tree shares a committed tree's id, before the union / replace decision, and not when
+     a live Re-Fly marker names the tree, 5.3) covers every committed version-4 row, organized or
+     pending: a pending row held by a live copy is judged as it stands (1.6). A version-4 row
+     whose live copy has no data past the commit end (`ResolveRecordedEndUT`, 1 ms tolerance)
+     keeps its committed instance: the clone, a clone-only Q1b drop included, never replaces it.
+   - The kept rows are left out of the commit's session re-merge and its forced dirty mark (they
+     join `CollectUnchangedRouteSourceIds`' set), which R12 needs.
+   - The cut lands at the first section boundary at or after the commit end, else at the commit
+     end itself (`CommittedListOptimizer.SplitLaterFlightOffLiveCopy`, the optimizer split's
+     second-half bookkeeping: ledger retag, awaiting stock payout, body names, the child branch
+     point, `SplitParentLinks.RepointToTail`, the tree's active recording). The split code lives
+     in `CommittedListOptimizer` because a call from `TreeCommitService` to `SplitParentLinks`
+     would be a backward layer edge.
+   - Degraded paths, each one Warn: a head mismatch keeps the committed rows and appends anyway
+     (as written); an old tip that already has a chain successor keeps the committed instance and
+     appends nothing (a live copy of a non-tip row); a cut that cannot be made falls back to the
+     version 1 to 3 replace (the flight is kept, the row changes).
+   - The link: the chain fields of an unchained old tip (`ChainId` of the live copy, index 0);
+     the predicted part (`SplitRuleV4.DropPredictedPartAtLink`: predicted orbit segments past the
+     commit end removed or clipped, sections past it made only of predicted checkpoints removed,
+     the predicted descent removed, an `ExplicitEndUT` past the commit end clamped to it, so the
+     old tip ends at its last flown instant); the spawn stamp moves at the pass
+     (`MoveChainSpawnStampsToTip` treats a linked old tip as a chain middle); the derived crew end
+     states are cleared at the link and re-derived Unknown by the next population. Crew end
+     states already written to ledger rows by commit 1 are not re-derived.
+   - The fold refusal reads "organized under split rules v4 (a later flight is appended, never
+     folded)"; it does not refuse a pending version-4 piece (its own commit's pass organizes it).
+   - The fork at a commit end: no such fork is made; the Re-Fly split moves the origin's marker
+     to TIP and `OrganizeHeadAtSplit` clears HEAD, so HEAD's end (the fork's start) is never a
+     commit end, and the supersede commit clears TIP.
+   - The repeat-pass cell's correction cut is an L2 inside a transfer leg (role `transfer`);
+     its burn start lies inside the window and moves to the burn end.
+   NOT BUILT: the 5.4 RISK grep. `TerminalStateValue` / `TerminalOrbit*` are read at 924 sites in
+   133 production files; they were not classified into tip-aware and not, so a cell per non-tip-
+   aware reader (or the `v4CommittedEndOrbit` fallback) is still owed before step 5. The readers
+   5.4 names are covered (the three gated ones and the four already tip-aware).
 5. Flip `SplitRuleVersionCurrent` to 4. NOT BEFORE the saved-before-commit cell of step 4 exists
    and passes (revision 5, review finding 1: without it most version-4 flights would read organized
    with no cut). Codec round trip, the forward-gate cell, one CHANGELOG line
@@ -2462,14 +2516,16 @@ Step 3 (judgment cells through the real pass):
   against `EffectiveTipRecordingId` on every fixture tree (3.1 LINE, 11.4).
 
 Step 4 (dispatch, the production calls, each with its cell over the real pass, commit or union):
-- PARTLY DONE 2026-12-05 (7.3 step 4 lists what is built and what is not). Done: the fence
-  placement (decided: no cut, 7.3 step 3), the judgment ahead of the trim, both stamps, the
-  commit ends on the tree commit, the direct commit and the Re-Fly merge, the pass calls,
-  `CanAutoMerge`'s branch, the splitter and supersede calls, the copies, the merge survivor
-  cell, the 3.10 logs, the saved-before-commit cells, the version-4 row pins and the shapes
-  through the real version-4 pass. Open: the 5.4 append and its refusals, the old-tip readers,
-  the fork-at-a-commit-end cell, R12, the repeat-pass time-jump cell, the version-4
-  `PlaceSplitOutsideDiscontinuity` cell and the later flight through the real version-4 pass.
+- DONE 2026-12-06 except the 5.4 RISK grep (7.3 step 4 lists the cells and the as-built
+  decisions). Done 2026-12-05: the fence placement (decided: no cut, 7.3 step 3), the judgment
+  ahead of the trim, both stamps, the commit ends on the tree commit, the direct commit and the
+  Re-Fly merge, the pass calls, `CanAutoMerge`'s branch, the splitter and supersede calls, the
+  copies, the merge survivor cell, the 3.10 logs, the saved-before-commit cells, the version-4
+  row pins and the shapes through the real version-4 pass. Done 2026-12-06: the 5.4 append and
+  its refusals, the old-tip readers, the fork-at-a-commit-end proof, R12, the repeat-pass
+  time-jump cell, the version-4 `PlaceSplitOutsideDiscontinuity` cell and the later flight
+  through the real version-4 pass. Open: the classification of every terminal-field reader
+  (5.4 RISK), owed before step 5.
 - From step 3 (2026-12-05): keep the judgment ahead of the pass's boring-tail trim (3.9 order; on
   trimmed rows the held tier and G1-missing read differently); do not let the scan's placement
   move a cut across a fence (`ResolveCutPlace` snaps to the nearest section boundary, which can lie
