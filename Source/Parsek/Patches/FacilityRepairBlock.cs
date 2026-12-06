@@ -4,10 +4,13 @@ using System.Globalization;
 namespace Parsek.Patches
 {
     /// <summary>
-    /// The facility-repair click block (KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE). After a
-    /// Parsek rewind to a UT between a building's destruction and its committed repair, the
-    /// repair is a future ledger row; repairing again now would put a second repair of the
-    /// same destruction in the ledger and the funds walk would charge both. The refusal runs
+    /// The facility-repair click block (KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE, narrowed by the
+    /// owner ruling of 2026-12-06). After a Parsek rewind to a UT between a building's
+    /// destruction and its committed repair, the repair is a future ledger row. A paid one is
+    /// left to the walk: a repair now is charged now and the later row finds the building
+    /// intact and charges nothing (<c>FacilityAlreadyIntact</c>). Only a covering repair of
+    /// cost 0 still refuses a repair now, because it would pay for what the timeline gets
+    /// free. The refusal runs
     /// first in the <c>SpaceCenterBuilding.RepairFacility(bool)</c> prefix
     /// (<see cref="FacilityRepairScopePatch"/>), BEFORE stock's affordability check and
     /// funds debit, so a refused repair deducts nothing and repairs nothing. It reads
@@ -53,9 +56,20 @@ namespace Parsek.Patches
                 for (int i = 0; i < buildings.Count; i++)
                     if (buildings[i].IsDestroyed) destroyed++;
 
-            var covering = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, buildings, nowUT);
+            var covering = StockUiReservationPredicates.FacilityRepairHolders(index, buildings, nowUT);
             if (covering.Count == 0)
             {
+                var left = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, buildings, nowUT);
+                if (left.Count > 0)
+                {
+                    ParsekLog.Info(Tag,
+                        $"Allowing facility repair: '{name}' - destroyedBuildings={destroyed.ToString(ic)}, " +
+                        $"{left.Count.ToString(ic)} paid committed future repair(s) left to the intact rule, " +
+                        $"first building='{left[0].Key}' ut={left[0].UT.ToString("F0", ic)} " +
+                        $"cost={left[0].Amount.ToString("F0", ic)}: charged now, the later repair finds the " +
+                        $"building intact and is not charged (nowUT={nowUT.ToString("F0", ic)})");
+                    return false;
+                }
                 ParsekLog.Verbose(Tag,
                     $"Allowing facility repair: '{name}' - destroyedBuildings={destroyed.ToString(ic)}, " +
                     $"no committed future repair covers the destruction (nowUT={nowUT.ToString("F0", ic)})");

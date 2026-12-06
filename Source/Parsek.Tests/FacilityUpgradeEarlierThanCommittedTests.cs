@@ -278,7 +278,17 @@ namespace Parsek.Tests
             Assert.Equal(2, index.FutureEntries(CommittedFutureKind.FacilityUpgrade, Vab, now).Count);
             Assert.False(UpgradeHeld(ledger, now));
             Assert.True(RebuildHeld(ledger, now));
-            Assert.Equal(2, StockUiReservationPredicates.FacilityUpgradesLeftToPurchaseRule(index, Vab, now));
+            // The committed row is owned by the early one (not counted), so the rule leaves
+            // only the early row to the purchase state rule, and only it is named (Part C,
+            // "not counted, not named"): the owned row keeps holding the Rebuild alone.
+            Assert.Equal(1, StockUiReservationPredicates.FacilityUpgradesLeftToPurchaseRule(index, Vab, now));
+            var owned = index.FutureEntries(CommittedFutureKind.FacilityUpgrade, Vab, now);
+            Assert.False(owned[0].OwnedNotCounted);
+            Assert.True(owned[1].OwnedNotCounted);
+            Assert.Equal("Upgraded to level 2 on D10 on timeline. You can upgrade earlier: "
+                + "the later upgrade is then not charged.",
+                StockUiReservationPredicates.NoteFacilityUpgrade(index, Vab, now,
+                    ut => "D" + ((long)(ut / 100.0)).ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
             var w = WalkTo(ledger, now);
             Assert.Equal(200000.0, w.Funds.GetRunningBalance(), 3);

@@ -73,18 +73,26 @@ namespace Parsek
         internal struct UpgradeButtonDecision
         {
             internal bool DisableUpgrade;
-            /// <summary>The explanation shown on the disabled button, or null.</summary>
+            /// <summary>The explanation shown on the disabled button, or the allowed-earlier
+            /// note on a live one (<see cref="NoteOnly"/>), or null.</summary>
             internal string Reason;
+            /// <summary>True when <see cref="Reason"/> is an allowed-earlier note on a button
+            /// left clickable (owner ruling 2026-12-06): text only, no greyed state.</summary>
+            internal bool NoteOnly;
         }
 
         /// <summary>
         /// The facility menu decision: Upgrade is disabled, with the explanation, exactly
         /// when the decoration is blocked (the refusal set). An unblocked decoration leaves
-        /// the button to stock.
+        /// the button to stock, carrying its allowed-earlier note
+        /// (<see cref="StockUiDecoration.Note"/>) in the same slot when it has one.
         /// </summary>
         internal static UpgradeButtonDecision Decide(StockUiDecoration d)
         {
-            if (!d.Blocked) return default(UpgradeButtonDecision);
+            if (!d.Blocked)
+                return d.Note != null
+                    ? new UpgradeButtonDecision { Reason = d.Note, NoteOnly = true }
+                    : default(UpgradeButtonDecision);
             return new UpgradeButtonDecision { DisableUpgrade = true, Reason = d.Why };
         }
 
@@ -541,6 +549,19 @@ namespace Parsek
                 return;
             }
 
+            if (decision.NoteOnly)
+            {
+                Button upgrade = upgradeButtonRef(menu);
+                if (upgrade != null)
+                {
+                    if (state == null) state = menuStates.GetValue(menu, _ => new MenuState());
+                    string where = ShowReason(menu, upgrade, state, decision.Reason);
+                    ParsekLog.Verbose(Tag, "FacilityMenu " + facilityId
+                        + ": Upgrade left clickable (allowed earlier), note on the " + where);
+                    return;
+                }
+            }
+
             if (state != null && ClearReason(menu, state))
                 ParsekLog.Verbose(Tag, "FacilityMenu " + (facilityId ?? "<none>")
                     + ": block lifted - Upgrade left to stock, Parsek reason removed");
@@ -624,6 +645,19 @@ namespace Parsek
                 string where = ShowReason(menu, repair, state, decision.Reason);
                 ParsekLog.Verbose(Tag, "FacilityMenu " + facilityId + ": Repair disabled, reason on the " + where);
                 return;
+            }
+
+            if (decision.NoteOnly && anyDestroyed)
+            {
+                Button repair = RepairButtonOf(menu);
+                if (repair != null)
+                {
+                    if (state == null) state = repairStates.GetValue(menu, _ => new MenuState());
+                    string where = ShowReason(menu, repair, state, decision.Reason);
+                    ParsekLog.Verbose(Tag, "FacilityMenu " + facilityId
+                        + ": Repair left clickable (allowed earlier), note on the " + where);
+                    return;
+                }
             }
 
             if (state != null && ClearReason(menu, state))

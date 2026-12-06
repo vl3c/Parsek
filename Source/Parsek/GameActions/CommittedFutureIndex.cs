@@ -116,6 +116,14 @@ namespace Parsek
         /// captured. The twin rule matches on it as well as on the stock id
         /// (<see cref="ContractTwinRule"/>, owner ruling 2026-10-27).</summary>
         internal readonly string GoalKey;
+        /// <summary>FacilityUpgrade and FacilityRepair only: true when the walk does not count
+        /// the row (owner ruling 2026-12-06, "not counted, not named"): an upgrade or Rebuild to
+        /// a level the walk already owns there (<see cref="PurchaseStateRule"/>, design 3.15
+        /// step 6), or a repair of a building the walk already has intact
+        /// (<see cref="FundsModule.ShouldChargeFacilityRepair"/>). Such a row stays in the
+        /// index so it keeps holding the facility's Rebuild until its UT, but no note, no
+        /// Upgrade count and no Timeline "Holds" line names it.</summary>
+        internal readonly bool OwnedNotCounted;
 
         internal CommittedFutureEntry(
             CommittedFutureKind kind,
@@ -135,7 +143,8 @@ namespace Parsek
             long captureSequence = 0,
             int sequence = 0,
             long stockContractId = 0,
-            string goalKey = null)
+            string goalKey = null,
+            bool ownedNotCounted = false)
         {
             Kind = kind;
             Key = key ?? "";
@@ -155,6 +164,7 @@ namespace Parsek
             Sequence = sequence;
             StockContractId = stockContractId;
             GoalKey = string.IsNullOrEmpty(goalKey) ? null : goalKey;
+            OwnedNotCounted = ownedNotCounted;
         }
 
         /// <summary>A copy of this entry carrying <paramref name="agentTitle"/> as its agent.</summary>
@@ -163,7 +173,7 @@ namespace Parsek
             return new CommittedFutureEntry(
                 Kind, Key, UT, RecordingId, RecordingName, FacilityToLevel, Amount, Title,
                 DeadlineUT, AutoAccept, agentTitle, DeadlineExpiry, FacilityDowngrade,
-                RequirementsLost, CaptureSequence, Sequence, StockContractId, GoalKey);
+                RequirementsLost, CaptureSequence, Sequence, StockContractId, GoalKey, OwnedNotCounted);
         }
     }
 
@@ -366,7 +376,9 @@ namespace Parsek
             // (the Upgrade is held only by a later Rebuild or an unnumbered row, owner ruling
             // 2026-12-06, so a committed Rebuild ahead keeps it held).
             HashSet<GameAction> alreadyOwned = PurchaseStateRule.CollectAlreadyOwned(effectiveActions);
+            HashSet<GameAction> intactRepairs = CollectIntactRepairs(effectiveActions);
             int skippedOwned = 0;
+            int ownedFacilityRows = 0;
 
             if (effectiveActions != null)
             {
@@ -415,6 +427,10 @@ namespace Parsek
                         case CommittedFutureKind.StrategyActivate: amount = a.SetupCost; break;
                         default: amount = 0f; break;
                     }
+                    bool ownedNotCounted =
+                        (kind == CommittedFutureKind.FacilityUpgrade && alreadyOwned.Contains(a))
+                        || (kind == CommittedFutureKind.FacilityRepair && intactRepairs.Contains(a));
+                    if (ownedNotCounted) ownedFacilityRows++;
                     bool isAccept = kind == CommittedFutureKind.ContractAccept;
                     bool expiry = false;
                     if (kind == CommittedFutureKind.ContractFail)
@@ -438,7 +454,8 @@ namespace Parsek
                         captureSequence: a.CaptureSequence,
                         sequence: a.Sequence,
                         stockContractId: isAccept ? a.ContractStockId : 0,
-                        goalKey: isAccept ? a.ContractGoalKey : null));
+                        goalKey: isAccept ? a.ContractGoalKey : null,
+                        ownedNotCounted: ownedNotCounted));
                     entries++;
                 }
             }
@@ -465,7 +482,62 @@ namespace Parsek
                     skippedOwned.ToString(CultureInfo.InvariantCulture),
                     "Build: skipped " + skippedOwned.ToString(CultureInfo.InvariantCulture)
                     + " purchase row(s) the walk does not charge (item already owned, design 3.15 step 6)");
+            if (ownedFacilityRows > 0)
+                ParsekLog.VerboseOnChange("CommittedFutureIndex", "owned-facility",
+                    ownedFacilityRows.ToString(CultureInfo.InvariantCulture),
+                    "Build: kept " + ownedFacilityRows.ToString(CultureInfo.InvariantCulture)
+                    + " facility row(s) the walk does not count (owned level or intact building) as owned, not counted:"
+                    + " they hold Rebuild until their UT and name nothing else");
             return index;
+        }
+
+        /// <summary>
+        /// The repair rows the walk finds a building already intact at, so it charges nothing
+        /// (<see cref="GameActionNotCountedReason.FacilityAlreadyIntact"/>): the destruction and
+        /// repair rows replayed in walk order through
+        /// <see cref="FundsModule.ShouldChargeFacilityRepair"/>, the walk's own rule. Pure.
+        /// </summary>
+        internal static HashSet<GameAction> CollectIntactRepairs(IReadOnlyList<GameAction> actions)
+        {
+            var result = new HashSet<GameAction>();
+            if (actions == null || actions.Count == 0) return result;
+            var rows = new List<GameAction>();
+            bool anyRepair = false;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var a = actions[i];
+                if (a == null || string.IsNullOrEmpty(a.FacilityId)) continue;
+                if (a.Type == GameActionType.FacilityRepair) { rows.Add(a); anyRepair = true; }
+                else if (a.Type == GameActionType.FacilityDestruction) rows.Add(a);
+            }
+            if (!anyRepair) return result;
+            // Stable: rows the walk order ties keep their ledger order, as in the walk.
+            var order = new Dictionary<GameAction, int>();
+            for (int i = 0; i < rows.Count; i++) order[rows[i]] = i;
+            rows.Sort((x, y) =>
+            {
+                int c = RecalculationEngine.CompareWalkOrder(x, y);
+                return c != 0 ? c : order[x].CompareTo(order[y]);
+            });
+            var destroyed = new Dictionary<string, bool>(StringComparer.Ordinal);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var a = rows[i];
+                if (a.Type == GameActionType.FacilityDestruction)
+                {
+                    destroyed[a.FacilityId] = true;
+                    continue;
+                }
+                bool known;
+                bool? before = destroyed.TryGetValue(a.FacilityId, out known) ? known : (bool?)null;
+                if (!FundsModule.ShouldChargeFacilityRepair(before))
+                {
+                    result.Add(a);
+                    continue;
+                }
+                destroyed[a.FacilityId] = false;
+            }
+            return result;
         }
 
         /// <summary>

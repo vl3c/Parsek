@@ -321,13 +321,27 @@ namespace Parsek.Tests
                 && l.Contains("no committed future repair covers the destruction"));
         }
 
+        // Since the owner ruling of 2026-12-06 a PAID covering repair is left to the walk's
+        // intact rule (the second repair is charged now, the committed one finds the annex
+        // intact); the floor still makes it COVER the destruction, which the Info allow line
+        // names. A free covering repair still refuses.
         [Fact]
-        public void RepairBlock_WithTheFloor_RefusesTheSecondRepair_TheCommittedOneCoversIt()
+        public void RepairBlock_WithTheFloor_TheCommittedOneCoversIt_PaidIsAllowedEarlier_FreeRefuses()
         {
             AddAll(Demolish(DemolishUT), Repair(RepairUT, 2000f));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => WoundBackUT;
             LedgerHeldWindow.SetAtRewind(WoundBackUT, SaveUT, double.NaN);
 
+            Assert.False(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(RndId, AnnexDestroyed()));
+            Assert.Empty(dialogs);
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
+                && l.Contains("Allowing facility repair: '" + RndId + "'")
+                && l.Contains("1 paid committed future repair(s) left to the intact rule"));
+
+            Ledger.ResetForTesting();
+            CommittedFutureIndexCache.ResetForTesting();
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => WoundBackUT;
+            AddAll(Demolish(DemolishUT), Repair(RepairUT, 0f));
             Assert.True(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(RndId, AnnexDestroyed()));
             Assert.Single(dialogs);
             Assert.Contains(logLines, l => l.Contains("Blocking facility repair: '" + RndId + "'")

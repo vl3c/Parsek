@@ -73,10 +73,34 @@ namespace Parsek.Patches
                 }
             }
 
+            LogAllowed(techId, title, includeAffordability ? "ResearchTech" : "UnlockTech");
+            return false;
+        }
+
+        /// <summary>
+        /// The allow line: Info when committed future research rows of the node are ahead and
+        /// left to the purchase state rule (owner ruling 2026-12-06: the research is charged
+        /// now and the later row is not counted), else the Verbose "no committed future row".
+        /// </summary>
+        internal static void LogAllowed(string techId, string title, string path)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            var index = CommittedFutureIndexCache.Current;
+            double nowUT = CommittedFutureIndexCache.CurrentUT();
+            var left = StockUiReservationPredicates.PurchasesLeftToPurchaseRule(
+                index, CommittedFutureKind.TechResearch, techId, nowUT);
+            if (left.Count > 0)
+            {
+                ParsekLog.Info("TechResearchPatch",
+                    $"Allowing tech research: '{techId}' ({title}) path={path} - {left.Count.ToString(ic)} committed " +
+                    $"future row(s) left to the purchase state rule (first ut={left[0].UT.ToString("F0", ic)} " +
+                    $"cseq={left[0].CaptureSequence.ToString(ic)} cost={left[0].Amount.ToString("F1", ic)}): " +
+                    $"charged now, the later row is not charged (nowUT={nowUT.ToString("F0", ic)})");
+                return;
+            }
             ParsekLog.Verbose("TechResearchPatch",
                 $"Allowing tech research: '{techId}' ({title}) - no committed future row " +
-                $"(nowUT={CommittedFutureIndexCache.CurrentUT().ToString("F0", System.Globalization.CultureInfo.InvariantCulture)})");
-            return false;
+                $"(nowUT={nowUT.ToString("F0", ic)})");
         }
 
         /// <summary>
@@ -167,7 +191,8 @@ namespace Parsek.Patches
 
         /// <summary>
         /// The committed-future half of the tech-research block: refuses a node a committed
-        /// future researches (the log line + the blocked dialog). The R&amp;D screen marks
+        /// future research row holds (no capture number, or a free unlock; owner ruling
+        /// 2026-12-06) (the log line + the blocked dialog). The R&amp;D screen marks
         /// and disables exactly this set (<c>StockUiRnDDecoration</c> reads the same
         /// <see cref="StockUiReservationPredicates.IsTechResearchBlocked"/>). The caller
         /// handles the replay bypass.
@@ -180,7 +205,8 @@ namespace Parsek.Patches
             if (!StockUiReservationPredicates.IsTechResearchBlocked(index, techId, nowUT))
                 return false;
 
-            var entry = index.FirstFuture(CommittedFutureKind.TechResearch, techId, nowUT);
+            var entry = StockUiReservationPredicates.EarlierPurchaseHolders(
+                index, CommittedFutureKind.TechResearch, techId, nowUT)[0];
             var ic = System.Globalization.CultureInfo.InvariantCulture;
 
             string sciCost = "";

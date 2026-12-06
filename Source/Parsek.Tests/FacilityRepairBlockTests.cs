@@ -12,7 +12,7 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE: a facility whose destroyed building's
-    /// destruction a committed row already repairs later has its Repair refused
+    /// destruction a committed row of cost 0 already repairs later has its Repair refused
     /// (<see cref="FacilityRepairBlock"/>, run first in the <c>RepairFacility</c> prefix) and
     /// its facility menu Repair button greyed with the same text
     /// (<see cref="StockUiDecorationQuery.ForFacilityMenuRepair"/>). The predicate, the
@@ -73,7 +73,10 @@ namespace Parsek.Tests
         private static GameAction Destroy(double ut, string buildingId) =>
             new GameAction { UT = ut, Type = GameActionType.FacilityDestruction, FacilityId = buildingId };
 
-        private static GameAction Repair(double ut, string buildingId, float cost = 4000f) =>
+        // Cost 0 by default: since the owner ruling of 2026-12-06 only a covering repair of cost
+        // 0 holds the Repair button (a paid one is allowed earlier,
+        // FacilityRepairEarlierThanCommittedTests), so the block cells here use a free row.
+        private static GameAction Repair(double ut, string buildingId, float cost = 0f) =>
             new GameAction { UT = ut, Type = GameActionType.FacilityRepair, FacilityId = buildingId, FacilityCost = cost };
 
         private static FacilityRepairCapture.BuildingRepairInput B(string id, bool destroyed) =>

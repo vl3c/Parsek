@@ -270,10 +270,14 @@ namespace Parsek.Tests
         [Fact]
         public void Pairing_GreyedTooltips_AreExactlyTheEditorAndRnDRefusals_WithTheSameText()
         {
-            Ledger.AddAction(Purchase(500, Pod, 1600f));
+            // Ledger.AddAction numbers every row: the free (cost 0) pod row holds the purchase,
+            // the numbered paid row of "paidpart" is left to the purchase state rule (owner
+            // ruling 2026-12-06), so it is neither greyed nor refused, in all three sets.
+            Ledger.AddAction(Purchase(500, Pod, 0f));
+            Ledger.AddAction(Purchase(500, "paidpart", 1600f));
             Ledger.AddAction(Purchase(50, Booster, 800f));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 100;
-            var parts = new[] { Part(Pod), Part(Booster), Part(Free) };
+            var parts = new[] { Part(Pod), Part(Booster), Part(Free), Part("paidpart") };
 
             var greyed = parts.Where(p => StockUiPartPurchase.DecideLive(p).Blocked).Select(p => p.name).ToArray();
             var editorRefused = parts.Where(p => !InvokePrefix(typeof(PartListTooltipPurchasePatch), p))
@@ -289,6 +293,10 @@ namespace Parsek.Tests
             Assert.All(dialogActions, a => Assert.Equal("Cannot purchase \"mk1pod.v2 title\"", a));
             Assert.Contains(logLines, l => l.Contains("[PartPurchasePatch]")
                 && l.Contains("Blocking part purchase: 'mk1pod.v2'") && l.Contains("source=tooltip purchase"));
+            Assert.Contains(logLines, l => l.Contains("[PartPurchasePatch]")
+                && l.Contains("Allowing part purchase: 'paidpart'")
+                && l.Contains("left to the purchase state rule"));
+            Assert.NotNull(StockUiPartPurchase.DecideLive(parts[3]).Note);
         }
 
         [Fact]

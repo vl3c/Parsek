@@ -477,18 +477,22 @@ namespace Parsek.Tests
 
         // ---------------- pairing: the disabled set == the click-block's refused set ----------------
 
-        private static GameAction Tech(double ut, string id) =>
-            new GameAction { UT = ut, Type = GameActionType.ScienceSpending, NodeId = id, Cost = 10f };
+        private static GameAction Tech(double ut, string id, float cost = 10f) =>
+            new GameAction { UT = ut, Type = GameActionType.ScienceSpending, NodeId = id, Cost = cost };
         private static GameAction Hire(double ut, string name) =>
             new GameAction { UT = ut, Type = GameActionType.KerbalHire, KerbalName = name };
 
         [Fact]
         public void Pairing_TechResearch_DisabledNodesAreExactlyTheRefusedOnes_WithTheSameText()
         {
-            Ledger.AddAction(Tech(500, "committedNode"));
+            // Ledger.AddAction numbers every row: the free unlock (cost 0) holds the research,
+            // the numbered paid row of "paidNode" is left to the purchase state rule (owner
+            // ruling 2026-12-06), so it is neither disabled nor refused and carries the note.
+            Ledger.AddAction(Tech(500, "committedNode", 0f));
+            Ledger.AddAction(Tech(500, "paidNode"));
             Ledger.AddAction(Tech(50, "pastNode"));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 100;
-            var ids = new[] { "committedNode", "pastNode", "freeNode" };
+            var ids = new[] { "committedNode", "pastNode", "freeNode", "paidNode" };
 
             var decorations = StockUiDecorationQuery.ForRnD(CommittedFutureIndexCache.Current, 100, ids,
                 ReservationExplanation.DefaultDateFormatter);
@@ -501,6 +505,12 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "committedNode" }, refused);
             Assert.Equal(decorations.Single(d => d.Id == "committedNode").Why, dialogReasons.Single());
             Assert.Contains(logLines, l => l.Contains("[TechResearchPatch]") && l.Contains("Blocking tech research: 'committedNode'"));
+            var paid = decorations.Single(d => d.Id == "paidNode");
+            Assert.False(paid.Marked || paid.Blocked);
+            Assert.StartsWith("Researched on ", paid.Note);
+            Assert.Contains(ReservationExplanation.EarlierNoteMarker + "research earlier", paid.Note);
+            Assert.Null(decorations.Single(d => d.Id == "freeNode").Note);
+            Assert.Null(decorations.Single(d => d.Id == "pastNode").Note);
         }
 
         [Fact]

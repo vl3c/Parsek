@@ -9,10 +9,12 @@ namespace Parsek.Tests
     /// <summary>
     /// The <c>stock-screen-census-repair</c> fixture (<see cref="StockScreenRepairFixture"/>):
     /// the committed tree equals a fresh build, and the committed save and ledger, read the
-    /// way the game reads them, give the Tracking Station the repair block
-    /// KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE is about (and the census sibling does not), so
-    /// a KB-2 flight without the block is a product finding and not a fixture that failed
-    /// to stage the state.
+    /// way the game reads them, give the Tracking Station the covering committed repair
+    /// KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE is about (and the census sibling does not). The
+    /// repair is paid and numbered, so since the owner ruling of 2026-12-06 it is allowed
+    /// earlier with a note (the later repair finds the dish intact and is not charged), and
+    /// the Upgrade it covers stays blocked; a KB-2 flight that reads otherwise is a product
+    /// finding and not a fixture that failed to stage the state.
     /// </summary>
     [Collection("Sequential")]
     public class StockScreenRepairFixtureTests : IDisposable
@@ -184,23 +186,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Index_TrackingStationRepairIsBlocked_WithTheExplanation()
+        public void Index_TrackingStationRepairIsAllowedEarlier_WithTheNote_UpgradeStaysBlocked()
         {
             var index = Index(StockScreenRepairFixture.FixtureName);
             Assert.Equal(0, index.SkippedUncommittedRows);
             var buildings = TrackingStationBuildings(StockScreenRepairFixture.FixtureName);
-            Assert.True(StockUiReservationPredicates.IsFacilityRepairBlocked(index, buildings, Now));
 
             var covering = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, buildings, Now);
             Assert.Single(covering);
             Assert.Equal(StockScreenRepairFixture.DestroyedBuilding, covering[0].Key);
             Assert.Equal(StockScreenRepairFixture.RepairUT, covering[0].UT);
 
+            // The committed repair is paid (4000), so it is left to the walk's intact rule
+            // (owner ruling 2026-12-06; the repair rule reads no capture number, so this
+            // unnumbered row is allowed earlier too): the Repair button stays clickable and
+            // carries the allowed-earlier note in the slot its block reason used.
+            Assert.True(covering[0].Amount > 0f);
+            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, buildings, Now));
+            Assert.Single(StockUiReservationPredicates.FacilityRepairsLeftToIntactRule(index, buildings, Now));
+
             var d = StockUiDecorationQuery.ForFacilityMenuRepair(index, Now, StockScreenRepairFixture.Facility,
                 buildings, replaying: false, formatDate: Date);
-            Assert.True(d.Marked && d.Blocked);
-            Assert.Equal(StockUiDecorationKind.FacilityRepair, d.Kind);
-            Assert.Equal("Repaired on UT80000, blocked by timeline until then.", d.Why);
+            Assert.False(d.Marked || d.Blocked);
+            Assert.Equal("Repaired on UT80000 on timeline. You can repair earlier: the later repair is then not charged.",
+                d.Note);
 
             // The census Upgrade block on the same menu now names the covering repair first:
             // stock's UpgradeFacility repairs the dish for free (ResetStructures), so the
@@ -223,6 +232,8 @@ namespace Parsek.Tests
             var index = Index(StockScreenRepairFixture.FixtureName);
             var buildings = TrackingStationBuildings(StockScreenRepairFixture.FixtureName);
             Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, buildings,
+                StockScreenRepairFixture.RepairUT + 1));
+            Assert.Empty(StockUiReservationPredicates.FacilityRepairsLeftToIntactRule(index, buildings,
                 StockScreenRepairFixture.RepairUT + 1));
 
             var censusBuildings = TrackingStationBuildings(StockScreenCensusFixture.FixtureName);
