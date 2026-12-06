@@ -39,6 +39,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The default tier of a ledger action's row. A tech node unlock
+        /// (<see cref="GameActionType.ScienceSpending"/>) is a headline career step and
+        /// shows in Overview, although its entry type is T2: the strategy science debit
+        /// shares that entry type and stays a Details row, as do part purchases.
+        /// </summary>
+        internal static SignificanceTier GetGameActionTier(GameActionType actionType,
+            TimelineEntryType entryType)
+        {
+            if (actionType == GameActionType.ScienceSpending)
+                return SignificanceTier.T1;
+            return GetTier(entryType);
+        }
+
+        /// <summary>
+        /// The tier of a legacy GameStateEvent row (one with no ledger twin): a tech node
+        /// unlock is T1 like its ledger form; every other legacy row is T2.
+        /// </summary>
+        internal static SignificanceTier GetLegacyEventTier(GameStateEventType eventType)
+        {
+            return eventType == GameStateEventType.TechResearched
+                ? SignificanceTier.T1
+                : SignificanceTier.T2;
+        }
+
+        /// <summary>
         /// Returns true if this game action type is a deliberate player action (KSC decisions).
         /// Returns false for gameplay events (consequences of flight, milestones, etc.).
         /// </summary>

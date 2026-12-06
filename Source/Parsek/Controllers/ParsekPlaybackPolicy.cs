@@ -1052,6 +1052,18 @@ namespace Parsek
             return evt != null && !evt.LoopFirstRun && watchedRecordingIndex == evt.Index;
         }
 
+        /// <summary>
+        /// A non-tip chain segment's completion that reaches the spawn branch: one that first
+        /// fires past the chain end (before it, the mid-chain hold and watch auto-follow run).
+        /// Such a completion never spawns, whatever its flags say: only the chain tip spawns,
+        /// as at the Space Center and in the loop first-run path
+        /// (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+        /// </summary>
+        internal static bool ShouldRefuseMidChainCompletionSpawn(PlaybackCompletedEvent evt)
+        {
+            return evt != null && evt.Flags.isMidChain && evt.PastEffectiveEnd;
+        }
+
         private void HandlePlaybackCompleted(PlaybackCompletedEvent evt)
         {
             if (TryHoldCompletionForContinuationCoast(evt))
@@ -1106,9 +1118,20 @@ namespace Parsek
                 return;
             }
 
+            // A non-tip chain segment whose completion first fires past the chain end (a load
+            // past it) never spawns: its vessel goes on in the chain tip. The ghost ends below.
+            if (ShouldRefuseMidChainCompletionSpawn(evt))
+            {
+                ParsekLog.Info("Policy",
+                    $"Spawn refused for #{evt.Index} \"{evt.Trajectory?.VesselName}\" id={evt.Flags.recordingId}: " +
+                    $"{GhostPlaybackLogic.IntermediateChainSegmentSpawnReason}, completion past the chain end " +
+                    $"(chainEndUT={evt.Flags.chainEndUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"needsSpawn={evt.Flags.needsSpawn})");
+            }
+
             // Spawn vessel if needed
             bool spawned = false;
-            if (evt.Flags.needsSpawn && evt.PastEffectiveEnd)
+            if (evt.Flags.needsSpawn && evt.PastEffectiveEnd && !evt.Flags.isMidChain)
             {
                 bool isWarp = IsWarpActiveOverrideForTesting != null
                     ? IsWarpActiveOverrideForTesting()
@@ -1868,15 +1891,18 @@ namespace Parsek
 
         /// <summary>
         /// Pure gate for the rate-limited map-orbit reseed pass (warp-aware). Proceeds when the real-time
-        /// timer has elapsed (the steady-state path) OR, only while time-warping, when a tracked ghost's
-        /// playback head has left its applied segment (so the reseed keeps up with the fast head through
-        /// short segments and the orbit line stops blinking). At 1x (<paramref name="warpRate"/> &lt;= 1)
-        /// this is exactly the old timer-only gate, so non-warp behavior is byte-identical.
+        /// timer has elapsed (the steady-state path), when the clock jumped, when a tracked ghost's head
+        /// crossed an edge of its applied segment this frame (at any warp: the visible bounds move to the
+        /// next conic on that frame, so the applied orbit must follow before the line draws,
+        /// <see cref="GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge"/>), OR, only while
+        /// time-warping, when a tracked ghost's playback head has left its applied segment (so the reseed
+        /// keeps up with the fast head through short segments and the orbit line stops blinking).
         /// </summary>
         internal static bool ShouldRunMapOrbitReseed(
             bool timerElapsed, float warpRate, bool anyGhostHeadLeftSegment,
-            bool clockJumped = false)
-            => timerElapsed || clockJumped || (warpRate > 1.0f && anyGhostHeadLeftSegment);
+            bool clockJumped = false, bool headCrossedSegmentEdge = false)
+            => timerElapsed || clockJumped || headCrossedSegmentEdge
+               || (warpRate > 1.0f && anyGhostHeadLeftSegment);
 
         /// <summary>
         /// Game seconds one 1x frame may advance the flight map clock before the map counts it a

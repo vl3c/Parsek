@@ -56,6 +56,7 @@ namespace Parsek.Tests
         /// </summary>
         internal static readonly string[] OtherPartialFileNames =
         {
+            "ParsekScenario.ChainHeadRepair.cs",
             "ParsekScenario.DiscardedFlightRestore.cs",
             "ParsekScenario.HydrationRepair.cs",
             "ParsekScenario.InSessionHandoff.cs",

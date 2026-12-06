@@ -258,6 +258,22 @@ load Cold, as today. The helper:
 It does NOT null the committed-list notification events (the batch reset does; the new scene's
 controllers subscribe to them) and does not touch settings.
 
+**A Cold load that throws partway holds the save** (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER).
+Stock's `ScenarioRunner.AddModule` catches an exception out of `OnLoad` and keeps the module, so
+after the reset above a throw would leave the stores empty or half loaded and the next `OnSave`
+would write them over the career. Before the reset the Cold load takes a copy of the node it was
+handed; OnLoad's catch runs `HoldSaveAfterColdLoadFault`, whose pure `DecideLoadFaultHold` holds
+a Cold load that threw before its last save-scoped store (the routes) loaded, and a load that
+threw before its classification while no load had run (it would have been Cold). The hold is the
+pre-Parsek backup hold with kind `LoadFault`: the gate keeps Parsek inert in that save, the
+subscriptions the load made are released, every `OnSave` writes the copied node back verbatim
+and writes no mirror file, one settled-scene screen message says so, and a load from the main
+menu clears the hold and retries the load. A throw after the routes loaded (the loop reconcile,
+the optimizer, the reaper, the collector) does not hold: the stores are the save's. A non-Cold
+load never holds: memory's stores were never reset. The committed-tree guard
+(`PreserveRecordingStateIfLoadFault`) is not reached while held and stays as the fallback when
+no hold can arm (no save folder).
+
 A pure inventory gate (xUnit) lists every `static` field in `RecordingStore`, `GameStateStore`,
 `MilestoneStore`, `GameStateRecorder`, `LedgerOrchestrator`, `KspStatePatcher`,
 `ParsekScenario`, `InertRecordingTrees`, `RewindContext`, `RewindInvokeContext` and `RouteRunPrompt` by reflection and requires each to be either reset by the helper (proved by a
@@ -407,6 +423,23 @@ disk, so the next `OnSave` writes the same name again and a later load can still
 version. Computing a missing hash from the head (a save from an older build) happens only for a
 recording that hydrated from that head.
 
+**An unreadable head never drops a committed tree** (owner ruling 2026-12-05, todo
+UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). When a committed recording's sidecar is there but
+cannot be read on a cold load (a head torn or zero-filled by a power loss, so no head or version
+holds the named hash; a read exception such as another program holding the file; bytes the probe
+rejects), `ParsekScenario.LoadRecordingTrees` sets the whole tree aside through
+`InertRecordingTrees` (reason `sidecar-unreadable-<first failure>`): the node is written back
+verbatim on every save, its recording ids stay known to the ledger reconcile, the sweeps, the
+reaper and the file collector (which therefore keeps every version it names), and the next cold
+load reads it again normally. A missing trajectory head keeps the old handling (the recording
+loads empty with its named hashes), and a failing never-committed Re-Fly provisional is still
+dropped for the load sweep. A tree whose active (`isActive=True`) or pending (`isPending=True`)
+node the same save also holds is not set aside either (`ResolveUnreadableSidecarSetAside`, one
+Warn): such a save was written during a committed-tree restore attempt or a resumed Re-Fly
+session, whose clone restores against the committed original (the attempt re-arm of 4.3, the
+Re-Fly keep-beside), and an inert node would be skipped on save once the clone commits under
+the same id. That tree keeps the per-recording drop (an unreadable root drops the whole tree).
+
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a
 `.bak.<guid>` backup (the `File.Replace` backup argument, or `File.Move` for a delete) and deletes
@@ -422,6 +455,15 @@ the backup after a successful batch (`CleanupCommittedBackups`). For the three h
    the backup is deleted too.
 4. A failure in steps 2-3 leaves the `.incoming.` file in place, logged; the next collection
    hashes and files it (4.5). Nothing is deleted on an error path.
+
+**Staged bytes are durable before they become a head** (todo SAFE-WRITE-NO-FLUSH-BEFORE-SWAP). A
+rename can reach the disk before the data it names, which after a power loss leaves a head
+zero-filled or torn while the `.sfs` names its new hash. Every staged file is written through
+`FileIOUtils.SafeWriteConfigNode` / `SafeWriteBytes`, which flush the temp file to the device
+before their own swap, and a version promoted to head (`SidecarVersionResolution.TryPromote`, a
+`File.Copy`) is flushed after the copy; renames of files already on disk (the retained backups)
+need no flush. The `.pann` cache opts out (`flushToDisk: false`): it is regenerable and written
+for many recordings during a cold load.
 
 A `DeleteExisting` change (a recording deleted by a discard, a merge-journal rollback, an
 optimizer merge) is a retention too: the deleted head goes through the same steps.

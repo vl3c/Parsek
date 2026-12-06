@@ -32,6 +32,33 @@ namespace Parsek
         // ================================================================
 
         /// <summary>
+        /// The vessel count the merge screen message names: the recordings
+        /// <paramref name="decisions"/> marks to spawn, without debris
+        /// (<see cref="Recording.IsDebris"/>), because spent stages are not vessels the
+        /// player waits for (V, 2026-12-04, DEBRIS-APPEAR-NO-TOAST). A decision whose id
+        /// the tree does not hold counts as a vessel. Pure.
+        /// </summary>
+        internal static int CountSpawningNonDebris(
+            RecordingTree tree, Dictionary<string, bool> decisions)
+        {
+            if (decisions == null)
+                return 0;
+            int count = 0;
+            foreach (var kvp in decisions)
+            {
+                if (!kvp.Value)
+                    continue;
+                Recording rec = null;
+                if (tree != null && tree.Recordings != null && kvp.Key != null)
+                    tree.Recordings.TryGetValue(kvp.Key, out rec);
+                if (rec != null && rec.IsDebris)
+                    continue;
+                count++;
+            }
+            return count;
+        }
+
+        /// <summary>
         /// Implements the "Merge to Timeline" branch of the dialog.
         /// <paramref name="playerRequestedSeal"/> is set ONLY by the
         /// "Merge &amp; Seal" button shown on a not-yet-sealable Re-Fly
@@ -58,6 +85,8 @@ namespace Parsek
                 ParsekLog.Warn("MergeDialog", "MergeCommit: tree is null — nothing to commit");
                 return;
             }
+            // Counted before the commit: the optimizer pass may fold a debris leaf's id away.
+            int shownCount = CountSpawningNonDebris(tree, decisions);
 
             // M1 (PR #876 round-5 review): TreeCommitService.CommitPendingTree
             // operates on the global pendingTree slot. If a caller routes a
@@ -213,15 +242,15 @@ namespace Parsek
             // internally gated (test batch, restore window, prompted-once,
             // dismissed) and never throws into the commit path.
             Logistics.RouteRunPrompt.NotifyTreeCommitted(tree);
-            if (spawnCount > 0)
+            if (shownCount > 0)
                 ParsekLog.ScreenMessage(
-                    $"Merged - {spawnCount} vessel(s) will appear after ghost playback", 3f);
+                    $"Merged - {shownCount} vessel(s) will appear after ghost playback", 3f);
             else
                 ParsekLog.ScreenMessage(
                     "Merged to timeline (no surviving vessels)", 3f);
             ParsekLog.Info("MergeDialog",
                 $"User chose: Tree Merge (tree='{tree.TreeName}', " +
-                $"recordings={tree.Recordings.Count}, spawnable={spawnCount})");
+                $"recordings={tree.Recordings.Count}, spawnable={spawnCount}, shown={shownCount})");
         }
 
         /// <summary>

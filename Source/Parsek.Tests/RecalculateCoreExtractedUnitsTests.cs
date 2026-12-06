@@ -117,7 +117,7 @@ namespace Parsek.Tests
                 LedgerOrchestrator.ResolveRecalcPatchDeferralReason(false));
             Assert.Equal(
                 "[Parsek][INFO][LedgerOrchestrator] RecalculateAndPatch: KSP state patch skipped "
-                + "(ledger held from a newer Parsek version); funds, science, reputation, tech, "
+                + "(ledger held unreadable); funds, science, reputation, tech, "
                 + "contracts, facilities and strategies keep the save's values",
                 Assert.Single(logLines));
         }

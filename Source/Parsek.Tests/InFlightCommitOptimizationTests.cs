@@ -166,6 +166,23 @@ namespace Parsek.Tests
                 leaves, committed, "active-tip"));
         }
 
+        [Fact]
+        public void CountSpawnedLeafTips_ExcludeDebris_LeavesDebrisTipsOut()
+        {
+            var vessel = Seg("vessel", "t", null, -1);
+            vessel.VesselSpawned = true;
+            var debris = Seg("debris", "t", null, -1);
+            debris.VesselSpawned = true;
+            debris.IsDebris = true;
+            var committed = new List<Recording> { vessel, debris };
+            var leaves = new List<Recording> { vessel, debris };
+
+            Assert.Equal(2, InFlightCommitOptimization.CountSpawnedLeafTips(
+                leaves, committed, "active-tip"));
+            Assert.Equal(1, InFlightCommitOptimization.CountSpawnedLeafTips(
+                leaves, committed, "active-tip", excludeDebris: true));
+        }
+
         // --- RunPassAndResolveActiveTip: a throw never stops the commit ---
 
         private readonly List<string> logLines = new List<string>();

@@ -217,6 +217,24 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("update-state-vector-soi-change: rec=o2") && l.Contains("body=Mun"));
         }
 
+        // catches (todo STATE-VECTOR-SOI-INFO-REPEATS-ON-REFUSAL): a seed refused on a new body
+        // leaves the body unapplied, so every lifecycle tick re-reads the same change; the Info
+        // line printed once per tick. One line per ghost and body; another body prints at once.
+        [UnityEntryFact]
+        public void SoiChange_RepeatedWhileUnapplied_LogsOncePerGhostAndBody()
+        {
+            var ghost = Ghost(9110);
+            for (int tick = 0; tick < 5; tick++)
+                Assert.True(GhostMapPresence.ResolveStateVectorSoiChange(
+                    4, Rec("o3"), 500.0 + tick, ghost, Body("Mun"), Frame("absolute"), null));
+
+            Assert.Single(logLines, l => l.Contains("update-state-vector-soi-change: rec=o3") && l.Contains("body=Mun"));
+
+            Assert.True(GhostMapPresence.ResolveStateVectorSoiChange(
+                4, Rec("o3"), 510.0, ghost, Kerbin(), Frame("absolute"), null));
+            Assert.Single(logLines, l => l.Contains("update-state-vector-soi-change: rec=o3") && l.Contains("body=Kerbin"));
+        }
+
         // ---------------------------------------------------------------- gap glide
 
         [UnityEntryFact]
@@ -274,6 +292,40 @@ namespace Parsek.Tests
 
             Assert.False(fired);
             Assert.Equal(OrbitReseed.GapGlidePairPointNotFound, decline);
+        }
+
+        [UnityEntryFact]
+        public void GapGlide_SingleSampleInItsSection_IsADesignedDecline_LoggedAtInfo()
+        {
+            // The glide sample (UT 900) is alone in its section, so no same-section pair exists:
+            // a designed data shape (todo LOG-NOISE-PLAYTEST-1205), not a Warn.
+            OrbitSeedResolver.RotationPeriodForTesting = b => 21549.425;
+            bool fired = false;
+            string decline = null;
+            double lon = double.NaN;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("g3",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 0, 500),
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 500, 1000));
+
+            GhostMapPresence.SeedStateVectorGapGlideInertial(
+                6, rec, Pt(900), 0.0, Ghost(9114, withDriver: true), Kerbin(),
+                ref fired, ref decline, ref lon);
+
+            Assert.False(fired);
+            Assert.Equal(OrbitReseed.GapGlidePairSingleSample, decline);
+            Assert.Contains(logLines, l => l.Contains("[INFO][GhostMap] Gap-glide inertial seed declined for ghost pid=9114")
+                && l.Contains("reason=" + OrbitReseed.GapGlidePairSingleSample));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("pid=9114"));
+        }
+
+        [Theory]
+        [InlineData(OrbitReseed.GapGlidePairSingleSample, true)]
+        [InlineData(OrbitReseed.GapGlidePairPointNotFound, false)]
+        [InlineData("historical-rotation-unavailable", false)]
+        [InlineData(null, false)]
+        public void IsDesignedGapGlideInertialDecline_OnlyTheSingleSampleShape(string reason, bool designed)
+        {
+            Assert.Equal(designed, GhostMapPresence.IsDesignedGapGlideInertialDecline(reason));
         }
 
         // ---------------------------------------------------------------- stale segment drive

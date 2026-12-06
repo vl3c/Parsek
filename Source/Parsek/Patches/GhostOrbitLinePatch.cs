@@ -999,9 +999,7 @@ namespace Parsek.Patches
             // segment-based and terminal-orbit ghosts, and checked BEFORE the Director StockConic
             // show below so a driven conic dipping under the atmosphere still hides.
             CelestialBody body = __instance.driver?.referenceBody;
-            bool belowAtmosphere = body != null && body.atmosphere
-                && __instance.vessel.orbit != null
-                && __instance.vessel.orbit.altitude < body.atmosphereDepth;
+            bool belowAtmosphere = GhostMapPresence.IsOrbitLineBelowAtmosphere(body, __instance.vessel.orbit);
 
             // Body-frame bounds (the run of consecutive same-body OrbitSegments around the playback
             // head): resolved once for the below-atmosphere log fields and the legacy-population

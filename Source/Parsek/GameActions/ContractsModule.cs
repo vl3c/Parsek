@@ -31,6 +31,16 @@ namespace Parsek
         internal double UT;
     }
 
+    /// <summary>One contract end the committed timeline reached (a counted completion, fail or
+    /// cancel row), and its row's UT: what the live mirror closes an Active stock contract with
+    /// while the KSP patch is deferred (<c>CommittedMilestoneReach</c>).</summary>
+    internal struct CommittedContractOutcome
+    {
+        internal string ContractId;
+        internal ContractTerminalOutcome Outcome;
+        internal double UT;
+    }
+
     internal class ContractsModule : IResourceModule, IProjectionCloneableModule
     {
         private const string Tag = "Contracts";

@@ -265,6 +265,9 @@ namespace Parsek.Display
             /// <summary>The vessel's recording draws its current non-orbital leg at the head this
             /// frame (<c>GhostMapPresence.IsPolylineOwningGhostPhase</c>).</summary>
             public bool HeadLegDraws;
+            /// <summary>The map vessel's orbit is below its body's atmosphere top
+            /// (<c>GhostMapPresence.IsOrbitLineBelowAtmosphere</c>, the Postfix's first hide).</summary>
+            public bool BelowAtmosphere;
             /// <summary>The visible (applied) bounds, read only.</summary>
             public bool AppliedBoundsFound;
             public double AppliedStartUT;
@@ -288,20 +291,21 @@ namespace Parsek.Display
         /// <c>GhostOrbitLinePatch.Postfix</c>'s branches in their order: hidden while the Director's
         /// TracedPath owns the vessel or its recording draws its current leg (every traced sample
         /// between two conics is a leg, so the line hides on a traced stretch whatever bounds the
-        /// map display carries across it); shown while the applied bounds hold the head and the
+        /// map display carries across it); hidden while the map vessel's orbit is below the
+        /// atmosphere top (checked before the Director's show, as the Postfix does: a closed conic
+        /// stored over a period counts as a full stay whatever its periapsis,
+        /// <c>MapLineGroups.ResolveArcClip</c>, so without it an atmosphere-dipping stay read as
+        /// stock's full line while the Postfix hid it); shown while the applied bounds hold the head and the
         /// Director drives the conic; else by the body-frame bounds: outside them hidden unless a
         /// parking-conic hold keeps a finite ellipse past their end, inside them hidden only while
         /// applied bounds miss the head (a stale segment awaiting its reseed), else shown; with no
         /// body-frame bounds hidden while the Director tracks the vessel, else shown. Not read: the
-        /// below-atmosphere hide and the post-release grace (a 1.5 s real-time hide after a leg
-        /// lets go; with no body-frame bounds only). A bound, clear stay conic never dips into the
-        /// atmosphere, but a closed conic stored over a period counts as a full stay whatever its
-        /// periapsis (<c>MapLineGroups.ResolveArcClip</c>), so an atmosphere-dipping one is read as
-        /// shown while the Postfix hides it (todo MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE).
+        /// post-release grace (a 1.5 s real-time hide after a leg lets go; with no body-frame
+        /// bounds only).
         /// </summary>
         internal static bool DecideStockLineShowsAtHead(StockLineShowFacts f, double ut)
         {
-            if (f.TracedPathOwned || f.HeadLegDraws) return false;
+            if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere) return false;
             bool appliedCover = f.AppliedBoundsFound && ut >= f.AppliedStartUT && ut <= f.AppliedEndUT;
             if (appliedCover && f.DirectorDriveActive) return true;
             if (f.BodyFrameBoundsFound)
@@ -387,9 +391,7 @@ namespace Parsek.Display
                 plan.Reason = StayEllipseNotOrbit;
                 return plan;
             }
-            ProfileManeuverSpan closing = group.ClosingManeuver;
-            double pieceEnd = closing != null && closing.FirstBurnStartUT < group.EndUT
-                ? closing.FirstBurnStartUT : group.EndUT;
+            double pieceEnd = MapLineGroups.StayPieceEndUT(group);
             if (!(headUT >= group.StartUT && headUT < pieceEnd))
             {
                 plan.Reason = StayEllipseOrbitChange;

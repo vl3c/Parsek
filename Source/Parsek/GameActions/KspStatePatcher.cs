@@ -77,13 +77,21 @@ namespace Parsek
         {
             using (SuppressionGuard.ResourcesAndReplay())
             {
+                // Each step below is isolated (RunPatchStep): a throw is logged with the step
+                // name and the next step still runs, so one failing patch never leaves every
+                // later surface of stock unpatched for the session.
+                var failedSteps = new List<string>();
+
                 // Rewind read-back divergence guard (audit rec #1): when armed at the
                 // rewind apply boundary, flag a recalc that would write the economy below
                 // the real career floor. Warn-and-proceed in production - the runner returns
                 // false unless the abort test seam is forced, so the normal path logs and
                 // proceeds with NO behavior change. Inert (returns false fast) when not
-                // armed.
-                if (RunRewindReadbackGuard(science, funds, reputation, authoritativeReduction))
+                // armed. A guard that throws proceeds, as an unflagged guard does.
+                bool abortForced = false;
+                RunPatchStep(Tag, "readback-guard", failedSteps,
+                    () => abortForced = RunRewindReadbackGuard(science, funds, reputation, authoritativeReduction));
+                if (abortForced)
                 {
                     ParsekLog.Warn(Tag,
                         "PatchAll: ABORTING rewind ledger patch: divergence flagged and abort forced; " +
@@ -94,40 +102,91 @@ namespace Parsek
 
                 // The drawdown guard's stock reference reads the walk's own rows and its own
                 // now: rows after the walk's cutoff have not been applied by stock yet.
-                var previousRows = stockReferenceActions;
-                double previousNow = stockReferenceNowUT;
-                stockReferenceActions = partPurchaseActions;
-                stockReferenceNowUT = walkUtCutoff ?? double.NaN;
-                try
+                RunPatchStep(Tag, "pools", failedSteps, () =>
                 {
-                    PatchPools(science, funds, reputation, suppressSuspiciousDrawdownWarnings,
-                        authoritativeReduction, targetTechIds, techUtCutoff, techBaselineUt,
-                        unaffordableTechDrops, partPurchaseActions, walkUtCutoff,
-                        committedTechUnlockIds, committedTechUnlockLiveUt);
-                }
-                finally
-                {
-                    stockReferenceActions = previousRows;
-                    stockReferenceNowUT = previousNow;
-                }
-                PatchFacilities(facilities);
-                PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff);
+                    var previousRows = stockReferenceActions;
+                    double previousNow = stockReferenceNowUT;
+                    stockReferenceActions = partPurchaseActions;
+                    stockReferenceNowUT = walkUtCutoff ?? double.NaN;
+                    try
+                    {
+                        PatchPools(science, funds, reputation, suppressSuspiciousDrawdownWarnings,
+                            authoritativeReduction, targetTechIds, techUtCutoff, techBaselineUt,
+                            unaffordableTechDrops, partPurchaseActions, walkUtCutoff,
+                            committedTechUnlockIds, committedTechUnlockLiveUt);
+                    }
+                    finally
+                    {
+                        stockReferenceActions = previousRows;
+                        stockReferenceNowUT = previousNow;
+                    }
+                });
+                RunPatchStep(Tag, "facilities", failedSteps, () => PatchFacilities(facilities));
+                RunPatchStep(Tag, "milestones", failedSteps,
+                    () => PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff));
                 // One clock rule for both committed-row filters: NaN for a cutoff walk (its
                 // state is already the state at the cutoff) and while OnLoad runs (the live
                 // clock is still the pre-load one there).
-                double committedRowClockUT = ResolveContractAcceptClockUT(walkUtCutoff, deadlineClockUT,
-                    ParsekScenario.IsOnLoadInProgress, ParsekScenario.GetCurrentTimelineUTForLedgerRecalc);
-                // Parameter completion writes stock state that persists and has no undo, so
-                // it needs a real clock: the walk's own cutoff, else the committed-row clock.
-                double parameterClockUT = ResolveContractParameterClockUT(walkUtCutoff, committedRowClockUT);
-                PatchContracts(contracts, committedRowClockUT, parameterClockUT);
+                double committedRowClockUT = double.NaN;
+                bool committedRowClockResolved = false;
+                RunPatchStep(Tag, "contracts", failedSteps, () =>
+                {
+                    committedRowClockUT = ResolveContractAcceptClockUT(walkUtCutoff, deadlineClockUT,
+                        ParsekScenario.IsOnLoadInProgress, ParsekScenario.GetCurrentTimelineUTForLedgerRecalc);
+                    committedRowClockResolved = true;
+                    // Parameter completion writes stock state that persists and has no undo, so
+                    // it needs a real clock: the walk's own cutoff, else the committed-row clock.
+                    double parameterClockUT = ResolveContractParameterClockUT(walkUtCutoff, committedRowClockUT);
+                    PatchContracts(contracts, committedRowClockUT, parameterClockUT);
+                });
                 // After funds (the walk already charged the setup cost; this path charges
                 // nothing) and facilities (the Administration level). Null skips it, which
                 // is what callers that do not own a strategies module pass.
                 if (strategies != null)
-                    PatchStrategies(strategies, committedRowClockUT);
+                {
+                    if (committedRowClockResolved)
+                        RunPatchStep(Tag, "strategies", failedSteps,
+                            () => PatchStrategies(strategies, committedRowClockUT));
+                    else
+                        ParsekLog.Warn(Tag,
+                            "PatchAll: strategies patch skipped: the committed-row clock did not resolve (contracts step threw)");
+                }
 
+                if (failedSteps.Count > 0)
+                    ParsekLog.Warn(Tag,
+                        $"PatchAll finished with {failedSteps.Count.ToString(CultureInfo.InvariantCulture)} failed step(s): " +
+                        $"[{string.Join(", ", failedSteps.ToArray())}]; every other step was applied");
                 VerboseStablePatchState("patch-all-complete", "complete", "PatchAll complete");
+            }
+        }
+
+        /// <summary>
+        /// Test seam: when set, <see cref="RunPatchStep"/> calls it with the step name before the
+        /// step's body, so a test can make one step throw. Production leaves it null.
+        /// </summary>
+        internal static Action<string> PatchStepFaultForTesting;
+
+        /// <summary>
+        /// Runs one stock patch step. A throw is caught and logged (Warn, naming the step and the
+        /// exception) and the step's name is added to <paramref name="failedSteps"/>; the caller
+        /// goes on with its next step, so a mid-patch exception never leaves the later stock
+        /// surfaces unpatched. Returns true when the step completed.
+        /// </summary>
+        internal static bool RunPatchStep(string logTag, string step, List<string> failedSteps, Action body)
+        {
+            try
+            {
+                PatchStepFaultForTesting?.Invoke(step);
+                body();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                failedSteps?.Add(step);
+                ParsekLog.Warn(logTag,
+                    $"Patch step '{step}' threw {ex.GetType().Name}: {ex.Message}; " +
+                    "continuing with the next step (this step's stock state may be partly applied)");
+                return false;
             }
         }
 
@@ -313,6 +372,7 @@ namespace Parsek
             stockReferenceActions = null;
             stockReferenceNowUT = double.NaN;
             StockPoolAdjustmentSinkForTesting = null;
+            PatchStepFaultForTesting = null;
             StockPoolReference.ResetForTesting();
             CommittedMilestoneReach.ResetForTesting();
             PartPurchaseLiveUtProviderForTesting = null;

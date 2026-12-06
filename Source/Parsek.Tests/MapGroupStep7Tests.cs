@@ -239,6 +239,86 @@ namespace Parsek.Tests
             Assert.False(shows(f, 350));
         }
 
+        // catches (todo MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE): a map vessel below the
+        // atmosphere top read as showing its stock line, so the stay test counted stock's full
+        // stay and the forward pass drew no ellipse while the Postfix hid the line. The Postfix
+        // checks the atmosphere before the Director's show, so the decision must too.
+        [Fact]
+        public void DecideStockLineShowsAtHead_BelowAtmosphere_HidesBeforeTheDirectorsShow()
+        {
+            var f = new GhostTrajectoryPolylineRenderer.StockLineShowFacts
+            {
+                AppliedBoundsFound = true, AppliedStartUT = 100, AppliedEndUT = 600, DirectorDriveActive = true,
+            };
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead(f, 350));
+            f.BelowAtmosphere = true;
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead(f, 350));
+
+            // Every other branch hides too (the terminal branch, a body-frame stretch, a parking hold).
+            var terminal = new GhostTrajectoryPolylineRenderer.StockLineShowFacts { BelowAtmosphere = true };
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead(terminal, 350));
+            var hold = new GhostTrajectoryPolylineRenderer.StockLineShowFacts
+            {
+                BelowAtmosphere = true, BodyFrameBoundsFound = true, BodyFrameStartUT = 100, BodyFrameEndUT = 300,
+                ParkingHoldActive = true, LiveOrbitFiniteElliptical = true,
+            };
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead(hold, 350));
+
+            // A closed conic stored over a period counts as a full stay whatever its periapsis;
+            // one that dips into the air is no stay conic, so with its stock line hidden nothing
+            // stands for it as a stay (no ellipse: an open piece) and the forward pass draws the
+            // line ahead instead of skipping it as stock's full stay.
+            var dipping = new List<OrbitSegment> { MapLineFixtures.Conic(100, 600, 650000, 0.05) };
+            var plan = Plan(Stay(), dipping, 350, Vessel(false));
+            Assert.False(plan.Draw);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseOpenPiece, plan.Reason);
+        }
+
+        // catches (todo MAP-STAY-FULL-NOT-CUT-AT-CLOSING-BURN): a stored stay conic that overlaps
+        // the closing orbit change kept stock's full stay ellipse past the change's first burn,
+        // where the forward pass's stay ellipse already stopped (orbit-change). Both now cut at
+        // the same instant, the stay piece's end.
+        [Fact]
+        public void StockFullStay_CutAtTheClosingBurnsStart_LikeTheStayEllipse()
+        {
+            var g = Stay();
+            Assert.Equal(900, MapLineGroups.StayPieceEndUT(g));
+            var segs = new List<OrbitSegment> { Park(100, 1000) };
+
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(g, segs, 850,
+                default(MapLineGroups.ArcPidFacts), true, 100, 1000, Facts, out _, out _, out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(g, segs, 950,
+                default(MapLineGroups.ArcPidFacts), true, 100, 1000, Facts, out _, out _, out _));
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseOrbitChange,
+                Plan(g, segs, 950, Vessel(true)).Reason);
+
+            // The arc clip past the burn's start is drawn from the head, not whole.
+            MapArcClip past = MapLineGroups.ResolveArcClip(100, 1000, 950, g, double.NaN, false, true);
+            Assert.Equal(MapArcClipMode.Open, past.Mode);
+            Assert.Equal(950, past.From);
+            Assert.Equal(MapArcClipMode.FullEllipse,
+                MapLineGroups.ResolveArcClip(100, 1000, 850, g, double.NaN, false, true).Mode);
+
+            // No closing change: the stay runs to the group's end.
+            var open = Stay(closing: false);
+            Assert.Equal(1000, MapLineGroups.StayPieceEndUT(open));
+            Assert.Equal(MapArcClipMode.FullEllipse,
+                MapLineGroups.ResolveArcClip(100, 1000, 950, open, double.NaN, false, true).Mode);
+            Assert.True(double.IsNaN(MapLineGroups.StayPieceEndUT(null)));
+        }
+
+        // catches: the Postfix and the stay test reading "below the atmosphere" two ways (one
+        // predicate serves both): strictly below the atmosphere top, only on a body with an
+        // atmosphere, never with no body or no orbit.
+        [Fact]
+        public void IsOrbitLineBelowAtmosphere_IsStrictlyBelowTheTopOfAnAtmosphere()
+        {
+            Assert.True(GhostMapPresence.IsBelowAtmosphereTop(true, 70000, 69999));
+            Assert.False(GhostMapPresence.IsBelowAtmosphereTop(true, 70000, 70000));
+            Assert.False(GhostMapPresence.IsBelowAtmosphereTop(true, 70000, 80000));
+            Assert.False(GhostMapPresence.IsBelowAtmosphereTop(false, 70000, 1000));
+        }
+
         // catches (3.5, Q1 (b)): a stay piece with no bound, clear stored elements drawing an
         // ellipse anyway (from a falling conic, from the next group's conic or from a measured
         // orbit with no node), instead of only its traced line ahead.

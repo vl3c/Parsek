@@ -48,19 +48,26 @@ namespace Parsek
         /// <summary>How many rows the last load kept verbatim because this build cannot read them.</summary>
         internal static int UnreadableActionCount => unreadableActionNodes.Count;
 
-        // A LEDGER node this build cannot read as a whole (a version a newer build wrote, or an
-        // Upgradable one whose steps failed), held as a verbatim copy. While it is held the
-        // in-memory ledger is empty, every save writes the held node back unchanged (the save's
-        // GAME_STATE node and ledger.pgld alike), and LedgerOrchestrator does not patch KSP state
-        // from the empty walk. Replaced by every load; ClearForFailedLoad and ResetForTesting drop it.
+        // A LEDGER node this build cannot read as a whole (a version a newer build wrote, an
+        // Upgradable one whose steps failed, a node whose parse threw, or rows under a missing or
+        // unparseable version), held as a verbatim copy. While it is held the in-memory ledger is
+        // empty, every save writes the held node back unchanged (the save's GAME_STATE node and
+        // ledger.pgld alike), and LedgerOrchestrator does not patch KSP state from the empty walk.
+        // Replaced by every load; ClearForFailedLoad and ResetForTesting drop it.
         private static ConfigNode heldUnreadableLedgerNode;
 
         /// <summary>
-        /// True while the loaded ledger is held verbatim because this build cannot read its version
+        /// True while the loaded ledger is held verbatim because this build cannot read it
         /// (see <see cref="heldUnreadableLedgerNode"/>). The recalculation reads it to skip every KSP
         /// state patch for the session, so stock funds, science and reputation keep the save's values.
         /// </summary>
-        internal static bool IsHeldFromNewerVersion => heldUnreadableLedgerNode != null;
+        internal static bool IsHeldUnreadable => heldUnreadableLedgerNode != null;
+
+        /// <summary>
+        /// Test seam: when set, the load calls it right after the rows replaced the in-memory
+        /// ledger, so a test can throw partway through a load. Production leaves it null.
+        /// </summary>
+        internal static Action<ConfigNode> LoadFaultAfterRowsForTesting;
 
         /// <summary>Read-only view of all actions in the ledger.</summary>
         internal static IReadOnlyList<GameAction> Actions => actions;
@@ -751,7 +758,7 @@ namespace Parsek
                 }
                 if (sessionRows > 0)
                     ParsekLog.WarnRateLimited("Ledger", "held-ledger-drops-session-rows",
-                        $"Ledger is held from a newer Parsek version; {sessionRows.ToString(CultureInfo.InvariantCulture)} " +
+                        $"Ledger is held unreadable; {sessionRows.ToString(CultureInfo.InvariantCulture)} " +
                         "row(s) made this session are not saved (the held ledger is written back unchanged)");
                 return heldUnreadableLedgerNode.CreateCopy();
             }
@@ -862,33 +869,35 @@ namespace Parsek
                 return true;
             }
 
+            ConfigNode loaded;
             try
             {
                 // ConfigNode.Load returns a node containing the file contents directly.
                 // The root node name from Save becomes the loaded node's name.
-                ConfigNode loaded = ConfigNode.Load(path);
-                if (loaded == null)
-                {
-                    ParsekLog.Warn("Ledger", $"ConfigNode.Load returned null for '{path}', corrupt file?");
-                    ClearForFailedLoad();
-                    return false;
-                }
-
-                return LoadFromNodeCore(loaded, "Ledger file '" + path + "'", path);
+                loaded = ConfigNode.Load(path);
             }
             catch (Exception ex)
             {
+                // Nothing was read, so there is no node to hold.
                 ParsekLog.Warn("Ledger", $"Failed to load ledger from '{path}': {ex.Message}");
                 ClearForFailedLoad();
                 return false;
             }
+            if (loaded == null)
+            {
+                ParsekLog.Warn("Ledger", $"ConfigNode.Load returned null for '{path}', corrupt file?");
+                ClearForFailedLoad();
+                return false;
+            }
+
+            return LoadFromNodeOrHold(loaded, "Ledger file '" + path + "'", path);
         }
 
         /// <summary>
         /// Replaces the in-memory ledger with a save's <c>GAME_STATE/LEDGER</c> node, with the
         /// same version gate as <see cref="LoadFromFile"/>: a pre-1.0 version starts with an
-        /// empty ledger, a newer one is held verbatim (<see cref="IsHeldFromNewerVersion"/>).
-        /// Returns true when the rows loaded.
+        /// empty ledger, a node this build cannot read is held verbatim
+        /// (<see cref="IsHeldUnreadable"/>). Returns true when the rows loaded.
         /// </summary>
         internal static bool LoadFromNode(ConfigNode ledgerNode)
         {
@@ -899,14 +908,24 @@ namespace Parsek
                 return false;
             }
 
+            return LoadFromNodeOrHold(ledgerNode, "Ledger node in the save's GAME_STATE", "GAME_STATE/LEDGER");
+        }
+
+        /// <summary>
+        /// Runs the load; a node whose read throws partway is held verbatim like a newer one
+        /// (never cleared), so the next save writes the save's rows back instead of an empty
+        /// ledger.
+        /// </summary>
+        private static bool LoadFromNodeOrHold(ConfigNode loaded, string sourceDescription, string sourceLabel)
+        {
             try
             {
-                return LoadFromNodeCore(ledgerNode, "Ledger node in the save's GAME_STATE", "GAME_STATE/LEDGER");
+                return LoadFromNodeCore(loaded, sourceDescription, sourceLabel);
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn("Ledger", $"Failed to load ledger from the save's GAME_STATE node: {ex.Message}");
-                ClearForFailedLoad();
+                HoldUnreadableLedger(loaded,
+                    $"{sourceDescription} could not be read ({ex.GetType().Name}: {ex.Message})");
                 return false;
             }
         }
@@ -930,6 +949,18 @@ namespace Parsek
             {
                 case SaveFormatClass.Missing:
                 case SaveFormatClass.PreBaseline:
+                    // Every ledger writer, alpha builds included, stamps a version (the 1.0
+                    // baseline kept the alpha number, 0), so rows under a missing or unparseable
+                    // version are a damaged node, not an alpha ledger: held, never wiped. An
+                    // explicit pre-baseline number, or a missing version with no rows, is
+                    // pre-1.0 data and starts fresh (design-save-format-policy.md 3).
+                    if (versionClass == SaveFormatClass.Missing && loaded.HasNode(ActionNodeName))
+                    {
+                        HoldUnreadableLedger(loaded,
+                            $"{sourceDescription} has rows but a missing or unreadable version='{versionStr ?? "(missing)"}' " +
+                            $"(current={currentLabel})");
+                        return false;
+                    }
                     // Pre-1.0 ledger: best effort is a fresh ledger.
                     ParsekLog.Info("Ledger",
                         $"{sourceDescription} has a pre-1.0 version='{versionStr ?? "(missing)"}' " +
@@ -1010,6 +1041,7 @@ namespace Parsek
 
             actions = newActions;
             unreadableActionNodes = newUnreadable;
+            LoadFaultAfterRowsForTesting?.Invoke(loaded);
             progressSeed = PreLedgerProgressSeed.LoadFrom(loaded, out int seedMalformed);
             StockShadowTakeBack.LoadFrom(loaded, sourceLabel);
             CareerSettingsLock.LoadFrom(loaded, sourceLabel);
@@ -1546,6 +1578,7 @@ namespace Parsek
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
+            LoadFaultAfterRowsForTesting = null;
             BumpStateVersion();
             CaptureSequence.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();

@@ -153,7 +153,12 @@ namespace Parsek
         internal const float MinWindowWidth = 610f;
         internal const float MinWindowHeight = 150f;
         private const float ApproxRowHeight = 20f;
-        private const float TimeColumnWidth = 160f;
+        // The time column fits the widest date label (KSP's compact date, a three-digit
+        // year and day), measured once in the label style; the countdown row's "T- 1y 200d"
+        // is shorter. A fixed 160 px used to leave a wide gap before the event text.
+        private const string TimeColumnWidestLabel = "Y999, D999, 00:00";
+        private const float TimeColumnFallbackWidth = 120f;
+        private float timeColumnWidth = TimeColumnFallbackWidth;
         // Every row action (W, FF, R, Fly, Seal, Go to) is one Missions Interact pair
         // button wide, so the Timeline's actions line up with the Missions tab's.
         private const float RowActionButtonWidth = MissionsWindowUI.InteractPairButtonWidth;
@@ -711,6 +716,9 @@ namespace Parsek
 
             timelineCountdownStyle = new GUIStyle(GUI.skin.label);
             timelineCountdownStyle.normal.textColor = ParsekUI.CountdownTextColor;
+
+            timeColumnWidth = ResolveTimeColumnWidth(
+                timelineGrayStyle.CalcSize(new GUIContent(TimeColumnWidestLabel)).x);
 
             // Toggle button: "on" state reuses the button's own rounded-corner texture
             // but tints it darker via the on-state background color trick. Explicit
@@ -2177,9 +2185,11 @@ namespace Parsek
             GUILayout.BeginHorizontal();
             // First column: the current-time label, sized to the UT column so the rule starts
             // where the entry rows' description column does.
+            // The label is wider than the column ("(now)" and the rule glyphs), so it keeps its
+            // own width rather than widening the column for every row.
             string nowLabel = $"\u2500\u2500 {utText} (now)";
             GUILayout.Label(new GUIContent(nowLabel, NowDividerTooltip), timelineGrayStyle,
-                GUILayout.Width(TimeColumnWidth));
+                GUILayout.ExpandWidth(false));
             GUILayout.Space(14f);
             // Second column: a thin rule that fills the remaining width and grows on resize,
             // so the "now" line is unmistakable across the whole window.
@@ -2187,6 +2197,17 @@ namespace Parsek
                 GUILayout.ExpandWidth(true), GUILayout.Height(2f));
             GUILayout.EndHorizontal();
             GUILayout.Space(3);
+        }
+
+        /// <summary>Pure: the time column width from the measured width of its widest
+        /// label, rounded up with a few pixels of slack; the fallback when the measure is
+        /// not usable.</summary>
+        internal static float ResolveTimeColumnWidth(float measuredWidestLabel)
+        {
+            if (float.IsNaN(measuredWidestLabel) || float.IsInfinity(measuredWidestLabel)
+                || measuredWidestLabel <= 0f)
+                return TimeColumnFallbackWidth;
+            return (float)System.Math.Ceiling(measuredWidestLabel) + 6f;
         }
 
         internal static bool TryConsumeCountdownTimeLabel(
@@ -2243,7 +2264,7 @@ namespace Parsek
             // UT column
             string time = FormatTimelineEntryTimeLabel(entry.UT, currentUT, showCountdownTime);
             GUILayout.Label(time, showCountdownTime ? timelineCountdownStyle : style,
-                GUILayout.Width(TimeColumnWidth));
+                GUILayout.Width(timeColumnWidth));
 
             // Visual spacer between UT and description — matches the breathing room
             // that appears before the R / FF / L / Go to buttons on the far right.

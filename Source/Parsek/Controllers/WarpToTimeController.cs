@@ -260,7 +260,7 @@ namespace Parsek
             {
                 double delta = targetUT - currentUT;
                 return $"Fast-forward to {targetDate}?\n\nTime will advance by " +
-                       $"{ParsekTimeFormat.FormatDurationFull(delta)}.";
+                       $"{ParsekTimeFormat.FormatSpanWords(delta)}.";
             }
 
             // RewindThenForward

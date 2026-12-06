@@ -774,6 +774,12 @@ namespace Parsek
                 RecordingStore.AppendCommittedTreeUnbumped(tree);
             }
 
+            // Every committed tree has its default mission from the commit on, so the first save
+            // after it writes the MISSION node with one stable id; the cold-load reconcile stays
+            // the backstop. Seeded after AutoGroupTreeRecordings named the root group, through
+            // the same seeder that load uses, so the name matches the folder.
+            MissionStore.EnsureDefaultForCommittedTree(tree, updatedCommittedTree ? "update" : "commit");
+
             string commitVerb = updatedCommittedTree ? "Updated committed tree" : "Committed tree";
             RecordingStore.Log($"[Parsek] {commitVerb} '{tree.TreeName}' ({tree.Recordings.Count} recordings). " +
                 $"Total committed: {RecordingStore.CommittedRecordings.Count} recordings, {RecordingStore.CommittedTrees.Count} trees");

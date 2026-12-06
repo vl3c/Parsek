@@ -93,6 +93,7 @@ namespace Parsek.Tests
             "missions", "cold-active-tree-restore", "cold-attempt-events", "milestones",
             "ledger-load", "routes", "route-loop-reconcile", "deferred-seed", "load-summary",
             "optimization", "crew-auto-unreserve", "quit-without-saving-reap",
+            "chain-head-duplicate-repair",
         };
 
         private readonly Harmony harmony = new Harmony(HarmonyId);
@@ -125,6 +126,7 @@ namespace Parsek.Tests
         {
             harmony.UnpatchAll(HarmonyId);
             StepRecorder.Steps = null;
+            StepRecorder.ThrowAtPhase = null;
             ResetStatics();
             StaticField("initialLoadDone").SetValue(null, priorInitialLoadDone);
             StaticField("lastOnSaveScene").SetValue(null, priorLastOnSaveScene);
@@ -596,6 +598,7 @@ namespace Parsek.Tests
                 yield return AccessTools.Method(typeof(ParsekScenario), host);
             foreach (string seam in SkippedSeams) yield return ResolveSkippedSeam(seam);
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterBackupHold");
+            yield return AccessTools.Method(typeof(ParsekScenario), "EnterLoadFaultHold");
             yield return AccessTools.Method(typeof(PreParsekBackup), nameof(PreParsekBackup.MaybeBackupOnFirstColdContact));
             yield return AccessTools.Method(typeof(ParsekFileCollector), nameof(ParsekFileCollector.RunAtLoad));
             yield return AccessTools.Method(typeof(VesselNameStore), nameof(VesselNameStore.ApplyAll));
@@ -639,13 +642,26 @@ namespace Parsek.Tests
         {
             internal static List<string> Steps;
 
+            /// <summary>When set, the recorded load throws as it enters this phase (before the
+            /// phase's <c>ctx.Phase</c> assignment, so everything before it has run).</summary>
+            internal static string ThrowAtPhase;
+
+            internal const string InjectedFaultPrefix = "injected OnLoad fault at phase ";
+
             public static float FixedRealtimeSinceStartup() => 1000f;
             public static int FixedFrameCount() => 10000;
 
             public static string RecordLiteral(string value)
             {
                 if (Steps != null && value != null && PhaseNames.Contains(value))
+                {
+                    if (string.Equals(value, ThrowAtPhase, StringComparison.Ordinal))
+                    {
+                        Steps.Add("throw at " + value);
+                        throw new InvalidOperationException(InjectedFaultPrefix + value);
+                    }
                     Steps.Add("phase " + value);
+                }
                 return value;
             }
 
@@ -667,7 +683,7 @@ namespace Parsek.Tests
             }
 
             /// <summary>Stands in for <c>ParsekHarmony.QueueNoticeForSettledScene</c> in
-            /// <c>EnterBackupHold</c>.</summary>
+            /// <c>EnterBackupHold</c> and <c>EnterLoadFaultHold</c>.</summary>
             public static void QueueNoticeSeam(string notice)
             {
                 Steps?.Add("seam ParsekHarmony.QueueNoticeForSettledScene");
