@@ -231,6 +231,53 @@ namespace Parsek.Tests
             Assert.Equal(g[2].EndUT, w.Stop);
         }
 
+        // catches (3.5, todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): mun-landing-recorded's
+        // points-only Mun stay (group 4, measured elements) drawn as its traced line, or as an
+        // ellipse that does not pass through the recorded flight: the lowered orbit must place
+        // the vessel within 2 km of every recorded point of the stay, for any initial rotation
+        // (the recorder's points are body-fixed; the same rotation lifts both sides).
+        [Fact]
+        public void MeasuredStay_MunLanding_EllipsePassesThroughTheRecordedPoints()
+        {
+            FixtureTree f = LoadTree("mun-landing-recorded", MissionProfileFixtureTests.MunLandingTree);
+            MapLineGroup[] g = GroupsOf(LineOf(f.Map, f.Tree.RootRecordingId));
+            MapLineGroup stay = g[4];
+            Assert.Equal(ProfileEvidenceTier.Measured, stay.StartOrbit.Tier);
+            const double initialRotation = 57.3;
+            var read = new GhostTrajectoryPolylineRenderer.StayStockRead
+            {
+                MemberId = "m", Pid = 0u, NoMapVesselEver = true,
+                StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
+            };
+            double head = 0.5 * (stay.StartUT + stay.EndUT);
+            var plan = GhostTrajectoryPolylineRenderer.DecideStayEllipse(stay, new List<OrbitSegment>(), head, read,
+                RecordingOptimizer.StockBodyFacts, _ => initialRotation);
+            Assert.True(plan.Draw, plan.Reason + " " + plan.MeasuredRefusal);
+            Assert.True(plan.Measured);
+            Assert.Equal("Mun", plan.StayOrbit.bodyName);
+
+            RecordingOptimizer.BodyFacts mun = RecordingOptimizer.StockBodyFacts("Mun");
+            double period = MeasuredOrbitTests.StockRotationPeriods["Mun"];
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(plan.StayOrbit,
+                mun.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            int n = 0;
+            double worst = 0;
+            foreach (Recording rec in f.Tree.Recordings.Values)
+                foreach (TrajectoryPoint p in rec.Points)
+                {
+                    if (p.bodyName != "Mun" || p.ut < stay.StartUT + 5 || p.ut > stay.EndUT - 5) continue;
+                    Vector3d recorded = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude,
+                        p.longitude + initialRotation + 360.0 * p.ut / period, p.altitude, mun.Radius);
+                    worst = Math.Max(worst, (orbit.GetPositionAtUT(p.ut) - recorded).magnitude);
+                    n++;
+                }
+            output.WriteLine("measured Mun stay: points=" + n + " worstMiss=" + worst.ToString("F1", CultureInfo.InvariantCulture)
+                + " sma=" + plan.StayOrbit.semiMajorAxis.ToString("F0", CultureInfo.InvariantCulture)
+                + " ecc=" + plan.StayOrbit.eccentricity.ToString("F5", CultureInfo.InvariantCulture));
+            Assert.True(n >= 10, "points " + n);
+            Assert.True(worst <= 2000.0, "worst miss " + worst);
+        }
+
         // catches (4.2, shape B fixture form): cs-career-mun4's Mun orbit cut at each orbit
         // change's end, the return opening the next group; and (8.2 A24) the capture's first
         // conic and the on-rails one after it, which differ only in the argument of periapsis

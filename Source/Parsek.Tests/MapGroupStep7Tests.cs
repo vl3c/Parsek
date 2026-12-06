@@ -321,7 +321,7 @@ namespace Parsek.Tests
 
         // catches (3.5, Q1 (b)): a stay piece with no bound, clear stored elements drawing an
         // ellipse anyway (from a falling conic, from the next group's conic or from a measured
-        // orbit with no node), instead of only its traced line ahead.
+        // orbit it cannot place), instead of only its traced line ahead.
         [Fact]
         public void StayEllipse_NoElements_DrawsTheTracedLineAhead()
         {
@@ -334,7 +334,8 @@ namespace Parsek.Tests
             Assert.False(none.HasStayOrbit);
             Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseNoElements, none.Reason);
 
-            // The measured tier carries no node, argument of periapsis or anomaly: refused.
+            // A measured orbit the stay decision cannot lower (here no initial-rotation source):
+            // refused (the measured tier's own cells are MeasuredStayDecisionTests).
             var measured = MapLineFixtures.InOrbit(tier: ProfileEvidenceTier.Measured);
             var refused = Plan(Stay(measured), segs, 300, NoVessel(true));
             Assert.False(refused.Draw);
