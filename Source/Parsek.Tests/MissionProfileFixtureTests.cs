@@ -188,7 +188,7 @@ namespace Parsek.Tests
                 "1 Transfer to Mun", "2 Transfer burn", "2 Correction", "2 Stage separation (1 piece)", "2 Correction",
                 "2 Entered Mun SOI", "2 Capture burn",
                 "1 Mun orbit",
-                "1 Descent", "2 Descent burn", "2 Landing burn", "2 Touchdown",
+                "1 Descent", "2 Deorbit burn", "2 Landing burn", "2 Touchdown",
                 "1 On the surface", "2 End: Landed",
             }, Shape(p));
             MissionProfileRow header = RowOf(p, "Kerbal X (Jebediah)");
@@ -202,7 +202,8 @@ namespace Parsek.Tests
             Assert.Equal("26m 12s", RowOf(p, "Kerbin orbit").Duration);
             Assert.Equal("Kerbin -> Mun", RowOf(p, "Transfer to Mun").Location);
             Assert.Equal("5h 28m", RowOf(p, "Transfer to Mun").Duration);
-            Assert.Equal("about 140 km Mun orbit", RowOf(p, "Transfer to Mun").Result);
+            // The Mun orbit is measured from the flight path (4.8.1): it prints like a stored one.
+            Assert.Equal("Mun orbit", RowOf(p, "Transfer to Mun").Result);
             AssertNear(736, EstimateOf(RowOf(p, "Circularization burn")), 15);
             AssertNear(856, EstimateOf(RowOf(p, "Transfer burn")), 17);
             AssertNear(120, EstimateOf(RowOf(p, "Correction")), 3);
@@ -210,10 +211,13 @@ namespace Parsek.Tests
             Assert.Equal("Ap 11,480 km, Pe 77 km", RowOf(p, "Transfer burn").Result);
             Assert.Equal("Ap 11,100 km, Pe -201 km", RowOf(p, "Correction").Result);
             Assert.Equal("-", RowOf(p, "Capture burn").Spent);
-            Assert.True(RowOf(p, "Capture burn").IsInferred);
-            Assert.Equal("about 140 km", RowOf(p, "Capture burn").Result);
+            Assert.False(RowOf(p, "Capture burn").IsInferred);
+            Assert.Equal("140 x 140 km, 0.8" + Deg, RowOf(p, "Capture burn").Result);
+            Assert.Contains("Orbit after (measured from the flight path): Ap 140 km, Pe 140 km", RowOf(p, "Capture burn").Hover);
+            Assert.Equal("140 x 140 km, 0.8" + Deg, RowOf(p, "Mun orbit").Result);
+            Assert.Contains("(measured from the flight path)", RowOf(p, "Mun orbit").Hover);
             Assert.Equal("3m 1s", RowOf(p, "Mun orbit").Duration);
-            Assert.Equal("falling (coast to the surface)", RowOf(p, "Descent burn").Result);
+            Assert.Equal("Ap 140 km, Pe -20 km", RowOf(p, "Deorbit burn").Result);
             Assert.Equal("51s", RowOf(p, "Landing burn").Duration);
             Assert.Equal("T+6:24:11", RowOf(p, "Landing burn").Time);
             Assert.Equal("landed 3,854 m", RowOf(p, "Touchdown").Result);

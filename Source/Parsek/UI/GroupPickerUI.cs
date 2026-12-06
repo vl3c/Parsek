@@ -371,15 +371,14 @@ namespace Parsek
                     newChecked,
                     singleSelect);
 
-            if (hasChildren)
+            // A group with no sub-groups keeps the caret's slot, so its name starts where a
+            // sibling's name after a caret does (TreeCaret).
+            bool expanded = hasChildren && groupPopupExpanded.Contains(groupName);
+            GUIContent caret = hasChildren ? new GUIContent(TreeCaret.Glyph(expanded)) : null;
+            if (TreeCaret.DrawSlot(hasChildren, caret, GUI.skin.label, 14f))
             {
-                bool expanded = groupPopupExpanded.Contains(groupName);
-                string arrow = expanded ? "\u25bc" : "\u25b6";
-                if (GUILayout.Button(arrow, GUI.skin.label, GUILayout.Width(14)))
-                {
-                    if (expanded) groupPopupExpanded.Remove(groupName);
-                    else groupPopupExpanded.Add(groupName);
-                }
+                if (expanded) groupPopupExpanded.Remove(groupName);
+                else groupPopupExpanded.Add(groupName);
             }
 
             // Display label only: a nested "Parent / Sub" name drawn under its parent reads

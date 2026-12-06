@@ -281,6 +281,43 @@ namespace Parsek
                 },
             };
 
+        /// <summary>
+        /// Every file under <c>Source/Parsek</c> that calls <c>FlightDriver.StartAndFocusVessel(</c>
+        /// (a flight start from a <c>Game</c> or a save file name, which loads the game the way a
+        /// <c>LoadGame</c> does), with its real call count and the early kinds its loads classify as.
+        /// </summary>
+        internal static readonly IReadOnlyDictionary<string, KnownLoadInitiator> KnownFlightStartInitiators =
+            new Dictionary<string, KnownLoadInitiator>(StringComparer.Ordinal)
+            {
+                {
+                    "Controllers/ParsekScenario.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.Cold },
+                        "the batch crash reconcile's FLIGHT reload of the game its LoadGame read")
+                },
+                {
+                    "Rewind/RewindInvoker.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.ReFlyStart },
+                        "StartInvoke's FLIGHT start of the rewind point's game; RewindInvokeContext.Pending is set before it")
+                },
+                {
+                    "TestCommands/ParsekTestCommandAddon.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
+                        "the LoadGame seam verb's FLIGHT start of the game it loaded (its LoadGame row's kinds)")
+                },
+                {
+                    "InGameTests/Helpers/QuickloadResumeHelpers.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
+                        "the in-game quickload helpers' FLIGHT start of the game their LoadGame read")
+                },
+                {
+                    "Controllers/RewatchSession.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession },
+                        "Mission Rewatch's flight start at the rewound Space Center (design-mission-rewatch.md 5.3): "
+                        + "the rewound game with the drone added at index 0; InSessionOther, and its OnLoad re-sets "
+                        + "the drone identity right after CameraDroneIdentity.ClearOnLoad")
+                },
+            };
+
         // ------------------------------------------------------------------
         // Classification
         // ------------------------------------------------------------------
@@ -317,11 +354,17 @@ namespace Parsek
         internal const string ColdReasonFolderChange = "folder-change";
         internal const string ColdReasonSaveFile = "save-file";
         internal const string ColdReasonBatch = "batch";
+        /// <summary>
+        /// Mission Rewatch's return (design-mission-rewatch.md 6.3): the cold load of the
+        /// restored save into the Space Center, armed by <c>ParsekScenario.ArmColdReturnForRewatch</c>.
+        /// </summary>
+        internal const string ColdReasonRewatchReturn = "rewatch-return";
 
         /// <summary>Every value <see cref="ResolveColdReason"/> returns for a Cold load.</summary>
         internal static readonly IReadOnlyList<string> ColdReasons = new[]
         {
             ColdReasonBoot, ColdReasonMainMenu, ColdReasonFolderChange, ColdReasonSaveFile, ColdReasonBatch,
+            ColdReasonRewatchReturn,
         };
 
         /// <summary>
@@ -333,14 +376,23 @@ namespace Parsek
         /// (<c>DetectSaveFolderChange</c>); anything else re-armed the cold path in process (the
         /// in-game test batch's baseline restore or crash reconcile).
         /// </summary>
+        /// <remarks>
+        /// <paramref name="rewatchReturnArmed"/> is Mission Rewatch's armed cold return
+        /// (design-mission-rewatch.md 6.3): a Cold load the rewatch armed is
+        /// <see cref="ColdReasonRewatchReturn"/> (its arm resets initialLoadDone and the previous
+        /// folder, which would otherwise read main-menu).
+        /// </remarks>
         internal static string ResolveColdReason(
             EarlyLoadKind early, bool initialLoadDoneAtClassify,
-            int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder)
+            int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder,
+            bool rewatchReturnArmed = false)
         {
             if (early != EarlyLoadKind.Cold)
                 return null;
             if (initialLoadDoneAtClassify)
                 return ColdReasonSaveFile;
+            if (rewatchReturnArmed)
+                return ColdReasonRewatchReturn;
             if (coldLoadsBefore <= 0)
                 return ColdReasonBoot;
             if (saveFolderBeforeDetect == null)
@@ -1083,7 +1135,9 @@ namespace Parsek
             + "pickup hold (evidence rescue), which is released in place when the clock reaches the pickup, so "
             + "the loaded node's rescue holds replace memory's (RewindVesselHold.MergeRescueHoldsFromSave): a "
             + "revert to a launch made before the release gets the hold back for a world that lacks the pod, "
-            + "a save written after it brings none";
+            + "a save written after it brings none. A stock revert then ADDS the holds of what the committed "
+            + "future uses in the reverted-to world (ParsekScenario.ApplyStockRevertVesselHolds, rewind design "
+            + "1.8 rule 5), keeping memory's";
 
         // The landed world of these three loads can lack a rescue pod an earlier rewind held
         // (a launch or a rewind point written while it was held), so no recompute finds it again.
@@ -1092,6 +1146,9 @@ namespace Parsek
             + "node's whose pickup is after the landed clock and whose pod the landed world lacks are carried "
             + "across the clear (and merged after the plain rewind's or Discard Re-fly's recompute, "
             + "MergeCarriedRescueHolds), because a world written while the pod was held cannot give it back; "
+            + "the plain rewind's and Discard Re-fly's loaded node is the session's spliced around the landed "
+            + "world, and the splice adds the landed file's own rescue holds (RewindVesselHold.AddLandedRescueHolds), "
+            + "so a pod released after that file was written is still carried; "
             + "an over-kept hold is harmless, the release skips a pod the world already has";
 
         // Rewind design 10.13: the holds describe the world of the save that holds them (the

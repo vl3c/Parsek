@@ -43,6 +43,18 @@ namespace Parsek
         /// <see cref="GameActionType.MilestoneKindAchieved"/> row of each kind (NaN: none).</summary>
         private readonly Dictionary<string, MilestoneNodeDetails.NodeKinds> walkKinds =
             new Dictionary<string, MilestoneNodeDetails.NodeKinds>(StringComparer.Ordinal);
+        /// <summary>Per world-record id, the highest unpaid record value among the walked
+        /// <see cref="GameActionType.MilestoneRecordReached"/> rows and that row's UT
+        /// (todo REPLAY-RECORD-UNPAID-REACH-LOST).</summary>
+        private readonly Dictionary<string, RecordReach> walkRecordReaches =
+            new Dictionary<string, RecordReach>(StringComparer.Ordinal);
+
+        /// <summary>An unpaid world record a walked row holds: its value and the row's UT.</summary>
+        internal struct RecordReach
+        {
+            internal double Value;
+            internal double UT;
+        }
         private PreLedgerProgressSeed progressSeed = PreLedgerProgressSeed.NotCaptured;
 
         /// <summary>
@@ -93,6 +105,7 @@ namespace Parsek
             creditingRows.Clear();
             lastRecordCreditUT.Clear();
             walkKinds.Clear();
+            walkRecordReaches.Clear();
             effectiveMilestoneCounts.Clear();
             recordBook.Reset(progressSeed.Captured ? progressSeed.RecordPaidCounts : null);
 
@@ -140,6 +153,11 @@ namespace Parsek
             if (action.Type == GameActionType.MilestoneKindAchieved)
             {
                 ProcessKindRow(action);
+                return;
+            }
+            if (action.Type == GameActionType.MilestoneRecordReached)
+            {
+                ProcessRecordReachRow(action);
                 return;
             }
             if (action.Type != GameActionType.MilestoneAchievement)
@@ -481,6 +499,55 @@ namespace Parsek
             if (!walkKinds.TryGetValue(id, out kinds))
                 kinds = MilestoneNodeDetails.NodeKinds.None;
             walkKinds[id] = MilestoneNodeDetails.AddKind(kinds, action.MilestoneKind, action.UT);
+        }
+
+        /// <summary>
+        /// A <see cref="GameActionType.MilestoneRecordReached"/> row: the walk keeps each world
+        /// record's highest unpaid value and the UT of the row holding it (the earliest on a
+        /// tie), todo REPLAY-RECORD-UNPAID-REACH-LOST. It earns nothing; the record patch reads
+        /// it only while no threshold of the record is credited.
+        /// </summary>
+        private void ProcessRecordReachRow(GameAction action)
+        {
+            string id = action.MilestoneId;
+            double value = action.MilestoneRecordReach;
+            if (string.IsNullOrEmpty(id) || !IsRepeatableWorldRecordMilestone(id)
+                || !IsUsableRecordReach(value, action.UT))
+            {
+                ParsekLog.VerboseRateLimited("Milestones", "record-reach-unusable-" + (id ?? ""),
+                    $"Record reach row '{id ?? ""}' ignored: not a world record with a positive finite value " +
+                    $"(value={value.ToString("R", IC)}, UT={action.UT.ToString("R", IC)}, " +
+                    $"recording={action.RecordingId ?? "null"})");
+                return;
+            }
+            RecordReach current;
+            if (walkRecordReaches.TryGetValue(id, out current)
+                && (current.Value > value || (current.Value == value && current.UT <= action.UT)))
+            {
+                return;
+            }
+            walkRecordReaches[id] = new RecordReach { Value = value, UT = action.UT };
+            ParsekLog.VerboseRateLimited("Milestones", "record-reach-" + id + "|" + (action.RecordingId ?? ""),
+                $"Record reach '{id}' walked: unpaid record={value.ToString("R", IC)} " +
+                $"at UT={action.UT.ToString("R", IC)} (recording={action.RecordingId ?? "null"})");
+        }
+
+        /// <summary>Pure: a reach value and UT the replay can use (positive, finite).</summary>
+        internal static bool IsUsableRecordReach(double value, double ut)
+        {
+            return !double.IsNaN(value) && !double.IsInfinity(value) && value > 0.0
+                && !double.IsNaN(ut) && !double.IsInfinity(ut);
+        }
+
+        /// <summary>
+        /// The highest unpaid record value the walked
+        /// <see cref="GameActionType.MilestoneRecordReached"/> rows give the world record, and the
+        /// UT of the row holding it. False when no walked row reaches it.
+        /// </summary>
+        internal bool TryGetRecordReach(string milestoneId, out RecordReach reach)
+        {
+            reach = default;
+            return milestoneId != null && walkRecordReaches.TryGetValue(milestoneId, out reach);
         }
 
         /// <summary>

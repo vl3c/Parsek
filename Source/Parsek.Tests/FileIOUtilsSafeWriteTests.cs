@@ -44,6 +44,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             FileIOUtils.ForceMoveAsideFallbackForTesting = false;
+            FileIOUtils.FlushedToDiskForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             try { Directory.Delete(tempDir, recursive: true); } catch { /* best-effort */ }
@@ -468,6 +469,116 @@ namespace Parsek.Tests
         {
             Assert.Throws<ArgumentException>(
                 () => FileIOUtils.SafeWriteBytes(new byte[] { 1 }, "", Tag));
+        }
+
+        // ------------------------------------------------------------- durability flush
+
+        // catches: the swap made durable before the data (todo SAFE-WRITE-NO-FLUSH-BEFORE-SWAP):
+        // each entry point flushes the file that will be renamed, while the destination still
+        // holds its previous bytes, and the content written is unchanged.
+        [Fact]
+        public void SafeWriteConfigNode_FlushesTheTempBeforeTheSwap()
+        {
+            string path = Path.Combine(tempDir, "node_durable.cfg");
+            FileIOUtils.SafeWriteConfigNode(MakeNode("old"), path, Tag);
+            string before = File.ReadAllText(path);
+            var flushed = new List<string>();
+            FileIOUtils.FlushedToDiskForTesting = p =>
+            {
+                flushed.Add(p);
+                Assert.Equal(before, File.ReadAllText(path));
+            };
+
+            FileIOUtils.SafeWriteConfigNode(MakeNode("new"), path, Tag);
+
+            Assert.Equal(new[] { path + ".tmp" }, flushed.ToArray());
+            Assert.Contains("marker = new", File.ReadAllText(path));
+            Assert.False(File.Exists(path + ".tmp"));
+        }
+
+        [Fact]
+        public void SafeWriteBytes_FlushesTheTempBeforeTheSwap_ContentUnchanged()
+        {
+            string path = Path.Combine(tempDir, "bytes_durable.bin");
+            FileIOUtils.SafeWriteBytes(Encoding.UTF8.GetBytes("old"), path, Tag);
+            var flushed = new List<string>();
+            FileIOUtils.FlushedToDiskForTesting = p =>
+            {
+                flushed.Add(p);
+                Assert.Equal("old", File.ReadAllText(path));
+            };
+            byte[] payload = new byte[70000];
+            for (int i = 0; i < payload.Length; i++)
+                payload[i] = (byte)(i * 31);
+
+            FileIOUtils.SafeWriteBytes(payload, path, Tag);
+
+            Assert.Equal(new[] { path + ".tmp" }, flushed.ToArray());
+            Assert.Equal(payload, File.ReadAllBytes(path));
+        }
+
+        [Fact]
+        public void SafeWriteBytes_FlushOptOut_SkipsTheFlush()
+        {
+            string path = Path.Combine(tempDir, "bytes_cache.bin");
+            var flushed = new List<string>();
+            FileIOUtils.FlushedToDiskForTesting = p => flushed.Add(p);
+
+            FileIOUtils.SafeWriteBytes(Encoding.UTF8.GetBytes("cache"), path, Tag, flushToDisk: false);
+
+            Assert.Empty(flushed);
+            Assert.Equal("cache", File.ReadAllText(path));
+        }
+
+        [Fact]
+        public void SafeWriteBytes_EmptyAndNullPayloads_WriteEmptyFiles()
+        {
+            string path = Path.Combine(tempDir, "bytes_empty.bin");
+            FileIOUtils.SafeWriteBytes(null, path, Tag);
+            Assert.Empty(File.ReadAllBytes(path));
+            FileIOUtils.SafeWriteBytes(new byte[0], path, Tag);
+            Assert.Empty(File.ReadAllBytes(path));
+        }
+
+        [Fact]
+        public void SafeMove_FlushesTheSourceBeforeTheMove()
+        {
+            string src = Path.Combine(tempDir, "rp_src.sfs");
+            string dst = Path.Combine(tempDir, "rp_dst.sfs");
+            File.WriteAllText(src, "quicksave");
+            var flushed = new List<string>();
+            FileIOUtils.FlushedToDiskForTesting = p =>
+            {
+                flushed.Add(p);
+                Assert.False(File.Exists(dst));
+            };
+
+            FileIOUtils.SafeMove(src, dst, Tag);
+
+            Assert.Equal(new[] { src }, flushed.ToArray());
+            Assert.Equal("quicksave", File.ReadAllText(dst));
+        }
+
+        // Fail-open: a file that cannot be opened for the flush reports false with one Warn and
+        // no exception, so a filesystem that refuses the flush keeps the old behavior.
+        [Fact]
+        public void TryFlushFileToDisk_MissingFile_FailsOpenWithAWarn()
+        {
+            string missing = Path.Combine(tempDir, "not_there.bin");
+            Assert.False(FileIOUtils.TryFlushFileToDisk(missing, Tag));
+            Assert.False(FileIOUtils.TryFlushFileToDisk(null, Tag));
+            Assert.Contains(logLines, l => l.Contains("[WARN][" + Tag + "]")
+                && l.Contains("could not flush") && l.Contains("not_there.bin"));
+            Assert.False(File.Exists(missing), "the flush must never create a file");
+        }
+
+        [Fact]
+        public void TryFlushFileToDisk_ExistingFile_KeepsItsBytes()
+        {
+            string path = Path.Combine(tempDir, "keep.bin");
+            File.WriteAllText(path, "unchanged");
+            Assert.True(FileIOUtils.TryFlushFileToDisk(path, Tag));
+            Assert.Equal("unchanged", File.ReadAllText(path));
         }
     }
 }

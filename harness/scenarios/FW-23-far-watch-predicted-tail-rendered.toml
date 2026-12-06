@@ -153,8 +153,25 @@ required = [
   "Forward-arc sample: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ selected=1 sampled=1 routedToStock=0 bodyMissing=0",
   # The passed coast (todo MAP-PASSED-SEGMENTS-DRAWN): on the descent the run draws from the head.
   "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Render run: rec=\\S+ [^\\n]*runArcs\\+=0 drawFrom=2(?:18[7-9]|19[0-9]|2[0-9][0-9]|3[0-4][0-9])\\.[0-9] .*?MISSIONMARK label=fw23-map-done ",
+  # Map lines by section, step 3 (LOG ONLY, design-map-lines-by-section.md 7.1): the map group
+  # lookup's tokens on the run line and its tree build, shape only (a profile answer and every
+  # fallback match), added 2026-12-04 and flown green on the step 3 build (`2026-12-04_1053`:
+  # the pod chain head reads `group=Fall groupEnd=2348.5 piece=open groupSrc=profile`). Step 4
+  # (the group draws the window) moves that run's draw stop from Infinity to 2348.5, the data
+  # end; no clause here reads it, and design 7.3 re-pins none (the coast arc and the descent
+  # leg start before the stop, so the arcs and legs drawn do not move).
+  "MISSIONMARK label=fw23-map [\\s\\S]*?Render run: rec=\\S+ [^\\n]*drawStop=\\S+ group=\\S+ groupStart=\\S+ groupEnd=\\S+ piece=(?:stay|open|none) groupSrc=(?:profile|fallback:\\S+)",
+  "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
+  # Map lines by section, step 7 (design 3.4, 7.3; PRE-REGISTERED 2026-12-04, never flown): the
+  # pod tip's current arc (the coast, an open piece of the falling group) is still sampled whole
+  # once, and is now drawn from the head: the first drawn sample is past the arc's first, at a UT
+  # on the coast, before the follow enters the descent.
+  "(?s)MISSIONMARK label=fw23-map .*?Forward arc clipped: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ arc=0 from=(?:1[0-9]{3}|2[01][0-9]{2})\\.[0-9] drawStart=[1-9][0-9]* m=[0-9]+.*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
 ]
 forbidden = [
+  # Map lines by section, step 3: a map group build that throws (a Warn, once per section
+  # cache key; design 2.7). A healthy tree never prints it, so it reds only a real failure.
+  "Map groups: build failed",
   # The passed coast arc still drawn with the head on the descent (todo MAP-PASSED-SEGMENTS-DRAWN).
   "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6(?:(?!MISSIONMARK label=fw23-map-done ).)*?Forward arcs drawn: scene=FLIGHT count=[1-9]",
   "\\[Parsek\\]\\[ERROR\\]",

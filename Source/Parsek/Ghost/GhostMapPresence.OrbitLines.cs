@@ -488,6 +488,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The live orbit shape (semi-major axis, eccentricity) of a recording's ghost map vessel
+        /// <paramref name="pid"/>: the orbit its stock line is drawn from, which the arc Prefix
+        /// reads from the same OrbitDriver (design-map-lines-by-section.md 3.5). Read only; O(1)
+        /// and allocation-free. False, with NaN, when the recording holds no map vessel with that
+        /// pid or the vessel has no orbit.
+        /// </summary>
+        internal static bool TryGetGhostMapOrbitShape(int recordingIndex, uint pid, out double sma, out double ecc)
+        {
+            sma = double.NaN;
+            ecc = double.NaN;
+            if (pid == 0u || !vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel v)
+                || v == null || v.persistentId != pid)
+                return false;
+            Orbit orbit = v.orbitDriver != null ? v.orbitDriver.orbit : null;
+            if (orbit == null) return false;
+            sma = orbit.semiMajorAxis;
+            ecc = orbit.eccentricity;
+            return true;
+        }
+
+        /// <summary>
         /// Resolve the visible orbit time window for a ghost vessel at the current UT.
         /// Recording-index ghosts use dynamic same-body gap carry; other segment-based
         /// ghosts fall back to their stored bounds.

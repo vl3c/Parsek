@@ -183,6 +183,12 @@ namespace Parsek
         // onGroundSciencePartRemoved); read at the destroy seam to stamp Disassembled.
         internal readonly HashSet<uint> groundPartRetrievalPending = new HashSet<uint>();
 
+        // Ground parts OUTSIDE the tree whose pick-up by the recorded kerbal has been signalled
+        // (first onGroundSciencePartRemoved, the transfer gate's answer at that moment); read at
+        // the destroy seam to adopt the part as the kerbal's member.
+        internal readonly Dictionary<uint, GroundPartPlacement.ForeignRetrievalSignal>
+            foreignGroundPartRetrievals = new Dictionary<uint, GroundPartPlacement.ForeignRetrievalSignal>();
+
         internal void OnNewVesselCreatedForGroundPart(Vessel v)
         {
             lastCreatedVesselForGroundPart = v;
@@ -344,9 +350,135 @@ namespace Parsek
         {
             Part p = removedPart?.part;
             if (p == null || p.vessel == null) return;
-            GroundPartPlacement.HandleRemovedSignal(
-                host.activeTree, p.vessel.persistentId, p.persistentId, p.partInfo?.name ?? "unknown",
-                Planetarium.GetUniversalTime(), groundPartRetrievalPending);
+            string partName = p.partInfo?.name ?? "unknown";
+            double ut = Planetarium.GetUniversalTime();
+            uint vesselPid = p.vessel.persistentId;
+            GroundPartPlacement.RemovedSignalOutcome outcome = GroundPartPlacement.HandleRemovedSignal(
+                host.activeTree, vesselPid, p.persistentId, partName, ut, groundPartRetrievalPending);
+            if (outcome != GroundPartPlacement.RemovedSignalOutcome.NotAMember || host.activeTree == null)
+                return;
+
+            // A ground part an earlier flight placed: the recorded kerbal is taking it.
+            Recording activeRec;
+            ForeignInventoryTransferVerdict verdict = EvaluateForeignAdoptionGate(vesselPid, out activeRec);
+            if (!GroundPartPlacement.ShouldNoteForeignRetrieval(outcome, verdict) || activeRec == null)
+            {
+                ParsekLog.Verbose("Flight", GroundPartPlacement.FormatForeignRetrievalSkipLog(
+                    "signal", verdict, vesselPid, partName));
+                return;
+            }
+            if (GroundPartPlacement.NoteForeignRetrievalSignal(
+                    foreignGroundPartRetrievals, vesselPid, host.activeTree.Id, activeRec.RecordingId, ut))
+            {
+                ParsekLog.Info("Flight", GroundPartPlacement.FormatForeignRetrievalNotedLog(
+                    partName, vesselPid, activeRec.RecordingId, ut));
+            }
+            else
+            {
+                ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Foreign ground part retrieval: repeat signal for vesselPid={0} part='{1}' " +
+                    "(retract completed), first signal kept", vesselPid, partName));
+            }
+        }
+
+        /// <summary>
+        /// The foreign-vessel transfer gate (<see cref="ForeignInventoryTransfer.Evaluate"/>) for
+        /// <paramref name="changedPid"/> against the live active vessel and the active tree's
+        /// active recording, which it hands back.
+        /// </summary>
+        internal ForeignInventoryTransferVerdict EvaluateForeignAdoptionGate(
+            uint changedPid, out Recording activeRec)
+        {
+            Vessel active = FlightGlobals.ActiveVessel;
+            uint activePid = active != null ? active.persistentId : 0u;
+            activeRec = TryGetActiveTreeRecording(host.activeTree);
+            return ForeignInventoryTransfer.Evaluate(
+                hasActiveTree: host.activeTree != null,
+                recorderIsRecording: host.recorder != null && host.recorder.IsRecording,
+                parsekWriteInProgress: false,
+                activeVesselIsEva: active != null && active.isEVA,
+                activeVesselPid: activePid,
+                activeRecordingVesselPid: activeRec != null ? activeRec.VesselPersistentId : 0u,
+                changedVesselPid: changedPid,
+                changedVesselIsGhost: changedPid != 0 && GhostMapPresence.IsGhostMapVessel(changedPid),
+                membership: ForeignInventoryTransfer.ResolveMembership(host.activeTree, changedPid));
+        }
+
+        /// <summary>
+        /// The pick-up of a ground part that is NOT a member of this tree (a part an earlier
+        /// flight placed), at the destroy seam (<see cref="ParsekFlight.TryStampDisassembledTerminal"/>,
+        /// BackgroundMap miss, after the construction pick-up declined it). Stock stores the part in
+        /// the kerbal's inventory in <c>RetrievePart</c> and kills its vessel from
+        /// <c>OnRetractCompleted</c> with the EVA construction panel closed, so the pocket
+        /// classifier answers Destroyed and the construction pick-up never sees it. Without a
+        /// record of that death a rewind to before the pick-up kept the deployed part real: the
+        /// player could pick it up again and it kept doing science while the replayed kerbal
+        /// carried it. The vessel joins the tree as the kerbal's InventoryTransfer member, stamped
+        /// Disassembled at once, exactly like the construction pick-up, so the rewind's vessel hold
+        /// takes the real part out of the rewound world (evidence <c>flies</c>) and nothing spawns
+        /// it back. Returns true when a member was adopted and stamped.
+        /// </summary>
+        internal bool TryAdoptForeignGroundPartRetrieval(Vessel v)
+        {
+            if (v == null || host.activeTree == null) return false;
+            uint vesselPid = v.persistentId;
+            GroundPartPlacement.ForeignRetrievalSignal signal;
+            bool signalled = foreignGroundPartRetrievals.TryGetValue(vesselPid, out signal);
+            if (signalled)
+                foreignGroundPartRetrievals.Remove(vesselPid);
+            bool? deployedOnGround = TryReadDeployedOnGroundCore(v);
+            if (!GroundPartPlacement.IsForeignRetrievalDeath(signalled, deployedOnGround))
+            {
+                // Only a ground part is worth a line: any other vessel reads null.
+                if (deployedOnGround.HasValue)
+                    ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                        "Foreign ground part death: vesselPid={0} deployedOnGround={1} signalled=False; " +
+                        "not a retrieval, left to the destruction path", vesselPid, deployedOnGround.Value));
+                return false;
+            }
+
+            Part part = v.parts != null && v.parts.Count > 0 ? v.parts[0] : v.rootPart;
+            uint partPid = part != null ? part.persistentId : 0u;
+            string partName = part != null && part.partInfo != null ? part.partInfo.name : null;
+
+            // The gate's answer at the signal stands when its kerbal recording is still this
+            // tree's; otherwise (no signal, the tree changed) the gate is read now.
+            Recording kerbalRec = GroundPartPlacement.ResolveSignalledRetrievalParent(host.activeTree, signal);
+            string parentSource = "signal";
+            if (kerbalRec == null)
+            {
+                parentSource = "destroy";
+                Recording activeRec;
+                ForeignInventoryTransferVerdict verdict = EvaluateForeignAdoptionGate(vesselPid, out activeRec);
+                if (verdict != ForeignInventoryTransferVerdict.Adopt || activeRec == null)
+                {
+                    ParsekLog.Info("Flight", GroundPartPlacement.FormatForeignRetrievalSkipLog(
+                        "destroy", verdict, vesselPid, partName));
+                    return false;
+                }
+                kerbalRec = activeRec;
+            }
+
+            double ut = Planetarium.GetUniversalTime();
+            SegmentEvent pickup = GroundPartPlacement.BuildForeignRetrievalSegmentEvent(ut, partName, partPid);
+            var (bp, member) = BuildAdoptedForeignMember(kerbalRec, v, ut);
+            TrajectoryPoint lastPose = BackgroundRecorder.CreateAbsoluteTrajectoryPointFromVessel(
+                v, ut, preferRootPartSurfacePose: true);
+            ForeignInventoryTransfer.AttachPickedUpMember(
+                host.activeTree, kerbalRec, bp, member, pickup, lastPose, ut,
+                GroundPartPlacement.RetrievedTerminalReason);
+
+            ParsekLog.Info("Flight", ParsekFlight.FormatDisassembledTerminalLog(
+                v.vesselName, vesselPid, v.parts != null ? v.parts.Count : 0, member.RecordingId, ut,
+                GroundPartPlacement.ForeignRetrievedLogReason));
+            ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Foreign ground part retrieval adopted: vesselPid={0} part='{1}' kerbalRec={2} parent={3} " +
+                "signalled={4} signalUT={5} deployedOnGround={6} rec={7}",
+                vesselPid, partName ?? "(none)", kerbalRec.RecordingId, parentSource, signalled,
+                signalled ? signal.SignalUT.ToString("F2", CultureInfo.InvariantCulture) : "(none)",
+                deployedOnGround.HasValue ? deployedOnGround.Value.ToString() : "(unknown)",
+                member.RecordingId));
+            return true;
         }
 
         /// <summary>

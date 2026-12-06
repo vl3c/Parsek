@@ -64,11 +64,45 @@ namespace Parsek.Tests
         [Fact]
         public void CopyFlying_InsideTheMemberWindow()
         {
-            Assert.True(FarWatchGapDecisions.IsCopyFlying(15.0, 10.0, 20.0));
-            Assert.True(FarWatchGapDecisions.IsCopyFlying(10.0, 10.0, 20.0));
-            Assert.False(FarWatchGapDecisions.IsCopyFlying(20.5, 10.0, 20.0));
-            Assert.False(FarWatchGapDecisions.IsCopyFlying(double.NaN, 10.0, 20.0));
-            Assert.False(FarWatchGapDecisions.IsCopyFlying(15.0, 20.0, 20.0));
+            Assert.True(FarWatchGapDecisions.IsCopyFlying(15.0, 10.0, 20.0, false));
+            Assert.True(FarWatchGapDecisions.IsCopyFlying(10.0, 10.0, 20.0, false));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(20.5, 10.0, 20.0, false));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(double.NaN, 10.0, 20.0, false));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(15.0, 20.0, 20.0, false));
+        }
+
+        // catches: FW-31 (todo FAR-WATCH-MISSION-COPY-WATCH-EXITS), a mission waiting for its next
+        // launch (span clock pinned at the span end, the member's own end UT) read as a flying
+        // copy, so the far watch re-entered watch mode on a ghost the engine had just destroyed
+        // and the failed entry ended the watch.
+        [Fact]
+        public void CopyFlying_NeverWhileTheMissionWaitsForItsNextLaunch()
+        {
+            Assert.True(FarWatchGapDecisions.IsCopyFlying(20.0, 10.0, 20.0, false));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(20.0, 10.0, 20.0, true));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(15.0, 10.0, 20.0, true));
+            Assert.Equal(FarWatchMissionCopyStep.NoCopyFlying,
+                FarWatchGapDecisions.DecideMissionCopyAfterHold(true,
+                    FarWatchGapDecisions.IsCopyFlying(432.87, 423.79, 432.87, true),
+                    false, true, double.NaN));
+        }
+
+        // catches: the mission copy step dropping the between-launches flag again (the clock
+        // alone reads the wait as flying).
+        [Fact]
+        public void MissionCopyAfterHold_ReadsTheBetweenLaunchesFlag()
+        {
+            string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", ".."));
+            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers",
+                "FarWatchController.Gaps.cs"));
+            int start = src.IndexOf("private void UpdateMissionCopyAfterHold()", StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            int end = src.IndexOf("switch (step)", start, StringComparison.Ordinal);
+            string body = src.Substring(start, end - start);
+            Assert.Contains("host.IsMissionBetweenLaunchesForFarWatch(root, rec, ut)", body);
+            Assert.Contains("IsCopyFlying(loopUT, rec.StartUT, rec.EndUT, betweenLaunches)", body);
+            Assert.Contains("betweenLaunches={6}", body);
         }
 
         // catches: an older copy sampled twice in one frame (zero velocity) or across an
@@ -485,7 +519,7 @@ namespace Parsek.Tests
 
             string policy = Read("Controllers/ParsekPlaybackPolicy.cs");
             int arm1 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);", StringComparison.Ordinal);
-            Assert.True(arm1 >= 0 && policy.IndexOf("host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);", arm1, StringComparison.Ordinal) > arm1);
+            Assert.True(arm1 >= 0 && policy.IndexOf("ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);", arm1, StringComparison.Ordinal) > arm1);
             int arm2 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", StringComparison.Ordinal);
             Assert.True(arm2 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"already-spawned-or-no-snapshot\")", arm2, StringComparison.Ordinal) > arm2);
             int arm3 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", arm2 + 1, StringComparison.Ordinal);

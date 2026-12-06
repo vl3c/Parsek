@@ -1,0 +1,120 @@
+schema = 1
+id = "FW-25-far-watch-snap-back-unsafe-ship"
+# =====================================================================================
+# FAR WATCH: A NEAR WATCH REACHES 200 KM WITH AN UNSAFE SHIP. THE TAKEOVER IS REFUSED AND
+# THE WATCH SNAPS BACK TO THE SHIP WITH ONE SCREEN MESSAGE NAMING THE REASON.
+#
+# AUTHORED 2026-12-01 (branch `far-watch-fence-lanes`, design `docs/dev/design-far-watch.md`
+# 8.4 / 17.4 row FW-3 / 17.6 / 19.4; todo FAR-WATCH-FENCE-PROOF-FIXTURE, FW-3's snap-back
+# variant). Every token below is read from the code or computed from the fixture, none
+# from a flight.
+#
+# HOST: `kerbin-splashdown-pod-snapback`, derived from W1's `kerbin-splashdown-recorded` by
+# harness/tools/build_far_watch_pod_fixtures.py (its docstring is the authority; the gates
+# in harness/lib/test_far_watch_pod_fixtures.py recompute the geometry): the B4 capsule on
+# FW-4's 60 x 106.4 km arc, re-timed and turned (h_safe crossing at UT 22020, periapsis at
+# 162 deg inertial), and the save clock at UT 21560, 24 s before the looped mission's
+# anchor 21583.965 (FW-3's WHY NO StartLoopPlayback holds here too).
+#
+# GEOMETRY (COMPUTED from the recording's points and the capsule's conic): at UT 21590 the
+# capsule is about 101 km up, about 114 km from the ascent ghost on the pad, and flies
+# east faster than it, so the distance passes 190 km (the takeover) about 81 s later and
+# 205 km (the near watch's exit cutoff, WatchExitCutoffMeters) about 117 s after the start, with the capsule above the
+# air throughout. At the takeover its fall through h_safe is about 350 s away, inside
+# FarWatchShipSafety.RefuseDangerWithinSeconds (600 s), so the safety verdict is Refused
+# ReturnTooClose.
+#
+# WHAT IT PROVES (8.4, ruled: "the snap-back names stock's reason"):
+#   1. The near watch on the ascent ghost reaches 190 km and asks for the takeover
+#      (`takeover requested rec=#0 ...`), which is refused by the safety check
+#      (`verdict=Refused reason=ReturnTooClose`, `takeover refused reason=unsafe:ReturnTooClose`);
+#      no drone is built.
+#   2. At the 205 km exit cutoff the near watch ends as before the far watch existed, and the
+#      far watch's one screen message names the refusal
+#      (`snap-back screen message: Watch ended at 200 km: <reason>`).
+#
+# NOT COVERED: a NOT_IN_ATMOSPHERE snap-back (a ship flying inside the air lives too short
+# on this host for the ghost to reach 200 km; FW-3 proves that refusal on a direct start).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: W1's host and tree, derived by a builder; no flight of its own.
+#   2 no idle waits: explicit-UT 1x WarpToUT legs to just past the cutoff.
+#   3 minimal dwells: the last leg ends about 18 s past the computed exit cutoff.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: the recordings count is FW-4's window.
+#   8 tier: operator until measured. Estimated wall about 5 min.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch snap-back with an unsafe ship on kerbin-splashdown-pod-snapback (W1's host with the B4 capsule on a 60 x 106 km arc that falls through h_safe about 350 s after the takeover): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose, and at the 205 km exit cutoff the watch ends with one screen message naming the refusal; no drone is built."
+instanceProfile = "stock-minimal"
+tags = ["FW-25", "far-watch", "loop-playback", "watch-mode", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-pod-snapback"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # First, so the loop is enabled before the anchor (FW-3's header).
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  # The ascent member is live from the anchor (UT 21583.965).
+  { cmd = "WarpToUT", args = { ut = "21590", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 120 },
+  # 1x across the 190 km takeover and the 205 km exit cutoff (computed about 21671 and 21707).
+  { cmd = "WarpToUT", args = { ut = "21725", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied:",
+  "MissionLoopUnit: mission='Kerbal X' tree=c05c834cd2754892b4588e7ce9220c3f members=3 .*phaseAnchor=21583\\.96518",
+  "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=\\S+ distToShipKm=19[0-9]\\.[0-9]",
+  "\\[FarWatchSafety\\] verdict=Refused reason=ReturnTooClose ",
+  "\\[FarWatch\\] takeover refused reason=unsafe:ReturnTooClose rec=#[0-9]+",
+  "\\[Zone\\] Ghost #[0-9]+ \"Kerbal X\" exceeded ghost camera cutoff",
+  "\\[FarWatch\\] snap-back screen message: Watch ended at 200 km: \\S",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "phaseAnchor=43133",
+  "\\[FarWatch\\] FarWatch transition from=\\S+ to=Spawning ",
+  "farwatch start complete ",
+  "\\[FarWatch\\] snap-back screen message: Watch ended at 200 km\\r?$",
+  "player ship lost during far watch",
+  "far-watch-active",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

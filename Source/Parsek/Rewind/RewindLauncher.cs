@@ -267,7 +267,7 @@ namespace Parsek
         {
             if (CameraDroneIdentity.Exists)
             {
-                reason = CameraDroneIdentity.NotWhileWatchingFarText;
+                reason = CameraDroneIdentity.BlockedHoverText;
                 return false;
             }
 
@@ -340,7 +340,7 @@ namespace Parsek
         {
             if (CameraDroneIdentity.Exists)
             {
-                reason = CameraDroneIdentity.NotWhileWatchingFarText;
+                reason = CameraDroneIdentity.BlockedHoverText;
                 return false;
             }
 

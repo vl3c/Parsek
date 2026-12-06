@@ -128,6 +128,8 @@ namespace Parsek
                 Body = intoChild ? to.Body : from.Body,
                 Rule = "body-change",
                 After = to.StartOrbit,
+                FromBody = from.Body,
+                ToBody = to.Body,
             };
         }
 
@@ -174,8 +176,11 @@ namespace Parsek
                         BurnKind = it.BurnKind, Rule = it.BurnRule, Before = it.Before, After = it.After,
                         EngineTimed = it.EngineTimed, BurnSeconds = it.BurnEnd - it.BurnStart,
                         AltitudeAtStart = AltitudeAt(ctx, it.First),
-                        Tier = WeakerTier(it.Before.Tier, it.After.Tier),
+                        // The name rests on the maneuver's two sides, not this burn's own.
+                        Tier = it.Maneuver != null ? WeakerTier(it.Maneuver.Before.Tier, it.Maneuver.After.Tier)
+                            : WeakerTier(it.Before.Tier, it.After.Tier),
                     };
+                    e.InnerFiring = it.Maneuver != null && it.Maneuver.Last != k;
                     e.Engines.AddRange(it.Engines);
                     events.Add(e);
                 }
@@ -244,6 +249,7 @@ namespace Parsek
                     a.BurnSeconds += b.BurnSeconds;
                     a.MergedBurns++;
                     a.After = b.After;
+                    a.InnerFiring = b.InnerFiring;
                     foreach (string eng in b.Engines) if (!a.Engines.Contains(eng)) a.Engines.Add(eng);
                     events.RemoveAt(j);
                     j--;
@@ -321,7 +327,7 @@ namespace Parsek
                 phases.Insert(0, new ProfilePhase
                 {
                     Kind = ProfilePhaseKind.Unclassified, StartUT = first, EndUT = phases[0].StartUT,
-                    Body = ctx.Secs[0].Body, UnclassifiedReason = "no rule claimed it",
+                    Body = ctx.Secs[0].Body, UnclassifiedReason = ReasonNoRuleClaimedIt,
                 });
             if (!PhasesTile(ctx.Plan, out string problem)) ctx.Plan.TilingProblem = problem;
         }
@@ -359,10 +365,36 @@ namespace Parsek
             return true;
         }
 
+        // The plan's read-only copy of the maneuvers (design-map-lines-by-section.md 2.3): every
+        // maneuver, single burns included, with the name its burns carry.
+        private static void ExportManeuvers(Ctx ctx)
+        {
+            foreach (Maneuver m in ctx.Maneuvers)
+            {
+                Item first = ctx.Items[m.First], last = ctx.Items[m.Last];
+                ctx.Plan.ManeuverSpans.Add(new ProfileManeuverSpan
+                {
+                    FirstBurnStartUT = first.BurnStart,
+                    LastBurnEndUT = last.BurnEnd,
+                    Burns = m.Burns,
+                    BurnKind = first.BurnKind,
+                    Before = m.Before,
+                    After = m.After,
+                    Body = first.Body,
+                });
+            }
+        }
+
         private static void CountPlan(Ctx ctx)
         {
             PhasePlan plan = ctx.Plan;
             foreach (ProfilePhase p in plan.Phases) CountPhase(plan, p);
+            foreach (Maneuver m in ctx.Maneuvers)
+            {
+                if (m.Burns < 2) continue;
+                plan.Maneuvers++;
+                plan.ManeuverBurns += m.Burns;
+            }
         }
 
         private static void CountPhase(PhasePlan plan, ProfilePhase p)
@@ -382,7 +414,9 @@ namespace Parsek
                 if (e.FloorBurn) continue;
                 if (e.After.Tier == ProfileEvidenceTier.Inferred)
                     plan.Gaps.Add(new ProfileDataGap { UT = e.EndUT, Reason = GapOrbitInferred });
-                if (!e.After.IsKnown)
+                // An inner firing of a named maneuver leaves no gap: the name rests on the
+                // maneuver's outer sides.
+                if (!e.After.IsKnown && !(e.InnerFiring && e.BurnKind != ProfileBurnKind.Unknown))
                 {
                     plan.OrbitUnknown++;
                     plan.Gaps.Add(new ProfileDataGap { UT = e.EndUT, Reason = GapOrbitUnknown });

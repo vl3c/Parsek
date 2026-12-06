@@ -773,6 +773,9 @@ namespace Parsek
             return emit;
         }
 
+        /// <summary>The clock the rate limiters read, for a caller keeping its own log floor.</summary>
+        internal static double LogClockSeconds() => GetLogClockSeconds();
+
         private static double GetLogClockSeconds()
         {
             if (ClockOverrideForTesting != null)
@@ -822,6 +825,41 @@ namespace Parsek
         public static void ScreenMessage(string message, float duration)
         {
             TryScreenMessage(message, duration);
+        }
+
+        /// <summary>
+        /// <see cref="ScreenMessage"/> that takes the place of <paramref name="previous"/> (a
+        /// message this method returned earlier, removed first) and returns the new one, so a
+        /// changing text (a countdown) is one message on screen. Null when stock dropped it or
+        /// a test sink took it.
+        /// </summary>
+        internal static ScreenMessage ReplaceScreenMessage(ScreenMessage previous, string message, float duration)
+        {
+            var sink = ScreenMessageSinkForTesting;
+            if (sink != null)
+            {
+                sink(message ?? string.Empty, duration);
+                return null;
+            }
+            try
+            {
+                if (previous != null)
+                    ScreenMessages.RemoveMessage(previous);
+                return ScreenMessages.PostScreenMessage(
+                    "[Parsek] " + StockFontText.ForStockUi(message),
+                    duration,
+                    ScreenMessageStyle.UPPER_CENTER);
+            }
+            catch (System.Security.SecurityException)
+            {
+            }
+            catch (MethodAccessException)
+            {
+            }
+            catch (MissingMethodException)
+            {
+            }
+            return null;
         }
 
         /// <summary>

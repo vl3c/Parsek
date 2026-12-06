@@ -208,7 +208,7 @@ namespace Parsek.InGameTests
         /// <summary>Counts the plume pieces that can show (alive, on an active object) and
         /// how many of them are emitting: a Unity system that is playing or a KSP emitter
         /// whose <c>emit</c> flag is set.</summary>
-        private static void CountPlume(EngineGhostInfo info, out int systems, out int playing)
+        internal static void CountPlume(EngineGhostInfo info, out int systems, out int playing)
         {
             systems = 0;
             playing = 0;

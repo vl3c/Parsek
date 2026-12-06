@@ -810,6 +810,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when <paramref name="pid"/> is a live per-instance overlap map vessel. Read only;
+        /// the arc Prefix and the forward pass's stay test keep today's clip for one
+        /// (design-map-lines-by-section.md 2.8). Walks the overlap instances (bounded by the
+        /// per-recording cap), allocation-free.
+        /// </summary>
+        internal static bool IsOverlapInstanceVesselPid(uint pid)
+        {
+            if (pid == 0u || overlapInstanceVessels.Count == 0) return false;
+            foreach (var kvp in overlapInstanceVessels)
+            {
+                if (kvp.Value != null && kvp.Value.persistentId == pid)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Number of live per-instance overlap map vessels for a recording index. Exposed for the
         /// in-game test (asserts map count == flight overlap count + 1, capped at the per-recording
         /// cap).

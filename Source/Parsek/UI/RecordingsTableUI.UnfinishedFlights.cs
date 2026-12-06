@@ -80,15 +80,14 @@ namespace Parsek
             IReadOnlyList<Recording> committed, double now,
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
             int depth = 0,
-            IReadOnlyList<Recording> filteredMembers = null,
-            string treeConnector = null)
+            IReadOnlyList<Recording> filteredMembers = null)
         {
             var members = filteredMembers ?? UnfinishedFlightsGroup.ComputeMembers();
             if (members == null || members.Count == 0)
                 return false;
 
             string groupName = UnfinishedFlightsGroup.GroupName;
-            float indent = SelfConnectorIndent(depth);
+            float indent = RowIndent(depth);
 
             // Build descendants set (committed-list indices) so the shared
             // group helpers (status / earliest / duration) can work unchanged.
@@ -122,7 +121,7 @@ namespace Parsek
             bool newEnabled = GUILayout.Toggle(allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every unfinished flight in STASH."),
-                GUILayout.Width(ColW_Enable));
+                rowToggle, GUILayout.Width(ColW_Enable));
             if (newEnabled != allEnabled)
             {
                 foreach (int idx in descendants)
@@ -132,18 +131,20 @@ namespace Parsek
             }
 
             // # spacer (indent column)
-            GUILayout.Label("", GUILayout.Width(ColW_Index));
+            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
             GUILayout.Space(NameColumnLeadGap);
             if (indent > 0f)
                 GUILayout.Space(indent);
 
-            // Expand / collapse toggle + label — no rename (system group).
+            // Expand / collapse toggle + label, bold like every folder name - no rename
+            // (system group).
             bool expanded = expandedGroups.Contains(groupName);
             string arrow = expanded ? "\u25bc" : "\u25b6";
             var ufGroupContent = new GUIContent(
-                $"{treeConnector ?? ""}{arrow} {groupName} ({memberCount})",
+                $"{arrow} {groupName} ({memberCount})",
                 UnfinishedFlightsGroup.Tooltip);
-            if (GUILayout.Button(ufGroupContent, GUI.skin.label, GUILayout.ExpandWidth(true)))
+            if (GUILayout.Button(ufGroupContent, rowFolderHeaderLabel,
+                    GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
             {
                 if (expanded) expandedGroups.Remove(groupName);
                 else expandedGroups.Add(groupName);
@@ -231,7 +232,7 @@ namespace Parsek
                 bool allHidden = memberCount > 0 && hiddenCount == memberCount;
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
                 GUILayout.FlexibleSpace();
-                bool newAllHidden = GUILayout.Toggle(allHidden, "");
+                bool newAllHidden = GUILayout.Toggle(allHidden, GUIContent.none, rowToggle);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
                 if (newAllHidden != allHidden)
@@ -288,15 +289,10 @@ namespace Parsek
             enclosingForwardTargetIdx = -1;
             try
             {
-                float memberIndent = ChildConnectorIndent(depth);
-                int lastVisibleMember = -1;
-                for (int i = 0; i < sortedMembers.Count; i++)
-                    if (IsRowVisible(committed[sortedMembers[i]], supersedes))
-                        lastVisibleMember = i;
+                float memberIndent = RowIndent(depth + 1);
                 for (int i = 0; i < sortedMembers.Count; i++)
                 {
-                    string connector = TreeConnector(i == lastVisibleMember);
-                    if (DrawRecordingRow(sortedMembers[i], committed, now, memberIndent, supersedes, connector))
+                    if (DrawRecordingRow(sortedMembers[i], committed, now, memberIndent, supersedes))
                         return true;
                 }
             }

@@ -687,6 +687,12 @@ the updates below record how each verb arrived.
 > the PPB-3 lane can drive the backup hold (todo PRE-PARSEK-BACKUP-HOLD) without a full disk.
 > New refusal `backup-fault-arg-invalid`. Contract below (`#### LoadGame backupFault=fail`).
 
+> Update (`LoadGame loadFault=<phase>`, 2026-12-05): no new verb. `LoadGame` gains an OPTIONAL
+> `loadFault=<phase>` that makes the next OnLoad throw entering that phase, so the LFH-1 lane can
+> drive the load-fault hold (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). New refusals
+> `load-fault-arg-invalid` and `load-fault-not-from-main-menu`. Contract below
+> (`#### LoadGame loadFault=<phase>`).
+
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
 > vessel, and stock's `[` / `]` vessel cycle switched to it with `ForceSetActiveVessel`).
@@ -783,6 +789,12 @@ the updates below record how each verb arrived.
 > Unity object counts, Parsek's store sizes and the save folder's footprint, logged as one
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
+
+> Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
+> table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
+> named non-active, unloaded vessel on the home world in FLIGHT: the one recovery a game makes
+> while a Re-Fly session is live, so a lane can recover a stage during a Re-Fly (todo
+> ABANDONED-STAGE-REFLY-RECOVERY-LANE). Full contract below (`#### CleanVessel`).
 
 > Update (PlaceBeside, 2026-11-30): one ADDITIVE verb, `PlaceBeside targetPid= | crew=
 > distance=`, taking the table to **70 implemented / 4 reserved**. The active vessel put in
@@ -2331,6 +2343,41 @@ after the `playerLoad=` term and before the recorder and load-in-flight terms.
 reason byte-equal to the C#. `TestCommandLoadGameTests` pins the parse,
 `TestCommandDispatchTests` the refusal. The only spec that passes it is
 `PPB-3-backup-failure-hold`. Automation-only: nothing in a player build arms the fault.
+
+#### LoadGame loadFault=<phase>
+
+**Contract.** `LoadGame` gains one more optional argument. ABSENT is the old contract
+verbatim. PRESENT, it must be one of the Cold-only OnLoad phases that load a save-scoped
+store before the last one (`TestCommandLoadGame.LoadFaultPhases`: `vessel-names`,
+`recording-trees`, `missions`, `milestones`, `ledger-load`, `routes`), and the load must
+start at the main menu, so it lands on a Cold load. The applier calls
+`PreParsekBackup.ArmAutomationLoadFault` beside the `backupFault=` arm, after the last
+refusal and just before the scene request, so a refused load arms nothing; it refuses (Warn
+`Load fault arm refused:`) unless the seam addon is armed (`PARSEK_TEST_COMMANDS=1`), and
+logs `Load fault armed by the automation seam (LoadGame loadFault=<phase>)`. The next
+`ParsekScenario.OnLoad` takes it in its `OnLoadContext` constructor (`Load fault taken by
+this OnLoad`), and the context's `Phase` setter throws `InvalidOperationException` the first
+time the load enters the armed phase (Warn `Load fault fired by the automation seam`), so
+OnLoad's own catch runs the load-fault hold. The `Load phases:` trace line carries
+`injectedFault=<phase>:fired|not-reached`. An inert load (a held or mission save) drops it
+with `Load fault disarmed unused`, so an armed fault never survives into a later load.
+
+**Parse** (`TestCommandLoadGame.TryParseLoadFault`) is fail-closed and case-sensitive:
+an empty value or any other spelling is `REJECTED msg=load-fault-arg-invalid`; outside
+MAINMENU it is `REJECTED msg=load-fault-not-from-main-menu`
+(`TestCommandLoadGame.DecideLoadFaultScene`). Both are refused in
+`TestCommandDispatcher.DecideDispatch` right after the `backupFault=` term.
+
+**Mirrors and coverage.** `hlib.LOADGAME_LOAD_FAULT_KEY` / `_VALUES` in
+`VERB_SCOPED_CLOSED_ARGS`, both reasons in the refusal class map (driver-arg,
+deterministic); `LoadGameLoadFaultSourceSyncTests` keeps the key, values and reasons
+byte-equal to the C#, and `hlib.validate_load_fault_steps` refuses a spec that passes it on
+a step not at the main menu (step 0, after a relaunch, or after `ExitToMainMenu`).
+`TestCommandLoadGameTests` pins the parse and that every value is a Cold-only phase before
+the last store load, `TestCommandDispatchTests` the refusals, `PreParsekBackupHoldTests` the
+arm gate and the one-shot take, `ParsekScenarioOnLoadStepOrderTests` the fire, the hold and
+the main-menu retry. The only spec that passes it is `LFH-1-load-fault-hold`.
+Automation-only: nothing in a player build arms the fault.
 
 #### S4.4 - `RecordingState awaitRecorderLive=refly` (a named-condition wait)
 
@@ -5519,7 +5566,11 @@ down; `stockWouldPick=` names what stock's final step would take from the unfilt
 `forceGhost=true` the verb then calls `FlightGlobals.ForceSetActiveVessel` on the first ghost
 marker among the press's candidates and logs `cyclevessel forceGhost: ForceSetActiveVessel(ghost
 pid= vessel=) returned= activeBefore= activeAfter= result=`; the backstop answers with its own
-`Refused ForceSetActiveVessel to ghost map vessel '..' pid=..` Info line. A press that lands on a
+`Refused ForceSetActiveVessel to ghost map vessel '..' pid=..` Info line. Since todo
+GHOST-MAP-VESSEL-NEVER-LOADED (2026-12-05) a ghost map marker is never loaded, so it never reaches
+stock's candidate list (`CollectStockCandidates` admits only loaded vessels): on a live host a
+press reads `ghostPids=none ghostsDropped=0` and `forceGhost=true` answers `no-ghost`; the drop
+and the backstop stay as belts, pinned headlessly, and lane GC-4 now pins the never-seen shape. A press that lands on a
 vessel needing the map Switch-To's pre-switch handling (an armed switch segment focused on another
 vessel, or a live recording and a loaded, separately committed target; owner ruling 2026-11-18)
 answers `outcome=pre-switch-handoff`, `picked=` that vessel and `detail=auto-resolved` (the Merge /
@@ -5573,6 +5624,51 @@ resumes, so a lane waits to `settleUT` before the next physical step), `Requires
 `pid targetPid target distance ut settleUT` (`settleUT = ut + 5`). Pure half
 `TestCommandPlaceBeside`, applier `ParsekTestCommandAddon.PlaceBeside.cs`, xUnit
 `TestCommandPlaceBesideTests`, mirrored by `PlaceBesideSourceSyncTests`.
+
+#### CleanVessel (additive; stock's auto-clean, a recovery during a live Re-Fly)
+
+**Why.** A recovery made while a Re-Fly session is live is noted on the session marker and
+reaches the ledger only on Merge (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY). No other
+verb can make one: the post-flight `Recover`, `TrackingStationRecover` and `KscMarkerRecover`
+all need the flight to end, which concludes the session through the Merge / Discard modal
+first, and kRPC's `Vessel.Recover()` refuses a vessel that is not landed. Stock does make one
+in FLIGHT: `Vessel.Update` calls `Vessel.Clean(autoCleanReason)` on an unloaded vessel
+`FlightState` marked `SetAutoClean` (debris landed at the Space Center or a launch site).
+`ProtoVessel.Clean` (decompiled KSP 1.12.5) fires `onVesselRecovered(pv, true)` when the
+vessel's reference body is the home world (stock's `quick` flag, so no recovery dialog),
+removes the proto vessel from `FlightState` and destroys the vessel, all inside the call;
+away from the home world it removes the vessel with no event; a loaded vessel is unloaded
+first and the active vessel is left alone.
+
+**Grammar.** `cmd=CleanVessel pid=<persistentId> guid=<launch guid>`, issued in FLIGHT. Both
+REQUIRED: `pid=` is Recover's parse (`cleanvessel-pid-arg-missing` / `-pid-arg-invalid`),
+`guid=` the vessel's `Vessel.id` in any `Guid` format, not the empty guid
+(`-guid-arg-missing` / `-guid-arg-invalid`). A `persistentId` is craft-baked, so the vessel is
+named by both. The four arg reasons are deterministic.
+
+**Behavior.** Finds the real (non-ghost) vessel with the pid and refuses, in this order, before
+any side effect: none and the pid is a ghost map vessel (`cleanvessel-target-is-ghost`), none
+(`-vessel-not-found`), its `Vessel.id` is another launch (`-launch-mismatch`), the far watch's
+camera drone (`-target-is-drone`), the active vessel (`-target-is-active`), a loaded vessel
+(`-target-loaded`), a reference body that is not the home world (`-not-home-world`); all
+gate-class. Otherwise logs `cleanvessel cleaning pid= guid= vessel= situation= body= altitude=
+ut=` and calls `Vessel.Clean("Parsek test seam CleanVessel")`, the auto-clean's own call. It
+listens to `onVesselRecovered` for that launch guid (`cleanvessel observed onVesselRecovered
+pid= guid= vessel= quick=`). Post-clean ERROR: `cleanvessel-not-recovered` (no event within 30
+frames), `-not-removed` (recovered but still in `FlightGlobals.Vessels` 30 frames later),
+`-returned-to-menu`, `-timeout`. Parsek's own recovery handler runs inside the event: during a
+Re-Fly it logs `Committed predicted-ending recovery deferred for guid=` and notes the recovery
+on the session marker.
+
+**Phases.** TWO-PHASE (OK once the recovery was observed, the vessel is gone and 2 frames have
+passed, in a loaded FLIGHT scene), `RequiresFlight`, default 60 s budget, refused while a load
+or a merge journal is in flight (`load-in-flight`, `merge-journal-in-flight`), world-mutating
+tail role, `recording` post-mission role. OK payload in this order: `pid guid vessel situation
+recovered quick ut` (`ut` the recovery UT). Lines `cleanvessel complete pid= guid= vessel=
+quick= elapsed=`, `cleanvessel rejected reason=` (Warn) / `cleanvessel error reason=` (Error).
+Pure half `TestCommandCleanVessel`, applier `ParsekTestCommandAddon.CleanVessel.cs`, xUnit
+`TestCommandCleanVesselTests`, mirrored by `CleanVesselSourceSyncTests`
+(`CLEANVESSEL_REASONS`, `validate_clean_vessel_step`).
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
@@ -6087,6 +6183,44 @@ Pure halves in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.c
 `FlightGhostMarkerMenuSeamTests` (it also source-gates the click's place in the draw scope
 and that the seam never opens the menu or watches by itself). Lane `FW-21-marker-menu-watch`.
 
+#### FarWatch op=pausemenu (additive; stock's pause menu during a far watch)
+
+**Why.** During a far watch stock's pause menu greys only Save; Load, Revert, Space Center,
+Tracking Station, Quit and Main Menu stay live, and their click ends the far watch first,
+then runs stock's own button from a freshly drawn menu (`design-far-watch.md` 9.3). A lane
+proves that only when the seam reaches the menu the way Esc and a click do: stock's own
+`PauseMenu.Display()` (so `FarWatchPauseMenuPatch`'s `draw` postfix wraps the buttons) and
+the button's own `onOptionSelected`, never by calling `FarWatchController.EndFromPauseMenu`.
+
+**Grammar.** `cmd=FarWatch op=pausemenu button=<revert|load|save|spacecenter|tracking|quit|mainmenu>
+[press=true|false]` (`press` absent = false). Any other key on it, and `button=` / `press=` on
+any other op, is REJECTED `pausemenu-arg-unread`; a missing or unknown button is
+`button-missing` / `button-invalid`, a press other than `true` / `false` `press-invalid` (pure
+`TestCommandFarWatch.TryParseArgs`, mirrored by hlib's `validate_far_watch_step` and
+`FarWatchSourceSyncTests.test_the_pausemenu_op`). The button maps onto
+`FarWatchPauseMenuButtons.LabelKeys` (`IsPauseMenuButtonLabelIndex`; Save carries both of its
+label keys).
+
+**Behaviour.** REJECTED `no-pause-menu` when stock's menu does not exist. The menu is opened
+with `PauseMenu.Display()` when closed, the named `DialogGUIButton` found in its dialog by the
+label key (REJECTED `pausemenu-button-missing`, menu closed again), and its
+`OptionInteractableCondition` read; logged `farwatch pausemenu button= labelIndex= label=""
+interactable= farWatch=<state> press= wasOpen= tooltip=""`. Without a press the menu closes
+again (when the op opened it) and the answer is OK at once with payload `button labelIndex
+interactable farWatch pressed=False`. With `press=true` a greyed button is REJECTED
+`pausemenu-button-disabled` (a click cannot land on it); otherwise `onOptionSelected` runs (the
+click body) and the op logs `farwatch pausemenu press button= labelIndex= farWatchBefore=
+farWatchAfter= menuOpen= awaitScene=`. Space Center, Tracking Station and Main Menu are
+TWO-PHASE (120 s, the verb's budget): OK once that scene has drawn
+`PauseMenuSceneSettleFrames` = 15 frames (`DecidePauseMenuPressCompletion`; logged `farwatch
+pausemenu complete button= scene= farWatchAtPress= elapsed=`, payload plus `scene`), ERROR
+`pausemenu-timeout` past the budget (for example stock's leave-without-saving popup when the
+ship is not clear to save). The other buttons open a stock dialog in the flight or run after
+the hand-back, so they answer OK at once with `pressed=True`; read the rest from the log
+(`pause menu button=<label> after the far watch ended (<s>): stock's button ran`). Pure halves
+in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.cs`, xUnit
+`FarWatchLaneSeamTests`. Lane `FW-32-far-watch-pause-menu-exit`.
+
 ### Addon lifecycle
 
 `ParsekTestCommandAddon` mirrors `TestRunnerShortcut`: `[KSPAddon(KSPAddon.Startup.Instantly, true)]`
@@ -6181,7 +6315,7 @@ parsed, N deferred), with bounded per-command Info lines (command counts are sma
 | `DiscardTree` | FLIGHT; if no active tree -> OK `nothing=true` | stop recorder if live, then `ParsekFlight.AutoDiscardActiveTreeWithMessage(reason, screenMessage, ledgerRecalcReason)` (the wrong-context-caller entry point) with test-command-specific strings | `discarded` bool |
 | `RecordingState` | any scene (read-only); with the optional `awaitRecorderLive=refly`, Defer `refly-recorder-not-live` until a recorder AND a re-fly session marker are live (S4.4; a bad value Rejects `await-recorder-live-arg-invalid`) | snapshot recorder/tree state (reuses `RecorderStateLog.FormatRecState` inputs) | `recording`, `tree` (the `RecordingTree.Id` of the active tree, empty when none - adjudication B), `points`, `scene` |
 | `RunTests` | any scene the runner supports; else Defer | `InGameTestRunner.RunAll()` (no `category`) or `RunCategory(category)`; with `isolated=true` (R5) the `*IncludingFlightRestore` variant instead, which also admits `RestoreBatchFlightBaselineAfterExecution` tests and restores a flight baseline after each. An `isolated` value other than the exact lowercase `true`/`false` is REJECTED `isolated-arg-invalid` (fail-closed: a silent fallback would run the ordinary filter and print an all-skipped tally that reads like a Parsek defect). Response deferred until `IsRunning` goes true->false and `ExportResultsFile` ran | `passed`, `failed`, `skipped`, `results=parsek-test-results.txt` |
-| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault` |
+| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault`, `loadFault` |
 | `MissionMark` | any scene | emit a stable `[Parsek][Info][TestCommands] MISSIONMARK label=<label> ut=<ut>` log line (H3-style correlation) | `label` echoed |
 | `CaptureScreenshot` | any scene (the `ExportRenderManifest` row; the safe-point gate already excludes LOADING / a transition / the settle window, which is when a capture would photograph a black frame) | pre-delete a colliding target, then the reflectively-resolved `UnityEngine.ScreenCapture.CaptureScreenshot(<KSP root>/Screenshots/<label>.png, superSize)`; TWO-PHASE, holding the head until the file reports the same non-zero size on two consecutive polls | `label`, `path` (relative), `bytes` (settled), `superSize`, `overwrote` |
 | `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open `GroupPickerUI` / the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
@@ -6244,6 +6378,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `RealSpawn` | 120 s | TWO-PHASE, the `TimeJump` size: the row press runs the epoch-shift jump synchronously and the wait is the playback loop's spawn at the new UT; NOT a `DEFERRED_SEAM_VERB` |
 | `Recover` | 120 s | TWO-PHASE, the `ExitToSpaceCenter` size: stock's save, the Space Center load and the 8-frame delay before `VesselRetrieval.recoverVessels`; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
+| `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |
 | `DriveVessel` | (default) 60 s | TWO-PHASE, at most 30 game seconds of drive; the completion ends ERROR `drivevessel-timeout` rather than letting the pump convert it |

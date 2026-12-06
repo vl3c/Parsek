@@ -61,7 +61,8 @@ namespace Parsek
             ReconcileKscAction(GameStateStore.Events, Ledger.Actions, action, evt.ut);
 
             // THE MILESTONE ROW'S RECALC IS DEFERRED ONE FRAME. Everything else on this
-            // door recalculates inline, exactly as before.
+            // door recalculates inline, unless a milestone row still awaits its reward
+            // (ShouldDeferKscRecalcForUnenrichedMilestone).
             //
             // Decompiled ordering: ProgressNode.Complete() raises OnProgressComplete
             // BEFORE every subclass calls AwardProgressStandard (CelestialBodyOrbit,
@@ -210,12 +211,26 @@ namespace Parsek
         private static void ScheduleKscSpendingRecalc(GameActionType type, double eventUt, string reason)
         {
             var deferHost = ResolveKscDeferHost();
-            if (ShouldDeferKscRecalcOneFrame(type, deferHost != null))
+            bool deferForType = ShouldDeferKscRecalcOneFrame(type, deferHost != null);
+            int unenrichedMilestones = deferForType || deferHost == null
+                ? 0
+                : CountUnenrichedMilestoneRowsAt(eventUt, UnenrichedMilestoneSameEventToleranceSeconds);
+            if (deferForType || ShouldDeferKscRecalcForUnenrichedMilestone(deferHost != null, unenrichedMilestones))
             {
                 double deferredUt = eventUt;
-                ParsekLog.Verbose(Tag,
-                    $"OnKscSpending: deferring the recalc one frame for {type} - " +
-                    "the reward is applied after this handler returns");
+                if (deferForType)
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"OnKscSpending: deferring the recalc one frame for {type} - " +
+                        "the reward is applied after this handler returns");
+                }
+                else
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"OnKscSpending: deferring the recalc one frame for {type} - " +
+                        $"{unenrichedMilestones.ToString(CultureInfo.InvariantCulture)} milestone row(s) " +
+                        "still await their reward, so a walk now would count them at 0");
+                }
                 deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
                     ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), reason),
                     reason));
@@ -293,6 +308,36 @@ namespace Parsek
             return hasFrameHost
                 && (type == GameActionType.MilestoneAchievement
                     || ShouldDeferKscReconcileOneFrame(type, hasFrameHost));
+        }
+
+        /// <summary>
+        /// How close (seconds of UT) a milestone row's capture moment must be to the KSC event
+        /// for the event to wait for its reward: stock raises the node's events in one call, at
+        /// one UT.
+        /// </summary>
+        internal const double UnenrichedMilestoneSameEventToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: true when a KSC row of any type must still postpone its tail recalc one
+        /// frame because a milestone row captured at the event's UT still awaits its reward
+        /// (<see cref="CountUnenrichedMilestoneRowsAt"/>). Stock fires
+        /// <c>MilestoneKindAdded</c> (and can fire other KSC events) for the same progress node
+        /// between <c>OnProgressComplete</c> and <c>AwardProgressStandard</c>; an inline walk
+        /// there sees the milestone at 0, and the stock pool reference counts a rewind repeat
+        /// at effect 0, so its take-back is never stepped once the row is enriched and the
+        /// payment is read as a leak (todo KSC-KIND-ROW-COUNTS-REPEAT-BEFORE-ENRICHMENT).
+        ///
+        /// <para>
+        /// Bounded the way the milestone row's own defer is: one frame per event, and the
+        /// deferred action recalculates unconditionally rather than re-checking, so a
+        /// milestone that genuinely awards nothing (indistinguishable from a pending one) only
+        /// delays the KSC recalcs of its own UT by one frame and never holds one back. With no
+        /// frame host the answer is false (inline beats lost).
+        /// </para>
+        /// </summary>
+        internal static bool ShouldDeferKscRecalcForUnenrichedMilestone(bool hasFrameHost, int unenrichedMilestones)
+        {
+            return hasFrameHost && unenrichedMilestones > 0;
         }
 
         /// <summary>

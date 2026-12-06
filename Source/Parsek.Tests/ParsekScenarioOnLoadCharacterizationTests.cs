@@ -299,11 +299,13 @@ namespace Parsek.Tests
             "\"active-tree-restore\"", "\"in-session-handoff-step-b\"",
             "\"revert-classification\"", "\"vessel-names-revert-undo\"", "\"revert-cleanup\"",
             "\"tree-mutable-state\"", "\"revert-strip\"", "\"tree-state-restore\"",
-            "\"discard-refly-vessel-holds\"", "\"revert-milestones\"", "\"scene-milestones\"",
+            "\"discard-refly-vessel-holds\"", "\"revert-vessel-holds\"",
+            "\"revert-milestones\"", "\"scene-milestones\"",
             "\"limbo-dispatch\"", "\"pending-outside-flight\"", "\"route-load-reconcile\"",
             "\"ledger-recalculate\"", "\"sidecar-reconcile\"", "\"rewind-post-load\"",
             "\"merge-journal\"", "\"load-time-sweep\"", "\"load-time-sweep-recalculate\"",
-            "\"test-batch-reconcile\"", "\"rewind-point-reap\"", "\"file-collection\"",
+            "\"test-batch-reconcile\"", "\"rewind-point-reap\"", "\"chain-head-duplicate-repair\"",
+            "\"file-collection\"",
             "\"vessel-names-apply\"", "\"cold-start\"", "\"quarantine-restore\"",
             "\"durable-committed-id-hint\"", "\"stale-pending-discard\"", "\"clear-committed\"",
             "\"chain-validation\"", "\"vessel-names\"", "\"recording-trees\"",
@@ -313,7 +315,7 @@ namespace Parsek.Tests
             "\"optimization\"", "\"crew-auto-unreserve\"", "\"pending-outside-flight\"",
             "\"sidecar-reconcile\"", "\"rewind-post-load\"", "\"merge-journal\"",
             "\"load-time-sweep\"", "\"test-batch-reconcile\"", "\"rewind-point-reap\"",
-            "\"quit-without-saving-reap\"", "\"file-collection\"", "\"vessel-names-apply\"",
+            "\"chain-head-duplicate-repair\"", "\"quit-without-saving-reap\"", "\"file-collection\"", "\"vessel-names-apply\"",
         };
 
         internal static List<string> ExpandedOnLoadTokens(string classText)

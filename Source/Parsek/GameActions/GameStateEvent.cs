@@ -96,7 +96,19 @@ namespace Parsek
         /// <see cref="GameActionType.MilestoneKindAchieved"/> row. Explicitly numbered and
         /// append-only, like <see cref="ExperienceGained"/>.
         /// </summary>
-        MilestoneKindAdded = 28
+        MilestoneKindAdded = 28,
+
+        /// <summary>
+        /// A stock world-record node (<c>RecordsAltitude</c> / <c>Depth</c> / <c>Speed</c> /
+        /// <c>Distance</c>) reached a record in its unpaid first band, below the first reward
+        /// threshold, so no <see cref="MilestoneAchieved"/> pays it (todo
+        /// REPLAY-RECORD-UNPAID-REACH-LOST). <c>key</c> is the milestone id and <c>detail</c>
+        /// <c>record=&lt;value&gt;</c>. One event per (milestone id, recording) scope: a later
+        /// improvement raises its value and moves its UT in place. Converted to a
+        /// <see cref="GameActionType.MilestoneRecordReached"/> row. Explicitly numbered and
+        /// append-only, like <see cref="ExperienceGained"/>.
+        /// </summary>
+        MilestoneRecordReached = 29
     }
 
     public struct GameStateEvent
@@ -245,6 +257,7 @@ namespace Parsek
                     return "Reputation";
                 case GameStateEventType.MilestoneAchieved:
                 case GameStateEventType.MilestoneKindAdded:
+                case GameStateEventType.MilestoneRecordReached:
                     return "Milestone";
                 case GameStateEventType.StrategyActivated:
                 case GameStateEventType.StrategyDeactivated:
@@ -376,6 +389,11 @@ namespace Parsek
                 {
                     string kind = ExtractDetailField(detail, "kind");
                     return $"Milestone {kind ?? "unknown"}: {key}";
+                }
+                case GameStateEventType.MilestoneRecordReached:
+                {
+                    string record = ExtractDetailField(detail, "record");
+                    return $"Record reached: {key} {record ?? "unknown"}";
                 }
                 case GameStateEventType.ResourceScanCompleted:
                 {

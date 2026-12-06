@@ -858,7 +858,7 @@ namespace Parsek
             if (!wasWarpActive && isWarpNow)
             {
                 warpStartUT = Planetarium.GetUniversalTime();
-                if (LedgerOrchestrator.IsInitialized && !Ledger.IsHeldFromNewerVersion)
+                if (LedgerOrchestrator.IsInitialized && !Ledger.IsHeldUnreadable)
                 {
                     // Same suppression PatchAll wraps it in: the patch's SetLevel /
                     // Demolish / Repair fire the stock facility and building events, which
@@ -870,10 +870,10 @@ namespace Parsek
                         + warpStartUT.ToString("R", CultureInfo.InvariantCulture)
                         + " — patched facility visuals");
                 }
-                else if (Ledger.IsHeldFromNewerVersion)
+                else if (Ledger.IsHeldUnreadable)
                 {
                     ParsekLog.Verbose("WarpFacilities",
-                        "Warp start: facility patch skipped (ledger held from a newer Parsek version)");
+                        "Warp start: facility patch skipped (ledger held unreadable)");
                 }
             }
 

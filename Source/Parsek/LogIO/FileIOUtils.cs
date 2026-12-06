@@ -76,15 +76,31 @@ namespace Parsek
         /// the new bytes, the load reads it, and the <c>.tmp</c> is junk.
         /// </para>
         /// <para>
-        /// <b>Real file missing: the <c>.tmp</c> is KEPT.</b> The move-aside fallback in
-        /// <see cref="ReplaceDestination"/> moves the destination to <c>.bak.&lt;guid&gt;</c>
-        /// before moving the temp file into place; a crash between those two renames leaves no
-        /// real file, the previous bytes in the <c>.bak.&lt;guid&gt;</c> and the newest complete
-        /// bytes only in the <c>.tmp</c>. A first-ever save interrupted mid-write also leaves no
-        /// real file, but a PARTIAL <c>.tmp</c>, and the two cannot be told apart, so the
-        /// <c>.tmp</c> is neither deleted nor promoted: a Warn names it, its size and any
-        /// <c>.bak.*</c> sibling so it can be recovered by hand. The <c>.bak.&lt;guid&gt;</c> is
-        /// never touched either. Fail-open: an IO error is logged and swallowed.
+        /// <b>Real file missing after an interrupted move-aside swap: the previous file is
+        /// restored</b> (todo SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING). The fallback in
+        /// <see cref="ReplaceDestination"/> moves the destination to <c>.bak.&lt;guid&gt;</c> and
+        /// then the temp file into place; a crash between those two renames leaves no real file,
+        /// the previous bytes in exactly one <c>.bak.&lt;guid&gt;</c> and the newest bytes in the
+        /// <c>.tmp</c>. With that shape the <c>.bak.&lt;guid&gt;</c> (the last complete file) is
+        /// moved back to the real name and a non-empty <c>.tmp</c> is kept aside, never deleted,
+        /// as <c>&lt;path&gt;.interrupted-tmp.&lt;guid&gt;</c> (<see cref="InterruptedTempAsideInfix"/>,
+        /// no longer a <c>.tmp</c> the sweeps act on); an empty <c>.tmp</c> holds nothing and is
+        /// deleted. The <c>.tmp</c> is not promoted because it cannot be proven complete: a second
+        /// crash mid-write before this sweep ran (the ledger's file sweep is skipped when the
+        /// save's own node is read) leaves a partial <c>.tmp</c> beside the same old backup. The
+        /// stores this sweep serves are mirrors and settings, so losing the newest bytes is
+        /// harmless while reading a torn file is not. With no <c>.tmp</c> at all and exactly one
+        /// <c>.bak.&lt;guid&gt;</c> (the fallback's own restore failed), the
+        /// <c>.bak.&lt;guid&gt;</c> is moved back too.
+        /// </para>
+        /// <para>
+        /// <b>Real file missing otherwise: the <c>.tmp</c> is KEPT.</b> A first-ever save
+        /// interrupted mid-write leaves no real file, no <c>.bak.&lt;guid&gt;</c> and possibly a
+        /// PARTIAL <c>.tmp</c>, which must not be read as data; with two or more
+        /// <c>.bak.&lt;guid&gt;</c> siblings which one is the previous file is unknown. The
+        /// <c>.tmp</c> is then neither deleted nor promoted: a Warn names it, its size and its
+        /// <c>.bak.*</c> siblings so it can be recovered by hand. Fail-open: an IO error is logged
+        /// and swallowed.
         /// </para>
         /// </summary>
         internal static bool SweepStaleSafeWriteTemp(string path, string tag)
@@ -94,17 +110,62 @@ namespace Parsek
             return SweepOneStaleTemp(path + SafeWriteTempSuffix, path, tag) == StaleTempOutcome.Deleted;
         }
 
-        internal enum StaleTempOutcome { Absent, Deleted, KeptRealMissing, Failed }
+        internal enum StaleTempOutcome { Absent, Deleted, KeptRealMissing, Failed, RestoredFromBackup }
+
+        /// <summary>
+        /// Infix of the name an interrupted swap's <c>.tmp</c> is kept aside under when its
+        /// <c>.bak.&lt;guid&gt;</c> is restored (<c>&lt;path&gt;.interrupted-tmp.&lt;guid&gt;</c>):
+        /// not a <c>.tmp</c> and not a <c>.bak.&lt;guid&gt;</c>, so no sweep acts on it again.
+        /// </summary>
+        internal const string InterruptedTempAsideInfix = ".interrupted-tmp.";
 
         private static StaleTempOutcome SweepOneStaleTemp(string tmpPath, string path, string tag)
         {
             try
             {
                 if (!File.Exists(tmpPath))
-                    return StaleTempOutcome.Absent;
+                {
+                    // No temp: only the fallback's failed restore leaves the previous bytes
+                    // alone under .bak.<guid> with no real file.
+                    if (File.Exists(path))
+                        return StaleTempOutcome.Absent;
+                    string lone = FindSingleSwapBackup(path);
+                    if (lone == null)
+                        return StaleTempOutcome.Absent;
+                    File.Move(lone, path);
+                    ParsekLog.Warn(tag,
+                        $"SafeWrite: restored missing '{path}' from the swap backup '{Path.GetFileName(lone)}' " +
+                        "left by an interrupted save (no temp file)");
+                    return StaleTempOutcome.RestoredFromBackup;
+                }
                 long bytes = new FileInfo(tmpPath).Length;
                 if (!File.Exists(path))
                 {
+                    string bak = FindSingleSwapBackup(path);
+                    if (bak != null)
+                    {
+                        // The temp moves first: if the backup's move then fails, the next
+                        // sweep finds the lone backup with no temp and restores it.
+                        string aside = null;
+                        if (bytes > 0)
+                        {
+                            aside = path + InterruptedTempAsideInfix + Guid.NewGuid().ToString("N");
+                            File.Move(tmpPath, aside);
+                        }
+                        else
+                        {
+                            File.Delete(tmpPath);
+                        }
+                        File.Move(bak, path);
+                        ParsekLog.Warn(tag,
+                            $"SafeWrite: restored missing '{path}' from the swap backup '{Path.GetFileName(bak)}' " +
+                            "(the last complete file) left by an interrupted save; " +
+                            (aside != null
+                                ? $"the interrupted save's temp file ({bytes.ToString(CultureInfo.InvariantCulture)} bytes, " +
+                                  $"possibly partial) is kept aside as '{Path.GetFileName(aside)}'"
+                                : "the interrupted save's temp file was empty and was deleted"));
+                        return StaleTempOutcome.RestoredFromBackup;
+                    }
                     ParsekLog.Warn(tag,
                         $"SafeWrite: kept stale temp file '{tmpPath}' ({bytes.ToString(CultureInfo.InvariantCulture)} bytes) " +
                         $"because its real file '{path}' is missing; it may hold the newest save " +
@@ -125,6 +186,49 @@ namespace Parsek
                     $"({ex.GetType().Name}: {ex.Message}); left in place");
                 return StaleTempOutcome.Failed;
             }
+        }
+
+        /// <summary>
+        /// The one <c>&lt;path&gt;.bak.&lt;32 hex&gt;</c> sibling the swap fallback leaves, or null
+        /// when there is none or more than one (then which is the previous file is unknown).
+        /// </summary>
+        internal static string FindSingleSwapBackup(string path)
+        {
+            string dir = Path.GetDirectoryName(path);
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+                return null;
+            string prefix = Path.GetFileName(path) + SwapBackupExtensionPrefix;
+            string[] candidates = Directory.GetFiles(dir, prefix + "*", SearchOption.TopDirectoryOnly);
+            string found = null;
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                string name = Path.GetFileName(candidates[i]);
+                if (!IsSwapBackupName(name, prefix))
+                    continue;
+                if (found != null)
+                    return null;
+                found = candidates[i];
+            }
+            return found;
+        }
+
+        /// <summary>Pure: <paramref name="name"/> is <paramref name="prefix"/> plus a
+        /// <c>Guid.ToString("N")</c> (32 hex digits), the only names the fallback writes.</summary>
+        internal static bool IsSwapBackupName(string name, string prefix)
+        {
+            if (name == null || prefix == null || !name.StartsWith(prefix, StringComparison.Ordinal))
+                return false;
+            string tail = name.Substring(prefix.Length);
+            if (tail.Length != 32)
+                return false;
+            for (int i = 0; i < tail.Length; i++)
+            {
+                char c = tail[i];
+                bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+                if (!hex)
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>Lists the swap fallback's <c>&lt;path&gt;.bak.*</c> siblings for a log line;
@@ -185,6 +289,7 @@ namespace Parsek
             int deleted = 0;
             int kept = 0;
             int failed = 0;
+            int restored = 0;
             for (int i = 0; i < candidates.Length; i++)
             {
                 // Windows GetFiles matches a 3-char extension as a prefix ("*.tmp" also
@@ -198,15 +303,17 @@ namespace Parsek
                     case StaleTempOutcome.Deleted: deleted++; break;
                     case StaleTempOutcome.KeptRealMissing: kept++; break;
                     case StaleTempOutcome.Failed: failed++; break;
+                    case StaleTempOutcome.RestoredFromBackup: restored++; break;
                 }
             }
 
-            if (deleted > 0 || kept > 0 || failed > 0)
+            if (deleted > 0 || kept > 0 || failed > 0 || restored > 0)
                 ParsekLog.Info(tag,
                     $"SafeWrite: swept stale temp files in '{dir}' pattern={fileSearchPattern}{SafeWriteTempSuffix} " +
                     $"deleted={deleted.ToString(CultureInfo.InvariantCulture)} " +
                     $"keptRealMissing={kept.ToString(CultureInfo.InvariantCulture)} " +
-                    $"failed={failed.ToString(CultureInfo.InvariantCulture)}");
+                    $"failed={failed.ToString(CultureInfo.InvariantCulture)} " +
+                    $"restored={restored.ToString(CultureInfo.InvariantCulture)}");
             return deleted;
         }
 
@@ -251,6 +358,14 @@ namespace Parsek
         /// <c>File.Replace</c> path and narrowed to a rename-pair (with the previous file kept
         /// under a named <c>.bak.&lt;guid&gt;</c>) on the fallback; see
         /// <see cref="ReplaceDestination"/>.
+        /// </para>
+        /// <para>
+        /// <b>Durability before the swap.</b> A rename can reach the disk before the data it
+        /// names, so a power loss right after the swap could leave the destination zero-filled
+        /// or torn while a save already names its new hash. The temp file is therefore flushed
+        /// to the device (<see cref="TryFlushFileToDisk"/>) before the swap; the same holds for
+        /// <see cref="SafeWriteBytes(byte[],string,string)"/>, for every staged sidecar write
+        /// (the staged file is written through these two) and for <see cref="SafeMove"/>.
         /// </para>
         /// </summary>
         internal static void SafeWriteConfigNode(ConfigNode node, string path, string tag)
@@ -301,8 +416,47 @@ namespace Parsek
                     $"'{path}' was left untouched");
             }
 
+            // ConfigNode.Save opens, writes and closes the file itself: reopen the temp to make
+            // its bytes durable before the swap can make the new name durable.
+            TryFlushFileToDisk(tmpPath, tag);
             MaybeInjectCrashAfterTemp(tmpPath, path, destBefore);
             ReplaceOrDiscardTemp(tmpPath, path, tag);
+        }
+
+        /// <summary>
+        /// TEST SEAM ONLY - null in the game. Called with the path after each successful
+        /// <see cref="TryFlushFileToDisk"/>, so a test can see which files were made durable and
+        /// in what order relative to the swap. Tests must reset it in their Dispose.
+        /// </summary>
+        internal static Action<string> FlushedToDiskForTesting;
+
+        /// <summary>
+        /// Makes the bytes already written to <paramref name="path"/> durable (the OS write cache
+        /// flushed to the device: <c>FlushFileBuffers</c> on Windows, <c>fsync</c> on mono), so
+        /// a power loss after a later rename cannot leave the renamed file pointing at unwritten
+        /// (zero-filled or torn) data. Opens the existing file for writing without truncating
+        /// and writes nothing. Fail-open: a filesystem that refuses the flush keeps today's
+        /// behavior, with one rate-limited Warn on <paramref name="tag"/> (no per-file line).
+        /// Returns true when the flush ran.
+        /// </summary>
+        internal static bool TryFlushFileToDisk(string path, string tag)
+        {
+            if (string.IsNullOrEmpty(path))
+                return false;
+            try
+            {
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+                    fs.Flush(true);
+                FlushedToDiskForTesting?.Invoke(path);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(tag, "safewrite-flush-failed",
+                    $"SafeWrite: could not flush '{path}' to disk ({ex.GetType().Name}: {ex.Message}); " +
+                    "the write goes ahead without the durability flush");
+                return false;
+            }
         }
 
         /// <summary>
@@ -316,6 +470,17 @@ namespace Parsek
         /// </summary>
         internal static void SafeWriteBytes(byte[] data, string path, string tag)
         {
+            SafeWriteBytes(data, path, tag, flushToDisk: true);
+        }
+
+        /// <summary>
+        /// <see cref="SafeWriteBytes(byte[],string,string)"/> with the durability flush made
+        /// optional: <paramref name="flushToDisk"/> false is for a regenerable cache (the
+        /// <c>.pann</c> annotations, recomputed whenever they fail to read), whose many writes
+        /// during a cold load are not worth one device flush each.
+        /// </summary>
+        internal static void SafeWriteBytes(byte[] data, string path, string tag, bool flushToDisk)
+        {
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("path is required", nameof(path));
 
             string dir = Path.GetDirectoryName(path);
@@ -326,12 +491,35 @@ namespace Parsek
 
             string tmpPath = path + SafeWriteTempSuffix;
             DestState destBefore = crashAfterTempPattern != null ? ProbeDest(path) : default(DestState);
+            byte[] bytes = data ?? Array.Empty<byte>();
+            FileStream stream = null;
             try
             {
-                File.WriteAllBytes(tmpPath, data ?? Array.Empty<byte>());
+                // File.WriteAllBytes, kept open so the same handle flushes the bytes to the
+                // device before the swap (the flush itself is fail-open, see TryFlushFileToDisk).
+                stream = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                stream.Write(bytes, 0, bytes.Length);
+                if (flushToDisk)
+                {
+                    stream.Flush(false);
+                    try
+                    {
+                        stream.Flush(true);
+                        FlushedToDiskForTesting?.Invoke(tmpPath);
+                    }
+                    catch (Exception flushEx)
+                    {
+                        ParsekLog.WarnRateLimited(tag, "safewrite-flush-failed",
+                            $"SafeWrite: could not flush '{tmpPath}' to disk ({flushEx.GetType().Name}: " +
+                            $"{flushEx.Message}); the write goes ahead without the durability flush");
+                    }
+                }
+                stream.Dispose();
+                stream = null;
             }
             catch (Exception ex)
             {
+                try { stream?.Dispose(); } catch { }
                 TryDeleteScratch(tmpPath, tag);
                 ParsekLog.Warn(tag,
                     $"SafeWrite: failed to write temp file '{tmpPath}' " +
@@ -477,7 +665,10 @@ namespace Parsek
         /// <para>
         /// Used by <see cref="RewindPointAuthor"/> to move the stock KSP save from the
         /// saves root (where <c>GamePersistence.SaveGame</c> writes) to the RP subdir
-        /// <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> (design §5.10).
+        /// <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> (design §5.10). Stock writes that file
+        /// without a device flush, so the source is flushed first
+        /// (<see cref="TryFlushFileToDisk"/>, fail-open): a power loss after the move then cannot
+        /// leave the rewind point's quicksave zero-filled under its final name.
         /// </para>
         /// </summary>
         internal static void SafeMove(string src, string dst, string tag)
@@ -496,6 +687,9 @@ namespace Parsek
                 ParsekLog.Verbose(tag,
                     $"SafeMove: overwriting existing destination '{dst}'");
             }
+
+            if (File.Exists(src))
+                TryFlushFileToDisk(src, tag);
 
             try
             {
@@ -539,10 +733,11 @@ namespace Parsek
         /// replacement is moved into place, and only then is the aside copy removed. If the
         /// second move fails, the aside copy is moved back; if even that fails, the previous
         /// file is still on disk under its <c>.bak.&lt;guid&gt;</c> name and the log says so.
-        /// This path is NOT atomic - between the two renames the destination is briefly absent,
-        /// and nothing restores the aside copy on the next load - but the window is a
-        /// rename-pair rather than a write, and the previous bytes always survive somewhere
-        /// named in the log.</item>
+        /// This path is NOT atomic - between the two renames the destination is briefly absent -
+        /// but the window is a rename-pair rather than a write, the previous bytes always survive
+        /// somewhere named in the log, and a store's load-side sweep
+        /// (<see cref="SweepStaleSafeWriteTemp"/>) puts the real file back after a crash in that
+        /// window.</item>
         /// </list>
         /// </summary>
         private static void ReplaceDestination(string sourcePath, string destPath, string tag)

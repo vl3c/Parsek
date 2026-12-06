@@ -607,7 +607,7 @@ namespace Parsek
                         out double dt, out double expectedM, out string cause);
                     double logDt = SanitizeMeasurementDt(dt);
                     string ratio = FormatBoundaryDiscontinuityRatio(disc, expectedM);
-                    ParsekLog.Warn(Tag,
+                    string discontinuityLine =
                         $"MergeTree: boundary discontinuity={disc.ToString("F2", ic)}m " +
                         $"at section[{i}] ut={mergedSections[i].startUT.ToString("F2", ic)} " +
                         $"vessel='{vesselName}' " +
@@ -616,9 +616,26 @@ namespace Parsek
                         $"dt={logDt.ToString("F2", ic)}s " +
                         $"expectedFromVel={expectedM.ToString("F2", ic)}m " +
                         $"ratio={ratio} " +
-                        $"cause={cause}");
+                        $"cause={cause}";
+                    if (IsDesignedBoundaryDiscontinuityCause(cause))
+                        ParsekLog.Info(Tag, discontinuityLine);
+                    else
+                        ParsekLog.Warn(Tag, discontinuityLine);
                 }
             }
+        }
+
+        /// <summary>
+        /// True for a boundary discontinuity cause that is a designed condition, logged at Info:
+        /// <c>unrecorded-gap</c>, a jump the previous tail velocity times the unsampled time
+        /// explains (the vessel moved while nothing sampled it, e.g. the short gap a parent-
+        /// anchored debris tail clamp leaves before its next section). Every other cause
+        /// (<c>frame-mismatch</c>, <c>sample-skip</c>, <c>save-load-teleport</c>,
+        /// <c>invalid-data</c>, a missing side) points at a defect and stays a Warn. Pure.
+        /// </summary>
+        internal static bool IsDesignedBoundaryDiscontinuityCause(string cause)
+        {
+            return string.Equals(cause, "unrecorded-gap", StringComparison.Ordinal);
         }
 
         /// <summary>

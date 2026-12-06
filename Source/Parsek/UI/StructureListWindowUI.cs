@@ -99,8 +99,6 @@ namespace Parsek
         private readonly HashSet<string> expandedRows = new HashSet<string>(StringComparer.Ordinal);
         private GUIStyle caretStyle;
         private GUIStyle caretStyleSource;
-        private static readonly string CaretDown = new string(new[] { (char)0x25BC });
-        private static readonly string CaretRight = new string(new[] { (char)0x25B6 });
         /// <summary>The width of an expander's caret, and the indent of its lines.</summary>
         internal const float CaretSlotWidth = MissionProfileWindowUI.CaretSlotWidth;
 
@@ -565,6 +563,27 @@ namespace Parsek
         /// </summary>
         internal static MissionProfileRequest BuildProfileRequest(Mission mission, RecordingTree tree)
         {
+            MissionProfileRequest request = BuildProfileRequestCore(mission, tree);
+            if (tree != null)
+                request.Career = MissionProfileWindowUI.SumCareer(EffectiveState.ComputeELS(), request.EffectiveRecordingIds);
+            return request;
+        }
+
+        /// <summary>
+        /// The request the recording-to-sections lookup builds a tree's plans from
+        /// (<see cref="RecordingSections.BuildForTree"/>, design-mission-profile.md 4.9): the
+        /// Profile's own request for the WHOLE tree (no mission, so no include set clips the
+        /// plan: the Recordings table lists every recording), without the career sums, which
+        /// no section reads. Null when the tree is not committed.
+        /// </summary>
+        internal static MissionProfileRequest BuildSectionRequest(string treeId)
+        {
+            RecordingTree tree = FindTree(treeId);
+            return tree == null ? null : BuildProfileRequestCore(null, tree);
+        }
+
+        private static MissionProfileRequest BuildProfileRequestCore(Mission mission, RecordingTree tree)
+        {
             var request = new MissionProfileRequest
             {
                 Mission = mission,
@@ -592,7 +611,6 @@ namespace Parsek
             string id = tree.Id;
             request.MergePartnerResolver = (bp, viewerId) =>
                 ResolveMergePartner(id, bp, viewerId);
-            request.Career = MissionProfileWindowUI.SumCareer(EffectiveState.ComputeELS(), request.EffectiveRecordingIds);
             return request;
         }
 
@@ -644,9 +662,10 @@ namespace Parsek
             }
             if (caretStyle == null || !ReferenceEquals(caretStyleSource, bodyCellLabel))
             {
-                // The caret in the body cell's own font and padding, so an expandable row
-                // keeps the row pitch of every other row (the Profile's caret does the same).
-                caretStyle = new GUIStyle(bodyCellLabel) { alignment = TextAnchor.MiddleCenter };
+                // The Profile's caret style: the body cell's font and vertical metrics, so an
+                // expandable row keeps the row pitch of every other row, and never wrapped, so
+                // the glyph cannot drop to a second line under the label.
+                caretStyle = TreeCaret.BuildSlotStyle(bodyCellLabel);
                 caretStyleSource = bodyCellLabel;
             }
 
@@ -718,6 +737,11 @@ namespace Parsek
         private void DrawStepRows()
         {
             GUIStyle cellStyle = bodyCellLabel;
+            // While any row has an expander, every row keeps a caret slot, so all Event labels
+            // start at one x (TreeCaret); a list with none keeps its labels under the header.
+            bool anyExpandable = false;
+            for (int i = 0; i < steps.Count && !anyExpandable; i++)
+                anyExpandable = steps[i].SubSteps != null && steps[i].SubSteps.Count > 0;
             for (int i = 0; i < steps.Count; i++)
             {
                 StructureStep step = steps[i];
@@ -731,13 +755,15 @@ namespace Parsek
                 // MinWidth(0) on the cell and its label, as the Profile's Element cell: a long
                 // non-wrapping label must not widen the rows past the header row.
                 GUILayout.BeginHorizontal(GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
-                if (expandable)
+                if (anyExpandable)
                 {
-                    var caret = new GUIContent(open ? CaretDown : CaretRight,
-                        open ? MissionProfileWindowUI.CaretExpandedTooltip : MissionProfileWindowUI.CaretCollapsedTooltip);
+                    GUIContent caret = expandable
+                        ? new GUIContent(TreeCaret.Glyph(open),
+                            open ? MissionProfileWindowUI.CaretExpandedTooltip : MissionProfileWindowUI.CaretCollapsedTooltip)
+                        : null;
                     // The new state draws from the next frame on: this event's layout was
                     // measured with the rows as they were.
-                    if (GUILayout.Button(caret, caretStyle, GUILayout.Width(CaretSlotWidth)))
+                    if (TreeCaret.DrawSlot(expandable, caret, caretStyle, CaretSlotWidth))
                         ToggleExpanded(i);
                 }
                 GUILayout.Label(new GUIContent(step.Label ?? "", hover), cellStyle, GUILayout.MinWidth(0f));
@@ -763,7 +789,9 @@ namespace Parsek
                 string time = cells != null && j < cells.Length ? cells[j] : "";
                 GUILayout.Label(new GUIContent(time, hover), cellStyle, GUILayout.Width(ColW_Time));
                 GUILayout.BeginHorizontal(GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
-                GUILayout.Space(2f * CaretSlotWidth);
+                // One level in from the row's label: a level's indent, then the caret slot.
+                GUILayout.Space(CaretSlotWidth);
+                TreeCaret.ReserveSlot(caretStyle, CaretSlotWidth);
                 GUILayout.Label(new GUIContent(sub.Label ?? "", hover), cellStyle, GUILayout.MinWidth(0f));
                 GUILayout.EndHorizontal();
                 GUILayout.Label("", cellStyle, GUILayout.Width(ColW_Location));

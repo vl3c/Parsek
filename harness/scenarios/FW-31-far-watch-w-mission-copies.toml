@@ -1,0 +1,228 @@
+schema = 1
+id = "FW-31-far-watch-w-mission-copies"
+# =====================================================================================
+# FAR WATCH: W DURING A FAR WATCH MOVES TO A LOOPED MISSION'S NEWEST COPY: A COPY FAR FROM
+# THE WATCHED ONE (THE DRONE FOLLOWS IT) AND A COPY BESIDE THE SHIP (THE HAND-BACK).
+#
+# AUTHORED 2026-12-01 (branch `far-watch-w-overlap`, design `docs/dev/design-far-watch.md`
+# 13 #30 / 17.4, owner request 2026-12-01: "loop a mission; check the near case and the far
+# case (when the looped new ghost is far away from the old same-mission ghost)"). Flown
+# twice, never green (FLIGHT 1 / FLIGHT 2 below); reshaped 2026-12-02 (THE TAIL). Every
+# token below is read from the code and the host's orbit; the two flights confirmed ut0 and
+# the 10 s 1x head, none of the W tokens.
+#
+# WHY A NEW SHAPE: a looped mission overlaps itself only when its launch cadence is shorter
+# than its span, and the periodicity solver (`MissionPeriodicity.ExtractConstraints` step 3)
+# locks a mission to its body's rotation whenever the included set has BOTH a surface or
+# atmospheric segment AND an on-rails orbit segment of that body. Every committed far-watch
+# host launches from the pad into orbit, so its cadence is a whole Kerbin day and no second
+# copy flies (13, "Loop lanes"). A mission flown entirely in orbit has no rotation constraint
+# (`Solve: ... method=unconstrained P=5`, as MC-5's Mun-orbit loop logs), so an explicit
+# period shorter than the span overlaps.
+#
+# HOST AND THE MISSION (built in the lane, FW-22's prefix): `eva2-lko-crewed`, the crewed
+# Kerbal X Probe (pid 2614652043, the active vessel) ORBITING Kerbin at SMA 699708.5 m,
+# period T = 1956.9 s (2 pi sqrt(a^3 / mu), mu 3.5316e12). Recorded from UT 424: 10 s at 1x,
+# on rails at 50x to UT 1202, then 1x again, the DTS-M1 dish (`mediumDishAntenna`, EXTENDED
+# in the fixture) retracted through its own part-menu button at UT 1212, and the recording
+# stopped at UT 1224 (one recording, span about 800 s), committed. MissionConfig loop=true
+# intervalSeconds=490 unit=sec at UT 1401.5: unconstrained P=5 puts the phase anchor A on the
+# 5 s grid from the span start, A = ut0 + 980 (flight 2 read ut0 = 423.79, so 1401.5 - ut0
+# is 977.7, rounded up to 980), and copy k launches at A + 490 k (490 s is a quarter orbit
+# rounded to the 5 s grid).
+#
+# THE TAIL (reshaped 2026-12-02, todo FW-31-MISSION-TAIL-TRIMMED): the commit's optimization
+# pass trims a leaf recording's boring tail to 10 s past its last interesting activity
+# (`RecordingOptimizer.TrimBoringTailInternal`: `trimUT = lastInterestingUT + bufferSeconds`,
+# `DefaultTailBufferSeconds = 10`, skipped `buffer-not-met` when `trimUT >= rec.EndUT`).
+# `FindLastInterestingUT` counts a non-boring TrackSection end, a non-inert PartEvent
+# (`IsInertPartEventForTailTrim`: only zero-value EngineIgnited / EngineThrottle /
+# RCSActivated / RCSThrottle and RCSNozzles are inert), a SegmentEvent, a FlagEvent or a
+# witnessed resource change; an orbit coast has none, so flight 2's tail went. The lever is a
+# PartEvent near the end: `PartAction button=retract` presses the dish's stock "Retract"
+# (the DeployablePart family's `Retract` event on `ModuleDeployablePart`), and the active
+# recorder's deployable poll (`PartStatePoller.PollDeployables`, which skips RETRACTING, then
+# `CheckDeployableTransition`) books `DeployableRetracted` when the animation lands on
+# RETRACTED, a few seconds after the press: inside the last 12 s, so trimUT reaches the
+# 1224 end and the tail stays (GS-6 already gates this antenna's DeployableExtended /
+# DeployableRetracted pair on the same craft). An engine ignition is no lever (the zero
+# throttle makes it inert), nor is a light (no seam verb), and FW-30's way (a fixture whose
+# recording is looped before load, so the trim skips `loop-settings`) needs the loop set
+# before the commit, which MissionConfig cannot do. The retract is pressed at 1x so the
+# animation runs and the recorder polls every physics frame.
+#
+# GEOMETRY: no burn is recorded, so the ship keeps the recorded orbit, and an on-rails part
+# of copy k replays the inertial position the ship had a fixed time earlier, its lag
+# A + 490 k - ut0. Copy 0 trails the ship by 980 s (180.3 deg, about 1,399 km), copy 1 by
+# 1470 s (270.4 deg, about 990 km from the ship and 990 km from copy 0), copy 2 by 1960 s
+# (360.6 deg, under 10 km from the ship). The 1x parts at the start (the first 10 s) and at
+# the end (the last 22 s, from A + 778 + 490 k) are replayed body-fixed, so Kerbin's rotation
+# would move them; every watch and W below reads the copies past their first 60 s and before
+# their last 22 s, on rails (the latest watched point is copy 1 at A+1050, 560 s in).
+#
+# TIMELINE (A = `${mc.phaseAnchorUt}`):
+#   A+100    a direct far start on the mission (`tree=`): copy 0, about 1,399 km out.
+#   A+490    copy 1 launches.
+#   A+560    W: the mission step moves to the newest copy, copy 1, 990 km from copy 0 and
+#            from the ship: the drone moves there and follows it (the far case).
+#   A+980    copy 2 launches beside the ship.
+#   A+1050   W: the mission step moves to copy 2, under 10 km from the ship: the far watch's
+#            150 km rule hands back to the near watch on it (the near case).
+#
+# WHAT IT PROVES (13 #30 for a looped mission): the mission overlaps itself (`overlaps=yes`),
+# W in a far watch moves to the newest copy at any distance (`W in far watch: newer copy of
+# the mission ... moved=True` twice), the follow re-keys to the far copy without a
+# hand-back, and a copy beside the ship hands back (`ghost came near the ship`,
+# HandoverBack reason=GhostNearShip, the near watch resumed); ghostDevM under 10 km.
+#
+# FLIGHT 1 (`2026-12-01_2322`, INVALID): with an EVA exit and board the mission read
+# `support=UnsupportedRendezvous` (the kerbal's Relative sections name the ship as a
+# rendezvous anchor that is not in the save) and its span was the EVA's 20.18 s only
+# (`span=[423.81,443.99] ... overlaps=no`), so no copy overlapped and the far watch had ended
+# before the first W (`farwatch rejected reason=not-watching`). The EVA is dropped: the
+# mission is the ship's one recording, 10 s at 1x then on rails.
+# FLIGHT 2 (`2026-12-02_1631`, INVALID(driver-verdict-mismatch)): two findings. (a) The
+# commit's boring-tail trim cut the recording to its first 9 s (`TrimBoringTail: trimmed
+# 'Kerbal X' ... from endUT=1223.8 to 432.9`: an orbit coast with no event is a boring tail),
+# so the mission read `span=[423.79,432.87] ... overlaps=no` and the far start at A+100 met it
+# between launches; the lane needs an interesting event near the recording's end (todo
+# FW-31-MISSION-TAIL-TRIMMED, owed). (b) At the end hold the far watch read the waiting mission
+# as a flying copy, re-entered watch mode on the ghost the engine had just destroyed, and the
+# failed entry ended the watch (`WatchExit`) before step 0026's W; fixed in code (todo
+# FAR-WATCH-MISSION-COPY-WATCH-EXITS): the same wait now reads `flying=False ...
+# step=NoCopyFlying betweenLaunches=True` and hands back through the no-target exit. (a) is
+# fixed in the lane (THE TAIL above, 2026-12-02): the dish retract keeps the coast, so the
+# mission spans about 800 s and its copies overlap. Flight 3 owed.
+# GUESSED (the next flight confirms): the dish's retract animation length (a few seconds;
+# the recording stops 12 s after the press, and the span pin admits an end anywhere in
+# 1200-1229, so a short animation that leaves a 1-2 s trim still passes), the cycle numbers
+# (not pinned), the copies' distances (computed, not pinned past near / far).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-22's host and recording prefix; the dish GS-6's sweep already deploys and
+#     retracts on the same craft.
+#   2 no idle waits: explicit-UT WarpToUT legs at 50x (the watched ghost stays drawn at any
+#     rate, 13 #35; overlap copies are culled only above 50x).
+#   3 minimal dwells: 10 s at 1x before the start and after the hand-back; 22 s at 1x at
+#     the recording's end (10 s to unpack, 12 s for the retract to land before the stop).
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: the period, the overlap and the two moves pinned.
+#   8 tier: operator until measured. Estimated wall about 6 min (2,600 s of game time,
+#     mostly at 50x).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch W on a looped MISSION that overlaps itself, built in the lane on eva2-lko-crewed (FW-22's prefix): Kerbal X recorded in orbit for about 800 s (one recording; its dish retracted 12 s before the stop so the commit's boring-tail trim keeps the coast), looped every 490 s (a quarter orbit; an orbit-only mission is unconstrained, so it overlaps). During a far watch on copy 0 (half an orbit away) W moves to copy 1 990 km from it and the drone follows; W again moves to copy 2 beside the ship and the 150 km rule hands back to the near watch. Not yet green (flight 2 found the coast trimmed; reshaped 2026-12-02)."
+instanceProfile = "stock-minimal"
+tags = ["FW-31", "far-watch", "loop-playback", "watch-mode", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # The mission: Kerbal X in orbit, 10 s at 1x, on rails, then 1x again with the dish
+  # retracted 12 s before the stop (one recording; no EVA, see flight 1 above; the retract is
+  # the PartEvent that keeps the coast from the commit's boring-tail trim, see THE TAIL).
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "434", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "1202", maxRate = "50" },               expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "1212", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "retract", part = "mediumDishAntenna" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1224", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw31-mission-${ca.rec0tree}-count-${ca.count}-end" }, expect = "OK" },
+  # The loop: enabled at UT 1401.5, so the anchor lands 980 s past the span start.
+  { cmd = "WarpToUT",   args = { ut = "1390", maxRate = "50" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "1401.5", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "true", intervalSeconds = "490", unit = "sec" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw31-loop-anchor-${mc.phaseAnchorUt}-span-${mc.spanStartUt}-end" }, expect = "OK" },
+  # The far watch on copy 0, past its 1x start.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+90}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+100}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "start", tree = "${ca.rec0tree}", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  # The far case: copy 1 launched at A+490; at A+560 it is 990 km from copy 0 and the ship.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+550}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+560}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw31-far-w" },                    expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "cycle" },                             expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+575}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  # The near case: copy 2 launched at A+980 beside the ship.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+1040}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+1050}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw31-near-w" },                   expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "cycle" },                             expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+1065}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  # The tail: the dish retract is pressed and recorded before the stop, and the mission keeps
+  # the coast (its span ends in 1200-1229, not at flight 2's 432.87).
+  "(?s)partaction applied button=retract pid=[0-9]+ part='mediumDishAntenna' partId=[0-9]+ event=Retract .*?\\[Recorder\\] Part event: DeployableRetracted 'mediumDishAntenna' pid=[0-9]+",
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=[1-9] [^\\r\\n]*span=\\[42[0-9][.0-9]*,12[0-2][0-9][.0-9]*\\] ",
+  "\\[MissionPeriodicity\\] Solve: dominant=\\? method=unconstrained P=5 ",
+  "missionconfig applied: mission='[^']*' tree=[0-9a-f]+ loop=True intervalSeconds=490 [^\\r\\n]*unitBuilt=True [^\\r\\n]*overlapCadenceSeconds=490 ",
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=[1-9] [^\\r\\n]*overlapCadence=490 overlaps=yes ",
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  # The far case: the newest copy far from the watched one; the drone follows it.
+  "(?s)MISSIONMARK label=fw31-far-w .*?\\[CameraFollow\\] W in far watch: newer copy of the mission from=#[0-9]+ cycle=[0-9]+ to=#[0-9]+ cycle=[0-9]+ moved=True.*?\\[FarWatch\\] follow re-keyed to (another loop copy|the watched recording) .*?MISSIONMARK label=fw31-near-w ",
+  # The near case: the newest copy beside the ship hands back to the near watch on it.
+  "(?s)MISSIONMARK label=fw31-near-w .*?\\[CameraFollow\\] W in far watch: newer copy of the mission from=#[0-9]+ cycle=[0-9]+ to=#[0-9]+ cycle=[0-9]+ moved=True.*?\\[FarWatch\\] ghost came near the ship distToShipKm=[0-9]{1,3}\\.[0-9] .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=GhostNearShip .*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=GhostNearShip .*?\\[FarWatch\\] near watch resumes after the hand-back id=",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+]
+forbidden = [
+  # Flight 2's defect: the coast cut to its first seconds (any trim to an end below UT 1200).
+  "TrimBoringTail: trimmed 'Kerbal X' \\([0-9a-f]+\\) from endUT=[0-9.]+ to ([0-9]{1,3}|1[01][0-9]{2})\\.",
+  "WatchCycle: advancing",
+  "WatchCycle: no advance",
+  "W in far watch: newer copy of the mission .* moved=False",
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "follow watch lost its watch-mode target",
+  "FarWatch transition from=[A-Za-z]+ to=[A-Za-z]+ reason=WatchExit",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "maxGhostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

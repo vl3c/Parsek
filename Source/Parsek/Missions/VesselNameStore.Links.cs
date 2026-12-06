@@ -164,6 +164,7 @@ namespace Parsek
             links[from] = new VesselIdentityLink { Guid = from, ToGuid = to, Kind = kind };
             linkApplyDue = true;
             Version++;
+            VesselLaunchIdentity.NoteLinkRowsChanged();
             ParsekLog.Info(Tag, "Link added: kind=" + kind + " guid=" + from + " -> " + to +
                 " reason=" + (reason ?? "<none>") + " links=" + links.Count.ToString(CultureInfo.InvariantCulture));
             return true;
@@ -474,6 +475,7 @@ namespace Parsek
                 if (links.ContainsKey(from)) { skipped++; continue; }
                 links[from] = new VesselIdentityLink { Guid = from, ToGuid = to, Kind = kind };
             }
+            VesselLaunchIdentity.NoteLinkRowsChanged();
             foreach (ConfigNode dn in node.GetNodes(DockAbsorbNodeName))
             {
                 string rawUid = dn.GetValue("rootUid");
@@ -495,6 +497,7 @@ namespace Parsek
             links.Clear();
             dockAbsorbs.Clear();
             linkApplyDue = false;
+            VesselLaunchIdentity.NoteLinkRowsChanged();
         }
     }
 }

@@ -794,6 +794,17 @@ namespace Parsek
             if (rec == null) return false;
             if (rec.VesselSnapshot != null) return true;
             if (string.IsNullOrEmpty(rec.RecordingId)) return false;
+            // A snapshot given away to a split's second half is never read back from the
+            // stale file the next sidecar write deletes.
+            if (rec.VesselSnapshotGivenAway)
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.VerboseRateLimited("RecordingStore",
+                        "given-away-hydrate|" + rec.RecordingId,
+                        $"TryHydrateVesselSnapshotFromSidecar: skipped {FormatSidecarContext(rec)}: " +
+                        "the snapshot was given away to a split's second half");
+                return false;
+            }
 
             string vesselPath = RecordingPaths.ResolveSaveScopedPath(
                 RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
@@ -964,6 +975,13 @@ namespace Parsek
             return !summary.Failed;
         }
 
+        /// <summary>
+        /// The save gate's currency check through <see cref="SidecarVerifiedStamps"/>: when a stamp
+        /// holds this recording's id, epoch, expected snapshots, paths and the three files' length and
+        /// write time, the files are current without reading them. Otherwise runs the deep check
+        /// (<see cref="AreRecordingFilesCurrentAtPaths"/>) and stamps a pass. Same result as the
+        /// deep check for every input the stamp holds.
+        /// </summary>
         internal static bool AreRecordingFilesCurrentForSave(Recording rec, out string reason)
         {
             reason = null;
@@ -985,8 +1003,57 @@ namespace Parsek
                 RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
             string ghostPath = RecordingPaths.ResolveSaveScopedPath(
                 RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId));
-            return AreRecordingFilesCurrentAtPaths(
-                rec, precPath, vesselPath, ghostPath, out reason);
+            return AreRecordingFilesCurrentAtPathsStamped(
+                rec, precPath, vesselPath, ghostPath, out reason, out _);
+        }
+
+        /// <summary>
+        /// <see cref="AreRecordingFilesCurrentAtPaths"/> memoized by <see cref="SidecarVerifiedStamps"/>.
+        /// The file states are read before the deep check, so a file that changes during it is a
+        /// miss on the next call.
+        /// </summary>
+        internal static bool AreRecordingFilesCurrentAtPathsStamped(
+            Recording rec, string precPath, string vesselPath, string ghostPath,
+            out string reason, out bool fromStamp)
+        {
+            fromStamp = false;
+            reason = null;
+            if (rec == null)
+            {
+                reason = "recording-null";
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(precPath))
+                return AreRecordingFilesCurrentAtPaths(rec, precPath, vesselPath, ghostPath, out reason);
+
+            SidecarVerifiedStamps.Stamp current = SidecarVerifiedStamps.Capture(
+                rec.RecordingId,
+                rec.SidecarEpoch,
+                RecordingStore.CurrentRecordingFormatVersion,
+                RecordingStore.CurrentRecordingSchemaGeneration,
+                SnapshotSidecarCodec.CurrentFormatVersion,
+                rec.VesselSnapshot != null,
+                IsGhostSnapshotExpectedForSave(rec),
+                precPath, vesselPath, ghostPath);
+            if (SidecarVerifiedStamps.IsVerified(current))
+            {
+                fromStamp = true;
+                return true;
+            }
+
+            bool ok = AreRecordingFilesCurrentAtPaths(rec, precPath, vesselPath, ghostPath, out reason);
+            if (ok)
+                SidecarVerifiedStamps.Record(current);
+            else
+                SidecarVerifiedStamps.Forget(precPath);
+            return ok;
+        }
+
+        private static bool IsGhostSnapshotExpectedForSave(Recording rec)
+        {
+            return GetExpectedGhostSnapshotMode(rec) == GhostSnapshotMode.Separate
+                && rec.GhostVisualSnapshot != null;
         }
 
         /// <summary>
@@ -1091,6 +1158,7 @@ namespace Parsek
                 return false;
             }
 
+            SidecarVerifiedStamps.CountDeepCheck();
             if (string.IsNullOrEmpty(precPath) || !File.Exists(precPath))
             {
                 reason = "trajectory-missing";
@@ -1136,6 +1204,7 @@ namespace Parsek
             // a corrupt payload trips the save gate, forces the caller to
             // rewrite from the in-memory recording, and avoids certifying
             // a sidecar the next load would mark SidecarLoadFailed.
+            SidecarVerifiedStamps.CountPayloadRead();
             if (!TrajectorySidecarBinary.TryValidatePayload(
                     precPath, trajectoryProbe, out string trajectoryPayloadReason))
             {
@@ -1152,8 +1221,7 @@ namespace Parsek
                 return false;
             }
 
-            bool ghostExpected = GetExpectedGhostSnapshotMode(rec) == GhostSnapshotMode.Separate
-                && rec.GhostVisualSnapshot != null;
+            bool ghostExpected = IsGhostSnapshotExpectedForSave(rec);
             if (!IsSnapshotSidecarCurrentForSave(
                     ghostPath,
                     ghostExpected,
@@ -1184,15 +1252,17 @@ namespace Parsek
             }
 
             // Header probe accepts a .craft with valid magic+version
-            // but a corrupt compressed payload or bad CRC32. Use TryLoad
-            // (which decompresses and verifies CRC32 — see
-            // SnapshotSidecarCodec.TryLoad) so a payload-corrupt snapshot
-            // trips the save gate and forces the caller to rewrite from
-            // the in-memory rec instead of certifying a sidecar that the
-            // next load would mark SidecarLoadFailed.
+            // but a corrupt compressed payload or bad CRC32. Decompress and
+            // verify the CRC32 of the payload (SnapshotSidecarCodec.TryVerifyPayload)
+            // so a payload-corrupt snapshot trips the save gate and forces the
+            // caller to rewrite from the in-memory rec instead of certifying a
+            // sidecar that the next load would mark SidecarLoadFailed. The
+            // ConfigNode parse TryLoad adds is not repeated here: a payload whose
+            // CRC matches is byte-for-byte what the codec serialized, and a
+            // rewrite from memory would serialize the same kind of text again.
             SnapshotSidecarProbe probe;
-            ConfigNode scratchNode;
-            bool loadOk = SnapshotSidecarCodec.TryLoad(path, out scratchNode, out probe);
+            SidecarVerifiedStamps.CountPayloadRead();
+            bool loadOk = SnapshotSidecarCodec.TryVerifyPayload(path, out probe);
 
             if (!probe.Success)
             {
@@ -1208,7 +1278,7 @@ namespace Parsek
                 return false;
             }
 
-            if (!loadOk || scratchNode == null)
+            if (!loadOk)
             {
                 reason = string.IsNullOrEmpty(probe.FailureReason)
                     ? $"snapshot-{label}-payload-invalid"
@@ -1519,6 +1589,8 @@ namespace Parsek
             bool wroteVesselSnapshot = false;
             bool wroteGhostSnapshot = false;
             bool deletedStaleGhostSnapshot = false;
+            bool deletedGivenAwayVesselSnapshot = false;
+            bool clearGivenAwayVesselSnapshot = false;
             var changes = new List<SidecarFileCommitBatch.StagedChange>();
 
             try
@@ -1549,6 +1621,20 @@ namespace Parsek
                         vesselPath, rec.RecordingId, SidecarKind.Vessel);
                     changes.Add(vesselChange);
                     wroteVesselSnapshot = true;
+                }
+                else if (rec.VesselSnapshotGivenAway)
+                {
+                    // The snapshot went to a split's second half: the file on disk is that
+                    // half's end, not this recording's. Delete it (retained as a version, so an
+                    // older save naming it still loads); keeping it would hand it back to this
+                    // recording on the next load (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+                    if (!string.IsNullOrEmpty(vesselPath) && File.Exists(vesselPath))
+                    {
+                        changes.Add(SidecarFileCommitBatch.RetainedDelete(
+                            vesselPath, rec.RecordingId, SidecarKind.Vessel));
+                        deletedGivenAwayVesselSnapshot = true;
+                    }
+                    clearGivenAwayVesselSnapshot = true;
                 }
 
                 if (ghostSnapshotMode == GhostSnapshotMode.Separate && rec.GhostVisualSnapshot != null)
@@ -1588,7 +1674,24 @@ namespace Parsek
                 // time keeps its hash: its head is still the file memory last wrote or read.
                 rec.PrecHash = precChange.StagedHash;
                 if (vesselChange != null)
+                {
                     rec.VesselSnapshotHash = vesselChange.StagedHash;
+                    rec.VesselSnapshotGivenAway = false;
+                }
+                else if (clearGivenAwayVesselSnapshot)
+                {
+                    // Memory holds no vessel snapshot and the head file is gone: the save
+                    // names none either.
+                    rec.VesselSnapshotHash = null;
+                    rec.VesselSnapshotGivenAway = false;
+                    if (!RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.Info("RecordingStore",
+                            $"SaveRecordingFiles: given-away vessel snapshot dropped {FormatSidecarContext(rec, ghostSnapshotMode)} " +
+                            $"deletedFile={deletedGivenAwayVesselSnapshot} " +
+                            $"vesselPath='{FormatPathForSidecarLog(vesselPath)}'");
+                    }
+                }
                 if (ghostChange != null)
                     rec.GhostSnapshotHash = ghostChange.StagedHash;
                 else if (deletedStaleGhostSnapshot)
@@ -1609,7 +1712,8 @@ namespace Parsek
                 }
 
                 ReadableMirrorReconcileSummary mirrorSummary =
-                    ReconcileReadableSidecarMirrors(rec, precPath, vesselPath, ghostPath, ghostSnapshotMode);
+                    ReconcileReadableSidecarMirrors(rec, precPath, vesselPath, ghostPath, ghostSnapshotMode,
+                        dropVesselMirror: clearGivenAwayVesselSnapshot);
                 if (mirrorSummary.Failed && !RecordingStore.SuppressLogging)
                 {
                     ParsekLog.Warn("RecordingStore",
@@ -1667,7 +1771,8 @@ namespace Parsek
         }
 
         private static ReadableMirrorReconcileSummary ReconcileReadableSidecarMirrors(
-            Recording rec, string precPath, string vesselPath, string ghostPath, GhostSnapshotMode ghostSnapshotMode)
+            Recording rec, string precPath, string vesselPath, string ghostPath, GhostSnapshotMode ghostSnapshotMode,
+            bool dropVesselMirror = false)
         {
             var summary = new ReadableMirrorReconcileSummary
             {
@@ -1701,6 +1806,19 @@ namespace Parsek
                             readableVesselPath));
                         wroteVessel = true;
                         summary.VesselSource = "InMemory";
+                    }
+                    else if (dropVesselMirror)
+                    {
+                        // The vessel sidecar was given away and deleted: so is its mirror.
+                        if (!string.IsNullOrEmpty(readableVesselPath) && File.Exists(readableVesselPath))
+                        {
+                            changes.Add(new SidecarFileCommitBatch.StagedChange
+                            {
+                                FinalPath = readableVesselPath,
+                                DeleteExisting = true
+                            });
+                            deletedVessel = true;
+                        }
                     }
                     else
                     {
@@ -1955,6 +2073,7 @@ namespace Parsek
         {
             SkipSidecarCurrencyCheckForTesting = false;
             WriteReadableSidecarMirrorsOverrideForTesting = null;
+            SidecarVerifiedStamps.ResetForTesting();
         }
 
         internal static bool ConfigNodesEquivalent(ConfigNode expected, ConfigNode actual)

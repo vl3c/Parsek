@@ -58,7 +58,8 @@ namespace Parsek
         /// <summary>
         /// Whether a recording that replays after the rewind will re-produce the vessel
         /// <paramref name="holder"/> spawned (its <c>SpawnedVesselPersistentId</c>). The
-        /// candidates, in order: the holder itself; the continuation its terminal spawn was
+        /// candidates, in order: the holder itself (<see cref="HolderReplayReproducesItsSpawn"/>:
+        /// a superseded holder only when the rewind lands before its flight); the continuation its terminal spawn was
         /// handed to; any other member of its chain (the chain tip owns the terminal spawn,
         /// and an optimizer split can leave the spawn fields on an earlier segment); and any
         /// recording that flies that same vessel. The last route matches a KSP-unique spawn
@@ -81,7 +82,7 @@ namespace Parsek
             if (holder == null || holder.SpawnedVesselPersistentId == 0)
                 return false;
 
-            if (WillReplayAfterRewind(holder, adjustedUT))
+            if (HolderReplayReproducesItsSpawn(holder, adjustedUT))
             {
                 via = "holder-replays";
                 return true;
@@ -127,6 +128,29 @@ namespace Parsek
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// The holder route: true when <paramref name="holder"/> replays after the rewind and
+        /// that replay re-produces its spawned vessel. A holder whose terminal spawn a later
+        /// continuation superseded never spawns on its own replay
+        /// (<see cref="GhostPlaybackLogic.TryRejectSpawnForRecordingState"/> refuses it first),
+        /// so it counts only when the rewind lands before its flight (activation start at or
+        /// after <paramref name="adjustedUT"/>, within the scope tolerance): the rewind save
+        /// then predates the vessel. A superseded holder that is merely still in replay scope
+        /// behind the landing UT (latched earlier in the session) re-produces nothing, and the
+        /// continuation, chain and same-vessel routes decide.
+        /// </summary>
+        internal static bool HolderReplayReproducesItsSpawn(Recording holder, double adjustedUT)
+        {
+            if (!WillReplayAfterRewind(holder, adjustedUT))
+                return false;
+            if (string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId))
+                return true;
+            if (double.IsNaN(adjustedUT) || double.IsInfinity(adjustedUT))
+                return true;
+            double activationStartUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(holder);
+            return adjustedUT <= activationStartUT + PlaybackScopeTracker.ActivationToleranceSeconds;
         }
 
         /// <summary>
@@ -204,11 +228,21 @@ namespace Parsek
                 return scope;
 
             var keptHolders = new List<Recording>();
+            // The committed list and the committed trees hold the same recording objects
+            // (RecordingStore.CollectAllCommittedRecordings returns both), so each holder is
+            // decided once; Recording keeps reference equality.
+            var decidedHolders = new HashSet<Recording>();
+            int duplicateHolders = 0;
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording holder = recordings[i];
                 if (holder == null || holder.SpawnedVesselPersistentId == 0)
                     continue;
+                if (!decidedHolders.Add(holder))
+                {
+                    duplicateHolders++;
+                    continue;
+                }
                 uint pid = holder.SpawnedVesselPersistentId;
                 Recording adoptedMember = ForeignInventoryTransfer.FindAdoptedForeignVesselMember(
                     holder, recordings, transferMemberIds);
@@ -246,10 +280,10 @@ namespace Parsek
             if (!RecordingStore.SuppressLogging)
                 ParsekLog.Info("Rewind",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4}",
+                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4} duplicateHolderEntries={5}",
                         adjustedUT.ToString("F1", CultureInfo.InvariantCulture),
                         scope.StripPids.Count, scope.KeptPids.Count, scope.KeptHolderRecordingIds.Count,
-                        scope.ForeignAdoptedPids.Count));
+                        scope.ForeignAdoptedPids.Count, duplicateHolders));
             return scope;
         }
 

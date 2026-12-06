@@ -66,6 +66,30 @@ namespace Parsek.Patches
         }
 
         /// <summary>
+        /// The same event fences for a ghost map vessel, at any time (todo
+        /// GHOST-MAP-VESSEL-NEVER-LOADED): a ghost is an Owned vessel replaying a flight that
+        /// already happened, so a stock condition judged on it is never the player's progress.
+        /// Checked after the drone, so the drone's fence is unchanged.
+        /// </summary>
+        internal static bool ShouldFenceGhostEvent(bool eventVesselIsGhostMapVessel)
+        {
+            return eventVesselIsGhostMapVessel;
+        }
+
+        internal static string FormatGhostFenced(string site, uint vesselPid)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "fenced {0} vessel={1} for a ghost map vessel (a replay is not career progress)",
+                site ?? "?", vesselPid);
+        }
+
+        internal static void LogGhostFenced(string site, uint vesselPid)
+        {
+            ParsekLog.VerboseRateLimited(Tag, "ghost-fenced-" + (site ?? "?"),
+                FormatGhostFenced(site, vesselPid), 5.0);
+        }
+
+        /// <summary>
         /// ResetContracts re-evaluates every contract against the active vessel: fence the calls
         /// that would see the drone, let the ones that see the ship run (stock's switch-back).
         /// </summary>
@@ -81,6 +105,19 @@ namespace Parsek.Patches
         internal static bool ShouldFenceRendezvous(bool loadedIsDrone, bool activeIsDrone)
         {
             return loadedIsDrone || activeIsDrone;
+        }
+
+        /// <summary>
+        /// Rendezvous with a ghost (todo GHOST-MAP-RENDEZVOUS-PAYS): a ghost's map vessel is
+        /// Owned and loads within physics range like any vessel, so stock would track it against
+        /// the active ship and pay the ship's Rendezvous world-first, at any time, no far watch
+        /// needed. Ghosts never change real game state, so either side being a ghost map vessel
+        /// refuses the tracker. The active side is checked too (the mirror: the reference stock
+        /// pairs it with), although stock's own switch guards keep a ghost from being active.
+        /// </summary>
+        internal static bool ShouldRefuseGhostRendezvous(bool loadedIsGhostMapVessel, bool activeIsGhostMapVessel)
+        {
+            return loadedIsGhostMapVessel || activeIsGhostMapVessel;
         }
 
         internal static string FormatFenced(string site, uint vesselPid, bool droneActive)
@@ -164,6 +201,38 @@ namespace Parsek.Patches
             return v != null && CameraDroneIdentity.Exists && CameraDrone.Is(v);
         }
 
+        /// <summary>
+        /// The event's own vessel is a ghost map vessel. Kept out of the prefixes: Harmony
+        /// compiles a patched method's prefix, which must not name a Unity internalcall.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool EventVesselIsGhostMapVessel(Vessel v, out uint pid)
+        {
+            pid = 0;
+            if ((object)v == null)
+                return false;
+            try { pid = v.persistentId; } catch (Exception) { return false; }
+            return GhostMapPresence.IsGhostMapVessel(pid);
+        }
+
+        /// <summary>
+        /// The shared event fence: the drone first (its fence and log unchanged), then a ghost
+        /// map vessel. True means skip the stock handler; the fence that held is logged.
+        /// </summary>
+        internal static bool FenceEventVessel(Vessel v, string site)
+        {
+            if (FarWatchFencePolicy.ShouldFenceEvent(EventVesselIsDrone(v)))
+            {
+                FarWatchFencePolicy.LogFenced(site, v, true);
+                return true;
+            }
+            uint pid;
+            if (!FarWatchFencePolicy.ShouldFenceGhostEvent(EventVesselIsGhostMapVessel(v, out pid)))
+                return false;
+            FarWatchFencePolicy.LogGhostFenced(site, pid);
+            return true;
+        }
+
         internal static MethodBase Resolve(Type t, string method, Type[] args)
         {
             MethodBase m = t != null ? AccessTools.DeclaredMethod(t, method, args) : null;
@@ -193,10 +262,7 @@ namespace Parsek.Patches
         {
             if (ParsekGameModeGate.CheckInert("FarWatchReachDestinationFencePatch.Prefix")) return true; // S9 game-mode gate
             Vessel v = __0.host;
-            if (!FarWatchFencePolicy.ShouldFenceEvent(FarWatchFenceTargets.EventVesselIsDrone(v)))
-                return true;
-            FarWatchFencePolicy.LogFenced("ReachDestination.OnVesselSOIChange", v, true);
-            return false;
+            return !FarWatchFenceTargets.FenceEventVessel(v, "ReachDestination.OnVesselSOIChange");
         }
     }
 
@@ -213,10 +279,7 @@ namespace Parsek.Patches
         {
             if (ParsekGameModeGate.CheckInert("FarWatchReachSituationFencePatch.Prefix")) return true; // S9 game-mode gate
             Vessel v = __0.host;
-            if (!FarWatchFencePolicy.ShouldFenceEvent(FarWatchFenceTargets.EventVesselIsDrone(v)))
-                return true;
-            FarWatchFencePolicy.LogFenced("ReachSituation.OnVesselSituationChange", v, true);
-            return false;
+            return !FarWatchFenceTargets.FenceEventVessel(v, "ReachSituation.OnVesselSituationChange");
         }
     }
 
@@ -232,10 +295,7 @@ namespace Parsek.Patches
         static bool Prefix(Vessel __0)
         {
             if (ParsekGameModeGate.CheckInert("FarWatchReachFlightEnvelopeFencePatch.Prefix")) return true; // S9 game-mode gate
-            if (!FarWatchFencePolicy.ShouldFenceEvent(FarWatchFenceTargets.EventVesselIsDrone(__0)))
-                return true;
-            FarWatchFencePolicy.LogFenced("ReachFlightEnvelope.OnVesselChange", __0, true);
-            return false;
+            return !FarWatchFenceTargets.FenceEventVessel(__0, "ReachFlightEnvelope.OnVesselChange");
         }
     }
 
@@ -252,10 +312,7 @@ namespace Parsek.Patches
         static bool Prefix(Vessel __0)
         {
             if (ParsekGameModeGate.CheckInert("FarWatchVesselDestinationFencePatch.Prefix")) return true; // S9 game-mode gate
-            if (!FarWatchFencePolicy.ShouldFenceEvent(FarWatchFenceTargets.EventVesselIsDrone(__0)))
-                return true;
-            FarWatchFencePolicy.LogFenced("VesselDestinationParameter.CheckFlightLog", __0, true);
-            return false;
+            return !FarWatchFenceTargets.FenceEventVessel(__0, "VesselDestinationParameter.CheckFlightLog");
         }
     }
 
@@ -326,6 +383,17 @@ namespace Parsek.Patches
         static bool Prefix(Vessel __0)
         {
             if (ParsekGameModeGate.CheckInert("FarWatchRendezvousFencePatch.Prefix")) return true; // S9 game-mode gate
+            bool loadedIsGhost = IsGhostMapVesselCore(__0);
+            bool activeIsGhost = ActiveIsGhostMapVesselCore();
+            if (FarWatchFencePolicy.ShouldRefuseGhostRendezvous(loadedIsGhost, activeIsGhost))
+            {
+                uint gpid = 0;
+                try { gpid = __0 != null ? __0.persistentId : 0u; } catch (Exception) { }
+                ParsekLog.Info(FarWatchFencePolicy.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "refused Rendezvous.OnVesselLoaded for a ghost map vessel vessel={0} loadedIsGhost={1} activeIsGhost={2}",
+                    gpid, loadedIsGhost, activeIsGhost));
+                return false;
+            }
             if (!CameraDroneIdentity.Exists)
                 return true;
             bool loadedIsDrone = __0 != null && CameraDrone.Is(__0);
@@ -338,6 +406,26 @@ namespace Parsek.Patches
                 "fenced Rendezvous.OnVesselLoaded vessel={0} loadedIsDrone={1} droneActive={2}",
                 pid, loadedIsDrone, activeIsDrone));
             return false;
+        }
+
+        // Kept out of Prefix: Harmony compiles the patched method's prefix, which must not name
+        // a Unity internalcall directly; NoInlining keeps the Release JIT from folding it back.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool IsGhostMapVesselCore(Vessel v)
+        {
+            if (v == null)
+                return false;
+            uint pid;
+            try { pid = v.persistentId; } catch (Exception) { return false; }
+            return GhostMapPresence.IsGhostMapVessel(pid);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ActiveIsGhostMapVesselCore()
+        {
+            Vessel active;
+            try { active = FlightGlobals.ActiveVessel; } catch (Exception) { return false; }
+            return IsGhostMapVesselCore(active);
         }
     }
 
@@ -354,10 +442,7 @@ namespace Parsek.Patches
         {
             if (ParsekGameModeGate.CheckInert("FarWatchCelestialBodyReturnFencePatch.Prefix")) return true; // S9 game-mode gate
             Vessel v = __0.host;
-            if (!FarWatchFencePolicy.ShouldFenceEvent(FarWatchFenceTargets.EventVesselIsDrone(v)))
-                return true;
-            FarWatchFencePolicy.LogFenced("CelestialBodyReturn.OnVesselSituationChange", v, true);
-            return false;
+            return !FarWatchFenceTargets.FenceEventVessel(v, "CelestialBodyReturn.OnVesselSituationChange");
         }
     }
 }

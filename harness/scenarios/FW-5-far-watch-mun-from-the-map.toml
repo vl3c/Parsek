@@ -118,10 +118,12 @@ required = [
   "\\[CameraDrone\\] drone body Kerbin -> Mun recordingBody=\\S+ match=\\S+ pid=[0-9]+",
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[CameraDrone\\] cross-body frame after: from=Kerbin fromInverseRotation=False to=Mun toInverseRotation=\\S+ dominant=Mun ",
-  # 2026-12-01 (todo GHOST-MARKER-PART-DRAWN): the drone, active, follows the ghost, so KSP
-  # loads the ghost's map marker `Ghost: Kerbal X` (every archived flight: 2 loads); its lone
-  # barometer must be hidden, or it is drawn beside the watched ghost (the owner's Mun watch).
-  "\\[GhostMap\\] Ghost vessel made physics-inert on load: vessel='Ghost: Kerbal X' pid=[0-9]+ parts=1 collidersDisabled=[0-9]+ renderersDisabled=[1-9][0-9]* for Vessel\\.Load",
+  # RETIRED 2026-12-05 (todo GHOST-MAP-VESSEL-NEVER-LOADED): the 2026-12-01 pin required the
+  # ghost's map marker `Ghost: Kerbal X` to load beside the active drone (every archived
+  # flight: 2 loads) with its part hidden (todo GHOST-MARKER-PART-DRAWN). A ghost map vessel
+  # is never loaded now (zeroed load ranges, Vessel.Load refused), so that line cannot
+  # appear; the forbidden list holds the inverse. The marker's part is never built, so it
+  # cannot be drawn either.
   "farwatch stop complete ",
   # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
   # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
@@ -141,6 +143,9 @@ forbidden = [
   "onVesselSOIChanged fired for the drone",
   "follow watch lost its watch-mode target",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  # 2026-12-05 (todo GHOST-MAP-VESSEL-NEVER-LOADED): the drone follows the ghost inside its
+  # marker's stock load range, and the marker must stay unloaded (not flown on this pin).
+  "Ghost vessel made physics-inert on load: vessel='Ghost: Kerbal X'",
   "timejump refused reason=backward-jump",
   "maxGhostDevM=[0-9]{5,}",
   "ghostDevM=[0-9]{5,}",

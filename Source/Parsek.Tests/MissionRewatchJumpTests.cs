@@ -1,0 +1,1238 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.TestCommands;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Mission Rewatch's jump to a mission moment (docs/dev/design-mission-rewatch.md 13; owner
+    /// rulings 2026-12-01 18:44Z to 19:57Z): F toggles the rewatched mission's Profile only in a
+    /// rewatch, the Profile rows' jump cells, the target UT with the 10 s / 30 s leads, the shared
+    /// stepped slowdown (owner 2026-12-03: one rung at a time, each eased like stock's over 1 s and
+    /// held 1 s) with the seam cap, arrival at 1x, cancel by a warp key or a rate the jump did not
+    /// set, retarget by another row, and the seam's op=jump. The session simulation models stock's
+    /// eased change: the rate lerps from the live rate to the new rung over 1 real second.
+    /// </summary>
+    [Collection("Sequential")]
+    public class MissionRewatchJumpTests : IDisposable
+    {
+        private static readonly float[] Rails = { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f };
+
+        private readonly List<string> logLines = new List<string>();
+        private readonly List<string> screenMessages = new List<string>();
+        private int warpIndex;
+        private double ut;
+        private bool paused;
+        private bool warpKey;
+        private float realNow;
+        private readonly List<int> requests = new List<int>();
+        private readonly List<bool> instants = new List<bool>();
+        private readonly List<float> requestReals = new List<float>();
+        // Stock's eased change, simulated: the rate lerps from easeFrom to the rung over the ease.
+        private int easeTo = -1;
+        private double easeFrom;
+        private float easeStart;
+
+        public MissionRewatchJumpTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.ScreenMessageSinkForTesting = (m, d) => screenMessages.Add(m);
+            RewatchSession.ResetForTesting();
+            RewatchSession.InstallHooks();
+            RewatchSession.RealtimeForTesting = () => realNow;
+            RewatchSession.UniversalTimeForTesting = () => ut;
+            RewatchSession.WarpRateIndexForTesting = () => warpIndex;
+            RewatchSession.WarpRateForTesting = () => (float)LiveRate();
+            RewatchSession.PausedForTesting = () => paused;
+            RewatchSession.WarpTo1xForTesting = () => warpIndex = 0;
+            RewatchSession.WarpKeyPressedForTesting = () => warpKey;
+            RewatchSession.WarpRatesForTesting = () => Rails;
+            RewatchSession.FrameBoundRealSForTesting = () => 0.02;
+            RewatchSession.SetWarpRateForTesting = (i, instant) =>
+            {
+                // Stock's eased change starts from its previous TARGET rate (decompiled
+                // assumeWarpRate: last_rate = tgt_rate), not the live one.
+                double from = Rails[warpIndex];
+                requests.Add(i);
+                instants.Add(instant);
+                requestReals.Add(realNow);
+                if (instant)
+                {
+                    easeTo = -1;
+                }
+                else
+                {
+                    easeTo = i;
+                    easeFrom = from;
+                    easeStart = realNow;
+                }
+                warpIndex = i;
+            };
+            RewatchSession.WatchedRecordingIdForTesting = () => "rec-b";
+            RewatchSession.JumpSeamsForTesting = () => new List<double>();
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            RewatchSession.ResetForTesting();
+        }
+
+        private void Watching(string tree = "tree-1")
+        {
+            RewatchSession.SetStateForTesting(RewatchState.Watching, tree, "rec-a");
+            RewatchSession.SetOverlayFactsForTesting("Mun Express", 1000.0);
+        }
+
+        /// <summary>
+        /// The live rate: the rung's, or inside an eased change (instant=false) stock's linear lerp
+        /// from the rate at the request to the rung over <see cref="RewatchDecisions.WarpStepEaseRealSeconds"/>.
+        /// A rate index set directly by a test is its rung's rate.
+        /// </summary>
+        private double LiveRate()
+        {
+            if (easeTo >= 0 && easeTo == warpIndex)
+            {
+                double t = (realNow - easeStart) / RewatchDecisions.WarpStepEaseRealSeconds;
+                if (t >= 0.0 && t < 1.0)
+                    return easeFrom + (Rails[warpIndex] - easeFrom) * t;
+            }
+            return Rails[warpIndex];
+        }
+
+        /// <summary>One frame: the session's tick, then the clock advances at the live rate for a 0.02 s frame.</summary>
+        private void Frame(double frameSeconds = 0.02)
+        {
+            RewatchSession.Tick();
+            ut += LiveRate() * frameSeconds;
+            realNow += (float)frameSeconds;
+        }
+
+        private static MissionProfileRow Row(string key, MissionProfileRowKind kind, double rowUT,
+            ProfilePhaseKind? phase = null, ProfileEventKind? ev = null, string line = "L1", string element = null,
+            string location = "")
+        {
+            return new MissionProfileRow
+            {
+                Key = key, Kind = kind, UT = rowUT, PhaseKind = phase, EventKind = ev, LineId = line,
+                Element = element ?? key, Location = location,
+            };
+        }
+
+        private static List<MissionProfileRow> Rows()
+        {
+            return new List<MissionProfileRow>
+            {
+                Row("sum", MissionProfileRowKind.Summary, double.NaN),
+                Row("line", MissionProfileRowKind.Line, 1000.0, element: "Mun Express", location: "Kerbin, Launch Pad"),
+                Row("ascent", MissionProfileRowKind.Phase, 1000.0, ProfilePhaseKind.Ascent, location: "Kerbin"),
+                Row("stage", MissionProfileRowKind.Event, 1060.0, ev: ProfileEventKind.StageSeparation),
+                Row("orbit", MissionProfileRowKind.Phase, 1300.0, ProfilePhaseKind.Orbit, location: "Kerbin"),
+                Row("descent", MissionProfileRowKind.Phase, 5000.0, ProfilePhaseKind.Descent, location: "Mun"),
+                Row("touch", MissionProfileRowKind.Event, 5200.0, ev: ProfileEventKind.Touchdown),
+                Row("surface", MissionProfileRowKind.Phase, 5200.0, ProfilePhaseKind.SurfaceStay, location: "Mun, Midlands"),
+                Row("end", MissionProfileRowKind.Event, 5300.0, ev: ProfileEventKind.End),
+            };
+        }
+
+        // ------------------------------------------------------------------ the rows
+
+        // catches: the Summary row, the End row (the rewatch ends there), a clipped span, an
+        // instant after its line's end or another mission's dock getting a jump button.
+        [Fact]
+        public void Moments_AreLinesPhasesAndEvents_WithAFiniteUT_NotTheEnd()
+        {
+            List<MissionProfileRow> rows = Rows();
+            Assert.False(RewatchJumpRows.IsMoment(rows[0]));
+            Assert.True(RewatchJumpRows.IsMoment(rows[1]));
+            Assert.True(RewatchJumpRows.IsMoment(rows[2]));
+            Assert.True(RewatchJumpRows.IsMoment(rows[3]));
+            Assert.False(RewatchJumpRows.IsMoment(rows[8]));
+            Assert.False(RewatchJumpRows.IsMoment(new MissionProfileRow { Kind = MissionProfileRowKind.Phase, UT = 5, IsClipped = true }));
+            Assert.False(RewatchJumpRows.IsMoment(new MissionProfileRow { Kind = MissionProfileRowKind.Event, UT = 5, IsAfterLineEnd = true }));
+            Assert.False(RewatchJumpRows.IsMoment(new MissionProfileRow { Kind = MissionProfileRowKind.Event, UT = 5, IsOtherMission = true }));
+            Assert.False(RewatchJumpRows.IsMoment(new MissionProfileRow { Kind = MissionProfileRowKind.SummaryFact, UT = 5 }));
+            Assert.False(RewatchJumpRows.IsMoment(null));
+        }
+
+        // catches: the lead read wrong: 10 s before an ordinary moment, 30 s before a touchdown,
+        // splashdown, dock or the surface-stay / docked phase they open (owner ruling).
+        [Fact]
+        public void JumpColumn_IsHeadedWarpTo_WithTripleChevronButtons()
+        {
+            // Owner 2026-12-02: the column reads "Warp to..." (the Missions window's own warp
+            // wording) and its buttons read ">>>"; the running jump's stop stays "x".
+            Assert.Equal("Warp to...", MissionProfileWindowUI.JumpColumnHeader);
+            Assert.Equal(">>>", RewatchJumpRows.CellAheadLabel);
+            Assert.Equal("x", RewatchJumpRows.CellTargetLabel);
+        }
+
+        [Theory]
+        [InlineData(0f, 64f)]
+        [InlineData(-5f, 64f)]
+        [InlineData(float.NaN, 64f)]
+        [InlineData(40f, 64f)]
+        [InlineData(58f, 64f)]
+        [InlineData(61.2f, 68f)]
+        [InlineData(80f, 86f)]
+        public void JumpColumnWidth_FitsTheWidestMeasuredContent_NeverBelowTheFloor(float measured, float expected)
+        {
+            // The width is the widest measured content (header or button) plus the slack,
+            // rounded up, and never narrower than the floor: the header and the >>> button
+            // always fit, whatever font size the skin carries.
+            Assert.Equal(expected, MissionProfileWindowUI.ResolveJumpColumnWidth(measured));
+            if (!float.IsNaN(measured) && measured > 0f)
+                Assert.True(MissionProfileWindowUI.ResolveJumpColumnWidth(measured) >= measured);
+        }
+
+        [Fact]
+        public void TargetUT_LeadsTenSeconds_ThirtyForAnArrival()
+        {
+            List<MissionProfileRow> rows = Rows();
+            Assert.Equal(990.0, RewatchJumpRows.TargetUTFor(rows[2]));
+            Assert.Equal(4990.0, RewatchJumpRows.TargetUTFor(rows[5]));
+            Assert.Equal(5170.0, RewatchJumpRows.TargetUTFor(rows[6]));
+            Assert.Equal(5170.0, RewatchJumpRows.TargetUTFor(rows[7]));
+            Assert.True(RewatchJumpRows.IsArrival(Row("dock", MissionProfileRowKind.Event, 1, ev: ProfileEventKind.Docking)));
+            Assert.True(RewatchJumpRows.IsArrival(Row("sp", MissionProfileRowKind.Event, 1, ev: ProfileEventKind.Splashdown)));
+            Assert.True(RewatchJumpRows.IsArrival(Row("dk", MissionProfileRowKind.Phase, 1, ProfilePhaseKind.Docked)));
+            Assert.False(RewatchJumpRows.IsArrival(rows[5]));
+        }
+
+        // catches: a row behind the clock offered as a jump (time only moves forward), a target
+        // within 2 s of the clock counted as ahead, the running jump's row not offering the stop,
+        // the current phase not marked, and cells live while the rewatch enters or ends.
+        [Fact]
+        public void RowState_AheadPassedCurrentTargetNotNow()
+        {
+            List<MissionProfileRow> rows = Rows();
+            var facts = new RewatchJumpFacts { InVisit = true, Watching = true, NowUT = 1100.0 };
+            string current = RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", facts.NowUT);
+            Assert.Equal("ascent", current);
+            Assert.Equal(RewatchJumpRowState.None, RewatchJumpRows.DecideRowState(rows[0], facts, current));
+            Assert.Equal(RewatchJumpRowState.Current, RewatchJumpRows.DecideRowState(rows[2], facts, current));
+            Assert.Equal(RewatchJumpRowState.Passed, RewatchJumpRows.DecideRowState(rows[3], facts, current));
+            Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[4], facts, current));
+            Assert.Equal(RewatchJumpRowState.None, RewatchJumpRows.DecideRowState(rows[8], facts, current));
+            // 2 s rule: target 1290 is ahead of 1287.9, not of 1288.
+            facts.NowUT = 1287.9;
+            Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[4], facts, null));
+            facts.NowUT = 1288.0;
+            Assert.Equal(RewatchJumpRowState.Passed, RewatchJumpRows.DecideRowState(rows[4], facts, null));
+            facts.NowUT = 1100.0;
+            facts.Running = true;
+            facts.TargetRowKey = "descent";
+            Assert.Equal(RewatchJumpRowState.Target, RewatchJumpRows.DecideRowState(rows[5], facts, current));
+            Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[6], facts, current));
+            facts.Watching = false;
+            Assert.Equal(RewatchJumpRowState.NotNow, RewatchJumpRows.DecideRowState(rows[6], facts, current));
+            Assert.Equal(RewatchJumpRowState.None, RewatchJumpRows.DecideRowState(rows[0], facts, current));
+        }
+
+        [Fact]
+        public void CurrentPhase_IsNoneOnThePad_AndFollowsTheWatchedLine()
+        {
+            List<MissionProfileRow> rows = Rows();
+            rows.Add(Row("lander-orbit", MissionProfileRowKind.Phase, 1200.0, ProfilePhaseKind.Orbit, line: "L2"));
+            Assert.Null(RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", 995.0));
+            Assert.Equal("ascent", RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", 1250.0));
+            Assert.Equal("lander-orbit", RewatchJumpRows.FindCurrentPhaseKey(rows, "L2", 1250.0));
+            Assert.Equal("surface", RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", 5250.0));
+        }
+
+        [Fact]
+        public void WatchedLine_IsTheLineHoldingTheRecording_ElseTheFirstDrawn()
+        {
+            var profile = new MissionProfile();
+            var l1 = new MissionProfileLine { LineId = "L1" };
+            l1.Pieces.Add(new Recording { RecordingId = "rec-a" });
+            var l2 = new MissionProfileLine { LineId = "L2" };
+            l2.Pieces.Add(new Recording { RecordingId = "rec-b" });
+            l1.Children.Add(l2);
+            profile.Lines.Add(l1);
+            Assert.Equal("L2", RewatchJumpRows.ResolveWatchedLineId(profile, "rec-b"));
+            Assert.Equal("L1", RewatchJumpRows.ResolveWatchedLineId(profile, "rec-a"));
+            Assert.Equal("L1", RewatchJumpRows.ResolveWatchedLineId(profile, "nope"));
+            Assert.Null(RewatchJumpRows.ResolveWatchedLineId(null, "rec-a"));
+        }
+
+        [Fact]
+        public void NextAndLast_PickTheEarliestAndLatestMomentAhead()
+        {
+            List<MissionProfileRow> rows = Rows();
+            Assert.Equal("stage", RewatchJumpRows.FindNextMoment(rows, 1000.0).Key);
+            Assert.Equal("orbit", RewatchJumpRows.FindNextMoment(rows, 1048.5).Key);
+            // The last moment ahead: the touchdown and the surface stay share 5170; table order wins.
+            Assert.Equal("touch", RewatchJumpRows.FindLastMoment(rows, 1000.0).Key);
+            Assert.Null(RewatchJumpRows.FindNextMoment(rows, 5169.0));
+            // A debris line's later moment is no moment of the watched line.
+            rows.Add(Row("debris-end", MissionProfileRowKind.Event, 9000.0, ev: ProfileEventKind.Splashdown, line: "L9"));
+            Assert.Equal("debris-end", RewatchJumpRows.FindLastMoment(rows, 1000.0).Key);
+            Assert.Equal("touch", RewatchJumpRows.FindLastMoment(rows, 1000.0, "L1").Key);
+            Assert.Equal("stage", RewatchJumpRows.FindNextMoment(rows, 1000.0, "L1").Key);
+        }
+
+        // catches: the screen message naming no body for an event (its phase's body is the one).
+        [Fact]
+        public void Request_TakesTheBodyFromTheRowOrTheRowAbove()
+        {
+            List<MissionProfileRow> rows = Rows();
+            RewatchJumpRequest r = RewatchJumpRows.BuildRequest(rows, rows[6], "profile");
+            Assert.Equal("touch", r.RowKey);
+            Assert.Equal("Mun", r.Body);
+            Assert.Equal(5170.0, r.TargetUT);
+            Assert.Equal(30.0, r.LeadSeconds);
+            Assert.Equal("Mun", RewatchJumpRows.BuildRequest(rows, rows[7], "profile").Body);
+            Assert.Equal("Kerbin", RewatchJumpRows.BuildRequest(rows, rows[1], "profile").Body);
+        }
+
+        // catches: a jump hover outgrowing the Profile window's one-line strip.
+        [Fact]
+        public void JumpHovers_FitTheProfileStrip()
+        {
+            int budget = TooltipEchoBox.BudgetChars(MissionProfileWindowUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
+            foreach (string tip in new[] { RewatchJumpRows.AheadTooltip, RewatchJumpRows.AheadArrivalTooltip,
+                RewatchJumpRows.TargetTooltip, RewatchJumpRows.PassedTooltip, RewatchJumpRows.CurrentTooltip,
+                RewatchJumpRows.NotNowTooltip })
+            {
+                Assert.DoesNotContain("\n", tip);
+                Assert.True(tip.Length <= budget, tip);
+            }
+        }
+
+        // ------------------------------------------------------------------ the ladder
+
+        // catches: the shared ladder losing the harness verb's answers (2.5 s a rung, 0.5 s at 5x).
+        [Theory]
+        [InlineData(0.0, 0)]
+        [InlineData(2.0, 0)]
+        [InlineData(2.5, 1)]
+        [InlineData(24.9, 1)]
+        [InlineData(25.0, 2)]
+        [InlineData(250.0, 4)]
+        [InlineData(1e7, 7)]
+        public void SharedLadder_KeepsTheHarnessVerbsMargins(double remaining, int expected)
+        {
+            Assert.Equal(expected, TestCommandWarpToUT.SelectRateIndex(remaining, Rails, 7, 0.0));
+            Assert.Equal(expected, WarpLadder.SelectRateIndex(remaining, Rails, 7, 0.0,
+                TestCommandWarpToUT.MinRealSecondsAtRate, TestCommandWarpToUT.BottomRungMinRealSeconds));
+        }
+
+        // catches: the jump stepping down as slowly as the lane verb (22 s a tenfold step), or not
+        // through the shared stepped slowdown (each lower rung's 1 s ease plus its 1 s hold, then
+        // one Update): 5x needs 3.1 s, 10x 15.7, 50x 56.5, 100x 182.5, 1000x 850.5, 10000x
+        // 7530.5, 100000x 74330.5 game seconds to the target.
+        [Theory]
+        [InlineData(3.09, 0)]
+        [InlineData(3.11, 1)]
+        [InlineData(15.71, 2)]
+        [InlineData(56.51, 3)]
+        [InlineData(182.49, 3)]
+        [InlineData(182.51, 4)]
+        [InlineData(850.51, 5)]
+        [InlineData(7530.6, 6)]
+        [InlineData(74331.0, 7)]
+        [InlineData(1e7, 7)]
+        public void JumpLadder_IsTheSteppedSlowdown(double remaining, int expected)
+        {
+            Assert.Equal(expected, RewatchJumpDrive.SelectRateIndex(0.0, remaining, double.NaN, Rails, 7, 0.02));
+            Assert.Equal(WarpLadder.SteppedRateIndex(remaining, Rails, 7, 0, RewatchDecisions.WarpStepSettleRealSeconds,
+                RewatchDecisions.WarpStepEaseRealSeconds, 0.02), RewatchJumpDrive.SelectRateIndex(0.0, remaining, double.NaN, Rails, 7, 0.02));
+        }
+
+        // catches: a chain seam crossed above the seam cap (the far watch's hand-over then misses the
+        // successor), and the cap held after the seam's pass window.
+        [Fact]
+        public void JumpLadder_SlowsToTheSeamCap_AcrossASeam()
+        {
+            // Far from the seam: the top rung.
+            Assert.Equal(7, RewatchJumpDrive.SelectRateIndex(0.0, 1e7, 1e6, Rails, 7, 0.02));
+            // Above the cap a rung needs its stepped descent to 100x plus one Update, ending
+            // SeamLeadSeconds (120) before the seam: 1000x 120 + 550 + 20 s, 10000x 120 + 7050 + 200 s.
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 691.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 689.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(6, RewatchJumpDrive.SelectRateIndex(1e6 - 7371.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 7369.0, 1e7, 1e6, Rails, 7, 0.02));
+            // Inside the 120 s lead: the cap.
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 119.0, 1e7, 1e6, Rails, 7, 0.02));
+            // 300 s left: 100x (the cap).
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e7, 1e6, Rails, 7, 0.02));
+            // Inside the pass window: still the cap.
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 + 10.0, 1e7, 1e6, Rails, 7, 0.02));
+            // A rung under the cap is never lifted: near the target the target's slowdown wins.
+            Assert.Equal(1, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e6 - 290.0, 1e6, Rails, 7, 0.02));
+            Assert.Equal(0, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e6 - 297.0, 1e6, Rails, 7, 0.02));
+            // A ladder with no rung at or under the cap but 1x: the seam's descent ends at 1x.
+            var steep = new[] { 1f, 1000f, 100000f };
+            Assert.Equal(0, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e7, 1e6, steep, 2, 0.02));
+        }
+
+        [Fact]
+        public void NextSeam_IsTheFirstNotCleared_BeforeTheTarget()
+        {
+            var seams = new List<double> { 5000.0, 2000.0, 9000.0 };
+            Assert.Equal(2000.0, RewatchJumpDrive.NextSeamUT(seams, 1000.0, 8000.0));
+            Assert.Equal(2000.0, RewatchJumpDrive.NextSeamUT(seams, 2000.0 + RewatchJumpDrive.SeamPassSeconds - 1.0, 8000.0));
+            Assert.Equal(5000.0, RewatchJumpDrive.NextSeamUT(seams, 2000.0 + RewatchJumpDrive.SeamPassSeconds, 8000.0));
+            Assert.True(double.IsNaN(RewatchJumpDrive.NextSeamUT(seams, 6000.0, 8000.0)));
+            Assert.True(double.IsNaN(RewatchJumpDrive.NextSeamUT(null, 0.0, 8000.0)));
+        }
+
+        // ------------------------------------------------------------------ the tick
+
+        private static RewatchJumpTickInputs Inputs(double now, double target, int current, int lastApplied = -1,
+            int lastRequested = -1)
+        {
+            return new RewatchJumpTickInputs
+            {
+                Watching = true, StateName = "Watching", NowUT = now, TargetUT = target, SeamUT = double.NaN,
+                CurrentRateIndex = current, LastAppliedIndex = lastApplied, LastRequestedIndex = lastRequested,
+                Rates = Rails, CeilingIndex = 7, TickRealS = 0.02,
+                CurrentRate = current >= 0 && current < Rails.Length ? Rails[current] : 1f,
+            };
+        }
+
+        [Fact]
+        public void Tick_CancelsOnStateKeyOrAForeignRate()
+        {
+            RewatchJumpTickInputs i = Inputs(0, 1e6, 3, 3, 3);
+            i.Watching = false;
+            i.StateName = "Ending";
+            RewatchJumpTickResult r = RewatchJumpDrive.DecideTick(i);
+            Assert.Equal(RewatchJumpStep.Cancel, r.Step);
+            Assert.Equal("state-Ending", r.Reason);
+            i = Inputs(0, 1e6, 3, 3, 3);
+            i.WarpKeyPressed = true;
+            Assert.Equal("warp-key", RewatchJumpDrive.DecideTick(i).Reason);
+            // The rate moved without the jump (the player's warp UI, an end-spawn drop).
+            Assert.Equal("rate-changed", RewatchJumpDrive.DecideTick(Inputs(0, 1e6, 2, 3, 3)).Reason);
+            // Before the first request any rate is the jump's to change.
+            Assert.Equal(RewatchJumpStep.SetRate, RewatchJumpDrive.DecideTick(Inputs(0, 1e6, 2)).Step);
+        }
+
+        [Fact]
+        public void Tick_PausedHolds_ArrivalDropsTo1xThenArrives()
+        {
+            RewatchJumpTickInputs i = Inputs(0, 1e6, 3, 3, 3);
+            i.Paused = true;
+            Assert.Equal(RewatchJumpStep.Paused, RewatchJumpDrive.DecideTick(i).Step);
+            RewatchJumpTickResult drop = RewatchJumpDrive.DecideTick(Inputs(1e6 - 0.1, 1e6, 1, 1, 1));
+            Assert.Equal(RewatchJumpStep.SetRate, drop.Step);
+            Assert.Equal(0, drop.RateIndex);
+            Assert.True(drop.Instant);
+            Assert.Equal(RewatchJumpStep.Arrived, RewatchJumpDrive.DecideTick(Inputs(1e6 - 0.1, 1e6, 0, 0, 0)).Step);
+        }
+
+        // catches: a stop Parsek owns leaving the clock at the rate the jump set (up to 100000x).
+        [Fact]
+        public void CancelKeepsRate_OnlyForThePlayersOwnRate()
+        {
+            Assert.True(RewatchJumpDrive.CancelKeepsRate("warp-key"));
+            Assert.True(RewatchJumpDrive.CancelKeepsRate("rate-changed"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("profile-stop"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("player"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("retarget-jump-target-passed"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("state-Ending"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate(null));
+        }
+
+        // catches: rails ladder indices sent to stock's physics (LOW) mode, which clamps them to 4x.
+        [Fact]
+        public void Tick_PhysicsWarp_DropsTo1xThenAsksForRails()
+        {
+            RewatchJumpTickInputs i = Inputs(0, 1e6, 2);
+            i.LowMode = true;
+            RewatchJumpTickResult drop = RewatchJumpDrive.DecideTick(i);
+            Assert.Equal(RewatchJumpStep.SetRate, drop.Step);
+            Assert.Equal(0, drop.RateIndex);
+            Assert.True(drop.Instant);
+            i = Inputs(0, 1e6, 0, 0, 0);
+            i.LowMode = true;
+            Assert.Equal(RewatchJumpStep.RailsMode, RewatchJumpDrive.DecideTick(i).Step);
+            // A warp key still cancels first.
+            i.WarpKeyPressed = true;
+            Assert.Equal("warp-key", RewatchJumpDrive.DecideTick(i).Reason);
+        }
+
+        // catches: a rung stock clamped asked again every frame, and a planned step set instantly
+        // (the stepped slowdown plans every step down as stock's 1 s ease, and every step up eases).
+        [Fact]
+        public void Tick_DoesNotReaskAClampedRung_AndEasesOnlyAPlannedStep()
+        {
+            // Asked 7, stock applied 5: hold while the ladder still wants 7.
+            Assert.Equal(RewatchJumpStep.Hold, RewatchJumpDrive.DecideTick(Inputs(0, 1e7, 5, 5, 7)).Step);
+            // Several rungs down at once: instant (stock's ease would start from 100000x).
+            RewatchJumpTickResult down = RewatchJumpDrive.DecideTick(Inputs(0, 300, 7, 7, 7));
+            Assert.Equal(RewatchJumpStep.SetRate, down.Step);
+            Assert.Equal(4, down.RateIndex);
+            Assert.True(down.Instant);
+            // One rung down from a settled rate: eased.
+            RewatchJumpTickResult last = RewatchJumpDrive.DecideTick(Inputs(0, 3.0, 1, 1, 1));
+            Assert.Equal(0, last.RateIndex);
+            Assert.False(last.Instant);
+            // The same step while the climb into the rung still eases: instant, never a jump back up.
+            RewatchJumpTickInputs easing = Inputs(0, 3.0, 1, 1, 1);
+            easing.CurrentRate = 3f;
+            Assert.True(RewatchJumpDrive.DecideTick(easing).Instant);
+            // An instant step down while a climb still eases never sets a rung above the live rate.
+            RewatchJumpTickInputs climbing = Inputs(0, 300, 7, 7, 7);
+            climbing.CurrentRate = 60f;
+            RewatchJumpTickResult low = RewatchJumpDrive.DecideTick(climbing);
+            Assert.True(low.Instant);
+            Assert.Equal(3, low.RateIndex);
+            RewatchJumpTickResult up = RewatchJumpDrive.DecideTick(Inputs(0, 1e7, 0));
+            Assert.Equal(7, up.RateIndex);
+            Assert.False(up.Instant);
+        }
+
+        [Fact]
+        public void StartMessage_NamesTheRowTheBodyAndTheClock()
+        {
+            Assert.Equal("Warping to Descent (Minmus), T+30d 0:50:00",
+                RewatchJumpDrive.FormatStartMessage("Descent", "Minmus", "T+30d 0:50:00"));
+            Assert.Equal("Warping to Descent, T+1:00", RewatchJumpDrive.FormatStartMessage("Descent", null, "T+1:00"));
+        }
+
+        // ------------------------------------------------------------------ F and the lock
+
+        // catches: F acting in a normal watch (owner ruling: normal watch stays simple), while the
+        // rewatch enters or ends, or while a text field takes typing.
+        [Theory]
+        [InlineData((int)RewatchState.Idle, false, false)]
+        [InlineData((int)RewatchState.Entering, false, false)]
+        [InlineData((int)RewatchState.Watching, false, true)]
+        [InlineData((int)RewatchState.Watching, true, false)]
+        [InlineData((int)RewatchState.Ending, false, false)]
+        [InlineData((int)RewatchState.Restoring, false, false)]
+        public void FKey_TogglesTheProfile_OnlyWhileWatchingARewatch(int state, bool textFocused, bool expected)
+        {
+            Assert.Equal(expected, RewatchJumpDrive.FKeyTogglesProfile((RewatchState)state, textFocused));
+        }
+
+        // catches: stock's F (SAS hold) left live on the rewatch drone, or locked in a normal far watch.
+        [Fact]
+        public void InputLock_TakesSasOnlyOnTheRewatchDrone()
+        {
+            Assert.Equal(FarWatchController.InputLockMask | ControlTypes.SAS, FarWatchController.InputLockMaskFor(true));
+            Assert.Equal(FarWatchController.InputLockMask, FarWatchController.InputLockMaskFor(false));
+            Assert.Equal((ControlTypes)0, FarWatchController.InputLockMask & ControlTypes.SAS);
+        }
+
+        // catches: F wired outside the rewatch gate, or the main window's closed state hiding the
+        // Profile window F opened.
+        [Fact]
+        public void Wiring_FIsPolledBesideWAndTheProfileDrawsAlone()
+        {
+            string src = ParsekFlightSourceFiles.ReadAll(SourceRoot());
+            Assert.Contains("bool fKey = Input.GetKeyDown(KeyCode.F);", src);
+            Assert.Contains("RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused())", src);
+            Assert.Contains("ui.DrawMissionProfileWindowIfOpen(windowRect);", src);
+            string far = File.ReadAllText(Path.Combine(SourceRoot(), "Controllers", "FarWatchController.cs"));
+            Assert.Contains("ControlTypes mask = InputLockMaskFor(rewatch);", far);
+        }
+
+        private static string SourceRoot()
+        {
+            return Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek"));
+        }
+
+        // ------------------------------------------------------------------ the session
+
+        [Fact]
+        public void Session_NotWatching_RefusesTheJump()
+        {
+            RewatchSession.SetStateForTesting(RewatchState.Ending, "tree-1", "rec-a");
+            ut = 1000.0;
+            string refusal = RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "orbit", TargetUT = 2000.0 });
+            Assert.Equal(RewatchJumpDrive.RefusedNotWatching, refusal);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump refused reason=jump-not-watching"));
+            Assert.False(RewatchSession.IsJumpPending);
+        }
+
+        [Fact]
+        public void Session_PassedTarget_IsRefused()
+        {
+            Watching();
+            ut = 1999.0;
+            Assert.Equal(RewatchJumpDrive.RefusedPassed,
+                RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "orbit", TargetUT = 2000.0 }));
+        }
+
+        // catches: the jump started inside the GUI press, a ladder that overshoots, or arrival not
+        // at 1x; and the start's one screen message.
+        [Fact]
+        public void Session_JumpWarpsAndArrivesAt1x_WithinOneSecond()
+        {
+            Watching();
+            ut = 1000.0;
+            var req = new RewatchJumpRequest
+            {
+                RowKey = "descent", Label = "Descent", Body = "Mun", RowUT = 1e6 + 10.0, TargetUT = 1e6,
+                LeadSeconds = 10.0, Source = "profile",
+            };
+            Assert.Null(RewatchSession.RequestJump(req));
+            Assert.True(RewatchSession.IsJumpPending);
+            Assert.NotEqual(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+            Assert.Empty(requests);
+            int frames = 0;
+            while (RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived && frames < 100000)
+            {
+                Frame();
+                frames++;
+            }
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            Assert.Equal(0, warpIndex);
+            Assert.True(Math.Abs(RewatchSession.LastJumpErrorSeconds) < 1.0, RewatchSession.LastJumpErrorSeconds.ToString());
+            Assert.True(RewatchSession.LastJumpArrivedUT <= 1e6 + 0.05);
+            Assert.Equal(100000.0, RewatchSession.LastJumpMaxRate);
+            Assert.Contains(7, requests);
+            Assert.Single(screenMessages.Where(m => m.StartsWith("Warping to Descent (Mun), T+", StringComparison.Ordinal)));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump start row=descent") && l.Contains("targetUT=1000000.0"));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump ladder requested=7"));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump arrived row=descent") && l.Contains("errS="));
+            // About 24 real seconds for 1e6 game seconds: 1 s easing up, about 9 s at 100000x,
+            // six rungs of 2 s each and the last ease to 1x.
+            Assert.True(realNow < 40f, "realS=" + realNow);
+        }
+
+        // catches: a jump that never reaches the top rung, skips or revisits a rung on its way
+        // down, holds a rung much longer or shorter than stock's 1 s ease plus the 1 s hold, sets a
+        // step instantly, or lands off target or above 1x.
+        [Fact]
+        public void Session_JumpFromFarAway_ReachesTheTop_StepsDownEveryRung_ArrivesAt1xOnTarget()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "far", TargetUT = 2e6, RowUT = 2e6 }));
+            for (int f = 0; f < 100000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+                Frame();
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            Assert.Equal(0, warpIndex);
+            // The arrival (0.25 s before the target) comes in the last moments of the final ease
+            // to 1x; the ease then ends about at the target.
+            Assert.InRange(LiveRate(), 1.0, 2.0);
+            double oneXUT = double.NaN;
+            for (int f = 0; f < 100 && double.IsNaN(oneXUT); f++)
+            {
+                if (LiveRate() <= RewatchDecisions.OneXRate)
+                    oneXUT = ut;
+                else
+                    Frame();
+            }
+            Assert.Equal(8, requests.Count);
+            Assert.Equal(new[] { 7, 6, 5, 4, 3, 2, 1, 0 }, requests.ToArray());
+            Assert.All(instants, instant => Assert.False(instant));
+            for (int k = 2; k < requestReals.Count; k++)
+                Assert.InRange(requestReals[k] - requestReals[k - 1], 1.8f, 2.25f);
+            // 1x reached about at the target, then the arrival within the tolerance.
+            Assert.InRange(2e6 - oneXUT, -0.1, 0.25);
+            Assert.True(Math.Abs(RewatchSession.LastJumpErrorSeconds) < RewatchJumpDrive.ArrivalToleranceSeconds,
+                RewatchSession.LastJumpErrorSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(100000.0, RewatchSession.LastJumpMaxRate);
+            Assert.Contains(logLines, l => l.Contains("Jump ladder requested=6") && l.Contains("instant=false"));
+        }
+
+        // catches: a seam crossed above the cap rung (or with the ease from 1000x far from done),
+        // the seams not counted, or a step set instantly.
+        [Fact]
+        public void Session_CrossesEverySeamAtTheCap()
+        {
+            Watching();
+            ut = 1000.0;
+            RewatchSession.JumpSeamsForTesting = () => new List<double> { 300000.0, 600000.0 };
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "r", TargetUT = 1e6, RowUT = 1e6 }));
+            double maxRungAtSeam = 0;
+            double maxLiveAtSeam = 0;
+            for (int f = 0; f < 100000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+            {
+                double before = ut;
+                double live = 0;
+                RewatchSession.Tick();
+                live = LiveRate();
+                ut += live * 0.02;
+                realNow += 0.02f;
+                foreach (double seam in new[] { 300000.0, 600000.0 })
+                    if (before <= seam && ut >= seam)
+                    {
+                        maxRungAtSeam = Math.Max(maxRungAtSeam, Rails[warpIndex]);
+                        maxLiveAtSeam = Math.Max(maxLiveAtSeam, live);
+                    }
+            }
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            Assert.True(maxRungAtSeam <= RewatchJumpDrive.SeamRateCap, "rung at a seam " + maxRungAtSeam);
+            // The descent to the cap ends SeamLeadSeconds before the seam, so the successor's
+            // 120 s build window runs at the cap: the live rate at the seam is the cap itself.
+            Assert.True(maxLiveAtSeam <= RewatchJumpDrive.SeamRateCap + 0.01, "live rate at a seam " + maxLiveAtSeam);
+            Assert.Equal(2, RewatchSession.LastJumpSeamsCrossed);
+            // Every step but the arrival's is eased, and the jump went above the cap between seams.
+            Assert.All(instants, instant => Assert.False(instant));
+            Assert.Contains(7, requests);
+        }
+
+        [Fact]
+        public void Session_AWarpKeyCancels_AndLeavesTheRate()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "r", TargetUT = 1e6, RowUT = 1e6 }));
+            for (int f = 0; f < 200; f++)
+                Frame();
+            int before = warpIndex;
+            Assert.True(before > 0);
+            warpKey = true;
+            Frame();
+            Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
+            Assert.Equal("warp-key", RewatchSession.LastJumpCancelReason);
+            Assert.NotEqual(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+            Assert.Contains(logLines, l => l.Contains("Jump cancelled reason=warp-key"));
+            int count = requests.Count;
+            warpKey = false;
+            Frame();
+            Assert.Equal(count, requests.Count);
+        }
+
+        [Fact]
+        public void Session_AnotherRowRetargets_TheStopCancels()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Frame();
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "b", TargetUT = 2e6, RowUT = 2e6 }));
+            RewatchJumpFacts facts = RewatchSession.ReadJumpFacts("tree-1");
+            Assert.Equal("b", facts.TargetRowKey);
+            Frame();
+            Assert.Equal("b", RewatchSession.RunningJump.RowKey);
+            Assert.Contains(logLines, l => l.Contains("Jump retarget row=b"));
+            for (int f = 0; f < 200; f++)
+                Frame();
+            Assert.True(warpIndex > 0);
+            RewatchSession.RequestCancelJump("profile-stop");
+            Frame();
+            Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
+            Assert.Equal("profile-stop", RewatchSession.LastJumpCancelReason);
+            // The `x` stops the warp: back to 1x, not left at the rate the jump set.
+            Assert.Equal(0, warpIndex);
+            Assert.Contains(logLines, l => l.Contains("Jump cancelled reason=profile-stop") && l.Contains("time warp back to 1x"));
+        }
+
+        // catches: a retarget that cannot start leaving the running jump's top rate on.
+        [Fact]
+        public void Session_ARetargetThatCannotStart_DropsTo1x()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e7, RowUT = 1e7 }));
+            for (int f = 0; f < 200; f++)
+                Frame();
+            Assert.True(warpIndex > 0);
+            // Ahead of the clock when pressed, behind it by the next Update at this rate.
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "b", TargetUT = ut + 3, RowUT = ut + 3 }));
+            ut += 10;
+            Frame();
+            Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
+            Assert.StartsWith("retarget-", RewatchSession.LastJumpCancelReason);
+            Assert.Equal(0, warpIndex);
+        }
+
+        // catches: the ladder driving stock's physics warp (clamped at 4x, never arriving).
+        [Fact]
+        public void Session_PhysicsWarpAtThePress_GoesTo1xAndWaitsForRails()
+        {
+            bool low = true;
+            RewatchSession.LowWarpModeForTesting = () => low;
+            Watching();
+            ut = 1000.0;
+            warpIndex = 2;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Frame();
+            Assert.Equal(0, warpIndex);
+            Frame();
+            Assert.Equal(0, warpIndex);
+            Assert.Equal(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+            low = false;
+            for (int f = 0; f < 50; f++)
+                Frame();
+            Assert.True(warpIndex > 2);
+        }
+
+        [Fact]
+        public void Session_EndingCancelsARunningJump()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Frame();
+            RewatchSession.RequestEnd(RewatchLeaveReason.MissionEnded);
+            Frame();
+            Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
+            Assert.Equal("state-Ending", RewatchSession.LastJumpCancelReason);
+        }
+
+        // catches: the cells drawn in another mission's Profile, or outside the visit.
+        [Fact]
+        public void Facts_OnlyForTheRewatchedTree()
+        {
+            Watching("tree-1");
+            ut = 1234.0;
+            Assert.True(RewatchSession.ReadJumpFacts("tree-1").InVisit);
+            Assert.True(RewatchSession.ReadJumpFacts("tree-1").Watching);
+            Assert.Equal("rec-b", RewatchSession.ReadJumpFacts("tree-1").WatchedRecordingId);
+            Assert.False(RewatchSession.ReadJumpFacts("tree-2").InVisit);
+            RewatchSession.SetStateForTesting(RewatchState.Idle, null, null);
+            Assert.False(RewatchSession.ReadJumpFacts("tree-1").InVisit);
+        }
+
+        // ------------------------------------------------------------------ the seam
+
+        [Theory]
+        [InlineData("next", null, null, null)]
+        [InlineData("last", null, null, null)]
+        [InlineData(null, "L1/phase/3", null, null)]
+        [InlineData(null, null, "1234.5", null)]
+        [InlineData(null, null, null, TestCommandRewatch.JumpTargetMissingReason)]
+        [InlineData("next", "k", null, TestCommandRewatch.JumpTargetAmbiguousReason)]
+        [InlineData("first", null, null, TestCommandRewatch.ToInvalidReason)]
+        [InlineData(null, "  ", null, TestCommandRewatch.RowNotFoundReason)]
+        [InlineData(null, null, "soon", TestCommandRewatch.UtInvalidReason)]
+        [InlineData(null, null, "NaN", TestCommandRewatch.UtInvalidReason)]
+        public void Seam_ParsesTheJumpsTarget(string to, string row, string utArg, string expected)
+        {
+            string reason = TestCommandRewatch.TryParseArgs("jump", null, null, null, to, row, utArg,
+                out TestCommandRewatch.Args args);
+            Assert.Equal(expected, reason);
+            if (expected == null)
+                Assert.Equal(RewatchOp.Jump, args.Op);
+        }
+
+        [Fact]
+        public void Seam_OtherOpsDoNotReadTheJumpsKeys()
+        {
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("status", null, null, null, "next", null, null, out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jump", "latest", null, null, "next", null, null, out _));
+            Assert.Null(TestCommandRewatch.TryParseArgs("status", null, null, null, out _));
+        }
+
+        [Fact]
+        public void Seam_ResolvesNextLastRowAndUt()
+        {
+            List<MissionProfileRow> rows = Rows();
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, "last", null, null, out var last);
+            Assert.Null(TestCommandRewatch.ResolveJump(last, rows, 1000.0, out RewatchJumpRequest r));
+            Assert.Equal("touch", r.RowKey);
+            Assert.Equal("seam", r.Source);
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, "end", null, out var endRow);
+            Assert.Equal(TestCommandRewatch.RowNotFoundReason, TestCommandRewatch.ResolveJump(endRow, rows, 1000.0, out _));
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, "next", null, null, out var next);
+            Assert.Equal(TestCommandRewatch.NoLaterRowReason, TestCommandRewatch.ResolveJump(next, rows, 5200.0, out _));
+            Assert.Equal(TestCommandRewatch.NoProfileReason, TestCommandRewatch.ResolveJump(next, null, 0.0, out _));
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, null, "4000", out var u);
+            Assert.Null(TestCommandRewatch.ResolveJump(u, null, 0.0, out RewatchJumpRequest ur));
+            Assert.Equal(4000.0, ur.TargetUT);
+            Assert.Equal(0.0, ur.LeadSeconds);
+        }
+
+        [Theory]
+        [InlineData(false, (int)RewatchJumpOutcome.None, true, true, 1.0, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(false, (int)RewatchJumpOutcome.None, false, true, 1.0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(false, (int)RewatchJumpOutcome.None, true, true, 11.0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, true, 30.0, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, false, 30.0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Arrived, false, true, 30.0, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(true, (int)RewatchJumpOutcome.Cancelled, false, true, 30.0, (int)RewatchCompletion.CompleteFailed)]
+        public void Seam_JumpCompletion(bool started, int outcome, bool pending, bool inVisit, double elapsed, int expected)
+        {
+            Assert.Equal((RewatchCompletion)expected, TestCommandRewatch.DecideJumpCompletion(started,
+                (RewatchJumpOutcome)outcome, pending, inVisit, elapsed));
+        }
+
+        [Fact]
+        public void Seam_JumpPayloadIsInvariant()
+        {
+            System.Globalization.CultureInfo saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                string text = TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildJumpPayload("L1/p 3", 1000.5,
+                    10.25, 1000.4, -0.1, 100000, 2, "rec"));
+                Assert.Equal("row=L1/p_3 targetUT=1000.5 fromUT=10.25 ut=1000.4 errS=-0.1 maxRate=100000 seams=2 watched=rec",
+                    text);
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        // catches: the seam's row pick building another request than the row's `>` (owner ruling
+        // 2026-12-02: the test commands do what the Profile window's buttons do).
+        [Fact]
+        public void Seam_RowPick_IsTheButtonsRequest_ButForTheSource()
+        {
+            List<MissionProfileRow> rows = Rows();
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, "descent", null, out var args);
+            Assert.Null(TestCommandRewatch.ResolveJump(args, rows, 1000.0, "L1", out RewatchJumpRequest seam));
+            RewatchJumpRequest button = RewatchJumpRows.BuildRequest(rows, rows[5], "profile");
+            Assert.Equal("seam", seam.Source);
+            Assert.Equal(button.RowKey, seam.RowKey);
+            Assert.Equal(button.Label, seam.Label);
+            Assert.Equal(button.Body, seam.Body);
+            Assert.Equal(button.RowUT, seam.RowUT);
+            Assert.Equal(button.TargetUT, seam.TargetUT);
+            Assert.Equal(button.LeadSeconds, seam.LeadSeconds);
+        }
+
+        // catches: the jump's reply timing read by another op, a bad value taken as arrive, or
+        // await=start changing the press (only the reply moment moves).
+        [Theory]
+        [InlineData("jump", null, null, false)]
+        [InlineData("jump", "arrive", null, false)]
+        [InlineData("jump", "start", null, true)]
+        [InlineData("jump", "Start", TestCommandRewatch.AwaitInvalidReason, false)]
+        [InlineData("jump", "", TestCommandRewatch.AwaitInvalidReason, false)]
+        [InlineData("status", "start", TestCommandRewatch.ArgUnreadReason, false)]
+        [InlineData("jumpstop", "start", TestCommandRewatch.ArgUnreadReason, false)]
+        [InlineData("profile", "arrive", TestCommandRewatch.ArgUnreadReason, false)]
+        [InlineData("jumps", "start", TestCommandRewatch.OpInvalidReason, false)]
+        public void Seam_ParsesTheJumpsAwait(string op, string awaitArg, string expected, bool awaitStart)
+        {
+            string to = op == "jump" ? "next" : null;
+            string reason = TestCommandRewatch.TryParseArgs(op, null, null, null, to, null, null, null, awaitArg,
+                out TestCommandRewatch.Args args);
+            Assert.Equal(expected, reason);
+            if (expected == null)
+            {
+                Assert.Equal(awaitStart, args.AwaitStart);
+                Assert.Equal("next", args.To);
+            }
+            Assert.Contains(TestCommandRewatch.AwaitKey, TestCommandRewatch.ArgKeys);
+            Assert.Equal(new[] { "arrive", "start" }, TestCommandRewatch.AwaitValues);
+        }
+
+        [Fact]
+        public void Seam_AwaitStart_ResolvesTheSameRequest()
+        {
+            List<MissionProfileRow> rows = Rows();
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, "descent", null, null, null, out var plain);
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, "descent", null, null, "start", out var early);
+            Assert.Null(TestCommandRewatch.ResolveJump(plain, rows, 1000.0, "L1", out RewatchJumpRequest a));
+            Assert.Null(TestCommandRewatch.ResolveJump(early, rows, 1000.0, "L1", out RewatchJumpRequest b));
+            Assert.Equal(a.RowKey, b.RowKey);
+            Assert.Equal(a.TargetUT, b.TargetUT);
+            Assert.Equal(a.Source, b.Source);
+        }
+
+        [Theory]
+        [InlineData(false, (int)RewatchJumpOutcome.None, true, true, 1.0, 0, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(false, (int)RewatchJumpOutcome.None, false, true, 1.0, 0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(false, (int)RewatchJumpOutcome.None, true, true, 11.0, 0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, true, 1.0, 0, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, true, 1.0, 1, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, false, 1.0, 3, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Arrived, false, true, 1.0, 0, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(true, (int)RewatchJumpOutcome.Cancelled, false, true, 1.0, 0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Cancelled, false, true, 1.0, 4, (int)RewatchCompletion.CompleteFailed)]
+        public void Seam_JumpStartCompletion(bool started, int outcome, bool pending, bool inVisit, double elapsed,
+            int rateIndex, int expected)
+        {
+            Assert.Equal((RewatchCompletion)expected, TestCommandRewatch.DecideJumpStartCompletion(started,
+                (RewatchJumpOutcome)outcome, pending, inVisit, elapsed, rateIndex));
+        }
+
+        // catches: await=start answering before the ladder's first rung, i.e. with nothing to stop.
+        [Fact]
+        public void Session_AwaitStart_AnswersOnceTheJumpRunsAbove1x()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Func<RewatchCompletion> poll = () => TestCommandRewatch.DecideJumpStartCompletion(
+                RewatchSession.JumpCount > 0, RewatchSession.LastJumpOutcome, RewatchSession.IsJumpPending, true, 0.5,
+                RewatchSession.CurrentWarpRateIndex);
+            Assert.Equal(RewatchCompletion.KeepWaiting, poll());
+            int frames = 0;
+            while (poll() == RewatchCompletion.KeepWaiting && frames < 1000)
+            {
+                Frame();
+                frames++;
+            }
+            Assert.Equal(RewatchCompletion.CompleteOk, poll());
+            Assert.Equal(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+            Assert.True(RewatchSession.CurrentWarpRate > 1f);
+            // The x can now be pressed mid-jump.
+            Assert.Null(TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-1")));
+        }
+
+        [Fact]
+        public void Seam_JumpStartPayloadIsInvariant()
+        {
+            System.Globalization.CultureInfo saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                Assert.Equal("row=L1/p_3 targetUT=1000.5 fromUT=10.25 ut=20.75 rate=5 seams=0 started=true outcome=Running",
+                    TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildJumpStartPayload("L1/p 3", 1000.5, 10.25,
+                        20.75, 5f, 0, RewatchJumpOutcome.Running)));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        // ------------------------------------------------------------------ the seam: op=profile
+
+        [Theory]
+        [InlineData(null, (int)RewatchProfileShow.Toggle, null)]
+        [InlineData("toggle", (int)RewatchProfileShow.Toggle, null)]
+        [InlineData("open", (int)RewatchProfileShow.Open, null)]
+        [InlineData("close", (int)RewatchProfileShow.Close, null)]
+        [InlineData("Open", 0, TestCommandRewatch.ShowInvalidReason)]
+        [InlineData("", 0, TestCommandRewatch.ShowInvalidReason)]
+        public void Seam_ParsesTheProfileShow(string show, int expectedShow, string expected)
+        {
+            string reason = TestCommandRewatch.TryParseArgs("profile", null, null, null, null, null, null, show,
+                out TestCommandRewatch.Args args);
+            Assert.Equal(expected, reason);
+            Assert.Equal(RewatchOp.Profile, args.Op);
+            if (expected == null)
+                Assert.Equal((RewatchProfileShow)expectedShow, args.Show);
+        }
+
+        // catches: a key read by an op that ignores it (a spec would believe it was honoured).
+        [Fact]
+        public void Seam_ProfileAndJumpStopReadOnlyTheirKeys()
+        {
+            Assert.Null(TestCommandRewatch.TryParseArgs("jumpstop", null, null, null, null, null, null, null,
+                out TestCommandRewatch.Args stop));
+            Assert.Equal(RewatchOp.JumpStop, stop.Op);
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jumpstop", null, null, null, null, null, null, "open", out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jumpstop", "latest", null, null, null, null, null, null, out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jumpstop", null, null, null, "next", null, null, null, out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("profile", null, "cycle", null, null, null, null, null, out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("profile", null, null, null, null, "descent", null, "open", out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("status", null, null, null, null, null, null, "open", out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jump", null, null, null, "next", null, null, "open", out _));
+            Assert.Equal(TestCommandRewatch.OpInvalidReason,
+                TestCommandRewatch.TryParseArgs("profiles", null, null, null, null, null, null, "open", out _));
+            Assert.Contains("profile", TestCommandRewatch.OpValues);
+            Assert.Contains("jumpstop", TestCommandRewatch.OpValues);
+            Assert.Contains(TestCommandRewatch.ShowKey, TestCommandRewatch.ArgKeys);
+            Assert.Equal(new[] { "open", "close", "toggle" }, TestCommandRewatch.ShowValues);
+        }
+
+        // catches: op=profile acting where F does not (or refusing where F acts): its gate is the
+        // key's own predicate with no text field focused.
+        [Theory]
+        [InlineData((int)RewatchState.Idle, TestCommandRewatch.NotActiveReason)]
+        [InlineData((int)RewatchState.Entering, TestCommandRewatch.NotWatchingReason)]
+        [InlineData((int)RewatchState.Watching, null)]
+        [InlineData((int)RewatchState.Ending, TestCommandRewatch.NotWatchingReason)]
+        [InlineData((int)RewatchState.Restoring, TestCommandRewatch.NotWatchingReason)]
+        public void Seam_ProfileGate_IsTheFKeysPredicate(int state, string expected)
+        {
+            Assert.Equal(expected, TestCommandRewatch.ProfileRefusal((RewatchState)state));
+            Assert.Equal(RewatchJumpDrive.FKeyTogglesProfile((RewatchState)state, false),
+                TestCommandRewatch.ProfileRefusal((RewatchState)state) == null);
+        }
+
+        [Theory]
+        [InlineData((int)RewatchProfileShow.Toggle, false, true)]
+        [InlineData((int)RewatchProfileShow.Toggle, true, true)]
+        [InlineData((int)RewatchProfileShow.Open, false, true)]
+        [InlineData((int)RewatchProfileShow.Open, true, false)]
+        [InlineData((int)RewatchProfileShow.Close, false, false)]
+        [InlineData((int)RewatchProfileShow.Close, true, true)]
+        public void Seam_ProfileOpenAndCloseAreIdempotentToggles(int show, bool openNow, bool expected)
+        {
+            Assert.Equal(expected, TestCommandRewatch.ProfileShowNeedsToggle((RewatchProfileShow)show, openNow));
+        }
+
+        [Fact]
+        public void Seam_ProfilePayload()
+        {
+            Assert.Equal("open=true toggled=false tree=t1 mission=Mun Express",
+                TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildProfilePayload(true, false, "t1", "Mun Express")));
+            Assert.Equal("open=false toggled=true tree= mission=",
+                TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildProfilePayload(false, true, null, null)));
+        }
+
+        // catches: the seam growing its own copy of the F key's toggle, so a lane could pass while
+        // the key is broken. The key and op=profile reach one body; only the keyboard read and the
+        // text-field focus guard stay on the key.
+        [Fact]
+        public void Wiring_TheKeyAndTheSeamShareOneProfileBody()
+        {
+            string flight = ParsekFlightSourceFiles.ReadAll(SourceRoot());
+            string key = Body(flight, "internal bool ToggleRewatchProfileFromKey()");
+            Assert.Contains("RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused())", key);
+            Assert.Contains("return ToggleRewatchProfile(\"F\",", key);
+            Assert.DoesNotContain("ToggleProfileWindowForRewatch", key);
+            string shared = Body(flight, "internal bool ToggleRewatchProfile(string source,");
+            Assert.Contains("ui.ToggleProfileWindowForRewatch(", shared);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(flight, @"\.ToggleProfileWindowForRewatch\(").Cast<object>());
+            string applier = File.ReadAllText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs"));
+            string op = Body(applier, "private void RewatchProfile(TestCommandRewatch.Args args)");
+            Assert.Contains("TestCommandRewatch.ProfileRefusal(RewatchSession.State)", op);
+            Assert.Contains("flight.ToggleRewatchProfile(\"seam\",", op);
+            Assert.DoesNotContain("ToggleProfileWindowForRewatch", applier);
+            Assert.DoesNotContain("InputFocusGuard", op);
+        }
+
+        // catches: the seam's stop and the row's `x` drifting apart (another reason, another call).
+        [Fact]
+        public void Wiring_TheWindowsXAndTheSeamShareOneStop()
+        {
+            string window = File.ReadAllText(Path.Combine(SourceRoot(), "UI", "MissionProfileWindowUI.cs"));
+            string press = Body(window, "private void PressJumpCell(MissionProfileRow row, RewatchJumpRowState state)");
+            Assert.Contains("RewatchJumpRows.PressStop();", press);
+            Assert.DoesNotContain("CallRequestCancelJump", window);
+            string applier = File.ReadAllText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs"));
+            Assert.Contains("TestCommandRewatch.TryPressJumpStop(facts)", applier);
+            Assert.Contains("RewatchHooks.CallJumpFacts(RewatchSession.MissionTreeId)", applier);
+            Assert.DoesNotContain("CallRequestCancelJump", applier);
+            Assert.Equal("profile-stop", RewatchJumpRows.StopReason);
+        }
+
+        private static string Body(string text, string signature)
+        {
+            int start = text.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, "missing: " + signature);
+            int open = text.IndexOf('{', start);
+            int depth = 0;
+            for (int i = open; i < text.Length; i++)
+            {
+                if (text[i] == '{') depth++;
+                else if (text[i] == '}' && --depth == 0)
+                    return text.Substring(start, i - start + 1);
+            }
+            return text.Substring(start);
+        }
+
+        // ------------------------------------------------------------------ the seam: op=jumpstop
+
+        // catches: the seam's stop leaving the jump's rate on, or stopping with another reason
+        // than the `x`'s; and its completion reading that state as done.
+        [Fact]
+        public void Session_SeamJumpStop_CancelsWithProfileStopAndDropsTo1x()
+        {
+            Watching();
+            ut = 1000.0;
+            List<MissionProfileRow> rows = Rows();
+            Assert.Null(RewatchSession.RequestJump(RewatchJumpRows.BuildRequest(rows, rows[5], "profile")));
+            for (int f = 0; f < 200 && warpIndex == 0; f++)
+                Frame();
+            Assert.True(warpIndex > 0);
+            Assert.True(RewatchSession.IsJumpRunning);
+            RewatchJumpFacts facts = RewatchSession.ReadJumpFacts("tree-1");
+            Assert.Equal("descent", facts.TargetRowKey);
+            Assert.Null(TestCommandRewatch.TryPressJumpStop(facts));
+            Assert.True(RewatchSession.IsJumpCancelPending);
+            Assert.Equal(RewatchCompletion.KeepWaiting, TestCommandRewatch.DecideJumpStopCompletion(
+                !RewatchSession.IsJumpCancelPending && !RewatchSession.IsJumpRunning, true,
+                RewatchSession.LastJumpOutcome, RewatchSession.CurrentWarpRateIndex, true));
+            Frame();
+            Assert.False(RewatchSession.IsJumpCancelPending);
+            Assert.False(RewatchSession.IsJumpRunning);
+            Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
+            Assert.Equal("profile-stop", RewatchSession.LastJumpCancelReason);
+            Assert.Equal(0, warpIndex);
+            Assert.Equal(0, RewatchSession.CurrentWarpRateIndex);
+            Assert.Equal(RewatchCompletion.CompleteOk, TestCommandRewatch.DecideJumpStopCompletion(
+                true, true, RewatchSession.LastJumpOutcome, RewatchSession.CurrentWarpRateIndex, true));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump cancel requested reason=profile-stop"));
+            Assert.Contains(logLines, l => l.Contains("Jump cancelled reason=profile-stop") && l.Contains("time warp back to 1x"));
+        }
+
+        [Fact]
+        public void Session_SeamJumpStop_NothingRunning_IsRefused()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Equal(TestCommandRewatch.NoRunningJumpReason,
+                TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-1")));
+            Assert.False(RewatchSession.IsJumpCancelPending);
+            // Another mission's window draws no `x`.
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Assert.Equal(TestCommandRewatch.NoRunningJumpReason,
+                TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-2")));
+            Assert.False(RewatchSession.IsJumpCancelPending);
+        }
+
+        // catches: the seam's stop pressing where the window draws no `x` (a jump with no row).
+        [Fact]
+        public void Session_SeamJumpStop_AJumpWithNoRow_IsRefusedLikeTheWindow()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = null, TargetUT = 1e6, RowUT = 1e6 }));
+            RewatchJumpFacts facts = RewatchSession.ReadJumpFacts("tree-1");
+            Assert.True(facts.Running);
+            Assert.Equal(TestCommandRewatch.NoRunningJumpReason, TestCommandRewatch.TryPressJumpStop(facts));
+            Assert.False(RewatchSession.IsJumpCancelPending);
+        }
+
+        // catches: a stop of a press still queued reading as a failure (the `x` shows on it too).
+        [Fact]
+        public void Session_SeamJumpStop_OnAQueuedPress_DropsItBeforeItStarts()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Assert.False(RewatchSession.IsJumpRunning);
+            Assert.Null(TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-1")));
+            Frame();
+            Assert.False(RewatchSession.IsJumpPending);
+            Assert.False(RewatchSession.IsJumpRunning);
+            Assert.Equal(0, RewatchSession.JumpCount);
+            Assert.Equal(0, warpIndex);
+            Assert.Equal(RewatchCompletion.CompleteOk, TestCommandRewatch.DecideJumpStopCompletion(
+                true, false, RewatchSession.LastJumpOutcome, RewatchSession.CurrentWarpRateIndex, true));
+        }
+
+        [Theory]
+        [InlineData(false, true, (int)RewatchJumpOutcome.Running, 5, true, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(true, true, (int)RewatchJumpOutcome.Cancelled, 0, true, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(true, true, (int)RewatchJumpOutcome.Cancelled, 3, true, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(true, true, (int)RewatchJumpOutcome.Arrived, 0, true, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, false, (int)RewatchJumpOutcome.None, 0, true, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(false, true, (int)RewatchJumpOutcome.Running, 5, false, (int)RewatchCompletion.CompleteFailed)]
+        public void Seam_JumpStopCompletion(bool settled, bool wasRunning, int outcome, int rateIndex, bool inVisit,
+            int expected)
+        {
+            Assert.Equal((RewatchCompletion)expected, TestCommandRewatch.DecideJumpStopCompletion(settled, wasRunning,
+                (RewatchJumpOutcome)outcome, rateIndex, inVisit));
+        }
+
+        [Fact]
+        public void Seam_JumpStopPayloadIsInvariant()
+        {
+            System.Globalization.CultureInfo saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                Assert.Equal("reason=profile-stop rateIndex=0 ut=12345.25 started=true",
+                    TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildJumpStopPayload("profile-stop", 0,
+                        12345.25, true)));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+    }
+}

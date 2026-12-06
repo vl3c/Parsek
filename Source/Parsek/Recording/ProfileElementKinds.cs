@@ -82,8 +82,8 @@ namespace Parsek
         Phasing,
         Approach,
         Deorbit,
-        Descent,
         Landing,
+        PeriapsisLowering,
     }
 
     /// <summary>How strong the evidence behind a fact is, strongest last (section 4.3).</summary>
@@ -92,6 +92,9 @@ namespace Parsek
         None = 0,
         Structural,
         Inferred,
+        // Worked out from two recorded positions of a thrust-free coast (4.8.1); every
+        // threshold a rule tests on it holds only with its margin.
+        Measured,
         Stored,
     }
 

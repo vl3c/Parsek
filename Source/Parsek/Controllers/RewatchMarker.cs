@@ -1,0 +1,432 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>The return point marker's phases (design-mission-rewatch.md 5.2, 6.2, 6.4).</summary>
+    internal enum RewatchMarkerPhase
+    {
+        Unknown,
+        Copying,
+        Ready,
+        Restoring,
+        Restored,
+    }
+
+    /// <summary>One file of the save folder as the return point lists it.</summary>
+    internal sealed class RewatchFileEntry
+    {
+        /// <summary>Relative to the save folder, forward slashes.</summary>
+        internal string Path;
+        internal long Size;
+        /// <summary>
+        /// Lower-case hex SHA-1, or null. In a listing: the current file's, when it was hashed.
+        /// In a marker: the entry digest an older marker carries for every file it copied; a
+        /// marker written since the faster entry (design 11.19) carries none, and each file
+        /// is then judged against its copy byte for byte. Always null for a <c>Backup/</c> name.
+        /// </summary>
+        internal string Sha1;
+        internal bool IsBackupName;
+        /// <summary>
+        /// Last write time (UTC ticks): of the current file in a listing; in a marker the file's
+        /// time when the copy was made (key <c>mtime</c>, additive; 0 when unknown, an older marker).
+        /// </summary>
+        internal long MTimeUtcTicks;
+    }
+
+    /// <summary>
+    /// The return point marker (5.2): <c>rewatch-marker.cfg</c> beside the copy, written in
+    /// phases so a crash at any point leaves something the recovery (6.4) can read. Pure codec
+    /// over ConfigNode; the I/O lives in <c>RewatchReturnPoint</c>.
+    /// </summary>
+    internal sealed class RewatchMarker
+    {
+        internal const string NodeName = "REWATCH_MARKER";
+        internal const string FileNodeName = "FILE";
+
+        internal RewatchMarkerPhase Phase = RewatchMarkerPhase.Unknown;
+        internal string SaveFolder;
+        internal string ProcessSessionId;
+        internal long StartedUtcTicks;
+        internal string MissionTreeId;
+        internal readonly List<RewatchFileEntry> Files = new List<RewatchFileEntry>();
+
+        internal ConfigNode ToNode()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            var n = new ConfigNode(NodeName);
+            n.AddValue("phase", Phase.ToString());
+            n.AddValue("saveFolder", SaveFolder ?? "");
+            n.AddValue("processSessionId", ProcessSessionId ?? "");
+            n.AddValue("startedUtcTicks", StartedUtcTicks.ToString(ic));
+            if (!string.IsNullOrEmpty(MissionTreeId))
+                n.AddValue("missionTree", MissionTreeId);
+            for (int i = 0; i < Files.Count; i++)
+            {
+                RewatchFileEntry f = Files[i];
+                if (f == null) continue;
+                var fn = new ConfigNode(FileNodeName);
+                fn.AddValue("path", f.Path ?? "");
+                fn.AddValue("size", f.Size.ToString(ic));
+                if (f.IsBackupName)
+                    fn.AddValue("backup", "True");
+                else
+                {
+                    if (!string.IsNullOrEmpty(f.Sha1))
+                        fn.AddValue("sha1", f.Sha1);
+                    if (f.MTimeUtcTicks > 0)
+                        fn.AddValue("mtime", f.MTimeUtcTicks.ToString(ic));
+                }
+                n.AddNode(fn);
+            }
+            return n;
+        }
+
+        /// <summary>Reads a marker node; null when the node is not a marker.</summary>
+        internal static RewatchMarker FromNode(ConfigNode n)
+        {
+            if (n == null)
+                return null;
+            if (n.name != NodeName)
+            {
+                ConfigNode inner = n.GetNode(NodeName);
+                if (inner == null)
+                    return null;
+                n = inner;
+            }
+            var ic = CultureInfo.InvariantCulture;
+            var m = new RewatchMarker();
+            RewatchMarkerPhase phase;
+            string p = n.GetValue("phase");
+            m.Phase = !string.IsNullOrEmpty(p) && Enum.TryParse(p, false, out phase) ? phase : RewatchMarkerPhase.Unknown;
+            m.SaveFolder = n.GetValue("saveFolder");
+            m.ProcessSessionId = n.GetValue("processSessionId");
+            long ticks;
+            if (long.TryParse(n.GetValue("startedUtcTicks"), NumberStyles.Integer, ic, out ticks))
+                m.StartedUtcTicks = ticks;
+            m.MissionTreeId = n.GetValue("missionTree");
+            ConfigNode[] files = n.GetNodes(FileNodeName);
+            for (int i = 0; i < files.Length; i++)
+            {
+                long size;
+                long.TryParse(files[i].GetValue("size"), NumberStyles.Integer, ic, out size);
+                long mtime;
+                if (!long.TryParse(files[i].GetValue("mtime"), NumberStyles.Integer, ic, out mtime) || mtime < 0)
+                    mtime = 0;
+                string sha = files[i].GetValue("sha1");
+                m.Files.Add(new RewatchFileEntry
+                {
+                    Path = files[i].GetValue("path"),
+                    Size = size,
+                    Sha1 = string.IsNullOrEmpty(sha) ? null : sha,
+                    IsBackupName = string.Equals(files[i].GetValue("backup"), "True", StringComparison.OrdinalIgnoreCase),
+                    MTimeUtcTicks = mtime,
+                });
+            }
+            return m;
+        }
+
+        /// <summary>Pure: a relative path names a file under the save's <c>Backup/</c> folder.</summary>
+        internal static bool IsBackupPath(string relativePath)
+        {
+            if (string.IsNullOrEmpty(relativePath))
+                return false;
+            string p = relativePath.Replace('\\', '/');
+            return p.StartsWith("Backup/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// A short digest of the whole listing for the log line (first 8 hex of a SHA-1 over the
+        /// sorted entries: path, size, and the file's digest, else its time, else <c>b</c> for a backup name).
+        /// </summary>
+        internal static string ShortListingDigest(IList<RewatchFileEntry> files)
+        {
+            var parts = new List<string>();
+            if (files != null)
+                for (int i = 0; i < files.Count; i++)
+                    if (files[i] != null)
+                        parts.Add((files[i].Path ?? "") + "|" + files[i].Size.ToString(CultureInfo.InvariantCulture)
+                            + "|" + (files[i].Sha1 ?? (files[i].IsBackupName ? "b"
+                                : files[i].MTimeUtcTicks.ToString(CultureInfo.InvariantCulture))));
+            parts.Sort(StringComparer.Ordinal);
+            using (var sha = System.Security.Cryptography.SHA1.Create())
+            {
+                byte[] h = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", parts.ToArray())));
+                return ToHex(h).Substring(0, 8);
+            }
+        }
+
+        internal static string ToHex(byte[] bytes)
+        {
+            if (bytes == null) return "";
+            var sb = new System.Text.StringBuilder(bytes.Length * 2);
+            for (int i = 0; i < bytes.Length; i++)
+                sb.Append(bytes[i].ToString("x2", CultureInfo.InvariantCulture));
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>What the return compare does to the save folder (6.2).</summary>
+    internal sealed class RewatchRestorePlan
+    {
+        internal readonly List<string> Restore = new List<string>();
+        internal readonly List<string> Delete = new List<string>();
+        internal readonly List<string> Unchanged = new List<string>();
+        internal readonly List<string> BackupMissing = new List<string>();
+        /// <summary>Listed files judged unchanged by size and last write time alone (never hashed).</summary>
+        internal int StatOnly;
+
+        /// <summary>
+        /// The margin a recorded last write time must lie before the visit's start for size
+        /// plus time to stand for the content (6.2): coarser file-system clocks (FAT's 2 s) and
+        /// the entry save's own writes fall inside it, so those files are always hashed.
+        /// </summary>
+        internal static readonly long StatTrustMarginTicks = TimeSpan.FromSeconds(10).Ticks;
+
+        /// <summary>The newest recorded write time size plus time may vouch for, from the marker's start.</summary>
+        internal static long StatTrustBefore(long startedUtcTicks)
+        {
+            if (startedUtcTicks <= StatTrustMarginTicks)
+                return long.MinValue;
+            return startedUtcTicks - StatTrustMarginTicks;
+        }
+
+        /// <summary>
+        /// Pure (6.2): the current file still holds the copy's content by its size and last
+        /// write time alone. Only for a file the marker recorded with a time that lies before
+        /// <paramref name="trustBefore"/> (so any write during the visit, which happens after
+        /// the start, gives the file a later time) and whose current size and time are exactly
+        /// the recorded ones. A tool that writes a file and then sets its time back is the one
+        /// case this cannot see; the game and Parsek never do.
+        /// </summary>
+        internal static bool IsStatTrusted(RewatchFileEntry m, RewatchFileEntry c, long trustBefore)
+        {
+            if (m == null || c == null || m.IsBackupName)
+                return false;
+            if (m.MTimeUtcTicks <= 0 || m.MTimeUtcTicks >= trustBefore)
+                return false;
+            return c.Size == m.Size && c.MTimeUtcTicks == m.MTimeUtcTicks;
+        }
+
+        /// <summary>
+        /// Pure (6.2): the current file's content must be checked to decide it: listed, not a
+        /// backup name, present with the recorded size, and not vouched for by its size and
+        /// time. The check is a hash against an older marker's entry digest, else a byte
+        /// comparison with the file's copy (11.19). A missing or resized file is copied back
+        /// without a check.
+        /// </summary>
+        internal static bool NeedsHash(RewatchFileEntry m, RewatchFileEntry c, long trustBefore)
+        {
+            if (m == null || c == null || m.IsBackupName)
+                return false;
+            if (c.Size != m.Size)
+                return false;
+            return !IsStatTrusted(m, c, trustBefore);
+        }
+
+        /// <summary>
+        /// Pure (6.2): each marker file missing, resized or differing is copied back; a same
+        /// file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only; each
+        /// current file the marker does not list is deleted. Paths compare case-blind.
+        /// With <paramref name="trustBefore"/> (the size and time prefilter, 11.16) a current
+        /// file that carries no hash is unchanged when <see cref="IsStatTrusted"/> holds; the
+        /// default trusts nothing. A file whose content must be decided (present, the recorded
+        /// size, not vouched for) is judged by <paramref name="sameContent"/>(marker entry,
+        /// current entry), which the I/O layer computes before (a hash against an older
+        /// marker's digest, or a byte comparison with the copy, 11.19); null compares the two
+        /// entries' hashes, and a missing hash differs from a recorded one. A file the caller
+        /// has no answer for must read as different, so it is copied back. A file in
+        /// <paramref name="contentRequired"/> (the restore's verify: each file it copied back)
+        /// is always judged by its content answer, never vouched for by size and time.
+        /// </summary>
+        internal static RewatchRestorePlan Compute(IList<RewatchFileEntry> marker, IList<RewatchFileEntry> current,
+            long trustBefore = long.MinValue, Func<RewatchFileEntry, RewatchFileEntry, bool> sameContent = null,
+            ICollection<string> contentRequired = null)
+        {
+            var plan = new RewatchRestorePlan();
+            var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            if (current != null)
+                for (int i = 0; i < current.Count; i++)
+                    if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))
+                        cur[Norm(current[i].Path)] = current[i];
+            var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (marker != null)
+            {
+                for (int i = 0; i < marker.Count; i++)
+                {
+                    RewatchFileEntry m = marker[i];
+                    if (m == null || string.IsNullOrEmpty(m.Path)) continue;
+                    string key = Norm(m.Path);
+                    listed.Add(key);
+                    RewatchFileEntry c;
+                    bool present = cur.TryGetValue(key, out c);
+                    if (m.IsBackupName)
+                    {
+                        if (present) plan.Unchanged.Add(key);
+                        else plan.BackupMissing.Add(key);
+                        continue;
+                    }
+                    bool same;
+                    if (!present || c.Size != m.Size)
+                        same = false;
+                    else if (c.Sha1 == null && IsStatTrusted(m, c, trustBefore)
+                        && (contentRequired == null || !contentRequired.Contains(key)))
+                    {
+                        same = true;
+                        plan.StatOnly++;
+                    }
+                    else if (sameContent != null)
+                        same = sameContent(m, c);
+                    else
+                        same = string.Equals(c.Sha1 ?? "", m.Sha1 ?? "", StringComparison.OrdinalIgnoreCase);
+                    if (same)
+                        plan.Unchanged.Add(key);
+                    else
+                        plan.Restore.Add(key);
+                }
+            }
+            foreach (var kv in cur)
+                if (!listed.Contains(kv.Key))
+                    plan.Delete.Add(kv.Key);
+            plan.Restore.Sort(StringComparer.OrdinalIgnoreCase);
+            plan.Delete.Sort(StringComparer.OrdinalIgnoreCase);
+            return plan;
+        }
+
+        internal static string Norm(string p)
+        {
+            return (p ?? "").Replace('\\', '/').TrimStart('/');
+        }
+
+        /// <summary>The first five changed paths for the Warn line.</summary>
+        internal string FirstChanged(int max = 5)
+        {
+            var all = new List<string>();
+            all.AddRange(Restore);
+            all.AddRange(Delete);
+            if (all.Count > max) all = all.GetRange(0, max);
+            return all.Count == 0 ? "-" : string.Join(",", all.ToArray());
+        }
+    }
+
+    /// <summary>What the start-up recovery does with one marker directory (6.4).</summary>
+    internal enum RewatchRecoveryAction
+    {
+        /// <summary>A copy with no marker, or a marker in phase Restored: delete both (Verbose).</summary>
+        Sweep,
+        /// <summary>Phase Copying: the folder holds at most the entry save; delete (Info).</summary>
+        SweepCopying,
+        /// <summary>The save folder is gone: Warn, delete.</summary>
+        SweepNoFolder,
+        /// <summary>An unfinished visit: put the folder back.</summary>
+        Restore,
+        /// <summary>The folder changed before the visit started: Warn, keep the copy, do nothing.</summary>
+        SkipFolderChanged,
+        /// <summary>
+        /// The marker was written by this process: never restored here (design 6.4 limits the
+        /// recovery to another process's marker); the session owns it, and when its restore
+        /// failed the next start puts the save back.
+        /// </summary>
+        LeaveToSession,
+        /// <summary>An unreadable marker: Warn, keep.</summary>
+        KeepUnreadable,
+    }
+
+    /// <summary>One frame of the recovery's screen message at the main menu (6.4).</summary>
+    internal enum RecoveryMessageStep
+    {
+        /// <summary>No message is pending.</summary>
+        Nothing,
+        /// <summary>Stock took the post: log it and stop.</summary>
+        Posted,
+        /// <summary>Stock refused the post (the scene load is still in progress): try next frame.</summary>
+        KeepWaiting,
+        /// <summary>Refused for the whole bound: log the give-up and stop.</summary>
+        GiveUp,
+    }
+
+    internal static class RewatchRecovery
+    {
+        /// <summary>
+        /// How many main-menu frames the recovery's screen message is retried. The recovery
+        /// runs in the addon's Awake, which KSP's AddonLoader calls synchronously from
+        /// SceneManager.sceneLoaded; stock's ScreenMessages refuses every post while its
+        /// sceneLoadInProgress flag is set (from the scene request until
+        /// GameEvents.onLevelWasLoaded, which HighLogic fires one frame later), so the post
+        /// has to wait for a later frame. 600 frames is about 10 s at 60 fps.
+        /// </summary>
+        internal const int RecoveryMessageMaxFrames = 600;
+
+        /// <summary>
+        /// Pure (6.4): after the <paramref name="framesTried"/>-th attempt to post the
+        /// recovery's message, whether it was posted, is retried next frame, or is given up.
+        /// </summary>
+        internal static RecoveryMessageStep DecideRecoveryMessage(bool pending, bool posted, int framesTried)
+        {
+            if (!pending)
+                return RecoveryMessageStep.Nothing;
+            if (posted)
+                return RecoveryMessageStep.Posted;
+            return framesTried >= RecoveryMessageMaxFrames ? RecoveryMessageStep.GiveUp : RecoveryMessageStep.KeepWaiting;
+        }
+
+        /// <summary>Pure (6.4): the action for one marker directory.</summary>
+        internal static RewatchRecoveryAction Decide(bool markerPresent, RewatchMarkerPhase phase,
+            string markerProcessSessionId, string thisProcessSessionId, bool sessionActiveInProcess,
+            bool folderExists, bool folderStillTheVisits)
+        {
+            if (!markerPresent)
+                return RewatchRecoveryAction.Sweep;
+            switch (phase)
+            {
+                case RewatchMarkerPhase.Restored:
+                    return RewatchRecoveryAction.Sweep;
+                case RewatchMarkerPhase.Copying:
+                    if (sessionActiveInProcess && string.Equals(markerProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
+                        return RewatchRecoveryAction.LeaveToSession;
+                    return RewatchRecoveryAction.SweepCopying;
+                case RewatchMarkerPhase.Ready:
+                case RewatchMarkerPhase.Restoring:
+                    // A marker this process wrote is never restored at its own main menu, session
+                    // running or not: the session either put the folder back (the marker is then
+                    // gone) or could not, and then refused every load of the folder, so whatever
+                    // the folder holds since is not a visit this recovery may undo in-process.
+                    if (string.Equals(markerProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
+                        return RewatchRecoveryAction.LeaveToSession;
+                    if (!folderExists)
+                        return RewatchRecoveryAction.SweepNoFolder;
+                    return folderStillTheVisits ? RewatchRecoveryAction.Restore : RewatchRecoveryAction.SkipFolderChanged;
+                default:
+                    return RewatchRecoveryAction.KeepUnreadable;
+            }
+        }
+
+        /// <summary>
+        /// Pure (6.4): the folder is still the visit's when every file the plan would change
+        /// (a resized, rehashed or extra file) was last written at or after the visit started.
+        /// A missing file carries no time and does not count against it.
+        /// </summary>
+        internal static bool IsFolderStillTheVisits(RewatchRestorePlan plan, IList<RewatchFileEntry> current, long startedUtcTicks)
+        {
+            if (plan == null)
+                return false;
+            var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            if (current != null)
+                for (int i = 0; i < current.Count; i++)
+                    if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))
+                        cur[RewatchRestorePlan.Norm(current[i].Path)] = current[i];
+            var changed = new List<string>(plan.Restore);
+            changed.AddRange(plan.Delete);
+            for (int i = 0; i < changed.Count; i++)
+            {
+                RewatchFileEntry c;
+                if (!cur.TryGetValue(changed[i], out c))
+                    continue;
+                if (c.MTimeUtcTicks < startedUtcTicks)
+                    return false;
+            }
+            return true;
+        }
+    }
+}

@@ -401,6 +401,128 @@ namespace Parsek.Tests
             Assert.Same(fresh, merged[0]);
         }
 
+        // Todo REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD: a plain rewind held
+        // the pod, the player launched L while it was held, the release brought the pod back and
+        // dropped the hold, then the player rewound to L. The OnLoad node is the session's
+        // (released: no hold) spliced around L's world (no pod); only L's own node still holds it.
+        private static ConfigNode ParsekNodeWithHolds(params RewindVesselHold.Hold[] holds)
+        {
+            var node = new ConfigNode("SCENARIO");
+            node.AddValue("name", nameof(ParsekScenario));
+            RewindVesselHold.ResetForTesting();
+            RewindVesselHold.Replace(holds, "test");
+            RewindVesselHold.SaveInto(node);
+            RewindVesselHold.ResetForTesting();
+            return node;
+        }
+
+        [Fact]
+        public void RewindToALaunchMadeWhileHeld_TheSpliceKeepsTheLaunchSavesRescueHold_AndTheLoadCarriesIt()
+        {
+            var rescue = Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot());
+            var chain = Hold(RewindVesselHold.EvidenceChain, 400, PodSnapshot()); chain.Entry.Pid = 1u;
+            ConfigNode launchSaveNode = ParsekNodeWithHolds(rescue, chain);
+            ConfigNode sessionNode = ParsekNodeWithHolds();
+            logLines.Clear();
+
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(launchSaveNode, sessionNode));
+
+            // Only the rescue hold comes over: the launch save's other holds describe its own
+            // rewind, which the session's node replaces.
+            List<RewindVesselHold.Hold> loaded = RewindVesselHold.LoadFrom(launchSaveNode);
+            Assert.Equal(new uint[] { PodPid }, loaded.Select(h => h.Entry.Pid).ToArray());
+            Assert.Equal(500, loaded[0].Entry.FirstClaimUT);
+            Assert.NotNull(loaded[0].Snapshot);
+            Assert.Contains(logLines, l => l.Contains("[RewindSave]")
+                && l.Contains("splice kept the landed save's own rescue pickup holds: landed=1 added=1"));
+
+            // The plain rewind's load carries it (memory released it), and the recompute over L's
+            // world (no pod, so it finds nothing) keeps it until the pickup.
+            var podless = new List<(uint pid, string guid)> { (7u, "dddddddddddddddddddddddddddddddd") };
+            List<RewindVesselHold.Hold> carried = RewindVesselHold.CarryRescueHolds(
+                new List<RewindVesselHold.Hold>(), loaded, double.NaN, podless);
+            int added;
+            List<RewindVesselHold.Hold> merged = RewindVesselHold.MergeCarriedRescueHolds(
+                new List<RewindVesselHold.Hold>(), carried, 300, podless, out added);
+            Assert.Equal(new uint[] { PodPid }, merged.Select(h => h.Entry.Pid).ToArray());
+            Assert.Equal(1, added);
+
+            // A rewind to a save written after the pickup, or into a world that has the pod, keeps none.
+            Assert.Empty(RewindVesselHold.MergeCarriedRescueHolds(
+                new List<RewindVesselHold.Hold>(), carried, 600, podless, out added));
+            Assert.Empty(RewindVesselHold.CarryRescueHolds(
+                null, loaded, double.NaN, new List<(uint pid, string guid)> { (PodPid, PodGuid) }));
+        }
+
+        [Fact]
+        public void Splice_TheSessionsOwnHoldOfThePodWins_AndALandedSaveWithoutRescueHoldsAddsNothing()
+        {
+            var landedRescue = Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot());
+            var sessionRescue = Hold(ReFlyInvokeHold.EvidenceRescue, 450, PodSnapshot());
+            var other = Hold(ReFlyInvokeHold.EvidenceRescue, 800, PodSnapshot()); other.Entry.Pid = 5u;
+            ConfigNode target = ParsekNodeWithHolds(landedRescue, other);
+            logLines.Clear();
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(target, ParsekNodeWithHolds(sessionRescue)));
+            List<RewindVesselHold.Hold> loaded = RewindVesselHold.LoadFrom(target);
+            Assert.Equal(new uint[] { PodPid, 5u }, loaded.Select(h => h.Entry.Pid).ToArray());
+            Assert.Equal(450, loaded[0].Entry.FirstClaimUT);
+            Assert.Contains(logLines, l => l.Contains("rescue pickup holds: landed=2 added=1"));
+
+            var chain = Hold(RewindVesselHold.EvidenceChain, 400, PodSnapshot());
+            target = ParsekNodeWithHolds(chain);
+            logLines.Clear();
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(target, ParsekNodeWithHolds()));
+            Assert.Empty(RewindVesselHold.LoadFrom(target));
+            Assert.DoesNotContain(logLines, l => l.Contains("rescue pickup holds"));
+
+            Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(null, new List<RewindVesselHold.Hold> { landedRescue }));
+            Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(new ConfigNode("SCENARIO"), null));
+        }
+
+        // Review of PR #2964: a hold carried from a launch save written before the release
+        // predates what the session did with the released derelict. A committed dock to it (or a
+        // recording that flies or recovers it) carries the pod; releasing the stale hold too
+        // would bring back a second copy or a pod the timeline recovered.
+        [Fact]
+        public void CarriedRescueHold_ThePodACommittedFlightDocksTo_IsDropped_OthersStay()
+        {
+            var rescue = Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot());
+            var other = Hold(ReFlyInvokeHold.EvidenceRescue, 800, PodSnapshot());
+            other.Entry.Pid = 5u; other.Entry.LaunchGuid = "cccccccccccccccccccccccccccccccc";
+            var carried = new List<RewindVesselHold.Hold> { rescue, other };
+            var dock = new ReFlyInvokeHold.ChangeClaim
+            {
+                Pid = PodPid, LaunchGuid = PodGuid, UT = 550, RecordingId = "rec-tug", Kind = "dock"
+            };
+
+            List<(uint pid, string guid)> pods = RewindVesselHold.CollectRescuePodIdentities(carried);
+            Assert.Equal(new uint[] { PodPid, 5u }, pods.Select(p => p.pid).ToArray());
+            int matched, fliesNotReplayed;
+            List<ReFlyHoldEntry> uses = ReFlyInvokeHold.Classify(
+                pods, null, new List<Recording>(), new List<GameAction>(),
+                new List<ReFlyInvokeHold.ChangeClaim> { dock }, 300, null, out matched, out fliesNotReplayed);
+            logLines.Clear();
+            int dropped;
+            List<RewindVesselHold.Hold> kept = RewindVesselHold.DropRescueHoldsTheFutureUses(carried, uses, null, out dropped);
+            Assert.Equal(1, dropped);
+            Assert.Equal(new uint[] { 5u }, kept.Select(h => h.Entry.Pid).ToArray());
+            Assert.Contains(logLines, l => l.Contains("[RewindHold]")
+                && l.Contains("Carried rescue pickup hold dropped") && l.Contains("pid=" + PodPid));
+
+            // A ghost chain keyed on the pod drops it too; with no use at all both stay.
+            kept = RewindVesselHold.DropRescueHoldsTheFutureUses(carried, null, new HashSet<uint> { 5u }, out dropped);
+            Assert.Equal(new uint[] { PodPid }, kept.Select(h => h.Entry.Pid).ToArray());
+            kept = RewindVesselHold.DropRescueHoldsTheFutureUses(carried, new List<ReFlyHoldEntry>(), null, out dropped);
+            Assert.Equal(2, kept.Count);
+            Assert.Equal(0, dropped);
+
+            // A rescue-evidence entry for the pod is not a use of its own.
+            var rescueUse = new ReFlyHoldEntry { Pid = PodPid, Evidence = ReFlyInvokeHold.EvidenceRescue };
+            kept = RewindVesselHold.DropRescueHoldsTheFutureUses(
+                carried, new List<ReFlyHoldEntry> { rescueUse }, null, out dropped);
+            Assert.Equal(2, kept.Count);
+        }
+
         [Fact]
         public void Wiring_TheLiveWrappersCallTheTestedCores()
         {
@@ -409,11 +531,16 @@ namespace Parsek.Tests
             string text = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
                 "Source", "Parsek", "Controllers", "ParsekScenario.RewindVesselHold.cs")).Replace("\r\n", "\n");
 
-            string apply = Between(text, "private int ApplyRewindVesselHolds(", "internal static List<ReFlyInvokeHold.ChangeClaim> CollectRescueClaimsForWorld(");
-            int read = apply.IndexOf("CollectRescueClaimsForWorld(\n                ReadVesselCrews(protoVessels)", StringComparison.Ordinal);
-            int add = apply.IndexOf("changeClaims.AddRange(rescueClaims);", StringComparison.Ordinal);
+            string apply = Between(text, "private int ApplyRewindVesselHolds(", "internal sealed class CommittedFutureUseScan");
+            string scanCore = Between(text, "internal static CommittedFutureUseScan ScanCommittedFutureUses(",
+                "internal static CommittedFutureUseScan ScanLiveCommittedFutureUses(");
+            int read = scanCore.IndexOf("CollectRescueClaimsForWorld(\n                world, els", StringComparison.Ordinal);
+            int add = scanCore.IndexOf("changeClaims.AddRange(rescueClaims);", StringComparison.Ordinal);
+            int scanClassify = scanCore.IndexOf("ReFlyInvokeHold.Classify(", StringComparison.Ordinal);
+            Assert.True(read >= 0 && read < add && add < scanClassify, "the rescue claims join the change claims before Classify");
+            int scan = apply.IndexOf("ScanLiveCommittedFutureUses(\n                ReadVesselCrews(protoVessels)", StringComparison.Ordinal);
             int classify = apply.IndexOf("ReFlyInvokeHold.Classify(", StringComparison.Ordinal);
-            Assert.True(read >= 0 && read < add && add < classify, "the rescue claims join the change claims before Classify");
+            Assert.True(scan >= 0 && scan < classify, "the rewind hold reads the shared scan before the carried pods' uses");
 
             string release = Between(text, "private static void ReleaseDueRescuePods(double currentUT)", "ReadFlightGlobalsReadyCore()\n        {");
             Assert.Contains("RewindVesselHold.RunRescuePodReleasePass(", release);
@@ -427,7 +554,11 @@ namespace Parsek.Tests
             Assert.Contains("RewindVesselHold.CarryRescueHolds(", clear);
             Assert.Contains("ResolveRescueCarryLandingUT(", clear);
 
+            int podUses = apply.IndexOf("RewindVesselHold.CollectRescuePodIdentities(carriedRescueHolds)", StringComparison.Ordinal);
+            int drop = apply.IndexOf("RewindVesselHold.DropRescueHoldsTheFutureUses(", StringComparison.Ordinal);
             int carry = apply.IndexOf("RewindVesselHold.MergeCarriedRescueHolds(", StringComparison.Ordinal);
+            Assert.True(classify < podUses && podUses < drop && drop < carry,
+                "the carried rescue holds lose a pod the committed future uses before they join the recompute's holds");
             int replace = apply.IndexOf("RewindVesselHold.Replace(withCarried, source);", StringComparison.Ordinal);
             Assert.True(classify < carry && carry < replace, "the carried rescue holds join the recompute's holds");
         }

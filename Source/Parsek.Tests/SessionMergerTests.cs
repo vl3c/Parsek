@@ -2352,6 +2352,19 @@ namespace Parsek.Tests
             Assert.Equal("invalid-data", cause);
         }
 
+        [Theory]
+        [InlineData("unrecorded-gap", true)]
+        [InlineData("sample-skip", false)]
+        [InlineData("frame-mismatch", false)]
+        [InlineData("save-load-teleport", false)]
+        [InlineData("invalid-data", false)]
+        [InlineData("prev-no-frames", false)]
+        [InlineData(null, false)]
+        public void IsDesignedBoundaryDiscontinuityCause_OnlyTheUnrecordedGap(string cause, bool designed)
+        {
+            Assert.Equal(designed, SessionMerger.IsDesignedBoundaryDiscontinuityCause(cause));
+        }
+
         // Parameterised so a regression that hard-codes a single cause (e.g. always
         // emits "cause=no-prev") fails for the other rows instead of slipping past
         // a substring-only assertion.
@@ -2391,8 +2404,10 @@ namespace Parsek.Tests
             SessionMerger.MergeTree(tree);
 
             // Strict: substring match for the exact cause= value (not just "cause=").
+            // An unrecorded gap is a designed condition (Info); every other cause is a Warn.
+            string expectedLevel = expectedCause == "unrecorded-gap" ? "[INFO]" : "[WARN]";
             Assert.Contains(logLines, l =>
-                l.Contains("[WARN]") && l.Contains("[Merger]") &&
+                l.Contains(expectedLevel) && l.Contains("[Merger]") &&
                 l.Contains("boundary discontinuity=") &&
                 l.Contains("dt=") &&
                 l.Contains("expectedFromVel=") &&

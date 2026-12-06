@@ -406,6 +406,16 @@ namespace Parsek
         /// </summary>
         private void Update()
         {
+            // Mission Rewatch (design-mission-rewatch.md 4): the Rewinding wait, the Entering
+            // watchdog and the visit's flight notices, in every game scene.
+            try
+            {
+                RewatchSession.Tick();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("Rewatch", "tick-threw", "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
             if (Planetarium.fetch == null)
                 return;
             // S9 game-mode gate: no route dispatch in an inert game (the static RouteStore
@@ -429,6 +439,11 @@ namespace Parsek
             }
 
             ReleaseDueRescuePods(currentUT);
+
+            // One static read per frame; the fallback runs only when an OnLoad commit left its
+            // KSP patch to a load walk that did not run (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
+            if (LedgerOrchestrator.IsLoadCommitPatchOwed)
+                TryPayOwedLoadCommitPatch(currentUT);
 
             // Seeds on the first Update and re-seeds when the clock is behind the baseline (the
             // go-back rewind moves the UT back after this instance's first Update).
@@ -719,7 +734,10 @@ namespace Parsek
         // load-fault guard (PreserveRecordingStateIfLoadFault) gates on THIS: a throw during
         // tree/mission load leaves it false so the guard fires, while a successful load or an
         // intentional wipe leaves it true so the guard stays silent. Reset everywhere
-        // initialLoadDone is reset (each precedes a fresh cold load).
+        // initialLoadDone is reset (each precedes a fresh cold load). A cold load that throws
+        // before its last store loads also arms the load-fault hold, whose inert OnSave writes
+        // the loaded node back and returns before that guard runs; the guard is the fallback
+        // when the hold could not arm (no save folder).
         private static bool committedTreeStateLoaded = false;
         private static string lastSaveFolder = null;
         private static bool budgetDeductionApplied = false;
@@ -1050,7 +1068,7 @@ namespace Parsek
             // settings, no stores, no subscriptions, no sidecar reads.
             if (keepBackupHold || ParsekGameModeGate.CheckInert("ParsekScenario.OnLoad"))
             {
-                StashInertGameModeNode(node, keepBackupHold ? BackupHoldInertReason : "inert game mode");
+                StashInertGameModeNode(node, keepBackupHold ? HeldSaveInertReason() : "inert game mode");
                 PreParsekBackup.DropUnusedAutomationFault("an inert load makes no backup attempt");
                 InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropInertGameMode);
                 SaveFileLoadIntent.Clear("inert-game-mode");
@@ -1066,6 +1084,9 @@ namespace Parsek
             // Far-watch drone ids kept for the strip after a scene exit (design-far-watch.md 7.5):
             // a load starts from a stripped save and no far watch survives a scene change.
             CameraDroneIdentity.ClearOnLoad("OnLoad");
+            // A Mission Rewatch flight start: its drone is focused by this load, so its identity
+            // is set again before stock loads the vessels (design-mission-rewatch.md 5.3).
+            RewatchSession.ReapplyDroneIdentityOnLoad(HighLogic.LoadedScene);
             // Jumped spans belong to the timeline that made them; a load starts another.
             ConverterJumpPolicy.ClearJumpedSpans("OnLoad");
             // The subject science mirror is the committed science at the last mirror pass's
@@ -1117,6 +1138,10 @@ namespace Parsek
             {
                 ctx.Status = "exception";
                 LogScenarioLifecycleException("OnLoad", ctx.Phase, ex);
+                // Never save over a career this load did not finish loading (todo
+                // COLD-LOAD-FAULT-SAVES-EMPTY-CAREER): a Cold load that threw before its last
+                // store loaded holds the save and writes its node back verbatim.
+                HoldSaveAfterColdLoadFault(ctx, ex);
                 throw;
             }
             finally
@@ -1238,15 +1263,19 @@ namespace Parsek
             EarlyLoadKind earlyLoadKind = LoadReconcilePolicy.ClassifyEarly(
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFly,
                 classifySaveFileLoad, classifyRevertPending);
+            bool classifyRewatchReturn = ConsumeRewatchColdReturn();
             string coldReason = LoadReconcilePolicy.ResolveColdReason(
                 earlyLoadKind, classifyInitialLoadDone,
-                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder);
+                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder, classifyRewatchReturn);
             var classification = new LoadClassificationFacts(
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFlyTarget,
                 classifyHandoff, coldReason, classifySaveFileLoad, classifyRevertPending,
                 classifySaveFileLoad ? saveFileIntentAgeFrames : -1,
                 classifySaveFileLoad ? saveFileIntentNodeUT : double.NaN);
             ctx.Classify(classification, earlyLoadKind, coldReason);
+            // Mission Rewatch: the rewind's Space Center, the visit's flight start and the cold
+            // return each reach the session here (design-mission-rewatch.md 5.3, 6.3).
+            RewatchSession.OnScenarioLoad(HighLogic.LoadedScene, coldReason);
             if (earlyLoadKind != EarlyLoadKind.InSession)
                 LogLoadClassification(earlyLoadKind, LoadReconcilePolicy.ToLoadKind(earlyLoadKind), classification);
 
@@ -1271,6 +1300,9 @@ namespace Parsek
             if (earlyLoadKind == EarlyLoadKind.Cold)
             {
                 ctx.Phase = "save-scoped-reset";
+                // The node as handed to this load, before any store reads it: what a held save
+                // writes back if the load throws before its last store loads.
+                ctx.ColdLoadNodeCopy = node?.CreateCopy();
                 ResetSaveScopedSessionState(coldReason);
             }
 
@@ -1864,6 +1896,16 @@ namespace Parsek
                 ctx.Phase = "discard-refly-vessel-holds";
                 ApplyDiscardReFlyVesselHolds(recordings, KerbalsModule.ReadLoadedSaveUT());
             }
+            // A stock revert lands in the launch world while the committed trees stay in memory:
+            // hold what a tree committed during the reverted flight uses after the reverted clock
+            // (rewind design 1.8 rule 5), adding to the holds memory kept. Into FLIGHT the vessel
+            // list is left alone (stock focuses by index after this OnLoad); the flight load's
+            // hold restore despawns the held vessels.
+            else if (refinedLoadKind == LoadKind.StockRevert)
+            {
+                ctx.Phase = "revert-vessel-holds";
+                ApplyStockRevertVesselHolds(recordings, KerbalsModule.ReadLoadedSaveUT(), HighLogic.LoadedScene);
+            }
 
             // The revert prune's launch boundary, read by the route reconcile below.
             double revertPruneCutoffUTForRoutes = double.NaN;
@@ -2316,6 +2358,10 @@ namespace Parsek
             ctx.Phase = "routes";
             RouteStore.LoadRoutesFrom(node);
             RouteStore.RevalidateSources("OnLoad");
+            // The last save-scoped store has loaded: a throw from here on no longer holds the
+            // save (HoldSaveAfterColdLoadFault), the stores are this save's.
+            ctx.SaveScopedStoresLoaded = true;
+            ParsekLog.Verbose("Scenario", "OnLoad: every save-scoped store loaded (cold)");
 
             // Mutual-exclusion reconcile (design §0.6): a tree is EITHER a supply route
             // OR a manually looped recording/mission, never both. Runs AFTER MissionStore
@@ -2493,6 +2539,12 @@ namespace Parsek
             // finisher so a live session's RPs stay put.
             ctx.Phase = "rewind-point-reap";
             RewindPointReaper.ReapOrphanedRPs();
+
+            // Todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9: drop a chain head's given-away end
+            // snapshot and take a head's duplicate spawn out of the world. After the sweep,
+            // the finisher and the reaper, so it reads the settled committed list.
+            ctx.Phase = "chain-head-duplicate-repair";
+            RunChainHeadDuplicateRepairOnLoad(ctx.Recordings);
         }
 
         /// <summary>
@@ -2530,7 +2582,20 @@ namespace Parsek
             {
                 Node = node;
                 this.stopwatch = stopwatch;
+                // The automation seam's one-shot load fault (LoadGame loadFault=<phase>) belongs
+                // to this load: taken here whether or not the load reaches its phase.
+                InjectedFaultPhase = PreParsekBackup.TakeAutomationLoadFault();
             }
+
+            /// <summary>The phase this load throws entering (the seam's one-shot load fault), or null.</summary>
+            internal string InjectedFaultPhase { get; }
+
+            /// <summary>Whether the injected load fault fired.</summary>
+            internal bool InjectedFaultFired { get; private set; }
+
+            /// <summary>The message of the exception the injected load fault throws.</summary>
+            internal const string InjectedLoadFaultMessagePrefix =
+                "load fault injected by the automation seam (LoadGame loadFault=";
 
             internal ConfigNode Node { get; }
             internal IReadOnlyList<Recording> Recordings;
@@ -2542,6 +2607,10 @@ namespace Parsek
             internal string Status;
             internal int LoadedRecordingCount;
             internal bool StoppedInPrologue;
+            // A Cold load's copy of the node it was handed, taken before the save-scoped reset.
+            internal ConfigNode ColdLoadNodeCopy;
+            // Set once the Cold load's last save-scoped store (the routes) has loaded.
+            internal bool SaveScopedStoresLoaded;
 
             /// <summary>The phase the load is in; every assignment is appended to the trace.</summary>
             internal string Phase
@@ -2552,6 +2621,14 @@ namespace Parsek
                     phase = value;
                     phases.Add(value);
                     phaseStartMs.Add(stopwatch != null ? stopwatch.ElapsedMilliseconds : 0L);
+                    if (InjectedFaultPhase != null && !InjectedFaultFired
+                        && string.Equals(value, InjectedFaultPhase, StringComparison.Ordinal))
+                    {
+                        InjectedFaultFired = true;
+                        ParsekLog.Warn("Scenario",
+                            "Load fault fired by the automation seam: OnLoad throws entering phase=" + value);
+                        throw new InvalidOperationException(InjectedLoadFaultMessagePrefix + value + ")");
+                    }
                 }
             }
 
@@ -2584,6 +2661,9 @@ namespace Parsek
                         .Append(phaseStartMs[i].ToString(CultureInfo.InvariantCulture)).Append("ms");
                 }
                 sb.Append(']');
+                if (InjectedFaultPhase != null)
+                    sb.Append(" injectedFault=").Append(InjectedFaultPhase)
+                        .Append(InjectedFaultFired ? ":fired" : ":not-reached");
                 return sb.ToString();
             }
         }

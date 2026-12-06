@@ -80,6 +80,10 @@ namespace Parsek
             /// <summary>The body's own orbit around its parent (NaN for the root).</summary>
             internal double OrbitSma;
             internal double OrbitEcc;
+            /// <summary>The body's sidereal rotation period in seconds; NaN when it does not
+            /// rotate or is unknown. Read only by the Mission Profile's measured orbit tier: no
+            /// optimizer rule reads it (source-gated).</summary>
+            internal double RotationPeriod;
         }
 
         private enum BurnItemType { Floor, Coast, Burn }
@@ -993,34 +997,35 @@ namespace Parsek
                 ParentName = hasParent ? parent.name : null,
                 OrbitSma = own != null ? own.semiMajorAxis : double.NaN,
                 OrbitEcc = own != null ? own.eccentricity : double.NaN,
+                RotationPeriod = body.rotates ? body.rotationPeriod : double.NaN,
             };
             return true;
         }
 
-        // The stock KSP system (KSP 1.12): radius, atmosphere top, SOI, GM, parent, and the
-        // body's own orbit (semi-major axis, eccentricity). Filled once
+        // The stock KSP system (KSP 1.12): radius, atmosphere top, SOI, GM, parent, the body's
+        // own orbit (semi-major axis, eccentricity) and its sidereal rotation period. Filled once
         // by the type initializer and only read after it.
         private static readonly Dictionary<string, BodyFacts> StockBodies =
             new Dictionary<string, BodyFacts>(StringComparer.Ordinal)
             {
-                { "Sun", Stock(261600000, 600000, double.PositiveInfinity, 1.1723328e18, null, double.NaN, double.NaN) },
-                { "Kerbol", Stock(261600000, 600000, double.PositiveInfinity, 1.1723328e18, null, double.NaN, double.NaN) },
-                { "Moho", Stock(250000, 0, 9646663.0, 1.6860938e11, "Sun", 5263138304, 0.2) },
-                { "Eve", Stock(700000, 90000, 85109365, 8.1717302e12, "Sun", 9832684544, 0.01) },
-                { "Gilly", Stock(13000, 0, 126123.27, 8289449.8, "Eve", 31500000, 0.55) },
-                { "Kerbin", Stock(600000, 70000, 84159286, 3.5316e12, "Sun", 13599840256, 0) },
-                { "Mun", Stock(200000, 0, 2429559.1, 6.5138398e10, "Kerbin", 12000000, 0) },
-                { "Minmus", Stock(60000, 0, 2247428.4, 1.7658e9, "Kerbin", 47000000, 0) },
-                { "Duna", Stock(320000, 50000, 47921949, 3.0136321e11, "Sun", 20726155264, 0.051) },
-                { "Ike", Stock(130000, 0, 1049598.9, 1.8568369e10, "Duna", 3200000, 0.03) },
-                { "Dres", Stock(138000, 0, 32832840, 2.1484489e10, "Sun", 40839348203, 0.145) },
-                { "Jool", Stock(6000000, 200000, 2.4559852e9, 2.82528e14, "Sun", 68773560320, 0.05) },
-                { "Laythe", Stock(500000, 50000, 3723645.8, 1.962e12, "Jool", 27184000, 0) },
-                { "Vall", Stock(300000, 0, 2406401.4, 2.074815e11, "Jool", 43152000, 0) },
-                { "Tylo", Stock(600000, 0, 10856518, 2.82528e12, "Jool", 68500000, 0) },
-                { "Bop", Stock(65000, 0, 1221060.9, 2.4868349e9, "Jool", 128500000, 0.235) },
-                { "Pol", Stock(44000, 0, 1042138.9, 7.2170208e8, "Jool", 179890000, 0.171) },
-                { "Eeloo", Stock(210000, 0, 1.1908294e8, 7.4410815e10, "Sun", 90118820000, 0.26) },
+                { "Sun", Stock(261600000, 600000, double.PositiveInfinity, 1.1723328e18, null, double.NaN, double.NaN, 432000) },
+                { "Kerbol", Stock(261600000, 600000, double.PositiveInfinity, 1.1723328e18, null, double.NaN, double.NaN, 432000) },
+                { "Moho", Stock(250000, 0, 9646663.0, 1.6860938e11, "Sun", 5263138304, 0.2, 1210000) },
+                { "Eve", Stock(700000, 90000, 85109365, 8.1717302e12, "Sun", 9832684544, 0.01, 80500) },
+                { "Gilly", Stock(13000, 0, 126123.27, 8289449.8, "Eve", 31500000, 0.55, 28255) },
+                { "Kerbin", Stock(600000, 70000, 84159286, 3.5316e12, "Sun", 13599840256, 0, 21549.425) },
+                { "Mun", Stock(200000, 0, 2429559.1, 6.5138398e10, "Kerbin", 12000000, 0, 138984.38) },
+                { "Minmus", Stock(60000, 0, 2247428.4, 1.7658e9, "Kerbin", 47000000, 0, 40400) },
+                { "Duna", Stock(320000, 50000, 47921949, 3.0136321e11, "Sun", 20726155264, 0.051, 65517.859) },
+                { "Ike", Stock(130000, 0, 1049598.9, 1.8568369e10, "Duna", 3200000, 0.03, 65517.862) },
+                { "Dres", Stock(138000, 0, 32832840, 2.1484489e10, "Sun", 40839348203, 0.145, 34800) },
+                { "Jool", Stock(6000000, 200000, 2.4559852e9, 2.82528e14, "Sun", 68773560320, 0.05, 36000) },
+                { "Laythe", Stock(500000, 50000, 3723645.8, 1.962e12, "Jool", 27184000, 0, 52980.879) },
+                { "Vall", Stock(300000, 0, 2406401.4, 2.074815e11, "Jool", 43152000, 0, 105962.09) },
+                { "Tylo", Stock(600000, 0, 10856518, 2.82528e12, "Jool", 68500000, 0, 211926.36) },
+                { "Bop", Stock(65000, 0, 1221060.9, 2.4868349e9, "Jool", 128500000, 0.235, 544507.43) },
+                { "Pol", Stock(44000, 0, 1042138.9, 7.2170208e8, "Jool", 179890000, 0.171, 901902.62) },
+                { "Eeloo", Stock(210000, 0, 1.1908294e8, 7.4410815e10, "Sun", 90118820000, 0.26, 19460) },
             };
 
         /// <summary>The stock KSP system's facts for <paramref name="name"/>; unknown body ->
@@ -1032,7 +1037,8 @@ namespace Parsek
         }
 
         private static BodyFacts Stock(
-            double radius, double atmo, double soi, double mu, string parent, double orbitSma, double orbitEcc)
+            double radius, double atmo, double soi, double mu, string parent, double orbitSma, double orbitEcc,
+            double rotationPeriod)
         {
             return new BodyFacts
             {
@@ -1044,6 +1050,7 @@ namespace Parsek
                 ParentName = parent,
                 OrbitSma = orbitSma,
                 OrbitEcc = orbitEcc,
+                RotationPeriod = rotationPeriod,
             };
         }
     }

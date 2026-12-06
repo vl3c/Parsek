@@ -35,6 +35,9 @@ namespace Parsek
         // Dock: this mission's ship was absorbed into the partner (its leg ended Docked and the
         // merged leg carries the partner's identity).
         public bool OwnShipAbsorbed;
+        // Dock: the partner's own line (its pieces before the dock, from this tree or another
+        // committed one), read for its orbit by the rendezvous walk (4.5). Null: not known.
+        public List<Recording> PartnerPieces;
         // Eva: the kerbal's line is only a board back within the short-EVA window, so the EVA
         // is one event row and no child line is drawn.
         public bool Collapsed;
@@ -57,6 +60,9 @@ namespace Parsek
         public readonly List<ProfileAnchorInput> Anchors = new List<ProfileAnchorInput>();
         public readonly List<ProfileSpan> ExcludedSpans = new List<ProfileSpan>();
         public Func<string, RecordingOptimizer.BodyFacts> BodyFacts;
+        // A child line: the parent line's leg at the separation instant, or null
+        // (MissionPhaseAnalyzer.ParentLegAt; 4.8.3, last paragraph).
+        public ProfilePhase ParentLeg;
     }
 
     /// <summary>The orbit facts at one instant (section 4.3: two axes, not one kind).</summary>
@@ -79,8 +85,19 @@ namespace Parsek
         public double ApoapsisAltitude;
         public double PeriapsisAltitude;
         public double InclinationDeg;
+        // Measured tier: the orbit worked out from the coast's recorded positions (4.8.1). It
+        // has no node, argument of periapsis or anomaly, so it never stands in for Elements.
+        public bool HasMeasured;
+        public MeasuredOrbit.Elements Measured;
 
         public bool IsKnown => Tier != ProfileEvidenceTier.None;
+
+        /// <summary>Stored or measured: the orbit has an apoapsis, a periapsis and an
+        /// inclination to print.</summary>
+        public bool HasShape => HasElements || HasMeasured;
+
+        /// <summary>Measured and not stored: the hover says so.</summary>
+        public bool IsMeasuredOnly => HasMeasured && !HasElements;
 
         /// <summary>Stock's three kinds: encounter beats any periapsis reading.</summary>
         public ProfileOrbitKind Kind
@@ -89,6 +106,9 @@ namespace Parsek
             {
                 if (Tier == ProfileEvidenceTier.None) return ProfileOrbitKind.Unknown;
                 if (!string.IsNullOrEmpty(Encounter)) return ProfileOrbitKind.Leaving;
+                // A measured periapsis inside its margin outranks nothing: the kind is unknown.
+                if (Tier == ProfileEvidenceTier.Measured && Periapsis == ProfilePeriapsis.Unknown)
+                    return ProfileOrbitKind.Unknown;
                 if (Periapsis == ProfilePeriapsis.InAir || Periapsis == ProfilePeriapsis.SubSurface)
                     return ProfileOrbitKind.Falling;
                 if (Energy == ProfileOrbitEnergy.Escaping) return ProfileOrbitKind.Leaving;
@@ -128,6 +148,15 @@ namespace Parsek
         public int MergedBurns = 1;
         // A ground-level burn (landing burn) rather than a space burn.
         public bool FloorBurn;
+        // At or after the line's flown end: read from the finalizer's prediction (4.9).
+        public bool Predicted;
+        // A firing before the last one of its maneuver: its own orbit after is a coast inside
+        // the maneuver, which the maneuver's name does not rest on (4.8.2).
+        public bool InnerFiring;
+
+        // SOI changes: the body the line leaves and the one it enters.
+        public string FromBody;
+        public string ToBody;
 
         // Stagings: the recorded fall in Left the dropped fuel caused.
         public double StagingDrop = double.NaN;
@@ -135,6 +164,23 @@ namespace Parsek
         // Touchdown / splashdown.
         public double SurfaceAltitude = double.NaN;
         public string Biome;
+    }
+
+    /// <summary>
+    /// One maneuver of a line (design 4.8.2) as the plan exports it for readers outside the
+    /// analyzer (the map's groups, docs/dev/design-map-lines-by-section.md 2.3): its burns'
+    /// span, how many burns it holds, the name every burn of it carries, and the orbits
+    /// before its first burn and after its last. Built once per plan, never mutated after.
+    /// </summary>
+    internal sealed class ProfileManeuverSpan
+    {
+        public double FirstBurnStartUT;
+        public double LastBurnEndUT;
+        public int Burns;
+        public ProfileBurnKind BurnKind;
+        public ProfileOrbit Before;
+        public ProfileOrbit After;
+        public string Body;
     }
 
     /// <summary>A span of one line (section 3.1), with the events and sub-phases inside it.</summary>
@@ -145,6 +191,10 @@ namespace Parsek
         public double EndUT;
         public string Body;
         public string TargetBody;
+        // Transfer: a leg that ends around the parent of the body it left (4.8.4).
+        public bool Escape;
+        // Transfer: a leg that came back to the body it left after this body's flyby.
+        public string FreeReturnBody;
         public string Rule;
         public ProfileEvidenceTier Tier = ProfileEvidenceTier.Structural;
         // Rendezvous / Docked: the dock anchor (partner, which side kept the identity).
@@ -163,6 +213,9 @@ namespace Parsek
         public double LeftAtEnd = double.NaN;
         public int Skips;
         public int Passes;
+        // How much of the span's end is past the line's flown end, read from the finalizer's
+        // prediction (4.9 conclusion 5); 0 when none.
+        public double PredictedSeconds;
 
         public double Duration => EndUT - StartUT;
     }
@@ -188,6 +241,9 @@ namespace Parsek
         public readonly List<ProfileDataGap> Gaps = new List<ProfileDataGap>();
         public TerminalState? Terminal;
         public string EndBody;
+        // The end of the flown data when the finalizer's prediction carries the line on from
+        // there (4.9 conclusion 5); NaN when the line has no predicted tail.
+        public double PredictedFromUT = double.NaN;
         public double SpentRecorded = double.NaN;
         public double LeftAtEnd = double.NaN;
         public double LeftAtStart = double.NaN;
@@ -195,10 +251,22 @@ namespace Parsek
         public int Pieces;
         public int Sections;
         public int Burns;
+        // Maneuvers of two or more burns (4.8.2), and the burns they hold.
+        public int Maneuvers;
+        public int ManeuverBurns;
+        // Every maneuver of the line, single burns included, in UT order (4.8.2), read
+        // before the include set clips the phases.
+        public readonly List<ProfileManeuverSpan> ManeuverSpans = new List<ProfileManeuverSpan>();
         public int Events;
         public int DvEstimated;
         public int DvRecorded;
         public int Inferred;
+        // The measured orbit tier (4.8.1): coasts handed to the solver (no stored elements),
+        // coasts it measured, and the refusals of the rest by reason.
+        public int MeasureAttempts;
+        public int Measured;
+        public readonly SortedDictionary<string, int> MeasureRefusals =
+            new SortedDictionary<string, int>(StringComparer.Ordinal);
         public int OrbitUnknown;
         public int Unclassified;
         public int ClippedByInclude;
@@ -206,6 +274,8 @@ namespace Parsek
         public int Reflown;
         // Null when the phases tile the line (the totality check); else what broke it.
         public string TilingProblem;
+        // One trace per dock of how the rendezvous walk read it (4.5), for the line's log.
+        public readonly List<string> RendezvousReads = new List<string>();
     }
 
     /// <summary>
@@ -251,16 +321,26 @@ namespace Parsek
             else
             {
                 ResolvePasses(ctx);
+                ReadDescents(ctx);
+                ReadRendezvous(ctx);
                 NameBurns(ctx);
                 GroupPhases(ctx);
             }
             PlaceEvents(ctx);
             ApplyExclusions(ctx);
+            MarkPredicted(ctx);
             CheckTotality(ctx);
             ComputeDeltaV(ctx);
             CountPlan(ctx);
+            ExportManeuvers(ctx);
             return plan;
         }
+
+        /// <summary>Why an Unclassified phase is one (<see cref="ProfilePhase.UnclassifiedReason"/>).</summary>
+        internal const string ReasonFallingNoAscent = "falling with no ascent or deorbit recorded";
+        internal const string ReasonOrbitUnknown = "orbit unknown";
+        internal const string ReasonNoRuleClaimedLine = "no rule claimed the line";
+        internal const string ReasonNoRuleClaimedIt = "no rule claimed it";
 
         internal const string GapSectionMissing = "section missing";
         internal const string GapOrbitUnknown = "orbit unknown (no orbit sample)";
@@ -280,8 +360,12 @@ namespace Parsek
             public readonly List<ProfileSpan> EngineOn = new List<ProfileSpan>();
             public readonly List<EngineFiring> Firings = new List<EngineFiring>();
             public readonly List<Item> Items = new List<Item>();
+            public readonly List<Maneuver> Maneuvers = new List<Maneuver>();
+            public readonly List<Visit> Visits = new List<Visit>();
             public readonly List<PassGroup> PassGroups = new List<PassGroup>();
             public readonly List<DeltaVSnapshot> Snapshots = new List<DeltaVSnapshot>();
+            // The line's engine and RCS event UTs, sorted; built on the first measurement.
+            public List<double> ThrustEventUTs;
             public readonly Dictionary<string, RecordingOptimizer.BodyFacts> FactsCache =
                 new Dictionary<string, RecordingOptimizer.BodyFacts>(StringComparer.Ordinal);
 

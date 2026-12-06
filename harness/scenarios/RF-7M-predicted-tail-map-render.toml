@@ -286,9 +286,21 @@ count = { min = 10, max = 10 }
 #       next orbit): the pod's predicted coast heads for the ground (periapsis below the
 #       surface), so it is no new orbit and the line still runs through it to the descent;
 #       the run logs no draw stop (`drawStop=Infinity`) and the descent leg still draws.
+#       2026-12-04 (map lines by section, step 4, design-map-lines-by-section.md 7.3): the
+#       chain head now draws to its group's end. The step 3 flights (`2026-12-04_1055`, and
+#       FW-23's `_1053`) read `group=Fall groupStart=32.9 groupEnd=2348.5 piece=open
+#       groupSrc=profile` for it, so 7.3's pre-registered re-pin applies: `drawStop=2348.[56]`
+#       with `groupSrc=profile`. The descent leg still draws (it ends at 2348.5, the data
+#       end), and nothing lies past the stop. Owes a flight on the step 4 build.
 required = [
   "Polyline build: rec=8da7c2c2a6d84505b4bc121fdb9f528f",
-  "Render run: rec=32ca55469ac1400da66fcebb3c791d65 [^\\n]* runLegs\\+=[1-9][^\\n]*drawStop=Infinity",
+  "Render run: rec=32ca55469ac1400da66fcebb3c791d65 [^\\n]* runLegs\\+=[1-9][^\\n]*drawStop=2348\\.[56] [^\\n]*groupSrc=profile",
+  # Map lines by section, step 3 (LOG ONLY, design-map-lines-by-section.md 7.1 / 7.3): the chain
+  # head's map group tokens and its per-recording line, shape only (a profile answer and every
+  # fallback match), added 2026-12-04 and flown green on the step 3 build (`2026-12-04_1055`),
+  # whose `groupSrc=profile` for the chain head set 7.3's re-pin of the drawStop clause above.
+  "Render run: rec=32ca55469ac1400da66fcebb3c791d65 [^\\n]*drawStop=\\S+ group=\\S+ groupStart=\\S+ groupEnd=\\S+ piece=(?:stay|open|none) groupSrc=(?:profile|fallback:\\S+)",
+  "Map group: rec=32ca55469ac1400da66fcebb3c791d65 idx=-?[0-9]+/[0-9]+ kind=\\S+ ",
   "excluded 2 below-surface orbit segments from cover rec=8da7c2c2a6d84505b4bc121fdb9f528f",
   "Polyline legs: rec=8da7c2c2a6d84505b4bc121fdb9f528f count=2 ",
   "1:\\[2186\\.[0-9]-2348\\.[0-9] [0-9]+s Kerbin pts=[1-9][0-9]* alt=70000\\.\\.0\\]",
@@ -328,6 +340,9 @@ required = [
 # TS host creates its own proto entries. Filed as RF7M-DEFECT-B-NEEDS-AN-ENGAGED-GHOST in
 # `docs/dev/done/todo-and-known-bugs-v11.md`.
 forbidden = [
+  # Map lines by section, step 3: a map group build that throws (a Warn, once per section
+  # cache key; design 2.7). A healthy tree never prints it, so it reds only a real failure.
+  "Map groups: build failed",
   "\\[Parsek\\]\\[ERROR\\]",
   "excluded 3 below-surface orbit segments from cover rec=8da7c2c2a6d84505b4bc121fdb9f528f",
   "icon-jump",

@@ -92,6 +92,9 @@ namespace Parsek
         void DrawIfOpen(Rect mainWindowRect);
         void ReleaseInputLock();
         void OpenForMission(string treeId, string missionIdOrNull, string displayTitle);
+        // The rewatch's F key (design-mission-rewatch.md 13): open on this tree, or close.
+        bool IsOpenOnTree(string treeId);
+        void CloseFromKey(string why);
     }
 
     // The window set as ParsekUI receives it from its constructor's build callback.

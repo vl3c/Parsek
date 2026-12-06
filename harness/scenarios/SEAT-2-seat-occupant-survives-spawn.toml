@@ -209,7 +209,7 @@ required = [
   # ACT 4, THE FIX: the leaf spawn's snapshot carries Bill, and its regenerated identity
   # remaps the one seat link (the token did not exist before 8cd9e08).
   "MISSIONMARK label=seat2-reloaded-[\\s\\S]*Spawning vessel: \"rover fuel 0\" sit=LANDED, crew=\\[Bill Kerman\\], nearest vessel=",
-  "MISSIONMARK label=seat2-reloaded-[\\s\\S]*Regenerated vessel identity: pid=[0-9a-f]{32}, 18 part\\(s\\) regenerated, [0-9]+ old PID\\(s\\) cleaned from registry(?:, [0-9]+ robotics ref\\(s\\) patched)?, dockRefsRemapped=[0-9]+ seatOccupantsRemapped=1 dockAbsorbRowsCopied=[0-9]+",
+  "MISSIONMARK label=seat2-reloaded-[\\s\\S]*Regenerated vessel identity: pid=[0-9a-f]{32}, 18 part\\(s\\) regenerated, [0-9]+ old PID\\(s\\) cleaned from registry(?:, [0-9]+ robotics ref\\(s\\) patched)?, dockRefsRemapped=[0-9]+ seatOccupantsRemapped=1(?: scienceDataRemapped=[0-9]+)? dockAbsorbRowsCopied=[0-9]+",
   # The committed store reads the spawn back with a NEW pid (regenerated, not 1871615455).
   "MISSIONMARK label=seat2-spawned-true-(?!1871615455-)[0-9]+-end",
   # ACT 5: the switch lands on the spawned rover, and Bill leaves THAT rover's seat.

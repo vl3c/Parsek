@@ -155,20 +155,31 @@ namespace Parsek
             uint ghostPid,
             bool hasGhostVessel,
             bool hasMapObject,
-            bool hasPlanetariumCamera)
+            bool hasPlanetariumCamera,
+            bool ghostIconHidden = false)
         {
             return ClassifyMapFocusRestore(
                 ghostPid,
                 hasGhostVessel,
                 hasMapObject,
-                hasPlanetariumCamera) == "ready";
+                hasPlanetariumCamera,
+                ghostIconHidden) == "ready";
         }
 
+        /// <summary>
+        /// Why the map camera may or may not move onto the watched ghost's map vessel now.
+        /// <paramref name="ghostIconHidden"/> is the marker decision
+        /// (<c>GhostMapPresence.ShouldDrawNonProtoMarkerForGhost</c>): while the polyline owns the
+        /// ghost's leg, or the icon floor holds it, the map vessel is not where the ghost is (its
+        /// on-rails orbit is stale), so focusing it points the map camera at empty space. The restore
+        /// stays pending and runs once the ghost's own icon is the visible indicator again.
+        /// </summary>
         internal static string ClassifyMapFocusRestore(
             uint ghostPid,
             bool hasGhostVessel,
             bool hasMapObject,
-            bool hasPlanetariumCamera)
+            bool hasPlanetariumCamera,
+            bool ghostIconHidden = false)
         {
             if (ghostPid == 0)
                 return "no-ghost-pid";
@@ -178,7 +189,23 @@ namespace Parsek
                 return "map-object-missing";
             if (!hasPlanetariumCamera)
                 return "planetarium-camera-missing";
+            if (ghostIconHidden)
+                return "ghost-icon-hidden";
             return "ready";
+        }
+
+        /// <summary>
+        /// True when the map camera is on the watched ghost's map vessel while that vessel's icon is
+        /// hidden (the polyline or the icon floor shows the ghost instead): the map vessel is then at a
+        /// stale position, so the camera is handed back to the active vessel (the far watch's drone sits
+        /// on the ghost) and the restore re-arms for when the icon returns.
+        /// </summary>
+        internal static bool ShouldHandMapFocusOffHiddenGhost(
+            bool mapViewEnabled,
+            bool cameraTargetsGhostMapVessel,
+            bool ghostIconHidden)
+        {
+            return mapViewEnabled && cameraTargetsGhostMapVessel && ghostIconHidden;
         }
 
         internal static string BuildMapFocusRestoreDecisionMessage(

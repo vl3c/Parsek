@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using HarmonyLib;
 
 namespace Parsek.TestCommands
 {
@@ -25,6 +26,13 @@ namespace Parsek.TestCommands
         // op=autosave: persistent.sfs's write time before the loop ran, and the intervals to restore.
         private DateTime farWatchAutosaveMtime;
         private float farWatchAutosaveOldLong, farWatchAutosaveOldShort;
+        // op=pausemenu press=true on a scene exit: the button, what it read at the press, the
+        // destination scene and the frame the destination was first seen (-1 before).
+        private string farWatchPauseMenuButton;
+        private int farWatchPauseMenuLabelIndex = -1;
+        private FarWatchState farWatchPauseMenuStateAtPress;
+        private TestCommandScene farWatchPauseMenuDestination;
+        private int farWatchPauseMenuDestinationFrame = -1;
 
         // The physics-hold defer of a start head: which head first saw the ship's hold, and
         // when (wall seconds), so the dispatcher's bound is measured per head.
@@ -69,13 +77,16 @@ namespace Parsek.TestCommands
             string viaArg = ArgOrNull(cmd, TestCommandFarWatch.ViaKey);
             string recArg = ArgOrNull(cmd, TestCommandFarWatch.RecKey);
             string dtArg = ArgOrNull(cmd, TestCommandFarWatch.DtKey);
+            string buttonArg = ArgOrNull(cmd, TestCommandFarWatch.ButtonKey);
+            string pressArg = ArgOrNull(cmd, TestCommandFarWatch.PressKey);
             string argReason = TestCommandFarWatch.TryParseArgs(opArg, indexArg, treeArg, modeArg, viaArg,
-                recArg, dtArg, out TestCommandFarWatch.Args args);
+                recArg, dtArg, buttonArg, pressArg, out TestCommandFarWatch.Args args);
             if (argReason != null)
             {
                 RejectFarWatch(argReason, $"op={opArg ?? string.Empty} index={indexArg ?? string.Empty} "
                     + $"tree={treeArg ?? string.Empty} mode={modeArg ?? string.Empty} via={viaArg ?? string.Empty} "
-                    + $"rec={recArg ?? string.Empty} dt={dtArg ?? string.Empty}");
+                    + $"rec={recArg ?? string.Empty} dt={dtArg ?? string.Empty} "
+                    + $"button={buttonArg ?? string.Empty} press={pressArg ?? string.Empty}");
                 return;
             }
 
@@ -122,9 +133,29 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.LoseShip)
+            {
+                FarWatchLoseShip(fw);
+                return;
+            }
+
+            if (args.Op == FarWatchOp.OrbitContract)
+            {
+                FarWatchOrbitContract(fw);
+                return;
+            }
+
             if (args.Op == FarWatchOp.MarkerWatch)
             {
                 FarWatchPressMarkerWatch(flight, fw);
+                return;
+            }
+
+            if (args.Op == FarWatchOp.PauseMenu)
+            {
+                // The pause menu is the player's own: it opens whatever the watch state, and
+                // the button reads that state through the far watch's draw postfix.
+                FarWatchPauseMenu(fw, args.Button, args.Press);
                 return;
             }
 
@@ -140,11 +171,16 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            if (fw.IsRunning || CameraDroneIdentity.Exists)
+            bool pressDuringWatch = TestCommandFarWatch.IsButtonPressDuringFarWatch(
+                args.Op, args.ViaButton, fw.IsRunning);
+            if ((fw.IsRunning || CameraDroneIdentity.Exists) && !pressDuringWatch)
             {
                 RejectFarWatch(TestCommandFarWatch.AlreadyRunningReason, "state=" + fw.State);
                 return;
             }
+            if (pressDuringWatch)
+                ParsekLog.Info(Tag, $"farwatch button press during a running far watch via={args.ViaButton} "
+                    + $"state={fw.State} watched={flight.WatchedRecordingIndex.ToString(CultureInfo.InvariantCulture)}");
 
             if (args.Op == FarWatchOp.Node || args.Op == FarWatchOp.Alarm)
             {
@@ -408,6 +444,33 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
+        /// <c>op=loseship</c>: the player ship destroyed during a far watch (design 7.6) by stock's
+        /// own <c>Vessel.Die</c>, so the watch's loss path (OnVesselWillDestroy) runs as on a real
+        /// loss. Single-phase: the loss is synchronous; the status after it is the answer.
+        /// </summary>
+        private void FarWatchLoseShip(FarWatchController fw)
+        {
+            if (!fw.IsRunning)
+            {
+                RejectFarWatch(TestCommandFarWatch.NotRunningReason, "state=" + fw.State);
+                return;
+            }
+            Vessel ship = fw.Ship;
+            if (ship == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoShipReason, "state=" + fw.State);
+                return;
+            }
+            ParsekLog.Info(Tag, "farwatch loseship destroying the player ship pid="
+                + ship.persistentId.ToString(CultureInfo.InvariantCulture)
+                + " loaded=" + ship.loaded + " state=" + fw.State);
+            ship.Die();
+            List<KeyValuePair<string, string>> payload = BuildFarWatchPayload(fw);
+            ParsekLog.Info(Tag, "farwatch loseship complete " + TestCommandFarWatch.FormatPayload(payload));
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>
         /// <c>op=cycle</c>: the W key's body during a watch (13 #16): watch mode's own cycle to
         /// the next watchable ghost. Single-phase; the far watch re-keys on its next tick.
         /// </summary>
@@ -584,9 +647,19 @@ namespace Parsek.TestCommands
                 TryCompleteFarWatchAutosave(elapsed);
                 return;
             }
+            if (farWatchPendingOp == FarWatchOp.OrbitContract)
+            {
+                TryCompleteFarWatchOrbitContract(elapsed);
+                return;
+            }
             if (farWatchPendingOp == FarWatchOp.MarkerMenu)
             {
                 TryCompleteFarWatchMarkerMenu(elapsed);
+                return;
+            }
+            if (farWatchPendingOp == FarWatchOp.PauseMenu)
+            {
+                TryCompleteFarWatchPauseMenu(elapsed);
                 return;
             }
             double budget = DeferralBudget.BudgetSeconds(TestCommandFarWatch.Verb);
@@ -774,6 +847,191 @@ namespace Parsek.TestCommands
             payload.Add(new KeyValuePair<string, string>("watchedAfter", watchedAfter.ToString(CultureInfo.InvariantCulture)));
             payload.Add(new KeyValuePair<string, string>("state", fw.State.ToString()));
             SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>
+        /// <c>op=pausemenu</c>: stock's pause menu opened through <c>PauseMenu.Display()</c> (the
+        /// far watch's draw postfix wraps its buttons), the named button found by its label key
+        /// and its interactable condition read. Without press the menu closes again (when this
+        /// op opened it) and the answer is at once. With press the button's own
+        /// <c>onOptionSelected</c> runs (the click body: during a far watch the wrapped one closes
+        /// the menu and ends the watch, then stock's button runs, 9.3); a scene exit answers once
+        /// its scene settled, any other button at once.
+        /// </summary>
+        private void FarWatchPauseMenu(FarWatchController fw, string buttonName, bool press)
+        {
+            if (!PauseMenu.exists)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoPauseMenuReason, "button=" + buttonName);
+                return;
+            }
+            bool wasOpen = PauseMenu.isOpen;
+            if (!wasOpen)
+                PauseMenu.Display();
+            if (!TryFindPauseMenuButton(buttonName, out DialogGUIButton button, out int labelIndex))
+            {
+                if (!wasOpen) ClosePauseMenuQuietly();
+                RejectFarWatch(TestCommandFarWatch.PauseMenuButtonMissingReason,
+                    "button=" + buttonName + " wasOpen=" + wasOpen);
+                return;
+            }
+            bool interactable;
+            try
+            {
+                interactable = button.OptionInteractableCondition == null || button.OptionInteractableCondition();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"farwatch pausemenu interactable read threw: {ex.GetType().Name}: {ex.Message}");
+                interactable = false;
+            }
+            FarWatchState state = fw.State;
+            string labelIndexText = labelIndex.ToString(CultureInfo.InvariantCulture);
+            ParsekLog.Info(Tag, $"farwatch pausemenu button={buttonName} labelIndex={labelIndexText} "
+                + $"label=\"{button.OptionText ?? "(none)"}\" interactable={interactable} farWatch={state} "
+                + $"press={press} wasOpen={wasOpen} tooltip=\"{button.tooltipText ?? string.Empty}\"");
+            if (!press)
+            {
+                if (!wasOpen) ClosePauseMenuQuietly();
+                SetExecResult("OK", TestCommandFarWatch.BuildPauseMenuPayload(buttonName, labelIndex, interactable,
+                    state, false), null);
+                return;
+            }
+            if (!interactable)
+            {
+                if (!wasOpen) ClosePauseMenuQuietly();
+                RejectFarWatch(TestCommandFarWatch.PauseMenuButtonDisabledReason,
+                    "button=" + buttonName + " farWatch=" + state);
+                return;
+            }
+            bool awaitsScene = TestCommandFarWatch.TryGetPauseMenuDestination(buttonName, out TestCommandScene destination);
+            button.onOptionSelected?.Invoke();
+            ParsekLog.Info(Tag, $"farwatch pausemenu press button={buttonName} labelIndex={labelIndexText} "
+                + $"farWatchBefore={state} farWatchAfter={fw.State} menuOpen={PauseMenu.isOpen} "
+                + $"awaitScene={(awaitsScene ? destination.ToString() : "none")}");
+            if (!awaitsScene)
+            {
+                SetExecResult("OK", TestCommandFarWatch.BuildPauseMenuPayload(buttonName, labelIndex, interactable,
+                    state, true), null);
+                return;
+            }
+            farWatchPendingOp = FarWatchOp.PauseMenu;
+            farWatchPauseMenuButton = buttonName;
+            farWatchPauseMenuLabelIndex = labelIndex;
+            farWatchPauseMenuStateAtPress = state;
+            farWatchPauseMenuDestination = destination;
+            farWatchPauseMenuDestinationFrame = -1;
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        private void TryCompleteFarWatchPauseMenu(double elapsed)
+        {
+            TestCommandScene scene = MapScene(HighLogic.LoadedScene);
+            if (scene == farWatchPauseMenuDestination)
+            {
+                if (farWatchPauseMenuDestinationFrame < 0)
+                    farWatchPauseMenuDestinationFrame = UnityEngine.Time.frameCount;
+            }
+            else
+            {
+                farWatchPauseMenuDestinationFrame = -1;
+            }
+            int frames = farWatchPauseMenuDestinationFrame < 0 ? 0 : UnityEngine.Time.frameCount - farWatchPauseMenuDestinationFrame;
+            double budget = DeferralBudget.BudgetSeconds(TestCommandFarWatch.Verb);
+            FarWatchCompletionDecision d = TestCommandFarWatch.DecidePauseMenuPressCompletion(
+                farWatchPauseMenuDestination, scene, frames, elapsed, budget);
+            if (d == FarWatchCompletionDecision.KeepWaiting)
+                return;
+
+            string id = completionId; long seq = completionSeq; string verb = completionVerb;
+            string buttonName = farWatchPauseMenuButton;
+            int labelIndex = farWatchPauseMenuLabelIndex;
+            FarWatchState stateAtPress = farWatchPauseMenuStateAtPress;
+            TestCommandScene destination = farWatchPauseMenuDestination;
+            ClearTwoPhase();
+            farWatchPauseMenuButton = null;
+            farWatchPauseMenuLabelIndex = -1;
+            farWatchPauseMenuDestinationFrame = -1;
+            string elapsedText = elapsed.ToString("F1", CultureInfo.InvariantCulture);
+            if (d == FarWatchCompletionDecision.CompleteOk)
+            {
+                List<KeyValuePair<string, string>> payload = TestCommandFarWatch.BuildPauseMenuPayload(
+                    buttonName, labelIndex, true, stateAtPress, true);
+                payload.Add(new KeyValuePair<string, string>("scene", scene.ToString()));
+                ParsekLog.Info(Tag, $"farwatch pausemenu complete button={buttonName} scene={scene} "
+                    + $"farWatchAtPress={stateAtPress} elapsed={elapsedText}s");
+                EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
+                return;
+            }
+            TestCommandDiagnostics.Timeout(id, verb, elapsed, TestCommandFarWatch.PauseMenuTimeoutReason);
+            ParsekLog.Error(Tag, $"farwatch pausemenu timeout button={buttonName} destination={destination} "
+                + $"scene={scene} elapsed={elapsedText}s");
+            EmitExecutedTerminal(id, seq, verb, "ERROR", null, TestCommandFarWatch.PauseMenuTimeoutReason, dequeueHead: true);
+        }
+
+        /// <summary>
+        /// The open pause menu's button named <paramref name="buttonName"/>: the dialog stock's
+        /// <c>Display</c> spawned (private <c>fetch.dialog</c>), walked to the first
+        /// <c>DialogGUIButton</c> whose label carries that button's label key.
+        /// </summary>
+        private static bool TryFindPauseMenuButton(string buttonName, out DialogGUIButton button, out int labelIndex)
+        {
+            button = null;
+            labelIndex = -1;
+            PauseMenu menu = Traverse.Create(typeof(PauseMenu)).Field("fetch").GetValue<PauseMenu>();
+            PopupDialog dialog = menu != null ? Traverse.Create(menu).Field("dialog").GetValue<PopupDialog>() : null;
+            DialogGUIBase[] options = dialog != null && dialog.dialogToDisplay != null
+                ? dialog.dialogToDisplay.Options : null;
+            if (options == null)
+                return false;
+            string[] labels = FarWatchPauseMenuButtons.ResolveLabels();
+            for (int i = 0; i < options.Length; i++)
+            {
+                button = FindPauseMenuButton(options[i], labels, buttonName, 0, out labelIndex);
+                if (button != null)
+                    return true;
+            }
+            return false;
+        }
+
+        private static DialogGUIButton FindPauseMenuButton(DialogGUIBase node, string[] labels, string buttonName,
+            int depth, out int labelIndex)
+        {
+            labelIndex = -1;
+            if (node == null || depth > 8)
+                return null;
+            var b = node as DialogGUIButton;
+            if (b != null)
+            {
+                int idx = FarWatchPauseMenuButtons.IndexOfLabel(b.OptionText, labels);
+                if (TestCommandFarWatch.IsPauseMenuButtonLabelIndex(buttonName, idx))
+                {
+                    labelIndex = idx;
+                    return b;
+                }
+            }
+            if (node.children == null)
+                return null;
+            for (int k = 0; k < node.children.Count; k++)
+            {
+                DialogGUIButton found = FindPauseMenuButton(node.children[k], labels, buttonName, depth + 1, out labelIndex);
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
+        private static void ClosePauseMenuQuietly()
+        {
+            try
+            {
+                if (PauseMenu.exists && PauseMenu.isOpen)
+                    PauseMenu.Close();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"farwatch pausemenu close threw: {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         private static List<KeyValuePair<string, string>> BuildFarWatchPayload(FarWatchController fw)

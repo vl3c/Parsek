@@ -258,6 +258,15 @@ namespace Parsek
         // different roles never merge back. Persisted as `segmentRole`.
         public string SegmentRole;
 
+        // Split rule version 4 (docs/dev/design-split-rule-v4.md 1.6, 6.1; not wired while
+        // version 3 is current, so nothing sets these yet). SplitPending: a version-4 row the
+        // commit's optimization pass has not organized yet. SplitCommitEnd: on a pending row,
+        // its end was its line's end at the commit that added it, so a later pass reads that
+        // end as a commit end (3.9). Persisted as `splitPending` / `splitCommitEnd`, each
+        // written only while true (additive optional keys, no format bump).
+        public bool SplitPending;
+        public bool SplitCommitEnd;
+
         // Location context (Phase 10) — body, biome, situation at recording start and end
         public string StartBodyName;     // body at recording start (null = not set / legacy)
         public string StartBiome;        // biome at recording start (null = not set / unavailable)
@@ -634,6 +643,11 @@ namespace Parsek
         // A null in-memory snapshot with no sidecar cannot gain one later, so
         // caching the failure is safe; reset implicitly each session (default false).
         public bool VesselSnapshotHydrationFailed;
+        // Transient (not serialized): the recording gave its end snapshot away (an optimizer
+        // split moved it to the second half), so the _vessel.craft sidecar on disk is stale.
+        // The next sidecar write deletes it and lazy hydration never reads it back (todo
+        // CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9). Cleared once the file is gone.
+        [NonSerialized] internal bool VesselSnapshotGivenAway;
 
         public uint SpawnedVesselPersistentId;  // persistentId of spawned vessel (0 = not yet spawned)
         public string TerminalSpawnSupersededByRecordingId; // Later continuation owns the real terminal spawn
@@ -1514,6 +1528,7 @@ namespace Parsek
             clone.SidecarEpochAdvancePending = source.SidecarEpochAdvancePending;
             clone.PrecHash = source.PrecHash;
             clone.VesselSnapshotHash = source.VesselSnapshotHash;
+            clone.VesselSnapshotGivenAway = source.VesselSnapshotGivenAway;
             clone.GhostSnapshotHash = source.GhostSnapshotHash;
             clone.SidecarVersionsResolved = source.SidecarVersionsResolved;
             clone.SidecarLoadFailed = source.SidecarLoadFailed;

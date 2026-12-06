@@ -52,6 +52,11 @@ Source/Parsek/Recording/RecordingOptimizer.cs | original.TerminalStateValue = nu
 # chain pieces for the merge guard; it is never stored and carries no crew end states.
 Source/Parsek/Recording/RecordingOptimizer.SplitRules.cs | TerminalStateValue = b.TerminalStateValue,
 
+# SplitRuleV4.BuildJoinView: `joined` is a fresh, read-only view of a whole line for the
+# version-2 agreement check of the pure v4 judgment; it is never stored and carries no crew
+# end states.
+Source/Parsek/Recording/SplitRuleV4.cs | TerminalStateValue = b.TerminalStateValue,
+
 # ── Not a Recording at all ─────────────────────────────────────────────────────
 # MissionLeg display DTOs built fresh for the Missions UI; they carry no crew end states.
 Source/Parsek/Missions/MissionComposition.cs | TerminalStateValue = isLast ? lastLeg.TerminalStateValue : null,

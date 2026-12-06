@@ -75,6 +75,9 @@ Non-goals for this feature:
 - No graphic phase diagram (the roadmap's later "graph with visuals"); the analyzer below is the
   data it will need.
 - No planning (what a burn should be), only what was flown.
+- No change to the map or the Tracking Station by the window itself. A later change makes their
+  lines follow the sections (owner ruling 2026-12-03, 4.10); it reads the same plan and is its own
+  build.
 - No actions. Every row control stays on the Missions tab: Fly, Stash and Seal per vessel, the
   include checkboxes (vessel, interval, chapter, partner journey) and Go to on a docked partner. The
   Profile cannot take the include checkboxes over: its phases are cut at burns and atmosphere passes,
@@ -234,16 +237,16 @@ never becomes a line (as in the Missions tab).
 | Ascent | `Ascent` | liftoff | atmosphere exit (atmosphere body); on an airless body the low-band exit, or the burn that reaches orbit when it ends inside the band |
 | Circularization | `Circularization` | the ascent's end with the orbit still falling | end of the burn that reaches orbit |
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
-| Orbit | `<Body> orbit` | an orbit is reached (circularization, capture, an SOI exit into a bound clear orbit, the end of a raise burn) | the burn that leaves it, or the line's end |
-| Transfer | `Transfer to <Body>` / `Return to <launch body>` | start of the departure burn (out of an orbit) or end of an injection | the capture (burn or aerocapture), a direct entry, the low band of an airless body, or an SOI exit into a bound clear orbit with no later encounter |
+| Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks, the line ends there, or an arrival maneuver put it there and it took a further burn to leave, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
+| Transfer | `Transfer to <Body>` / `Return to <launch body>` / `<Body> free return` / `Escape from <Body>` (4.8.4) | start of the departure maneuver out of an orbit (the LAST one when the orbit was raised over several revolutions, owner ruling 2026-12-03, 4.8.3) or end of an injection | the end of the capture maneuver (burn or aerocapture), a direct entry, on an airless body the braking maneuver of a straight-down arrival or else the low band, or, after an SOI exit into a bound clear orbit, the point where that orbit becomes a stay (4.8.3 ii) |
 | Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit | SOI exit (inside the transfer) |
-| Rendezvous | `Rendezvous with <partner>` | the first burn in the orbit phase that ends with a dock (section 4.5) | the dock |
+| Rendezvous | `Rendezvous with <partner>` | the first burn of the earliest maneuver the walk back from the dock reaches, never before the partner is in the SOI (section 4.5) | the dock |
 | Docked | `Docked to <partner>` / `Docked: <partner> aboard` | dock | undock, or the line's end |
-| Deorbit | `Deorbit` (atmosphere body) | start of the burn that drops Pe into the atmosphere | first atmosphere entry |
-| Descent | `Descent` (airless body) | start of the burn that drops Pe below the surface, or the transfer's arrival at the low band | touchdown |
+| Deorbit | `Deorbit` (atmosphere body) | start of the maneuver that drops Pe into the atmosphere from an orbit the ship was staying in (4.8.3) | first atmosphere entry |
+| Descent | `Descent` (airless body) | start of the maneuver that drops Pe below the surface, or after which the ship reaches the ground before one more revolution, out of an orbit or straight down from an arrival (4.8.3 iii, iv); with no such maneuver, the transfer's arrival at the low band | touchdown |
 | Reentry | `Reentry` | first atmosphere entry of the final descent (skip dips fold in as `Skip` events) | touchdown, splashdown, or destruction |
 | Aerocapture | `Aerocapture` | first atmosphere entry on an escaping orbit | end of the raise burn that lifts Pe out of the atmosphere (or the next phase) |
-| Aerobraking | `Aerobraking` (one event per pass) | first braking pass from a bound orbit with Pe in the atmosphere | end of the raise burn, or the final pass's entry (then Reentry) |
+| Aerobraking | `Aerobraking` (one event per pass) | start of the `Periapsis lowering` maneuver out of a clear orbit (4.8.4); else the first braking pass from a bound orbit with Pe in the atmosphere | end of the raise burn, or the final pass's entry (then Reentry) |
 | Atmosphere pass | `Atmospheric flyby` / `Atmosphere pass` | a pass that exits still escaping, or whose orbit after nothing decides | atmosphere exit |
 | Surface stay | `On the surface` | touchdown | liftoff, or the line's end |
 | Drive (sub-phase) | `Drive` | surface motion over 30 s and 50 m inside a Surface stay, with Surface on both sides (a takeoff or landing roll is not a drive); stop-go runs within 60 s merge | stop |
@@ -324,6 +327,16 @@ profile's LABELS, and the day the optimizer reads anything from this analyzer (P
 separate boundary layer computed from causal evidence only, with a test that truncating a line never
 moves an earlier boundary (section 10).
 
+The same idea stated as a method (owner, 2026-12-03): start from how a stretch ENDS and walk back.
+The rules that do so: the pass groups of 4.3 (c); flyby or arrival; a takeoff as launch, hop or
+flight; the Transfer start (back from the encounter over corrections to the last kick, 4.8.3 i);
+the arrival stay (4.8.3 ii); the Descent, Deorbit and Reentry (back from the ground, 4.8.3 iii);
+the Rendezvous (back from the dock, 4.5). Three consequences. The line's END must be right before
+anything is read back from it, so the predicted tail and the terminal orbit are inputs, not
+decoration (4.9 conclusion 5). The last phase of a flight that is not over is provisional: a ship
+left on a fall reads Descent, and orbit maneuvering if a later piece burns back up. And the rows
+cannot follow: see 4.9 conclusion 3 for what version 4 does instead.
+
 ### 4.3 Three stages: segment, interpret, group
 
 Stage 1, segmentation into neutral spans. The line's sections become a sequence of spans with facts
@@ -341,7 +354,9 @@ de-duplicated by UT, the later piece winning. Facts:
   no body field.
 - Points read, and only these: the first frame point of each section (body), the frame points at a
   burn's start and end (altitude for the hover), the first and last point of a Surface run (drive
-  distance, biome fallback, splashed or landed), and the point at each touchdown. Never point
+  distance, biome fallback, splashed or landed), the point at each touchdown, and two frame points
+  of a thrust-free physics coast, 60 s or more apart, for the measured orbit (positions only,
+  4.8.1). Never point
   velocities (surface-relative near the planet, F3). Per-section min / max altitude is used only as a
   bound: `SplitAtUT` copies a whole section's values to both halves (`RecordingOptimizer.cs:2569`,
   `:2591`).
@@ -374,6 +389,9 @@ de-duplicated by UT, the later piece winning. Facts:
     `RecordingOptimizer.BurnCuts.cs:476`); the terminal orbit only when `TerminalOrbitEpoch` is at
     or after the end of the line's last burn (bdock-recorded's root carries the phasing burn's
     elements as its terminal orbit while three approach burns follow);
+  - measured (built last, 4.8.1): the orbit through two recorded positions of a thrust-free
+    physics coast a minute or more apart; semi-major axis, eccentricity and inclination only, and
+    every threshold tested on it needs a 1 % margin;
   - structural: the line's own boundaries (an SOI change, an atmosphere or ground entry, an
     atmosphere exit implies the orbit was falling there), and an altitude that holds within 2 % for
     longer than a quarter of the circular period at that radius, or within 0.1 % for two minutes
@@ -390,7 +408,9 @@ nothing is order-dependent inside a stratum:
 
 - (a) Orbit resolution: fill every span end's orbit facts from the strongest tier available, in both
   directions (an unknown coast between two known ones with no burn between takes their common
-  reading); record the tier.
+  reading); record the tier. The same stratum groups close burns into maneuvers (4.8.2), counts
+  each coast's revolutions, decides per visit whether an arrival became a stay and marks the
+  coasts that were only on the way somewhere (4.8.3 ii, then i).
 - (b) Anchors: liftoff, touchdown, splashdown, SOI changes, atmosphere entries and exits, dock,
   undock, EVA, board, separation, breakup, terminal. These are fixed instants every later stratum
   hangs on.
@@ -404,7 +424,7 @@ nothing is order-dependent inside a stratum:
   |---|---|---|---|
   | direct-entry | any | one pass, no exit: touchdown, splashdown, destruction | Reentry (or Impact) from the first entry |
   | skip-entry | any | every hop out under 2 minutes, then the ground | Reentry from the first entry, each hop a `Skip` event |
-  | aerocapture | escaping | exits bound (stored or structural: the next pass recurs with no burn), then a raise burn or the line's end in space | `Aerocapture` from the first entry to the end of the raise burn, then `<Body> orbit` |
+  | aerocapture | escaping | exits bound (stored, measured with its margin, or structural: the next pass recurs with no burn), then a raise burn or the line's end in space | `Aerocapture` from the first entry to the end of the raise burn, then `<Body> orbit` |
   | aerobraking | bound, Pe in-air (a capture burn or an earlier pass put it there) | exits bound, passes recur, then a raise burn | `Aerobraking` (one `Pass n` event each) to the end of the raise burn, then `<Body> orbit` |
   | brake-then-land | escaping or bound in-air | passes with long hops out, the last one has no exit | `Aerocapture` / `Aerobraking` for the passes before the last, Reentry from the last entry |
   | braking-flyby | escaping | exits still escaping | `Atmospheric flyby` (sub-phase of the transfer) |
@@ -414,8 +434,8 @@ nothing is order-dependent inside a stratum:
   capture (aerocapture), an adjustment (braking-flyby, or aerobraking when the orbit was already
   bound), the start of a skip (skip-entry) or of a direct descent (direct-entry); only the end of its
   group decides.
-- (d) Burns: each burn is named from the resolved orbit facts on its two sides and the anchors around
-  it (table 4.4), including the hindsight cases (a burn followed by a dock in the same orbit is a
+- (d) Burns: each burn is named from the resolved orbit facts on the two sides of its MANEUVER
+  (4.8.2) and the anchors around it (table 4.4), including the hindsight cases (a burn followed by a dock in the same orbit is a
   phasing or approach burn; a burn whose coast ends in an encounter or escape is an injection).
 - (e) Grouping (stage 3, below).
 
@@ -444,16 +464,23 @@ surface (EVA)` from a touchdown, `Jetpack flight` for a surface-to-surface hop, 
 | Before -> after (resolved facts) | Label |
 |---|---|
 | falling -> bound clear, after an ascent | `Circularization burn` |
-| bound clear -> encounter / escaping | `Transfer burn` (out to another body), `Return burn` (back toward the launch body), `Escape burn` (no encounter) |
+| bound clear -> encounter / escaping (the coast after it reaches the target, alone or after corrections, 4.8.3) | `Transfer burn` (out to another body), `Return burn` (back toward the launch body), `Escape burn` (no encounter) |
 | falling -> encounter / escaping, after an ascent | `Injection burn` |
-| inside a transfer, the encounter or escape unchanged | `Correction` |
-| escaping / encounter -> bound, after an SOI entry | `Capture burn` |
+| inside a transfer (any SOI it crosses), no stay reached | `Correction` |
+| escaping / encounter -> bound clear, after an SOI entry | `Capture burn` |
+| bound clear -> bound clear, the arrival maneuver that ends a leg after an SOI exit to the parent (4.8.3 ii) | `Capture burn` |
 | escaping -> bound in-air | `Capture burn (aerobraking orbit)` |
 | bound in-air -> bound clear, after an atmosphere pass | `Periapsis raise` (ends an aerocapture / aerobraking phase) |
-| bound clear -> bound clear | `Orbit change`; `Plane change` when inclination moves over 2 deg and Ap / Pe under 5 %; `Phasing burn` / `Approach burn` inside a Rendezvous (several approach burns within 10 minutes collapse into one row, `Approach burns (3)`) |
-| bound clear -> falling | `Deorbit burn` (atmosphere body) / `Descent burn` (airless) |
-| in the low band or the reentry, ending at touchdown | `Landing burn` |
+| bound clear -> bound clear | `Orbit change`; `Plane change` when inclination moves over 2 deg and the Ap / Pe RADII (from the body's centre, not the altitudes: a 0.5 to 6.0 deg burn at 80 km failed the test on altitudes) move under 5 %; `Phasing burn` / `Approach burn` inside a Rendezvous (several approach burns within 10 minutes collapse into one row, `Approach burns (3)`) |
+| bound clear -> falling, the ship comes down on that pass | `Deorbit burn` (every body; `Descent burn` on an airless body until 2026-12-03, too close to `Landing burn`) |
+| bound clear -> bound in-air, braking passes recur after it | `Periapsis lowering` (opens the Aerobraking phase) |
+| bound clear -> falling, then a maneuver back to bound clear before the ground (the ship never came down) | `Orbit change`, both maneuvers, in the orbit phase (owner ruling 2026-12-03, 4.8.3 iii) |
+| inside a Descent, or in the reentry, after the deorbit maneuver; also the braking maneuver that opens the Descent of a straight-down arrival on an airless body (4.8.3 iii) | `Landing burn`, whatever the height |
+| inside a Deorbit, before the atmosphere entry, staying on a falling path | `Correction` |
 | one side unknown and no structural fact decides | `Burn` |
+
+A maneuver's burns all take the maneuver's name (4.8.2), so several firings of one deorbit read
+`Deorbit burns (4)` through the 2.6 group row.
 
 ### 4.5 Rendezvous and docking
 
@@ -463,6 +490,33 @@ same SOI (its own line's start, or its launch UT for a cross-tree partner). When
 partner came to us), there is no Rendezvous, only the Docking event. Known limit: an unrelated orbit
 change between the partner's arrival and the dock folds into the Rendezvous; P2's closest approach
 from the two recorded trajectories fixes it.
+
+Read back from the dock (owner ruling 2026-12-03 22:07Z, decision card "Only when it reaches the
+target": a Rendezvous section exists only if it ends in a dock or arriving beside the target;
+phasing or approach burns that lead nowhere are plain orbit changes; built with 4.8 step 2). It is
+rule (i) of 4.8.3 with a ship as the target. From the dock the walk goes back over the maneuvers of the Orbit phase while the coast
+BEFORE each one already reaches the partner's orbit: its Ap is at or above the partner's Pe radius
+and its Pe at or below the partner's Ap radius, each widened by 5 % of the partner's semi-major
+axis, the partner's orbit read from its own line at that time. The Rendezvous starts at the first
+burn's start of the earliest maneuver the walk reaches, never before the partner exists in the
+SOI. A phasing wait in a lower orbit that does not touch the partner's therefore stays in the
+orbit phase and the Rendezvous opens at the burn up to the partner (the mirror of "after a phasing
+wait the Transfer starts at the trim", 4.8.3 v); an unrelated orbit change earlier in the phase
+stays an `Orbit change`. With an unknown coast in the walk, or no orbit for the partner, the rule
+above stands. The 5 % was checked against the docking fixtures at step 2 (`RendezvousReachFraction`,
+10.3): every coast the walk steps over reaches the band with it, the narrowest by 23 km
+(depot-route, whose first phasing coast misses the partner's unwidened band by about 12 km); no
+walk there moves a phase. "Arriving beside the target" with no dock is not built: the line knows its
+target only from a Dock branch point, so a rendezvous with no dock reads as orbit changes.
+
+The partner's line is every controlled recording of the partner vessel (the co-parent of a
+two-parent dock, else the vessel the branch point claims: its pid, its launch guid not
+conclusively another launch) that starts before the dock, in this tree and the other committed
+trees. Its orbit at a time is a stored (never predicted) orbit whose span holds it; between its
+pieces, the terminal orbit of the latest piece that ended before it orbiting that body (the
+partner sits in it until its next piece starts); a hyperbolic terminal orbit stamped Orbiting is
+the stale stamp of TERMINAL-ORBIT-OLDER-THAN-LAST-BURN and reads as no orbit (the interbody-route
+Mun dock, which keeps the first rule).
 
 At the dock, either ship can be the one KSP keeps. The merged recording takes the DOMINANT vessel's
 identity (`VesselIdentity.cs:150-170`): in bdock-recorded the mission's own Kerbal X is absorbed into
@@ -475,7 +529,8 @@ side after the undock is named, never expanded, when it belongs to another missi
 
 ### 4.6 Numbers
 
-- Orbit: Ap and Pe above the body's surface (equatorial radius), inclination, from stored elements;
+- Orbit: Ap and Pe above the body's surface (equatorial radius), inclination, from stored elements
+  or a measured orbit (4.8.1, printed the same, the hover adds `measured from the flight path`);
   an inferred orbit prints `about 140 km` and no elements.
 - Burn duration: engine time (4.3). The hover names the engines that fired (part titles via the same
   resolver delegate the Log uses).
@@ -500,8 +555,704 @@ side after the undock is named, never expanded, when it belongs to another missi
 ### 4.7 Data gaps
 
 The analyzer names what it could not read instead of guessing: `orbit unknown (no orbit sample)`,
-`orbit inferred from altitude`, `delta-v unknown (no stored orbit on one side)`, `section missing`.
+`orbit measured from the flight path`, `orbit inferred from altitude`,
+`delta-v unknown (no stored orbit on one side)`, `section missing`.
 The cell shows `-` or the inferred wording, the hover the reason, and the build summary counts them.
+
+### 4.8 Section edges on burns: stays, legs and maneuvers (owner request 2026-12-03)
+
+Owner request (2026-12-03, on the Profile of a Minmus landing): the injection burn belongs to the
+START of the Transfer; course corrections belong to the Transfer even inside the departure SOI; the
+burn that makes the path suborbital starts the Descent, and earlier burns that keep the craft
+orbiting belong to the orbit section.
+
+3.1 and 4.4 already said so. The first build missed it for ONE reason, measured on that flight with
+the real analyzer: an edge on a burn needs the orbit on BOTH sides of that burn, the only orbit
+evidence was an on-rails checkpoint (stored) or a held altitude (structural), and a player who
+burns, looks at the map and trims leaves no on-rails span between the firings. Six of the nine burns
+before the landing came out `unknown-burn`, no mark was placed, and the phases fell back to the next
+hard fact: `soi-exit` for the Transfer (36 hours late, 1,014 m/s of burns filed under `Kerbin
+orbit`) and `low-band-arrival` for the Descent (8 minutes late, 111 m/s under `Minmus orbit`). Todo
+PROFILE-SECTION-EDGE-UNKNOWN-ORBIT.
+
+Three additions, in build order. None changes a recording, a save or a split rule, and old flights
+read correctly as soon as the build has them.
+
+- Maneuvers (4.8.2). Firings under two minutes apart are judged as one maneuver, by the orbit before
+  the first and after the last. This alone repairs the reported flight: its transfer burn has a
+  stored orbit before it and its trim 15 s later a stored orbit after it, and the four deorbit
+  firings sit between a stored orbit and the fall to the ground. On the eight-fixture burn map of
+  the 4.9 measurement, 16 of 47 burns have an unknown side as single firings; grouped, 2 of 36
+  maneuvers do, and both only because that map stops at the end of a recording piece, which the
+  Profile reads across (4.1).
+- Stays and legs (4.8.3) and the names (4.8.4): the rules that say which maneuver opens or closes a
+  section in the cases the first build left to chance.
+- An orbit measured from the flight path (4.8.1), for what the first two leave: two maneuvers more
+  than two minutes apart with nothing but hand-flown coast between them (burn, three minutes at the
+  map, trim, and no time warp anywhere near).
+
+The revision was reviewed before any code (2026-12-03, a clean-context review with its own numeric
+checks). It showed that the first form of 4.8.1 (a 10 s chord) missed its own accuracy gate and
+that the first form of 4.8.3 contradicted itself on arrivals; the text below is the corrected
+design, and the review's measurements are quoted where they decide something.
+
+#### 4.8.1 The measured orbit tier (built last)
+
+A new evidence tier, `measured`, between stored and structural. For a coast with no stored elements
+the orbit is worked out from two recorded POSITIONS and the time between them, the classical
+two-position problem, solved with the universal-variable solver the re-aim feature already has
+(`UvLambert`, single revolution; it moves from the Reaim folder to the Trajectory folder, pure math
+with no behaviour change, because the Recording module may not call up into Reaim).
+
+- A frame point (lat, lon, alt) at UT `t` lowers to an inertial position with radius `R + alt`,
+  latitude `lat` and inertial longitude `lon + 360 t / rotationPeriod` (the sign of
+  `TrajectoryMath.BoundaryFrame` and `FrameTransform.LiftToInertial`; reuse that pure core, not a
+  second copy). The body's constant initial rotation is dropped: it turns the whole frame about the
+  polar axis, which moves the node and nothing the analyzer reads.
+- The pair is the two thrust-free points of the coast that are farthest apart in time, at most
+  300 s and at least 60 s apart, each at least 2 s from the coast's ends and from any engine or RCS
+  part event (a tap under the 1 s thrust debounce never leaves the coast label). The coast's points
+  are read as one de-duplicated list over the whole line, across piece and section boundaries, so a
+  re-cut row cannot change the pair (row independence, 4.1). By 4.8.2 every coast that needs a
+  measurement is at least 120 s long, so the 60 s are there unless events eat them. On a coast
+  whose usable points span more than 300 s the pair is the last usable point and the earliest one
+  within 300 s before it (the orbit the next maneuver starts from); when the span is over 600 s a
+  second pair is taken the same way from the coast's start (the orbit the previous maneuver left),
+  filling the `FirstElements` / `LastElements` slots a stored coast fills. Otherwise one
+  measurement serves both. With two pairs, one under 60 s is dropped and the other is still
+  tried (supervisor decision 2026-12-04); when only one slot is measured it serves both, as one
+  checkpoint does on a stored coast.
+- The solver's velocity at the first point, with that point, gives the semi-major axis, the
+  eccentricity and the inclination.
+
+Never a point VELOCITY: F3 stands (the stored point velocities are up to 9 m/s off the checkpoint
+conic at Minmus on the owner's flight).
+
+Why not a short chord. The first form took two points 10 s apart and a mean velocity. Measured by
+the review on the committed fixtures (644 comparisons against a stored checkpoint next to the
+physics span): medians fine (50 m on Kerbin, 9 m on the Mun), but about 36 outside the gate, and the
+worst exactly where the rules read them, an eccentric transfer orbit near its periapsis: the Minmus
+transfer of `minmus-orbit-recorded` (e = 0.973) read 4,761 km low at apoapsis, under the reach
+threshold; a Mun transfer read 359 km low, and its semi-major axis moved by a third with the choice
+of pair inside one 12 s section. Even on exact synthetic positions the chord is 336 km off at 10 s
+and 1,310 km at 20 s on that Minmus orbit. Two causes: the chord's truncation, and noise (5 m of
+altitude, or one physics frame between a point's position and its time stamp, moves that apoapsis
+by hundreds to thousands of km over a 10 s baseline). The two-position solve has no truncation, and
+a long baseline divides the noise.
+
+Refusals. Each falls through to the next tier; nothing is guessed:
+
+- only Absolute-frame physics points of a `Coast` span, outside any atmosphere and the low band. A
+  Relative-frame section (next to another ship) is measurable only from its `bodyFixedFrames`; its
+  anchor-local `frames` are never read as lat / lon / alt (CLAUDE.md, the Relative contract);
+- the frame-speed guard. The points are body-fixed, so one frame of time-stamp skew shifts the
+  inertial position by the frame's own speed at that radius. Refuse when
+  `(2 pi r / rotationPeriod) * 0.1 s / baseline > 0.001 * sqrt(mu / r)`, with `r` the larger of
+  the pair's two radii. Near a body this never
+  bites (low Kerbin orbit, 120 s baseline: 0.17 m/s against 2.3 m/s); far out it does (585,000 km
+  from Jool the frame moves at 103 km/s, and the unguarded solve was 4 to 29 % off in `1 / a`
+  there and up to 140 % around the Sun);
+- the consistency check. When a usable point lies at least 20 s from both ends of the pair (the
+  one nearest the middle is taken), the two half arcs are solved too and must agree with each
+  other within 0.5 % in `1 / a` (a near-parabolic coast can fail this; refusing it is safe);
+- the solver did not converge, a value is not finite, the body's facts or rotation period are
+  unknown, the transfer angle is not under 180 degrees, or a point is under the body's surface.
+
+Margins. A measured orbit is good to a fraction of a percent, not to a metre, so every threshold a
+rule tests on it (periapsis against the floor, apoapsis against an SOI or a reach band, the period
+for a revolution, the correction ratio) must hold with the tested radius moved either way by the
+larger of 1 % and 2 km (supervisor decision 2026-12-04: the accuracy gate's own floor, which a low
+orbit's 1 % is under) (for the period and the correction ratio: with each measured semi-major axis
+moved 1 % either way; a stored one stays put).
+Otherwise that one fact is unknown and the rule behaves as it does for an unknown orbit.
+
+`RecordingOptimizer.BodyFacts` gains `RotationPeriod` (sidereal seconds; the caller fills it from
+`CelestialBody.rotationPeriod`, the headless stock table carries it). The field is additive: no
+split rule reads it.
+
+Measured elements carry no node, no argument of periapsis and no anomaly, so they never feed the
+delta-v estimate of 4.6 (stored on both sides stays the rule; the recorded figures of 8.1 are not
+affected) and never reach `CreateSegment` or placement. In the window a measured orbit prints like a
+stored one (Ap, Pe, inclination) and the hover adds `measured from the flight path`.
+
+Code: `Source/Parsek/Recording/MeasuredOrbit.cs`, pure static and unit-tested alone; `FindElements`
+calls it when the stored tier found nothing.
+
+Accuracy gate (fixture test, written and green BEFORE the tier is wired into `FindElements`): on
+every committed fixture line, wherever a physics coast span next to a stored checkpoint, with no
+burn between them, passes the refusals above, the measurement agrees with the checkpoint: apsis
+radii within the larger of 2 km and 0.5 %, inclination within 0.05 deg. A script run of the same
+solve, baseline and guard over the fixtures on 2026-12-03 gave 59 comparisons (Kerbin 46, Mun 5, Duna 3, Eve 3,
+Minmus 1, Vall 1), the worst 0.15 % in an apsis radius and 0.003 deg in inclination, and no refusal
+of a good measurement by the consistency check. The script took its pair from the one physics
+section beside the checkpoint, 1 s in from its ends, with no event windows, so the C# count will
+differ from 59 for those reasons; the worst case should not. The test prints its own count and
+worst case; if the worst case is not of this order, the tier is not wired in until the difference
+is understood.
+
+#### 4.8.2 Maneuvers (built first)
+
+Burns of one line on one body with at most `EngineRunGroupGapSeconds` (120 s, the gap the 2.6
+group row already uses, same comparison; the analyzer keeps the number in the Recording module,
+which may not read the Missions constant, and a test pins the two equal) of coast between one's
+end and the next one's start are ONE MANEUVER. The gap is game time (UT), like every time in a
+recording: a pause does not split a maneuver, and a time warp of even one revolution between two
+burns is far more than the gap. Grouping is transitive (five firings 100 s apart are one
+maneuver). An SOI change, a floor span (atmosphere,
+low band, surface), a dock or an undock between two burns breaks it; a stage separation or any part
+event does not.
+
+- The maneuver's Before is the orbit before its first burn, its After the orbit after its last.
+- Every burn of the maneuver takes the maneuver's name (4.4): `Deorbit burns (4)` through the 2.6
+  group row. The window's grouping itself does not change: an event row between two burns of one
+  maneuver (a stage separation half way through a transfer burn) still splits the group in two, and
+  both parts carry the maneuver's name. Each burn row's own Result still shows the orbit after that
+  burn where one is known.
+- A phase edge sits on the maneuver, never on one firing: a leaving edge (transfer, deorbit,
+  periapsis lowering) at the first burn's start, an arriving edge (circularization, injection,
+  capture, raise) at the last burn's end. An injection lands the ship on the path it then keeps, so
+  it is an arriving edge like a circularization. An ascent firing that runs past the atmosphere
+  exit and a circularization at most 120 s after it are one maneuver: `Circularization burns (2)`,
+  and the ascent tail's delta-v counts in the Circularization phase.
+- The coasts inside a maneuver decide nothing: no stay, no kind, no mark. A burn out and a burn
+  back within two minutes is one maneuver that ended in orbit: an `Orbit change`.
+- Approach burns inside a Rendezvous keep their own 10-minute collapse (4.4); a maneuver's time to
+  the dock is measured from its last burn's end.
+
+Naming, the phase marks and the pass raise check read the maneuver's sides, so the `next item is a
+burn: unknown` early return of `BurnAfterOrbit` no longer decides a name. It stays for the burn's
+OWN side, which the burn row's Result and hover show (the orbit after that firing, unknown when the
+next firing follows with no orbit between).
+
+The burn-run helpers the version-3 split rule also calls (`IsBurnSection`, `ExtendBurnRun`,
+`BurnMergeGapSeconds`, `BurnCorrectionRelSma`) are NOT edited: maneuvers are a layer over the burn
+runs they return. Changing one of them would re-cut version-3 rows on the next cold load (owner
+ruling Q5).
+
+#### 4.8.3 Stays and legs
+
+The phases of 3.1 are STAYS (an orbit, the surface, docked) joined by LEGS (ascent, transfer,
+descent, rendezvous). In player words, as the owner read them:
+
+1. A burn that keeps you in the stay belongs to the stay (orbit change, plane change, phasing).
+2. The maneuver that takes you out of a stay opens the next leg, at its first burn's start.
+3. A leg ends when you reach the next stay: the end of the capture maneuver, touchdown, the dock
+   (owner ruling 2026-11-20: transfer = departure burn + coast + capture burn).
+4. Everything in between belongs to the leg, wherever it happens: corrections, SOI changes, flybys.
+5. Burns under two minutes apart are one maneuver (4.8.2).
+6. An orbit is a stay only if the ship meant to be there: a circularization or capture put it
+   there, or it went around. A path the ship is only passing along is still the leg.
+
+Owner ruling 2026-12-03 (decision card): when an orbit is raised in several kicks, one per pass, the
+Transfer starts AT THE LAST BURN, the one that reaches the target; the kicks are `Orbit change`s in
+the orbit section. It is rule 1 again: burns that keep the craft orbiting belong to the orbit.
+
+In analyzer terms. A VISIT is a line's time around one body between two SOI changes (or the line's
+ends). Facts per coast, computed in stratum (a) from the resolved orbit:
+
+- REVOLUTIONS: a bound clear coast's duration over its own period (stored or measured elements; a
+  held-altitude coast uses the circular period at that radius). Unknown orbit: zero. A coast WENT
+  AROUND when it alone counts 0.75 or more.
+- REACHES its encounter body. For a child of the coast's body, the optimizer's band test
+  (`OrbitAlreadyReaches`, in a copy of the analyzer's own): apoapsis radius at least the child's
+  periapsis radius around that body minus its SOI radius, AND periapsis radius at most the child's
+  apoapsis radius plus its SOI radius. Both halves matter: with the apoapsis half alone every orbit
+  outside the target "reaches" it (a 15,000 km station orbit and the Mun; every return from Duna to
+  Kerbin). For an exit to the parent: the coast is escaping, or its apoapsis radius is at least 0.9
+  of the SOI radius (`BodyFacts.OrbitSma`, `OrbitEcc`, `SoiRadius`).
+
+The rules, in the order they apply. (ii) is decided for a visit before (i) looks at it.
+
+- (ii) Arrival by SOI change into a bound, clear orbit (an exit to the parent; today's
+  `soi-into-orbit`, always a stay). Read the visit forward from the SOI change to the first of: an
+  SOI change, a floor entry, a maneuver that leaves the path escaping or falling, a dock, the
+  line's end.
+  - The candidate start of the stay is the end of the first maneuver in that stretch that changes
+    the semi-major axis by more than `BurnCorrectionRelSma` (elements on both sides; it leaves the
+    orbit bound and clear, or the stretch would have ended at it): the arrival maneuver. With no
+    such maneuver the candidate is the start of the stretch.
+  - The stay is real when, from the candidate on, one of these holds: the coasts add up to 0.75
+    REVOLUTIONS or more; the stretch ends at a dock or at the line's end; or the candidate is an
+    arrival maneuver and the stretch ends at another maneuver (the orbit it made took one more
+    burn to leave: rule 6, a capture put the ship there).
+  - Real: the leg ends at the candidate, and an arrival maneuver is named `Capture burn` (only
+    now: a candidate whose stay is not real is a `Correction` like the rest). Maneuvers before it
+    are `Correction`s; maneuvers after it belong to the stay (orbit changes, a rendezvous, later
+    the departure by (i)).
+  - Not real (the stretch ends in an encounter, an SOI exit, an atmosphere entry or the ground
+    before the ship went around; or it ends at a maneuver and no arrival maneuver came before
+    it): there is NO stay in this visit. The leg continues across it, every
+    maneuver in it is a `Correction` whatever its size, (i) places no edge in it, and the open
+    Transfer is not opened a second time on the new body; its label follows the body where the leg
+    finally ends.
+  - Read again. A stretch that ended at a maneuver leaving the path falling or escaping is not the
+    whole visit when a LATER maneuver makes the path bound and clear again before any floor entry
+    or SOI change (Pe lowered into the air half way home, then raised again, then a braking burn
+    and three revolutions). A new stretch starts at the end of that later maneuver and (ii) is
+    read on it the same way; when its candidate is its own start, that maneuver is the arrival
+    maneuver. "No stay in this visit" holds only when no stretch of the visit is real.
+  So: back from the Mun with the low point already in the air is `Return to Kerbin`, then
+  `Reentry` (a burn on the way that drops the low point into the air is a `Correction`; today: a
+  `Kerbin orbit` and a `Deorbit` phase). Back from the Mun, a braking burn at the low point, then
+  three revolutions, or a deorbit burn a third of a revolution later: `Return to Kerbin` ends at
+  the end of that `Capture burn` (not at the SOI exit a day earlier, which would be the
+  departure's lateness mirrored), and `Kerbin orbit` follows. Back from the Mun into a
+  high orbit that is simply kept: the stay starts at the SOI exit, as today. Mun to Minmus with a
+  large burn in Kerbin's SOI is one `Transfer to Minmus`; Kerbin to Duna is one transfer from the
+  ejection maneuver, the burns in solar orbit corrections.
+- (i) Departure (`MarkEncounters`), inside a visit that has a stay. The walk back from the coast
+  that ends in the SOI change runs over the maneuvers since the stay began. It steps over a
+  maneuver only when all of these hold: the maneuver passes the correction test
+  (`BurnCorrectionRelSma`, elements on both sides, unchanged: one side unknown is not a
+  correction); the coast before it REACHES the encounter body; that coast did NOT go around; and
+  the maneuver is not the first one of the stay. The walk only marks coasts as on the way; the
+  maneuver it stopped at opens the Transfer when it then reads as a departure by table 4.4 (its
+  Before bound and clear). If that maneuver's Before is unknown it reads `Burn`, and the Transfer
+  falls back to `soi-exit` as today; the walk's position alone never places an edge. With no maneuver in the stay at all (a capture ellipse that already meets a moon)
+  the Transfer starts at the SOI change, as today. The walk steps over maneuvers, not single
+  burns, and never past the start of the stay, so an arrival maneuver is never read as a
+  departure. So: kick orbits went around, and the walk stops at the last burn (the ruling above); a
+  trim five minutes after the transfer burn is a `Correction` inside the Transfer (the coast
+  between reaches and did not go around); a small transfer burn out of a high orbit does not drag
+  the orbit change before it into the Transfer (the coast between does not reach, by the band).
+- (iii) Deorbit and descent are read BACK FROM THE LANDING (owner ruling 2026-12-03 18:50Z).
+  - A Descent, a Deorbit and a Reentry exist only for a fall that ENDS ON THE GROUND: a Surface
+    floor item after it (a touchdown or splashdown, however short: a touch and go is Descent,
+    `On the surface`, Ascent), a line that ends Destroyed inside the fall's floor run, or a line
+    that ends while still on the fall (nothing brought the ship back up). From that end the read
+    walks back over the final fall, over its floor run and the coasts and `Landing burn`s on it,
+    to the maneuver that put the ship on it: Before bound and clear (or, straight down from a leg,
+    the arrival path), After falling. That maneuver's first burn's start is the edge. On an
+    atmosphere body the walk goes back through the final atmosphere stretch (the Reentry, from its
+    first entry) to the maneuver that lowered the low point into the air (the `Deorbit burn`,
+    which opens the Deorbit); passes before the final one that came back out are Aerobraking
+    (4.8.4), and with no such maneuver the edge is the final entry. A path that is still an orbit
+    by its elements when the last maneuver ends and is brought down by the air alone is read the
+    same way: the walk starts at the ground, not at the elements.
+  - A fall that does NOT end on the ground is orbit maneuvering, however low the ship went. A
+    maneuver that leaves the path falling, followed before the ground by a maneuver back to a
+    bound clear orbit, opens no Descent and no Deorbit: both are `Orbit change`s in the orbit
+    phase, and a low-band run between them with no ground contact stays inside that phase (the
+    low-band fallback already asks for a Surface item after it). An atmosphere dip that exits
+    again keeps its pass reading (4.3 c). There is no `(aborted)` descent.
+  - The low band (the recorder's Approach altitude on an airless body: stock's 100x warp limit,
+    25 km at the Mun, 12 km at Minmus; never tagged while the ship is in orbit) is a backstop
+    only. It places the edge when no maneuver does: an arrival already aimed at the ground with
+    burns only inside the band, or no usable orbit around the burns.
+  - From a stay, the forward reading gives the same maneuver: Before bound and clear, After
+    falling, and the ship comes down on that fall (the reading that already tells `Deorbit burn`
+    from `Periapsis lowering`, 4.4). It opens the Deorbit (atmosphere) or the Descent (airless) at
+    its first burn's start. Burns before it that leave the low point clear are `Orbit change`s (a
+    two-step descent: lower to a few km, coast, brake: the Descent starts at the braking maneuver).
+  - Straight down from a leg, airless body only (never in orbit there): the first maneuver after
+    the SOI entry whose After is falling and not known to be escaping (a braking maneuver; the
+    ground follows with no revolution) opens the Descent at its first burn's start and is a
+    `Landing burn` (there was no orbit to leave). A maneuver that leaves the path escaping stays a
+    `Correction`, even when it aims the path at the ground. With no such maneuver the Transfer runs
+    to the low band, as today. This is the owner's "the burn which changes the trajectory to
+    suborbital starts the Descent" applied to an arrival; it also matches the version-3 rows, which
+    already cut a direct descent at that burn's start.
+  - Straight in on an atmosphere body: unchanged. The leg's burns are `Correction`s and the edge is
+    the atmosphere entry.
+- (iv) The ground beats a periapsis. A coast that did not go around and ends at a floor entry whose
+  floor run ends ON THE GROUND with no exit back to space (a stage-1 fact) is falling, whatever its
+  elements say (a low point a few hundred metres over the reference radius, then a hill). The
+  maneuver before it is then judged by (iii). An atmosphere pass that exits again is not touched:
+  aerobraking and aerocapture keep their own reading. A coast that went around keeps its elements,
+  and the descent falls back to the low band.
+- (v) Forward, nothing new: a maneuver out of a stay that leaves the orbit bound and clear and is
+  not the departure by (i) keeps the stay (rule 1), however large it is. A transfer burn split in
+  two halves more than two minutes apart therefore reads `Orbit change`, then `Transfer burn`: the
+  last burn starts the leg, as ruled. After a phasing wait (raise to the target's height, wait
+  some revolutions, trim into the encounter) the Transfer starts at the trim for the same reason.
+
+Fallbacks are unchanged: with no usable orbit on either side of a maneuver the Transfer still
+starts at `soi-exit` and the Descent at `low-band-arrival`, and the burns read `Burn`.
+
+A child line that starts in space (released from its parent mid-leg) opens inside the leg by the
+rules above when its own recording shows where it went: a visit with no stay that ends in the SOI
+change is the leg. When it does not (the child's recording ends in mid-coast), it opens in the
+PARENT line's phase at the separation instant if that phase is a leg and the child's first coast
+has not gone around; otherwise as today. The analyzer reads one line at a time, so the builder
+analyzes a parent line before its children and hands the child that one fact (the leg's kind and
+target at the separation instant).
+
+#### 4.8.4 Names and smaller rules
+
+- `Deorbit burn` on every body (4.4). Inside a Descent every later burn until touchdown is a
+  `Landing burn`, whatever the height; inside a Deorbit, before the atmosphere entry, a later burn
+  that stays on a falling path is a `Correction`.
+- `Capture burn` also names the arrival maneuver of (ii): the braking burn that ends a return leg
+  in the orbit the ship then keeps.
+- Three names are decided by 4.8.3 and go ABOVE the priorities of table 4.4, which would otherwise
+  read them from the orbits alone: the `Correction` of a visit with no stay (by the orbits it
+  looks like a departure, a deorbit or an orbit change, because its Before is bound and clear);
+  the `Capture burn` of (ii) (it must beat `Phasing burn` and `Approach burn` when a dock
+  follows); and the `Landing burn` that opens a straight-down Descent. The naming pass's
+  in-transfer flag cannot stand for "no stay reached": any burn that ends bound and clear resets
+  it. The fact comes from (ii).
+- `Periapsis lowering`: bound clear to bound in-air, with an aerobraking group after it (4.3 c). It
+  opens the Aerobraking phase at its first burn's start; today it sits in the orbit section. When
+  the ship comes down on that pass it is the `Deorbit burn`.
+- No aborted legs (owner ruling 2026-12-03 18:50Z): no phase or burn carries an `(aborted)` or
+  `Abort` name. A fall that does not end on the ground opens nothing (4.8.3 iii). The same reading back from the outcome holds for
+  leaving: a departure whose After is escaping, followed in the same SOI by a maneuver back to a
+  bound clear orbit with no SOI change between, is two `Orbit change`s in the orbit phase. A
+  transfer that never reached an encounter and never escaped is an `Orbit change` as before.
+- `<Body> free return`: a leg that leaves an orbit, crosses a child's SOI with no capture and comes
+  back to an entry or a stay at the body it left. Today `ArrivalBody` finds no arrival and the
+  label is a bare `Transfer`. The `<Body> flyby` sub-phase inside it keeps its name.
+- `Escape from <Body>`: a departure with no encounter. By (ii) it ends where a stay around the
+  parent becomes real (the SOI exit when the ship then simply orbits the Sun or the recording ends
+  there; the end of a later arrival maneuver), and `Sun orbit` follows.
+- Plane change is judged on apsis radii, not altitudes (4.4).
+- No new row kind.
+- The rewatch's `>>>` rows follow the new starts (design-mission-rewatch.md 13): the jump to
+  `Transfer to Minmus` arrives shortly before the transfer burn, not at the SOI entry.
+
+#### 4.8.5 Worked cases (each is a unit test over synthetic sections)
+
+| Case | Reads |
+|---|---|
+| Transfer burn, trim 60 s later, encounter | one maneuver, `Transfer burns (2)`; Transfer from the first firing |
+| Transfer burn, trim 5 min later (coast reaches, no revolution), encounter | `Transfer burn` opens the Transfer; trim is a `Correction` |
+| Three kicks one revolution apart, then the burn that reaches the Mun | three `Orbit change`s in `Kerbin orbit`; Transfer from the last burn |
+| The same with a last kick small enough to pass the correction test | the same: the kick orbit went around |
+| High orbit, small raise, 15 min, small burn that reaches the Mun | raise is an `Orbit change` (its coast does not reach); Transfer from the second burn |
+| 15,000 km orbit, small orbit change, 15 min, burn that lowers Pe to the Mun | the same: the coast between is outside the Mun's band, so it does not reach |
+| Transfer burn in two halves 5 min apart | `Orbit change`, then `Transfer burn` |
+| Capture in two firings 90 s apart | one capture maneuver; Transfer ends at the second firing's end |
+| Capture, trim an hour later | trim is an `Orbit change` in the orbit phase |
+| Capture into an ellipse that crosses a moon's band, small burn at Ap, encounter with the moon | `<Planet> orbit` from the capture's end; the small burn is the `Transfer burn` (first maneuver of the stay) |
+| Deorbit in four firings inside two minutes, airless | `Deorbit burns (4)`; Descent from the first firing |
+| Lower Pe to 3 km, coast half a revolution, brake | `Orbit change`; Descent from the braking maneuver |
+| Pe left 300 m over the reference radius, touchdown before a revolution | the last maneuver is the `Deorbit burn` (iv) |
+| Arrival at an airless body, braking maneuver before the low band, never in orbit | Transfer ends and Descent starts at the braking maneuver; `Landing burn`s |
+| Arrival path already aimed at the ground of an airless body, burns only in the low band | Transfer to the low band, then Descent with `Landing burn`s (unchanged) |
+| Arrival at an airless body, far-out burn that aims the path at the ground and leaves it escaping | `Correction` in the Transfer |
+| Deorbit, then a burn back to a clear orbit, never on the ground | two `Orbit change`s; the orbit phase never ends (owner ruling) |
+| The same, the fall dipping into the low band of an airless body before the burn back | the same; the low-band run stays in the orbit phase |
+| Burn to suborbital, burn back to orbit, one revolution, burn to suborbital, touchdown | two `Orbit change`s; Descent from the last maneuver |
+| Deorbit on an airless body, the ship is destroyed on the way down | Descent from the deorbit maneuver, to the destruction |
+| Deorbit on an airless body, the recording ends during the fall | Descent from the deorbit maneuver, to the line's end |
+| Touch and go on an airless body (ground contact for a second, then up) | Descent, `On the surface`, Ascent |
+| Escape burn, then a burn back to a clear orbit before the SOI exit | two `Orbit change`s |
+| Return from the Mun, Pe lowered into the air half way home | `Correction` in `Return to Kerbin`, then Reentry |
+| Return from the Mun into a clear Kerbin orbit, two revolutions, deorbit | Return ends at the SOI exit; `Kerbin orbit`; `Deorbit` |
+| Return from the Mun into a clear Kerbin orbit, recording ends | Return ends at the SOI exit; `Kerbin orbit`; `End: Orbiting Kerbin` |
+| Return from the Mun, small correction, braking burn at Pe, three revolutions | correction is a `Correction`; Return ends at the end of the `Capture burn`; `Kerbin orbit` |
+| Return from the Mun, braking burn into low orbit, deorbit burn a third of a revolution later | Return ends at the `Capture burn`; a short `Kerbin orbit`; `Deorbit burn` opens `Deorbit` |
+| Return from the Mun, braking burn, 0.4 revolution, phasing burn, 0.5 revolution, dock | Return ends at the `Capture burn`; `Kerbin orbit` with the Rendezvous inside it |
+| Mun to Minmus with a large burn in Kerbin's SOI | one `Transfer to Minmus`; the large burn is a `Correction`; no second Transfer |
+| Clear orbit, Pe lowered into the air, four braking passes, raise | `Periapsis lowering` opens `Aerobraking` |
+| Around the Mun and back, no capture | `Mun free return` from the departure maneuver to the entry, `Mun flyby` inside it |
+| Escape burn, recording ends in solar orbit | `Escape from Kerbin`, then `Sun orbit` |
+| Kerbin to Duna with a mid-course burn, large or small | one `Transfer to Duna`; the burn is a `Correction` |
+| A burn out and back inside two minutes | one `Orbit change` |
+| Two burns 30 s apart on a flight with no on-rails span between them | one maneuver, named from the orbits outside it |
+| Two maneuvers 5 min apart, hand-flown coast between, no on-rails span (before 4.8.1 is built) | the coast between is unknown: `Burn`s and the fallback edges, as today |
+| The same once 4.8.1 is built, near a body | the coast between is measured; both maneuvers named |
+| The same 500,000 km from Jool | the frame-speed guard refuses; as today |
+| Burn beside another ship (Relative sections, no body-fixed shadow) | not measured; the maneuver rule and the next stored orbit decide, else `Burn` as today |
+| Probe released during the transfer coast, its recording reaches the SOI change | its line opens in `Transfer to <Body>` |
+| Probe released during the transfer coast, its recording ends in mid-coast | its line opens in the parent's `Transfer to <Body>` |
+
+The owner's Minmus III flight is the end-to-end check (operator-local fixture `minmus3-c1`, never
+committed): `Kerbin orbit` from T+0:10:28 with 234 m/s (the plane change); `Transfer to Minmus` from
+T+0:59:43 with 1,014 m/s (`Transfer burns (2)`: the trim starts 15.5 s after the transfer burn
+ends, so they are one maneuver; then the capture); `Minmus orbit` from T+40:05:25 with 0 m/s;
+`Descent` from T+180:42:14 with 322 m/s. Step 1 alone must produce these four starts.
+
+#### 4.8.6 Build order
+
+1. Maneuvers (4.8.2). No rule of 4.8.3 changes yet. Fixtures are re-read and every phase that
+   moves is checked one by one; the owner's flight gives the four starts above; the count of burns
+   with an unknown side, before and after, is printed over all fixtures and kept in the PR.
+2. The rules of 4.8.3 (ii), (i), (iii), (iv) and the names of 4.8.4, each with its 4.8.5 cases;
+   the Rendezvous read back from the dock (4.5); the predicted tail as the line's end (4.9
+   conclusion 5); fixtures re-pinned and Appendix A re-derived from them; the rewatch jump lane
+   MRW-6 flown again, because its jump targets move.
+3. The measured tier (4.8.1): the solver's move, `MeasuredOrbit`, `BodyFacts.RotationPeriod`, the
+   accuracy gate first, then the tier in `FindElements` with the margins, the hover wording.
+
+After these three: the Recordings table section headers (4.9), then the map and Tracking Station
+lines by section (4.10), then split rule version 4 (4.9 conclusion 3), each as its own change.
+
+Order as run (2026-12-03): after the owner's "can we parallelize more?" the table headers were
+built beside step 2 instead of after step 3. They are derived at draw time from the Profile's plan
+and stored nowhere, so a header shows the section edges of whichever steps the build holds and
+sharpens by itself as steps 2 and 3 land; nothing in them needs rebuilding.
+
+### 4.9 Recordings, the optimizer, the finalizer and the Profile (measured 2026-12-03)
+
+Owner guidance (2026-12-03): each Recordings table entry stays ONE individual recording (a chain
+link, the result of the optimizer and finalizer passes); grouping those rows the way the Profile
+groups its sections is wanted; and the pieces the optimizer and the finalizer make should be good
+building blocks for the Profile sections: "they should all work in harmony".
+
+Measured, not argued. A scratch probe built the Profile the way the window does for all 80 committed
+fixtures with trees plus the owner's Minmus III flight (151 vessel lines, 398 phase edges, 389
+burns) and joined every phase edge with every recording boundary of its line at a 2 s tolerance,
+twice: on the committed rows, and after forcing split rule version 3 on every row and running the
+optimization pass.
+
+| | phase edges on a row boundary | row boundaries on a phase edge |
+|---|---|---|
+| committed rows (what players have) | 102 of 398 (26 %) | 96 of 138 (70 %) |
+| every row under version 3 | 215 of 398 (54 %) | 209 of 258 (81 %) |
+
+The Profile itself does not move when rows are re-cut (398 edges and 389 burns in both passes; the
+row-independence rule of 4.1 holds on real data).
+
+Where the two still differ under version 3:
+
+- Edges inside a row, by design (136 of 183, plus about half of the 28 below): the launch (87:
+  the pad time is never cut off its ascent, optimizer rule 5b), and departures and captures inside
+  a transfer row (49: a transfer between two children of one body, or between planets, stays ONE
+  recording because re-aim needs the parking orbit, the coast and the arrival together; cutting it
+  broke re-aim on 16 fixture trees).
+- Edges inside a row, no rule (16): rendezvous phasing and approach (8), and edges inside an
+  atmosphere pass, which version 2 never cuts (8).
+- Edges inside a `space` row (28): about half are whole sibling or interplanetary transfers again
+  (by design); the other half, with the owner's late Transfer edge, are DEFECTS: the three blind
+  spots below, the same evidence gap as 4.8 seen from the optimizer.
+- Row boundaries inside a section (49): the atmosphere exit of a suborbital hop or a plane flight
+  (27; versions 1 and 2 cut where the Profile sees one hop or one flight), tree structure (11: a
+  dock or undock on the line, by design) and 11 single cases where a burn cut and its Profile edge
+  disagree about which side of a short burn the edge is (`circularization|transfer`,
+  `transfer|approach`, `approach|circularization` and the like).
+
+The three blind spots, each on real data:
+
+- B1, firings a few seconds apart. Burn runs merge only across gaps up to 10 s
+  (`BurnMergeGapSeconds`, one constant, both tools). On the owner's flight the departure is two
+  firings 15.4 s apart and the deorbit four firings 17.4, 10.9 and 10.2 s apart; the physics coast
+  between holds no checkpoint, so neither tool has an orbit there, neither names the burns and
+  neither cuts. 68 of the 389 burns have an unknown side. Fixed for the Profile by 4.8.2 (4.8.1
+  covers what grouping leaves).
+- B2, a terminal orbit older than the last burn. 15 recordings that end Orbiting store a
+  hyperbolic terminal orbit dated BEFORE their capture burn (ike-orbit: `tOrbEcc = 1.138`,
+  `tOrbEpoch = 9180825.03`, the epoch of the last on-rails checkpoint; capture burn at 9181418).
+  The optimizer reads it with no date check (capture: leaving to leaving, no cut). The analyzer
+  refuses it (4.3) and falls back to a held altitude; on laythe-orbit that fails too and the line
+  ends inside `Transfer` although the ship is orbiting Laythe. The measured tier covers the read
+  side where the last coast is long enough and near enough to its body (4.8.1); the stamp is a
+  recorder defect of its own (todo TERMINAL-ORBIT-OLDER-THAN-LAST-BURN).
+- B3, the optimizer's walk back from an SOI change stops at a 10 s physics coast with no elements
+  and never sees the departure to a moon as leaving (ike, gilly, laythe-orbit). The analyzer names
+  the same burn correctly because its walk accepts a burn as the next item and drops sub-0.5 s
+  ticks, which the optimizer judges as burns.
+
+The finalizer. It adds predicted orbit segments (to `Recording.OrbitSegments` only, never to a
+section's checkpoints), a `Predicted` atmosphere section for a predicted descent, the end UT and the
+terminal data. In the fixtures its content sits only in the LAST piece of a line (7 pieces), never
+fills a whole piece and never overlaps a later one: as a building block it is sound. The Profile is
+blind inside it: it skips predicted sections and segments by rule (4.3, flown facts only), yet its
+last phase runs to the predicted end, so refly-a's dropped stage reads one `Suborbital flight` of
+2,315 s whose last 1,270 s are the predicted coast, entry and crash, with no `Reentry` edge (todo
+PROFILE-PREDICTED-TAIL-BLIND). Built in step 2 (conclusion 5 below).
+
+The burn logic is written twice and the copies differ: burn timing (the optimizer cuts on a section
+boundary, the analyzer times from engine events, so every burn cut sits 1.0 s from its Profile
+edge), the RCS-tap filter (analyzer only), the terminal-orbit date check (analyzer only), the
+encounter walk (B3), the low band as a floor exit (analyzer only), and the 120 s pass constant (two
+literals).
+
+Conclusions, which the rest of the design follows:
+
+1. The pieces ARE usable building blocks: under the current rules four row boundaries in five are
+   section edges, and almost every by-design difference is a row that covers a RUN of whole
+   sections. Of the 49 row boundaries that fall inside a section, 27 are the hop and flight cuts
+   of the old rules, 11 are tree structure and 11 are single burn-side disagreements; none is a
+   pattern that makes rows unusable under sections.
+2. The misses that are not by design all come from orbit evidence, not from the rules. So the
+   repair is one shared flight-facts layer in the Recording module that both tools read: burn runs
+   with the tap filter, maneuvers (4.8.2), orbit evidence with its tiers (stored, measured 4.8.1,
+   structural) and the terminal-orbit date check, the revolution and reaches facts and the
+   encounter walk (4.8.3). The analyzer reads it with hindsight. A split rule reads only its causal
+   part: 4.2 stands, a cut must not move when the flight's future is flown again. The layer WRAPS
+   or copies the members versions 1 to 3 call today (`IsBurnSection`, `ExtendBurnRun`,
+   `BurnMergeGapSeconds`, `BurnCorrectionRelSma`, `FindCoastElements`, `OrbitAlreadyReaches`); it
+   never edits them, because an edit re-cuts version-3 rows on the next cold load.
+3. Split rule versions 1 to 3 are frozen and keep their own code byte for byte (owner ruling Q5: a
+   rule change never re-cuts an old flight). Rows gain the shared evidence only through a NEW
+   version 4, for flights committed after it ships. Version 4 keeps every by-design exception
+   above (pad time, whole sibling and interplanetary transfers, no cut inside a pass). Owner's go
+   given 2026-12-03 (decision card, S5 in section 14): built after the 4.8 steps and the table
+   headers, with its own design section and review first. Its principle: a row is cut when the
+   flight is committed and may not move when the future after it is flown again (4.2), so
+   version 4 cannot read back from the end. It cuts on causal evidence at every maneuver that
+   COULD be a section edge (the orbit kind changes across it), and the Profile, reading back from
+   the end, says which cuts are edges. A cut inside a section costs nothing (two rows under one
+   header); an edge with no cut is the only miss. The version-4 design measures itself by that:
+   the share of phase edges of each kind that have a candidate cut. Design (not built):
+   `docs/dev/design-split-rule-v4.md`.
+4. The Recordings table groups rows by section without touching a row (below), for old flights
+   too. Owner's go given on the same card: built after the 4.8 steps, before version 4.
+5. The predicted tail should be read by the Profile as what it is: phases from the predicted conic
+   and the terminal state, marked predicted in the hover, never mixed into flown facts (todo
+   PROFILE-PREDICTED-TAIL-BLIND). It moves into 4.8 step 2, because 4.8.3 (iii) reads the
+   Descent back from the line's end: a dropped stage whose recording stops mid-fall has its end
+   only in the finalizer's prediction.
+   As built (step 2, `MissionPhaseAnalyzer.AppendPredictedTail`): past the last flown section the
+   analyzer appends the last piece's `Predicted` sections and its predicted conics, clipped to
+   start at the flown end and to end at the piece's end, as spans marked predicted. On a line that
+   ends on the ground (Destroyed, Landed, Splashed) a conic is a coast down to its first
+   descending crossing of the atmosphere top (the conic's own radius, so no frame enters) and an
+   atmosphere span from there to its end; on any other ending it stays one coast, so a stable
+   prediction that dips into the air is no pass. On an airless body a ground ending whose conic
+   has its periapsis under the surface makes the last coast falling (structural tier). Nothing
+   flown is read from the prediction: its elements stay out of the stored tier (no orbit numbers,
+   no delta-v estimate), its altitudes are not a phase's numbers, and an engine still lit when the
+   recording stopped burns to the flown end only. `PhasePlan.PredictedFromUT` is the flown end;
+   each phase carries how much of its end is predicted (`PredictedSeconds`) and each event at or
+   after the flown end `Predicted`; the hover adds "Predicted: the recording stopped before this;
+   read from the orbit predicted then." for a wholly predicted span or event and "The last <time>
+   is predicted: ..." for a partly predicted span. refly-a's dropped stage reads its flown hop and
+   a predicted `Reentry` from the predicted entry to the crash.
+
+Grouping rows by section (owner's go 2026-12-03, built the same day, as built below). Inside one
+vessel's block of the Recordings table (`DrawChainBlock`: a header, then one row per recording), section headers go
+between the block header and the rows. A table block is not exactly a Profile line: blocks key on
+the tree and vessel pid or on the chain, while a Profile line follows `VesselIdentity` (across a
+dock the merged leg carries the partner's pid, and an undock re-pids, 4.5). So the headers are
+looked up per RECORDING: each row takes the phases of the Profile line that contains its recording
+id, over the row's own UT range. A group boundary is an instant that is BOTH a phase edge and a
+row boundary (2 s tolerance, because of the 1.0 s offset above). It is the coarsest cutting the two
+agree on, never the union of their boundaries: no row is ever split, and no header is repeated
+inside a row. Every group then holds one or more whole rows and one or more whole sections:
+
+- one section, one row: the header is the section's name (`Minmus orbit`);
+- one section, several rows: the same header over those rows (a hop cut at the atmosphere);
+- several sections, one row: a combined header, first to last (`Kerbin orbit - Transfer to
+  Minmus`), which is honest about a row the rules keep whole or an old flight cut late.
+
+Rows, their order, their columns and every row action stay as they are; the headers are derived at
+draw time from `MissionProfileBuilder`'s plan for that line and stored nowhere. The owner's flight
+would read: `Ascent`, `Circularization`, `Kerbin orbit - Transfer to Minmus` (one old row),
+`Minmus orbit`, `Descent`, `On the surface`.
+
+As built (2026-12-03). The lookup is `Missions/RecordingSections.cs`, pure and Unity-free. Per
+committed TREE it builds the Profile's own lines and plans with the whole tree as the mission (no
+mission, so no include set and no excluded span: the table lists every recording and the map draws
+every committed recording, so a mission's checkboxes never move a header), through
+`MissionProfileBuilder.BuildAnalyzedLines` (the first half of `BuildProfile`), over the
+ERS-effective recording ids the Profile window uses (`StructureListWindowUI.BuildSectionRequest`).
+`RecordingSectionCache.ForRecording(treeId, recordingId)` returns a `RecordingSectionSlice`, never
+null: its `Line` (`RecordingSectionLine`: the line id and EVERY section of the whole vessel line,
+shared by all its pieces, for a consumer that draws a whole line) and its own `Sections` (those
+covering the recording's UT range); or a none answer whose `NoneReason` says why (`not-on-a-line`
+for debris and ids no line holds, `partner-leg`, `collapsed-to-event`, `merged-into-another-line`,
+`hidden-line`, `no-plan`, `line-has-no-section`, `tree-not-committed`, `build-failed`). A
+`RecordingSection` carries its line id, index, start and end UT, the Profile window's label
+(`ProfileLabels.PhaseLabel`), kind, body and target body; a Prelaunch phase folds into the section
+after it, as the window folds it into Launch. A recording that is a piece of several drawn lines (a
+docked leg) reads the line whose pieces share its vessel pid most. A tree is built on its first
+question after an invalidation and every later question is a dictionary read; every tree is
+dropped together when the key moves: `RecordingStore.StateVersion`, the supersede version
+(`EffectiveState.CurrentSupersedeStateVersion`) and `DisplayNames.Version` (a vessel or mission
+rename moves no StateVersion, and labels carry partner names). A section covers a row when it
+overlaps it by more than the 2 s tolerance or by more than half its own length, so a section that
+pokes up to 2 s past a row boundary does not join the next row's header (strictly more, so an edge
+exactly 2 s off a row boundary, which the grouping counts as on it, never also puts that section
+under both headers); a row no longer than the tolerance takes the section its middle sits in.
+
+The grouping is `Missions/RecordingSectionGrouping.cs`, pure: rows are cut in time order, a row
+with no sections or of another line always closes the group, and two rows of one line part only
+where a phase edge lies within 2 s of their boundary. A row is judged against the open group's
+row that reaches furthest in time, never merely the row before it, so a row wholly inside another
+does not move the boundary the next row meets. Rows that meet or leave a gap have one boundary,
+the span between them; rows that overlap (two recordings of one line flown at once, as in
+`interbody-route-recorded`) have the second's start, and the first's end only when it ends inside
+the second. A combined header lists the group's sections first to last with adjacent equal
+labels read once. Headers are drawn only when the drawn order keeps every group together: the
+default launch-time sort, either direction; a sort by name or duration that would put one group's
+rows apart shows no headers (`order-splits-a-group`), because a header must never repeat over its
+own rows. In the table (`UI/RecordingsTableUI.SectionHeaders.cs`) a header is one row in the
+table's row style: blank Enable and # cells, then the header in the Name column, bold, no tooltip
+and no control. It is drawn inside a chain or grouped block between the block header and the rows,
+and in a mission folder over the launched vessel's flattened rows (the folder absorbs that vessel's
+block, so the folder row is its block header). The header takes the level its rows had (their
+indent) and the rows of its group move one tree level in, under it; a row
+whose group has no drawn header (no sections, another line, or headers not shown for that block)
+keeps its place. Without that step a header sat at its rows' own level and nothing closed the last
+one, so the folder's later children (another vessel's row, the `Debris (N)` group, `STASH (N)`) and
+a section-less row closing a group read as part of the last header. The Recordings tab draws no
+tree connectors (owner request 2026-12-04): a level is its indent alone, 14 px per level as in the
+Profile window, folder names bold, leaf names regular, section headers bold; every row is one
+default-size button high, with no vertical margins on its cells. A header is
+drawn only before a drawn row of its group, so a group whose rows are all hidden shows no header.
+One pure helper (`PlanSectionLayout`) makes that decision for the mission folder and both block
+kinds. A block's grouping is cached by block key and its drawn member order, dropped with the lookup's key,
+and each rebuild logs one Verbose line `Recordings section headers rebuilt: block=... rows=N
+groups=N headers=N shown=true|false reason=... [header xN | ...]` (tag `UI`); the lookup logs one
+`Recording sections built: tree=...` line per tree build (tag `Profile`). Nothing is written to a
+save.
+
+### 4.10 Map and Tracking Station lines follow the sections (owner ruling 2026-12-03, not built)
+
+Measured the same day (the comparison lives outside the repo; its points are restated here). The
+map and the Tracking Station draw a ghost's path in pieces that follow how the flight was RECORDED:
+a stock orbit arc for every stretch spent on rails, a traced line for every stretch flown in
+physics (and for a conic whose periapsis is below the surface), a hard break at a change of body
+and at a row cut. What is on screen at one moment is the piece the ghost is on plus the traced
+lines after it, stopping before the next new orbit, a change of body or a full-loop ellipse (the
+preview ruling of 2026-12-01, `ResolveDrawStopUT`); a piece the ghost has passed hides. So a
+transfer burn is drawn with the parking orbit before it, the transfer arc appears only once the
+ghost is on it, and a traced line starts where time warp was left, a few seconds before its burn.
+
+Owner ruling (20:51 local, then the card "One Profile section at a time"): "from launch to after
+circularization burn.. thats one renderable trajectory; then comes first orbit + burn to change
+orbit; then comes new orbit; then when we get to the start of the transfer burn.. we have all the
+trajectory up to SOI exit; then in Minmus SOI we have the trajectory up to when we have an ellipse
+orbit (at the end of the capture burn)". The map groups by Profile section, and cuts a section
+further only where a map line needs it:
+
+- at a change of body, because every drawn piece lives in one body's frame (a Transfer is one group
+  per SOI);
+- inside an orbit section, where a maneuver changes the orbit: the orbit and the maneuver that
+  ends it are one group, the changed orbit is the next.
+
+The edges are the Profile's own (4.8.2): a maneuver that leaves an orbit opens its group at its
+first burn's start, a maneuver that arrives in an orbit closes its group at its last burn's end.
+A group is one continuous line ("each group is one clean line the map can draw whole"; his answer:
+"right") and nothing of the next group is drawn. Of the group, only the part AHEAD of the ghost is
+drawn (21:55 local: "do you think we should hide segments where the ghost passed, so its cleaner? I
+tend to say yes.. people care about where the ghost is going, not where it has been"; agreed and
+stated back with one exception): a path that goes somewhere (the climb, a transfer, a flyby, a
+descent) starts at the ghost and shrinks as it flies; an orbit the ghost stays in keeps its full
+ellipse, as stock draws every ship (the owner on the exception: "absolutely"). An orbit-change
+maneuver (orbit to orbit) belongs to the orbit before it and is drawn ahead on it. A maneuver that
+ends in a fall or a departure (deorbit, transfer, escape, injection) belongs to the group after it
+and is not drawn on the orbit. Every stay with known bound elements keeps its full ellipse,
+whatever its length. This replaces one clause of
+the 2026-12-01 preview ruling: a transfer or escape arc is drawn from the start of its own
+departure maneuver, because the two are one group; "never a future orbit" still holds between
+groups.
+
+What does not move: which ghosts get a stock map vessel and a Tracking Station entry
+(`IsTerminalStateEligibleForMapPresence`), the debris rule, dock and undock edges, the
+below-surface rule for a conic, loops and re-aimed arrivals (their units keep their own rules until
+looked at separately). No new line, colour or marker: only where existing lines start and stop.
+
+Build (after the Recordings table headers, with its own short design and a clean review, because
+`GhostTrajectoryPolylineRenderer`'s draw window is guarded by lanes): the recording-to-sections
+lookup of 4.9 is one shared pure function in the Missions module (built with the table headers:
+`RecordingSectionCache.ForRecording`, whose slice carries the whole line's sections and a none
+reason; the map adds its own fields, per section its maneuvers, SOI changes and an is-stay flag,
+per line a usable / fallback reason, to those types when it is built), the table and the map both read
+it, and the map's draw window becomes the current group's span in place of the head-to-next-orbit
+span. The Profile follows one mission's chosen vessels and the map draws every committed recording,
+so the lookup is per recording (as for the table) and a recording no mission plan covers keeps
+today's window. Old flights follow too: groups are computed when drawn, nothing is stored. Drawing
+an open arc from the ghost forward (the owner's example: a ghost between Kerbin and Minmus on one
+on-rails coast) needs no new line: `GhostOrbitArcPatch` already clips the stock orbit line to the
+segment's start and end by eccentric anomaly, so for an open piece (falling or leaving) the clip's
+start becomes the later of the segment start and the ghost's own time; a bound stay keeps the full
+ellipse whatever its span, and a span of a full period or more keeps it too.
+
+The map-side design (groups, draw window, checks, lanes, build order) is
+`docs/dev/design-map-lines-by-section.md`.
 
 ## 5. Vessel lines
 
@@ -559,6 +1310,27 @@ later change.
 - Loops, clones and supply routes: the Profile describes the recorded flight once; a looped mission
   says `Loops every <period>` in the root hover only.
 - Basic and Advanced: the same window and columns.
+
+### 6.1 The rewatch's row action (2026-12-02, owner rulings 2026-12-01)
+
+An extension of the owner-ruled window, not a new surface: during a Mission Rewatch of THIS
+window's mission (and only then) the window gains a first column headed `Warp to...` with one button cell per row (the
+skin's default button height, like the Missions window's buttons; owner 2026-12-02 20:43Z), and
+the rewatch's F key opens and closes the window on the rewatched mission (owner, 2026-12-01: "maybe
+F should open the profile window so the player can choose what to fast forward to"; "F is good").
+A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 10 s
+before the row's moment (30 s before a touchdown, splashdown or dock); the running warp's row
+carries `x` (stop); rows behind the clock carry a greyed `>>>` ("Already passed. Time only moves
+forward in a rewatch"); the phase the mission is in now is drawn bold in the house green
+(`StatusColorKind.Green`; every main phase is bold, so bold alone would not mark it); while the rewatch enters or
+ends every cell is greyed ("Not available now"). Summary rows, the End row, clipped spans, instants
+after a line's end and other missions' docks have no cell. At the Space Center, in a normal flight
+or watch, and in a rewatch of another mission the window is exactly as sections 2 to 6 describe.
+The rules are pure (`Missions/RewatchJumpRows.cs`), the press goes to the rewatch session through
+`RewatchHooks` and runs from its next Update; the warp itself is `docs/dev/design-mission-rewatch.md`
+section 13. In the visit the window also draws with the Parsek main window closed, since F opened
+it. A start at a row from the Space Center ("Rewatch from this moment") is the owner's next step,
+not built.
 
 ## 7. Seams for automation and the gallery
 
@@ -684,7 +1456,8 @@ section 10): every flight flown after it ships carries real figures.
 - `[UI]` Info: button click (tree, mission, name), window opened (tree, mission, lines, rows, title),
   rebuilt on change (rows before -> after), closed, closed for a deleted tree.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
-  inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters).
+  inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
+  4.8.6 the maneuver and measured-orbit counts (10.3, 10.4).
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
   first and last UT, phase kinds in order with the rule that named each, gaps by reason.
 - `[Profile]` InfoRateLimited when a line has an `In space` phase, keyed by line id and reason.
@@ -699,6 +1472,7 @@ section 10): every flight flown after it ships carries real figures.
 |---|---|---|
 | Phase analyzer, pure (stage 1 facts, strata, grouping) | `Recording/MissionPhaseAnalyzer.cs` (+ `.Facts.cs`, `.Passes.cs`, `.Burns.cs`, `.Grouping.cs`, `.Placement.cs`) | Recording / model |
 | Element kinds and phase classes (F4's seed, no player words) | `Recording/ProfileElementKinds.cs` | Recording / model |
+| Measured orbit, pure (4.8.1; solver `Trajectory/UvLambert.cs`, floor) | `Recording/MeasuredOrbit.cs` | Recording / model |
 | Player labels for the kinds | `Missions/ProfileLabels.cs` | Missions / features |
 | Line builder over `MissionStructure` + through line + `VesselIdentity` | `Missions/MissionProfileLines.cs` | Missions / features |
 | Profile builder: lines + plans -> rows with depth, cells, hovers | `Missions/MissionProfileBuilder.cs` (+ `.Rows.cs`, `.Summary.cs`); row model `Missions/MissionProfileRows.cs` | Missions / features |
@@ -780,16 +1554,18 @@ Where the build reads the design differently, against the real fixtures:
   between (`CloseAscentAtBurn`). Known limit: with no snapshot at the atmosphere exit, the split of
   Spent between the Ascent and that burn is only as fine as the snapshots (the total is right).
 
-Appendix A against the build: the event rows follow Q14 (Liftoff, Atmosphere exit and Atmosphere
-entry are rows; an event's Location is blank unless it differs from its phase's or names a biome),
-stagings are rows (Q3), not folded into the Ascent label as A.2 / A.3 wrote them; Duration uses KSP
-6-hour days as 2.3 says (A.1's 8h 37m transfer reads `1d 2h`, its 18h 22m mission `3d 0h`); EVA
-lengths are floored (`1s`, not `2s`); inclinations print on burn rows too. The estimates the build
-computes (11.1, stored-frame vectors) match the appendix's hand values within 2 % except A.1's first
+Appendix A was hand-written before the build and is now derived from the built rows (re-derived
+at step 2 of 4.8.6). How the built rows read the first hand tables: the event rows follow Q14
+(Liftoff, Atmosphere exit and Atmosphere entry are rows; an event's Location is blank unless it
+differs from its phase's or names a biome); stagings are rows (Q3), not folded into the Ascent
+label; Duration uses KSP 6-hour days as 2.3 says; EVA lengths are floored (`1s`, not `2s`);
+inclinations print on burn rows too; times floor about a second earlier than the hand values. The
+estimates (11.1, stored-frame vectors) match the hand values within 2 % except A.1's first
 Correction (~35 m/s against the hand ~14: the burn has a radial part). A.2's first Correction reads
-`Ap 11,100 km, Pe -201 km` (the encounter belongs to the coast after the second Correction). A.3's
-approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) instead of `-` /
-`about 117 km`, and its final Kerbin orbit is 0.9 s (`0s`). The fixture tests pin the rows as built.
+`Ap 11,100 km, Pe -201 km` (the encounter belongs to the coast after the second Correction), and its
+deorbit firing is a `Deorbit burn` (4.8.4, step 2; the hand table and step 1 read `Descent burn`).
+A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) instead of
+`-` / `about 117 km`, and its final Kerbin orbit is 0.9 s (`0s`).
 
 ### 10.2 As built: the window, buttons, seam and gallery (2026-11-23)
 
@@ -812,7 +1588,9 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
   from ELS rows tagged to the effective ids (`SumCareer`: science, funds and reputation earnings,
   spendings, penalties, milestones and contract results).
 - Draw: seven columns of 2.3; the Element cell carries the depth indent and a caret slot (a
-  clickable glyph on phases and line headers); Summary and line headers bold, the Empty row muted,
+  clickable glyph on phases and line headers); Summary, line headers and each line's main phases bold
+  (`IsStrongRow`, owner 2026-12-03: "all main profile sections should be in bold text"; a sub-phase
+  hangs under a phase row and stays in the body style), the Empty row muted,
   Spent in `StatusColorKind.Orange` whenever the row has a figure (`DrawsSpentInOrange`, the `~`
   included); every cell carries the row's hover for the single-line strip. Collapse state per
   mission id + row key, cleared on open, kept across rebuilds.
@@ -824,6 +1602,200 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
 - Census: GUI-1 and GUI-4 capture the Profile in Advanced and Basic; GUI-4 also photographs the
   two gallery states; the mirror's `missions` and `profile` epochs are placeholders until those
   flights.
+
+### 10.3 As built: maneuvers, build step 1 of 4.8.6 (2026-12-03)
+
+- Code: `MissionPhaseAnalyzer.Burns.cs`. `BuildManeuvers` runs at the end of stratum (a), after
+  the burn sides are read, and joins a burn to the open maneuver when the coast from the previous
+  burn's end to its start is at most `ManeuverGapSeconds` (120 s of game time, equal to
+  `MissionStructureListBuilder.EngineRunGroupGapSeconds` by `ManeuverGap_EqualsTheWindowsGroupGap`),
+  the body is the same, only coasts on that body lie between, and no dock or undock anchor falls in
+  the gap. A staging or any other part event is no item, so it never breaks one. The maneuver's
+  Before is the first burn's own Before, its After the last burn's own After; the coasts inside are
+  marked and decide nothing (`ReachesOrbitOrLeaves` steps over them).
+- Naming (`NameBurns`) runs once per maneuver over its sides (`FactsOfManeuver`: hindsight from
+  the last burn, the pass before from the first, the time to the dock from the last burn's end)
+  and gives every burn the result. Stage 3 (`OnBurn`) places a leaving mark only on the first burn
+  (at its start) and an arriving mark, the default orbit-reached mark included, only on the last
+  (at its end). The pass table's raise check reads the maneuver's After.
+- Kept per burn: each burn's own Before / After (the row's Result and hover, the delta-v estimate,
+  which therefore stays unknown on a firing with no orbit beside it; the recorded figure covers it).
+  A burn event's evidence tier is the weaker of the maneuver's two sides. The burn-run helpers, the
+  window's `BurnRunLength` and the Approach collapse are unchanged.
+- The plan counts the maneuvers of two or more burns and the burns they hold; the `[Profile]`
+  summary line gains `... rows=N maneuvers=M maneuverBurns=K ...` (step 3 adds the measured
+  counts after them, 10.4).
+- Interim guard (`IsDepartureGroupedInLeg`): a maneuver of two or more burns flown while the line
+  is in transfer, which the table would name a departure (`Transfer`, `Return`, `Escape`), is named
+  `Correction` with the rule `correction-grouped-in-leg`. Joining the firings gives such a
+  mid-course maneuver known outer sides (a clear orbit of the parent before, an encounter after),
+  and without the leg rules the departure row would open a second Transfer inside the first
+  (duna-park, minmus-mun). A single burn keeps the table's reading, and the in-transfer flag still
+  follows the maneuver's After. Step 2 replaces the guard with 4.8.3 (ii): whether the leg ends at
+  that maneuver is decided by the stay rules, so a mid-course burn of any size inside one leg is a
+  `Correction` and no new leg opens there.
+- Left for step 2 at the time (built since, below): the names of 4.8.4 and 4.8.3 (i) / (ii). The
+  rewatch lane MRW-6's descent jump row key carries the burn kind; step 1 re-pinned it from
+  `Unknown` to `Descent` (text only, not flown).
+- Measured over the committed fixtures: space burns named `Burn` went from 55 to 46. The owner's
+  Minmus III flight gives the four starts of 4.8.5.
+
+**As built: step 2 of 4.8.6 (2026-12-03).** Each part with its unit tests:
+
+- Stays and legs (4.8.3 (ii), (i); `MissionPhaseAnalyzer.Stays.cs`, `MissionPhaseStayTests`): a
+  visit entered by an SOI exit into a bound clear orbit is read forward by stretches for where the
+  stay starts; a visit with no stay keeps the leg open and every maneuver in it is a `Correction`
+  (`correction-in-leg`), so the interim `correction-grouped-in-leg` guard is deleted. The departure
+  walk steps back over whole maneuvers only on the correction test, a coast that reaches the
+  encounter body and did not go around, never past the stay's first maneuver. Labels `Escape from
+  <Body>` and `<Body> free return` (4.8.4).
+- Descents (4.8.3 (iii), (iv); `MissionPhaseAnalyzer.Descents.cs`, `MissionPhaseDescentTests`): a
+  fall or escape taken back to a bound clear orbit is an `Orbit change`; a fall that ends on the
+  ground is walked back to the maneuver that put the ship on it, a `Deorbit burn` on every body
+  (`ProfileBurnKind.Descent` is gone), or straight down from a leg on an airless body to the
+  braking `Landing burn`; `Periapsis lowering` opens Aerobraking. MRW-6's deorbit group row key
+  moves from `Descent` to `Deorbit` (re-pinned in three places, text only); the lane is owed a
+  flight on the PC, which a cloud session cannot fly.
+- The Rendezvous read back from the dock (4.5, owner ruling 2026-12-03 22:07Z "Only when it
+  reaches the target"; `MissionPhaseAnalyzer.Rendezvous.cs`, `MissionPhaseRendezvousTests`), and
+  the step 1 review leftovers (the dock lookup reads a maneuver's After; an anchor inside a firing
+  does not break a maneuver; a named maneuver's inner firings add no `orbit unknown` gap). Not
+  built: a Rendezvous that ends arriving beside the target with no dock (the line knows a target
+  only from a Dock branch point).
+- The predicted tail as the line's end (4.9 conclusion 5; `MissionPhasePredictedTailTests`).
+- The child line released on a leg (4.8.3, last paragraph): `MissionProfileBuilder.BuildAnalyzedLines`
+  (the half the Profile window and the Recordings table section lookup share, so both read the
+  same plan) analyzes the lines in pre-order and hands a controlled child `MissionPhaseAnalyzer.ParentLegAt(parent plan,
+  separation UT)`, the parent's top-level Transfer at that instant or null
+  (`VesselLineInput.ParentLeg`). A child line that ends in mid-coast (nothing but coasting on the
+  body it was released over, no coast that went around) opens in that leg (`Transfer`, rule
+  `parent-leg`, the leg's target, escape and free-return body copied; `NameLegs` leaves it alone);
+  a line with a maneuver, an atmosphere or ground stretch or an SOI change of its own shows where
+  it went and reads as before. An EVA line is grouped on its own and is handed nothing. `MissionPhaseChildLineTests`,
+  `MissionProfileBuilderTests.ChildReleasedOnTheLeg_EndsMidCoast_OpensInTheParentsTransfer`.
+
+Measured over the committed fixtures (the builder run the way the window runs it): 14 vessel lines
+of 150 change their phases, every change a rule of this step: two Transfers through a crossed SOI
+become one leg (jool-laythe-bop, laythe-tylo, tylo-bop, vall-transfer, mun-minmus, kerbin-return,
+and Laythe to Vall in jool-tour); a stay in the parent's SOI ends a leg (jool-return, vall-tylo,
+Vall to Tylo in jool-tour); the Eve orbit before the Gilly transfer lasts to the last maneuver
+before the encounter (eve-gilly, gilly-orbit); refly-a's dropped stage gains its predicted
+`Reentry` (in its three fixtures). Space burns named `Burn` stay 46 of 376 (step 1: 55 -> 46). One fixture pin moved:
+A.2's `Descent burn` row is `Deorbit burn`. Appendix A is re-derived from the built rows. The
+owner's Minmus III flight keeps the four starts of 4.8.5. Left for step 3: the measured tier
+(4.8.1).
+
+As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (2026-12-03).
+
+- The solver moved: `UvLambert` is `Trajectory/UvLambert.cs`, namespace `Parsek` (floor layer),
+  so the Recording module calls it without an upward edge; the re-aim seam calls the same code.
+- `Recording/MeasuredOrbit.cs`, pure static, no Unity or live KSP call, no logging (every refusal
+  is a stable reason string the caller logs): `TryMeasureCoast(points, coastStartUT, coastEndUT,
+  eventUTs, BodyConstants, out CoastMeasurement)` with `BodyConstants` = radius, gravitational
+  parameter, sidereal rotation period. It keeps the usable points (2 s clear of the coast's ends
+  and of every engine or RCS event, de-duplicated by UT, the later entry winning), picks the pair
+  or pairs of 4.8.1, lowers each point through `BoundaryFrame.BodyFixedCartesian` with
+  `lon + 360 ut / rotationPeriod`, and solves the short way with `UvLambert`. Refusals:
+  `body-unknown`, `rotation-period-unknown`, `no-usable-points`, `span-too-short`,
+  `span-too-long`, `under-surface`, `frame-speed`, `transfer-angle` (the path's swept angle,
+  summed over consecutive points, is 180 degrees or more), `no-convergence`, `not-finite`,
+  `half-arc-no-convergence`, `half-arcs-disagree`. Output per slot (`First` / `Last`): semi-major
+  axis, eccentricity, inclination, periapsis and apoapsis radius (+infinity when open), closed.
+  The margins are pure helpers there too: `CompareRadius` (Above / Below / Unknown with the
+  radius moved either way by `RadiusMargin`, the larger of 1 % and 2 km), `TryPeriodBounds`,
+  `TryRelativeChangeBounds` (moves only the measured side; a stored value stays put).
+- The caller's half is the wiring step below.
+- Accuracy gate (xUnit `MeasuredOrbitTests`, green): over the committed fixtures 77 comparisons
+  (Kerbin 53, Mun 10, Eve 5, Duna 3, Jool 2, Minmus 2, Vall 2), none outside the gate, worst
+  0.152 % in an apsis radius (minmus-mun-recorded, Minmus) and 0.0035 deg in inclination
+  (gilly-orbit-recorded, Eve): the order of the 2026-12-03 script run. Refused there: 1,048 slots
+  with fewer than two usable points, 522 under 60 s, 16 by the frame-speed guard. Synthetic
+  conics (twelve families: low, eccentric, inclined, polar, retrograde, the Minmus and Mun
+  transfers near periapsis, a hyperbolic Mun escape, Duna, Eve) at 60, 120, 180 and 300 s: exact
+  positions recover the conic to 1e-10; 5 m of altitude noise, with or without a one-frame skew on
+  every point, stays inside the gate (worst 0.153 %, the Minmus transfer's apoapsis at 60 s,
+  72 km; 49 km at 300 s); a one-frame skew on the last point only is inside the gate (worst
+  0.19 %) or refused by the half-arc check (the two transfers near periapsis, the escape at 60 s).
+  A flipped rotation sign reds both the fixture gate and the exact-position cells.
+- `RecordingOptimizer.BodyFacts.RotationPeriod` (2026-12-04): sidereal seconds, filled by the
+  stock table and by the live reader (`CelestialBody.rotationPeriod`, NaN for a body that does not
+  rotate, which the core refuses as `rotation-period-unknown`). It is the one edit in a
+  `RecordingOptimizer*.cs` file: `BodyFactsRotationPeriodGateTests` reds when the comment-stripped
+  optimizer text names the field anywhere but its declaration, the stock table's helper and the
+  live reader, and pins the stock table to the periods the accuracy gate uses.
+- Review decisions applied before the wiring (2026-12-04): `RadiusMargin` is the larger of 1 %
+  and 2 km (`MarginFloorMeters`), so the margin is never narrower than the accuracy gate under a
+  200 km radius; `TrySelectPairs` drops only the pair that is under 60 s, so a usable span over
+  600 s whose last pair is short still measures its first pair (`span-too-short` only when both
+  are dropped); `SelectUsable` keeps the analyzer's sorted points in one linear pass and finds the
+  events near a point by binary search.
+
+### 10.4 As built: the measured tier wired in, build step 3 of 4.8.6 (2026-12-04)
+
+- Where: `MissionPhaseAnalyzer.ResolveOrbits` calls `MeasureCoast` for a coast whose stored tier
+  (`FindElements`) found nothing, at most once per coast, before the held altitude, which now runs
+  only when the measurement is refused. The points are the coast's flown physics points on its
+  body: an Absolute section's `frames`, a Relative section's `bodyFixedFrames` (never its
+  anchor-local `frames`), each section clipped to the span the line's de-duplication kept; never
+  an on-rails, `Predicted`-source or predicted-tail span. The event UTs are the line's engine and
+  RCS part events (ignite, shutdown, throttle, RCS start, stop, throttle), sorted once per line
+  and cut to the coast's window by binary search. One measured slot serves both ends when only one
+  pair was measured (a coast is thrust-free).
+- Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
+  weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
+  or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints
+  Ap / Pe / inclination) and `IsMeasuredOnly`. `CoastOrbit` reads stored, then measured
+  (`FromMeasured`), then held, then structural.
+- The margins are applied where a measured value meets a threshold, so a reading inside one acts
+  as an unknown orbit does:
+  - `FromMeasured`: energy (open, or Ap above the SOI radius: escaping; Ap below it: bound; else
+    unknown) and periapsis (below the surface: sub-surface; above the atmosphere top or the
+    airless floor: clear; above the surface and below the top: in the air; else unknown), each
+    through `CompareRadius`. `ProfileOrbit.Kind` is `Unknown` for a measured orbit whose
+    periapsis is unknown, so table 4.4, the descents, the passes and the grouping, which read the
+    kind, energy and periapsis, inherit the margin with no change of their own.
+  - `Revolutions` / `WentAround` (4.8.3 (ii), (iii), (iv) and the child line's mid-coast test):
+    `MeasuredRevolutions` counts the flown time only (to `PredictedFromUT`) over the longest
+    period the margin allows (the semi-major axis moved 1 % up), and zero when bound or clear is
+    inside the margin.
+  - `Reaches` (the departure walk): `ReachesMeasured`, each band comparison through
+    `CompareRadius`; parent: open, or Ap above 0.9 of the SOI radius.
+  - The correction test (`IsCorrection` -> `SmaWithinCorrection`) and the stay candidate test
+    (`ChangesSemiMajorAxis` -> `SmaChangeBeyondCorrection`): the ratio over every corner of the
+    measured values moved 1 % (a stored value stays put); a correction must hold at the highest
+    corner, a change at the lowest.
+  - The Rendezvous walk: `MeasuredReach` is three-valued; inside the margin the walk stops with
+    `fallback-unknown-coast`.
+  - The pass table's exit test (`ExitsBound`) takes a measured orbit as it takes a stored one;
+    its energy carries the margin.
+  - Not given a measured path: the plane-change test (4.8.1 defines no inclination margin, so a
+    plane change still needs stored elements on both sides) and the delta-v estimate (it needs
+    the stored conics' velocity vectors).
+- Rows: a measured orbit prints like a stored one (`120 x 100 km, 3.0 deg`); its hover says
+  `(measured from the flight path)` (`ProfileLabels.MeasuredWording`) on the Orbit after line and
+  on SOI entry / exit hovers.
+- Counters: the plan counts the coasts handed to the solver (`MeasureAttempts`), the ones measured
+  (`Measured`) and the refusals by reason (`MeasureRefusals`); the `[Profile]` summary line ends
+  `... maneuvers=M maneuverBurns=K measured=N/A measureRefused=<reason:n,...|none> ms=...`. No
+  per-coast line.
+- Tests: `MissionPhaseMeasuredTests` (each margin site just inside and just outside its margin,
+  through the pure helpers and through whole lines: the departure walk, the arrival stay, the
+  Rendezvous walk, a deorbit and an aerocapture on measured coasts; a stored coast is never
+  measured; a Relative section is read through its body-fixed shadow; predicted points never feed a
+  measurement and predicted time never counts as a revolution; every refusal the analyzer can meet
+  reaches its counter; the hover and the summary). `span-too-long` cannot reach the analyzer (the
+  pair rules never pick a pair over 300 s), nor can `not-finite` (a converged solve between two
+  points that are not collinear has a non-zero angular momentum).
+- Measured over the committed fixtures (150 drawn lines): 76 coasts handed to the solver, 30
+  measured, 46 refused (`span-too-short` 41, `no-usable-points` 5). Five lines change phases,
+  each by a rule above: the two `depot-route-recorded` lines (Kerbal X) read Ascent,
+  Circularization and Orbit instead of one suborbital hop (the burn near 1292 s was `Burn`, now a
+  circularization), and `kerbin-return-recorded`, `laythe-orbit-recorded` and
+  `tylo-orbit-recorded` end their Transfer at the capture and gain the Orbit section (the burn
+  was `Burn`, now the capture). Space burns named `Burn`: 46 to 41 of 376; Unclassified lines: 4
+  to 4; rows changed: 82 of 2376 in 28 of 118 trees (the A.2 pins follow). The
+  `MissionProfileFixtureTests` class runs 9.7 s with the tier and 9.7 s without it (three runs
+  each), so the cost is inside the run-to-run noise.
 
 ## 11. Tests
 
@@ -940,7 +1912,43 @@ Interview of 2026-11-22 (owner answers, quoted where the wording matters):
 
 No questions remain open for P1a / P1b.
 
+Section edges (owner request and answers of 2026-12-03, section 4.8):
+
+| # | Question | Decision |
+|---|---|---|
+| S1 | Which section owns the injection burn, the corrections and the deorbit burn | "a Minmus injection burn is done in Kerbin orbit, but in my mind it belongs logically to the start of the Transfer section"; corrections belong to the Transfer "even if they're done in Kerbin SOI"; "a burn which changes the trajectory from orbital to suborbital belongs to the start of the Descent section; previous burns which keep the craft orbiting belong to Orbital section" (4.8.3). |
+| S2 | A departure made in several kicks, one per pass | The Transfer starts at the last burn, the one that reaches the target; the kicks are orbit changes in the orbit section (decision card, 4.8.3 i). |
+| S3 | Bold rows | "all main profile sections should be in bold text" (built: 6.1, 10.2). |
+| S4 | Recordings table rows | Each row stays ONE individual recording (a chain link, the result of the optimizer and finalizer passes); grouping the rows the way the Profile groups its sections is wanted; the optimizer, the finalizer and the Profile "should all work in harmony" (4.9). |
+| S5 | How the Recordings table follows the sections | "Headers, then new cut rules" (decision card, 18:15Z): section headers in the Recordings table first, every row still one recording; then a new split rule version for NEW flights only, old flights never re-cut (4.9 conclusions 3 and 4). |
+| S6 | Descents, and a fall that is undone (18:50Z) | The owner confirmed the readings below (parking-orbit transfer burn, the braking burn of a return into a kept orbit) and added: on an airless body the burn that takes the path from orbital to suborbital starts the Descent; "this should be analyzed by starting from the landing and working back through the recordings"; with an atmosphere "a descent can start from a trajectory which is still an orbit, which passes through the atmosphere, and later atmo braking makes it suborbital", which is why the read starts at the landed state; and a burn to suborbital followed by a burn back to orbit "is not a descent maneuver, no matter how close the vessel gets to the ground, if it does not land, its part of orbital maneuvering" (4.8.3 iii, 4.8.4). The term "injection burn" is not used for the transfer burn out of a parking orbit (his word came from an Apollo documentary's TLI): it is the `Transfer burn`. |
+| S7 | Where else to read from the end (18:56Z) | "think about which other cases could use the idea of starting from the end and working our way back to better understand the chain and section". Answer given the same day (4.2, last paragraph): most rules already do; added the Rendezvous read back from the dock (4.5; owner ruling 2026-12-03 22:07Z, decision card "Only when it reaches the target"), the predicted tail as the line's end (4.9 conclusion 5, moved into step 2), and the version-4 principle that rows cut causally at every candidate edge while the Profile picks the edges (4.9 conclusion 3). |
+| S8 | How the map and Tracking Station lines relate to the sections (19:09Z to 19:53Z) | "have a subagent analyze the grouping of the trajectory lines renderer in map-view and TS-view ... that system I think should also be synced with this work where possible". After the comparison and a worked flight he described the grouping he wants (quoted in 4.10) and chose "One Profile section at a time" on the card: the map draws the whole section the ghost is in, cut at body and orbit changes, the transfer arc shown from the start of the transfer burn. It replaces one clause of the 2026-12-01 preview ruling (4.10). Built after the table headers. |
+
+Defaults stated to the owner on 2026-12-03 and not objected to (4.8.4): `Deorbit burn` on every
+body; every burn of a Descent after the deorbit maneuver is a `Landing burn`; a maneuver's burns
+share one name; a measured orbit prints like a stored one with a hover note; plane change on radii;
+the names `Periapsis lowering`, `Escape from <Body>`; the rewatch jump rows follow the
+new starts.
+
+Readings taken by the design after the 2026-12-03 review, each derived from S1 and told to the
+owner in the thread the same day. He confirmed the first and the third (S6) and answered the
+second with the read back from the landing (4.8.3 iii), which gives the same edge; the fourth
+stands uncommented:
+
+- "Injection burn" in S1 is the transfer burn out of a parking orbit (it is what his flight shows).
+  The `Injection` phase of 3.1, a launch that goes straight into the transfer with no parking
+  orbit, is unchanged: it ends at the end of its burn and the Transfer follows.
+- A straight-down arrival on an airless body: the braking maneuver starts the Descent (4.8.3 iii),
+  because it is the burn that makes the path suborbital. A far-out aim correction does not.
+- Coming back into the parent's SOI and braking into an orbit the ship then keeps: that braking
+  maneuver is a `Capture burn` and ends the return leg (4.8.3 ii), the mirror of S1 on the arrival
+  side and of the 2026-11-20 ruling (transfer = departure burn + coast + capture burn).
+- A free return reads `<Body> free return`, with the `<Body> flyby` sub-phase inside it.
+
 ## 15. Review record (2026-11-22)
+
+The 4.8 / 4.9 revision has its own record in 15.1.
 
 Two independent reviews of the first draft (Opus, Fable). Every finding was checked against the code
 and folded in; where a reviewer's point is a preference rather than a defect it became an open
@@ -968,84 +1976,152 @@ question.
 | Missing cases: SOI exit into orbit, `Return to` keyed on launch body, structural tier, airless ascent / hops, burn across the atmosphere exit, drive vs roll, EVA bypass, ground-part branch points, crash, breakup, flyby tiling (Fable 7) | 3.1, 3.2, 4.3 |
 | Minor: re-flown mark at the rewind UT, Location repeating the label, phase vs burn double numbers, short EVA rule, EVA leg ending Boarded prints no End, `MissionView` type, split pieces' copied altitudes, labels in the model layer, `[Profile]` tag, appendix arithmetic (stage pieces, T+ flooring, landing burn) | 2.3, 3, 3.2, 4.3, 5, 9, 10, Appendix A |
 
+### 15.1 Review of 4.8 and 4.9 (2026-12-03)
+
+One clean-context review of the first form of 4.8 / 4.9 (commit 113a6501), with its own numeric
+checks over the committed fixtures. Verdict: not ready to build. The supervisor re-ran its
+measurement scripts before accepting them. What changed:
+
+| Finding | Where it went |
+|---|---|
+| The 10 s chord measurement misses its own gate on 36 of 644 fixture comparisons, worst on eccentric transfer orbits near periapsis (4,761 km at apoapsis); the owner's flight does not need the tier | 4.8.1 rewritten: two-position solve over 60 to 300 s, frame-speed guard, consistency check, 1 % margins, gate re-derived (59 comparisons, worst 0.15 %); built last; maneuvers first (4.8.6) |
+| REACHES tested the apoapsis only, always true for a target inside the orbit | 4.8.3: the optimizer's two-sided band test |
+| (i) and (ii) contradicted each other (a large burn in a crossed SOI opened a second Transfer) | 4.8.3: (ii) is decided per visit before (i); a visit with no stay has no departure edge and only `Correction`s |
+| An arrival into the parent's SOI put a day of return coast into the orbit phase; "run" undefined | 4.8.3 (ii): forward stretch, arrival maneuver (`Capture burn`), the stay real only on a revolution, a dock, the line's end or, after an arrival maneuver, a later maneuver that leaves the orbit; read again per stretch (re-check finding A) |
+| (iv) made every atmosphere pass a deorbit and read a higher stratum | 4.8.3 (iv): only a floor run that ends on the ground |
+| Case rows and the end-to-end check did not follow from the rules (a 30 s coast is inside a maneuver; the owner's trim is 15.5 s after the burn) | 4.8.5 rows and the end-to-end text corrected |
+| A straight-down arrival filed its braking burn under the Transfer | 4.8.3 (iii): the braking maneuver opens the Descent on an airless body (section 14 readings) |
+| A pair "from one section" broke row independence | 4.8.1: the coast's points as one list across pieces and sections |
+| "One maneuver is one group row" is not what the window does when an event row sits between two burns | 4.8.2: the window's grouping is unchanged; both parts carry the name |
+| A child line whose recording ends in mid-coast opened in an orbit phase | 4.8.3: it opens in the parent's leg |
+| The walk could make a capture the departure | 4.8.3 (i): never past the start of the stay, never over the stay's first maneuver |
+| A shared facts layer built by editing members version 3 calls would re-cut old rows | 4.8.2 and 4.9 conclusion 2: wrap or copy, never edit |
+| 4.9 wording: "common refinement", "never a random slice", a miscount, "DEFECTS (the rest)", table block is not a Profile line | 4.9 corrected; headers are looked up per recording id |
+
+A re-check of the reworked text by the same reviewer (commit 31799035) walked every 4.8.5 row
+through the rules as written and found them produced, declared step 1 (maneuvers) ready to build,
+and named one defect in (ii) (a visit was decided from its first stretch only; fixed by "Read
+again") and seven wording points about code facts (both orbit helpers read across a maneuver; an
+injection edge sits at the last burn's end; the three descriptions of the arrival stay now agree;
+the `Capture burn` name waits for the stay to be real; the capture row says bound clear; the walk
+marks and the naming places the edge; three names sit above the table's priorities). All are in
+the text above.
+
+Sound as first written, per the review: the rotation sign and the dropped initial rotation, the
+kicks with the revolution stop, a capture in two firings, a capture with a later trim, a deorbit in
+four firings, the two-step descent, the abort (removed afterwards by owner ruling S6), the escape into a solar stay, the exit test for a
+parent, every 4.9 number and the B2 recorder defect (engine events after the terminal orbit's
+epoch in all 13 distinct recordings checked).
+
 ## Appendix A. Worked profiles from committed fixtures
 
-Written before the build; section 10.1 lists where the built rows differ (the fixture tests pin
-those). Numbers read from the fixtures' `.prec.txt` mirrors and `persistent.sfs` (section UTs, checkpoint
-elements, part events, branch points). The fixtures predate 8.1, so these tables show the estimate
-fallback (Spent column, burns only, Left empty); the mockup's "new flight" view shows the recorded
-layout with illustrative values. Times are floored like `FormatElapsed`. Delta-v values are
-hand estimates (vis-viva at the burn radius) to show the shape; the build pins the values its own
-stored-frame vector computation returns (11.1), which can differ for burns with a radial part.
+Derived from the built rows (re-derived at step 2 of 4.8.6, 2026-12-03, after the stays and
+legs, the descents, the Rendezvous, the predicted tail and the child-line rule): each table is the
+window's row list for the fixture, built the way the window builds it
+(`MissionProfileFixtureTests.BuildLikeTheWindow`), in order, and `MissionProfileFixtureTests`
+pins these rows (`AppendixA1_*`, `AppendixA2_*`, `AppendixA3_*`). The first written tables were hand estimates made
+before the build; section 10.1 lists how the built rows read them. Conventions: a leading `- ` per
+level below the phase rows marks the tree depth (events and burns inside a phase, a child line
+under its separation); the header row's time is the game's date (the fixture test formats it as
+`UT <seconds>`); a day is a 6-hour Kerbin day (`1d 2h` is 8h 37m); the window draws `deg` as the
+degree sign. The fixtures predate 8.1, so Spent shows the estimate fallback on burns only and Left
+is empty; the estimates are the build's stored-frame vector computation (11.1), `-` where a burn
+has no orbit on one side. Each fixture's Summary block follows its table as one line.
 
 ### A.1 CS Mun Science (`cs-career-mun4`): Mun orbit, two EVAs, return, recovery
 
-| Time | Element | Location | Duration | Spent | Orbit / result |
-|---|---|---|---|---|---|
-| Y1, D06, 03:13 | CS Mun Science (Jebediah) | Kerbin, Launch Pad | 18h 22m | | Recovered |
-| T+0:00:01 | Ascent | Kerbin | 3m 52s | | to 70 km, Ap 80 km |
-| T+0:01:10 | Stage separation (2 pieces) | Kerbin | | | |
-| T+0:02:40 | Stage separation (1 piece) | Kerbin | | | |
-| T+0:03:53 | Circularization | Kerbin | 1m 48s | | 83 x 77 km, 0.1 deg |
-| T+0:05:24 | Circularization burn | Kerbin | 18s | ~362 | 83 x 77 km |
-| T+0:05:42 | Kerbin orbit | Kerbin | 4m 1s | | 83 x 77 km, 0.1 deg |
-| T+0:09:43 | Transfer to Mun | Kerbin -> Mun | 8h 37m | | Mun orbit |
-| T+0:09:43 | Transfer burn | Kerbin | 28s | ~860 | Ap 11,524 km, Pe 82 km |
-| T+2:29:22 | Correction | Kerbin | 3s | ~14 | Mun encounter, Pe 229 km |
-| T+7:03:27 | Entered Mun SOI | Mun | | | Pe 229 km |
-| T+8:46:35 | Capture burn | Mun | 11s | ~220 | 229 x 229 km, 1.0 deg |
-| T+8:46:46 | Mun orbit | Mun | 2h 26m | | 45 x 30 km |
-| T+8:47:48 | EVA: Jebediah Kerman (2s), boarded | Mun | | | |
-| T+9:59:29 | Orbit change | Mun | 8s | ~64 | 229 x 30 km |
-| T+10:38:16 | Orbit change | Mun | 8s | ~67 | 45 x 30 km |
-| T+10:38:26 | EVA: Jebediah Kerman (2s), boarded | Mun | | | |
-| T+11:13:05 | Return to Kerbin | Mun -> Kerbin | 7h 4m | | Pe 27 km |
-| T+11:13:05 | Return burn | Mun | 11s | ~262 | escape, Pe 38 km |
-| T+12:51:59 | Left Mun SOI | Kerbin | | | Ap 10,820 km, Pe 27 km |
-| T+12:51:59 | Stage separation (1 piece) | Kerbin | | | |
-| T+18:17:32 | Reentry | Kerbin | 4m 30s | | direct entry |
-| T+18:20:11 | Parachutes deployed | Kerbin | | | |
-| T+18:22:02 | Touchdown | Kerbin, Shores | | | landed 1,072 m |
-| T+18:22:02 | Recovered | Kerbin, Shores | | | |
+| Time | Element | Location | Duration | Spent | Left | Orbit / result |
+|---|---|---|---|---|---|---|
+| Y1, D06, 03:13 | CS Mun Science (Jebediah) | Kerbin, Launch Pad | 3d 0h |  |  | Recovered |
+| T+0:00:01 | Ascent | Kerbin | 3m 52s |  |  | to 70 km, Ap 80 km |
+| T+0:00:01 | - Liftoff |  |  |  |  |  |
+| T+0:01:10 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:02:40 | - Stage separation (1 piece) |  |  |  |  |  |
+| T+0:03:53 | - Atmosphere exit |  |  |  |  |  |
+| T+0:03:53 | Circularization | Kerbin | 1m 47s |  |  | 83 x 77 km, 0.1 deg |
+| T+0:05:23 | - Circularization burn |  | 18s | ~362 |  | 83 x 77 km, 0.1 deg |
+| T+0:05:41 | Kerbin orbit | Kerbin | 4m 1s |  |  | 83 x 77 km, 0.1 deg |
+| T+0:09:43 | Transfer to Mun | Kerbin -> Mun | 1d 2h |  |  | Mun orbit |
+| T+0:09:43 | - Transfer burn | Kerbin | 28s | ~861 |  | Ap 11,524 km, Pe 82 km |
+| T+2:29:22 | - Correction | Kerbin | 3s | ~35 |  | Mun encounter, Pe 229 km |
+| T+7:03:27 | - Entered Mun SOI | Mun |  |  |  | Pe 229 km |
+| T+8:46:34 | - Capture burn | Mun | 11s | ~220 |  | 229 x 229 km, 1.0 deg |
+| T+8:46:45 | Mun orbit | Mun | 2h 26m |  |  | 45 x 30 km, 1.0 deg |
+| T+8:47:48 | - EVA: Jebediah Kerman (1s), boarded |  |  |  |  |  |
+| T+9:59:28 | - Orbit change |  | 7s | ~64 |  | 229 x 30 km, 1.0 deg |
+| T+10:38:15 | - Orbit change |  | 7s | ~67 |  | 45 x 30 km, 1.0 deg |
+| T+10:38:26 | - EVA: Jebediah Kerman (1s), boarded |  |  |  |  |  |
+| T+11:13:04 | Return to Kerbin | Mun -> Kerbin | 1d 1h |  |  | Pe 27 km |
+| T+11:13:04 | - Return burn | Mun | 11s | ~262 |  | escape, Pe 38 km |
+| T+12:51:59 | - Stage separation (1 piece) | Kerbin |  |  |  |  |
+| T+12:51:59 | - Left Mun SOI | Kerbin |  |  |  | Ap 10,820 km, Pe 27 km |
+| T+18:17:32 | Reentry | Kerbin | 4m 30s |  |  | direct entry |
+| T+18:17:32 | - Atmosphere entry |  |  |  |  |  |
+| T+18:20:11 | - Parachutes deployed |  |  |  |  |  |
+| T+18:22:02 | - Touchdown | Kerbin, Shores |  |  |  | landed 1,072 m |
+| T+18:22:03 | - Recovered |  |  |  |  |  |
+
+Summary block: Bodies: Kerbin, Mun / Landings: Kerbin, Shores / Crew of CS Mun Science: Jebediah Kerman (2 EVAs, 3s on EVA, recovered) / Vessels: CS Mun Science (Recovered) / Debris: 4 pieces.
 
 ### A.2 Kerbal X (`mun-landing-recorded`): Mun landing
 
-| Time | Element | Location | Duration | Spent | Orbit / result |
-|---|---|---|---|---|---|
-| Y1, D01, 00:00 | Kerbal X (Jebediah) | Kerbin, Launch Pad | 6h 27m | | Landed, Mun |
-| T+0:00:04 | Ascent (3 stage separations, 2 pieces each) | Kerbin | 2m 52s | | to 70 km, Ap 80 km |
-| T+0:02:57 | Circularization | Kerbin | 1m 27s | | 84 x 76 km, 0.1 deg |
-| T+0:03:57 | Circularization burn | Kerbin | 27s | ~736 | 84 x 76 km |
-| T+0:04:25 | Kerbin orbit | Kerbin | 26m 12s | | 84 x 76 km |
-| T+0:30:37 | Transfer to Mun | Kerbin -> Mun | 5h 28m | | about 140 km Mun orbit |
-| T+0:30:37 | Transfer burn | Kerbin | 25s | ~856 | Ap 11,480 km, Pe 77 km |
-| T+1:21:02 | Correction | Kerbin | 19s | ~120 | Mun encounter (Kerbin Pe -201 km) |
-| T+1:21:06 | Stage separation (1 piece) | Kerbin | | | |
-| T+2:12:07 | Correction | Kerbin | 1s | ~9 | Mun encounter |
-| T+4:33:10 | Entered Mun SOI | Mun | | | Pe 140 km |
-| T+5:58:54 | Capture burn | Mun | 23s | - | about 140 km (inferred) |
-| T+5:59:18 | Mun orbit | Mun | 3m 1s | | about 140 km (inferred) |
-| T+6:02:19 | Descent | Mun | 22m 48s | | |
-| T+6:02:19 | Descent burn | Mun | 4s | - | falling (coast to the surface) |
-| T+6:24:11 | Landing burn | Mun | 51s | - | |
-| T+6:25:08 | Touchdown | Mun | | | landed 3,854 m |
-| T+6:25:08 | On the surface | Mun | 1m 54s | | |
-| T+6:27:03 | End: Landed | Mun | | | |
+| Time | Element | Location | Duration | Spent | Left | Orbit / result |
+|---|---|---|---|---|---|---|
+| Y1, D01, 00:00 | Kerbal X (Jebediah) | Kerbin, Launch Pad | 1d 0h |  |  | Landed, Mun |
+| T+0:00:04 | Ascent | Kerbin | 2m 52s |  |  | to 70 km, Ap 80 km |
+| T+0:00:04 | - Liftoff |  |  |  |  |  |
+| T+0:00:13 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:29 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:48 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:02:57 | - Atmosphere exit |  |  |  |  |  |
+| T+0:02:57 | Circularization | Kerbin | 1m 26s |  |  | 84 x 76 km, 0.1 deg |
+| T+0:03:56 | - Circularization burn |  | 27s | ~737 |  | 84 x 76 km, 0.1 deg |
+| T+0:04:24 | Kerbin orbit | Kerbin | 26m 12s |  |  | 84 x 76 km, 0.1 deg |
+| T+0:30:36 | Transfer to Mun | Kerbin -> Mun | 5h 28m |  |  | Mun orbit |
+| T+0:30:36 | - Transfer burn | Kerbin | 24s | ~855 |  | Ap 11,480 km, Pe 77 km |
+| T+1:21:01 | - Correction | Kerbin | 19s | ~120 |  | Ap 11,100 km, Pe -201 km |
+| T+1:21:06 | - Stage separation (1 piece) | Kerbin |  |  |  |  |
+| T+2:12:06 | - Correction | Kerbin | 2s | ~9 |  | Mun encounter, Pe 140 km |
+| T+4:33:10 | - Entered Mun SOI | Mun |  |  |  | Pe 140 km |
+| T+5:58:53 | - Capture burn | Mun | 23s | - |  | 140 x 140 km, 0.8 deg |
+| T+5:59:17 | Mun orbit | Mun | 3m 1s |  |  | 140 x 140 km, 0.8 deg |
+| T+6:02:18 | Descent | Mun | 22m 49s |  |  |  |
+| T+6:02:18 | - Deorbit burn |  | 3s | - |  | Ap 140 km, Pe -20 km |
+| T+6:24:11 | - Landing burn |  | 51s | - |  |  |
+| T+6:25:08 | - Touchdown |  |  |  |  | landed 3,854 m |
+| T+6:25:08 | On the surface | Mun | 1m 54s |  |  |  |
+| T+6:27:03 | - End: Landed |  |  |  |  |  |
+
+Summary block: Bodies: Kerbin, Mun / Landings: Mun / Crew of Kerbal X: Jebediah Kerman (aboard) / Vessels: Kerbal X (Landed, Mun) / Debris: 7 pieces.
 
 ### A.3 Kerbal X #2 (`bdock-recorded`, second tree): probe separation, rendezvous, docking
 
-| Time | Element | Location | Duration | Spent | Orbit / result |
-|---|---|---|---|---|---|
-| Y1, D01, 00:06 | Kerbal X (Bill, Bob, Valentina) | Kerbin, Launch Pad | 2h 22m | | Orbiting Kerbin |
-| T+0:00:00 | Ascent (3 stage separations) | Kerbin | 2m 56s | | to 70 km, Ap 90 km |
-| T+0:02:57 | Circularization | Kerbin | 2m 4s | | 95 x 84 km |
-| T+0:04:39 | Circularization burn | Kerbin | 22s | ~592 | 95 x 84 km |
-| T+0:05:01 | Kerbin orbit | Kerbin | 1h 57m | | 95 x 84 km |
-| T+0:05:01 | Separated: Kerbal X Probe | Kerbin | | | child line: Kerbin orbit 95 x 84 km for 2h 17m, End: Orbiting Kerbin |
-| T+2:02:33 | Rendezvous with Kerbal X (mission 'Kerbal X') | Kerbin | 20m 4s | | |
-| T+2:02:33 | Phasing burn | Kerbin | 8s | ~18 | 117 x 85 km |
-| T+2:17:16 | Approach burns (3) | Kerbin | 20s | - | |
-| T+2:22:38 | Docked to Kerbal X (mission 'Kerbal X') | Kerbin | 1s | | own ship absorbed into the partner |
-| T+2:22:39 | Undocked: Kerbal X (mission 'Kerbal X') | Kerbin | | | partner departs; own ship resumes |
-| T+2:22:39 | Kerbin orbit | Kerbin | 1s | | about 117 km |
-| T+2:22:40 | End: Orbiting Kerbin | Kerbin | | | |
+The probe separates in Kerbin orbit, not on a leg, so its line opens by its own coast (4.8.3, last
+paragraph); the Rendezvous opens at the phasing burn, the first maneuver of the orbit the dock ends
+whose coast reaches the partner's orbit (4.5).
+
+| Time | Element | Location | Duration | Spent | Left | Orbit / result |
+|---|---|---|---|---|---|---|
+| Y1, D01, 00:06 | Kerbal X (Bill, Bob, Valentina) | Kerbin, Launch Pad | 2h 22m |  |  | Orbiting Kerbin |
+| T+0:00:00 | Ascent | Kerbin | 2m 56s |  |  | to 70 km, Ap 90 km |
+| T+0:00:00 | - Liftoff |  |  |  |  |  |
+| T+0:00:13 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:28 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:47 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:02:57 | - Atmosphere exit |  |  |  |  |  |
+| T+0:02:57 | Circularization | Kerbin | 2m 3s |  |  | 95 x 84 km, 0.1 deg |
+| T+0:04:37 | - Circularization burn |  | 22s | ~592 |  | 95 x 84 km, 0.1 deg |
+| T+0:05:00 | Kerbin orbit | Kerbin | 1h 57m |  |  | 95 x 84 km, 0.1 deg |
+| T+0:05:01 | - Separated: Kerbal X Probe |  |  |  |  |  |
+| T+0:05:01 | - - Kerbal X Probe | Kerbin | 2h 17m |  |  | Orbiting Kerbin |
+| T+0:05:02 | - - - Kerbin orbit | Kerbin | 2h 17m |  |  | 95 x 84 km, 0.1 deg |
+| T+2:22:40 | - - - - End: Orbiting Kerbin |  |  |  |  |  |
+| T+2:02:32 | Rendezvous with Kerbal X (mission 'Kerbal X') | Kerbin | 20m 5s |  |  |  |
+| T+2:02:32 | - Phasing burn |  | 9s | ~17 |  | 117 x 85 km, 0.1 deg |
+| T+2:17:15 | - Approach burns (3) |  | 20s | - |  | 117 x 102 km, 0.1 deg |
+| T+2:22:38 | Docked to Kerbal X (mission 'Kerbal X') | Kerbin | 1s |  |  | own ship absorbed into the partner |
+| T+2:22:39 | - Undocked: Kerbal X (mission 'Kerbal X') |  |  |  |  | own ship resumes |
+| T+2:22:39 | Kerbin orbit | Kerbin | 0s |  |  | 117 x 102 km, 0.1 deg |
+| T+2:22:40 | - End: Orbiting Kerbin |  |  |  |  |  |
+
+Summary block: Bodies: Kerbin / Crew of Kerbal X: Bill Kerman (aboard); Bob Kerman (aboard); Valentina Kerman (aboard) / Vessels: Kerbal X (Orbiting Kerbin); Kerbal X Probe (Orbiting Kerbin) / Debris: 6 pieces.

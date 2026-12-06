@@ -369,17 +369,10 @@ namespace Parsek
                 double ut = Planetarium.GetUniversalTime();
                 var orbit = new Orbit();
                 orbit.UpdateFromStateVectors((worldPos - body.position).xzy, worldObtVel.xzy, body, ut);
-                string part = PartLoader.getPartInfoByName(PartName) != null ? PartName : "sensorBarometer";
-                ConfigNode partNode = ProtoVessel.CreatePartNode(part, 0);
-                ConfigNode vn = ProtoVessel.CreateVesselNode(
-                    CameraDroneIdentity.DroneVesselName, VesselType.Debris, orbit, 0,
-                    new[] { partNode }, BuildDiscoveryNode(ut));
-                ApplyDroneNodeFlags(vn, surfaceHeld ? "FLYING" : "ORBITING", ut);
-                GhostMapPresence.EnsureDefensiveVesselNodes(vn);
-                List<string> problems = DescribeNodeProblems(vn);
-                if (problems.Count > 0)
+                string part;
+                ConfigNode vn = BuildDroneVesselNode(orbit, ut, surfaceHeld ? "FLYING" : "ORBITING", out part, out why);
+                if (vn == null)
                 {
-                    why = "node-contract:" + string.Join(",", problems.ToArray());
                     ParsekLog.Error(Tag, "build refused: " + why);
                     return null;
                 }
@@ -414,6 +407,62 @@ namespace Parsek
                 CameraDroneIdentity.Clear("build-threw");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// The drone's VESSEL node on <paramref name="orbit"/>: stock's own node builders, the
+        /// drone flags of <see cref="ApplyDroneNodeFlags"/> and the defensive child nodes,
+        /// checked against <see cref="DescribeNodeProblems"/>. Shared by <see cref="TryBuild"/>
+        /// (a drone loaded beside the ship) and Mission Rewatch (a drone added to the rewound
+        /// game's flight state before the flight start, design-mission-rewatch.md 5.3). Null
+        /// with a reason when the node breaks the contract.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static ConfigNode BuildDroneVesselNode(Orbit orbit, double ut, string situation,
+            out string part, out string why)
+        {
+            why = null;
+            part = PartLoader.getPartInfoByName(PartName) != null ? PartName : "sensorBarometer";
+            ConfigNode partNode = ProtoVessel.CreatePartNode(part, 0);
+            ConfigNode vn = ProtoVessel.CreateVesselNode(
+                CameraDroneIdentity.DroneVesselName, VesselType.Debris, orbit, 0,
+                new[] { partNode }, BuildDiscoveryNode(ut));
+            ApplyDroneNodeFlags(vn, situation, ut);
+            GhostMapPresence.EnsureDefensiveVesselNodes(vn);
+            List<string> problems = DescribeNodeProblems(vn);
+            if (problems.Count > 0)
+            {
+                why = "node-contract:" + string.Join(",", problems.ToArray());
+                return null;
+            }
+            return vn;
+        }
+
+        /// <summary>
+        /// The Mission Rewatch drone's VESSEL node (design-mission-rewatch.md 5.3): parked on a
+        /// circular equatorial orbit of <paramref name="body"/> at
+        /// <see cref="RewatchDecisions.ParkingAltitudeMeters"/> above its radius, clear of the
+        /// atmosphere and terrain. Its pid and guid are read back from the built ProtoVessel.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static ConfigNode BuildRewatchDroneNode(CelestialBody body, double ut, out string why)
+        {
+            why = null;
+            if (body == null)
+            {
+                why = "no-body";
+                return null;
+            }
+            double sma = body.Radius + RewatchDecisions.ParkingAltitudeMeters(body.atmosphere, body.atmosphereDepth);
+            var orbit = new Orbit(0.0, 0.0, sma, 0.0, 0.0, 0.0, ut, body);
+            string part;
+            ConfigNode vn = BuildDroneVesselNode(orbit, ut, "ORBITING", out part, out why);
+            if (vn != null)
+            {
+                vn.SetValue("lct", ut.ToString("R", ic), true);
+                vn.SetValue("met", "0", true);
+            }
+            return vn;
         }
 
         /// <summary>Colliders and renderers off, parts hardened (the inert twin of the ghost marker's).</summary>
@@ -636,14 +685,14 @@ namespace Parsek
         /// identity is cleared on load, so only the name signature matches). Clean is Info at
         /// the teardown and Verbose at a flight load; a drone found is a Warn (design 7.2, 9).
         /// </summary>
-        internal static void LogDronesLeft(string context, uint dronePid)
+        internal static void LogDronesLeft(string context, uint dronePid, uint expectedDronePid = 0u)
         {
             int vessels;
             int found;
             string detail;
             try
             {
-                found = CountDronesInFlightCore(dronePid, out vessels, out detail);
+                found = CountDronesInFlightCore(dronePid, expectedDronePid, out vessels, out detail);
             }
             catch (Exception ex)
             {
@@ -662,7 +711,7 @@ namespace Parsek
 
         // A ghost map vessel never carries the drone's name, so no ghost guard is needed here.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int CountDronesInFlightCore(uint dronePid, out int vessels, out string detail)
+        private static int CountDronesInFlightCore(uint dronePid, uint expectedDronePid, out int vessels, out string detail)
         {
             detail = null;
             List<Vessel> list = FlightGlobals.Vessels;
@@ -676,7 +725,7 @@ namespace Parsek
                 Vessel v = list[i];
                 if (ReferenceEquals(v, null))
                     continue;
-                if (!FarWatchReturnChecks.IsLeftDrone(v.vesselName, v.vesselType, v.persistentId, dronePid))
+                if (!FarWatchReturnChecks.IsLeftDrone(v.vesselName, v.vesselType, v.persistentId, dronePid, expectedDronePid))
                     continue;
                 found++;
                 if (parts.Count < 8)

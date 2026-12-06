@@ -100,6 +100,10 @@ namespace Parsek.TestCommands
         internal string ActionResult;
         internal bool? EventVisible;
         internal float PressRealtime;
+
+        /// <summary>The game UT of the press: the done wait's timeout runs on the game clock,
+        /// which the part's own motion runs on (<see cref="PartParityStateRules.WaitTimedOut"/>).</summary>
+        internal double PressUT = double.NaN;
         internal int FramesSincePress;
         internal double TimeoutSeconds;
         internal double AnimRate = double.NaN;
@@ -513,6 +517,13 @@ namespace Parsek.TestCommands
                 AnimationState deploy = DeployClipState(part.Modules[run.Option.ModuleIndex] as ModuleAnimationGroup);
                 if (deploy != null && deploy.length > 0f) { clip = deploy.length; speed = 1.0; }
             }
+            // A gear or leg plays its clip at its own duration factor (decompiled
+            // ModuleWheelDeployment st_deploying: speed = extendDurationFactor, 0.5 on the stock
+            // legs, so a 3.07 s clip takes 6.13 s); the clip read at rest carries speed 1.
+            if (run.Option.Family == PartParityStateRules.FamilyGear
+                && run.Option.ModuleIndex >= 0 && run.Option.ModuleIndex < part.Modules.Count
+                && part.Modules[run.Option.ModuleIndex] is ModuleWheels.ModuleWheelDeployment wd)
+                speed = PartParityStateRules.GearClipSpeed(run.Option.State, wd.extendDurationFactor, wd.retractDurationFactor, speed);
             run.TimeoutSeconds = PartParityStateRules.StateTimeoutSeconds(run.Option, clip, speed);
             if (run.Option.Family == PartParityStateRules.FamilyCabinLight
                 && run.Option.ModuleIndex >= 0 && run.Option.ModuleIndex < part.Modules.Count
@@ -551,6 +562,7 @@ namespace Parsek.TestCommands
             Part part = wc.Real.rootPart;
             if (PartParityFxDriver.TryPress(wc)) return;
             run.PressRealtime = Time.realtimeSinceStartup;
+            run.PressUT = Planetarium.GetUniversalTime();
             if (run.Option.Action == null)
             {
                 run.Reached = true;
@@ -755,7 +767,8 @@ namespace Parsek.TestCommands
                     ParsekLog.Warn(Tag, $"case {wc.CaseId}: {wc.Detail}");
                     return;
                 }
-                else if (now - run.PressRealtime > run.TimeoutSeconds)
+                else if (PartParityStateRules.WaitTimedOut(Planetarium.GetUniversalTime() - run.PressUT,
+                             now - run.PressRealtime, run.TimeoutSeconds))
                 {
                     wc.Status = TestCommandPartParitySweep.SetupStateTimeout;
                     wc.Detail = wc.Detail ?? "never reached " + run.Option.State + " in " +

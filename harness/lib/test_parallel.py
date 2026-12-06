@@ -537,10 +537,21 @@ class AtomicReplaceTests(unittest.TestCase):
         with open(self.dst, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), "new")
 
-    def test_a_target_held_past_the_budget_still_raises(self):
+    def test_a_target_held_past_the_budget_is_rewritten_in_place(self):
         sleeps = []
         with unittest.mock.patch.object(pr.os, "replace",
                                         side_effect=PermissionError(5, "Access is denied")):
+            pr.replace_with_retry(self.src, self.dst, sleep=sleeps.append)
+        self.assertEqual(len(sleeps), pr.REPLACE_ATTEMPTS - 1)
+        with open(self.dst, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "new")
+        self.assertFalse(os.path.exists(self.src))
+
+    def test_a_target_that_refuses_the_in_place_copy_too_raises(self):
+        sleeps = []
+        with unittest.mock.patch.object(pr.os, "replace",
+                                        side_effect=PermissionError(5, "Access is denied")),                 unittest.mock.patch.object(pr.shutil, "copyfile",
+                                           side_effect=PermissionError(5, "Access is denied")):
             with self.assertRaises(PermissionError):
                 pr.replace_with_retry(self.src, self.dst, sleep=sleeps.append)
         self.assertEqual(len(sleeps), pr.REPLACE_ATTEMPTS - 1)

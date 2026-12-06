@@ -115,9 +115,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-restock is modded-compat minus the four Waterfall folders, the host of
 # the judged ReStock plume cases (part ghost parity P8, design E.6); c1-career is
 # modded-compat minus ProbesBeforeCrew, the mirror of V's play install that his
-# career lanes (RFF-1 / RFF-2, operator-local fixture) fly on.
+# career lanes (RFF-1 / RFF-2, operator-local fixture) fly on; steam-mirror is a
+# copy of the owner's Steam install with all its mods (Scatterer, EVE and the
+# rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK.
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
-                                      "modded-restock", "c1-career")
+                                      "modded-restock", "c1-career", "steam-mirror")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -491,7 +493,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectPassedSegmentsMap`.
                                         # No RP. Consumer:
                                         # FRM-2-map-draws-no-passed-segments.
-                                        "passed-segments-map")
+                                        "passed-segments-map",
+                                        # profile-sections-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: a Mun flight with an ascent,
+                                        # four burns, two Kerbin parking
+                                        # orbits, a transfer, a hyperbola and
+                                        # a Mun orbit.
+                                        # `--filter InjectProfileSectionsMap`.
+                                        # No RP. Consumer:
+                                        # FRM-3-map-lines-by-section.
+                                        "profile-sections-map")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
@@ -1031,6 +1044,25 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     through stock's own Rendezvous cheat (FlightGlobals.SetShipOrbitRendezvous). OK
     #     `pid= targetPid= target= distance= ut= settleUT=`; world-mutating.
     "PlaceBeside",
+    # ADDITIVE (70 -> 71 implemented, reserved unchanged at 4), Mission Rewatch step 1
+    # (docs/dev/design-mission-rewatch.md 8, lane MRW-1):
+    #   Rewatch op=start tree=<id|first|latest|name:x>, SPACECENTER, TWO-PHASE, 240 s (it
+    #     crosses the rewind's load and the flight start): OK `state=Watching mission=<treeId>
+    #     member=<recordingId> startUT=<root start UT>` once the far watch adopted the drone;
+    #     ERROR `entry-refused:<token>`, `rewatch-aborted`; REJECTED `rewatch-active`,
+    #     `rewatch-wrong-scene` and the tree-handle refusals. `op=stop` (the visit's flight,
+    #     TWO-PHASE) answers OK `state=Idle scene=SPACECENTER restored=<n> deleted=<m>
+    #     verified=<bool>` once the cold return's Space Center settled; `op=status` at once;
+    #     `op=abandon` (test-only) answers OK, then the game quits mid-rewatch. Later ops
+    #     (`probe`, `jump`, `profile`, `jumpstop`) are listed at REWATCH_OPS.
+    "Rewatch",
+    # ADDITIVE (71 -> 72 implemented, reserved unchanged at 4), todo
+    # ABANDONED-STAGE-REFLY-RECOVERY-LANE:
+    #   CleanVessel pid=<pid> guid=<launch guid>, FLIGHT, TWO-PHASE, 60 s: stock's own
+    #     auto-clean (Vessel.Clean) of a named non-active, unloaded vessel on the home world,
+    #     a quick recovery (onVesselRecovered quick=true) that can run during a live Re-Fly.
+    #     OK `pid= guid= vessel= situation= recovered=true quick= ut=`; world-mutating.
+    "CleanVessel",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1439,6 +1471,9 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.FarWatchSeconds: the drone build, the two hand-overs and the teardown's
     # terrain wait. Unmeasured (never flown).
     "FarWatch": 120.0,
+    # DeferralBudget.RewatchSeconds: the return point, the rewind's load and the flight start
+    # (op=start), or the restore and the cold return load (op=stop). Unmeasured (never flown).
+    "Rewatch": 240.0,
     # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
@@ -1692,6 +1727,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "CrewTransfer": TAIL_ROLE_WORLD_MUTATING,
     # PlaceBeside moves the active vessel into a new orbit.
     "PlaceBeside": TAIL_ROLE_WORLD_MUTATING,
+    # CleanVessel takes a vessel out of the world through stock's auto-clean (a recovery).
+    "CleanVessel": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -1728,6 +1765,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "EvaMove": TAIL_ROLE_WORLD_MUTATING,
     # FarWatch builds and removes the camera drone and switches the active vessel twice.
     "FarWatch": TAIL_ROLE_WORLD_MUTATING,
+    # Rewatch saves the game, copies the save folder aside, rewinds, starts a flight and puts
+    # the folder back on the way out (op=abandon also quits the game).
+    "Rewatch": TAIL_ROLE_WORLD_MUTATING,
     # The Tracking Station route writes persistent.sfs and changes scene: ExitToSpaceCenter's
     # role.
     "GoToTrackingStation": TAIL_ROLE_WORLD_MUTATING,
@@ -1948,6 +1988,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # PlaceBeside is `recording` for DriveVessel's reason: it sets up the subject (two
     # vessels side by side in orbit), never a mission outcome.
     "PlaceBeside": POST_MISSION_ROLE_RECORDING,
+    # CleanVessel is `recording` for KscMarkerRecover's reason: its OK is "stock fired
+    # onVesselRecovered for that launch", and the claims are about what Parsek did with it.
+    "CleanVessel": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -1987,6 +2030,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # FarWatch is `recording`: its OK is a statement about Parsek's watch state machine and
     # the drone it owns, never a kerbal's or the ship's in-world state.
     "FarWatch": POST_MISSION_ROLE_RECORDING,
+    # Rewatch is `recording` for FarWatch's reason: its OK is a statement about Parsek's
+    # rewatch state machine and the folder restore, never a kerbal's in-world state.
+    "Rewatch": POST_MISSION_ROLE_RECORDING,
     # The Tracking Station route is `recording` for ExitToSpaceCenter's reason: its OK is a
     # statement about the scene change, never a kerbal's in-world state.
     "GoToTrackingStation": POST_MISSION_ROLE_RECORDING,
@@ -3179,6 +3225,24 @@ LOADGAME_BACKUP_FAULT_KEY = "backupFault"
 LOADGAME_BACKUP_FAULT_VALUES: Tuple[str, ...] = ("fail",)
 LOADGAME_BACKUP_FAULT_INVALID_REASON = "backup-fault-arg-invalid"
 
+# `LoadGame loadFault=<phase>` (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, lane LFH-1): arms a
+# ONE-SHOT fault that makes the next ParsekScenario.OnLoad throw as it enters the named
+# Cold-load phase, so the load-fault hold (Parsek inert, the PARSEK node written back
+# verbatim, a load from the main menu retries) can be driven live. The accepted values are
+# the Cold-only phases that load a save-scoped store, before the last one loaded
+# (TestCommandLoadGame.LoadFaultPhases); the parse is fail-closed and case-sensitive
+# (`load-fault-arg-invalid`). Only a load from the MAIN MENU is Cold, so the dispatcher also
+# refuses the arg on a load from any other scene (`load-fault-not-from-main-menu`), and
+# validate_load_fault_steps catches that pre-launch. Mirrored by
+# LoadGameLoadFaultSourceSyncTests. Automation-only: the arm is refused unless
+# PARSEK_TEST_COMMANDS=1 armed the seam.
+LOADGAME_LOAD_FAULT_KEY = "loadFault"
+LOADGAME_LOAD_FAULT_VALUES: Tuple[str, ...] = (
+    "vessel-names", "recording-trees", "missions", "milestones", "ledger-load", "routes",
+)
+LOADGAME_LOAD_FAULT_INVALID_REASON = "load-fault-arg-invalid"
+LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON = "load-fault-not-from-main-menu"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -3619,13 +3683,14 @@ UIACTION_AWAIT_KEY = "await"
 UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 
 # `op=edit field=` per window, mirroring TestCommandUiEdit's field table: WHICH in-place
-# text editor to put into edit mode. All three live on the one Missions window, whose
+# text editor to put into edit mode. All four live on the one Missions window, whose
 # chrome RecordingsTableUI owns - the first two are drawn by its Recordings tab and group
-# tree, the third by its Missions tab, so a lane selects the tab before it photographs
-# one.
+# tree, the last two by its Missions tab (the mission title, and since 2026-12-04 the
+# ship-row rename, keyed `<missionId>:<headRecordingId>`), so a lane selects the tab
+# before it photographs one.
 #
-# THE OTHER SIX EDITORS ARE ABSENT ON PURPOSE. The GUI has nine, across three idioms.
-# These three share the one idiom a seam can arm completely (a row key, a draft, and a
+# THE OTHER SIX EDITORS ARE ABSENT ON PURPOSE. The GUI has ten, across three idioms.
+# These four share the one idiom a seam can arm completely (a row key, a draft, and a
 # focus sentinel the next draw pass consumes with a single GUI.FocusControl). The two
 # Logistics editors need their route's detail panel expanded first and are mutually
 # exclusive with each other; the four period / auto-loop / warp editors enter edit mode
@@ -3642,7 +3707,7 @@ ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
 
 UIACTION_EDIT_FIELD_KEY = "field"
 UIACTION_EDIT_FIELDS: Dict[str, Tuple[str, ...]] = {
-    "missions": ("recordingname", "groupname", "missiontitle"),
+    "missions": ("recordingname", "groupname", "missiontitle", "vesselname"),
 }
 
 # The draft text. SPELLED `draft` and not `text`, because `text=` is already op=find's and
@@ -5038,8 +5103,11 @@ def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args: %s takes only one of %s / %s; the seam answers "
                       "REJECTED alarmjump-target-arg-conflict"
                       % (index, ALARMJUMP_VERB, ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY))
-    elif has_pid and (isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
-                      or int(str(pid)) > 0xFFFFFFFF):
+    elif has_pid and not (isinstance(pid, str) and HANDLE_REF_RE.fullmatch(pid)) and (
+            isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
+            or int(str(pid)) > 0xFFFFFFFF):
+        # A ${label.key} reference (a pid an earlier step answered, MRW-3's
+        # `Rewatch op=status otherVesselPid`) is checked when it resolves.
         errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam answers "
                       "REJECTED alarmjump-pid-arg-invalid" % (index, ALARMJUMP_PID_KEY, pid))
     if ALARMJUMP_JUMP_KEY in step_args and str(step_args.get(ALARMJUMP_JUMP_KEY)) \
@@ -5119,9 +5187,12 @@ FARWATCH_MODE_KEY = "mode"
 FARWATCH_VIA_KEY = "via"
 FARWATCH_REC_KEY = "rec"
 FARWATCH_DT_KEY = "dt"
-FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt")
+FARWATCH_BUTTON_KEY = "button"
+FARWATCH_PRESS_KEY = "press"
+FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt", "button", "press")
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
-                                 "markermenu", "markerwatch")
+                                 "markermenu", "markerwatch", "loseship",
+                                 "orbitcontract", "pausemenu")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5134,6 +5205,17 @@ FARWATCH_MAX_DT_SECONDS = 21600.0
 # markerwatch names no target (the seam would refuse marker-arg-unread).
 FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch")
 FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
+# op=loseship destroys the running watch's own ship and reads no other key; op=orbitcontract
+# (FW-28) accepts a stock orbit contract on the drone's orbit and reads no other key either.
+FARWATCH_LOSESHIP_OP = "loseship"
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract")
+FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
+# op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
+# press=true, presses it; it reads no other key, and no other op reads button or press.
+FARWATCH_PAUSEMENU_OP = "pausemenu"
+FARWATCH_PAUSEMENU_BUTTONS: Tuple[str, ...] = ("revert", "load", "save", "spacecenter", "tracking",
+                                               "quit", "mainmenu")
+FARWATCH_PAUSEMENU_ARG_UNREAD_REASON = "pausemenu-arg-unread"
 
 
 def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
@@ -5143,7 +5225,7 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     timeline / missions (every via but seam needs follow, which is the default mode, and
     missions needs a tree); for op=start and op=markermenu exactly one of index (a
     non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch read no mode,
-    via or dt, and markerwatch no target; no other key."""
+    via or dt, and markerwatch no target; loseship reads no key but op; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
@@ -5152,6 +5234,12 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     elif str(op) not in FARWATCH_OPS:
         errors.append("%s.%s: %r is not one of %s (the seam would refuse op-invalid)"
                       % (where, FARWATCH_OP_KEY, op, ", ".join(FARWATCH_OPS)))
+    if str(op) == FARWATCH_PAUSEMENU_OP:
+        return _validate_far_watch_pausemenu(where, step_args)
+    pause_keys = sorted(k for k in (FARWATCH_BUTTON_KEY, FARWATCH_PRESS_KEY) if k in step_args)
+    if op is not None and pause_keys:
+        errors.append("%s: only op=pausemenu reads %s (the seam would refuse %s)"
+                      % (where, ", ".join(pause_keys), FARWATCH_PAUSEMENU_ARG_UNREAD_REASON))
     if str(op) in FARWATCH_DT_OPS:
         raw = step_args.get(FARWATCH_DT_KEY)
         if raw is None or str(raw) == "":
@@ -5189,6 +5277,12 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
         elif via == "missions" and FARWATCH_TREE_KEY not in step_args:
             errors.append("%s.%s: the Missions Watch button takes a tree (the seam would refuse "
                           "via-missions-needs-tree)" % (where, FARWATCH_VIA_KEY))
+    if str(op) in FARWATCH_NO_ARG_OPS:
+        unread = sorted(str(k) for k in step_args if k != FARWATCH_OP_KEY)
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(unread), FARWATCH_LOSESHIP_ARG_UNREAD_REASON))
+        return errors
     if str(op) in FARWATCH_MARKER_OPS:
         # dt is reported once by the dt rule above.
         unread = [k for k in (FARWATCH_MODE_KEY, FARWATCH_VIA_KEY) if k in step_args]
@@ -5219,6 +5313,451 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
                       % (where, FARWATCH_VERB, ", ".join(FARWATCH_ARG_KEYS), ", ".join(extra)))
     return errors
+
+
+def _validate_far_watch_pausemenu(where: str, step_args: Dict) -> List[str]:
+    """op=pausemenu: button from FARWATCH_PAUSEMENU_BUTTONS (required), press true / false
+    (optional), no other key."""
+    errors: List[str] = []
+    unread = sorted(str(k) for k in step_args
+                    if k not in (FARWATCH_OP_KEY, FARWATCH_BUTTON_KEY, FARWATCH_PRESS_KEY))
+    if unread:
+        errors.append("%s: op=pausemenu does not read %s (the seam would refuse %s)"
+                      % (where, ", ".join(unread), FARWATCH_PAUSEMENU_ARG_UNREAD_REASON))
+    button = step_args.get(FARWATCH_BUTTON_KEY)
+    if button is None or str(button) == "":
+        errors.append("%s.%s: required for op=pausemenu (the seam would refuse button-missing)"
+                      % (where, FARWATCH_BUTTON_KEY))
+    elif str(button) not in FARWATCH_PAUSEMENU_BUTTONS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse button-invalid)"
+                      % (where, FARWATCH_BUTTON_KEY, button, ", ".join(FARWATCH_PAUSEMENU_BUTTONS)))
+    if FARWATCH_PRESS_KEY in step_args:
+        press = step_args.get(FARWATCH_PRESS_KEY)
+        text = ("true" if press else "false") if isinstance(press, bool) else str(press)
+        if text not in ("true", "false", ""):
+            errors.append("%s.%s: %r is not true/false (the seam would refuse press-invalid)"
+                          % (where, FARWATCH_PRESS_KEY, press))
+    return errors
+
+
+# Rewatch (docs/dev/design-mission-rewatch.md 8 step 1): mirrored from
+# TestCommands/TestCommandRewatch.cs (RewatchSourceSyncTests).
+REWATCH_VERB = "Rewatch"
+REWATCH_OP_KEY = "op"
+REWATCH_TREE_KEY = "tree"
+REWATCH_CHECK_KEY = "check"
+REWATCH_TARGET_KEY = "target"
+REWATCH_TO_KEY = "to"
+REWATCH_ROW_KEY = "row"
+REWATCH_UT_KEY = "ut"
+REWATCH_SHOW_KEY = "show"
+REWATCH_AWAIT_KEY = "await"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut", "show", "await")
+REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop")
+# op=profile (design-mission-rewatch.md 13 item 6) does what the F key does, through the key's
+# own body: show=toggle (the default, absent), open or close (no-ops when the window already is
+# so); SINGLE-PHASE, OK `open= toggled= tree= mission=`. It reads no other key.
+REWATCH_PROFILE_OP = "profile"
+REWATCH_SHOW_VALUES: Tuple[str, ...] = ("open", "close", "toggle")
+# op=jumpstop does what the running row's `x` does (cancel reason profile-stop), TWO-PHASE, OK
+# `reason= rateIndex= ut= started=` once the jump reads Cancelled at 1x. It reads no key.
+REWATCH_JUMPSTOP_OP = "jumpstop"
+# op=jump (design-mission-rewatch.md 13) warps to a mission moment the way a Profile row's `>`
+# does, TWO-PHASE, OK once it arrived at 1x: exactly one of to=<next|last>, row=<Profile row
+# key> or ut=<a number> (or a ${ref}); no other key.
+REWATCH_JUMP_OP = "jump"
+REWATCH_JUMP_TO_VALUES: Tuple[str, ...] = ("next", "last")
+# op=jump's optional reply timing: await=arrive (the default) answers at the arrival at 1x,
+# await=start answers once the session reads the jump running above 1x (or already arrived),
+# OK `row= targetUT= fromUT= ut= rate= seams= started=true outcome=`, so a later op=jumpstop
+# can press the `x` mid-jump. The press is the same either way; no other op reads await.
+REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
+# op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
+# its real code in the visit's flight: check=<one of these>, a target exactly for the three
+# that name one (a body name or a vessel's persistent id).
+REWATCH_PROBE_OP = "probe"
+REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab")
+REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
+# op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
+REWATCH_ABANDON_OP = "abandon"
+# tree=<id> | first | latest | name:<x>.
+REWATCH_TREE_NAME_PREFIX = "name:"
+# The seam's parse refusals (REJECTED msg=<reason>), byte-equal to the C# constants.
+REWATCH_OP_MISSING_REASON = "op-missing"
+REWATCH_OP_INVALID_REASON = "op-invalid"
+REWATCH_TREE_MISSING_REASON = "tree-missing"
+REWATCH_ARG_UNREAD_REASON = "arg-unread"
+REWATCH_CHECK_MISSING_REASON = "check-missing"
+REWATCH_CHECK_INVALID_REASON = "check-invalid"
+REWATCH_TARGET_MISSING_REASON = "target-missing"
+REWATCH_JUMP_TARGET_MISSING_REASON = "jump-target-missing"
+REWATCH_JUMP_TARGET_AMBIGUOUS_REASON = "jump-target-ambiguous"
+REWATCH_TO_INVALID_REASON = "to-invalid"
+REWATCH_UT_INVALID_REASON = "ut-invalid"
+REWATCH_ROW_NOT_FOUND_REASON = "row-not-found"
+REWATCH_SHOW_INVALID_REASON = "show-invalid"
+REWATCH_AWAIT_INVALID_REASON = "await-invalid"
+REWATCH_PARSE_REASONS: Tuple[str, ...] = (
+    REWATCH_OP_MISSING_REASON, REWATCH_OP_INVALID_REASON, REWATCH_TREE_MISSING_REASON,
+    REWATCH_ARG_UNREAD_REASON, REWATCH_CHECK_MISSING_REASON, REWATCH_CHECK_INVALID_REASON,
+    REWATCH_TARGET_MISSING_REASON, REWATCH_JUMP_TARGET_MISSING_REASON,
+    REWATCH_JUMP_TARGET_AMBIGUOUS_REASON, REWATCH_TO_INVALID_REASON, REWATCH_UT_INVALID_REASON,
+    REWATCH_ROW_NOT_FOUND_REASON, REWATCH_SHOW_INVALID_REASON, REWATCH_AWAIT_INVALID_REASON,
+)
+# op=jump's run-time answers: the row picks (REJECTED) and the jump's own ERRORs.
+REWATCH_NO_LATER_ROW_REASON = "no-later-row"
+REWATCH_NO_PROFILE_REASON = "no-profile"
+REWATCH_JUMP_REFUSED_PREFIX = "jump-refused:"
+REWATCH_JUMP_CANCELLED_PREFIX = "jump-cancelled:"
+# op=profile's and op=jumpstop's run-time answers.
+REWATCH_NOT_ACTIVE_REASON = "rewatch-not-active"
+REWATCH_NO_MISSION_REASON = "no-mission"
+REWATCH_NO_FLIGHT_REASON = "no-flight"
+REWATCH_NO_RUNNING_JUMP_REASON = "no-running-jump"
+REWATCH_JUMP_STOP_FAILED_PREFIX = "jump-stop-failed:"
+# The run-time refusals a spec may pin.
+REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
+REWATCH_ABORTED_ERROR = "rewatch-aborted"
+REWATCH_TIMEOUT_ERROR = "rewatch-timeout"
+REWATCH_NOT_WATCHING_REASON = "rewatch-not-watching"
+REWATCH_WRONG_SCENE_REASON = "rewatch-wrong-scene"
+# The rewatch return points live in the instance's GameData (design 5.2).
+REWATCH_RETURN_POINT_SEGMENTS: Tuple[str, ...] = ("GameData", "Parsek", "PluginData", "Rewatch")
+
+
+def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``Rewatch`` step, the C# TryParseArgs rules: op from
+    its closed set (required); op=start needs a non-empty tree (an id, first, latest,
+    name:<x> or a ${ref}); every other op reads no tree; op=probe needs a check from its
+    closed set and a target exactly when the check names one; no other op reads check or
+    target; op=jump may name await (arrive or start); op=profile reads only show (open, close
+    or toggle); op=jumpstop reads no key; no other op reads show or await; no key outside the
+    verb's set."""
+    errors: List[str] = []
+    where = "driver.steps[%d].args" % index
+    op = step_args.get(REWATCH_OP_KEY)
+    check = step_args.get(REWATCH_CHECK_KEY)
+    target = step_args.get(REWATCH_TARGET_KEY)
+    jump_keys = (REWATCH_TO_KEY, REWATCH_ROW_KEY, REWATCH_UT_KEY)
+    named = [k for k in jump_keys if k in step_args]
+    if REWATCH_SHOW_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_SHOW_KEY, REWATCH_ARG_UNREAD_REASON))
+    if REWATCH_AWAIT_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_AWAIT_KEY, REWATCH_ARG_UNREAD_REASON))
+    if str(op) in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        read = (REWATCH_SHOW_KEY,) if str(op) == REWATCH_PROFILE_OP else ()
+        unread = sorted(str(k) for k in step_args
+                        if k in REWATCH_ARG_KEYS and k != REWATCH_OP_KEY and k not in read)
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(unread), REWATCH_ARG_UNREAD_REASON))
+        show = step_args.get(REWATCH_SHOW_KEY)
+        if str(op) == REWATCH_PROFILE_OP and REWATCH_SHOW_KEY in step_args \
+                and (isinstance(show, bool) or str(show) not in REWATCH_SHOW_VALUES):
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_SHOW_KEY, show, ", ".join(REWATCH_SHOW_VALUES),
+                             REWATCH_SHOW_INVALID_REASON))
+        extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+        if extra:
+            errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                          % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+        return errors
+    if str(op) == REWATCH_JUMP_OP:
+        await_value = step_args.get(REWATCH_AWAIT_KEY)
+        if REWATCH_AWAIT_KEY in step_args and (isinstance(await_value, bool)
+                                               or str(await_value) not in REWATCH_AWAIT_VALUES):
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_AWAIT_KEY, await_value, ", ".join(REWATCH_AWAIT_VALUES),
+                             REWATCH_AWAIT_INVALID_REASON))
+        if check is not None or target is not None or REWATCH_TREE_KEY in step_args:
+            errors.append("%s: op=jump reads only %s (the seam would refuse %s)"
+                          % (where, ", ".join(jump_keys), REWATCH_ARG_UNREAD_REASON))
+        if not named:
+            errors.append("%s: op=jump names its target, one of %s (the seam would refuse %s)"
+                          % (where, ", ".join(jump_keys), REWATCH_JUMP_TARGET_MISSING_REASON))
+        elif len(named) > 1:
+            errors.append("%s: op=jump names one target, not %s (the seam would refuse %s)"
+                          % (where, ", ".join(named), REWATCH_JUMP_TARGET_AMBIGUOUS_REASON))
+        elif named[0] == REWATCH_TO_KEY and str(step_args.get(REWATCH_TO_KEY)) not in REWATCH_JUMP_TO_VALUES:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_TO_KEY, step_args.get(REWATCH_TO_KEY),
+                             ", ".join(REWATCH_JUMP_TO_VALUES), REWATCH_TO_INVALID_REASON))
+        elif named[0] == REWATCH_ROW_KEY and not str(step_args.get(REWATCH_ROW_KEY)).strip():
+            errors.append("%s.%s: an empty row key (the seam would refuse %s)"
+                          % (where, REWATCH_ROW_KEY, REWATCH_ROW_NOT_FOUND_REASON))
+        elif named[0] == REWATCH_UT_KEY:
+            ut = str(step_args.get(REWATCH_UT_KEY))
+            if not ut.startswith("${"):
+                try:
+                    v = float(ut)
+                    if v != v or v in (float("inf"), float("-inf")):
+                        raise ValueError(ut)
+                except ValueError:
+                    errors.append("%s.%s: %r is not a number (the seam would refuse %s)"
+                                  % (where, REWATCH_UT_KEY, ut, REWATCH_UT_INVALID_REASON))
+        extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+        if extra:
+            errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                          % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+        return errors
+    if named and op is not None and str(op) in REWATCH_OPS:
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, ", ".join(named), REWATCH_ARG_UNREAD_REASON))
+    if str(op) == REWATCH_PROBE_OP:
+        if check is None:
+            errors.append("%s.%s: op=probe names the check (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, REWATCH_CHECK_MISSING_REASON))
+        elif str(check) not in REWATCH_PROBE_CHECKS:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, check, ", ".join(REWATCH_PROBE_CHECKS),
+                             REWATCH_CHECK_INVALID_REASON))
+        elif str(check) in REWATCH_PROBE_TARGET_CHECKS:
+            if target is None or isinstance(target, bool) or not str(target).strip():
+                errors.append("%s.%s: check=%s names its target (the seam would refuse %s)"
+                              % (where, REWATCH_TARGET_KEY, check, REWATCH_TARGET_MISSING_REASON))
+        elif target is not None:
+            errors.append("%s: check=%s does not read %s (the seam would refuse %s)"
+                          % (where, check, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
+    elif check is not None or target is not None:
+        errors.append("%s: op=%s does not read %s or %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_CHECK_KEY, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
+    if op is None:
+        errors.append("%s.%s: required (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, REWATCH_OP_MISSING_REASON))
+    elif str(op) not in REWATCH_OPS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, op, ", ".join(REWATCH_OPS), REWATCH_OP_INVALID_REASON))
+    if str(op) == "start":
+        tree = step_args.get(REWATCH_TREE_KEY)
+        if tree is None or isinstance(tree, bool) or not str(tree).strip() \
+                or str(tree) == REWATCH_TREE_NAME_PREFIX:
+            errors.append("%s.%s: op=start names the mission (an id, first, latest or name:<x>; "
+                          "the seam would refuse %s)" % (where, REWATCH_TREE_KEY, REWATCH_TREE_MISSING_REASON))
+    elif op is not None and str(op) in REWATCH_OPS and REWATCH_TREE_KEY in step_args:
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_TREE_KEY, REWATCH_ARG_UNREAD_REASON))
+    extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+    if extra:
+        errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                      % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# Two-boot lanes (the relaunch, design-autotest-harness-core.md "Two-boot lanes"; first
+# user: lane MRW-4, design-mission-rewatch.md 6.4). A seam step may carry the step-level
+# key `relaunchAfter`, which ends the current KSP boot once the step answered its expect:
+#   "exit" - the step itself makes the game quit (FlushAndQuit, Rewatch op=abandon); run.py
+#            waits for the process to exit (bounded, RELAUNCH_EXIT_WAIT_SECONDS, then KILLED
+#            scope relaunch-exit: a quit that never came).
+#   "kill" - any other seam step; run.py kills the process tree once it answered (a crash,
+#            nothing in the game runs after the answer).
+# Then run.py moves the boot's KSP.log / Player.log aside, launches KSP again on the SAME
+# install with NO re-staging (the save, the channel files and GameData/Parsek/PluginData/
+# stay as the boot left them) and drives the next step, which must be the next boot's
+# LoadGame of the staged save. Once KSP is down for good the set-aside logs are stitched
+# back in front of the last boot's (one marker line per later boot), so every reader after
+# the drive reads one KSP.log covering every boot of the attempt.
+# ---------------------------------------------------------------------------
+
+RELAUNCH_AFTER_KEY = "relaunchAfter"
+RELAUNCH_EXIT = "exit"
+RELAUNCH_KILL = "kill"
+RELAUNCH_VALUES: Tuple[str, ...] = (RELAUNCH_EXIT, RELAUNCH_KILL)
+# How long a boot may take to exit after its quitting step answered. KSP's own
+# Application.Quit teardown is seconds; past this the attempt is KILLED (scope
+# relaunch-exit): the seam answered OK for a quit that never came.
+RELAUNCH_EXIT_WAIT_SECONDS = 120.0
+RELAUNCH_KILL_SCOPE = "relaunch-exit"
+# The two per-boot logs KSP / Unity rewrite at every boot (Player.log is the instance's
+# own, slotrun.ksp_launch_args' -logFile).
+RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
+# One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
+# so the C# log validator never parses it as a Parsek line; a logContract may pin it to
+# order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
+RELAUNCH_STITCH_PREFIX = "[harness] ---- relaunch: boot "
+RELAUNCH_STITCH_MARKER = RELAUNCH_STITCH_PREFIX + "%d of this attempt starts here ----"
+
+
+def step_quits_the_game(step: Dict) -> bool:
+    """True when a seam step's OK means the game then quits on its own: FlushAndQuit, and
+    Rewatch op=abandon (test-only: OK, then Application.Quit without leaving the rewatch)."""
+    if not isinstance(step, dict):
+        return False
+    cmd = step.get("cmd")
+    if cmd == "FlushAndQuit":
+        return True
+    if cmd == REWATCH_VERB:
+        return str((step.get("args", {}) or {}).get(REWATCH_OP_KEY)) == REWATCH_ABANDON_OP
+    return False
+
+
+def step_relaunch_mode(step: Dict) -> Optional[str]:
+    """The step's relaunch mode ("exit" / "kill"), or None for a step that ends no boot.
+    Read only after validate_relaunch_steps accepted the spec."""
+    if not isinstance(step, dict):
+        return None
+    value = step.get(RELAUNCH_AFTER_KEY)
+    return value if value in RELAUNCH_VALUES else None
+
+
+def spec_boot_count(spec: Dict) -> int:
+    """How many KSP boots the spec's drive runs: one plus one per relaunch step."""
+    steps = ((spec or {}).get("driver", {}) or {}).get("steps", []) or []
+    return 1 + sum(1 for s in steps if step_relaunch_mode(s) is not None)
+
+
+def split_steps_into_boots(steps: Sequence[Dict]) -> List[List[int]]:
+    """The step indices of each boot, in boot order: a relaunch step is the LAST step of
+    its boot. A spec with no relaunch is one boot holding every index."""
+    boots: List[List[int]] = [[]]
+    for i, step in enumerate(steps or []):
+        boots[-1].append(i)
+        if step_relaunch_mode(step) is not None and i + 1 < len(steps):
+            boots.append([])
+    return boots
+
+
+def spec_expects_live_recording_in_last_boot(spec: Dict) -> bool:
+    """``spec_expects_live_recording`` over the LAST boot's steps only, the session the C#
+    log validator reads (ParsekKspLogParser.SelectLatestSession picks the last
+    `SessionStart`, and every boot prints one). Identical to ``spec_expects_live_recording``
+    for a one-boot spec. A two-boot lane whose recording happens in boot 1 (MRW-4) has
+    nothing to record in boot 2, so REC-001 / REC-003 are suppressed there; boot 1's lines
+    are read by the logContract (required / forbidden run over the stitched log)."""
+    driver = (spec or {}).get("driver", {}) or {}
+    steps = driver.get("steps", []) or []
+    boots = split_steps_into_boots(steps)
+    if len(boots) <= 1:
+        return spec_expects_live_recording(spec)
+    last = [steps[i] for i in boots[-1]]
+    sub = dict(spec)
+    sub["driver"] = dict(driver)
+    sub["driver"]["steps"] = last
+    return spec_expects_live_recording(sub)
+
+
+def validate_load_fault_steps(steps: Sequence[Dict]) -> List[str]:
+    """`LoadGame loadFault=` rides only a load that starts at the MAIN MENU (the only Cold
+    load, so the only one that reaches the phases): the first step of the run, the step
+    after a `relaunchAfter` step (the next boot's handshake) or the step after an
+    ExitToMainMenu. Anywhere else the seam answers REJECTED load-fault-not-from-main-menu
+    after a whole boot."""
+    errors: List[str] = []
+    steps = [s for s in (steps or []) if isinstance(s, dict)]
+    for i, step in enumerate(steps):
+        args = step.get("args") or {}
+        if not isinstance(args, dict) or LOADGAME_LOAD_FAULT_KEY not in args:
+            continue
+        if step.get("cmd") != "LoadGame":
+            continue  # the closed-arg table flags the arg on a verb that ignores it
+        prev = steps[i - 1] if i > 0 else None
+        from_main_menu = (prev is None
+                          or RELAUNCH_AFTER_KEY in prev
+                          or prev.get("cmd") == "ExitToMainMenu")
+        if not from_main_menu:
+            errors.append(
+                "driver.steps[%d].args.%s: only a load from the main menu is Cold (the run's "
+                "first step, the step after a %s step, or the step after ExitToMainMenu); "
+                "after %r the seam answers REJECTED %s"
+                % (i, LOADGAME_LOAD_FAULT_KEY, RELAUNCH_AFTER_KEY,
+                   prev.get("cmd") or prev.get("phase"),
+                   LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON))
+    return errors
+
+
+def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
+                            run_save_name: Optional[str] = None) -> List[str]:
+    """The `relaunchAfter` rules: one of "exit" / "kill"; never on a mission-phase step;
+    expect OK (a refused step ends no boot); "exit" only on a step that quits the game
+    (FlushAndQuit, Rewatch op=abandon), "kill" never on one (the game is already going);
+    never the last step; the next step is the next boot's LoadGame of the staged save (KSP
+    boots to the main menu, where LoadGame is the boot handshake); and no autorun driver
+    (its env hook would fire a batch at every boot)."""
+    errors: List[str] = []
+    steps = [s for s in (steps or []) if isinstance(s, dict)]
+    any_relaunch = False
+    for i, step in enumerate(steps):
+        if RELAUNCH_AFTER_KEY not in step:
+            continue
+        where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
+        value = step.get(RELAUNCH_AFTER_KEY)
+        if isinstance(value, bool) or value not in RELAUNCH_VALUES:
+            errors.append("%s: %r must be one of %s (or absent)"
+                          % (where, value, ", ".join('"%s"' % v for v in RELAUNCH_VALUES)))
+            continue
+        any_relaunch = True
+        if step.get("phase") == "mission":
+            errors.append("%s: a mission-phase step writes nothing to the seam and cannot "
+                          "end a boot" % where)
+            continue
+        quits = step_quits_the_game(step)
+        if value == RELAUNCH_EXIT and not quits:
+            errors.append("%s: \"exit\" only follows a step that quits the game (FlushAndQuit, "
+                          "Rewatch op=%s); %r would leave KSP running and the relaunch would "
+                          "wait out its exit window (use \"kill\" for a crash)"
+                          % (where, REWATCH_ABANDON_OP, step.get("cmd")))
+        if value == RELAUNCH_KILL and quits:
+            errors.append("%s: \"kill\" on a step that quits the game races the game's own "
+                          "exit; use \"exit\"" % where)
+        if step.get("expect", "OK") != "OK":
+            errors.append("%s: the step must expect OK (a refused step ends no boot, so there "
+                          "is nothing to relaunch after)" % where)
+        if i + 1 >= len(steps):
+            errors.append("%s: the last step cannot relaunch (no step drives the next boot)"
+                          % where)
+            continue
+        nxt = steps[i + 1]
+        if nxt.get("cmd") != "LoadGame":
+            errors.append("driver.steps[%d]: the step after a relaunch must be the next "
+                          "boot's LoadGame, got %r" % (i + 1, nxt.get("cmd") or nxt.get("phase")))
+        else:
+            save_arg = (nxt.get("args", {}) or {}).get("save")
+            if save_arg not in (RUN_SAVE_TOKEN, run_save_name):
+                errors.append("driver.steps[%d] LoadGame save=%r: the next boot loads the "
+                              "staged save ('%s'; nothing is re-staged between boots)"
+                              % (i + 1, save_arg, RUN_SAVE_TOKEN))
+    if any_relaunch and (driver or {}).get("autorun"):
+        errors.append("driver.autorun: a two-boot lane (%s) cannot use autorun: its env hook "
+                      "would fire the batch again at every boot" % RELAUNCH_AFTER_KEY)
+    return errors
+
+
+def relaunch_set_aside_name(log_name: str, boot_number: int) -> str:
+    """The instance-root file a finished boot's log is moved to before the next launch:
+    ``KSP.log`` of boot 1 -> ``KSP.boot1.log``."""
+    stem, dot, ext = log_name.rpartition(".")
+    if not dot:
+        return "%s.boot%d" % (log_name, boot_number)
+    return "%s.boot%d.%s" % (stem, boot_number, ext)
+
+
+def is_relaunch_set_aside_name(name: str) -> bool:
+    """True for a set-aside boot log (``KSP.boot<N>.log`` / ``Player.boot<N>.log``), which
+    staging removes so a lane killed between its boots leaves nothing for the next lane."""
+    for log_name in RELAUNCH_BOOT_LOGS:
+        stem, _, ext = log_name.rpartition(".")
+        if re.match(r"^%s\.boot[0-9]+\.%s$" % (re.escape(stem), re.escape(ext)), name or ""):
+            return True
+    return False
+
+
+def stitch_boot_logs(boot_texts: Sequence[str]) -> str:
+    """One log text from the boots' texts in boot order, a marker line in front of every
+    boot after the first. A boot text that does not end in a newline gets one."""
+    out: List[str] = []
+    for n, text in enumerate(boot_texts, start=1):
+        if n > 1:
+            out.append(RELAUNCH_STITCH_MARKER % n + "\n")
+        out.append(text)
+        if text and not text.endswith("\n"):
+            out.append("\n")
+    return "".join(out)
+
 
 def validate_eva_seat_step(index: int, cmd: str, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``EvaSeatBoard`` / ``EvaSeatLeave`` step: neither verb
@@ -5481,6 +6020,82 @@ def validate_ksc_marker_recover_step(index: int, step_args: Dict) -> List[str]:
         errors.append(
             "driver.steps[%d].args.%s: %r is not a positive decimal persistentId; the "
             "seam answers REJECTED kscrecover-pid-arg-invalid" % (index, KSCRECOVER_PID_KEY, raw))
+    return errors
+
+
+# CleanVessel: mirrored from TestCommands/TestCommandCleanVessel.cs
+# (CleanVesselSourceSyncTests). `pid=` and `guid=` REQUIRED: a persistentId is craft-baked,
+# so the vessel is named by its pid AND its launch guid (Vessel.id), never the pid alone.
+CLEANVESSEL_VERB = "CleanVessel"
+CLEANVESSEL_PID_KEY = "pid"
+CLEANVESSEL_GUID_KEY = "guid"
+CLEANVESSEL_REASONS: Tuple[str, ...] = (
+    "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
+    "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
+    "cleanvessel-target-is-ghost", "cleanvessel-vessel-not-found",
+    "cleanvessel-launch-mismatch", "cleanvessel-target-is-drone",
+    "cleanvessel-target-is-active", "cleanvessel-target-loaded",
+    "cleanvessel-not-home-world",
+)
+CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
+    "cleanvessel-not-recovered", "cleanvessel-not-removed",
+    "cleanvessel-returned-to-menu", "cleanvessel-timeout",
+)
+
+
+def _is_cs_guid_literal(text: str) -> bool:
+    """True when ``Guid.TryParse`` reads ``text`` as a non-empty guid in the N / D / B / P
+    formats (the seam's parse; no surrounding blanks)."""
+    if text != text.strip():
+        return False
+    core = text
+    if len(core) == 38 and ((core[0], core[-1]) in (("{", "}"), ("(", ")"))):
+        core = core[1:-1]
+    if len(core) == 36:
+        parts = core.split("-")
+        if [len(x) for x in parts] != [8, 4, 4, 4, 12]:
+            return False
+        core = "".join(parts)
+    elif core is not text:
+        return False
+    if len(core) != 32 or not re.fullmatch(r"[0-9A-Fa-f]{32}", core):
+        return False
+    return int(core, 16) != 0
+
+
+def validate_clean_vessel_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``CleanVessel`` step: ``pid=`` (an ASCII decimal in
+    1..4294967295) and ``guid=`` (a non-empty guid) REQUIRED, a ``${step.field}`` handle
+    resolved at run time, and no other key."""
+    errors: List[str] = []
+    raw = step_args.get(CLEANVESSEL_PID_KEY)
+    if raw is None or str(raw) == "":
+        errors.append(
+            "driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+            "cleanvessel-pid-arg-missing" % (index, CLEANVESSEL_PID_KEY, CLEANVESSEL_VERB))
+    elif "${" not in str(raw) and not (
+            re.fullmatch(r"[0-9]+", str(raw))
+            and 0 < int(str(raw)) <= RECOVER_PID_MAX):
+        errors.append(
+            "driver.steps[%d].args.%s: %r is not a positive decimal persistentId; the "
+            "seam answers REJECTED cleanvessel-pid-arg-invalid" % (index, CLEANVESSEL_PID_KEY, raw))
+    raw = step_args.get(CLEANVESSEL_GUID_KEY)
+    if raw is None or str(raw) == "":
+        errors.append(
+            "driver.steps[%d].args.%s: %s REQUIRES it (a pid alone never names a launch); "
+            "the seam answers REJECTED cleanvessel-guid-arg-missing"
+            % (index, CLEANVESSEL_GUID_KEY, CLEANVESSEL_VERB))
+    elif "${" not in str(raw) and not _is_cs_guid_literal(str(raw)):
+        errors.append(
+            "driver.steps[%d].args.%s: %r is not a non-empty guid; the seam answers "
+            "REJECTED cleanvessel-guid-arg-invalid" % (index, CLEANVESSEL_GUID_KEY, raw))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CLEANVESSEL_PID_KEY, CLEANVESSEL_GUID_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored"
+                      % (index, CLEANVESSEL_VERB, CLEANVESSEL_PID_KEY, CLEANVESSEL_GUID_KEY,
+                         ", ".join(extra)))
     return errors
 
 
@@ -6918,6 +7533,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_ALLOW_LIVE_RECORDER_KEY: ("LoadGame", LOADGAME_ALLOW_LIVE_RECORDER_VALUES),
     LOADGAME_PLAYER_LOAD_KEY: ("LoadGame", LOADGAME_PLAYER_LOAD_VALUES),
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
+    LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -9208,6 +9824,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # UiAction owns both table rows); validate_far_watch_step checks them.
             if cmd == FARWATCH_VERB and arg_key in FARWATCH_ARG_KEYS:
                 continue
+            # Rewatch reads its own `op=` / `tree=`; validate_rewatch_step checks them.
+            if cmd == REWATCH_VERB and arg_key in REWATCH_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -9279,6 +9898,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_cycle_vessel_step(i, step_args))
         elif cmd == PLACEBESIDE_VERB:
             errors.extend(validate_place_beside_step(i, step_args))
+        elif cmd == CLEANVESSEL_VERB:
+            errors.extend(validate_clean_vessel_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -9287,6 +9908,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_eva_move_step(i, step_args))
         elif cmd == FARWATCH_VERB:
             errors.extend(validate_far_watch_step(i, step_args))
+        elif cmd == REWATCH_VERB:
+            errors.extend(validate_rewatch_step(i, step_args))
         elif cmd == NEWGAME_VERB:
             errors.extend(validate_new_game_step(i, step_args, run_save_name))
         elif cmd == ALARMJUMP_VERB:
@@ -9629,6 +10252,11 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # rejection, never an item that evaluates as a silent no-op after the flight.
     if FORWARDED_SEEDS_KEY in log_contracts:
         errors.extend(validate_forwarded_seeds_spec(log_contracts.get(FORWARDED_SEEDS_KEY)))
+
+    # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
+    errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
+    # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
+    errors.extend(validate_load_fault_steps(steps))
 
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)
@@ -10307,14 +10935,14 @@ SETTINGS_SIDECAR_RELPATH: Tuple[str, ...] = (
 # ParsekSettingsPersistence.Save emits them (bool.ToString() -> "True"/"False");
 # its reader is bool.TryParse, which accepts either casing.
 TRACER_SETTING_KEYS: Tuple[str, ...] = (
-    "ghostRenderTracing", "mapRenderTracing", "ledgerTracing")
+    "ghostRenderTracing", "mapRenderTracing", "ledgerTracing", "renderProbe")
 
 # Sidecar-tracked settings the baseline pins ON (see the section comment above).
 PINNED_ON_SETTING_KEYS: Tuple[str, ...] = ("writeReadableSidecarMirrors",)
 
 
 def render_settings_sidecar_baseline() -> str:
-    """The exact settings.cfg body the harness stages: the three tracer flags
+    """The exact settings.cfg body the harness stages: the four tracer flags
     pinned False and the readable-mirror flag pinned True, nothing else.
 
     The file format is ConfigNode CONTENTS ONLY (no node-name wrapper) - that is
@@ -13773,6 +14401,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # LoadGame backupFault= (pre-Parsek backup hold): a spelling fault, refused at dispatch
     # before the recorder / load-in-flight terms.
     "backup-fault-arg-invalid": "driver-arg",
+    # LoadGame loadFault= (the load-fault hold): a spelling fault, and the arg on a load that
+    # does not start at the main menu (only that load is Cold), both the SPEC's.
+    "load-fault-arg-invalid": "driver-arg",
+    "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
     "focus-pid-arg-invalid": "driver-arg",
@@ -14033,6 +14665,21 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "placebeside-target-ambiguous": "driver-gate",
     "placebeside-target-is-active": "driver-gate",
     "placebeside-target-not-in-flight": "driver-gate",
+    # CleanVessel: a malformed arg is the SPEC's fault; a vessel the world does not hold
+    # (or holds as another launch, a ghost, the drone, the active or a loaded vessel, or
+    # away from the home world) is a live state the clean would not act in
+    # (CleanVesselSourceSyncTests).
+    "cleanvessel-pid-arg-missing": "driver-arg",
+    "cleanvessel-pid-arg-invalid": "driver-arg",
+    "cleanvessel-guid-arg-missing": "driver-arg",
+    "cleanvessel-guid-arg-invalid": "driver-arg",
+    "cleanvessel-target-is-ghost": "driver-gate",
+    "cleanvessel-vessel-not-found": "driver-gate",
+    "cleanvessel-launch-mismatch": "driver-gate",
+    "cleanvessel-target-is-drone": "driver-gate",
+    "cleanvessel-target-is-active": "driver-gate",
+    "cleanvessel-target-loaded": "driver-gate",
+    "cleanvessel-not-home-world": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -14899,6 +15546,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "physics-warp-not-in-flight",
     "allow-live-recorder-arg-invalid", "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
+    "load-fault-arg-invalid", "load-fault-not-from-main-menu",
     "cadence-arg-invalid", "cadence-arg-missing",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",
@@ -14913,6 +15561,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "placebeside-target-arg-missing", "placebeside-target-arg-conflict",
     "placebeside-target-pid-arg-invalid", "placebeside-distance-arg-missing",
     "placebeside-distance-arg-invalid",
+    "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
+    "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",
@@ -15958,13 +16608,55 @@ FLAKE_NUMERATOR_VERDICTS: Tuple[str, ...] = (VERDICT_INVALID, VERDICT_KILLED)
 # The pipelined post-quit worker raised (a harness defect, not the scenario): the
 # lane gets an INVALID row naming the exception. Not retryable, flake-exempt.
 POST_QUIT_ERROR_SUBKIND = "post-quit-error"
+# The disk that holds the instance has less free space than the run floor: the
+# lane refuses before staging or booting KSP (a full disk mid-flight truncates
+# saves and logs). Machine state, not the scenario: not retryable, flake-exempt.
+DISK_FLOOR_SUBKIND = "disk-floor"
 FLAKE_EXEMPT_INVALID_SUBKINDS: Tuple[str, ...] = (
     VENV_INVALID_SUBKIND, "instance-locked", "instance-busy", POST_QUIT_ERROR_SUBKIND,
+    DISK_FLOOR_SUBKIND,
     # The selection-start Parsek.Tests build failed: a property of the worktree, and
     # every selected scenario receives the same row before any KSP boot.
     TESTS_BUILD_INVALID_SUBKIND,
     # Parallel-run refusals (see PARALLEL_RUN_INVALID_SUBKINDS): machine state.
 ) + PARALLEL_RUN_INVALID_SUBKINDS
+
+
+# The run floor: run.py refuses a lane INVALID(disk-floor) when the disk that
+# holds the instance has less free space than this. A flight writes a few hundred
+# MB (save, logs, screenshots) and KSP itself needs headroom, so 15 GB stops the
+# flights well before the disk fills. Override with PARSEK_HARNESS_DISK_FLOOR_GB
+# (a number of GB; 0 turns the floor off).
+DISK_FLOOR_DEFAULT_GB = 15.0
+DISK_FLOOR_ENV = "PARSEK_HARNESS_DISK_FLOOR_GB"
+
+
+def disk_floor_bytes(env_value: Optional[str]) -> int:
+    """The run floor in bytes from the env override (None / empty / unparsable /
+    negative -> the default; 0 -> 0, the floor off)."""
+    gb = DISK_FLOOR_DEFAULT_GB
+    if env_value is not None and str(env_value).strip() != "":
+        try:
+            parsed = float(str(env_value).strip())
+            if parsed >= 0:
+                gb = parsed
+        except ValueError:
+            pass
+    return int(gb * 1024 * 1024 * 1024)
+
+
+def decide_disk_floor(free_bytes: Optional[int], floor_bytes: int) -> Tuple[bool, str]:
+    """(ok, reason) for the pre-launch free-space check. An unknown free space
+    (None) or a floor of 0 passes: the check must never refuse a lane on a probe
+    it could not make."""
+    if floor_bytes <= 0:
+        return True, "floor-off"
+    if free_bytes is None:
+        return True, "free-unknown"
+    if free_bytes < floor_bytes:
+        return False, ("free %.1f GB is under the %.1f GB floor"
+                       % (free_bytes / 1024.0 ** 3, floor_bytes / 1024.0 ** 3))
+    return True, "ok"
 
 
 def flake_entry_is_exempt(attempt: Dict) -> bool:

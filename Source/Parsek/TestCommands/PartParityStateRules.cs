@@ -1076,7 +1076,34 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// The real-time wait for a case's done signal before <c>state-timeout</c> (D.3, D.4):
+        /// Pure: whether a done wait has run out. The timeout is GAME seconds since the press:
+        /// the part's motion runs on the game clock, and with several KSP copies on the PC a
+        /// frame can take longer than Unity's maximum delta, so the game clock falls behind the
+        /// wall clock (a stock leg whose 6.13 s deploy read `state-timeout` at 8.1 wall seconds,
+        /// todo PARTPARITY-P7-GEAR-STATE-TIMEOUT). A wall-clock backstop of
+        /// <see cref="WaitRealtimeBackstopFactor"/> times the timeout ends a wait whose game
+        /// clock stopped. A NaN game reading falls back to the wall clock.
+        /// </summary>
+        internal static bool WaitTimedOut(double gameSeconds, double realSeconds, double timeoutSeconds)
+        {
+            if (double.IsNaN(gameSeconds) || double.IsInfinity(gameSeconds)) return realSeconds > timeoutSeconds;
+            return gameSeconds > timeoutSeconds || realSeconds > WaitRealtimeBackstopFactor * timeoutSeconds;
+        }
+
+        /// <summary>The wall-clock backstop of <see cref="WaitTimedOut"/>, in timeouts.</summary>
+        internal const double WaitRealtimeBackstopFactor = 4.0;
+
+        /// <summary>Pure: the speed a gear's clip plays at toward <paramref name="state"/>: the
+        /// extend factor toward deployed, the retract factor otherwise; <paramref name="fallback"/>
+        /// when that factor is not a positive number.</summary>
+        internal static double GearClipSpeed(string state, double extendFactor, double retractFactor, double fallback)
+        {
+            double f = state == StateDeployed ? extendFactor : retractFactor;
+            return double.IsNaN(f) || double.IsInfinity(f) || f <= 0.0 ? fallback : f;
+        }
+
+        /// <summary>
+        /// The wait (game seconds, <see cref="WaitTimedOut"/>) for a case's done signal before <c>state-timeout</c> (D.3, D.4):
         /// an animated family waits <c>min(20 s, 2 x clip / |speed| + 2 s)</c> from the part's
         /// own Animation (20 s when the clip is unknown); the quick families 5 s; a parachute
         /// 10 s for semi and 15 s for full (measured from the semi done).

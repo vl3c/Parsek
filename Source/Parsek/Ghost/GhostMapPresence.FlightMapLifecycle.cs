@@ -106,7 +106,8 @@ namespace Parsek
         /// caller must NOT register <c>ghostOrbitEpochShift</c> / <c>ghostOrbitLoopShiftedPids</c> for a
         /// state-vector instance (that would make <see cref="GhostOrbitIconDrivePatch"/> bail on the
         /// no-bounds branch and re-subtract a shift from this already-shifted orbit). Returns null when
-        /// the body or world frame cannot resolve (the cycle is then retried next tick).
+        /// the body or world frame cannot resolve or the seed is degenerate (the cycle is then
+        /// retried next tick).
         /// </summary>
         private static Vessel BuildAndLoadGhostProtoVesselFromStateVector(
             IPlaybackTrajectory traj, TrajectoryPoint point, double effUT, double loopEpochShiftSeconds,
@@ -125,6 +126,9 @@ namespace Parsek
             Vector3d worldPos = resolution.WorldPos;
             Vector3d vel = ResolveStateVectorSeedVelocity(
                 traj, point, body, resolution, "overlap", -1, rateLimit: true);
+            if (RefuseDegenerateStateVectorSeed(
+                    "overlap", -1, traj, point, effUT, 0u, body, resolution.Branch, worldPos, vel))
+                return null;
 
             // Seed at the SHIFTED epoch (live UT), mirroring the per-index state-vector path so stock
             // propagation at the live clock lands the icon on the effUT-recorded world position.

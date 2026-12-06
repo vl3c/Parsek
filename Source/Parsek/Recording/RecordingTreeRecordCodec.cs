@@ -301,6 +301,12 @@ namespace Parsek
                     rec.SplitRuleVersion.ToString(CultureInfo.InvariantCulture));
             if (!string.IsNullOrEmpty(rec.SegmentRole))
                 recNode.AddValue("segmentRole", rec.SegmentRole);
+            // Split rule version 4 state (design-split-rule-v4.md 6.1): sparse, written only
+            // while true, so a row without them stays byte-identical.
+            if (rec.SplitPending)
+                recNode.AddValue("splitPending", "True");
+            if (rec.SplitCommitEnd)
+                recNode.AddValue("splitCommitEnd", "True");
         }
 
         private static void SaveLocationContext(ConfigNode recNode, Recording rec)
@@ -928,6 +934,8 @@ namespace Parsek
             rec.SplitRuleVersion = ParseIntOr(recNode, "splitRuleVersion",
                 RecordingOptimizer.SplitRuleVersionLegacy);
             rec.SegmentRole = recNode.GetValue("segmentRole");
+            rec.SplitPending = ParseBoolOr(recNode, "splitPending", false);
+            rec.SplitCommitEnd = ParseBoolOr(recNode, "splitCommitEnd", false);
 
             // Location context (Phase 10)
             rec.StartBodyName = recNode.GetValue("startBodyName");

@@ -79,6 +79,38 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Seeds the default Mission of one just-committed tree (the tree commit's call, so the
+        /// first save after a commit writes the tree's MISSION node with a stable id instead of
+        /// each cold load seeding a fresh one). Same seeder and name rule as the load path.
+        /// Returns true when a mission was created; one Verbose line either way.
+        /// </summary>
+        internal static bool EnsureDefaultForCommittedTree(RecordingTree tree, string commitContext)
+        {
+            if (tree == null || string.IsNullOrEmpty(tree.Id))
+                return false;
+            bool created;
+            bool prior = SuppressLogging;
+            SuppressLogging = true;
+            try
+            {
+                created = EnsureDefaultsForTrees(new[] { tree }) > 0;
+            }
+            finally
+            {
+                SuppressLogging = prior;
+            }
+            if (!SuppressLogging)
+            {
+                Mission m = FindOriginalMission(tree.Id);
+                ParsekLog.Verbose("Mission",
+                    $"Default mission at tree {commitContext ?? "commit"}: tree='{tree.Id}' " +
+                    $"{(created ? "created" : "already present")} mission='{m?.Id ?? "<none>"}' " +
+                    $"name='{m?.Name ?? "<none>"}'");
+            }
+            return created;
+        }
+
+        /// <summary>
         /// Removes Missions whose tree no longer exists. Returns count removed.
         /// <para>
         /// <paramref name="additionalLiveTreeIds"/> protects trees that exist but are NOT in

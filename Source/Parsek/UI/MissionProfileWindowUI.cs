@@ -51,9 +51,13 @@ namespace Parsek
         // One tree level of indent in the Element cell, and the caret's slot.
         internal const float IndentPerDepth = 14f;
         internal const float CaretSlotWidth = 18f;
-
-        private static readonly string CaretDown = new string(new[] { (char)0x25BC });
-        private static readonly string CaretRight = new string(new[] { (char)0x25B6 });
+        // The rewatch's jump column (design-mission-rewatch.md 13), drawn first, only in a rewatch
+        // of this window's mission. The drawn width is the widest of the header, the warp button
+        // and the stop button as the styles measure them, never below this floor.
+        internal const float ColW_JumpMin = 64f;
+        internal const string JumpColumnHeader = "Warp to...";
+        // Horizontal space around the measured content, so a button never touches its neighbour.
+        internal const float JumpColumnSlackPx = 6f;
 
         internal const string CaretExpandedTooltip = "Collapse this element.";
         internal const string CaretCollapsedTooltip = "Expand this element.";
@@ -83,8 +87,12 @@ namespace Parsek
         private GUIStyle bodyCellLabelSource;
         private GUIStyle emptyBodyCellLabel;
         private GUIStyle strongCellLabel;
+        private GUIStyle currentPhaseCellLabel;
         private GUIStyle spentCellLabel;
         private GUIStyle caretStyle;
+        // The jump cell's button: the skin button at its default height, horizontal margin zeroed.
+        private GUIStyle jumpButtonStyle;
+        private float jumpColumnWidth = ColW_JumpMin;
 
         private readonly Func<Mission, RecordingTree, MissionProfileRequest> requestBuilder;
 
@@ -476,6 +484,11 @@ namespace Parsek
             bodyCellLabelSource = sharedCell;
             emptyBodyCellLabel = new GUIStyle(bodyCellLabel) { normal = { textColor = ParsekUI.MutedTextColor } };
             strongCellLabel = new GUIStyle(bodyCellLabel) { fontStyle = FontStyle.Bold };
+            // Every main phase is bold, so the phase a rewatch is in needs a mark of its own.
+            currentPhaseCellLabel = new GUIStyle(strongCellLabel)
+            {
+                normal = { textColor = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Green) }
+            };
             spentCellLabel = new GUIStyle(bodyCellLabel)
             {
                 normal = { textColor = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Orange) }
@@ -484,12 +497,45 @@ namespace Parsek
             // margins), so its glyph shares the text's line box and baseline, and every row is one
             // height: a horizontal group takes the smallest vertical margin among its cells, so a
             // caret with other margins makes caret rows a different height from leaf rows.
-            caretStyle = new GUIStyle(bodyCellLabel)
+            caretStyle = TreeCaret.BuildSlotStyle(bodyCellLabel);
+            // The jump button keeps the skin's own button height (font, vertical padding and
+            // margins), like the Missions window's Watch and Warp to... buttons (owner,
+            // 2026-12-02 20:43Z: "use the default button height for >>> for consistency");
+            // only the horizontal margin is zeroed, as there, so the column is its width.
+            GUIStyle skinButton = GUI.skin.button;
+            jumpButtonStyle = new GUIStyle(skinButton)
             {
-                padding = new RectOffset(0, 0, bodyCellLabel.padding.top, bodyCellLabel.padding.bottom),
-                margin = new RectOffset(0, 0, bodyCellLabel.margin.top, bodyCellLabel.margin.bottom),
-                clipping = TextClipping.Overflow,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false,
+                clipping = TextClipping.Clip,
+                margin = new RectOffset(0, 0, skinButton.margin.top, skinButton.margin.bottom),
             };
+            jumpColumnWidth = MeasureJumpColumnWidth(parentUI.GetColumnHeaderStyle(), jumpButtonStyle);
+        }
+
+        /// <summary>
+        /// The jump column's width: the widest of the "Warp to..." header and the two button
+        /// labels as their styles measure them, plus slack, never below <see cref="ColW_JumpMin"/>.
+        /// </summary>
+        private static float MeasureJumpColumnWidth(GUIStyle header, GUIStyle button)
+        {
+            float widest = 0f;
+            if (header != null)
+                widest = Mathf.Max(widest, header.CalcSize(new GUIContent(JumpColumnHeader)).x);
+            if (button != null)
+            {
+                widest = Mathf.Max(widest, button.CalcSize(new GUIContent(RewatchJumpRows.CellAheadLabel)).x);
+                widest = Mathf.Max(widest, button.CalcSize(new GUIContent(RewatchJumpRows.CellTargetLabel)).x);
+            }
+            return ResolveJumpColumnWidth(widest);
+        }
+
+        /// <summary>The column width for a measured content width (pure: the floor and the slack).</summary>
+        internal static float ResolveJumpColumnWidth(float measuredContentWidth)
+        {
+            if (float.IsNaN(measuredContentWidth) || measuredContentWidth < 0f)
+                measuredContentWidth = 0f;
+            return Math.Max(ColW_JumpMin, (float)Math.Ceiling(measuredContentWidth + JumpColumnSlackPx));
         }
 
         private void DrawWindow(int windowID)
@@ -510,8 +556,23 @@ namespace Parsek
         /// view of rows. The vertical scrollbar is forced so the gutter the header reserves
         /// is always taken (the Log's contract, ParsekUI.TableRowHorizontalInsetPx).
         /// </summary>
+        // The rewatch's jump facts for this draw (design-mission-rewatch.md 13): read once per
+        // event, so a Layout and its Repaint see the same cells.
+        private RewatchJumpFacts jumpFacts;
+        private string currentPhaseKey;
+
+        private void ReadJumpFacts()
+        {
+            jumpFacts = RewatchHooks.CallJumpFacts(treeId);
+            currentPhaseKey = jumpFacts.InVisit
+                ? RewatchJumpRows.FindCurrentPhaseKey(rows,
+                    RewatchJumpRows.ResolveWatchedLineId(profile, jumpFacts.WatchedRecordingId), jumpFacts.NowUT)
+                : null;
+        }
+
         private void DrawProfileTable()
         {
+            ReadJumpFacts();
             GUILayout.BeginVertical(parentUI.GetTableBodyBoxStyle(), GUILayout.ExpandHeight(true));
             DrawColumnHeader();
             scrollPos = GUILayout.BeginScrollView(scrollPos, false, true,
@@ -529,6 +590,8 @@ namespace Parsek
         {
             GUIStyle header = parentUI.GetColumnHeaderStyle();
             GUILayout.BeginHorizontal(parentUI.GetTableHeaderRowStyle());
+            if (jumpFacts.InVisit)
+                GUILayout.Label(JumpColumnHeader, header, GUILayout.Width(jumpColumnWidth));
             GUILayout.Label("Time", header, GUILayout.Width(ColW_Time));
             GUILayout.Label("Element", header, GUILayout.ExpandWidth(true));
             GUILayout.Label("Location", header, GUILayout.Width(ColW_Location));
@@ -559,6 +622,13 @@ namespace Parsek
                 string hover = !string.IsNullOrEmpty(row.Hover) ? row.Hover : (row.Element ?? "");
                 // Same shared row container as the header row above (one inset).
                 GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
+                bool current = false;
+                if (jumpFacts.InVisit)
+                {
+                    RewatchJumpRowState jump = RewatchJumpRows.DecideRowState(row, jumpFacts, currentPhaseKey);
+                    current = jump == RewatchJumpRowState.Current;
+                    DrawJumpCell(row, jump, jumpColumnWidth);
+                }
                 GUILayout.Label(new GUIContent(row.Time ?? "", hover), cellStyle, GUILayout.Width(ColW_Time));
                 // The Element cell expands like the Log's Event cell: the tree indent, the
                 // caret (phases and line headers) or its empty slot, then the label.
@@ -568,7 +638,8 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
                 GUILayout.Space(Mathf.Max(0, row.Depth) * IndentPerDepth);
                 DrawCaretSlot(row);
-                GUILayout.Label(new GUIContent(row.Element ?? "", hover), ElementStyleFor(row, cellStyle),
+                GUILayout.Label(new GUIContent(row.Element ?? "", hover),
+                    current ? currentPhaseCellLabel : ElementStyleFor(row, cellStyle),
                     GUILayout.MinWidth(0f));
                 GUILayout.EndHorizontal();
                 GUILayout.Label(new GUIContent(row.Location ?? "", hover), cellStyle, GUILayout.Width(ColW_Location));
@@ -581,31 +652,82 @@ namespace Parsek
             }
         }
 
-        private void DrawCaretSlot(MissionProfileRow row)
+        /// <summary>
+        /// One row's jump cell (design-mission-rewatch.md 13): a `&gt;&gt;&gt;` button ahead of the clock,
+        /// `x` on the running jump's row, a greyed `&gt;&gt;&gt;` behind the clock and while the rewatch enters or
+        /// ends (the reason in the hover strip), nothing on a row that is no moment. A press is
+        /// queued for the session's next Update.
+        /// </summary>
+        private void DrawJumpCell(MissionProfileRow row, RewatchJumpRowState state, float width)
         {
-            if (!row.HasCaret)
+            if (state == RewatchJumpRowState.None)
             {
-                GUILayout.Space(CaretSlotWidth);
+                GUILayout.Space(width);
                 return;
             }
-            bool collapsed = IsRowCollapsed(missionId, row.Key);
-            var caret = new GUIContent(collapsed ? CaretRight : CaretDown,
-                collapsed ? CaretCollapsedTooltip : CaretExpandedTooltip);
-            if (GUILayout.Button(caret, caretStyle, GUILayout.Width(CaretSlotWidth)))
+            bool live = state == RewatchJumpRowState.Ahead || state == RewatchJumpRowState.Target;
+            string tip = RewatchJumpRows.TooltipFor(state, row);
+            string label = state == RewatchJumpRowState.Target
+                ? RewatchJumpRows.CellTargetLabel : RewatchJumpRows.CellAheadLabel;
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && live;
+            bool pressed = GUILayout.Button(new GUIContent(label, live ? tip : null), jumpButtonStyle,
+                GUILayout.Width(width));
+            GUI.enabled = wasEnabled;
+            DisabledHoverEcho.CarryLastControl(live, tip);
+            if (pressed && live)
+                PressJumpCell(row, state);
+        }
+
+        private void PressJumpCell(MissionProfileRow row, RewatchJumpRowState state)
+        {
+            if (state == RewatchJumpRowState.Target)
+            {
+                ParsekLog.Info("UI", $"Profile window jump stop pressed: row={row.Key} mission={missionId ?? "<none>"}");
+                RewatchJumpRows.PressStop();
+                return;
+            }
+            RewatchJumpRequest request = RewatchJumpRows.BuildRequest(rows, row, "profile");
+            string refusal = RewatchHooks.CallRequestJump(request);
+            ParsekLog.Info("UI", $"Profile window jump pressed: row={row.Key} label=\"{request.Label}\" " +
+                $"mission={missionId ?? "<none>"} {(refusal == null ? "queued" : "refused=" + refusal)}");
+        }
+
+        // A row with no caret reserves the caret's slot in the caret's own style, so its label
+        // starts where a caret sibling's label does (TreeCaret).
+        private void DrawCaretSlot(MissionProfileRow row)
+        {
+            bool collapsed = row.HasCaret && IsRowCollapsed(missionId, row.Key);
+            GUIContent caret = row.HasCaret
+                ? new GUIContent(TreeCaret.Glyph(!collapsed),
+                    collapsed ? CaretCollapsedTooltip : CaretExpandedTooltip)
+                : null;
+            if (TreeCaret.DrawSlot(row.HasCaret, caret, caretStyle, CaretSlotWidth))
                 ToggleCollapsed(row.Key);
         }
 
-        // The Empty row reads in the house muted grey, the Summary and line headers bold,
-        // every other element in the body cell style.
+        // The Empty row reads in the house muted grey, the Summary, the line headers and the
+        // main phases bold, every other element in the body cell style.
         private GUIStyle ElementStyleFor(MissionProfileRow row, GUIStyle cellStyle)
         {
             if (row.Kind == MissionProfileRowKind.Empty) return emptyBodyCellLabel;
             return IsStrongRow(row) ? strongCellLabel : cellStyle;
         }
 
-        /// <summary>The Summary block and the vessel-line headers read bold. Pure.</summary>
+        /// <summary>The Summary block, the vessel-line headers and each line's main phases
+        /// read bold (owner, 2026-12-03: "all main profile sections should be in bold text").
+        /// A sub-phase (a flyby inside a transfer, a drive inside a surface stay) hangs under
+        /// a phase row, not under its line, and stays in the body style. Pure.</summary>
         internal static bool IsStrongRow(MissionProfileRow row)
-            => row != null && (row.Kind == MissionProfileRowKind.Summary || row.Kind == MissionProfileRowKind.Line);
+        {
+            if (row == null) return false;
+            if (row.Kind == MissionProfileRowKind.Summary || row.Kind == MissionProfileRowKind.Line) return true;
+            return row.Kind == MissionProfileRowKind.Phase && IsLineKey(row.ParentKey);
+        }
+
+        // A vessel line's row key, as MissionProfileBuilder.EmitLineTree writes it.
+        private static bool IsLineKey(string key)
+            => key != null && key.StartsWith(MissionProfileBuilder.LineKeyPrefix, StringComparison.Ordinal);
 
         /// <summary>Spent holds a figure (recorded, or the <c>~</c> estimate): the house
         /// orange; an empty or <c>-</c> cell keeps the normal colour (design 2.3). Pure.</summary>
@@ -618,6 +740,21 @@ namespace Parsek
             ReleaseInputLock();
             ParsekLog.Verbose("UI",
                 $"Profile window closed: tree={treeId ?? "<null>"} mission={missionId ?? "<none>"}");
+        }
+
+        /// <summary>The window is open on this tree (the rewatch's F key toggles it).</summary>
+        public bool IsOpenOnTree(string targetTreeId)
+            => isOpen && !string.IsNullOrEmpty(targetTreeId)
+                && string.Equals(treeId, targetTreeId, StringComparison.Ordinal);
+
+        /// <summary>Closes the window from a key (the rewatch's F), with one Info line.</summary>
+        public void CloseFromKey(string why)
+        {
+            if (!isOpen)
+                return;
+            Close();
+            ParsekLog.Info("UI", $"Profile window closed by {why ?? "key"}: tree={treeId ?? "<null>"} " +
+                $"mission={missionId ?? "<none>"}");
         }
 
         // ------------------------------------------------------------------ lookups

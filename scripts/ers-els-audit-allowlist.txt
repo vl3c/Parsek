@@ -127,6 +127,12 @@ Source/Parsek/GameActions/GameStateRecorder.cs
 # GameStateRecorder.cs above.
 Source/Parsek/GameActions/GameStateRecorder.Handlers.cs
 
+# GameStateRecorder.RecordReach.cs (REPLAY-RECORD-UNPAID-REACH-LOST) scans Ledger.Actions
+# to find the zero-money MilestoneRecordReached row its own direct path just wrote, and
+# raises it in place on a later record improvement - a row identity lookup like the award
+# fold in GameStateRecorder.Handlers.cs, not an effective-state read.
+Source/Parsek/GameActions/GameStateRecorder.RecordReach.cs
+
 # --- Tests (unit + in-game) ---
 Source/Parsek.Tests/
 Source/Parsek/InGameTests/
@@ -195,6 +201,12 @@ Source/Parsek/Controllers/ParsekPlaybackPolicy.cs
 # the later recording by INDEX in the committed list (the engine's index-keyed ghost slots).
 # Which later recording may take over is a visibility decision and reads ComputeERS's ids.
 Source/Parsek/Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs
+# The policy's watch-end partial (warp drop, end countdown): it finds the counted-down
+# recording's slot by id in the committed list, the engine's index-keyed ghost slots.
+Source/Parsek/Controllers/ParsekPlaybackPolicy.WatchedEndSpawnWarp.cs
+# The watch-end countdown's live half: it destroys the held ghost of the watched slot, an
+# index in the committed list (as WatchModeController.cs).
+Source/Parsek/Controllers/WatchModeController.EndCountdown.cs
 Source/Parsek/Controllers/ParsekTrackingStation.cs
 Source/Parsek/Diagnostics/DiagnosticsComputation.cs
 # FlightRecorder's partial-class split: the one raw read (BootstrapAvgBytesPerPoint, the
@@ -562,3 +574,9 @@ Source/Parsek/Controllers/FarWatchController.Warp.cs
 # FarWatchController.Gaps.cs: the mission copy after the hold reads the root by index in the raw
 # committed list, the index space WatchModeController keys on (as FarWatchController.cs).
 Source/Parsek/Controllers/FarWatchController.Gaps.cs
+# Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatched root
+# by its committed-list index, the index space the playback engine and WatchModeController
+# key on (as FarWatchController.cs); RewatchSession resolves the root by recording id in the
+# same list (file-level [ERS-exempt] headers).
+Source/Parsek/Controllers/FarWatchController.Rewatch.cs
+Source/Parsek/Controllers/RewatchSession.cs

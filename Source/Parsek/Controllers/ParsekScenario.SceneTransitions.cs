@@ -319,6 +319,43 @@ namespace Parsek
             RecoveryPayoutContextStore.Clear($"scene switch to {newScene}");
         }
 
+        // Mission Rewatch's cold return (design-mission-rewatch.md 6.3), consumed by the next
+        // OnLoad's classification so that Cold load reads cold reason rewatch-return.
+        private static bool rewatchColdReturnArmed;
+
+        /// <summary>
+        /// Mission Rewatch's cold return (design-mission-rewatch.md 6.3): the session resets the
+        /// main-menu transition makes for a game that stays loaded (the next load is Cold and the
+        /// previous folder is forgotten, so every Parsek store is rebuilt from the restored save
+        /// by the Cold branch and its save-scoped reset), armed with cold reason
+        /// <c>rewatch-return</c>. Kept apart from <see cref="OnMainMenuTransition"/>: the unload
+        /// clears there (the warp request, the save-file intent, the handoff) are the Cold
+        /// load's own here (ResetSaveScopedSessionState, the classification, the cold-load drop).
+        /// </summary>
+        internal static void ArmColdReturnForRewatch()
+        {
+            initialLoadDone = false;
+            committedTreeStateLoaded = false;
+            lastSaveFolder = null;
+            lastOnSaveScene = GameScenes.MAINMENU;
+            lastSceneChangeRequestedUT = -1.0;
+            RewindLauncher.PendingCleanupPids = null;
+            RewindLauncher.PendingCleanupNames = null;
+            RewindLauncher.PendingRevertPreExistingPids = null;
+            PlaybackScopeTracker.Reset();
+            RouteStore.ClearAllEscrow("rewatch-cold-return");
+            rewatchColdReturnArmed = true;
+            ParsekLog.Info("Scenario", "Rewatch cold return armed: the next load is Cold (initialLoadDone reset)");
+        }
+
+        /// <summary>Reads and clears the rewatch cold-return arm (the next OnLoad's classification).</summary>
+        private static bool ConsumeRewatchColdReturn()
+        {
+            bool armed = rewatchColdReturnArmed;
+            rewatchColdReturnArmed = false;
+            return armed;
+        }
+
         private void OnVesselSwitching(Vessel from, Vessel to)
         {
             if ((from != null && CameraDrone.Is(from)) || (to != null && CameraDrone.Is(to)))

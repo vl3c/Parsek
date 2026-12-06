@@ -62,8 +62,8 @@ EXPECTED_LEDGER_COUNTS = {
     "gloops-airshow": None,
     "bdock-recorded": {"seed": 2, "route": 0, "award": 12, "keep": 15},
     "rover-route-recorded": {"seed": 2, "route": 4, "award": 5, "keep": 0},
-    # Measured 2026-11-14 off the committed source bytes.
-    "duna-ike-recorded": {"seed": 2, "route": 0, "award": 12, "keep": 6},
+    # Measured 2026-12-01 off the re-harvested source bytes (B36 on a build with #2588).
+    "duna-ike-recorded": {"seed": 2, "route": 0, "award": 12, "keep": 9},
 }
 
 # career lane -> (source lane, source fixture)
@@ -168,7 +168,7 @@ class RouteCareerFixtureDriftTests(unittest.TestCase):
         # ignores the sidecar, so the strip must reach that copy too (todo
         # FAR1-CAREER-FIXTURE-EMBEDDED-LEDGER: FAR-1's first flights loaded 12 award rows
         # and the SANDBOX science seed off it). Only duna-ike-recorded embeds one.
-        expected = {"duna-ike-recorded": {"seed": 2, "route": 0, "award": 12, "keep": 6}}
+        expected = {"duna-ike-recorded": {"seed": 2, "route": 0, "award": 12, "keep": 9}}
         for source in self.b.SOURCES:
             with self.subTest(source=source):
                 src_lines = self.b.read_text(os.path.join(SAVES, source, "persistent.sfs"))[0]

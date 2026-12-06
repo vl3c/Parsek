@@ -326,6 +326,9 @@ namespace Parsek
                 case GameStateEventType.MilestoneKindAdded:
                     return ConvertMilestoneKindAdded(evt, recordingId);
 
+                case GameStateEventType.MilestoneRecordReached:
+                    return ConvertMilestoneRecordReached(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -1345,6 +1348,36 @@ namespace Parsek
                 RecordingId = recordingId,
                 MilestoneId = evt.key,
                 MilestoneKind = kind
+            };
+        }
+
+        /// <summary>
+        /// MilestoneRecordReached -> MilestoneRecordReached (todo REPLAY-RECORD-UNPAID-REACH-LOST).
+        /// <c>evt.key</c> is a world-record milestone id, the <c>record</c> detail field the
+        /// unpaid record value (InvariantCulture). Returns null for an event naming no world
+        /// record or carrying no positive finite value. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertMilestoneRecordReached(GameStateEvent evt, string recordingId)
+        {
+            string raw = ExtractDetail(evt.detail, "record");
+            double value;
+            if (string.IsNullOrEmpty(evt.key)
+                || !MilestonesModule.IsRepeatableWorldRecordMilestone(evt.key)
+                || raw == null
+                || !double.TryParse(raw, NumberStyles.Float, IC, out value)
+                || double.IsNaN(value) || double.IsInfinity(value) || value <= 0.0)
+            {
+                ParsekLog.Warn(Tag,
+                    $"MilestoneRecordReached event key='{evt.key ?? ""}' record='{raw ?? ""}' is not an unpaid world record - skipping");
+                return null;
+            }
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.MilestoneRecordReached,
+                RecordingId = recordingId,
+                MilestoneId = evt.key,
+                MilestoneRecordReach = value
             };
         }
 
