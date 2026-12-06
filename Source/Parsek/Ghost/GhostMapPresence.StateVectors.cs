@@ -1661,7 +1661,8 @@ namespace Parsek
 
         /// <summary>
         /// True when the body about to be applied differs from the one Parsek last applied to this
-        /// ghost (or none was applied); logs update-state-vector-soi-change when it does.
+        /// ghost (or none was applied); logs update-state-vector-soi-change when it does, at most
+        /// once per 5 s for one ghost and body (a refused seed leaves the body unapplied).
         /// </summary>
         internal static bool ResolveStateVectorSoiChange(
             int recordingIndex, IPlaybackTrajectory traj, double ut, Vessel vessel, CelestialBody body,
@@ -1687,7 +1688,15 @@ namespace Parsek
                 soi.GhostPid = vessel.persistentId;
                 soi.UT = ut;
                 soi.Reason = stateVectorUpdateReason;
-                ParsekLog.Info(Tag, BuildGhostMapDecisionLine(soi));
+                // Rate-limited per ghost and body: the body is recorded as applied only after a
+                // seed is accepted, so a seed refused on a new body (RefuseDegenerateStateVectorSeed)
+                // re-enters this branch on every lifecycle tick. One line per pending change, the
+                // way the refusal's own line is limited (todo STATE-VECTOR-SOI-INFO-REPEATS-ON-REFUSAL);
+                // a change to another body has its own key and prints at once.
+                ParsekLog.InfoRateLimited(Tag,
+                    "sv-soi-change-" + vessel.persistentId.ToString(ic) + "-" + body.name,
+                    BuildGhostMapDecisionLine(soi),
+                    5.0);
             }
             return soiChanged;
         }

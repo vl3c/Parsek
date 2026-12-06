@@ -48,6 +48,10 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost's map line no longer flashes a piece of its old orbit** as it moves onto the next one.
+  (MAP-GHOST-ORBIT-APPLIED-ON-A-TICK)
+- **A ghost on an orbit that dips into the air shows its map line ahead,** not nothing.
+  (MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE)
 - **Quickloading past a split flight no longer spawns a second copy of its vessel;** a copy an
   older build left is removed on the next Space Center load. (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9)
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.

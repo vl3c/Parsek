@@ -4076,8 +4076,9 @@ namespace Parsek.Display
                     AppliedStartUT = boundsStart,
                     AppliedEndUT = boundsEnd,
                     DirectorDriveActive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, drawFrame),
+                    BelowAtmosphere = GhostMapPresence.IsGhostMapOrbitBelowAtmosphere(pid),
                 };
-                if (f.TracedPathOwned || f.HeadLegDraws
+                if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere
                     || (boundsFound && headUT >= boundsStart && headUT <= boundsEnd && f.DirectorDriveActive))
                     return f;
                 f.BodyFrameBoundsFound = GhostMapPresence.TryGetBodyFrameOrbitBoundsForGhostVessel(
