@@ -20,8 +20,12 @@ namespace Parsek
     // Never a point VELOCITY (finding F3: stored point velocities are surface-relative near the
     // planet and metres per second off the conic); only positions and times are read.
     //
-    // Measured elements carry no node, argument of periapsis or anomaly: they never feed the
-    // delta-v estimate or CreateSegment / placement, only the orbit facts of a coast.
+    // The facts the analyzer reads carry no node, argument of periapsis or anomaly: they never
+    // feed the delta-v estimate or CreateSegment / placement. The Lambert state behind them is
+    // kept (StatePosition / StateVelocity at StateUT) for one reader only: the map's stay
+    // ellipse (design-map-lines-by-section.md 3.5), through
+    // MeasuredOrbitStoredFrame.TryToStoredFrameSegment, which adds the body's initial rotation
+    // back to the node and lowers the orbit to the stored frame.
     internal static class MeasuredOrbit
     {
         /// <summary>The pair's two points are at least this far apart in time.</summary>
@@ -117,6 +121,13 @@ namespace Parsek
             /// far enough from both ends of the pair to split it.</summary>
             public double HalfArcRelInvSma;
             public double MidUT;
+            /// <summary>The pair's first position and the Lambert velocity there, at
+            /// <see cref="StateUT"/>, in the measurement frame (z = the polar axis, the body's
+            /// initial rotation dropped). Read only by <see cref="MeasuredOrbitStoredFrame.TryToStoredFrameSegment"/>.</summary>
+            public bool HasState;
+            public double StateUT;
+            public Vector3d StatePosition;
+            public Vector3d StateVelocity;
         }
 
         /// <summary>What one coast gives: the orbit near its start and near its end. With one
@@ -354,6 +365,7 @@ namespace Parsek
                 return false;
             elements.StartUT = a.UT;
             elements.EndUT = b.UT;
+            elements.StateUT = a.UT;
             elements.HalfArcRelInvSma = double.NaN;
             elements.MidUT = double.NaN;
 
@@ -570,6 +582,9 @@ namespace Parsek
                 refusal = RefuseNotFinite;
                 return false;
             }
+            elements.HasState = true;
+            elements.StatePosition = r1;
+            elements.StateVelocity = v1;
             return true;
         }
 

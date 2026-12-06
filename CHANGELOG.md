@@ -29,6 +29,8 @@ Not released yet.
   ghost, in map view and Tracking Station.
 - **A ghost with no orbit line of its own, such as a crashed flight's, shows the same:** its full
   ellipse while in orbit and its arcs from the ghost on.
+- **An orbit with no saved orbit data now shows its full ellipse too,** worked out from the
+  ghost's recorded path. (MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT)
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
   tree lines are gone.
 - **Identical Timeline rows at the same time show once with a count,** such as a tourism
