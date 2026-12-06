@@ -783,7 +783,9 @@ answer, head, segStart, segEnd, period, hyperbolic, liveSma, liveEcc)`, returnin
   MAP-GHOST-ORBIT-APPLIED-ON-A-TICK): the flight reseed and the Tracking Station lifecycle also run
   in the Update of the frame a head crosses an edge of its applied conic
   (`GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge`, an edge, so a head past its last conic
-  never runs them every frame), so the conic is applied before this LateUpdate. A creation seed
+  never runs them every frame; loop-shifted ghosts are skipped, since a span clock held at a conic's
+  end rewrites their live-frame bounds to the live clock every tick and they fall back to today's
+  clip anyway), so the conic is applied before this LateUpdate. A creation seed
   whose applied bounds the head never crosses (a map vessel seeded on another orbit before its head
   reaches a conic) is no edge and may keep its one tick; FRM-2 shows which.
 - `StockFullPeriod`: a line stored over a period or more (today's rule), fallback or not.

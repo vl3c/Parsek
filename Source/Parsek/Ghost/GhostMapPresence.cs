@@ -742,7 +742,11 @@ namespace Parsek
         /// clipped to the new window; the flight reseed and the Tracking Station lifecycle run
         /// in the crossing frame on this signal, before the line patch's LateUpdate (todo
         /// MAP-GHOST-ORBIT-APPLIED-ON-A-TICK). False with no previous frame or a clock that
-        /// did not move forward (a jump back is the clock-jump path's).
+        /// did not move forward (a jump back is the clock-jump path's). Loop-shifted ghosts are
+        /// skipped: their bounds are written in the live frame on every re-apply, so a span
+        /// clock held at a conic's end (an arrival hold, a loiter freeze) moves the applied end
+        /// to the live clock each tick and would read as a crossing on every frame; their lines
+        /// fall back to today's clip anyway (design-map-lines-by-section.md 2.8).
         /// </summary>
         internal static bool AnyGhostHeadCrossedAppliedSegmentEdge(double previousUT, double currentUT)
         {
@@ -750,6 +754,8 @@ namespace Parsek
                 return false;
             foreach (var kvp in ghostOrbitBounds)
             {
+                if (ghostOrbitLoopShiftedPids.Contains(kvp.Key))
+                    continue;
                 var b = kvp.Value;
                 if ((previousUT <= b.endUT && currentUT > b.endUT)
                     || (previousUT < b.startUT && currentUT >= b.startUT))

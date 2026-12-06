@@ -264,11 +264,14 @@ namespace Parsek.Tests
             };
             Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineShowsAtHead(hold, 350));
 
-            // So a closed conic stored over a period, which the stay test counts as stock's full
-            // stay whatever its periapsis, is drawn by the forward pass as an ellipse instead.
-            var segs = new List<OrbitSegment> { Park(100, 600) };
-            var plan = Plan(Stay(), segs, 350, Vessel(false));
-            Assert.True(plan.Draw);
+            // A closed conic stored over a period counts as a full stay whatever its periapsis;
+            // one that dips into the air is no stay conic, so with its stock line hidden nothing
+            // stands for it as a stay (no ellipse: an open piece) and the forward pass draws the
+            // line ahead instead of skipping it as stock's full stay.
+            var dipping = new List<OrbitSegment> { MapLineFixtures.Conic(100, 600, 650000, 0.05) };
+            var plan = Plan(Stay(), dipping, 350, Vessel(false));
+            Assert.False(plan.Draw);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseOpenPiece, plan.Reason);
         }
 
         // catches (todo MAP-STAY-FULL-NOT-CUT-AT-CLOSING-BURN): a stored stay conic that overlaps

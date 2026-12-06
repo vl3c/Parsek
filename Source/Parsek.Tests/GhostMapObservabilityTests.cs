@@ -775,6 +775,28 @@ namespace Parsek.Tests
             Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(201.0, 201.0));
         }
 
+        // catches (review of #3054): a loop member whose span clock is held at its conic's end
+        // (an arrival hold, a loiter freeze) re-applies its bounds in the live frame every tick,
+        // so the applied end follows the live clock and read as a crossing on every frame, which
+        // ran the whole map lifecycle every frame at 1x for the hold.
+        [Fact]
+        public void AnyGhostHeadCrossedAppliedSegmentEdge_HeldLoopMember_NeverFires()
+        {
+            const uint pid = 7;
+            GhostMapPresence.ghostOrbitLoopShiftedPids.Add(pid);
+            double live = 5000.0;
+            for (int frame = 0; frame < 10; frame++)
+            {
+                // What a re-apply with effUT frozen at the segment end (300) writes.
+                GhostMapPresence.ghostOrbitBounds[pid] = (100.0 + live - 300.0, live);
+                Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(live, live + 0.02));
+                live += 0.02;
+            }
+            // The same bounds on a ghost that is not loop-shifted do cross.
+            GhostMapPresence.ghostOrbitLoopShiftedPids.Remove(pid);
+            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(live - 0.02, live + 0.02));
+        }
+
         [Fact]
         public void ShouldRunMapOrbitReseed_HeadCrossedEdge_RunsAtAnyWarp()
         {
