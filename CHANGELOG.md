@@ -50,6 +50,8 @@ Not released yet.
 
 - **Quickloading past a split flight no longer spawns a second copy of its vessel;** a copy an
   older build left is removed on the next Space Center load. (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9)
+- **Rejoining two pieces of a split flight keeps the vessel it ends with.**
+  (CHAIN-HEAD-MERGE-LOSES-END-SNAPSHOT)
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
