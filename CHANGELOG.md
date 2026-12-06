@@ -48,6 +48,8 @@ Not released yet.
 
 ### Fixed
 
+- **A flight saved just before leaving the scene is no longer stored twice on disk,** unless it
+  was left still falling; new flights only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
 - **Quickloading past a split flight no longer spawns a second copy of its vessel;** a copy an
   older build left is removed on the next Space Center load. (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9)
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
