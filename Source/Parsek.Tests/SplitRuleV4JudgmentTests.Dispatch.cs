@@ -8,10 +8,11 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Build step 4 of split rule version 4 (docs/dev/design-split-rule-v4.md 7.3 step 4): the
-    /// dispatch behind <see cref="RecordingOptimizer.SplitRuleVersionManeuverCuts"/>, still not
-    /// current. The cells raise the current version to 4 through the test-only hook
-    /// <see cref="SplitRuleV4.CurrentVersionForTesting"/> (reset by
-    /// <see cref="OptimizerRepeatPassSweepTests.Reset"/>), and run the real
+    /// dispatch behind <see cref="RecordingOptimizer.SplitRuleVersionManeuverCuts"/>, current
+    /// since step 5. The cells written before the flip set the current version to 4 through the
+    /// test-only hook <see cref="SplitRuleV4.CurrentVersionForTesting"/> (reset by
+    /// <see cref="OptimizerRepeatPassSweepTests.Reset"/>), which now changes nothing; a cell
+    /// that pins the version-3 stamps forces 3 through it. They run the real
     /// <see cref="CommittedListOptimizer.RunOptimizationPass()"/>, the real stamps and the real
     /// <see cref="RecordingOptimizer.CanAutoMerge"/>.
     /// </summary>
@@ -357,7 +358,8 @@ namespace Parsek.Tests
         // Review note 3 of step 3: the 1.5 edits re-pinned in the source hash
         // (UsesBurnCutRules "==", the two stamps setting the flag) each backed by a shape cell,
         // not only by the fixture row pins. Rows stamped 1, 2 and 3 come out of the real pass
-        // the same with the current version raised to 4 as with today's 3 (the version-3 burn
+        // the same with the current version 4 (step 5, the flip) as with the current version
+        // forced back to 3, the current version before the flip (the version-3 burn
         // cuts included: the version-3 rows differ from the version-2 ones, so the burn map is
         // exercised), and no row of theirs is flagged.
         // catches: UsesBurnCutRules read against the current version (a version-3 row losing
@@ -369,13 +371,13 @@ namespace Parsek.Tests
         [InlineData(3)]
         public void Versions1To3_TheRealPassIsTheSameWithVersion4Current(int version)
         {
-            string today = RowsOfEveryShapeAt(version, 0);
-            string at4 = RowsOfEveryShapeAt(version, SplitRuleV4.Version);
-            output.WriteLine(today);
-            Assert.Equal(today, at4);
-            Assert.False(System.Text.RegularExpressions.Regex.IsMatch(today, @"\][a-z]*[PE]"), "a version 1 to 3 row flagged");
+            string at3 = RowsOfEveryShapeAt(version, RecordingOptimizer.SplitRuleVersionBurnCuts);
+            string at4 = RowsOfEveryShapeAt(version, 0);
+            output.WriteLine(at3);
+            Assert.Equal(at3, at4);
+            Assert.False(System.Text.RegularExpressions.Regex.IsMatch(at3, @"\][a-z]*[PE]"), "a version 1 to 3 row flagged");
             if (version == RecordingOptimizer.SplitRuleVersionBurnCuts)
-                Assert.NotEqual(RowsOfEveryShapeAt(RecordingOptimizer.SplitRuleVersionPassRules, 0), today);
+                Assert.NotEqual(RowsOfEveryShapeAt(RecordingOptimizer.SplitRuleVersionPassRules, 0), at3);
         }
 
         // The UsesBurnCutRules edit (1.5): true for version 3 only, whatever the current version.
@@ -384,7 +386,7 @@ namespace Parsek.Tests
         [Fact]
         public void UsesBurnCutRules_VersionThreeOnly()
         {
-            foreach (int current in new[] { 0, SplitRuleV4.Version })
+            foreach (int current in new[] { RecordingOptimizer.SplitRuleVersionBurnCuts, 0 })
             {
                 SplitRuleV4.CurrentVersionForTesting = current;
                 foreach (int v in new[] { 1, 2, 3, 4 })
@@ -396,7 +398,7 @@ namespace Parsek.Tests
             }
         }
 
-        // The two stamp edits (1.5, 1.6): with today's current version (3) both stamps stamp 3
+        // The two stamp edits (1.5, 1.6): with the current version forced to 3 both stamps stamp 3
         // and flag nothing, and leave a row that has a version as it is; with 4 current, both
         // flag every row they stamp, a vessel, an EVA kerbal and debris alike, and still leave a
         // stamped row (and its flag) alone.
@@ -413,16 +415,16 @@ namespace Parsek.Tests
                 if (kind == "debris") r.IsDebris = true;
                 return r;
             };
-            foreach (int current in new[] { 0, SplitRuleV4.Version })
+            foreach (int current in new[] { RecordingOptimizer.SplitRuleVersionBurnCuts, 0 })
             {
                 SplitRuleV4.CurrentVersionForTesting = current;
-                int expected = current == 0 ? RecordingOptimizer.SplitRuleVersionBurnCuts : SplitRuleV4.Version;
+                int expected = current == 0 ? SplitRuleV4.Version : RecordingOptimizer.SplitRuleVersionBurnCuts;
                 foreach (string kind in new[] { "vessel", "eva", "debris" })
                 {
                     Recording a = fresh(kind);
                     Assert.True(RecordingOptimizer.StampSplitRulesAtCommit(a, "cell"));
                     Assert.Equal(expected, a.SplitRuleVersion);
-                    Assert.Equal(current != 0, a.SplitPending);
+                    Assert.Equal(current == 0, a.SplitPending);
                     Assert.False(a.SplitCommitEnd);
 
                     Recording b = fresh(kind);
@@ -430,7 +432,7 @@ namespace Parsek.Tests
                     tree.AddOrReplaceRecording(b);
                     RecordingOptimizer.StampSplitRulesForSave(tree, "cell");
                     Assert.Equal(expected, b.SplitRuleVersion);
-                    Assert.Equal(current != 0, b.SplitPending);
+                    Assert.Equal(current == 0, b.SplitPending);
 
                     // A row that has a version: neither stamp touches it or its flag.
                     foreach (int had in new[] { 2, 3, 4 })

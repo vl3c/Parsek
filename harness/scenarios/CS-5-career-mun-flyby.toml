@@ -216,7 +216,14 @@ allowedAnomalies = []
 #   Split candidate (DepartureBurnStart) splitUT=3145.38
 #   Split candidate (FinalDescentEntry) splitUT=59203.22      (reentry)
 # The ground-truth launch is unrecorded. Exact: 15 and 17 both red.
-count = { min = 16, max = 16 }
+# PRE-REGISTERED 17 (2026-12-06, split rule version 4 current, design-split-rule-v4.md
+# 7.3 step 5; NOT FLOWN): the version-4 pass over this lane's last produced save
+# (`cs-career-mun1`, every row forced to version 4) adds one CS Mun Flyby row, a cut
+# inside the transfer at 7603.7 (transfer | transfer); the host's seven rows are the same
+# under both versions. Derived by xUnit
+# `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`;
+# this was `count = { min = 16, max = 16 }`.
+count = { min = 17, max = 17 }
 
 [expectations.logContracts]
 # Source of each literal (Source/Parsek/...):

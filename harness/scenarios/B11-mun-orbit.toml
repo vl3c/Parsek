@@ -442,7 +442,14 @@ allowedAnomalies = []
 # RE-PINNED 12 (2026-11-21, run 2026-11-21_1612): split rule version 3 adds circularization, departure-burn and capture-burn rows
 # to this flight (burn cuts at orbit-kind changes, design section 14.1). The
 # ascent and debris population above is unchanged; this was `count = { min = 9, max = 9 }`.
-count = { min = 12, max = 12 }
+# PRE-REGISTERED 13 (2026-12-06, split rule version 4 current, design-split-rule-v4.md
+# 7.3 step 5; NOT FLOWN): the version-4 pass over this lane's last produced save
+# (`mun-orbit-recorded-v3`, every row forced to version 4 as its commit leaves it) adds
+# one row, a cut inside the transfer at 4896.7 (a correction before the core drops,
+# transfer | transfer). Derived by xUnit
+# `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`;
+# this was `count = { min = 12, max = 12 }`.
+count = { min = 13, max = 13 }
 
 [expectations.logContracts]
 # Every token below is sourced from the ACTUAL emitting ParsekLog call site:
