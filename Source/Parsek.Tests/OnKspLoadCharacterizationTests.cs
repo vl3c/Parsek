@@ -307,6 +307,7 @@ namespace Parsek.Tests
             "row[1] }",
             "log [Parsek][INFO][Ledger] Reconcile complete: before=2, kept=2, prunedEarnings=0, prunedSpendings=0, prunedSpendingsByRecordingId=0, prunedContractLifecycle=0, prunedOther=0, maxUT=0, preserveFutureTimelineActions=True, validRecordingIds=0",
             "log [Parsek][INFO][LedgerOrchestrator] OnKspLoad recalc decision: useCurrentUtCutoff=False maxUT=0 featureSupportsCutoff=True currentUtReady=False hasFutureActions=True",
+            "log [Parsek][INFO][LedgerOrchestrator] OnKspLoad: load clock not ready, saved-clock walk decision: useSavedClockCutoff=False loadedSaveUT=NaN saveClockReady=False hasFutureActionsAfterSaveUT=False",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: actionsTotal=2, actionsAfterCutoff=2, cutoffUT=null",
             "== O05 ready clock, cutoff feature, no future rows",
             "row[0] ROOT",
@@ -424,6 +425,7 @@ namespace Parsek.Tests
             "row[1] }",
             "log [Parsek][INFO][Ledger] Reconcile complete: before=2, kept=2, prunedEarnings=0, prunedSpendings=0, prunedSpendingsByRecordingId=0, prunedContractLifecycle=0, prunedOther=0, maxUT=0, preserveFutureTimelineActions=True, validRecordingIds=0",
             "log [Parsek][INFO][LedgerOrchestrator] OnKspLoad recalc decision: useCurrentUtCutoff=False maxUT=0 featureSupportsCutoff=True currentUtReady=False hasFutureActions=True",
+            "log [Parsek][INFO][LedgerOrchestrator] OnKspLoad: load clock not ready, saved-clock walk decision: useSavedClockCutoff=False loadedSaveUT=NaN saveClockReady=False hasFutureActionsAfterSaveUT=False",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: actionsTotal=2, actionsAfterCutoff=2, cutoffUT=null",
         }) + "\n";
     }

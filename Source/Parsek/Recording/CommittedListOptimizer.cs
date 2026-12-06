@@ -199,6 +199,7 @@ namespace Parsek
                 var target = recordings[idxA];
                 var absorbed = recordings[idxB];
 
+                HydrateAbsorbedEndSnapshotForMerge(target, absorbed);
                 string absorbedId = RecordingOptimizer.MergeInto(target, absorbed);
                 if (absorbedId == null)
                 {
@@ -252,6 +253,51 @@ namespace Parsek
                     $"[{FormatSortedIds(heldForRoutes)}] - a supply route's source recordings stay whole");
 
             return mergeCount;
+        }
+
+        /// <summary>What <see cref="HydrateAbsorbedEndSnapshotForMerge"/> found.</summary>
+        internal enum AbsorbedSnapshotHydration
+        {
+            /// <summary>Memory already held the absorbed recording's vessel snapshot.</summary>
+            InMemory,
+            /// <summary>Read back from the absorbed recording's own <c>_vessel.craft</c>.</summary>
+            Hydrated,
+            /// <summary>The absorbed recording gave its snapshot away to a later split half.</summary>
+            GivenAway,
+            /// <summary>No usable sidecar: the absorbed recording has no end snapshot.</summary>
+            None,
+        }
+
+        /// <summary>
+        /// The merged recording ends where the absorbed one ended, so <see cref="RecordingOptimizer.MergeInto"/>
+        /// takes the absorbed recording's vessel snapshot, and the pass then deletes the absorbed
+        /// recording's files. A committed recording's in-memory snapshot can be null while its
+        /// <c>_vessel.craft</c> is intact (the load-time crew auto-unreserve drops it), so read it
+        /// back first; otherwise the merge keeps the target's own snapshot (null on a chain head
+        /// whose file the split or the chain head repair deleted) and the end vessel is lost with
+        /// the absorbed file (todo CHAIN-HEAD-MERGE-LOSES-END-SNAPSHOT). Never reads a given-away
+        /// file and never falls back to the ghost snapshot (the merged recording persists it).
+        /// </summary>
+        internal static AbsorbedSnapshotHydration HydrateAbsorbedEndSnapshotForMerge(
+            Recording target, Recording absorbed)
+        {
+            if (absorbed == null || absorbed.VesselSnapshot != null)
+                return AbsorbedSnapshotHydration.InMemory;
+            AbsorbedSnapshotHydration outcome;
+            if (absorbed.VesselSnapshotGivenAway)
+                outcome = AbsorbedSnapshotHydration.GivenAway;
+            else if (RecordingSidecarStore.TryHydrateVesselSnapshotFromOwnSidecar(absorbed))
+                outcome = AbsorbedSnapshotHydration.Hydrated;
+            else
+                outcome = AbsorbedSnapshotHydration.None;
+            string line =
+                $"Optimization: merge of '{absorbed.RecordingId}' into '{target?.RecordingId ?? "(null)"}' " +
+                $"absorbed end snapshot={outcome} (in-memory copy was dropped; targetHasSnapshot={target?.VesselSnapshot != null})";
+            if (outcome == AbsorbedSnapshotHydration.Hydrated)
+                ParsekLog.Info("RecordingStore", line + " - read back from its _vessel.craft before the merge deletes it");
+            else
+                ParsekLog.Verbose("RecordingStore", line);
+            return outcome;
         }
 
         /// <summary>

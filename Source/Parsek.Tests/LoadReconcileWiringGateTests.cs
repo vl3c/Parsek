@@ -311,6 +311,8 @@ namespace Parsek.Tests
             Assert.Contains("double coldLoadedSaveUT = ReadLoadedFlightStateUTRaw();", flat);
             Assert.Contains("double reconcileUT = coldClockUT;", flat);
             Assert.Contains("LedgerOrchestrator.OnKspLoad( validIds, reconcileUT,", flat);
+            // The boot load's walk cuts at the save's own clock (REPUTATION-UNCUT-WALK-WRITES-FUTURE).
+            Assert.Contains("loadedSaveUT: coldLoadedSaveUT);", flat);
             Assert.Contains("double reconcileUtForLoops = coldClockUT;", flat);
             Assert.Contains("double loadUT = coldClockUT;", flat);
             Assert.Contains("double currentUT = coldClockUT;", flat);

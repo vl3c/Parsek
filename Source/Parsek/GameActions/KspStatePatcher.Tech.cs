@@ -193,11 +193,15 @@ namespace Parsek
         ///
         /// <para><b>Caller invariant.</b> Soundness of the drop map rests on every caller
         /// satisfying <c>techPatchCutoff &lt;= (walk utCutoff ?? +infinity)</c>, which every
-        /// caller in <c>LedgerOrchestrator</c> does today (the two are the same value, or the
-        /// walk is uncut). A future wrapper violating it would evaluate rows in the gap
-        /// against markers left by the PROJECTION walk rather than the live walk. The failure
-        /// direction is over-protection — a spurious drop entry only ever refuses a re-lock,
-        /// never causes one — but it would be a wrong reading, so keep the invariant.</para>
+        /// caller in <c>LedgerOrchestrator</c> does (the two are the same value, or the walk
+        /// is uncut) except one: <c>RecalculateAndPatchAfterTombstones</c>, which keeps a tech
+        /// cutoff of <c>double.MaxValue</c> while its walk is cut at the clock. A caller
+        /// violating it evaluates rows in the gap against markers left by the PROJECTION walk
+        /// rather than the live walk, so unlocks past the walk cutoff can enter the target
+        /// set. The drop-map failure direction is over-protection: a spurious drop entry only
+        /// ever refuses a re-lock, never causes one. The tombstone walk accepts that state
+        /// because the merge journal's marker-cleared walk re-patches tech at the clock before
+        /// Durable Save #2; do not add another caller that violates the invariant.</para>
         /// </summary>
         internal static HashSet<string> BuildTargetTechIdsForPatch(
             IReadOnlyList<GameStateBaseline> baselines,

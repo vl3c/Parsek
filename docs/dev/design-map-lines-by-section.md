@@ -324,9 +324,11 @@ elements (3.5). The full-ellipse test is PER PIECE, never per group:
   so the falling piece is its own group, and it is open).
 - A points-only stretch in a G2 group is a stay piece when the section (or the maneuver that opened
   the piece) carries bound, clear elements, stored or measured (Profile step 3); else it is drawn
-  as its traced line ahead of the ghost (3.2). As built (step 7): only stored elements draw an
-  ellipse; a measured set has no node, argument of periapsis or anomaly, so it is refused and the
-  stretch keeps its traced line (3.5 "As built", todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT).
+  as its traced line ahead of the ghost (3.2). As built (step 7, then the measured tier of
+  2026-12-06): stored elements first; a measured set is drawn from the Lambert state behind it,
+  lowered to the stored frame with the body's initial rotation added back to the node, and a set
+  that cannot be lowered is refused and the stretch keeps its traced line (3.5 "As built", todo
+  MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT).
 
 ### 2.6 Lines, chains and branch points
 
@@ -868,7 +870,7 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   cache miss; null when the conic cannot be timed). `DecideForwardArcDrawStart(grouped, sampleUTs,
   head)` sets `drawStartIndex` by binary search (`MapLineGroups.ForwardArcSampleIndex`), only for a
   member with a group; a fallback, a loop and an arc with no sample UTs draw from 0 as before.
-  `BuildForwardArcKey` is unchanged. A seam bridge's merge clip keeps the later of its own start and
+  `BuildForwardArcKey` is unchanged. A seam bridge's join clip keeps the later of its own start and
   the head's, and its end never falls below start + 1 (`TrimArcUnderBridge`, step 7 fix-up). A
   conic stored over a revolution or more draws whole with no head clip (`ArcSpansARevolution`, step
   7 fix-up): its samples cover one lap only, so a head index would have pinned the clip at the last
@@ -935,11 +937,33 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   past it the conic is drawn from the head. The over-a-period branch is today's rule and is not
   cut. Reachable only when a stored conic overlaps the burn; no lane shows it. Todo
   MAP-STAY-FULL-NOT-CUT-AT-CLOSING-BURN (closed).
-- Elements: stored only. DEPARTURE: a measured set (Profile step 3, `MeasuredOrbit.Elements`)
-  carries no node, argument of periapsis or anomaly, so there is no ellipse to place, and the
-  "initial rotation added to the LAN" cell has nothing to prove; such a stay logs `Stay ellipse
-  refused: ... reason=measured-only` and keeps its traced line (3.2). A stay with no stored
-  elements logs `reason=no-elements`.
+- Elements: stored first (a stay conic of the piece, else the group's start orbit with
+  `HasElements`), else measured (built 2026-12-06, todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT,
+  closing step 7's departure). The measured tier keeps the Lambert state of the pair's first point
+  (`MeasuredOrbit.Elements.StatePosition` / `StateVelocity` at `StateUT`, the position and the
+  solved velocity, never a stored point velocity, finding F3); `MeasuredOrbitStoredFrame.TryToStoredFrameSegment`
+  turns it into full classical elements (`TwoBodyOrbit.TryCreate`: node from the angular momentum,
+  argument of periapsis from the eccentricity vector, mean anomaly at `StateUT`, the epoch), adds the
+  body's initial rotation to the node (stock `CelestialBody.initialRotation`, read live by
+  `ReadBodyInitialRotationDeg`; the measurement frame drops it, 4.8.1) and checks the result by a
+  round trip: its stored-frame position at the epoch is the state turned by that rotation. The
+  result is a stored-frame `OrbitSegment` (the frame of `TwoBodyOrbit.TryCreateFromSegmentStoredFrame`,
+  so the one Zup crossing stays in `TwoBodyOrbit`'s segment I/O). `TryMeasuredStayElements` takes it
+  only when the start orbit reads in orbit by the Profile's margin-aware `ProfileOrbit.Kind` (2.3)
+  and the lowered elements pass the stay test on the group's body; it is drawn exactly like stored
+  elements and logs `tier=measured`, with one difference: a measured stay draws with no map vessel
+  even while its ending will get one (`reason=no-map-vessel`, never `map-vessel-pending`), because
+  no map vessel can show a stay that has no conic (the Tracking Station makes none before the
+  terminal orbit, `before-terminal-orbit`; FRM-4's first flight drew nothing for the whole stay).
+  The lowered segment's `startUT` / `endUT` are the measurement pair's (about
+  180 s), not the stay's; the ellipse is drawn whole regardless, so they show only on the
+  `PolylineForwardArc` render-trace marker. A refusal logs `Stay ellipse refused: ... reason=measured-only
+  measured=<why>` (`no-rotation-source`, `initial-rotation-unknown`, `not-in-orbit`, `no-state`,
+  `not-stay`, `round-trip`, a `MeasuredOrbit` refusal) and keeps its traced line (3.2). A stay with
+  no elements of either kind logs `reason=no-elements`. Live proof owed: lane
+  `FRM-4-measured-stay-ellipse` (preset `measured-stay-map`, a Kerbin parking orbit flown as
+  physics points only; authored 2026-12-06; its first flight 2026-12-06_1838 was the pending
+  case above).
 - Sampled once per stay piece by `OrbitArcSampler.SampleFullRevolution` (E from 0 to 2 pi) into
   `forwardArcCache` under the recording's own stay key (`StayEllipseDictKey`), keyed by
   `StayEllipseKey` (group index, piece index, `StayElementsHash` of the shape and place); a steady
@@ -984,6 +1008,45 @@ skips a side whose end sample the clip leaves undrawn (`IsBridgeLegSideDrawn`, t
 `ResolveLegDrawWindow` the leg draw uses), logging `Seam bridge skipped (leg end not drawn): rec=
 leg= side= clipFrom= clipTo=`. Nothing changes for a leg drawn whole. Cell:
 `GhostOrbitArcClipTests.IsBridgeLegSideDrawn_OnlyADrawnEndBridges`.
+
+As built (smooth curves, todo MAP-SEAM-BRIDGE-SMOOTH-CURVES, 2026-12-06): the bridge's shape, length
+and geometric gates changed; the window, adjacency, clip and intervening-leg rules above did not.
+
+- Where the seam is measured. `DecideSeamBridges` arms a bridge for every adjacent conic and runs no
+  geometric gate: it runs before the legs draw and cannot know where a leg will be drawn. The draw
+  (`TryDrawSeamBridge`) measures the seam on the leg's DRAWN end (its fresh `scratchScaledSpace`,
+  conic-anchored when the anchor took the leg, body-fixed at the live rotation otherwise) through
+  the pure `MeasureDrawnSeam`. The decide pass used to read the leg end through
+  `GetWorldSurfacePosition` at the body's current rotation, while an anchored future leg is drawn at
+  its own UT on its conic: for Mun 6 (a future leg 4040 s ahead on Kerbin) the angle read Kerbin's
+  spin over 4040 s, 67.5 deg, and the bridge was refused as "angle too large" or "overshoot", or a
+  redundant one armed. Measured as drawn, an anchored leg meets its conic and draws no bridge.
+- Bands, on the drawn seam: an angle above 45 deg (`BridgeMaxAngleRadians`, or non-finite) skips as
+  discontinuous data; a gap of at most 0.1 deg (`BridgeMeetFloorRadians`, gap length over the local
+  radius, so a purely radial gap counts too) skips as already meeting; the signed-gap rule
+  (`IsSeamGapAhead`) skips an overshoot; everything else draws one curve. The 5 deg merge-slice
+  floor and the 0.5 deg chord floor are gone with the two shapes they chose between.
+- Length. The bridge joins the conic `ComputeBridgeJoinLength` along it: 3 x the seam gap
+  (`BridgeJoinGapFactor`) plus the conic's travel over the recorded seam time gap, clamped to
+  [0.01, 1] x the local radius; `ResolveBridgeJoinIndex` walks the conic's samples to that length
+  (at most `BridgeMergeSampleCount` = 60). A drawn bridge trims its cached arc to that join index
+  (`TrimArcUnderBridge(atLegStart, len, joinIndex, ...)`), so the conic's lead-in is replaced, never
+  double-drawn.
+- Shape. `TryBuildSeamBridgeCurve`, a cubic Hermite from the leg's drawn end to the join point: it
+  leaves along the leg's last drawn direction and enters along the conic's drawn direction at the
+  join (the central difference of the neighbouring samples), both tangents scaled to the chord. A
+  radial blend sets each point's radius to the Hermite of the end radii and radial rates, which
+  keeps both ends and both end tangents exact while keeping the curve off the body (floor: the
+  body radius) and from bulging past the conic. A tangent pointing back across the gap refuses
+  the bridge (`Seam bridge skipped (no smooth curve ...)`). Every bridge draws 61 points from fixed
+  buffers.
+- Logs: every skip and draw rate-limit key carries the side. `Seam bridge drawn:` adds
+  `shape=hermite join= gapKm= joinLenKm= seamDt= tangentKm= curveDevKm= anchored=`; the angle, meet
+  and overshoot skips add `measured=drawn anchored=`.
+- Cells: `SeamBridgeCurveTests` (endpoints, tangent continuity at both ends, no dip into the body,
+  length monotonic and bounded, join walk, the Mun 6 measurement and a source gate on where the seam
+  is measured), the reworked `GhostTrajectoryPolylineBuildTests.SeamBridge*` cells and
+  `MapGroupStep7Tests.TrimArcUnderBridge_TrimsToTheJoinIndex`.
 
 ### 3.7 Group edges: the hand-over
 
@@ -1202,7 +1265,8 @@ All on the existing map tags, InvariantCulture where a test reads them.
   (loop-unit, overlap, loop-shifted, outside-line, eva, tiling, none:<NoneReason>, not-ready).
 - The arc patch's clip line gains `clipFrom=segment|head clipTo=segment|group`; a stay logs `Arc
   full stay: pid= rec= span= period=` (rate-limited per pid).
-- `Stay ellipse drawn: rec= group= piece= tier=<stored|measured>` (VerboseRateLimited).
+- `Stay ellipse drawn: rec= group= piece= tier=<stored|measured>` (VerboseRateLimited; `measured`
+  since 2026-12-06).
 - `Leg clipped: rec= leg= drawStart= drawEnd= m=` and `Forward arc clipped: rec= key= from=`
   (VerboseRateLimited, per-recording keys).
 - As built (step 3, all on tag `GhostMap`, the run line's own): the four
@@ -1240,7 +1304,8 @@ All on the existing map tags, InvariantCulture where a test reads them.
   prints): `Forward arc clipped: rec= key= arc= from=<first drawn sample's UT, F1> drawStart= m=`
   (every 2 s per recording) for a forward arc drawn from the head; `Stay ellipse drawn: rec=
   group= piece= tier=stored reason=<no-map-vessel|traced-stretch|stock-not-live>` (every 5 s per
-  recording); `Stay ellipse refused: rec= group= reason=<measured-only|no-elements>` (every 5 s);
+  recording); `Stay ellipse refused: rec= group= reason=<measured-only|no-elements>`, with
+  ` measured=<why>` after a refused measured orbit (every 5 s);
   `Stay ellipse sampled: rec= key= body= sma= ecc= outcome=` (Verbose, on a sample);
   `Forward pass skipped (no legs, no group): rec= src=` (every 5 s per recording, 7.4 row 7); and
   `Forward arcs drawn:` gains `stays=<n>` at its end, the ellipses counted apart from `count=`.
@@ -1299,7 +1364,11 @@ New classes and cells:
   head before the run and past it), `StayElementsHash_IsTheEllipsesShapeAndPlaceOnly`,
   `StayEllipseDictKey_IsItsOwnNamespace` (with the dump's `CachedForwardArcOwner`),
   `SampleFullRevolution_RefusesWhatIsNotAnEllipse`, `Step7Lines_AreInvariant` (de-DE).
-  `MeasuredElements_NodeRebasedToStock` is not built: a measured orbit has no node (3.5 "As built").
+  `MeasuredElements_NodeRebasedToStock` is built as `MeasuredStayEllipseTests`
+  (`StoredOrbit_ReadThroughTheMeasuredPath_LandsOnItsOwnElements` over seven conics on four bodies,
+  `NodeRebase_AddsTheInitialRotationToTheNodeOnly`, `Lowering_RefusesWhatItCannotPlace`) and
+  `MeasuredStayDecisionTests` (the stay decision draws the measured ellipse with the node rebased,
+  the stock line's conic wins when the stay test counted it, every refusal keeps the traced line).
 - Forward arc sample UTs: `ForwardArcSampleIndex_Elliptic_BinarySearch`,
   `ForwardArcSampleIndex_Hyperbolic_BinarySearch`.
 - Fixture lookup cells (`MissionProfileSectionsMapTests`, over the committed fixtures, no live
@@ -1627,7 +1696,7 @@ nothing while the ghost is in the air).
 | A16 | `MissionPhaseAnalyzer.Burns.cs:26`; `MissionPhaseAnalyzer.cs:199` | `Maneuver` is private and `PhasePlan.Maneuvers` is already a counter; the export is `PhasePlan.ManeuverSpans`. Built in step 1 (2.3 "As built"). |
 | A17 | `MissionLoopUnitBuilder.cs:1282`, `:1292`, `:1591` | Missions references Display, so the map cannot read the lookup's Missions types directly (2.2). |
 | A18 | `MissionProfileBuilder.BuildProfile` (`MissionProfileRequest.Mission`, include set) | The Profile is per mission and include set; the map is per recording over all committed trees (2.1, 1.2). |
-| A19 | 4.8.1 (the measured tier drops the body's initial rotation) | Fine for the analyzer, wrong for drawing: the map re-bases the node before drawing a measured ellipse (3.5). Premise changed (Profile step 3 as built): `MeasuredOrbit.Elements` keeps semi-major axis, eccentricity, inclination and the apsis radii only, no node, argument of periapsis or anomaly, so there is no node to re-base and no measured ellipse can be drawn from the plan. The group builder reads a measured orbit only through `ProfileOrbit.Kind` (margin-aware: a periapsis inside its margin is an unknown kind, so no stay); a measured stay is a stay for the window (3.1) and draws like a stay with no elements until 3.5's measured branch has a full element set (step 7 needs the Profile to keep one). |
+| A19 | 4.8.1 (the measured tier drops the body's initial rotation) | Fine for the analyzer, wrong for drawing: the map re-bases the node before drawing a measured ellipse (3.5). Premise changed (Profile step 3 as built): `MeasuredOrbit.Elements` keeps semi-major axis, eccentricity, inclination and the apsis radii only, no node, argument of periapsis or anomaly, so there is no node to re-base and no measured ellipse can be drawn from the plan. The group builder reads a measured orbit only through `ProfileOrbit.Kind` (margin-aware: a periapsis inside its margin is an unknown kind, so no stay); a measured stay is a stay for the window (3.1) and draws like a stay with no elements until 3.5's measured branch has a full element set (step 7 needs the Profile to keep one). Resolved 2026-12-06: the measurement keeps its Lambert state, and the map lowers it to full elements and re-bases the node (3.5 "As built", todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT). |
 | A20 | `SyntheticRecordingTests.cs:8761-8768` | The FRM-2 preset has no burns, so the Profile reads one Orbit section; only G2b's implicit cut (or the fallback) keeps FRM-2's pins. As built G2b gives the four groups (`ShapeG_Frm2Preset_FourGroupsAtTheConicEdges`). |
 | A21 | `harness/scenarios/RF-7M-predicted-tail-map-render.toml:291` | Pins `drawStop=Infinity`; a group end is finite. |
 | A22 | `GhostOrbitLinePatch.cs:217` | The visible-bounds helper is shared with the icon drive; the head clip must not go there (C2). |

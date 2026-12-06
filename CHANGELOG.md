@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
+  sized to the gap they close. (MAP-SEAM-BRIDGE-SMOOTH-CURVES)
 - **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.
   (PLAYBACK-MAINLOOP-COST-PER-RECORDING)
 - **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or
@@ -29,6 +31,8 @@ Not released yet.
   ghost, in map view and Tracking Station.
 - **A ghost with no orbit line of its own, such as a crashed flight's, shows the same:** its full
   ellipse while in orbit and its arcs from the ghost on.
+- **An orbit with no saved orbit data now shows its full ellipse too,** worked out from the
+  ghost's recorded path. (MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT)
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
   tree lines are gone.
 - **Identical Timeline rows at the same time show once with a count,** such as a tourism
@@ -54,6 +58,8 @@ Not released yet.
   (MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE)
 - **Quickloading past a split flight no longer spawns a second copy of its vessel;** a copy an
   older build left is removed on the next Space Center load. (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9)
+- **Rejoining two pieces of a split flight keeps the vessel it ends with.**
+  (CHAIN-HEAD-MERGE-LOSES-END-SNAPSHOT)
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
@@ -83,6 +89,10 @@ Not released yet.
   from one load to the next. (MISSION-NOT-SEEDED-AT-COMMIT)
 - **A dropped stage's ghost no longer blinks out for a moment** where its recording hands over
   from one stretch to the next. (DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM)
+- **Loading a save from the main menu no longer briefly gives the career reputation and firsts**
+  from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
+- **Merging a Re-Fly no longer writes later flights' reputation and firsts into the career**
+  before its first save. (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE)
 
 ## 1.0.4
 

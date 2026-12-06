@@ -121,22 +121,67 @@ namespace Parsek
             return plan;
         }
 
+        /// <summary>Whether the flight clock cursor's one seed pass may run yet (todo
+        /// CONTRACT-MIRROR-SEED-BEFORE-CONTRACT-SYSTEM).</summary>
+        internal enum ContractMirrorSeedReadiness
+        {
+            /// <summary>Stock's contract system exists and has loaded the save's contracts.</summary>
+            Ready,
+            /// <summary>No contract system and the game mode creates none: nothing to wait for.</summary>
+            NoContractSystem,
+            /// <summary>The game mode creates a contract system but it does not exist yet.</summary>
+            WaitSystemMissing,
+            /// <summary>The contract system exists but its load coroutine has not finished.</summary>
+            WaitListLoading,
+        }
+
         /// <summary>
-        /// True when the outcome mirror may read stock's contract lists: no contract system in
-        /// this scene (nothing to wait for), or one that has loaded the save's contracts.
-        /// Always true while Unity calls are suppressed for testing.
+        /// Pure: whether the seed pass may read stock's contract lists. Stock's
+        /// <c>ContractSystem</c> is created for career games only (decompiled KSP 1.12.5
+        /// <c>[KSPScenario]</c> creation options 96, the same as <c>Reputation</c>), so a career
+        /// game with no instance yet waits for it, while sandbox and science games have none to
+        /// wait for. An instance that exists (any mode) waits until its <c>OnLoadRoutine</c> set
+        /// <c>ContractSystem.loaded</c>, one or more frames after <c>OnAwake</c>.
         /// </summary>
-        internal static bool IsContractSystemReadyForMirror()
+        internal static ContractMirrorSeedReadiness DecideContractMirrorSeedReadiness(
+            Game.Modes? mode, bool systemPresent, bool contractsLoaded)
+        {
+            if (systemPresent)
+                return contractsLoaded
+                    ? ContractMirrorSeedReadiness.Ready
+                    : ContractMirrorSeedReadiness.WaitListLoading;
+            return mode.HasValue && mode.Value == Game.Modes.CAREER
+                ? ContractMirrorSeedReadiness.WaitSystemMissing
+                : ContractMirrorSeedReadiness.NoContractSystem;
+        }
+
+        /// <summary>Pure: true when the seed pass runs now (a wait keeps it armed).</summary>
+        internal static bool IsSeedReadinessRunnable(ContractMirrorSeedReadiness readiness)
+        {
+            return readiness == ContractMirrorSeedReadiness.Ready
+                || readiness == ContractMirrorSeedReadiness.NoContractSystem;
+        }
+
+        /// <summary>
+        /// Live <see cref="DecideContractMirrorSeedReadiness"/> over the current game.
+        /// Always <see cref="ContractMirrorSeedReadiness.Ready"/> while Unity calls are
+        /// suppressed for testing.
+        /// </summary>
+        internal static ContractMirrorSeedReadiness ReadContractMirrorSeedReadiness()
         {
             if (SuppressUnityCallsForTesting)
-                return true;
-            return ReadContractSystemReadyCore();
+                return ContractMirrorSeedReadiness.Ready;
+            return ReadContractMirrorSeedReadinessCore();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool ReadContractSystemReadyCore()
+        private static ContractMirrorSeedReadiness ReadContractMirrorSeedReadinessCore()
         {
-            return ContractSystem.Instance == null || ContractSystem.loaded;
+            bool present = ContractSystem.Instance != null;
+            bool contractsLoaded = present && ContractSystem.loaded;
+            Game game = HighLogic.CurrentGame;
+            Game.Modes? mode = game != null ? game.Mode : (Game.Modes?)null;
+            return DecideContractMirrorSeedReadiness(mode, present, contractsLoaded);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

@@ -464,7 +464,6 @@ keys = [
 [complexityWatch]
 keys = [
     "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::DecideForwardWindowForRecording",
-    "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::DecideSeamBridges",
     "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::LateUpdate",
     "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::OnMapCameraPreCull",
     "Parsek.EffectiveState::CollectActiveSessionOwnedRecordingIds",

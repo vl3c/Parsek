@@ -712,7 +712,7 @@ namespace Parsek.Tests
             new KeyValuePair<string, int>("mapGroup.Group == null)", 1),
             new KeyValuePair<string, int>("mapGroup);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, headUT, drawFrame,\n                    leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);", 1),
-            new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts);", 1),
+            new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts,\n                        stayInitialRotation);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface,", 1),
             new KeyValuePair<string, int>("mapGroup.Group != null, fset.arcs[a].sampleUTs, headUT);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, stayPlan);", 2),
@@ -1185,6 +1185,10 @@ namespace Parsek.Tests
             if (Count(showFactsBody, "BelowAtmosphere = GhostMapPresence.IsGhostMapOrbitBelowAtmosphere(pid),") != 1
                 || Count(showFactsBody, "if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere\n") != 1)
                 bad.Add("ReadStockLineShowFacts must read the map vessel's below-atmosphere hide and return on it");
+            // The measured stay ellipse's node rebase reads the live body's initial rotation
+            // (todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): one delegate over the one reader.
+            if (Count(maskedClass, "private readonly Func<string, double> stayInitialRotation = ReadBodyInitialRotationDeg;") != 1)
+                bad.Add("the stay decision's initial rotation must be ReadBodyInitialRotationDeg");
             // The leg-less pass hands the forward pass the recording's map vessel (s5: its gap hold).
             if (Count(maskedClass, "GhostMapPresence.GetGhostVesselPidForRecording(c.Index), drawFrame, surface,") != 1)
                 bad.Add("the leg-less pass must hand the forward pass the recording's map vessel pid");
@@ -1193,7 +1197,7 @@ namespace Parsek.Tests
             if (Count(maskedClass, "if (StayEllipseUpToDate(have, existing, key))") != 1
                 || Count(maskedClass, "StayEllipseUpToDate(") != 2)
                 bad.Add("the stay ellipse must be reused only through StayEllipseUpToDate");
-            if (Count(maskedClass, "TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);") != 1
+            if (Count(maskedClass, "TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);") != 1
                 || Count(maskedClass, "TrimArcUnderBridge(") != 2)
                 bad.Add("a forward arc under a seam bridge must be trimmed through TrimArcUnderBridge");
             if (Count(maskedClass, ArcAnswer + "(") != 1) bad.Add(ArcAnswer + ": expected the definition only");
@@ -1871,7 +1875,7 @@ namespace Parsek.Tests
                 "surface,\n                    stockLineFull);"), "must be the window decision's last argument");
             // 33. The stay ellipse decided a second time, or on another group.
             AssertReds(real, RendererMain, r.Replace("if (stayPlan.Draw)\n                    EnqueueStayEllipse(",
-                "if (DecideStayEllipse(null, windowSegs, headUT, stayRead, stayBodyFacts).Draw || stayPlan.Draw)\n                    EnqueueStayEllipse("),
+                "if (DecideStayEllipse(null, windowSegs, headUT, stayRead, stayBodyFacts, stayInitialRotation).Draw || stayPlan.Draw)\n                    EnqueueStayEllipse("),
                 "stayPlan: expected one stay ellipse decision");
             // 34. Same-stay conics selected under a stay ellipse (a double of the stay).
             AssertReds(real, RendererMain, r.Replace("runWindow.StayEllipse && stayPlan.HasStayOrbit, stayPlan.StayOrbit);",
@@ -1943,7 +1947,7 @@ namespace Parsek.Tests
             // 47 (s3, s4, s9). The stay ellipse's reuse and the bridge trim decided inline.
             AssertReds(real, RendererMain, r.Replace("if (StayEllipseUpToDate(have, existing, key))",
                 "if (have && existing.hasStayKey && existing.arcs != null)"), "StayEllipseUpToDate");
-            AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);",
+            AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);",
                 "pd.drawStartIndex = BridgeMergeSampleCount;"), "TrimArcUnderBridge");
             // 48 (step 8, n8). The parking hold read as always on, or a parabolic live orbit
             // counted as an ellipse.
@@ -1957,6 +1961,12 @@ namespace Parsek.Tests
                 "BelowAtmosphere = false,"), "below-atmosphere");
             AssertReds(real, RendererMain, r.Replace("if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere\n",
                 "if (f.TracedPathOwned || f.HeadLegDraws\n"), "below-atmosphere");
+            // 50 (todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT). The stay decision not given the
+            // body's initial rotation (every measured stay refused), or given none to read.
+            AssertReds(real, RendererMain, r.Replace("stayBodyFacts,\n                        stayInitialRotation);",
+                "stayBodyFacts,\n                        null);"), "stayInitialRotation");
+            AssertReds(real, RendererMain, r.Replace("private readonly Func<string, double> stayInitialRotation = ReadBodyInitialRotationDeg;",
+                "private readonly Func<string, double> stayInitialRotation = _ => double.NaN;"), "ReadBodyInitialRotationDeg");
         }
 
         // catches: a gate that reads a Windows (core.autocrlf) checkout differently, on any host:

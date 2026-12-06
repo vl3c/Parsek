@@ -321,7 +321,7 @@ namespace Parsek.Tests
 
         // catches (3.5, Q1 (b)): a stay piece with no bound, clear stored elements drawing an
         // ellipse anyway (from a falling conic, from the next group's conic or from a measured
-        // orbit with no node), instead of only its traced line ahead.
+        // orbit it cannot place), instead of only its traced line ahead.
         [Fact]
         public void StayEllipse_NoElements_DrawsTheTracedLineAhead()
         {
@@ -334,7 +334,8 @@ namespace Parsek.Tests
             Assert.False(none.HasStayOrbit);
             Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseNoElements, none.Reason);
 
-            // The measured tier carries no node, argument of periapsis or anomaly: refused.
+            // A measured orbit the stay decision cannot lower (here no initial-rotation source):
+            // refused (the measured tier's own cells are MeasuredStayDecisionTests).
             var measured = MapLineFixtures.InOrbit(tier: ProfileEvidenceTier.Measured);
             var refused = Plan(Stay(measured), segs, 300, NoVessel(true));
             Assert.False(refused.Draw);
@@ -601,21 +602,43 @@ namespace Parsek.Tests
         {
             int n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
             int start = 0, end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, n, ref start, ref end);
             Assert.Equal(n, start);
             Assert.Equal(179, end);
             start = 100; end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, n, ref start, ref end);
             Assert.Equal(100, start); // the head clip's later start stays
 
             start = 0; end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, n, ref start, ref end);
             Assert.Equal(0, start);
             Assert.Equal(179 - n, end);
             start = 150; end = 179;
-            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, ref start, ref end);
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, n, ref start, ref end);
             Assert.Equal(150, start);
             Assert.Equal(151, end); // never at or below the clipped start
+        }
+
+        // catches (todo MAP-SEAM-BRIDGE-SMOOTH-CURVES): the arc under a bridge trimmed by the
+        // fixed merge count instead of the bridge's own join, leaving a hole between a short
+        // bridge's join and the arc, or a join outside [1, BridgeMergeSampleCount].
+        [Fact]
+        public void TrimArcUnderBridge_TrimsToTheJoinIndex()
+        {
+            int n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
+            int start = 0, end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, 12, ref start, ref end);
+            Assert.Equal(12, start);
+            start = 0; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(true, 180, 12, ref start, ref end);
+            Assert.Equal(179 - 12, end);
+            // Clamped: a join of 0 still trims the seam sample, a join past the cap trims the cap.
+            start = 0; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, 0, ref start, ref end);
+            Assert.Equal(1, start);
+            start = 0; end = 179;
+            GhostTrajectoryPolylineRenderer.TrimArcUnderBridge(false, 180, 500, ref start, ref end);
+            Assert.Equal(n, start);
         }
 
         // catches (review note 3): a non-stay conic stored over more than one period (an
