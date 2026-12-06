@@ -20,10 +20,11 @@ id = "RW-9-strategy-repair-rebuy"
 # THE SECOND REPAIR (re-pinned 2026-12-06, owner ruling 2026-12-06, todo
 # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED; design 14.4 "Bought earlier than the timeline").
 # Until the ruling a repair of the same facility after the rewind was refused (the KB-2
-# backstop) and the todo's "re-buy" could not reach stock. A repair is now refused only by a
-# covering committed repair of cost 0; this one costs 2000, so the second repair is ALLOWED
-# EARLIER (`Allowing facility repair: ... 1 paid committed future repair(s) left to the intact
-# rule`), stock charges it at the discount and its two legs name it. At the crossing the
+# backstop) and the todo's "re-buy" could not reach stock. A covering committed repair now
+# refuses no repair at any cost (a free one included, owner ruling 2026-12-06 23:32), so the
+# second repair is ALLOWED EARLIER (`Allowing facility repair: ... 1 committed future
+# repair(s) left to the intact rule`, `laterRowFree=false` for this 2000 row), stock charges
+# it at the discount and its two legs name it. At the crossing the
 # committed repair finds the annex intact (`FacilityRepair not charged: ... already intact`,
 # FacilityAlreadyIntact) and its legs, which follow their cause, are not counted either, so the
 # pools after the crossing still equal the pools after the original repair. NOT FLOWN IN THIS
@@ -165,7 +166,7 @@ required = [
   "MISSIONMARK label=rw9-before-repair ut=(?:(?!MISSIONMARK label=rw9-repaired )[\\s\\S])*?Strategy conversion recorded: type=ReputationPenalty, currency=Reputation, delta=-1\\.25, UT=(?:18589|18590)[0-9]\\.[0-9], reason=StructureRepair",
 
   # ---- after the rewind: the second repair, allowed earlier, discounted again ----
-  "MISSIONMARK label=rw9-before-early ut=(?:(?!MISSIONMARK label=rw9-repaired-early )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[FacilityRepairPatch\\] Allowing facility repair: 'SpaceCenter/ResearchAndDevelopment' - destroyedBuildings=1, 1 paid committed future repair\\(s\\) left to the intact rule, first building='SpaceCenter/ResearchAndDevelopment/Facility/ForeverAlone' ut=(?:18589|18590)[0-9] cost=[1-9][0-9]*: ",
+  "MISSIONMARK label=rw9-before-early ut=(?:(?!MISSIONMARK label=rw9-repaired-early )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[FacilityRepairPatch\\] Allowing facility repair: 'SpaceCenter/ResearchAndDevelopment' - destroyedBuildings=1, 1 committed future repair\\(s\\) left to the intact rule, first building='SpaceCenter/ResearchAndDevelopment/Facility/ForeverAlone' ut=(?:18589|18590)[0-9] cost=[1-9][0-9]*: ",
   "MISSIONMARK label=rw9-before-early ut=(?:(?!MISSIONMARK label=rw9-repaired-early )[\\s\\S])*?kscaction action=repair-facility target=SpaceCenter/ResearchAndDevelopment applied=true",
   "MISSIONMARK label=rw9-before-early ut=(?:(?!MISSIONMARK label=rw9-crossed )[\\s\\S])*?Strategy conversion recorded: type=FundsEarning, currency=Funds, delta=1\\.0000[0-9]*, UT=[0-9.]+, reason=StructureRepair",
   "MISSIONMARK label=rw9-before-early ut=(?:(?!MISSIONMARK label=rw9-crossed )[\\s\\S])*?Strategy conversion recorded: type=ReputationPenalty, currency=Reputation, delta=-1\\.25, UT=[0-9.]+, reason=StructureRepair",

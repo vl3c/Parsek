@@ -9,7 +9,7 @@ id = "KB-2-ksc-repair-block-after-rewind"
 # row. Repairing it again now put a second repair of the same collapse in the ledger and
 # the funds walk charged both. The fix refuses the repair and greys the facility menu's
 # Repair button with the ReservationExplanation text, both off ONE predicate
-# (StockUiReservationPredicates.IsFacilityRepairBlocked over
+# (then StockUiReservationPredicates.IsFacilityRepairBlocked, since deleted, over
 # CommittedRepairCoveringDestruction), refused FIRST in the RepairFacility(bool) prefix so
 # a refused repair debits nothing. Headless-proven by FacilityRepairBlockTests; this lane
 # is its first live run.
@@ -28,13 +28,13 @@ id = "KB-2-ksc-repair-block-after-rewind"
 #
 # RE-PINNED 2026-12-06: THE REPAIR IS NOW ALLOWED EARLIER (owner ruling 2026-12-06, todo
 # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED; design parsek-game-actions-and-resources-recorder-
-# design.md 14.4, "Bought earlier than the timeline"). Since the ruling a repair is refused
-# only by a covering committed repair of cost 0 (StockUiReservationPredicates.
-# FacilityRepairHolders): a PAID covering repair is left to the walk's intact rule, which
-# finds the building already intact at the committed row and charges nothing there
+# design.md 14.4, "Bought earlier than the timeline"). Since the ruling (23:32: a free
+# later repair does not hold it either) no covering committed repair refuses a repair, at
+# any cost: every covering repair is left to the walk's intact rule, which finds the
+# building already intact at the committed row and charges nothing there
 # (FundsModule.ShouldChargeFacilityRepair; the row reads "Not counted", FacilityAlreadyIntact).
 # The repair rule reads no capture number, so the fixture's unnumbered row (a ledger load
-# stamps no `cseq`) is paid and does not block. The lane's old refusal is now the
+# stamps no `cseq`) does not block either. The lane's old refusal is now the
 # allowed-earlier path; RW-27 is its facility-upgrade twin. NEVER FLOWN in this shape.
 #
 # WHAT IT PROVES, each pinned below:
@@ -45,9 +45,10 @@ id = "KB-2-ksc-repair-block-after-rewind"
 #       earlier), note on the ...", and the "left to the walk's intact rule" line. No
 #       decorate / record line marks it, and no greyed state. The hover photographs the note.
 #   (b) THE ALLOWED CLICK. KscAction repair-facility makes the menu's own RepairFacility(true)
-#       call: the prefix allows it with the Info line "Allowing facility repair: ... 1 paid
+#       call: the prefix allows it with the Info line "Allowing facility repair: ... 1
 #       committed future repair(s) left to the intact rule, first building='...OuterDish'
-#       ut=80000 cost=4000", stock debits 4000 (StructureRepair), the dish is repaired and one
+#       ut=80000 cost=4000: ... laterRowFree=false", stock debits 4000 (StructureRepair), the
+#       dish is repaired and one
 #       FacilityRepair row is recorded now.
 #   (c) THE COMMITTED REPAIR NOT CHARGED. The walk after the click finds the dish intact at
 #       the committed row (`FacilityRepair not charged: building '...OuterDish' is already
@@ -63,7 +64,8 @@ id = "KB-2-ksc-repair-block-after-rewind"
 #
 # PRE-REGISTERED READINGS (check these first if the first flight reds):
 #   - `Blocking facility repair` with REJECTED `repair-not-applied`: the build predates the
-#     ruling (no `left to the intact rule` literal in the DLL).
+#     ruling (the committed-repair refusal was deleted with it; no `laterRowFree=` literal
+#     in the DLL).
 #   - `Purchase refused, reserved for later costs: facility repair` (Repair `kind=
 #     ContractReserve` or similar, interactable=false): the free money after the committed
 #     rows is below 4000 on this host. A host reading, not the ruling; read the reserve line's
@@ -136,13 +138,13 @@ count = { min = 3, max = 3 }
 required = [
   # (a) the menu's own decoration pass: Repair not marked, the note in the reason's slot.
   "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] note screen=FacilityMenu tab=Repair item=SpaceCenter/TrackingStation note=\"Repaired on [^\"]+ on timeline\\. You can repair earlier: the later repair is then not charged\\.\"",
-  "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] FacilityMenu SpaceCenter/TrackingStation Repair left to stock \\([^)]*\\): every covering committed future repair is paid, left to the walk's intact rule \\(allowed earlier\\)",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] FacilityMenu SpaceCenter/TrackingStation Repair left to stock \\([^)]*\\): every covering committed future repair is left to the walk's intact rule \\(allowed earlier\\)",
   "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] FacilityMenu SpaceCenter/TrackingStation: Repair left clickable \\(allowed earlier\\), note on the ",
   # ...and the stock control as stock holds it at capture time: clickable.
   "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] control label=kb2-facility-menu screen=FacilityMenu name=Repair:SpaceCenter/TrackingStation state=- interactable=true visible=true",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] stockscreen ok screen=facilitymenu act=hover item=repair ",
   # (b) the allowed click, charged once now.
-  "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[FacilityRepairPatch\\] Allowing facility repair: 'SpaceCenter/TrackingStation' - destroyedBuildings=1, 1 paid committed future repair\\(s\\) left to the intact rule, first building='SpaceCenter/TrackingStation/Facility/OuterDish' ut=80000 cost=4000: ",
+  "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[FacilityRepairPatch\\] Allowing facility repair: 'SpaceCenter/TrackingStation' - destroyedBuildings=1, 1 committed future repair\\(s\\) left to the intact rule, first building='SpaceCenter/TrackingStation/Facility/OuterDish' ut=80000 cost=4000: charged now, the later repair finds the building intact and is not charged, laterRowFree=false ",
   "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?FacilityRepair scope open: facility='\\S*TrackingStation' destroyedBuildings=1 ",
   "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?Game state: FundsChanged -4000 \\(StructureRepair\\)",
   "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?Game state: BuildingRepaired '\\S*/OuterDish' cost=([0-9.]+) [\\s\\S]*?kscaction action=repair-facility target=SpaceCenter/TrackingStation applied=true manifestKind=facility-repair observedAfter=repaired=1 cost=\\1 fundsDelta=-\\1 ",

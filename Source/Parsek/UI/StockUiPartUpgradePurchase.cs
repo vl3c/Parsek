@@ -163,7 +163,9 @@ namespace Parsek
                             ? " (first ut=" + left[0].UT.ToString("F0", ic) + " cseq=" + left[0].CaptureSequence.ToString(ic)
                               + " cost=" + left[0].Amount.ToString("F0", ic) + ")"
                             : "")
-                        + ": charged now, the later row is not charged nowUT="
+                        + ": charged now, the later row is not charged, laterRowFree="
+                        + (left.Count > 0 && StockUiReservationPredicates.IsFreeOnTimeline(left[0]) ? "true" : "false")
+                        + " nowUT="
                         + CommittedFutureIndexCache.CurrentUT().ToString("F0", ic));
                     return false;
                 }

@@ -151,8 +151,8 @@ namespace Parsek
         /// a repair row never claims one. A facility level change names the Rebuild, and the
         /// Upgrade too only when the row itself holds it (a Rebuild, or an upgrade with no
         /// capture number; owner ruling 2026-12-06). A research, part or part upgrade row
-        /// names its control only when the row itself holds it (no capture number, or cost 0,
-        /// <c>StockUiReservationPredicates.HoldsEarlierPurchase</c>), and a row the walk does
+        /// names its control only when the row itself holds it (no capture number, whatever it
+        /// costs, <c>StockUiReservationPredicates.HoldsEarlierPurchase</c>), and a row the walk does
         /// not count (<see cref="TimelineEntry.IsEffective"/> false) names nothing.
         /// </summary>
         internal static string ForTimelineRow(
@@ -189,10 +189,10 @@ namespace Parsek
             switch (kind)
             {
                 case CommittedFutureKind.TechResearch:
-                    // Only a row that itself holds the research (no capture number, or a
-                    // free unlock; owner ruling 2026-12-06) names it.
+                    // Only a row that itself holds the research (no capture number; owner
+                    // ruling 2026-12-06, a free unlock included) names it.
                     return StockUiReservationPredicates.IsTechResearchBlocked(index, key, currentUT)
-                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence, row.Cost))
+                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence))
                         ? "Research in R&D" : null;
                 case CommittedFutureKind.ContractAccept:
                     return StockUiReservationPredicates.IsContractAcceptBlocked(index, key, currentUT)
@@ -244,11 +244,11 @@ namespace Parsek
                         ? "Deactivate in Administration" : null;
                 case CommittedFutureKind.PartPurchase:
                     return partPurchaseBlocked != null && partPurchaseBlocked(key)
-                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence, row.FundsSpent))
+                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence))
                         ? "Purchase for this part" : null;
                 case CommittedFutureKind.PartUpgradePurchase:
                     return upgradePurchaseBlocked != null && upgradePurchaseBlocked(key)
-                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence, row.FundsSpent))
+                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence))
                         ? "Purchase for this part upgrade" : null;
                 default:
                     return null;
@@ -344,23 +344,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The facility-repair explanation over the repairs timeline makes later that already
-        /// cover the facility's current destruction (UT ascending, one per destroyed building).
-        /// Stock repairs a facility's buildings together, so the rows usually share one date;
-        /// distinct dates are all listed, because the block lifts only once the clock passes
-        /// the last one.
-        /// </summary>
-        internal static ReservationText FacilityRepair(
-            IReadOnlyList<CommittedFutureEntry> coveringRepairs, Func<double, string> formatDate)
-        {
-            return FacilityRows(coveringRepairs, "Repaired", formatDate);
-        }
-
-        /// <summary>
         /// The Rebuild explanation: every committed future row that holds the facility menu's
         /// "Rebuild lvl N" (its level changes, and the repairs that cover its current
         /// destruction, which the Rebuild's free repair would rewrite), UT ascending. One kind
-        /// alone reads exactly as the Upgrade or the Repair button does.
+        /// alone reads exactly as the Upgrade block or a repair row does (<c>Repaired on ...</c>).
         /// </summary>
         internal static ReservationText FacilityRebuild(
             IReadOnlyList<CommittedFutureEntry> blockingRows, Func<double, string> formatDate)
@@ -428,6 +415,11 @@ namespace Parsek
         /// "the timeline").</summary>
         internal const string OnTimeline = " on timeline.";
 
+        /// <summary>The closing of a note's first sentence when the row it names costs
+        /// nothing on timeline (a free unlock, a part bought free with a paid sibling, a
+        /// repair that came free with a level change).</summary>
+        internal const string OnTimelineAtNoCost = " on timeline at no cost.";
+
         /// <summary>The opening of every note's second sentence (a marker the in-game cells
         /// and the harness lanes read).</summary>
         internal const string EarlierNoteMarker = "You can ";
@@ -444,20 +436,42 @@ namespace Parsek
             return fact + OnTimeline + " " + EarlierNoteMarker + verb + " earlier: " + laterRow + " is then not charged.";
         }
 
+        /// <summary>
+        /// The note when the row it names is free on timeline (owner ruling 2026-12-06 23:32:
+        /// a later free row does not block paying earlier, it is the player's choice):
+        /// <c>&lt;fact&gt; on timeline at no cost. You can &lt;verb&gt; earlier, but you pay for
+        /// it now.</c>
+        /// </summary>
+        private static string EarlierNoteFree(string fact, string verb)
+        {
+            return fact + OnTimelineAtNoCost + " " + EarlierNoteMarker + verb + " earlier, but you pay for it now.";
+        }
+
+        private static bool IsFree(CommittedFutureEntry row)
+        {
+            return StockUiReservationPredicates.IsFreeOnTimeline(row);
+        }
+
         /// <summary>The R&amp;D node's note: <c>Researched on D on timeline. You can research
-        /// earlier: the later research is then not charged.</c> Null for a null row.</summary>
+        /// earlier: the later research is then not charged.</c>, or for a free unlock
+        /// <c>Researched on D on timeline at no cost. You can research earlier, but you pay for
+        /// it now.</c> Null for a null row.</summary>
         internal static string TechEarlierNote(CommittedFutureEntry row, Func<double, string> formatDate)
         {
             if (row == null) return null;
-            return EarlierNote("Researched on " + FormatDate(row.UT, formatDate), "research", "the later research");
+            string fact = "Researched on " + FormatDate(row.UT, formatDate);
+            return IsFree(row) ? EarlierNoteFree(fact, "research") : EarlierNote(fact, "research", "the later research");
         }
 
         /// <summary>A part's or a part upgrade's note: <c>Purchased on D on timeline. You can
-        /// purchase earlier: the later purchase is then not charged.</c> Null for a null row.</summary>
+        /// purchase earlier: the later purchase is then not charged.</c>, or for a free row
+        /// <c>Purchased on D on timeline at no cost. You can purchase earlier, but you pay for
+        /// it now.</c> Null for a null row.</summary>
         internal static string PurchaseEarlierNote(CommittedFutureEntry row, Func<double, string> formatDate)
         {
             if (row == null) return null;
-            return EarlierNote("Purchased on " + FormatDate(row.UT, formatDate), "purchase", "the later purchase");
+            string fact = "Purchased on " + FormatDate(row.UT, formatDate);
+            return IsFree(row) ? EarlierNoteFree(fact, "purchase") : EarlierNote(fact, "purchase", "the later purchase");
         }
 
         /// <summary>
@@ -476,16 +490,27 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The Repair button's note over the paid, counted covering repairs (UT ascending), or
-        /// null for none: <c>Repaired on D on timeline. You can repair earlier: the later
-        /// repair is then not charged.</c> (distinct dates are all listed).
+        /// The Repair button's note over the counted covering repairs (UT ascending), or null
+        /// for none; distinct dates are all listed. Every row paid: <c>Repaired on D on
+        /// timeline. You can repair earlier: the later repair is then not charged.</c>. Every
+        /// row free: <c>Repaired on D on timeline at no cost. You can repair earlier, but you
+        /// pay for it now.</c>. Some free, some paid: <c>Repaired on A and B on timeline. You
+        /// can repair earlier: you pay for it now, and no later repair is charged.</c>
         /// </summary>
         internal static string FacilityRepairEarlierNote(
             IReadOnlyList<CommittedFutureEntry> rows, Func<double, string> formatDate)
         {
             if (rows == null || rows.Count == 0) return null;
-            return EarlierNote(FacilityRowsPhrase(rows, formatDate), "repair",
-                rows.Count == 1 ? "the later repair" : "each later repair");
+            int free = 0;
+            for (int i = 0; i < rows.Count; i++)
+                if (IsFree(rows[i])) free++;
+            string fact = FacilityRowsPhrase(rows, formatDate);
+            if (free == rows.Count)
+                return EarlierNoteFree(fact, "repair");
+            if (free > 0)
+                return fact + OnTimeline + " " + EarlierNoteMarker
+                    + "repair earlier: you pay for it now, and no later repair is charged.";
+            return EarlierNote(fact, "repair", rows.Count == 1 ? "the later repair" : "each later repair");
         }
 
         /// <summary>

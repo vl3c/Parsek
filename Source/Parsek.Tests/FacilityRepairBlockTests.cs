@@ -11,12 +11,12 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE: a facility whose destroyed building's
-    /// destruction a committed row of cost 0 already repairs later has its Repair refused
-    /// (<see cref="FacilityRepairBlock"/>, run first in the <c>RepairFacility</c> prefix) and
-    /// its facility menu Repair button greyed with the same text
-    /// (<see cref="StockUiDecorationQuery.ForFacilityMenuRepair"/>). The predicate, the
-    /// explanation, the log lines, the pairing and the stock members read.
+    /// KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE, narrowed to nothing by the owner rulings of
+    /// 2026-12-06: a committed repair that covers a destroyed building's destruction no
+    /// longer holds the facility's Repair, paid or free (the repair is left to the walk's
+    /// intact rule, <c>FacilityRepairEarlierThanCommittedTests</c>); it still holds the
+    /// Upgrade and the Rebuild. The covering rule those read, the Repair button's note and
+    /// allow lines, the replay bypass and the stock members.
     /// </summary>
     [Collection("Sequential")]
     public class FacilityRepairBlockTests : IDisposable
@@ -73,9 +73,6 @@ namespace Parsek.Tests
         private static GameAction Destroy(double ut, string buildingId) =>
             new GameAction { UT = ut, Type = GameActionType.FacilityDestruction, FacilityId = buildingId };
 
-        // Cost 0 by default: since the owner ruling of 2026-12-06 only a covering repair of cost
-        // 0 holds the Repair button (a paid one is allowed earlier,
-        // FacilityRepairEarlierThanCommittedTests), so the block cells here use a free row.
         private static GameAction Repair(double ut, string buildingId, float cost = 0f) =>
             new GameAction { UT = ut, Type = GameActionType.FacilityRepair, FacilityId = buildingId, FacilityCost = cost };
 
@@ -85,8 +82,8 @@ namespace Parsek.Tests
         private static List<FacilityRepairCapture.BuildingRepairInput> Pad(bool padDestroyed, bool towerDestroyed = false) =>
             new List<FacilityRepairCapture.BuildingRepairInput> { B(PadBuilding, padDestroyed), B(PadTower, towerDestroyed) };
 
-        private static string Expected(string date) =>
-            "Repaired on " + date + ", blocked by timeline until then.";
+        private static bool Covered(CommittedFutureIndex index, IEnumerable<FacilityRepairCapture.BuildingRepairInput> b, double now) =>
+            StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, b, now).Count > 0;
 
         // ---------------- index ----------------
 
@@ -109,67 +106,47 @@ namespace Parsek.Tests
             Assert.Contains("destroy=1 repair=1 ", index.DescribeCounts());
         }
 
-        // ---------------- predicate ----------------
-
-        [Fact]
-        public void Blocked_DestroyedBuilding_WithACommittedFutureRepair_ExplainsWithTheRepairDate()
-        {
-            Ledger.AddAction(Destroy(100, PadBuilding));
-            Ledger.AddAction(Repair(1000, PadBuilding));
-            var index = CommittedFutureIndexCache.Current;
-
-            Assert.True(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(true), 500));
-            var text = StockUiReservationPredicates.ExplainFacilityRepair(index, Pad(true), 500, Fmt);
-            Assert.Equal("Repaired on D10", text.Title);
-            Assert.Equal(Expected("D10"), text.Body);
-            Assert.DoesNotContain("SpaceCenter", text.Body);
-        }
+        // ---------------- the covering rule (Upgrade and Rebuild still read it) ----------------
 
         [Theory]
-        [InlineData(1000.0)]
-        [InlineData(5000.0)]
-        public void NotBlocked_AtAndAfterTheCommittedRepair(double now)
+        [InlineData(500.0, true)]
+        [InlineData(1000.0, false)]
+        [InlineData(5000.0, false)]
+        public void Covered_ADestroyedBuilding_UntilTheCommittedRepair(double now, bool covered)
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(
-                CommittedFutureIndexCache.Current, Pad(true), now));
+            Assert.Equal(covered, Covered(CommittedFutureIndexCache.Current, Pad(true), now));
         }
 
         [Fact]
-        public void NotBlocked_AnotherBuilding_AnIntactBuilding_NoRows_OrNoBuildings()
+        public void NotCovered_AnotherBuilding_AnIntactBuilding_NoRows_OrNoBuildings()
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
             var index = CommittedFutureIndexCache.Current;
 
             // Another facility's destroyed building.
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index,
-                new[] { B(VabBuilding, true) }, 500));
+            Assert.False(Covered(index, new[] { B(VabBuilding, true) }, 500));
             // The same facility, but only the tower (no committed repair) is destroyed.
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(false, true), 500));
+            Assert.False(Covered(index, Pad(false, true), 500));
             // The covered building is intact now (stock's Repair would not touch it).
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(false), 500));
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, null, 500));
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(null, Pad(true), 500));
-
-            CommittedFutureIndexCache.ResetForTesting();
-            Ledger.ResetForTesting();
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(
-                CommittedFutureIndexCache.Current, Pad(true), 500));
+            Assert.False(Covered(index, Pad(false), 500));
+            Assert.False(Covered(index, null, 500));
+            Assert.False(Covered(null, Pad(true), 500));
         }
 
         [Fact]
-        public void NotBlocked_WhenACommittedDestructionComesFirst_TheLiveDestructionIsANewOne()
+        public void NotCovered_WhenACommittedDestructionComesFirst_TheLiveDestructionIsANewOne()
         {
             // Rewound to before the committed destruction; the player destroyed the pad live.
             Ledger.AddAction(Destroy(300, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
             var index = CommittedFutureIndexCache.Current;
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(true), 200));
+            Assert.False(Covered(index, Pad(true), 200));
             Assert.Null(StockUiReservationPredicates.CommittedRepairCoveringDestruction(index, PadBuilding, 200));
             // Past the committed destruction, the committed repair covers it again.
-            Assert.True(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(true), 400));
+            Assert.True(Covered(index, Pad(true), 400));
             // A destruction and a repair at the same UT do not cover a destruction before them.
             Ledger.AddAction(Destroy(2000, PadBuilding));
             Ledger.AddAction(Repair(2000, PadBuilding));
@@ -178,30 +155,26 @@ namespace Parsek.Tests
                 CommittedFutureIndexCache.Current, PadBuilding, 1500));
         }
 
-        // catches: a repair the walk does not charge (a repair after a repair, Effective=false,
-        // STOCK-UI-RESERVATION-OVERLAYS-2026-09-25's display bullet) dropping out of the
-        // index or holding an intact building. The row stays: it holds Repair only while stock
-        // shows the building destroyed and the walk has it intact, i.e. a destruction no
-        // ledger row carries yet (a flight not committed). When that flight's destruction row
-        // lands before it, this row is the one the walk charges, so a repair now would be a
-        // second charge.
+        // catches: a repair the walk does not charge (a repair after a repair) dropping out of
+        // the index. It covers only while stock shows the building destroyed and the walk has
+        // it intact, i.e. a destruction no ledger row carries yet (a flight not committed).
         [Fact]
-        public void AnUnchargedRepairAfterARepair_HoldsOnlyAnUnledgeredDestruction()
+        public void AnUnchargedRepairAfterARepair_CoversOnlyAnUnledgeredDestruction()
         {
             Ledger.AddAction(Destroy(50, PadBuilding));
             Ledger.AddAction(Repair(100, PadBuilding));
             Ledger.AddAction(Repair(400, PadBuilding));
             var index = CommittedFutureIndexCache.Current;
 
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(false), 200));
-            Assert.True(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(true), 200));
+            Assert.False(Covered(index, Pad(false), 200));
+            Assert.True(Covered(index, Pad(true), 200));
             Assert.Equal(400.0,
                 StockUiReservationPredicates.CommittedRepairCoveringDestruction(index, PadBuilding, 200).UT);
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(true), 400));
+            Assert.False(Covered(index, Pad(true), 400));
         }
 
         [Fact]
-        public void Blocked_TwoBuildingsRepairedOnDifferentDates_ListsBoth_AndLiftsBuildingByBuilding()
+        public void TwoBuildingsRepairedOnDifferentDates_CoverBuildingByBuilding()
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Destroy(100, PadTower));
@@ -209,54 +182,49 @@ namespace Parsek.Tests
             Ledger.AddAction(Repair(2000, PadTower));
             var index = CommittedFutureIndexCache.Current;
 
-            var both = StockUiReservationPredicates.ExplainFacilityRepair(index, Pad(true, true), 500, Fmt);
-            Assert.Equal("Repaired on D10 and D20, blocked by timeline until then.", both.Body);
+            var both = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, Pad(true, true), 500);
+            Assert.Equal(new[] { 1000.0, 2000.0 }, both.Select(e => e.UT).ToArray());
             // The pad is repaired by the walk at 1000; the tower is still covered.
-            Assert.True(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Pad(false, true), 1500));
-            Assert.Equal(Expected("D20"),
-                StockUiReservationPredicates.ExplainFacilityRepair(index, Pad(false, true), 1500, Fmt).Body);
+            var tower = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, Pad(false, true), 1500);
+            Assert.Equal(2000.0, tower.Single().UT);
         }
 
-        [Fact]
-        public void Explanation_NamesTheCommittedFlight_WhenOneFlightRepairedIt()
-        {
-            var entry = new CommittedFutureEntry(CommittedFutureKind.FacilityRepair, PadBuilding, 1000, "rec-1", "Pad Fixer");
-            var text = ReservationExplanation.FacilityRepair(new[] { entry }, Fmt);
-            Assert.Equal("Repaired on D10, blocked by timeline until then.", text.Body);
-            Assert.Equal("Repaired later, blocked by timeline.",
-                ReservationExplanation.FacilityRepair(new CommittedFutureEntry[0], Fmt).Body);
-        }
+        // ---------------- menu decoration: never marked, never refused ----------------
 
-        // ---------------- menu decoration ----------------
-
-        [Fact]
-        public void ForFacilityMenuRepair_MarksAndBlocks_AndReplayLeavesItStock()
+        // catches: a free covering repair still greying Repair (owner ruling 2026-12-06 23:32:
+        // paying earlier for what the timeline gets free is the player's choice).
+        [Theory]
+        [InlineData(0f)]
+        [InlineData(4000f)]
+        public void ForFacilityMenuRepair_NeverMarksOrBlocks_ACoveredRepairCarriesTheNote(float cost)
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
-            Ledger.AddAction(Repair(1000, PadBuilding));
+            Ledger.AddAction(Repair(1000, PadBuilding, cost));
             var index = CommittedFutureIndexCache.Current;
 
             var d = StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, LaunchPadId, Pad(true), false, Fmt);
             Assert.Equal(StockUiScreen.FacilityMenu, d.Screen);
             Assert.Equal(StockUiDecorationQuery.FacilityMenuRepairTab, d.Tab);
-            Assert.Equal(StockUiDecorationKind.FacilityRepair, d.Kind);
+            Assert.Equal(StockUiDecorationKind.None, d.Kind);
             Assert.Equal(LaunchPadId, d.Id);
-            Assert.True(d.Marked);
-            Assert.True(d.Blocked);
-            Assert.Equal(1000, d.UT);
-            Assert.Equal(Expected("D10"), d.Why);
-            Assert.True(StockUiFacilityDecoration.Decide(d).DisableUpgrade);
+            Assert.False(d.Marked);
+            Assert.False(d.Blocked);
+            Assert.False(StockUiFacilityDecoration.Decide(d).DisableUpgrade);
+            Assert.Equal(cost > 0f
+                    ? "Repaired on D10 on timeline. You can repair earlier: the later repair is then not charged."
+                    : "Repaired on D10 on timeline at no cost. You can repair earlier, but you pay for it now.",
+                d.Note);
 
             var replay = StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, LaunchPadId, Pad(true), true, Fmt);
-            Assert.False(replay.Marked);
-            Assert.False(replay.Blocked);
+            Assert.False(replay.Marked || replay.Blocked);
+            Assert.Null(replay.Note);
             var after = StockUiDecorationQuery.ForFacilityMenuRepair(index, 1000, LaunchPadId, Pad(true), false, Fmt);
             Assert.False(after.Blocked);
-            Assert.Equal(StockUiDecorationKind.None, after.Kind);
+            Assert.Null(after.Note);
         }
 
         [Fact]
-        public void LogFacilityMenuRepair_MarkedIsThePassItemLine_UnmarkedSaysWhy()
+        public void LogFacilityMenuRepair_TheNoteIsItsOwnLine_UnmarkedSaysWhy()
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
@@ -265,8 +233,9 @@ namespace Parsek.Tests
             var d = StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, LaunchPadId, Pad(true), false, Fmt);
             StockUiDecorationQuery.LogFacilityMenuRepair(d, false, true, "values modified");
             Assert.Contains(logLines, l => l.Contains("[VERBOSE][StockUiOverlay]")
-                && l.Contains("decorate screen=FacilityMenu tab=Repair item=SpaceCenter/LaunchPad kind=FacilityRepair "
-                    + "marked=true blocked=true why=\"Repaired on D10, blocked by timeline until then."));
+                && l.Contains("note screen=FacilityMenu tab=Repair item=SpaceCenter/LaunchPad note=\"Repaired on D10 on timeline at no cost."));
+            Assert.Contains(logLines, l => l.Contains(
+                "FacilityMenu SpaceCenter/LaunchPad Repair left to stock (values modified): every covering committed future repair is left to the walk's intact rule (allowed earlier)"));
 
             StockUiDecorationQuery.LogFacilityMenuRepair(
                 StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, VabId, new[] { B(VabBuilding, false) }, false, Fmt),
@@ -283,65 +252,42 @@ namespace Parsek.Tests
                 "FacilityMenu SpaceCenter/LaunchPad Repair left to stock (values modified): no committed future repair covers the destruction"));
             Assert.Contains(logLines, l => l.Contains(
                 "Repair left to stock (timeline changed): action replay in progress"));
-            // The unmarked sentence is not a `decorate` line, so the GUI mirror never reads it as a row.
-            Assert.DoesNotContain(logLines, l => l.Contains("Repair left to stock") && l.Contains("decorate "));
+            // No Repair line is a `decorate` line: the GUI mirror never reads one as a mark.
+            Assert.DoesNotContain(logLines, l => l.Contains("decorate ") && l.Contains("tab=Repair"));
         }
 
-        // ---------------- pairing: the greyed set == the refused set ----------------
+        // ---------------- the allow line ----------------
 
         [Fact]
-        public void Pairing_TheGreyedRepairIsExactlyTheRefusedRepair_WithTheSameText()
+        public void AllowLine_NamesTheFirstCoveringRepair_WithLaterRowFree_AndNeverShowsADialog()
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
             Ledger.AddAction(Destroy(100, VabBuilding));
-            Ledger.AddAction(Repair(50, VabBuilding));
+            Ledger.AddAction(Repair(2000, VabBuilding, 3000f));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
 
-            var cases = new[]
-            {
-                (id: LaunchPadId, buildings: Pad(true)),
-                (id: VabId, buildings: new List<FacilityRepairCapture.BuildingRepairInput> { B(VabBuilding, true) }),
-            };
-            var greyed = cases.Where(c => StockUiFacilityDecoration.Decide(StockUiDecorationQuery.ForFacilityMenuRepair(
-                CommittedFutureIndexCache.Current, 500, c.id, c.buildings, false,
-                ReservationExplanation.DefaultDateFormatter)).DisableUpgrade).Select(c => c.id).ToArray();
-            var refused = cases.Where(c => FacilityRepairBlock.TryBlockFacilityRepairForBuildings(c.id, c.buildings))
-                .Select(c => c.id).ToArray();
+            FacilityRepairBlock.LogRepairAllowedForBuildings(LaunchPadId, Pad(true));
+            FacilityRepairBlock.LogRepairAllowedForBuildings(VabId,
+                new List<FacilityRepairCapture.BuildingRepairInput> { B(VabBuilding, true) });
+            FacilityRepairBlock.LogRepairAllowedForBuildings(LaunchPadId, Pad(false, true));
 
-            Assert.Equal(new[] { LaunchPadId }, greyed);
-            Assert.Equal(new[] { LaunchPadId }, refused);
-            var dialog = dialogs.Single();
-            Assert.Equal("Cannot repair \"Launch Pad\"", dialog.title);
-            Assert.Equal(StockUiDecorationQuery.ForFacilityMenuRepair(CommittedFutureIndexCache.Current, 500, LaunchPadId,
-                Pad(true), false, ReservationExplanation.DefaultDateFormatter).Why, dialog.reason);
-            Assert.DoesNotContain("SpaceCenter", dialog.reason);
+            Assert.Empty(dialogs);
+            Assert.DoesNotContain(logLines, l => l.Contains("Blocking facility repair"));
             Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
-                && l.Contains("Blocking facility repair: 'SpaceCenter/LaunchPad' - 1 destroyed building(s) of 1")
-                && l.Contains("ut=1000") && l.Contains("nowUT=500"));
+                && l.Contains("Allowing facility repair: 'SpaceCenter/LaunchPad' - destroyedBuildings=1, "
+                    + "1 committed future repair(s) left to the intact rule, first building='" + PadBuilding + "' ut=1000 cost=0: ")
+                && l.Contains("laterRowFree=true") && l.Contains("nowUT=500"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
+                && l.Contains("Allowing facility repair: 'SpaceCenter/VehicleAssemblyBuilding' - destroyedBuildings=1, 1 committed")
+                && l.Contains("cost=3000: ") && l.Contains("laterRowFree=false"));
             Assert.Contains(logLines, l => l.Contains("[VERBOSE][FacilityRepairPatch]")
-                && l.Contains("Allowing facility repair: 'SpaceCenter/VehicleAssemblyBuilding' - destroyedBuildings=1"));
+                && l.Contains("Allowing facility repair: 'SpaceCenter/LaunchPad' - destroyedBuildings=1, "
+                    + "no committed future repair covers the destruction"));
         }
 
         [Fact]
-        public void Pairing_TheRefusalLiftsWithTheGreyedButton_OnceTheClockPassesTheRepair()
-        {
-            Ledger.AddAction(Destroy(100, PadBuilding));
-            Ledger.AddAction(Repair(1000, PadBuilding));
-            foreach (double now in new[] { 150.0, 999.9, 1000.0, 3000.0 })
-            {
-                CommittedFutureIndexCache.NowUtProviderForTesting = () => now;
-                bool greyed = StockUiFacilityDecoration.Decide(StockUiDecorationQuery.ForFacilityMenuRepair(
-                    CommittedFutureIndexCache.Current, now, LaunchPadId, Pad(true), false, Fmt)).DisableUpgrade;
-                bool refused = FacilityRepairBlock.TryBlockFacilityRepairForBuildings(LaunchPadId, Pad(true));
-                Assert.Equal(now < 1000.0, greyed);
-                Assert.Equal(greyed, refused);
-            }
-            Assert.Equal(2, dialogs.Count);
-        }
-
-        [Fact]
-        public void Pairing_DuringReplay_NeitherTheMenuNorTheRefusalBlocks()
+        public void AllowLine_DuringReplay_SaysSo()
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
@@ -350,7 +296,7 @@ namespace Parsek.Tests
 
             Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(
                 CommittedFutureIndexCache.Current, 500, LaunchPadId, Pad(true), true, Fmt).Blocked);
-            Assert.False(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(LaunchPadId, Pad(true)));
+            FacilityRepairBlock.LogRepairAllowedForBuildings(LaunchPadId, Pad(true));
             Assert.Empty(dialogs);
             Assert.Contains(logLines, l => l.Contains("[FacilityRepairPatch]") && l.Contains("action replay in progress"));
         }

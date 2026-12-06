@@ -197,12 +197,11 @@ namespace Parsek.Tests
             Assert.Equal(StockScreenRepairFixture.DestroyedBuilding, covering[0].Key);
             Assert.Equal(StockScreenRepairFixture.RepairUT, covering[0].UT);
 
-            // The committed repair is paid (4000), so it is left to the walk's intact rule
-            // (owner ruling 2026-12-06; the repair rule reads no capture number, so this
-            // unnumbered row is allowed earlier too): the Repair button stays clickable and
-            // carries the allowed-earlier note in the slot its block reason used.
+            // The committed repair is left to the walk's intact rule (owner rulings 2026-12-06;
+            // no covering repair holds Repair, paid or free, numbered or not): the Repair
+            // button stays clickable and carries the allowed-earlier note in the slot its block
+            // reason used. The row is paid (4000), so the note is the paid variant.
             Assert.True(covering[0].Amount > 0f);
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, buildings, Now));
             Assert.Single(StockUiReservationPredicates.FacilityRepairsLeftToIntactRule(index, buildings, Now));
 
             var d = StockUiDecorationQuery.ForFacilityMenuRepair(index, Now, StockScreenRepairFixture.Facility,
@@ -223,25 +222,25 @@ namespace Parsek.Tests
             Assert.Equal(StockScreenRepairFixture.RepairUT, upgrade.UT);
         }
 
-        /// <summary>The lane's reach: past the covering repair the block lifts, and the
-        /// census sibling (dish intact, no repair row) never blocks - the negative
-        /// control's state.</summary>
+        /// <summary>The lane's reach: past the covering repair nothing covers the dish (no
+        /// note), and the census sibling (dish intact, no repair row) never has a covering
+        /// repair - the negative control's state.</summary>
         [Fact]
-        public void Index_BlockLiftsAfterTheRepair_AndTheCensusSiblingNeverBlocks()
+        public void Index_CoverLiftsAfterTheRepair_AndTheCensusSiblingIsNeverCovered()
         {
             var index = Index(StockScreenRepairFixture.FixtureName);
             var buildings = TrackingStationBuildings(StockScreenRepairFixture.FixtureName);
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, buildings,
+            Assert.Empty(StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, buildings,
                 StockScreenRepairFixture.RepairUT + 1));
             Assert.Empty(StockUiReservationPredicates.FacilityRepairsLeftToIntactRule(index, buildings,
                 StockScreenRepairFixture.RepairUT + 1));
 
             var censusBuildings = TrackingStationBuildings(StockScreenCensusFixture.FixtureName);
             Assert.DoesNotContain(censusBuildings, b => b.IsDestroyed);
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(
+            Assert.Empty(StockUiReservationPredicates.CommittedRepairsCoveringFacility(
                 Index(StockScreenCensusFixture.FixtureName), censusBuildings, Now));
             // Even with the dish down, the census ledger carries no repair to cover it.
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(
+            Assert.Empty(StockUiReservationPredicates.CommittedRepairsCoveringFacility(
                 Index(StockScreenCensusFixture.FixtureName), buildings, Now));
         }
 

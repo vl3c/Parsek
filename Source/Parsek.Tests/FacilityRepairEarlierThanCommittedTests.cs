@@ -8,14 +8,15 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Owner ruling 2026-12-06 for facility repairs: after a rewind the player may repair a
-    /// destroyed building earlier than the timeline does, paid from free money now, when the
-    /// covering committed repair is paid; the walk then finds the building intact at the
+    /// Owner rulings 2026-12-06 for facility repairs: after a rewind the player may repair a
+    /// destroyed building earlier than the timeline does, paid from free money now, whatever
+    /// the covering committed repair costs; the walk then finds the building intact at the
     /// committed repair and charges nothing for it (<c>FundsModule.ShouldChargeFacilityRepair</c>,
     /// <see cref="GameActionNotCountedReason.FacilityAlreadyIntact"/>). That rule reads walk
-    /// order alone, so a repair row with no capture number does not hold the Repair; only a
-    /// covering repair of cost 0 does. Upgrade and Rebuild stay blocked by a covering repair of
-    /// any cost (stock's free ResetStructures would rewrite it).
+    /// order alone, so a repair row with no capture number does not hold the Repair either,
+    /// and a covering repair of cost 0 does not (23:32: paying earlier for what the timeline
+    /// gets free is the player's choice). Upgrade and Rebuild stay blocked by a covering
+    /// repair of any cost (stock's free ResetStructures would rewrite it).
     /// </summary>
     [Collection("Sequential")]
     public class FacilityRepairEarlierThanCommittedTests : IDisposable
@@ -126,8 +127,6 @@ namespace Parsek.Tests
             double now = 1 * Year;
             var index = IndexOf(ledger);
 
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Down(), now));
-            Assert.Empty(StockUiReservationPredicates.FacilityRepairHolders(index, Down(), now));
             Assert.Single(StockUiReservationPredicates.FacilityRepairsLeftToIntactRule(index, Down(), now));
             var d = StockUiDecorationQuery.ForFacilityMenuRepair(index, now, Vab, Down(), replaying: false, formatDate: Fmt);
             Assert.False(d.Marked || d.Blocked);
@@ -164,7 +163,7 @@ namespace Parsek.Tests
         {
             GameAction committed;
             var ledger = OldTimeline(out committed, repairCseq: cseq);
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(IndexOf(ledger), Down(), 1 * Year));
+            Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(IndexOf(ledger), 1 * Year, Vab, Down(), false, Fmt).Blocked);
 
             ledger.Add(Repair(1 * Year, 20, 4000f));
             var funds = WalkFunds(ledger);
@@ -172,21 +171,88 @@ namespace Parsek.Tests
             Assert.Equal(96000.0, funds.GetRunningBalance(), 3);
         }
 
-        // A free covering repair still holds: repairing now would pay for what the timeline
-        // gets free.
+        // catches: a free covering repair still holding the Repair (owner ruling 2026-12-06
+        // 23:32: paying earlier for what the timeline gets free is the player's choice), and
+        // a walk that does not keep the early price for good.
         [Fact]
-        public void AFreeCoveringRepair_HoldsTheRepair_WithTheBlockText()
+        public void AFreeCoveringRepair_IsAllowedEarlier_WithTheFreeNote_AndOnlyTheEarlyPriceIsCharged()
         {
             GameAction committed;
             var ledger = OldTimeline(out committed, cost: 0f);
             var index = IndexOf(ledger);
 
-            Assert.True(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Down(), 1 * Year));
-            Assert.Null(StockUiReservationPredicates.NoteFacilityRepair(index, Down(), 1 * Year, Fmt));
             var d = StockUiDecorationQuery.ForFacilityMenuRepair(index, 1 * Year, Vab, Down(), replaying: false, formatDate: Fmt);
-            Assert.True(d.Marked && d.Blocked);
-            Assert.Null(d.Note);
-            Assert.Equal("Repaired on D30, blocked by timeline until then.", d.Why);
+            Assert.False(d.Marked || d.Blocked);
+            Assert.Equal(StockUiDecorationKind.None, d.Kind);
+            Assert.Equal("Repaired on D30 on timeline at no cost. You can repair earlier, but you pay for it now.", d.Note);
+            Assert.Equal(100000.0, WalkFunds(ledger, 1 * Year).GetAvailableFunds(), 3);
+
+            var early = Repair(1 * Year, 20, 4000f);
+            ledger.Add(early);
+            WalkFunds(ledger);
+            Assert.True(early.Effective);
+            Assert.False(committed.Effective);
+            Assert.Equal(GameActionNotCountedReason.FacilityAlreadyIntact, committed.NotCountedReason);
+            Assert.Equal(100000.0, WalkFunds(ledger, 1 * Year - 1).GetRunningBalance(), 3);
+            foreach (double at in new[] { 1 * Year, 3 * Year - 1, 3 * Year, 10 * Year })
+                Assert.Equal(96000.0, WalkFunds(ledger, at).GetRunningBalance(), 3);
+            Assert.Equal(96000.0, WalkFunds(ledger).GetRunningBalance(), 3);
+        }
+
+        // The free repair stock's Upgrade makes (ResetStructures) on the committed timeline:
+        // the player may now repair first (paying), after which the building is intact, the
+        // covering repair no longer covers anything and an Upgrade is no longer held by it
+        // (todo FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR stays open for the
+        // upgrade straight away).
+        [Fact]
+        public void AFreeRepairThatCameWithALevelChange_RepairFirst_ThenTheUpgradeIsNoLongerHeldByIt()
+        {
+            var ledger = Seeds(500000f);
+            ledger.Add(Destroy(0.5 * Year, 5));
+            var freeRepair = Repair(3 * Year, 9, 0f);
+            var upgrade = new GameAction
+            {
+                UT = 3 * Year, CaptureSequence = 10, Type = GameActionType.FacilityUpgrade,
+                FacilityId = Vab, ToLevel = 2, FacilityCost = 150000f
+            };
+            ledger.Add(freeRepair);
+            ledger.Add(upgrade);
+            double now = 1 * Year;
+            var index = IndexOf(ledger);
+
+            Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Down(), now));
+            Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(index, now, Vab, Down(), false, Fmt).Blocked);
+
+            ledger.Add(Repair(now, 20, 4000f));
+            var intact = new List<FacilityRepairCapture.BuildingRepairInput>
+            {
+                new FacilityRepairCapture.BuildingRepairInput { BuildingId = VabBuilding, IsDestroyed = false, RepairCost = 4000f }
+            };
+            index = IndexOf(ledger);
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, intact, now));
+            WalkFunds(ledger);
+            Assert.Equal(GameActionNotCountedReason.FacilityAlreadyIntact, freeRepair.NotCountedReason);
+            Assert.True(upgrade.Effective);
+            Assert.Equal(500000.0 - 4000.0 - 150000.0, WalkFunds(ledger).GetRunningBalance(), 3);
+        }
+
+        // Some covering repairs free, some paid: the note says the player pays now and no later
+        // repair is charged, true of both.
+        [Fact]
+        public void MixedFreeAndPaidCoveringRepairs_TheNoteSaysNoLaterRepairIsCharged()
+        {
+            var ledger = Seeds(100000f);
+            ledger.Add(Destroy(0.5 * Year, 5));
+            ledger.Add(Destroy(0.5 * Year, 6, VabTower));
+            ledger.Add(Repair(3 * Year, 9, 4000f));
+            ledger.Add(Repair(4 * Year, 10, 0f, VabTower));
+            var both = new List<FacilityRepairCapture.BuildingRepairInput>
+            {
+                new FacilityRepairCapture.BuildingRepairInput { BuildingId = VabBuilding, IsDestroyed = true, RepairCost = 4000f },
+                new FacilityRepairCapture.BuildingRepairInput { BuildingId = VabTower, IsDestroyed = true, RepairCost = 1000f }
+            };
+            Assert.Equal("Repaired on D30 and D40 on timeline. You can repair earlier: you pay for it now, and no later repair is charged.",
+                StockUiReservationPredicates.NoteFacilityRepair(IndexOf(ledger), both, 1 * Year, Fmt));
         }
 
         // Upgrade and Rebuild repair the building for free (ResetStructures), so a covering
@@ -223,7 +289,6 @@ namespace Parsek.Tests
             var covering = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, Down(), now);
             Assert.Single(covering);
             Assert.Equal(1 * Year, covering[0].UT);
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, Down(), now));
             var left = StockUiReservationPredicates.FacilityRepairsLeftToIntactRule(index, Down(), now);
             Assert.Single(left);
             Assert.Equal(1 * Year, left[0].UT);
@@ -246,8 +311,8 @@ namespace Parsek.Tests
             var funds = WalkFunds(ledger);
             Assert.True(committed.Effective);
             Assert.Equal(96000.0, funds.GetRunningBalance(), 3);
-            // Past the repair nothing covers the building, so no note and no block.
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(IndexOf(ledger), Down(), 4 * Year));
+            // Past the repair nothing covers the building, so no note.
+            Assert.Empty(StockUiReservationPredicates.CommittedRepairsCoveringFacility(IndexOf(ledger), Down(), 4 * Year));
             Assert.Null(StockUiReservationPredicates.NoteFacilityRepair(IndexOf(ledger), Down(), 4 * Year, Fmt));
         }
 
@@ -285,28 +350,30 @@ namespace Parsek.Tests
         // ================================================================
 
         [Fact]
-        public void Backstop_APaidRepair_IsAllowedWithTheInfoLine_AFreeOneIsRefusedWithTheBlockLine()
+        public void Backstop_APaidOrFreeRepair_IsAllowed_TheInfoLineSaysWhetherTheLaterRowIsFree()
         {
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 1 * Year;
             Ledger.AddAction(Destroy(0.5 * Year, 0));
             Ledger.AddAction(Repair(3 * Year, 0, 4000f));
 
-            Assert.False(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(Vab, Down()));
-            Assert.Empty(dialogs);
+            FacilityRepairBlock.LogRepairAllowedForBuildings(Vab, Down());
             Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
                 && l.Contains("Allowing facility repair: '" + Vab + "'")
-                && l.Contains("1 paid committed future repair(s) left to the intact rule")
-                && l.Contains("first building='" + VabBuilding + "'"));
+                && l.Contains("1 committed future repair(s) left to the intact rule")
+                && l.Contains("first building='" + VabBuilding + "'") && l.Contains("laterRowFree=false"));
 
             Ledger.ResetForTesting();
             CommittedFutureIndexCache.ResetForTesting();
+            logLines.Clear();
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 1 * Year;
             Ledger.AddAction(Destroy(0.5 * Year, 0));
             Ledger.AddAction(Repair(3 * Year, 0, 0f));
-            Assert.True(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(Vab, Down()));
-            Assert.Single(dialogs);
-            Assert.Contains(logLines, l => l.Contains("Blocking facility repair: '" + Vab + "'")
-                && l.Contains("already repaired by a committed future row, first building="));
+            FacilityRepairBlock.LogRepairAllowedForBuildings(Vab, Down());
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
+                && l.Contains("Allowing facility repair: '" + Vab + "'")
+                && l.Contains("cost=0: ") && l.Contains("laterRowFree=true"));
+            Assert.Empty(dialogs);
+            Assert.DoesNotContain(logLines, l => l.Contains("Blocking facility repair"));
         }
 
         // ================================================================

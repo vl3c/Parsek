@@ -292,11 +292,14 @@ namespace Parsek.Tests
         [Fact]
         public void Pairing_TheGreyedUpgradesAreExactlyTheRefusedOnes_WithTheSameText()
         {
-            // Ledger.AddAction numbers every row: the free (cost 0) wheel row holds the purchase,
-            // the numbered paid engine row is left to the purchase state rule (owner ruling
-            // 2026-12-06), so the engine upgrade is neither greyed nor refused.
-            Ledger.AddAction(UpgradeRow(500, Wheel, 0f));
-            Ledger.AddAction(UpgradeRow(500, Engine, 4000f));
+            // Ledger.AddAction numbers every row it is handed unnumbered, so the wheel row is
+            // marked Unsequenced (an older save's row) and holds the purchase; the numbered
+            // engine row is left to the purchase state rule (owner rulings 2026-12-06, free or
+            // paid), so the engine upgrade is neither greyed nor refused.
+            var held = UpgradeRow(500, Wheel, 0f);
+            held.CaptureSequence = CaptureSequence.Unsequenced;
+            Ledger.AddAction(held);
+            Ledger.AddAction(UpgradeRow(500, Engine, 0f));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 100;
             var ups = new[] { Up(Wheel), Up(Engine) };
 
@@ -314,7 +317,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[PartPurchasePatch]")
                 && l.Contains("Allowing part upgrade purchase: '" + Engine + "'")
                 && l.Contains("left to the purchase state rule"));
-            Assert.NotNull(StockUiPartUpgradePurchase.DecideLive(ups[1]).Note);
+            Assert.Contains(" at no cost. ", StockUiPartUpgradePurchase.DecideLive(ups[1]).Note);
         }
 
         [Fact]

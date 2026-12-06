@@ -11,9 +11,10 @@ namespace Parsek.Tests
     /// Owner ruling 2026-12-06, extended from facility upgrades (todo
     /// FACILITY-UPGRADE-EARLIER-THAN-COMMITTED) to tech research, part purchase and part
     /// upgrade purchase: after a rewind the player may buy an item earlier than the timeline
-    /// does, paid from free money (or science) now, when the later committed row is numbered
-    /// and paid; the purchase state rule then leaves the later row not counted. A row with no
-    /// capture number, or of cost 0, still holds the control. Each cell drives the predicate
+    /// does, paid from free money (or science) now, when the later committed row is numbered,
+    /// whatever it costs (a later free row does not block paying earlier, owner ruling
+    /// 2026-12-06 23:32); the purchase state rule then leaves the later row not counted. A row
+    /// with no capture number still holds the control. Each cell drives the predicate
     /// the stock control and its backstop read, then the walk over the same rows with the
     /// early purchase added, and the note the control carries instead of a block reason.
     /// </summary>
@@ -118,14 +119,28 @@ namespace Parsek.Tests
         // ================================================================
 
         [Theory]
-        [InlineData(11L, 40f, false)]
-        [InlineData(0L, 40f, true)]
-        [InlineData(CaptureSequence.Unsequenced, 40f, true)]
-        [InlineData(11L, 0f, true)]
-        [InlineData(0L, 0f, true)]
-        public void HoldsEarlierPurchase_OnlyANumberedPaidRowIsLeftToTheRule(long cseq, float cost, bool holds)
+        [InlineData(11L, false)]
+        [InlineData(1L, false)]
+        [InlineData(0L, true)]
+        [InlineData(CaptureSequence.Unsequenced, true)]
+        public void HoldsEarlierPurchase_OnlyAnUnnumberedRowHolds(long cseq, bool holds)
         {
-            Assert.Equal(holds, StockUiReservationPredicates.HoldsEarlierPurchase(cseq, cost));
+            Assert.Equal(holds, StockUiReservationPredicates.HoldsEarlierPurchase(cseq));
+        }
+
+        // catches: a free later row still holding (owner ruling 2026-12-06 23:32), read through
+        // the entry overload the controls use.
+        [Theory]
+        [InlineData(11L, 40f, false)]
+        [InlineData(11L, 0f, false)]
+        [InlineData(0L, 0f, true)]
+        [InlineData(CaptureSequence.Unsequenced, 40f, true)]
+        public void HoldsEarlierPurchase_OverAnEntry_ReadsTheCaptureNumberAlone(long cseq, float cost, bool holds)
+        {
+            var e = new CommittedFutureEntry(CommittedFutureKind.TechResearch, Node, 4 * Year, null, null,
+                amount: cost, captureSequence: cseq);
+            Assert.Equal(holds, StockUiReservationPredicates.HoldsEarlierPurchase(e));
+            Assert.Equal(!(cost > 0f), StockUiReservationPredicates.IsFreeOnTimeline(e));
         }
 
         // ================================================================
@@ -187,8 +202,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(0L, 40f)]
         [InlineData(CaptureSequence.Unsequenced, 40f)]
-        [InlineData(11L, 0f)]
-        public void Tech_AnUnnumberedOrFreeRowAhead_HoldsTheResearch(long cseq, float cost)
+        [InlineData(0L, 0f)]
+        public void Tech_AnUnnumberedRowAhead_HoldsTheResearch(long cseq, float cost)
         {
             var ledger = Seeds(0f, 100f);
             ledger.Add(Tech(4 * Year, cseq, cost));
@@ -203,17 +218,62 @@ namespace Parsek.Tests
             Assert.Null(d.Note);
         }
 
+        // catches: a free later research still holding the node (owner ruling 2026-12-06
+        // 23:32: "having the freedom to pay for it earlier is more valuable"), a note that
+        // says the free row "is then not charged", and a walk that charges the free row or
+        // gives back the early price.
         [Fact]
-        public void Tech_AFreeRowBesideAPaidOne_StillHolds_AndTheBlockNamesTheFreeRow()
+        public void Tech_AFreeNumberedRowAhead_IsAllowedEarlier_WithTheFreeNote_AndTheEarlyPriceStaysPaid()
         {
             var ledger = Seeds(0f, 100f);
-            ledger.Add(Tech(3 * Year, 11, 40f));
-            ledger.Add(Tech(4 * Year, 12, 0f));
+            var committed = Tech(4 * Year, 11, 0f);
+            ledger.Add(committed);
             var index = IndexOf(ledger);
 
-            Assert.True(StockUiReservationPredicates.IsTechResearchBlocked(index, Node, 1 * Year));
-            Assert.Equal("Researched on D40, blocked by timeline until then.",
-                StockUiReservationPredicates.ExplainTech(index, Node, 1 * Year, Fmt).Body);
+            Assert.False(StockUiReservationPredicates.IsTechResearchBlocked(index, Node, 1 * Year));
+            Assert.Equal("Researched on D40 on timeline at no cost. You can research earlier, but you pay for it now.",
+                StockUiReservationPredicates.NoteTech(index, Node, 1 * Year, Fmt));
+            var d = StockUiDecorationQuery.ForRnD(index, 1 * Year, new[] { Node }, Fmt).Single();
+            Assert.False(d.Marked || d.Blocked);
+            Assert.Equal("Researched on D40 on timeline at no cost. You can research earlier, but you pay for it now.", d.Note);
+            Assert.Equal(100.0, WalkTo(ledger, 1 * Year).Science.GetAvailableScience(), 3);
+
+            var early = Tech(1 * Year, 20, 45f);
+            ledger.Add(early);
+            WalkTo(ledger);
+            Assert.True(early.Effective);
+            Assert.False(committed.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, committed.NotCountedReason);
+            Assert.Equal(100.0, WalkTo(ledger, 1 * Year - 1).Science.GetRunningScience(), 3);
+            foreach (double at in new[] { 1 * Year, 4 * Year - 1, 4 * Year, 10 * Year })
+                Assert.Equal(55.0, WalkTo(ledger, at).Science.GetRunningScience(), 3);
+            Assert.Equal(55.0, WalkTo(ledger).Science.GetRunningScience(), 3);
+        }
+
+        [Fact]
+        public void Tech_AFreeRowBesideAPaidOne_NoLongerHolds_TheNoteNamesTheFirstRow_AndBothGoUncounted()
+        {
+            var ledger = Seeds(0f, 100f);
+            var paid = Tech(3 * Year, 11, 40f);
+            var free = Tech(4 * Year, 12, 0f);
+            ledger.Add(paid);
+            ledger.Add(free);
+            var index = IndexOf(ledger);
+
+            Assert.False(StockUiReservationPredicates.IsTechResearchBlocked(index, Node, 1 * Year));
+            Assert.Equal("Researched on D30 on timeline. You can research earlier: the later research is then not charged.",
+                StockUiReservationPredicates.NoteTech(index, Node, 1 * Year, Fmt));
+            // Past the paid row, the free one is the first left: the free variant.
+            Assert.Equal("Researched on D40 on timeline at no cost. You can research earlier, but you pay for it now.",
+                StockUiReservationPredicates.NoteTech(index, Node, 3.5 * Year, Fmt));
+
+            var early = Tech(1 * Year, 20, 40f);
+            ledger.Add(early);
+            var w = WalkTo(ledger);
+            Assert.True(early.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, paid.NotCountedReason);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, free.NotCountedReason);
+            Assert.Equal(60.0, w.Science.GetRunningScience(), 3);
         }
 
         [Fact]
@@ -269,7 +329,25 @@ namespace Parsek.Tests
                 && l.Contains("Allowing tech research: '" + Node + "' (Basic Rocketry) path=ResearchTech")
                 && l.Contains("1 committed future row(s) left to the purchase state rule")
                 && l.Contains("first ut=4000 cseq=") && l.Contains("cost=40.0")
-                && l.Contains("the later row is not charged"));
+                && l.Contains("the later row is not charged") && l.Contains("laterRowFree=false"));
+        }
+
+        // catches: one research click logging the Info allow line twice (stock's ResearchTech
+        // runs UnlockTech inside the same click; the UnlockTech backstop logs Verbose).
+        [Fact]
+        public void Tech_TheAllowLine_IsInfoOnceAClick_TheUnlockTechBackstopIsVerbose_AndAFreeRowSaysSo()
+        {
+            Ledger.AddAction(Tech(4 * Year, 11, 0f));
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 1 * Year;
+
+            TechResearchPatch.LogAllowed(Node, "Basic Rocketry", TechResearchPatch.ResearchTechPath);
+            TechResearchPatch.LogAllowed(Node, "Basic Rocketry", "UnlockTech");
+            Assert.Single(logLines, l => l.Contains("[INFO][TechResearchPatch]") && l.Contains("Allowing tech research"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][TechResearchPatch]")
+                && l.Contains("path=ResearchTech") && l.Contains("cost=0.0") && l.Contains("laterRowFree=true"));
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][TechResearchPatch]")
+                && l.Contains("Allowing tech research: '" + Node + "' (Basic Rocketry) path=UnlockTech")
+                && l.Contains("laterRowFree=true"));
         }
 
         [Fact]
@@ -363,8 +441,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(0L, 1600f)]
         [InlineData(CaptureSequence.Unsequenced, 1600f)]
-        [InlineData(11L, 0f)]
-        public void Part_AnUnnumberedOrFreeRowAhead_HoldsThePurchase(long cseq, float cost)
+        [InlineData(0L, 0f)]
+        public void Part_AnUnnumberedRowAhead_HoldsThePurchase(long cseq, float cost)
         {
             var ledger = Seeds(10000f, 0f);
             ledger.Add(Part(4 * Year, cseq, cost));
@@ -375,6 +453,33 @@ namespace Parsek.Tests
             Assert.True(d.Blocked);
             Assert.Null(d.Note);
             Assert.Equal("Purchased on D40, blocked by timeline until then.", d.Why);
+        }
+
+        // catches: an identical part the timeline gets free with a paid sibling still holding
+        // the single purchase (owner ruling 2026-12-06 23:32), and a walk that charges it again.
+        [Fact]
+        public void Part_AFreeNumberedRowAhead_IsAllowedEarlier_WithTheFreeNote_AndTheEarlyPriceStaysPaid()
+        {
+            var ledger = Seeds(10000f, 0f);
+            var committed = Part(4 * Year, 11, 0f);
+            ledger.Add(committed);
+            var index = IndexOf(ledger);
+
+            Assert.False(StockUiReservationPredicates.IsPartPurchaseBlocked(index, Pod, 1 * Year, false, false));
+            var d = StockUiPartPurchase.Decide(index, Pod, 1 * Year, false, false, Fmt);
+            Assert.False(d.Blocked);
+            Assert.Equal("Purchased on D40 on timeline at no cost. You can purchase earlier, but you pay for it now.", d.Note);
+            // Purchase-all stays conservative: any committed purchase ahead is skipped.
+            Assert.True(StockUiReservationPredicates.IsPartPurchaseSkippedInPurchaseAll(index, Pod, 1 * Year, false, false));
+
+            var early = Part(1 * Year, 20, 1600f);
+            ledger.Add(early);
+            WalkTo(ledger);
+            Assert.True(early.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, committed.NotCountedReason);
+            Assert.Equal(10000.0, WalkTo(ledger, 1 * Year - 1).Funds.GetRunningBalance(), 3);
+            foreach (double at in new[] { 1 * Year, 4 * Year - 1, 4 * Year, 10 * Year })
+                Assert.Equal(8400.0, WalkTo(ledger, at).Funds.GetRunningBalance(), 3);
         }
 
         // catches: the funds click check's refusal and the note both shown (the refusal wins).
@@ -445,8 +550,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(0L, 4000f)]
         [InlineData(CaptureSequence.Unsequenced, 4000f)]
-        [InlineData(11L, 0f)]
-        public void PartUpgrade_AnUnnumberedOrFreeRowAhead_HoldsThePurchase(long cseq, float cost)
+        [InlineData(0L, 0f)]
+        public void PartUpgrade_AnUnnumberedRowAhead_HoldsThePurchase(long cseq, float cost)
         {
             var ledger = Seeds(10000f, 0f);
             ledger.Add(PartUpgrade(4 * Year, cseq, cost));
@@ -457,6 +562,27 @@ namespace Parsek.Tests
             Assert.True(d.Blocked);
             Assert.Null(d.Note);
             Assert.Equal("Purchased on D40, blocked by timeline until then.", d.Why);
+        }
+
+        [Fact]
+        public void PartUpgrade_AFreeNumberedRowAhead_IsAllowedEarlier_WithTheFreeNote_AndTheEarlyPriceStaysPaid()
+        {
+            var ledger = Seeds(10000f, 0f);
+            var committed = PartUpgrade(4 * Year, 11, 0f);
+            ledger.Add(committed);
+            var index = IndexOf(ledger);
+
+            Assert.False(StockUiReservationPredicates.IsPartUpgradePurchaseBlocked(index, Wheel, 1 * Year, false, false));
+            Assert.Equal("Purchased on D40 on timeline at no cost. You can purchase earlier, but you pay for it now.",
+                StockUiPartUpgradePurchase.Decide(index, Wheel, 1 * Year, false, false, Fmt).Note);
+
+            var early = PartUpgrade(1 * Year, 20, 4000f);
+            ledger.Add(early);
+            WalkTo(ledger);
+            Assert.True(early.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, committed.NotCountedReason);
+            foreach (double at in new[] { 1 * Year, 4 * Year, 10 * Year })
+                Assert.Equal(6000.0, WalkTo(ledger, at).Funds.GetRunningBalance(), 3);
         }
 
         [Fact]
@@ -516,7 +642,7 @@ namespace Parsek.Tests
             new TimelineEntry { UT = a.UT, Action = a, Source = TimelineSource.GameAction, IsEffective = effective };
 
         [Fact]
-        public void TimelineHover_ANumberedPaidRowNamesNoHold_AFreeOneDoes_ANotCountedOneNamesNothing()
+        public void TimelineHover_ANumberedRowNamesNoHold_FreeOrPaid_AnUnnumberedOneDoes_ANotCountedOneNamesNothing()
         {
             var paid = Tech(4 * Year, 11, 40f);
             var ledger = Seeds(0f, 100f);
@@ -528,17 +654,27 @@ namespace Parsek.Tests
             ledger = Seeds(0f, 100f);
             ledger.Add(free);
             index = IndexOf(ledger);
+            Assert.Null(ReservationExplanation.ForTimelineRow(Entry(free), index, 1 * Year, Fmt));
+
+            var unnumbered = Tech(4 * Year, CaptureSequence.Unsequenced, 0f);
+            ledger = Seeds(0f, 100f);
+            ledger.Add(unnumbered);
+            index = IndexOf(ledger);
             Assert.Equal("Holds Research in R&D until D40.",
-                ReservationExplanation.ForTimelineRow(Entry(free), index, 1 * Year, Fmt));
-            Assert.Null(ReservationExplanation.ForTimelineRow(Entry(free, effective: false), index, 1 * Year, Fmt));
+                ReservationExplanation.ForTimelineRow(Entry(unnumbered), index, 1 * Year, Fmt));
+            Assert.Null(ReservationExplanation.ForTimelineRow(Entry(unnumbered, effective: false), index, 1 * Year, Fmt));
 
             // A part row: the key's block alone does not name it, the row itself must hold.
             var paidPart = Part(4 * Year, 11, 1600f);
             Assert.Null(ReservationExplanation.ForTimelineRow(Entry(paidPart), index, 1 * Year, Fmt,
                 partPurchaseBlocked: k => true));
             var freePart = Part(4 * Year, 11, 0f);
+            Assert.Null(ReservationExplanation.ForTimelineRow(Entry(freePart), index, 1 * Year, Fmt,
+                partPurchaseBlocked: k => true));
+            var unnumberedPart = Part(4 * Year, CaptureSequence.Unsequenced, 1600f);
             Assert.Equal("Holds Purchase for this part until D40.",
-                ReservationExplanation.ForTimelineRow(Entry(freePart), index, 1 * Year, Fmt, partPurchaseBlocked: k => true));
+                ReservationExplanation.ForTimelineRow(Entry(unnumberedPart), index, 1 * Year, Fmt,
+                    partPurchaseBlocked: k => true));
             var paidUpgrade = PartUpgrade(4 * Year, 11, 4000f);
             Assert.Null(ReservationExplanation.ForTimelineRow(Entry(paidUpgrade), index, 1 * Year, Fmt,
                 upgradePurchaseBlocked: k => true));

@@ -270,14 +270,19 @@ namespace Parsek.Tests
         [Fact]
         public void Pairing_GreyedTooltips_AreExactlyTheEditorAndRnDRefusals_WithTheSameText()
         {
-            // Ledger.AddAction numbers every row: the free (cost 0) pod row holds the purchase,
-            // the numbered paid row of "paidpart" is left to the purchase state rule (owner
-            // ruling 2026-12-06), so it is neither greyed nor refused, in all three sets.
-            Ledger.AddAction(Purchase(500, Pod, 0f));
+            // Ledger.AddAction numbers every row it is handed unnumbered, so the pod row is
+            // marked Unsequenced (an older save's row) and holds the purchase. The numbered
+            // rows of "paidpart" and "freepart" are left to the purchase state rule (owner
+            // rulings 2026-12-06, a free one too), so neither is greyed nor refused, in all
+            // three sets.
+            var held = Purchase(500, Pod, 1600f);
+            held.CaptureSequence = CaptureSequence.Unsequenced;
+            Ledger.AddAction(held);
             Ledger.AddAction(Purchase(500, "paidpart", 1600f));
+            Ledger.AddAction(Purchase(500, "freepart", 0f));
             Ledger.AddAction(Purchase(50, Booster, 800f));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 100;
-            var parts = new[] { Part(Pod), Part(Booster), Part(Free), Part("paidpart") };
+            var parts = new[] { Part(Pod), Part(Booster), Part(Free), Part("paidpart"), Part("freepart") };
 
             var greyed = parts.Where(p => StockUiPartPurchase.DecideLive(p).Blocked).Select(p => p.name).ToArray();
             var editorRefused = parts.Where(p => !InvokePrefix(typeof(PartListTooltipPurchasePatch), p))
@@ -297,6 +302,9 @@ namespace Parsek.Tests
                 && l.Contains("Allowing part purchase: 'paidpart'")
                 && l.Contains("left to the purchase state rule"));
             Assert.NotNull(StockUiPartPurchase.DecideLive(parts[3]).Note);
+            Assert.Contains(" at no cost. ", StockUiPartPurchase.DecideLive(parts[4]).Note);
+            Assert.Contains(logLines, l => l.Contains("Allowing part purchase: 'freepart'")
+                && l.Contains("laterRowFree=true"));
         }
 
         [Fact]

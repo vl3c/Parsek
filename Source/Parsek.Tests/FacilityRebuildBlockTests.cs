@@ -109,7 +109,7 @@ namespace Parsek.Tests
         /// <summary>The sentence a covering repair reads with, any cost (the Upgrade and
         /// Rebuild blockers read every covering repair).</summary>
         private static string CoveringRepairText(CommittedFutureIndex index, double now, Func<double, string> fmt) =>
-            ReservationExplanation.FacilityRepair(
+            ReservationExplanation.FacilityRebuild(
                 StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, DownPad(), now), fmt).Body;
 
         private static GameAction Repair(double ut, string buildingId) =>
@@ -258,12 +258,12 @@ namespace Parsek.Tests
 
             Assert.True(RebuildBlocked(500));
             Assert.Equal("Repaired on D10, blocked by timeline until then.", RebuildWhy(500));
-            // The words a covering repair reads with (the Repair button's own, for a free one).
+            // The words a covering repair reads with.
             Assert.Equal(CoveringRepairText(index, 500, Fmt), RebuildWhy(500));
-            // The paid covering repair no longer holds the Repair itself (owner ruling
-            // 2026-12-06: a repair now is charged now, the committed one finds it intact), but
-            // it still holds the Rebuild and the Upgrade, whose free repair would rewrite it.
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, DownPad(), 500));
+            // The covering repair no longer holds the Repair itself (owner rulings 2026-12-06:
+            // a repair now is charged now, the committed one finds it intact), but it still
+            // holds the Rebuild and the Upgrade, whose free repair would rewrite it.
+            Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, LaunchPadId, DownPad(), false, Fmt).Blocked);
             // No level change ahead, but the Upgrade repairs for free as well, so the covering
             // repair holds it too; only the SetLevel backstop's level-change read stays clear.
             Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, DownPad(), 500));
@@ -305,9 +305,9 @@ namespace Parsek.Tests
             Assert.Equal("Repaired on D10", text.Title);
             // The covering repair's sentence, word for word.
             Assert.Equal(CoveringRepairText(index, 500, Fmt), why);
-            // A paid covering repair leaves the Repair itself allowed earlier (owner ruling
+            // A covering repair leaves the Repair itself allowed earlier (owner rulings
             // 2026-12-06); the Upgrade stays held by it.
-            Assert.False(StockUiReservationPredicates.IsFacilityRepairBlocked(index, DownPad(), 500));
+            Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, LaunchPadId, DownPad(), false, Fmt).Blocked);
 
             // Greyed: the Upgrade control, marked and blocked with that sentence.
             var menu = StockUiDecorationQuery.ForFacilityMenu(index, 500, LaunchPadId, DownPad(), false, Fmt);

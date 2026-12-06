@@ -485,14 +485,19 @@ namespace Parsek.Tests
         [Fact]
         public void Pairing_TechResearch_DisabledNodesAreExactlyTheRefusedOnes_WithTheSameText()
         {
-            // Ledger.AddAction numbers every row: the free unlock (cost 0) holds the research,
-            // the numbered paid row of "paidNode" is left to the purchase state rule (owner
-            // ruling 2026-12-06), so it is neither disabled nor refused and carries the note.
-            Ledger.AddAction(Tech(500, "committedNode", 0f));
+            // Ledger.AddAction numbers every row it is handed unnumbered, so "committedNode" is
+            // marked Unsequenced (an older save's row) and holds the research. The numbered
+            // rows of "paidNode" and "freeUnlockNode" (cost 0) are left to the purchase state
+            // rule (owner rulings 2026-12-06), so neither is disabled nor refused, and each
+            // carries its note.
+            var held = Tech(500, "committedNode", 0f);
+            held.CaptureSequence = CaptureSequence.Unsequenced;
+            Ledger.AddAction(held);
             Ledger.AddAction(Tech(500, "paidNode"));
+            Ledger.AddAction(Tech(500, "freeUnlockNode", 0f));
             Ledger.AddAction(Tech(50, "pastNode"));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 100;
-            var ids = new[] { "committedNode", "pastNode", "freeNode", "paidNode" };
+            var ids = new[] { "committedNode", "pastNode", "freeNode", "paidNode", "freeUnlockNode" };
 
             var decorations = StockUiDecorationQuery.ForRnD(CommittedFutureIndexCache.Current, 100, ids,
                 ReservationExplanation.DefaultDateFormatter);
@@ -509,6 +514,9 @@ namespace Parsek.Tests
             Assert.False(paid.Marked || paid.Blocked);
             Assert.StartsWith("Researched on ", paid.Note);
             Assert.Contains(ReservationExplanation.EarlierNoteMarker + "research earlier", paid.Note);
+            var freeUnlock = decorations.Single(d => d.Id == "freeUnlockNode");
+            Assert.False(freeUnlock.Marked || freeUnlock.Blocked);
+            Assert.Contains(" on timeline at no cost. ", freeUnlock.Note);
             Assert.Null(decorations.Single(d => d.Id == "freeNode").Note);
             Assert.Null(decorations.Single(d => d.Id == "pastNode").Note);
         }

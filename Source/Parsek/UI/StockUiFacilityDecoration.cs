@@ -31,14 +31,16 @@ namespace Parsek
     /// refresh this class drives), so the block is re-applied after it and "lifting" only
     /// needs the reason removed.
     ///
-    /// <para>The Repair button gets the same treatment (KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE):
-    /// a facility whose destroyed building's destruction a committed row already repairs
-    /// later gets a non-interactable Repair button with the explanation in a stock tooltip,
-    /// through <see cref="StockUiDecorationQuery.ForFacilityMenuRepair"/>, the predicate the
-    /// <c>RepairFacility</c> refusal (<see cref="Patches.FacilityRepairBlock"/>) reads. Stock
-    /// re-sets Repair's interactable state last in the same <c>OnFacilityValuesModified</c>,
-    /// so the postfix runs after it. The Repair state is kept apart from the Upgrade state
-    /// (<see cref="RepairStateOf"/>), so each button restores only what Parsek changed on it.</para>
+    /// <para>The Repair button is never held by a committed repair (owner ruling 2026-12-06:
+    /// a repair is allowed earlier than the timeline's, paid or free). A facility whose
+    /// destroyed building's destruction a committed row repairs later keeps Repair clickable
+    /// with the allowed-earlier note in its stock tooltip
+    /// (<see cref="StockUiDecorationQuery.ForFacilityMenuRepair"/>); only the click reservation
+    /// (<see cref="LayerRepairReserve"/>, the decision the <c>RepairFacility</c> prefix refuses
+    /// on) greys it. Stock re-sets Repair's interactable state last in the same
+    /// <c>OnFacilityValuesModified</c>, so the postfix runs after it. The Repair state is kept
+    /// apart from the Upgrade state (<see cref="RepairStateOf"/>), so each button restores only
+    /// what Parsek changed on it.</para>
     ///
     /// <para>The "Rebuild lvl N" button (stock's private <c>DowngradeButton</c>, shown with Left
     /// Ctrl held on an out-of-service facility above level 1) gets it too (owner ruling
@@ -610,8 +612,9 @@ namespace Parsek
 
         /// <summary>
         /// The Repair half of the postfix: stock has just set Repair from the facility's
-        /// damage and repair cost; disable it with the reason when a committed row already
-        /// repairs a destroyed building's destruction later, else clear any reason Parsek
+        /// damage and repair cost; disable it with the reason when the click reservation
+        /// refuses the repair (free funds), show the allowed-earlier note when a committed
+        /// repair covers a destroyed building's destruction, else clear any reason Parsek
         /// left on this menu's Repair button.
         /// </summary>
         private static void ApplyRepair(KSCFacilityContextMenu menu, string reason)
