@@ -66,16 +66,17 @@ id = "FRM-4-measured-stay-ellipse"
 #   4/5 not applicable (no burn flown, no coast mission). 6 fail fast - retry "once".
 #   7 tight windows - count pinned to the preset's 1.
 #   8 tier - operator, as FRM-3 (whose first mark has the same ladder and dwell); expected
-#     well under FRM-3's 437 s (one mark, not six). 9 flight_efficiency.py owed on the first
-#     green flight.
+#     well under FRM-3's 437 s (one mark, not six). 9 flight_efficiency.py owed on the PC on
+#     the first green flight (2026-12-06_1937).
 #
-# STATUS: AUTHORED 2026-12-06 (PR #3057, the measured stay ellipse), NEVER FLOWN (tag
-# `pending-flight`); owed: the first flight on the PR #3057 build.
+# STATUS: AUTHORED 2026-12-06 (PR #3057, the measured stay ellipse). First flight
+# 2026-12-06_1838 PARSEK-FAIL (no stay ellipse: the ghost had no map vessel, fixed in
+# 1ec357f6f); LIVE-PROVEN 2026-12-06_1937 PASS attempt 1, every pre-registered clause matched.
 # =====================================================================================
 tier = "operator"
 description = "Measured stay ellipse (design-map-lines-by-section.md 3.5, todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): on gloops-airshow plus the measured-stay-map preset (one non-looped Kerbin flight whose 100 x 120 km parking orbit is flown as physics points only, no stored orbit, between a circularization and a raise burn), booted into the Tracking Station, at one mark inside the stay the forward pass draws the stay's full ellipse from the Profile's measured orbit (`Stay ellipse drawn: ... tier=measured`), never refused."
 instanceProfile = "stock-minimal"
-tags = ["FRM-4", "map-render", "tracking-station", "injected-recordings", "regression", "pending-flight"]
+tags = ["FRM-4", "map-render", "tracking-station", "injected-recordings", "regression"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
