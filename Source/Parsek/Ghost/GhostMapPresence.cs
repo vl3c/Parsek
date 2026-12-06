@@ -733,6 +733,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a live map ghost's playback head crossed the end (or, going forward, the
+        /// start) of the segment applied to it between <paramref name="previousUT"/> and
+        /// <paramref name="currentUT"/>: an edge, so a head that stays outside its bounds (past
+        /// its last conic) fires once, never every frame. The visible bounds move to the next
+        /// conic on the frame the head crosses, while the applied orbit waits for the next
+        /// lifecycle tick, so for up to one tick the stock line drew a piece of the old orbit
+        /// clipped to the new window; the flight reseed and the Tracking Station lifecycle run
+        /// in the crossing frame on this signal, before the line patch's LateUpdate (todo
+        /// MAP-GHOST-ORBIT-APPLIED-ON-A-TICK). False with no previous frame or a clock that
+        /// did not move forward (a jump back is the clock-jump path's).
+        /// </summary>
+        internal static bool AnyGhostHeadCrossedAppliedSegmentEdge(double previousUT, double currentUT)
+        {
+            if (double.IsNaN(previousUT) || double.IsNaN(currentUT) || !(currentUT > previousUT))
+                return false;
+            foreach (var kvp in ghostOrbitBounds)
+            {
+                var b = kvp.Value;
+                if ((previousUT <= b.endUT && currentUT > b.endUT)
+                    || (previousUT < b.startUT && currentUT >= b.startUT))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// O(1) check used by all guard code throughout the codebase.
         /// Returns true if the given persistentId belongs to a ghost map ProtoVessel.
         /// </summary>

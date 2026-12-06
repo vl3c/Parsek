@@ -1179,6 +1179,12 @@ namespace Parsek.Tests
             if (Count(showFactsBody, "f.ParkingHoldActive = GhostMapPresence.TryGetParkingConicLineHold(pid, headUT, out _);") != 1
                 || Count(showFactsBody, "f.LiveOrbitFiniteElliptical = liveSma > 0 && liveEcc >= 0 && liveEcc < 1\n                    && !double.IsInfinity(liveSma);") != 1)
                 bad.Add("ReadStockLineShowFacts must read the parking hold at the head and the live orbit as a finite ellipse");
+            // The Postfix's below-atmosphere hide, read for the map vessel through the one predicate
+            // the Postfix uses, and counted before the early return (todo
+            // MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE).
+            if (Count(showFactsBody, "BelowAtmosphere = GhostMapPresence.IsGhostMapOrbitBelowAtmosphere(pid),") != 1
+                || Count(showFactsBody, "if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere\n") != 1)
+                bad.Add("ReadStockLineShowFacts must read the map vessel's below-atmosphere hide and return on it");
             // The leg-less pass hands the forward pass the recording's map vessel (s5: its gap hold).
             if (Count(maskedClass, "GhostMapPresence.GetGhostVesselPidForRecording(c.Index), drawFrame, surface,") != 1)
                 bad.Add("the leg-less pass must hand the forward pass the recording's map vessel pid");
@@ -1945,6 +1951,12 @@ namespace Parsek.Tests
                 "f.ParkingHoldActive = true;"), "parking hold");
             AssertReds(real, RendererMain, r.Replace("liveEcc >= 0 && liveEcc < 1\n", "liveEcc >= 0 && liveEcc <= 1\n"),
                 "parking hold");
+            // 49 (todo MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE). The below-atmosphere hide not
+            // read, or read and then not returned on.
+            AssertReds(real, RendererMain, r.Replace("BelowAtmosphere = GhostMapPresence.IsGhostMapOrbitBelowAtmosphere(pid),",
+                "BelowAtmosphere = false,"), "below-atmosphere");
+            AssertReds(real, RendererMain, r.Replace("if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere\n",
+                "if (f.TracedPathOwned || f.HeadLegDraws\n"), "below-atmosphere");
         }
 
         // catches: a gate that reads a Windows (core.autocrlf) checkout differently, on any host:

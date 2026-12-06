@@ -779,8 +779,13 @@ answer, head, segStart, segEnd, period, hyperbolic, liveSma, liveEcc)`, returnin
   lifecycle tick: 0.25 s of real time in the Tracking Station (`ParsekTrackingStation.cs`
   `LifecycleCheckIntervalSec`), 0.5 s in the flight map, shortened under warp
   (`ParsekPlaybackPolicy.ResolveMapOrbitReseedIntervalSec`). Before step 6 the same frames drew the
-  same stale orbit clipped to the segment, so this is no new wrong line; applying the conic on the
-  frame the bounds change is todo MAP-GHOST-ORBIT-APPLIED-ON-A-TICK.
+  same stale orbit clipped to the segment, so this is no new wrong line. Fixed 2026-12-06 (todo
+  MAP-GHOST-ORBIT-APPLIED-ON-A-TICK): the flight reseed and the Tracking Station lifecycle also run
+  in the Update of the frame a head crosses an edge of its applied conic
+  (`GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge`, an edge, so a head past its last conic
+  never runs them every frame), so the conic is applied before this LateUpdate. A creation seed
+  whose applied bounds the head never crosses (a map vessel seeded on another orbit before its head
+  reaches a conic) is no edge and may keep its one tick; FRM-2 shows which.
 - `StockFullPeriod`: a line stored over a period or more (today's rule), fallback or not.
 - `Sample`: the sampler draws `[FromUT, ToUT]` (mapped to the recorded clock exactly as today's
   bounds; the facts guarantee a zero epoch shift on a grouped line): the clip of
@@ -888,14 +893,14 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   pid; with body-frame bounds, hidden past or before them except the parking hold past the end on a
   finite ellipse, hidden when applied bounds exist and do not hold the head, else shown
   (`visible-body-frame`); with none, hidden while the Director tracks the pid. It does not read the
-  below-atmosphere hide (a live orbit of the shape of a bound, clear stay conic is clear of the
-  atmosphere; a stale one is `stock-not-live` and draws the ellipse anyway) or the
-  post-polyline-release grace (a Patches constant the Display module may not name). One gap: a
-  closed conic stored over a period counts as a full stay whatever its periapsis
-  (`ResolveArcClip`'s full-period branch), so an atmosphere-dipping one (a packed background vessel,
-  `packedInsideAtmosphere`) is read as shown while the Postfix hides it below the atmosphere, and the
-  same-stay skip then drops the later conics of its shape (todo
-  MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE). A line that does not show is never counted as the stay
+  post-polyline-release grace (a Patches constant the Display module may not name). It reads the
+  below-atmosphere hide since 2026-12-06 (`StockLineShowFacts.BelowAtmosphere`, through the
+  Postfix's own predicate `GhostMapPresence.IsOrbitLineBelowAtmosphere`, before the Director's
+  show as the Postfix checks it): a closed conic stored over a period counts as a full stay
+  whatever its periapsis (`ResolveArcClip`'s full-period branch), so an atmosphere-dipping one (a
+  packed background vessel, `packedInsideAtmosphere`) was read as shown while the Postfix hid it,
+  and the same-stay skip then dropped the later conics of its shape (todo
+  MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE, closed). A line that does not show is never counted as the stay
   (`StockLineFullAtHead` returns false), so the ellipse draws (`traced-stretch`), and the forward
   pass's same-stay conic skip applies only when the stay is drawn by one of the two. Before the
   fix-up a traced stretch whose visible bounds were carried across the gap
@@ -913,18 +918,21 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   the same frame. The ellipse is drawn exactly on the frames the Prefix refuses the whole-ellipse
   stay draw (`Arc stay not live:`), and an unread live orbit counts as stock's line (no ellipse),
   so the stay ellipse is never drawn twice. Stock still draws its STALE live orbit beside it on such
-  a frame, for up to one lifecycle tick (todo MAP-GHOST-ORBIT-APPLIED-ON-A-TICK): clipped to the
+  a frame, for up to one lifecycle tick where no edge is crossed, such as at creation (todo
+  MAP-GHOST-ORBIT-APPLIED-ON-A-TICK applies the conic in the crossing frame since 2026-12-06):
+  clipped to the
   visible bounds, or, when the bounds span is at least the stale orbit's period (the full-period
   path of `DecideGhostArcDraw` or `ResolveGhostArcClip`), the stale orbit's full ellipse. FRM-2's
   `Stay ellipse drawn:` (stock-not-live) and `Arc full stay:` lines 17 ms apart are two frames, not
   one: the ellipse frame is a not-live frame, and on the next the live orbit is the stay's, so stock
   draws the full stay and the ellipse is not enqueued. No new `RecordLineIntent` stamp site.
-- Not cut at the closing burn (found by the step 7 review): the ellipse stops at the closing
-  maneuver's `FirstBurnStartUT` (`orbit-change`), but stock's full stay (`DecideStockLineFullAtHead`
-  and `ResolveArcClip`'s FullEllipse) reads the group and the head's conic only, so a head past the
-  closing burn's start on a stored conic that still covers it keeps stock's full stay. Reachable
-  only when a stored conic overlaps the burn; no lane shows it. Todo
-  MAP-STAY-FULL-NOT-CUT-AT-CLOSING-BURN.
+- Cut at the closing burn (found by the step 7 review, fixed 2026-12-06): the ellipse stops at the
+  closing maneuver's `FirstBurnStartUT` (`orbit-change`), and so does stock's full stay:
+  `MapLineGroups.StayPieceEndUT` is the one stay end, read by `DecideStayEllipse` and by
+  `ResolveArcClip`'s bound-and-clear FullEllipse branch (so by `DecideStockLineFullAtHead` too);
+  past it the conic is drawn from the head. The over-a-period branch is today's rule and is not
+  cut. Reachable only when a stored conic overlaps the burn; no lane shows it. Todo
+  MAP-STAY-FULL-NOT-CUT-AT-CLOSING-BURN (closed).
 - Elements: stored only. DEPARTURE: a measured set (Profile step 3, `MeasuredOrbit.Elements`)
   carries no node, argument of periapsis or anomaly, so there is no ellipse to place, and the
   "initial rotation added to the LAN" cell has nothing to prove; such a stay logs `Stay ellipse

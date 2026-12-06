@@ -747,6 +747,45 @@ namespace Parsek.Tests
             Assert.False(GhostMapPresence.AnyGhostHeadLeftAppliedSegment(1234.0));
         }
 
+        // catches (todo MAP-GHOST-ORBIT-APPLIED-ON-A-TICK): the applied orbit waiting for the next
+        // lifecycle tick after the head crossed onto the next conic (a stale piece of the old orbit
+        // drawn in the new window), and a level signal that would run the lifecycle every frame for
+        // a head that stays past its last conic.
+        [Fact]
+        public void AnyGhostHeadCrossedAppliedSegmentEdge_FiresOnTheCrossingFrameOnly()
+        {
+            GhostMapPresence.ghostOrbitBounds[1] = (100.0, 200.0);
+            GhostMapPresence.ghostOrbitBounds[2] = (150.0, 400.0);
+
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(170.0, 175.0));
+            // The head crosses #1's end (inclusive end, as the line patch reads it).
+            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(199.0, 201.0));
+            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(200.0, 200.5));
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(199.0, 200.0));
+            // Past #1's end and staying there: no edge, no tick every frame.
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(250.0, 251.0));
+            // Reaching an applied start going forward.
+            GhostMapPresence.ghostOrbitBounds[3] = (500.0, 600.0);
+            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(499.0, 500.0));
+            // A warp step over a whole conic still crosses its end.
+            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(120.0, 450.0));
+            // No previous frame, or a clock that did not move forward: no edge.
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(double.NaN, 201.0));
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(201.0, 199.0));
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(201.0, 201.0));
+        }
+
+        [Fact]
+        public void ShouldRunMapOrbitReseed_HeadCrossedEdge_RunsAtAnyWarp()
+        {
+            Assert.True(ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(false, 1.0f, false,
+                clockJumped: false, headCrossedSegmentEdge: true));
+            Assert.True(ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(false, 1000.0f, false,
+                clockJumped: false, headCrossedSegmentEdge: true));
+            Assert.False(ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(false, 1.0f, false,
+                clockJumped: false, headCrossedSegmentEdge: false));
+        }
+
         [Fact]
         public void ShouldRunMapOrbitReseed_TimerElapsed_AlwaysRuns()
         {
@@ -758,7 +797,7 @@ namespace Parsek.Tests
         [Fact]
         public void ShouldRunMapOrbitReseed_NotWarping_TimerOnly()
         {
-            // At 1x the head-left override never fires -> byte-identical to the timer-only gate.
+            // At 1x the head-left override never fires (the crossing edge is its own signal).
             Assert.False(ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(false, 1.0f, true));
             Assert.False(ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(false, 1.0f, false));
         }

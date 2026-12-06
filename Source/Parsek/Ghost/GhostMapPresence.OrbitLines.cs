@@ -509,6 +509,40 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The orbit line Postfix's below-atmosphere hide (<c>GhostOrbitLinePatch.Postfix</c>): a
+        /// map vessel whose orbit sits below its reference body's atmosphere top shows no stock
+        /// line and no icon. One predicate for the Postfix and the forward pass's stay test, so
+        /// the two never read the line differently.
+        /// </summary>
+        internal static bool IsOrbitLineBelowAtmosphere(CelestialBody body, Orbit orbit)
+        {
+            return body != null && orbit != null
+                && IsBelowAtmosphereTop(body.atmosphere, body.atmosphereDepth, orbit.altitude);
+        }
+
+        /// <summary>PURE core of <see cref="IsOrbitLineBelowAtmosphere"/>: strictly below the top
+        /// of an atmosphere the body has.</summary>
+        internal static bool IsBelowAtmosphereTop(bool hasAtmosphere, double atmosphereDepth, double altitude)
+            => hasAtmosphere && altitude < atmosphereDepth;
+
+        /// <summary>
+        /// <see cref="IsOrbitLineBelowAtmosphere"/> for the per-recording ghost map vessel
+        /// <paramref name="pid"/>, read the way the line Postfix reads it (the vessel's orbit
+        /// driver's reference body and its orbit). False when the pid is not such a vessel.
+        /// </summary>
+        internal static bool IsGhostMapOrbitBelowAtmosphere(uint pid)
+        {
+            int recordingIndex = FindRecordingIndexByVesselPid(pid);
+            if (pid == 0u || recordingIndex < 0
+                || !vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel v)
+                || v == null || v.persistentId != pid)
+                return false;
+            OrbitDriver driver = v.orbitDriver;
+            if (driver == null) return false;
+            return IsOrbitLineBelowAtmosphere(driver.referenceBody, driver.orbit);
+        }
+
+        /// <summary>
         /// Resolve the visible orbit time window for a ghost vessel at the current UT.
         /// Recording-index ghosts use dynamic same-body gap carry; other segment-based
         /// ghosts fall back to their stored bounds.

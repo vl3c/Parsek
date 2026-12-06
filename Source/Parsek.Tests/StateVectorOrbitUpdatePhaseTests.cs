@@ -217,6 +217,24 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("update-state-vector-soi-change: rec=o2") && l.Contains("body=Mun"));
         }
 
+        // catches (todo STATE-VECTOR-SOI-INFO-REPEATS-ON-REFUSAL): a seed refused on a new body
+        // leaves the body unapplied, so every lifecycle tick re-reads the same change; the Info
+        // line printed once per tick. One line per ghost and body; another body prints at once.
+        [UnityEntryFact]
+        public void SoiChange_RepeatedWhileUnapplied_LogsOncePerGhostAndBody()
+        {
+            var ghost = Ghost(9110);
+            for (int tick = 0; tick < 5; tick++)
+                Assert.True(GhostMapPresence.ResolveStateVectorSoiChange(
+                    4, Rec("o3"), 500.0 + tick, ghost, Body("Mun"), Frame("absolute"), null));
+
+            Assert.Single(logLines, l => l.Contains("update-state-vector-soi-change: rec=o3") && l.Contains("body=Mun"));
+
+            Assert.True(GhostMapPresence.ResolveStateVectorSoiChange(
+                4, Rec("o3"), 510.0, ghost, Kerbin(), Frame("absolute"), null));
+            Assert.Single(logLines, l => l.Contains("update-state-vector-soi-change: rec=o3") && l.Contains("body=Kerbin"));
+        }
+
         // ---------------------------------------------------------------- gap glide
 
         [UnityEntryFact]
