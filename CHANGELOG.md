@@ -79,6 +79,8 @@ Not released yet.
   from one load to the next. (MISSION-NOT-SEEDED-AT-COMMIT)
 - **A dropped stage's ghost no longer blinks out for a moment** where its recording hands over
   from one stretch to the next. (DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM)
+- **Loading a save from the main menu no longer briefly gives the career reputation and firsts**
+  from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
 
 ## 1.0.4
 
