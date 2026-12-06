@@ -28,7 +28,8 @@ tier = "nightly"
 #   rewind 2   Rewind-to-Launch B (the latest tree): clock ~590; nothing clicked.
 #   rewind 3   Rewind-to-Launch A again, by id (ListHandles kind=committed rec0tree): clock 45,
 #              BEFORE every row of the walk, the deepest layering: three timelines of rows,
-#              all committed future.
+#              all committed future. The still-blocked check: Verhat Kerman hired again,
+#              REJECTED blocked-committed (a hire is outside the 2026-12-06 ruling), dismissed.
 #   check      VAB launch of the probe (rollout -300, the one past row), warp to 200, save
 #              persistent, and LedgerGroundTruth in that flight: the first ground-truth run
 #              after a rewind (it scene-skips at the Space Center and skips with a live or
@@ -56,7 +57,9 @@ tier = "nightly"
 # REJECTED), their dismisses, the two blocked-committed refusal tokens and the dialog count are
 # removed, and `action-blocking` leaves D8; an ordinary committed upgrade no longer holds the
 # Upgrade, so those clicks would now buy the level early. The walk, the ledger block and the
-# ground truth are unchanged (the refused clicks changed nothing).
+# ground truth are unchanged (the refused clicks changed nothing). A still-blocked check
+# replaces them after rewind 3: Verhat Kerman's hire, which the ruling leaves blocked,
+# refused by its committed row with funds unchanged across the call (KB-3's tokens).
 # Before: AUTHORED 2026-10-17 (branch `claude/career-rewind-ledger-tlmab9`). The first reading
 # run (`2026-10-17_0632`) was INVALID: the recovery summary locked warp, the rewind verb was
 # FLIGHT-only, and both pad trees were auto-discarded. The second (`2026-10-17_0700`) met every
@@ -152,6 +155,10 @@ steps = [
   { cmd = "ListHandles",    args = { kind = "committed" }, label = "trees",                expect = "OK" },
   { cmd = "InvokeRewindToLaunch", args = { tree = "${trees.rec0tree}" },                   expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "l8-rewound-3" },                             expect = "OK" },
+  # The still-blocked check: a hire stays outside the 2026-12-06 ruling, so Verhat Kerman,
+  # hired at ~600 on all three timelines, cannot be hired again before that row.
+  { cmd = "KscAction",      args = { action = "hire-kerbal", kerbal = "Verhat Kerman" },   expect = "REJECTED", budget = 60 },
+  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
 
   # ---- the ground truth after the third rewind ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
@@ -163,7 +170,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-D8  = ["funds", "science", "kerbals", "facilities", "recalc-engine", "ksp-state-patcher"]
+D8  = ["funds", "science", "kerbals", "facilities", "recalc-engine", "ksp-state-patcher", "action-blocking"]
 D14 = ["career", "scene-ksc", "scene-flight"]
 
 [expectations]
@@ -185,6 +192,11 @@ required = [
   "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=LedgerGroundTruth scene=FLIGHT",
   "SKIPPED: KerbalExperienceReassertTest\\.SurvivingCareerLogEntriesAreOnTheLiveRoster[^\\r\\n]*No KerbalExperience rows at or before the clock in the effective ledger \\(aheadOfClock=[1-9][0-9]*\\)",
   "result: hardFailures=0 ",
+  # The still-blocked check after rewind 3: the hire refused by its committed row, nothing moved.
+  "MISSIONMARK label=l8-rewound-3 ut=[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[KerbalHirePatch\\] blocking hire for name=Verhat Kerman - committed future hire ut=\\d+ nowUT=\\d+ recording=\\(ksc\\)",
+  "MISSIONMARK label=l8-rewound-3 ut=[\\s\\S]*?kscaction hire-kerbal not applied: target=Verhat_Kerman typeBefore=Applicant typeAfter=Applicant fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 ",
+  "MISSIONMARK label=l8-rewound-3 ut=[\\s\\S]*?kscaction refused action=hire-kerbal reason=blocked-committed target=Verhat Kerman",
+  "MISSIONMARK label=l8-rewound-3 ut=[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -193,6 +205,7 @@ forbidden = [
   "KSC reconciliation \\(funds\\): action KerbalHire .*no matching",
   "kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true[\\s\\S]*kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true",
   "kscaction action=upgrade-facility target=SpaceCenter/MissionControl applied=true[\\s\\S]*kscaction action=upgrade-facility target=SpaceCenter/MissionControl applied=true",
+  "kscaction action=hire-kerbal target=Verhat Kerman applied=true[\\s\\S]*kscaction action=hire-kerbal target=Verhat Kerman applied=true",
 ]
 
 # The rewind-aware ledger oracle. Every row of the walk sits after the end clock (~200, the

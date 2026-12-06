@@ -691,7 +691,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SaveGame | 341 | RW 27, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 13, MINE 12 +83 |
 | DiscardTree | 305 | V 65, FW 27, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 13, SPW 9 +57 |
 | RecordingState | 298 | RF 28, V 21, FW 19, QL 17, LAB 14, EVA 12, MINE 12, VN 12, CS 11 +66 |
-| MissionMark | 262 | RW 27, LAB 17, EVA 15, MINE 12, SPW 11, CS 10, QL 9, IR 7, FW 6 +80 |
+| MissionMark | 263 | RW 27, LAB 17, EVA 15, MINE 12, SPW 11, CS 10, QL 9, IR 7, FW 6 +80 |
 | RunTests | 245 | H 71, RW 26, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +54 |
 | StartRecording | 244 | RW 25, B 23, EVA 16, LAB 14, MINE 12, SPW 9, VN 8, S 7, FAR 6 +64 |
 | CommitTree | 222 | RW 26, EVA 16, MINE 11, QL 10, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +61 |
@@ -706,7 +706,7 @@ Lanes per family (rows) per timeline operation (columns).
 | PartAction | 87 | LAB 17, MINE 14, RW 9, ASR 5, VN 5, RF 4, CX 3, SRV 3, AST 2 +22 |
 | KscAction | 75 | RW 20, L 10, CS 7, RSQ 5, KB 4, PADX 3, QL 3, STR 3, CT 2, GUI 2 +13 |
 | InvokeRewind | 74 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +14 |
-| UiAction | 73 | GUI 28, VN 11, RW 7, RFF 6, KB 4, RSC 3, L 2, LF 2, WTT 2, EVA 1 +7 |
+| UiAction | 69 | GUI 28, VN 11, RFF 6, KB 4, RW 4, RSC 3, L 2, LF 2, WTT 2, EVA 1 +6 |
 | CaptureScreenshot | 62 | GUI 28, TP 9, KB 4, RSC 3, WL 3, FW 2, L 2, RW 2, KD 1, LAB 1, LH 1 +6 |
 | AnswerMergeDialog | 59 | RF 18, S 5, CI 4, QL 4, RW 4, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +15 |
 | EvaExit | 52 | EVA 18, CX 4, RW 4, SEAT 4, RF 3, FLG 2, QL 2, SAVE 2, CI 1, FAR 1 +11 |
