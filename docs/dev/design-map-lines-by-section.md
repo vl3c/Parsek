@@ -870,7 +870,7 @@ As built (step 7, branch `mapline-step7-local`, 2026-12-04). 3.4:
   cache miss; null when the conic cannot be timed). `DecideForwardArcDrawStart(grouped, sampleUTs,
   head)` sets `drawStartIndex` by binary search (`MapLineGroups.ForwardArcSampleIndex`), only for a
   member with a group; a fallback, a loop and an arc with no sample UTs draw from 0 as before.
-  `BuildForwardArcKey` is unchanged. A seam bridge's merge clip keeps the later of its own start and
+  `BuildForwardArcKey` is unchanged. A seam bridge's join clip keeps the later of its own start and
   the head's, and its end never falls below start + 1 (`TrimArcUnderBridge`, step 7 fix-up). A
   conic stored over a revolution or more draws whole with no head clip (`ArcSpansARevolution`, step
   7 fix-up): its samples cover one lap only, so a head index would have pinned the clip at the last
@@ -1001,6 +1001,45 @@ skips a side whose end sample the clip leaves undrawn (`IsBridgeLegSideDrawn`, t
 `ResolveLegDrawWindow` the leg draw uses), logging `Seam bridge skipped (leg end not drawn): rec=
 leg= side= clipFrom= clipTo=`. Nothing changes for a leg drawn whole. Cell:
 `GhostOrbitArcClipTests.IsBridgeLegSideDrawn_OnlyADrawnEndBridges`.
+
+As built (smooth curves, todo MAP-SEAM-BRIDGE-SMOOTH-CURVES, 2026-12-06): the bridge's shape, length
+and geometric gates changed; the window, adjacency, clip and intervening-leg rules above did not.
+
+- Where the seam is measured. `DecideSeamBridges` arms a bridge for every adjacent conic and runs no
+  geometric gate: it runs before the legs draw and cannot know where a leg will be drawn. The draw
+  (`TryDrawSeamBridge`) measures the seam on the leg's DRAWN end (its fresh `scratchScaledSpace`,
+  conic-anchored when the anchor took the leg, body-fixed at the live rotation otherwise) through
+  the pure `MeasureDrawnSeam`. The decide pass used to read the leg end through
+  `GetWorldSurfacePosition` at the body's current rotation, while an anchored future leg is drawn at
+  its own UT on its conic: for Mun 6 (a future leg 4040 s ahead on Kerbin) the angle read Kerbin's
+  spin over 4040 s, 67.5 deg, and the bridge was refused as "angle too large" or "overshoot", or a
+  redundant one armed. Measured as drawn, an anchored leg meets its conic and draws no bridge.
+- Bands, on the drawn seam: an angle above 45 deg (`BridgeMaxAngleRadians`, or non-finite) skips as
+  discontinuous data; a gap of at most 0.1 deg (`BridgeMeetFloorRadians`, gap length over the local
+  radius, so a purely radial gap counts too) skips as already meeting; the signed-gap rule
+  (`IsSeamGapAhead`) skips an overshoot; everything else draws one curve. The 5 deg merge-slice
+  floor and the 0.5 deg chord floor are gone with the two shapes they chose between.
+- Length. The bridge joins the conic `ComputeBridgeJoinLength` along it: 3 x the seam gap
+  (`BridgeJoinGapFactor`) plus the conic's travel over the recorded seam time gap, clamped to
+  [0.01, 1] x the local radius; `ResolveBridgeJoinIndex` walks the conic's samples to that length
+  (at most `BridgeMergeSampleCount` = 60). A drawn bridge trims its cached arc to that join index
+  (`TrimArcUnderBridge(atLegStart, len, joinIndex, ...)`), so the conic's lead-in is replaced, never
+  double-drawn.
+- Shape. `TryBuildSeamBridgeCurve`, a cubic Hermite from the leg's drawn end to the join point: it
+  leaves along the leg's last drawn direction and enters along the conic's drawn direction at the
+  join (the central difference of the neighbouring samples), both tangents scaled to the chord. A
+  radial blend sets each point's radius to the Hermite of the end radii and radial rates, which
+  keeps both ends and both end tangents exact while keeping the curve off the body (floor: the
+  body radius) and from bulging past the conic. A tangent pointing back across the gap refuses
+  the bridge (`Seam bridge skipped (no smooth curve ...)`). Every bridge draws 61 points from fixed
+  buffers.
+- Logs: every skip and draw rate-limit key carries the side. `Seam bridge drawn:` adds
+  `shape=hermite join= gapKm= joinLenKm= seamDt= tangentKm= curveDevKm= anchored=`; the angle, meet
+  and overshoot skips add `measured=drawn anchored=`.
+- Cells: `SeamBridgeCurveTests` (endpoints, tangent continuity at both ends, no dip into the body,
+  length monotonic and bounded, join walk, the Mun 6 measurement and a source gate on where the seam
+  is measured), the reworked `GhostTrajectoryPolylineBuildTests.SeamBridge*` cells and
+  `MapGroupStep7Tests.TrimArcUnderBridge_TrimsToTheJoinIndex`.
 
 ### 3.7 Group edges: the hand-over
 

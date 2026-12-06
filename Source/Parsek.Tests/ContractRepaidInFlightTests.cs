@@ -340,7 +340,7 @@ namespace Parsek.Tests
             var reasons = new List<string>();
             var cursor = new CommittedMilestoneClockCursor("flight",
                 after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
-                (ut, why) => reasons.Add(why), () => true);
+                (ut, why) => reasons.Add(why), () => KspStatePatcher.ContractMirrorSeedReadiness.Ready);
 
             Assert.False(cursor.Advance(1210600.0));   // seeds; the completion is ahead
             Assert.False(cursor.SeedPassPending);
@@ -360,7 +360,9 @@ namespace Parsek.Tests
             bool ready = false;
             var cursor = new CommittedMilestoneClockCursor("flight",
                 after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
-                (ut, why) => reasons.Add(why), () => ready);
+                (ut, why) => reasons.Add(why),
+                () => ready ? KspStatePatcher.ContractMirrorSeedReadiness.Ready
+                    : KspStatePatcher.ContractMirrorSeedReadiness.WaitListLoading);
 
             Assert.False(cursor.Advance(1210700.0));   // past the row, the contract list not loaded
             Assert.True(cursor.SeedPassPending);
@@ -382,7 +384,7 @@ namespace Parsek.Tests
             var reasons = new List<string>();
             var cursor = new CommittedMilestoneClockCursor("flight",
                 after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
-                (ut, why) => reasons.Add(why), () => false);
+                (ut, why) => reasons.Add(why), () => KspStatePatcher.ContractMirrorSeedReadiness.WaitListLoading);
 
             Assert.False(cursor.Advance(200.0));
             Assert.True(cursor.SeedPassPending);
@@ -391,6 +393,129 @@ namespace Parsek.Tests
             Assert.True(cursor.Advance(101.0));        // and the crossing runs the pass
 
             Assert.Equal(new List<string> { "flight-clock" }, reasons);
+        }
+
+        // CONTRACT-MIRROR-SEED-BEFORE-CONTRACT-SYSTEM: the readiness decision per game mode.
+        [Fact]
+        public void SeedReadiness_CareerWithNoContractSystemYet_Waits()
+        {
+            var r = KspStatePatcher.DecideContractMirrorSeedReadiness(Game.Modes.CAREER, false, false);
+            Assert.Equal(KspStatePatcher.ContractMirrorSeedReadiness.WaitSystemMissing, r);
+            Assert.False(KspStatePatcher.IsSeedReadinessRunnable(r));
+            // stock's static loaded flag outlives the previous scene's instance: never trusted alone
+            Assert.Equal(KspStatePatcher.ContractMirrorSeedReadiness.WaitSystemMissing,
+                KspStatePatcher.DecideContractMirrorSeedReadiness(Game.Modes.CAREER, false, true));
+        }
+
+        [Fact]
+        public void SeedReadiness_ContractSystemPresent_WaitsForItsListThenRuns()
+        {
+            var loading = KspStatePatcher.DecideContractMirrorSeedReadiness(Game.Modes.CAREER, true, false);
+            var ready = KspStatePatcher.DecideContractMirrorSeedReadiness(Game.Modes.CAREER, true, true);
+            Assert.Equal(KspStatePatcher.ContractMirrorSeedReadiness.WaitListLoading, loading);
+            Assert.False(KspStatePatcher.IsSeedReadinessRunnable(loading));
+            Assert.Equal(KspStatePatcher.ContractMirrorSeedReadiness.Ready, ready);
+            Assert.True(KspStatePatcher.IsSeedReadinessRunnable(ready));
+            // a save of another mode that carries a contract system still waits for its list
+            Assert.Equal(KspStatePatcher.ContractMirrorSeedReadiness.WaitListLoading,
+                KspStatePatcher.DecideContractMirrorSeedReadiness(Game.Modes.SANDBOX, true, false));
+        }
+
+        [Theory]
+        [InlineData(Game.Modes.SANDBOX)]
+        [InlineData(Game.Modes.SCIENCE_SANDBOX)]
+        public void SeedReadiness_ModeWithoutContracts_RunsAtOnce(Game.Modes mode)
+        {
+            var r = KspStatePatcher.DecideContractMirrorSeedReadiness(mode, false, false);
+            Assert.Equal(KspStatePatcher.ContractMirrorSeedReadiness.NoContractSystem, r);
+            Assert.True(KspStatePatcher.IsSeedReadinessRunnable(r));
+            Assert.Equal(KspStatePatcher.ContractMirrorSeedReadiness.NoContractSystem,
+                KspStatePatcher.DecideContractMirrorSeedReadiness(null, false, false));
+        }
+
+        // catches: a career flight whose first frame sees no ContractSystem consuming the seed
+        // pass as done, so the contract the committed flight finished stays Active and payable.
+        [Fact]
+        public void ClockCursor_CareerWithNoContractSystem_KeepsTheSeedPassArmed()
+        {
+            var rows = new List<GameAction> { Complete(Mun, 100.0) };
+            var reasons = new List<string>();
+            var readiness = KspStatePatcher.ContractMirrorSeedReadiness.WaitSystemMissing;
+            var cursor = new CommittedMilestoneClockCursor("flight",
+                after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
+                (ut, why) => reasons.Add(why), () => readiness);
+
+            Assert.False(cursor.Advance(200.0));
+            Assert.False(cursor.Advance(201.0));
+            Assert.True(cursor.SeedPassPending);
+            Assert.Empty(reasons);
+            Assert.Single(logLines, l => l.Contains("[CommittedMilestones]")
+                && l.Contains("the seed pass waits") && l.Contains("readiness=WaitSystemMissing"));
+
+            readiness = KspStatePatcher.ContractMirrorSeedReadiness.WaitListLoading;
+            Assert.False(cursor.Advance(202.0));
+            Assert.Single(logLines, l => l.Contains("readiness=WaitListLoading"));
+
+            readiness = KspStatePatcher.ContractMirrorSeedReadiness.Ready;
+            Assert.True(cursor.Advance(203.0));
+            Assert.False(cursor.SeedPassPending);
+            Assert.False(cursor.Advance(204.0));
+            Assert.Equal(new List<string> { "flight-clock-seed" }, reasons);
+            Assert.Single(logLines, l => l.Contains("running the seed pass once (readiness=Ready, waitFrames=3)"));
+        }
+
+        [Fact]
+        public void ClockCursor_ModeWithoutContracts_RunsTheSeedPassAtOnce()
+        {
+            var rows = new List<GameAction> { Complete(Mun, 100.0) };
+            var reasons = new List<string>();
+            var cursor = new CommittedMilestoneClockCursor("flight",
+                after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
+                (ut, why) => reasons.Add(why),
+                () => KspStatePatcher.DecideContractMirrorSeedReadiness(Game.Modes.SANDBOX, false, false));
+
+            Assert.True(cursor.Advance(200.0));
+            Assert.False(cursor.SeedPassPending);
+            Assert.Equal(new List<string> { "flight-clock-seed" }, reasons);
+            Assert.DoesNotContain(logLines, l => l.Contains("the seed pass waits"));
+            Assert.Single(logLines, l => l.Contains("running the seed pass once (readiness=NoContractSystem, waitFrames=0)"));
+        }
+
+        // The wait is bounded by the scene: each flight scene builds its own cursor (ParsekFlight
+        // is a per-scene addon), so a scene that ended still waiting leaves nothing armed and the
+        // next scene re-arms from its own first frame.
+        [Fact]
+        public void ClockCursor_ANewScene_ReArmsTheSeedPassFromItsOwnFirstFrame()
+        {
+            var rows = new List<GameAction> { Complete(Mun, 100.0) };
+            var reasons = new List<string>();
+            var first = new CommittedMilestoneClockCursor("flight",
+                after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
+                (ut, why) => reasons.Add(why), () => KspStatePatcher.ContractMirrorSeedReadiness.WaitSystemMissing);
+            Assert.False(first.Advance(200.0));
+            Assert.True(first.SeedPassPending);
+
+            var next = new CommittedMilestoneClockCursor("flight",
+                after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
+                (ut, why) => reasons.Add(why), () => KspStatePatcher.ContractMirrorSeedReadiness.Ready);
+            Assert.True(next.Advance(300.0));
+            Assert.Equal(new List<string> { "flight-clock-seed" }, reasons);
+        }
+
+        [Fact]
+        public void ClockCursor_ALongWait_LogsOncePerCadence()
+        {
+            var rows = new List<GameAction> { Complete(Mun, 100.0) };
+            var cursor = new CommittedMilestoneClockCursor("flight",
+                after => CommittedMilestoneReach.NextRowUTAfter(rows, after),
+                (ut, why) => { }, () => KspStatePatcher.ContractMirrorSeedReadiness.WaitSystemMissing);
+
+            int frames = 2 * CommittedMilestoneClockCursor.SeedWaitLogEveryFrames + 1;
+            for (int i = 0; i < frames; i++)
+                Assert.False(cursor.Advance(200.0 + i * 0.02));
+
+            Assert.True(cursor.SeedPassPending);
+            Assert.Equal(3, logLines.Count(l => l.Contains("the seed pass waits")));
         }
     }
 

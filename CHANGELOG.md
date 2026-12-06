@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
+  sized to the gap they close. (MAP-SEAM-BRIDGE-SMOOTH-CURVES)
 - **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.
   (PLAYBACK-MAINLOOP-COST-PER-RECORDING)
 - **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or
@@ -56,6 +58,8 @@ Not released yet.
   (MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE)
 - **Quickloading past a split flight no longer spawns a second copy of its vessel;** a copy an
   older build left is removed on the next Space Center load. (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9)
+- **Rejoining two pieces of a split flight keeps the vessel it ends with.**
+  (CHAIN-HEAD-MERGE-LOSES-END-SNAPSHOT)
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
@@ -85,6 +89,8 @@ Not released yet.
   from one load to the next. (MISSION-NOT-SEEDED-AT-COMMIT)
 - **A dropped stage's ghost no longer blinks out for a moment** where its recording hands over
   from one stretch to the next. (DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM)
+- **Loading a save from the main menu no longer briefly gives the career reputation and firsts**
+  from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
 
 ## 1.0.4
 

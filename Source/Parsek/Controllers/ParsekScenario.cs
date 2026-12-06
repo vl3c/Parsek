@@ -2347,7 +2347,8 @@ namespace Parsek
                 reconcileUT,
                 useCurrentUtCutoffForFutureActions:
                     IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene),
-                loadDroppedRecordingIds: TakeLoadDroppedRecordingIds());
+                loadDroppedRecordingIds: TakeLoadDroppedRecordingIds(),
+                loadedSaveUT: coldLoadedSaveUT);
 
             // Supply routes (design §4.7). Loads after recordings + ledger so
             // Phase 5 source-ref validation has the ERS / ELS data it needs.
