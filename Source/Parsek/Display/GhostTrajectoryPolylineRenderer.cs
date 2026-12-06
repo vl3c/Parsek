@@ -1420,12 +1420,12 @@ namespace Parsek.Display
                 public string recordingId;
                 public int arcIndex;
                 // SEAM BRIDGE (playtest 6): when this arc is a bridge's NEXT-side target, its draw
-                // range starts at BridgeMergeSampleCount so the bridge REPLACES the arc's lead-in
-                // (never a double line). 0 = draw from the first sample.
+                // range starts at the bridge's join sample (TrimArcUnderBridge) so the bridge
+                // REPLACES the arc's lead-in (never a double line). 0 = draw from the first sample.
                 public int drawStartIndex;
                 // SEAM BRIDGE (playtest 7): when this arc is a bridge's PREV-side source, its draw
-                // range ends at (len-1 - BridgeMergeSampleCount) so the bridge REPLACES the arc's
-                // tail. -1 = draw to the last sample.
+                // range ends at (len-1 - join sample) so the bridge REPLACES the arc's tail.
+                // -1 = draw to the last sample.
                 public int drawEndIndex;
             }
             private readonly List<PendingForwardArcDraw> pendingForwardArcs =
@@ -4386,7 +4386,8 @@ namespace Parsek.Display
                         // would shortcut OVER the continuation leg (the confirmed ~26.7 deg bug). Only the
                         // body-fixed leg IMMEDIATELY adjacent to the conic (no intervening same-body leg
                         // between this leg's seam and the conic's seam) may bridge to it. The continuation
-                        // leg draws its own leg->conic handoff, resolved by the near-meet (5 deg) gate.
+                        // leg draws its own leg->conic handoff, resolved by the seam gate
+                        // (ClassifySeamBridge: a gap at or under BridgeMeetFloorRadians, 0.1 deg, needs none).
                         double conicSeamUT = atLegStart ? seg.endUT : seg.startUT;
                         if (HasInterveningContinuationLeg(
                                 bridgeLegSpans, ci, cand.bodyName, seamUT, conicSeamUT, atLegStart,
@@ -4679,10 +4680,10 @@ namespace Parsek.Display
 
                 CopyLegIntoVectorLine(line, arc.scratchScaledSpace, 0);
                 // SEAM BRIDGE clips (playtest 6/7): when this arc is a bridge's NEXT-side target, its
-                // draw range starts at the merge sample (the bridge draws the rotation-unwound lead-in
-                // instead); when it is a PREV-side source, the range ends at the tail merge sample (the
-                // bridge draws the unwound tail). Either way bridge + arc never double-draw. Defaults
-                // (0 / -1) draw the full arc.
+                // draw range starts at the bridge's join sample (the bridge curve covers the lead-in
+                // instead); when it is a PREV-side source, the range ends at the join sample counted
+                // from the tail (the bridge curve covers the tail). Either way bridge + arc never
+                // double-draw. Defaults (0 / -1) draw the full arc.
                 line.drawStart = drawStartIndex > 0 && drawStartIndex < m - 1 ? drawStartIndex : 0;
                 line.drawEnd = drawEndIndex > line.drawStart && drawEndIndex < m ? drawEndIndex : m - 1;
 
