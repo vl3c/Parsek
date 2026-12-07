@@ -1056,8 +1056,10 @@ namespace Parsek.Tests
             }
             if (Count(maskedClass, RunLegClip + "(") != 4)
                 bad.Add(RunLegClip + ": expected one definition and three calls (the forward legs, the head legs, the head leg's bridge)");
-            if (Count(maskedClass, LegDrawWindow + "(") != 4)
-                bad.Add(LegDrawWindow + ": expected one definition and three calls (the draw, the clip log, the bridge side)");
+            // The fourth call is the head publish (map icons step 5), which reads the same drawn
+            // window so the published head sits on the drawn range.
+            if (Count(maskedClass, LegDrawWindow + "(") != 5)
+                bad.Add(LegDrawWindow + ": expected one definition and four calls (the draw, the clip log, the bridge side, the head publish)");
 
             string head = MethodBody(maskedClass, HeadLegClips);
             if (head == null) { bad.Add(HeadLegClips + " not found"); return; }
@@ -1081,6 +1083,11 @@ namespace Parsek.Tests
             int stamp = masked.IndexOf("pendingDrawsFrame = drawFrame;", StringComparison.Ordinal);
             if (Count(masked, HeadLegClips + "();") != 1 || !(walkEnd >= 0 && walkEnd < apply && apply < stamp))
                 bad.Add(HeadLegClips + " must run once, after the walk and before the draw handoff");
+            // The head publish (map icons step 5) reads the head clips, so it runs once, after
+            // them and before the draw handoff, on the frame the draw then uses.
+            int publish = masked.IndexOf("PublishPolylineHeads(drawFrame);", StringComparison.Ordinal);
+            if (Count(masked, "PublishPolylineHeads(drawFrame);") != 1 || !(apply < publish && publish < stamp))
+                bad.Add("PublishPolylineHeads must run once, after " + HeadLegClips + " and before the draw handoff");
             // The leg-less recordings (7.4 row 7): collected once, in the walk's no-legs branch,
             // for the primary head only; each enters the forward pass once, after the walk (so a
             // chain member with legs decides its chain first) and before the head clips.
@@ -1098,7 +1105,9 @@ namespace Parsek.Tests
                 bad.Add("forward legs must skip and clip by their run clip (fwdClip), and carry it to their bridge");
             // The head-gated legs are clipped unless they are a deorbit tail (drawn whole, with
             // the loop head the stitcher re-anchors).
-            if (Count(rendererClass, "clipHead = !deorbitTailLeg,") != 1 || Words(maskedClass, "clipHead") != 3)
+            // Four words: the field, its one write, ApplyHeadLegClips' read, and the head publish's read
+            // (map icons step 5: only a head-clipped primary leg publishes its head).
+            if (Count(rendererClass, "clipHead = !deorbitTailLeg,") != 1 || Words(maskedClass, "clipHead") != 4)
                 bad.Add("the head-gated pass must clip every head leg but a deorbit tail (clipHead = !deorbitTailLeg)");
             if (Count(rendererClass, "clipFromUT: clipFrom, clipToUT: clipTo") != 2)
                 bad.Add("the precull draw must pass the clip to both leg draw hosts");
@@ -1755,6 +1764,12 @@ namespace Parsek.Tests
                 .Replace("chainRunProcessedThisFrame.Clear();\n                runLegClips.Clear();",
                     "chainRunProcessedThisFrame.Clear();\n                runLegClips.Clear();\n                ApplyHeadLegClips();"),
                 "must run once, after the walk");
+
+            // 20b. The head publish run before the head clips it reads (map icons step 5).
+            AssertReds(real, RendererMain, r.Replace("                PublishPolylineHeads(drawFrame);\n", "")
+                .Replace("                ApplyHeadLegClips();\n",
+                    "                PublishPolylineHeads(drawFrame);\n                ApplyHeadLegClips();\n"),
+                "PublishPolylineHeads must run once, after " + HeadLegClips);
 
             // 21. An owned leg drawn whole (the clip not passed through the treatment).
             AssertReds(real, TracedPathFile, real[TracedPathFile].Replace("clipFromUT: clipFromUT, clipToUT: clipToUT", ""),

@@ -1086,10 +1086,10 @@ namespace Parsek.Display
         /// (no Unity).
         /// </summary>
         /// <summary>Absolute floor for the conic-anchor seam-residual reject (km); covers small-radius bodies.</summary>
-        internal const float AnchorMaxResidualKm = 50f;
+        internal const float AnchorMaxResidualKm = PolylineHeadMath.AnchorMaxResidualKm;
 
         /// <summary>Relative (fraction of leg radius) ceiling for the conic-anchor seam-residual reject.</summary>
-        internal const float AnchorMaxRelResidual = 0.05f;
+        internal const float AnchorMaxRelResidual = PolylineHeadMath.AnchorMaxRelResidual;
 
         // ------------------------------------------------------------------
         // SEAM BRIDGE (playtest 6, smooth curves 2026-12-06): a drawn leg and the adjacent
@@ -1316,7 +1316,7 @@ namespace Parsek.Display
         // regardless of execution order, so the Driver still reads current units.
         [DefaultExecutionOrder(-50)]
         [KSPAddon(KSPAddon.Startup.Instantly, true /* once */)]
-        internal sealed class Driver : MonoBehaviour
+        internal sealed partial class Driver : MonoBehaviour
         {
             private const string DriverTag = "GhostMap";
             private static Driver instance;
@@ -1657,6 +1657,7 @@ namespace Parsek.Display
                 precullDrawnFrame = -1;
                 pendingBridges.Clear();
                 pendingBridgeFrame = -1;
+                ClearPublishedHeads();
             }
 
             /// <summary>
@@ -1682,6 +1683,7 @@ namespace Parsek.Display
                 precullDrawnFrame = -1;
                 pendingBridges.Clear();
                 pendingBridgeFrame = -1;
+                ClearPublishedHeads();
             }
 
             void LateUpdate()
@@ -1715,6 +1717,9 @@ namespace Parsek.Display
                 chainRunProcessedThisFrame.Clear();
                 runLegClips.Clear();
                 leglessRunScratch.Clear();
+                // The published heads (map icons plan step 5) live one frame: dropped here, before
+                // any early return, so a frame that bails publishes nothing.
+                ClearPublishedHeads();
 
                 // Scene gate: v1 ships TRACKSTATION + FLIGHT only (§1.1).
                 var scene = HighLogic.LoadedScene;
@@ -2397,6 +2402,9 @@ namespace Parsek.Display
                 // AFTER the map camera commits its pan. frameDeactivated below reports the PRIOR onPreCull
                 // pass's sweep count (the sweep no longer runs in LateUpdate); it is a diagnostic only.
                 ApplyHeadLegClips();
+                // The head of each primary leg, with the clip the draw will use, published before
+                // stock reads the icon (map icons plan step 5).
+                PublishPolylineHeads(drawFrame);
                 pendingTargetLayer = targetLayer;
                 pendingDrawsFrame = drawFrame;
                 int frameDeactivated = lastSweepDeactivatedCount;
