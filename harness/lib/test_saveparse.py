@@ -4888,7 +4888,8 @@ class VesselCensusFacetTests(unittest.TestCase):
 
 class RecordingNameCensusFacetTests(unittest.TestCase):
     """The vessel-names census of the committed legs: `recordingNames` counts every
-    RECORDING of a COMMITTED tree by its `vesselName`; an active tree is left out."""
+    RECORDING of a COMMITTED tree by its displayed name (the covering VESSEL_NAMES
+    decision, else its recorded `vesselName`); an active tree is left out."""
 
     @staticmethod
     def _save(trees):
@@ -4936,6 +4937,45 @@ class RecordingNameCensusFacetTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual([], saveparse.save_structure_expectation_warnings(
                     {"recordings": {"structure": {"gating": False, key: {"VN": {"min": 1}}}}}))
+
+    @staticmethod
+    def _with_names(save_text, decisions):
+        # Splice a VESSEL_NAMES node (seq, name, covered ids) into the scenario.
+        lines = ["\t\tVESSEL_NAMES", "\t\t{"]
+        for seq, name, covered in decisions:
+            lines += ["\t\t\tDECISION", "\t\t\t{", "\t\t\t\tseq = %d" % seq,
+                      "\t\t\t\tname = %s" % name]
+            lines += ["\t\t\t\tcovered = %s" % c for c in covered]
+            lines.append("\t\t\t}")
+        lines.append("\t\t}")
+        head, tail = save_text.rsplit("\t}\n}", 1)
+        return head + "\n".join(lines) + "\n\t}\n}" + tail
+
+    def test_a_covered_leg_counts_under_its_decision_name_not_its_recorded_name(self):
+        # Owner ruling 10: the RECORDING keeps the name it was recorded with; the census
+        # counts the name Parsek shows, the covering decision's.
+        text = self._with_names(self._save([
+            ("t1", None, ["VN1 Alpha", "VN1 Alpha", "VN1 Alpha Probe"]),
+        ]), [(1, "VN1 Charlie", ["t1-r0", "t1-r1"])])
+        snap = saveparse.parse_parsek_scenario(text)
+        self.assertTrue(snap.parsed, snap.error)
+        self.assertEqual((("t1-r0", "VN1 Charlie"), ("t1-r1", "VN1 Charlie")),
+                         snap.vessel_name_cover)
+        self.assertEqual({"VN1 Charlie": 2, "VN1 Alpha Probe": 1},
+                         saveparse.recording_name_counts(snap))
+        self.assertEqual("VN1 Alpha", snap.trees[0].recordings[0].vessel_name)
+
+    def test_the_latest_decision_wins_and_a_blank_decision_is_ignored(self):
+        text = self._with_names(self._save([("t1", None, ["A", "B"])]),
+                                [(5, "Late", ["t1-r0"]), (2, "Early", ["t1-r0", "t1-r1"]),
+                                 (9, "", ["t1-r1"])])
+        snap = saveparse.parse_parsek_scenario(text)
+        self.assertEqual({"Late": 1, "Early": 1}, saveparse.recording_name_counts(snap))
+
+    def test_no_vessel_names_node_counts_the_recorded_names(self):
+        snap = saveparse.parse_parsek_scenario(self._save([("t1", None, ["A", "A"])]))
+        self.assertEqual((), snap.vessel_name_cover)
+        self.assertEqual({"A": 2}, saveparse.recording_name_counts(snap))
 
     def test_recording_names_shape_is_validated(self):
         self.assertTrue(saveparse.validate_structure_expectations({"recordingNames": 1}))

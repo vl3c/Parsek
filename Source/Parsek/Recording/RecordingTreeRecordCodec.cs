@@ -17,7 +17,10 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
 
             recNode.AddValue("recordingId", rec.RecordingId ?? "");
-            recNode.AddValue("vesselName", rec.VesselName ?? "");
+            // The name the leg was recorded with, never the display name a vessel name
+            // decision put over it (owner rule 2026-12-07: a recording never changes after it
+            // is made; the display name is looked up from the name store when shown).
+            recNode.AddValue("vesselName", rec.RecordedName ?? "");
             if (rec.TreeId != null)
                 recNode.AddValue("treeId", rec.TreeId);
             if (rec.TreeOrder >= 0)
@@ -662,7 +665,7 @@ namespace Parsek
                 return;
             }
 
-            rec.VesselName = Recording.ResolveLocalizedName(recNode.GetValue("vesselName") ?? "");
+            rec.SetRecordedVesselName(Recording.ResolveLocalizedName(recNode.GetValue("vesselName") ?? ""));
             rec.TreeId = recNode.GetValue("treeId");
             int treeOrder;
             if (int.TryParse(recNode.GetValue("treeOrder"), NumberStyles.Integer, ic, out treeOrder))

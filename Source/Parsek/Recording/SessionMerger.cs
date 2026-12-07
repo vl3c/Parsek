@@ -118,7 +118,7 @@ namespace Parsek
                 // Build merged Recording
                 var merged = new Recording();
                 merged.RecordingId = srcRec.RecordingId;
-                merged.VesselName = srcRec.VesselName;
+                merged.CopyVesselNamesFrom(srcRec);
                 merged.TreeId = srcRec.TreeId;
                 merged.VesselPersistentId = srcRec.VesselPersistentId;
                 merged.RecordedVesselGuid = srcRec.RecordedVesselGuid; // merged recording keeps the source launch

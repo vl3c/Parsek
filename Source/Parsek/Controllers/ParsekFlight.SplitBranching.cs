@@ -706,6 +706,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = activeVesselPid,
                 VesselName = activeVesselName,
+                RecordedVesselName = activeVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = branchUT,
                 Generation = parentGeneration
@@ -717,6 +718,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = backgroundVesselPid,
                 VesselName = backgroundVesselName,
+                RecordedVesselName = backgroundVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = branchUT,
                 Generation = parentGeneration + 1
@@ -1120,6 +1122,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = mergedVesselPid,
                 VesselName = mergedVesselName,
+                RecordedVesselName = mergedVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = mergeUT,
                 TransferTargetVesselPid = branchType == BranchPointType.Dock ? routeTargetPid : 0,
@@ -2443,6 +2446,7 @@ namespace Parsek
                 TreeId = tree.Id,
                 VesselPersistentId = pid,
                 VesselName = vesselName,
+                RecordedVesselName = vesselName,
                 ParentBranchPointId = breakupBp.Id,
                 ExplicitStartUT = breakupBp.UT,
                 IsDebris = isDebris,

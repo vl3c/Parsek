@@ -980,6 +980,10 @@ namespace Parsek
                 RecordedVesselGuid = ResolveSplitRecordingLaunchGuid(
                     liveParentGuid, parentRec.RecordedVesselGuid)
             };
+            // Recorded: the live parent's name; without one the continuation copies the
+            // parent leg's recorded name (its display name may be a later decision's).
+            parentContRec.RecordedVesselName =
+                ResolveParentContinuationName(liveParentName, parentRec.RecordedName);
             bp.ChildRecordingIds.Insert(0, continuationRecordingId);
             tree.AddOrReplaceRecording(parentContRec);
             tree.BackgroundMap[parentPid] = continuationRecordingId;
@@ -1041,6 +1045,7 @@ namespace Parsek
                     TreeId = treeId,
                     VesselPersistentId = newVesselInfos[i].pid,
                     VesselName = newVesselInfos[i].name,
+                    RecordedVesselName = newVesselInfos[i].name,
                     ParentBranchPointId = bpId,
                     ExplicitStartUT = branchUT,
                     IsDebris = !newVesselInfos[i].hasController,

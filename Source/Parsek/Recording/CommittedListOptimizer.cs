@@ -709,7 +709,7 @@ namespace Parsek
                 original.ChainId = Guid.NewGuid().ToString("N");
             second.ChainId = original.ChainId;
             second.TreeId = original.TreeId;
-            second.VesselName = original.VesselName;
+            second.CopyVesselNamesFrom(original);
             second.VesselPersistentId = original.VesselPersistentId;
             second.RecordedVesselGuid = original.RecordedVesselGuid; // same launch as the split source
             second.PreLaunchFunds = original.PreLaunchFunds;

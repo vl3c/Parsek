@@ -1063,6 +1063,7 @@ namespace Parsek
                 // controllable-part PIDs to compare against.
                 Controllers = ControllerInfo.CaptureFromVessel(v)
             };
+            recording.RecordedVesselName = recording.VesselName;
 
             ConfigNode startSnapshot = FlightRecorder.TryBackupSnapshot(v);
             if (startSnapshot != null)

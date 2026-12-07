@@ -17,6 +17,8 @@ Not released yet.
 
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
   with free money; the button says so. (FACILITY-UPGRADE-EARLIER-THAN-COMMITTED)
+- **Renaming a vessel no longer edits its recordings:** the save keeps the name each was flown
+  under, and Parsek shows the new name over it. (RECORDINGS-IMMUTABLE-NAMES)
 - **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**
   Their Recordings rows line up with the Profile's sections. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
 - **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
