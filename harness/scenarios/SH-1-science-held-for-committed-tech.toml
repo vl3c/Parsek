@@ -27,6 +27,15 @@ tier = "operator"
 # early entry is captured after A, so A is shadowed). The old refusal of "A again" is what
 # the ruling removed; the lane keeps the hold.
 #
+# RE-PINNED 2026-12-07, NOT FLOWN IN THIS SHAPE (todo
+# NOT-CHARGED-LINE-SWALLOWED-BY-SUPPRESSED-WALK). The 2026-12-07 flight `2026-12-07_0043`
+# (PARSEK-FAIL(expectations), every pool gate green) missed the `Spending not charged`
+# line for two reasons: the lane warped only to 300 while A's committed row sits at ~1000,
+# and the visible walks stop at the clock, so no visible walk reached the row; and the
+# rate-limited logger let a log-suppressed projection walk claim the line's slot (fixed in
+# `ParsekLog`). The end warp now crosses A's row (UT 1100) and the not-charged line is read
+# after that crossing; the end science is still 10 (the crossing charges nothing).
+#
 # THE DESIGNED RULE (source, not a log):
 #   - The pool the player sees is the reserved one. `KspStatePatcher.PatchScience` writes
 #     the walk's projected minimum balance (`GetProjectionMinBalance`, KspStatePatcher.cs
@@ -92,11 +101,14 @@ tier = "operator"
 #              55 -> 10 (`observedAfter=science=10`), and A still has its 45 (100 - 45 - 45).
 #              B and C bracket the line at 55 from both sides: B at 90 refused, C at 45
 #              allowed.
-#   end        warp the Space Center to UT 300 (still ~700 s before A's row), SaveGame.
+#   end        warp the Space Center to UT 1100, past A's row at ~1000: the clock crossing
+#              walks A's row and does not charge it (`Spending not charged: tech
+#              'basicScience' is already researched at ut=10xx`), the pool stays 10;
+#              SaveGame.
 #
-# THE EXPECTATION (rewind-aware ledger oracle, HARD on the science pool). End clock ~300:
-# past = A-early (-45) and C (-45); future = A (-45), not counted (the early row, captured
-# after it, holds basicScience). Available = 100 - 45 - 45 = 10.
+# THE EXPECTATION (rewind-aware ledger oracle, HARD on the science pool). End clock ~1100:
+# past = A-early (-45), C (-45) and A (-45), A not counted (the early row, captured after
+# it, holds basicScience). Available = 100 - 45 - 45 = 10, the value before the crossing.
 #
 # NO LedgerGroundTruth BATCH, on purpose. Two of its three cells are career-only and skip in
 # this mode (LedgerGroundTruthHarness.cs `Mode != CAREER` -> Skip "Ledger ground-truth
@@ -188,8 +200,9 @@ steps = [
   { cmd = "KscAction",      args = { action = "research-node", node = "advRocketry" },     expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "sh1-c-researched" },                         expect = "OK" },
 
-  # ---- the produced save at ~300: C past, A still ahead ----
-  { cmd = "WarpToUT",       args = { ut = "300", maxRate = "100" },                        expect = "OK", budget = 120 },
+  # ---- the crossing of A's committed row (~1000): not charged; the produced save at ~1100 ----
+  { cmd = "WarpToUT",       args = { ut = "1100", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sh1-crossed" },                              expect = "OK" },
   { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
@@ -226,7 +239,6 @@ required = [
   "MISSIONMARK label=sh1-before-a-early ut=(?:(?!MISSIONMARK label=sh1-a-early )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[TechResearchPatch\\] Allowing tech research: 'basicScience' \\([^)]*\\) path=ResearchTech - 1 committed future row\\(s\\) left to the purchase state rule \\(first ut=\\d+ cseq=[1-9][0-9]* cost=45\\.0\\): charged now",
   "MISSIONMARK label=sh1-before-a-early ut=(?:(?!MISSIONMARK label=sh1-a-early )[\\s\\S])*?kscaction action=research-node target=basicScience applied=true manifestKind=\\S+ observedAfter=science=(?:10|55)\\s",
   "MISSIONMARK label=sh1-before-a-early ut=(?:(?!MISSIONMARK label=sh1-a-early )[\\s\\S])*?Game state: TechResearched 'basicScience' \\(cost=45(?:\\.0+)?\\)",
-  "MISSIONMARK label=sh1-before-a-early ut=[\\s\\S]*?\\[ScienceModule\\] Spending not charged: tech 'basicScience' is already researched at ut=10[0-9]{2}\\.",
 
   # ---- B: the held pool cannot pay it ----
   "kscaction refused action=research-node reason=insufficient-science target=advFlightControl",
@@ -236,6 +248,11 @@ required = [
   "Rewind-to-Launch initiated to UT [\\s\\S]*Allowing tech research: 'advRocketry' \\([^)]*\\) - no committed future row",
   "Rewind-to-Launch initiated to UT [\\s\\S]*kscaction action=research-node target=advRocketry applied=true manifestKind=\\S+ observedAfter=science=10\\s",
   "Rewind-to-Launch initiated to UT [\\s\\S]*Game state: TechResearched 'advRocketry' \\(cost=45(?:\\.0+)?\\)",
+
+  # ---- the crossing: A's committed row reached by a visible walk, not charged ----
+  # Read after C (the warp is the next step; no visible walk reaches ut 1000 before it).
+  "MISSIONMARK label=sh1-c-researched ut=[\\s\\S]*?\\[ScienceModule\\] Spending not charged: tech 'basicScience' is already researched at ut=10[0-9]{2}\\.",
+  "MISSIONMARK label=sh1-c-researched ut=[\\s\\S]*MISSIONMARK label=sh1-crossed ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -256,9 +273,9 @@ forbidden = [
 ]
 
 # The rewind-aware ledger oracle (design-autotest-ledger-oracle.md "The rewind-aware model").
-# End clock ~300 (the SaveGame after the Space Center warp): A-early and C are past, A is
-# committed future and not counted: the two basicScience entries share an `onceKey`, and the
-# early one (declared after A, so captured after it) holds the node, the purchase state rule.
+# End clock ~1100 (the SaveGame after the Space Center warp): A-early, C and A are past, A
+# not counted: the two basicScience entries share an `onceKey`, and the early one (declared
+# after A, so captured after it) holds the node, the purchase state rule.
 [expectations.ledger]
 seedFrom     = "template"
 tolerances   = "default"
@@ -285,7 +302,7 @@ timeline     = "rewind-aware"
   utWindow   = [100.0, 290.0]
   kind       = "tech-unlock"
   # C: advRocketry on the rewound clock (~105 plus the R&D and refusal steps), before the
-  # warp to 300.
+  # warp to 1100.
   science    = -45.0
   provenance = "seam-declared"
 
