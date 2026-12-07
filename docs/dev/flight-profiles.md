@@ -425,15 +425,15 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | rewind-to-launch | 140 | RW 26, EVA 12, MINE 10, SPW 9, RSQ 5, L 4, PADX 3, SEAT 3, SRV 3 +46 |
 | re-fly | 74 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +14 |
 | revert | 24 | QL 4, RW 4, IR 3, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +3 |
-| reload | 215 | V 30, QL 22, RF 17, EVA 10, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +55 |
-| save | 341 | RW 27, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 13, MINE 12 +83 |
-| warp | 365 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +94 |
+| reload | 216 | V 30, QL 22, RF 17, EVA 10, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +55 |
+| save | 342 | RW 27, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 13, MINE 12 +83 |
+| warp | 366 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +94 |
 | physics-warp | 21 | QL 5, ASR 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1, STR 1, V 1 |
 | time-jump | 147 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +25 |
-| scene-change | 237 | V 30, RW 27, QL 14, RF 13, CS 11, LAB 8, RFF 6, ASR 5, CI 5, IR 5 +67 |
+| scene-change | 238 | V 30, RW 27, QL 14, RF 13, CS 11, LAB 8, RFF 6, ASR 5, CI 5, IR 5 +67 |
 | vessel-switch | 36 | FLY 6, S 5, EVA 3, ASR 2, CI 2, FW 2, MINE 2, SWC 2, AJ 1, FAR 1 +10 |
 | new-game | 3 | CS 2, SWS 1 |
-| (none) | 230 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4 +27 |
+| (none) | 229 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4 +27 |
 
 ## Body x timeline operation
 
@@ -441,7 +441,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 518 | 127 | 60 | 18 | 176 | 261 | 298 | 19 | 59 | 194 | 30 | - |
+| Kerbin | 518 | 127 | 60 | 18 | 177 | 262 | 299 | 19 | 59 | 195 | 30 | - |
 | Mun | 83 | 36 | 11 | 6 | 24 | 53 | 62 | - | 20 | 52 | 1 | 1 |
 | Minmus | 15 | - | - | - | 2 | 3 | 7 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -515,7 +515,7 @@ Lanes per family (rows) per timeline operation (columns).
 | HC | 2 | 2 | - | - | - | - | - | - | - | 1 | - | - |
 | HV | 2 | - | - | - | - | - | 1 | - | - | - | - | - |
 | IR | 8 | 2 | 1 | 3 | 4 | 7 | 5 | - | 4 | 5 | - | - |
-| KB | 5 | - | - | - | 1 | 1 | 1 | - | - | 1 | 1 | - |
+| KB | 5 | - | - | - | 2 | 2 | 2 | - | - | 2 | 1 | - |
 | KD | 1 | 1 | - | - | - | 1 | 1 | - | - | 1 | - | - |
 | KSS | 2 | 2 | - | - | 1 | 2 | 2 | - | - | 1 | - | - |
 | L | 22 | 4 | 1 | - | 3 | 6 | 6 | 1 | - | 2 | - | - |
@@ -688,8 +688,8 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 791 | H 75, V 67, B 41, RF 33, FW 30, GUI 28, RW 27, QL 24, L 22, S 20 +137 |
 | SetSetting | 781 | H 75, V 67, B 41, RF 32, FW 30, GUI 28, RW 27, QL 24, L 22, S 20 +136 |
 | StopRecording | 450 | V 65, FW 27, RF 26, RW 26, RVR 19, EVA 18, LAB 17, H 15, B 14 +90 |
-| WarpToUT | 365 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +94 |
-| SaveGame | 341 | RW 27, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 13, MINE 12 +83 |
+| WarpToUT | 366 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +94 |
+| SaveGame | 342 | RW 27, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 13, MINE 12 +83 |
 | DiscardTree | 305 | V 65, FW 27, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 13, SPW 9 +57 |
 | RecordingState | 298 | RF 28, V 21, FW 19, QL 17, LAB 14, EVA 12, MINE 12, VN 12, CS 11 +66 |
 | MissionMark | 264 | RW 27, LAB 17, EVA 15, MINE 12, SPW 11, CS 10, QL 9, IR 7, FW 6 +80 |
@@ -1564,7 +1564,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | KB-1-ksc-building-repair-ledger | daily | career-earned-ksc | seam | Kerbin | reload, save, scene-change | - | LIVE-PROVEN 2026-09-23 |
-| KB-2-ksc-repair-block-after-rewind | nightly | stock-screen-census-repair | seam | Kerbin | - | - | LIVE-PROVEN 2026-09-27 |
+| KB-2-ksc-repair-block-after-rewind | nightly | stock-screen-census-repair | seam | Kerbin | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-09-27 |
 | KB-3-ksc-click-blocks-after-rewind | nightly | stock-screen-census | seam | Kerbin | - | - | LIVE-PROVEN 2026-09-27 |
 | KB-4-ksc-click-blocks-remaining | nightly | stock-screen-census | seam | Kerbin | - | - | LIVE-PROVEN 2026-09-28 |
 | KB-5-flight-eva-block-held-kerbal | nightly | k2-held-kerbal-pad | seam | - | warp, vessel-switch | - | LIVE-PROVEN 2026-09-28 |
