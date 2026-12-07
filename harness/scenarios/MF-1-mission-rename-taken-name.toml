@@ -1,0 +1,136 @@
+schema = 1
+id = "MF-1-mission-rename-taken-name"
+# =====================================================================================
+# MF-1: A MISSION CAN TAKE A NAME ANOTHER MISSION'S FOLDER ALREADY USES, AND FOLDERS ARE
+# SAVED BY ID. Owner rules of 2026-12-07 (docs/parsek-missions-design.md, folders by id;
+# todo FOLDERS-BY-ID). AUTHORED 2026-12-07, NOT FLOWN.
+#
+# In gameplay terms: at the Space Center the player renames the mission "Kerbal X #4" to
+# "Duna Supply 1", a name another mission's folder already has. The rename works: the
+# mission takes the exact name and its Recordings-tab folder becomes "Duna Supply 1 #2".
+# The player quicksaves and quickloads: the names come back as saved, from the save's
+# FOLDERS node (written by this build, so no upgrade runs on that load). The player then
+# renames the other mission away from "Duna Supply 1": the numbered folder keeps its
+# number (a folder is never renumbered), and renaming that numbered folder renames its
+# mission too.
+#
+# HOST: `interbody-route-recorded` (QL-10's and GUI-25's host). Mission ids are fixture
+# constants: 8ca9bcf0354a49caa0d956d7f8f9efc5 = "Kerbal X #4", e652acdafdfb438081972b1b15e31d1a
+# = "Duna Supply 1". The fixture is a parsekSaveFormat 1 save, so the FIRST load runs the
+# save-wide 1 -> 2 upgrade (recording folder names -> FOLDERS).
+#
+# THE ROUTE (one scene, the Space Center, no flight):
+#   ACT 0  LoadGame persistent at the Space Center (the upgrade), verbose; Missions window,
+#          Missions tab.
+#   ACT 1  rename mission "Kerbal X #4" to "Duna Supply 1" (committed).
+#   ACT 2  F5 (`SaveGame quicksave`).
+#   ACT 3  F9 at the Space Center (`LoadGame quicksave playerLoad=true`, a Cold load).
+#   ACT 4  rename mission "Duna Supply 1" (the original) to "MF1 Base".
+#   ACT 5  Recordings tab: rename folder "Duna Supply 1 #2" to "MF1 Probe Folder" (the
+#          folder still carries its number after the name was freed).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: QL-10 flies this host for name restore across an F9 and pins its own renames;
+#     adding the taken-name rename there would change QL-10's gate. A new spec.
+#   2 no idle waits. 3 / 4 / 5 not applicable (no flight). 6 retry once.
+#   7 tight windows: count min 1 (the fixture's recordings; this lane records nothing).
+#   8 tier nightly (no flight; two KSC loads, about 2 minutes). 9 flight_efficiency.py
+#     after the first green flight.
+# =====================================================================================
+tier = "nightly"
+description = "MF-1: at the Space Center rename mission 'Kerbal X #4' to 'Duna Supply 1', a name another mission's folder has: the mission takes the exact name, its folder becomes 'Duna Supply 1 #2'. F5 / F9 keep both (folders saved by id). Freeing the name later does not renumber the folder, and renaming the numbered folder renames its mission."
+instanceProfile = "stock-minimal"
+tags = ["MF-1", "missions-window", "groups", "save-format", "quickload", "save-file-load"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/interbody-route-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: the Space Center (the save-wide upgrade of the parsekSaveFormat 1 fixture).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  { cmd = "UiAction",   args = { op = "complexity", mode = "advanced" },     expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" },             expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "missions" },         expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "missions", x = "0", y = "8", w = "1355", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  # ACT 1: the taken-name rename.
+  { cmd = "UiAction",   args = { op = "edit", window = "missions", field = "missiontitle", key = "8ca9bcf0354a49caa0d956d7f8f9efc5", draft = "Duna Supply 1", commit = "true" }, expect = "OK" },
+  # ACT 2: F5.
+  { cmd = "SaveGame",   args = { name = "quicksave" },                     expect = "OK", budget = 120 },
+  # ACT 3: F9 at the Space Center, the player's load.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "quicksave", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" },             expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "missions" },         expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "missions", x = "0", y = "8", w = "1355", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  # ACT 4: free the name.
+  { cmd = "UiAction",   args = { op = "edit", window = "missions", field = "missiontitle", key = "e652acdafdfb438081972b1b15e31d1a", draft = "MF1 Base", commit = "true" }, expect = "OK" },
+  # ACT 5: the numbered folder is still numbered; renaming it renames its mission.
+  { cmd = "UiAction",   args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "edit", window = "missions", field = "groupname", key = "Duna Supply 1 #2", draft = "MF1 Probe Folder", commit = "true" }, expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's recordings (this lane records nothing and deletes nothing).
+count = { min = 1 }
+
+[expectations.logContracts]
+required = [
+  # GROUP 1 - THE FIRST LOAD UPGRADES THE FORMAT-1 FIXTURE AND READS FOLDERS BY ID.
+  "Upgraded \\S+ PARSEK node from 1 to 2 through 1 step\\(s\\)",
+  "\\[GroupHierarchy\\] Loaded [1-9][0-9]* folder\\(s\\) from FOLDERS: ",
+
+  # GROUP 2 - THE TAKEN-NAME RENAME: exact mission name, numbered folder.
+  "RenameMissionGroup: folder name 'Duna Supply 1' is taken; tree=\\S+ root folder numbered 'Duna Supply 1 #2', mission keeps 'Duna Supply 1'",
+  "RenameMissionGroup: tree=\\S+ 'Kerbal X #4' -> 'Duna Supply 1 #2' \\([1-9][0-9]* group\\(s\\) \\+ main mission synced as 'Duna Supply 1';",
+
+  # GROUP 3 - F5 SAVES FOLDERS BY ID; F9 IS A COLD SAVE-FILE LOAD THAT READS THEM BACK.
+  "savegame name=quicksave folder=.+ saved=true",
+  "\\[GroupHierarchy\\] Saved [1-9][0-9]* folder\\(s\\): memberships=[1-9][0-9]* ",
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!Load classified: )[\\s\\S])*Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "loadgame player-load: firing [\\s\\S]*\\[GroupHierarchy\\] Loaded [1-9][0-9]* folder\\(s\\) from FOLDERS: ",
+
+  # =================================================================================
+  # THE GATE - THE NAMES SURVIVE THE LOAD, AND THE NUMBER STAYS.
+  # The original mission's folder is still "Duna Supply 1" after the F9: renaming it moves it.
+  "loadgame player-load: firing [\\s\\S]*RenameMissionGroup: tree=\\S+ 'Duna Supply 1' -> 'MF1 Base' ",
+  # The numbered folder kept its number once the name was free, and renaming it works.
+  "loadgame player-load: firing [\\s\\S]*\\[UI\\] Group 'Duna Supply 1 #2' renamed to 'MF1 Probe Folder'",
+  # END GATE
+  # =================================================================================
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Mission rename rejected",
+  "Group rename rejected",
+  "loadgame player-load: firing (?:(?!Load classified: )[\\s\\S])*Load classified: early=InSession",
+  # A format-2 quicksave never runs the upgrade again.
+  "loadgame player-load: firing [\\s\\S]*Upgraded \\S+ PARSEK node from 1 to 2",
+  "PARSEK node upgrade from parsekSaveFormat=\\S+ failed",
+  # The number is never taken away.
+  "loadgame player-load: firing [\\s\\S]*'Duna Supply 1 #2' -> 'Duna Supply 1'",
+]
+
+[runtime]
+# Two LoadGame (max(300,600)+60 each = 1320), one SaveGame 180, about 14 single-phase UI
+# ops and FlushAndQuit at 120 each. Expected wall about 2 minutes.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
