@@ -15,6 +15,11 @@ Not released yet.
 
 ### Changed
 
+- **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
+  a rewind to before it undoes it, as it does a contract completed from the debug menu.
+- **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
+- **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
+  removes them unless a committed flight carried them.
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
   with free money; the button says so. (FACILITY-UPGRADE-EARLIER-THAN-COMMITTED)
 - **Renaming a vessel no longer edits its recordings:** the save keeps the name each was flown
@@ -58,6 +63,11 @@ Not released yet.
 
 ### Fixed
 
+- **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
+- **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
+  other ways to change vessel; Rendezvous never parks you beside a ghost.
+- **Kill all comets spares a comet that a committed later flight grabs.**
+- **A cheat teleport to another planet is marked in the recording,** so no cut lands inside it.
 - **An EVA hop off the ground no longer shows "Recording STARTED (auto)";** the kerbal's own
   recording just carries on. (STEAM-1207-LOG-FIXES)
 - **A ghost's map line no longer flashes a piece of its old orbit** as it moves onto the next one.

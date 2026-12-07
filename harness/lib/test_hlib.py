@@ -5117,6 +5117,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # MapRender category gained PolylineHeadPublishInGameTest, `total=23` literal with the
     # split regexed, 22 / 1 predicted). It LEFT on its first green flight, 2026-12-07
     # `_1834` 22 / 1.
+    # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
+    # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
+    # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
+    # its first green flight, 2026-12-07 `_2231` 6 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
     }

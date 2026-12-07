@@ -221,7 +221,6 @@ namespace Parsek
                 string.Format(CultureInfo.InvariantCulture,
                     "Recording started: vessel=\"{0}\", parts={1}, points=0{2}, treeRec={3}",
                     v.vesselName, partCount, isPromotion ? ", promotion" : "", treeRecDbg));
-            NoteGravityHack("record-start", GravityHackDetector.ReadLiveHackedFactor());
             if (ShouldShowStartRecordingScreenMessage(isPromotion, suppressStartScreenMessage))
                 ParsekLog.ScreenMessage("Recording STARTED", 2f);
         }

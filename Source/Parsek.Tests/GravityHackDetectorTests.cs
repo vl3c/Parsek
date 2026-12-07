@@ -1,31 +1,42 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
+using Parsek.Patches;
 using Xunit;
 
 namespace Parsek.Tests
 {
     /// <summary>
-    /// KSP-SETTINGS-FOLLOWUPS-RECORDING-2026-09-27 item 4 (owner ruling): one Warn when a
-    /// recording starts, or is running when the stock Hack Gravity cheat changes, while a
-    /// body's gravity is hacked. No behavior change.
+    /// Owner ruling 2026-12-07: the stock Alt+F12 Hack Gravity cheat is refused in a Parsek
+    /// game. The toggle and the slider do nothing (the factor stays 1, the toggle goes back
+    /// off, one Info line and one screen message per refused attempt), any other factor write
+    /// is held at 1, and a hack still active when Parsek loads is restored to 1 through the
+    /// widget's own Reset. A game Parsek leaves alone (mission, scenario) keeps stock
+    /// behaviour.
     /// </summary>
     [Collection("Sequential")]
     public class GravityHackDetectorTests : IDisposable
     {
         private readonly List<string> logLines = new List<string>();
+        private readonly List<string> screenMessages = new List<string>();
 
         public GravityHackDetectorTests()
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.ScreenMessageSinkForTesting = (msg, seconds) => screenMessages.Add(msg);
             GravityHackDetector.ResetForTesting();
+            ParsekGameModeGate.ResetForTesting();
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
         }
 
         public void Dispose()
         {
             GravityHackDetector.ResetForTesting();
+            ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -42,46 +53,153 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(true, false, 0.5, true)]
-        [InlineData(false, false, 0.5, false)]
-        [InlineData(true, true, 0.5, false)]
-        [InlineData(true, false, 1.0, false)]
-        public void ShouldWarn_LiveNotYetWarnedAndHacked(bool live, bool warned, double factor, bool expected)
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]   // turning it off is stock's own code
+        [InlineData(false, true, false)]   // a game Parsek leaves alone keeps stock behaviour
+        [InlineData(false, false, false)]
+        public void ShouldRefuseToggle_OnlyTurningItOnInAParsekGame(bool parsekGame, bool state, bool expected)
         {
-            Assert.Equal(expected, GravityHackDetector.ShouldWarn(live, warned, factor));
+            Assert.Equal(expected, GravityHackDetector.ShouldRefuseToggle(parsekGame, state));
+        }
+
+        [Theory]
+        [InlineData(true, 2.5, true)]
+        [InlineData(true, 0.01, true)]
+        [InlineData(true, 1.0, false)]
+        [InlineData(false, 2.5, false)]
+        public void ShouldRefuseSlider_OnlyOffOneInAParsekGame(bool parsekGame, double value, bool expected)
+        {
+            Assert.Equal(expected, GravityHackDetector.ShouldRefuseSlider(parsekGame, value));
+        }
+
+        [Theory]
+        [InlineData(true, 3.0, 1.0)]
+        [InlineData(true, 1.0, 1.0)]
+        [InlineData(false, 3.0, 3.0)]
+        public void ResolveAppliedFactor_HoldsAParsekGameAtOne(bool parsekGame, double factor, double expected)
+        {
+            Assert.Equal(expected, GravityHackDetector.ResolveAppliedFactor(parsekGame, factor));
+        }
+
+        [Theory]
+        [InlineData(1.0, false, false)]
+        [InlineData(0.3, false, true)]
+        [InlineData(1.0, true, true)]
+        public void ShouldRestore_AFactorOffOneOrTheHackFlag(double factor, bool hacked, bool expected)
+        {
+            Assert.Equal(expected, GravityHackDetector.ShouldRestore(factor, hacked));
+        }
+
+        // catches: the toggle turning the hack on in a Parsek game, or a refusal the player
+        // never hears about.
+        [Fact]
+        public void TogglePrefix_ParsekGame_RefusesWithOneLineAndOneMessage()
+        {
+            Assert.False(InvokePrefix(typeof(HackGravityTogglePatch), null, true));
+
+            Assert.Single(screenMessages);
+            Assert.Equal("Hack Gravity is not available in a Parsek game: gravity stays normal", screenMessages[0]);
+            var lines = logLines.Where(l => l.Contains("[INFO][GravityHack]")
+                && l.Contains("Refused the Alt+F12 Hack Gravity toggle")).ToList();
+            Assert.Single(lines);
+            Assert.Contains("not available in a Parsek game", lines[0]);
         }
 
         [Fact]
-        public void ReadLiveHackedFactor_Headless_ReadsNotHacked()
+        public void TogglePrefix_TurningItOff_RunsStock()
         {
-            Assert.True(double.IsNaN(GravityHackDetector.ReadLiveHackedFactor()));
-            GravityHackDetector.LiveFactorOverrideForTesting = () => 0.25;
-            Assert.Equal(0.25, GravityHackDetector.ReadLiveHackedFactor());
+            Assert.True(InvokePrefix(typeof(HackGravityTogglePatch), null, false));
+            Assert.Empty(screenMessages);
         }
 
         [Fact]
-        public void NoteGravityHack_WarnsOncePerRecording()
+        public void TogglePrefix_InertGame_RunsStock()
         {
-            var recorder = new FlightRecorder { IsRecording = true };
-
-            Assert.False(recorder.NoteGravityHack("record-start", double.NaN));
-            Assert.True(recorder.NoteGravityHack("cheat-toggled", 0.5));
-            Assert.False(recorder.NoteGravityHack("cheat-toggled", 3.0));
-            Assert.True(recorder.GravityHackWarnedForTesting);
-
-            var warns = logLines.Where(l => l.Contains("[Recorder]")
-                && l.Contains("Gravity hack active while recording")).ToList();
-            Assert.Single(warns);
-            Assert.Contains("trigger=cheat-toggled factor=0.5", warns[0]);
-            Assert.Contains("[WARN]", warns[0].ToUpperInvariant());
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.MISSION;
+            Assert.True(InvokePrefix(typeof(HackGravityTogglePatch), null, true));
+            Assert.Empty(screenMessages);
         }
 
         [Fact]
-        public void NoteGravityHack_NotRecording_StaysSilent()
+        public void SliderPrefix_OffOne_Refused_AtOne_RunsStock()
         {
-            var recorder = new FlightRecorder();
-            Assert.False(recorder.NoteGravityHack("cheat-toggled", 0.5));
-            Assert.DoesNotContain(logLines, l => l.Contains("Gravity hack active"));
+            Assert.False(InvokePrefix(typeof(HackGravitySliderPatch), null, 2.5f));
+            Assert.True(InvokePrefix(typeof(HackGravitySliderPatch), null, 1f));
+            Assert.Single(screenMessages);
+            Assert.Contains(logLines, l => l.Contains("[INFO][GravityHack]")
+                && l.Contains("Refused the Alt+F12 Hack Gravity slider (requested factor=2.5)"));
+
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.SCENARIO;
+            Assert.True(InvokePrefix(typeof(HackGravitySliderPatch), null, 2.5f));
+            Assert.Single(screenMessages);
+        }
+
+        // catches: a factor write from outside the widget's controls hacking gravity anyway.
+        [Fact]
+        public void SetGravityFactorPrefix_HoldsAParsekGameAtOne()
+        {
+            MethodInfo prefix = typeof(HackGravityPatch).GetMethod("Prefix", BindingFlags.Static | BindingFlags.NonPublic);
+            var args = new object[] { 4.0 };
+            prefix.Invoke(null, args);
+            Assert.Equal(1.0, (double)args[0]);
+            Assert.Contains(logLines, l => l.Contains("[INFO][GravityHack]")
+                && l.Contains("Held a Hack Gravity factor write at 1 (requested factor=4)"));
+            Assert.Empty(screenMessages);
+
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.MISSION_BUILDER;
+            args = new object[] { 4.0 };
+            prefix.Invoke(null, args);
+            Assert.Equal(4.0, (double)args[0]);
+        }
+
+        [Fact]
+        public void RestoreActiveHack_Headless_RestoresNothing_AndTheSeamAnswers()
+        {
+            Assert.Equal(0, GravityHackDetector.RestoreActiveHack("test"));
+            GravityHackDetector.RestoreOverrideForTesting = site => site == "test" ? 1 : 0;
+            Assert.Equal(1, GravityHackDetector.RestoreActiveHack("test"));
+        }
+
+        [Fact]
+        public void RestoredLine_NamesTheFactorAndTheRule()
+        {
+            string line = GravityHackDetector.FormatRestoredLine("ParsekScenario.OnAwake", 0.25, true);
+            Assert.Equal("Gravity hack was active when Parsek loaded (ParsekScenario.OnAwake): factor=0.25 hacked=true"
+                + " - restored to factor 1 through the widget's Reset and toggle"
+                + " (the hack is not available in a Parsek game)", line);
+        }
+
+        [Fact]
+        public void Patches_ResolveTheirStockTargets()
+        {
+            Type widget = typeof(KSP.UI.Screens.DebugToolbar.Screens.Cheats.HackGravity);
+            BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            Assert.NotNull(widget.GetMethod("SetGravityFactor", f));
+            Assert.NotNull(widget.GetMethod("OnToggleChanged", f));
+            Assert.NotNull(widget.GetMethod("OnSliderChanged", f));
+            Assert.NotNull(widget.GetMethod("OnResetClick", f));
+            Assert.NotNull(widget.GetMethod("SetHack", f));
+            Assert.NotNull(widget.GetField("hacked", f));
+        }
+
+        // catches: the load-time restore no longer reached (OnAwake runs only inside KSP).
+        [Fact]
+        public void Wiring_TheScenarioRestoresAHackBehindTheGate()
+        {
+            string path = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekScenario.cs"));
+            string source = File.ReadAllText(path);
+            int awake = source.IndexOf("public override void OnAwake()", StringComparison.Ordinal);
+            int gate = source.IndexOf("if (!ParsekGameModeGate.CheckInert(\"ParsekScenario.OnAwake\"))", awake, StringComparison.Ordinal);
+            int restore = source.IndexOf("GravityHackDetector.RestoreActiveHack(\"ParsekScenario.OnAwake\");", awake, StringComparison.Ordinal);
+            Assert.True(awake >= 0 && gate > awake && restore > gate, "OnAwake no longer restores a gravity hack behind the gate");
+        }
+
+        private static bool InvokePrefix(Type patch, object instance, object value)
+        {
+            MethodInfo prefix = patch.GetMethod("Prefix", BindingFlags.Static | BindingFlags.NonPublic);
+            return (bool)prefix.Invoke(null, new[] { instance, value });
         }
     }
 }

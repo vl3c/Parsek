@@ -733,7 +733,7 @@ namespace Parsek.Tests
                     Assert.Equal(((MethodInfo)target).ReturnType, type);
                     continue;
                 }
-                if (p.Name == "__originalMethod" || p.Name == "__exception")
+                if (p.Name == "__originalMethod" || p.Name == "__exception" || p.Name == "__state")
                     continue;
                 if (p.Name.StartsWith("__", StringComparison.Ordinal)
                     && int.TryParse(p.Name.Substring(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out int at))

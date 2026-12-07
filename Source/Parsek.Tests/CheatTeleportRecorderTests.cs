@@ -266,35 +266,107 @@ namespace Parsek.Tests
             Assert.Equal(0, calls);
         }
 
-        // ---------------- cross body: split by body ----------------
+        // ---------------- cross body: seam section, never a cut or a transfer ----------------
 
+        private static TrajectoryPoint PtAt(string body, double ut)
+        {
+            TrajectoryPoint p = Pt(body);
+            p.ut = ut;
+            return p;
+        }
+
+        [Theory]
+        [InlineData((int)CheatTeleportAction.NoLiveRecording, false)]
+        [InlineData((int)CheatTeleportAction.OtherVessel, false)]
+        [InlineData((int)CheatTeleportAction.CrossBodyHandledBySoi, false)]
+        [InlineData((int)CheatTeleportAction.OnRailsRecapture, false)]
+        [InlineData((int)CheatTeleportAction.OnRailsToAbsolute, true)]
+        [InlineData((int)CheatTeleportAction.OffRailsSameBody, true)]
+        [InlineData((int)CheatTeleportAction.OffRailsCrossBody, true)]
+        public void ArmsSeam_EveryTeleportThatWaitsForTheUnpack_SameBodyOrNot(int action, bool expected)
+        {
+            Assert.Equal(expected, CheatTeleportDecision.ArmsSeam((CheatTeleportAction)action));
+        }
+
+        // catches: a cross-body teleport that writes no seam (the body rule would cut the
+        // recording at the jump, and RecordingDiscontinuities would not see the window).
         [Fact]
-        public void CrossBodyTeleportFromTheSurface_SplitsTheSectionByBody()
+        public void CrossBodyTeleportFromTheSurface_WritesASeamOnTheNewBody_AndNeverSplits()
         {
             recorder.StartNewTrackSection(SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute, 100.0);
-            recorder.AppendSectionStartSeamPointForTesting(Pt("Kerbin"), "pad");
+            recorder.AppendSectionStartSeamPointForTesting(PtAt("Kerbin", 100.0), "pad");
+            recorder.CommitRecordedPointForTesting(PtAt("Kerbin", 109.98));
 
             recorder.ApplyCheatTeleportBookkeeping(
                 CheatTeleportAction.OffRailsCrossBody, 110.0, SegmentEnvironment.SurfaceStationary,
                 "Kerbin", "Mun", null);
             Assert.True(recorder.SoiChangePending);
             Assert.Equal("Kerbin", recorder.SoiChangeFromBody);
+            Assert.True(recorder.CheatTeleportSeamPendingForTesting);
             Assert.Single(recorder.TrackSections);
             Assert.Equal(110.0, recorder.CurrentTrackSectionForTesting.startUT);
 
             Assert.True(recorder.FinishPendingCheatTeleportAtOffRails(
                 110.2, SegmentEnvironment.SurfaceStationary,
-                () => recorder.AppendSectionStartSeamPointForTesting(Pt("Mun"), "mun")));
+                () => recorder.CommitRecordedPointForTesting(PtAt("Mun", 110.2))));
+            Assert.False(recorder.CheatTeleportSeamPendingForTesting);
+            recorder.CommitRecordedPointForTesting(PtAt("Mun", 120.0));
             recorder.CloseCurrentTrackSection(130.0);
 
             Recording rec = BuildRecording();
-            Assert.Equal(2, rec.TrackSections.Count);
-            Assert.DoesNotContain(rec.TrackSections, s => s.isBoundarySeam);
+            // The empty section the teleport opened on the Mun was discarded at the seam.
+            Assert.Equal(3, rec.TrackSections.Count);
+            Assert.False(rec.TrackSections[0].isBoundarySeam);
+            Assert.True(rec.TrackSections[1].isBoundarySeam);
+            Assert.Equal("Mun", rec.TrackSections[1].frames[0].bodyName);
+            Assert.False(rec.TrackSections[2].isBoundarySeam);
+
+            // Kerbin -> Mun would split by the body rule; the seam suppresses both of its sides
+            // under version 1 and under the version-2 predicate.
             RecordingOptimizer.SplitBoundaryReason reason;
-            Assert.True(RecordingOptimizer.IsSplittableEnvOrBodyBoundary(rec, 1, out reason));
-            Assert.Equal(RecordingOptimizer.SplitBoundaryReason.BodyChange, reason);
+            Assert.False(RecordingOptimizer.IsSplittableEnvOrBodyBoundary(rec, 1, out reason));
+            Assert.Equal(RecordingOptimizer.SplitBoundaryReason.SuppressedBoundarySeam, reason);
+            Assert.False(RecordingOptimizer.IsSplittableEnvOrBodyBoundary(rec, 2, out reason));
+            Assert.Equal(RecordingOptimizer.SplitBoundaryReason.SuppressedBoundarySeam, reason);
+            Assert.False(RecordingOptimizer.IsSplittableBoundaryV2(rec, 1, null, out reason));
+            Assert.Equal(RecordingOptimizer.SplitBoundaryReason.SuppressedBoundarySeam, reason);
+
+            // The jump is a discontinuity window: from the last Kerbin sample to the seam.
+            List<DiscontinuityWindow> windows = RecordingDiscontinuities.Collect(
+                new[] { (rec.SegmentEvents, rec.TrackSections) });
+            DiscontinuityWindow w = Assert.Single(windows);
+            Assert.Equal(RecordingDiscontinuities.SeamKind, w.Kind);
+            Assert.Equal(109.98, w.StartUT, 6);
+            Assert.Equal(110.2, w.EndUT, 6);
+            Assert.True(w.StrictlyContains(110.0));
+
             Assert.Contains(logLines, l => l.Contains("[Recorder]")
-                && l.Contains("section split by body Kerbin -> Mun"));
+                && l.Contains("section split by body Kerbin -> Mun")
+                && l.Contains("seam=1 pending go-off-rails"));
+            Assert.Contains(logLines, l => l.Contains("[Recorder]")
+                && l.Contains("Cheat teleport: seam section written at go-off-rails UT=110.20")
+                && l.Contains("seam=1"));
+        }
+
+        // catches: an on-rails teleport into another body's atmosphere (or onto its surface)
+        // that leaves rails without arming the seam.
+        [Fact]
+        public void OnRailsCrossBodyToANonCoast_ArmsTheSeam()
+        {
+            recorder.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint,
+                100.0, TrackSectionSource.Checkpoint);
+            recorder.SetOnRailsStateForTesting(true, Seg(100.0, "Kerbin"));
+
+            recorder.ApplyCheatTeleportBookkeeping(
+                CheatTeleportAction.OnRailsToAbsolute, 110.0, SegmentEnvironment.ExoBallistic,
+                "Kerbin", "Duna", null);
+
+            Assert.False(recorder.IsOnRailsForTesting);
+            Assert.True(recorder.CheatTeleportSeamPendingForTesting);
+            Assert.Equal(ReferenceFrame.Absolute, recorder.CurrentTrackSectionForTesting.referenceFrame);
+            Assert.Contains(logLines, l => l.Contains("[Recorder]")
+                && l.Contains("new orbit is not a coast (body=Duna)")
+                && l.Contains("seam=1 crossBody=1 pending go-off-rails"));
         }
 
         // ---------------- on rails ----------------

@@ -20,6 +20,62 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~CHEAT-MENU-COMPATIBILITY~~: stock cheat menu (Alt+F12) and debug console actions could break the ledger, the recordings and committed vessels [FILED 2026-12-07 from the owner's request ("check exhaustively the compatibility of debug / cheat menu actions with Parsek, and block anything that could break the Parsek systems, ledger, recording consistency, saves") and owner rulings of 2026-12-07 (a rewind undoes every cheat change to funds, science and reputation; Hack Gravity is refused; every cheat gain and loss is its own ledger row); FIXED 2026-12-07, branch `claude/project-thread-edq3ug` (1.0.5); design `docs/dev/design-cheat-menu-compatibility.md`; xUnit `CheatCurrencyLedgerTests`, `LiveOnlyIncomeTests`, `CheatKerbalCreationTests`, `DebugCheatMenuPatchesTests`, `GravityHackDetectorTests`, `CheatTeleportRecorderTests`, `MissionControlCancelBlockTests`; in-game category `CheatMenuBlocks`, lane `CHEAT-1-cheat-menu-blocks` (interim pin, first flight owed); cheats, ledger, recordings, medium]
+
+Audit of every stock action (about 50) by decompile and code reading: five broke Parsek, four were inconsistent. Breaks: Contracts Regenerate (`ContractSystem.RebuildContracts`) cancelled an Active contract a committed later flight completes, and the walk then zeroed that later reward; console `/switch` at the Space Center or Tracking Station picked its vessel by index in a list that holds ghosts (wrong or claimed vessel, no Fly refusal) and in flight skipped the Merge / Discard question; Kill all comets destroyed comets a committed flight grabs later (GC-2); Hack Gravity bent ghost orbits and survived rewinds. Inconsistent: a cheat loss or a console `/funds` set became a permanent `StockPoolAdjustment` while a menu gain was live-only; a debug-completed contract's rewards were permanent; a cross-body Set Orbit / Set Position / Rendezvous wrote no seam; Rendezvous accepted a ghost or the camera drone; Create kerbal was unrecorded.
+
+Fix: `GameActions/CheatLedgerScope.cs` + `LiveOnlyIncome.FileCheatCurrencyChange` file each cheat change (menu +/- and console sets, from the three Changed events) as a live-only earning or spending row (`incomeReason = Cheating`), never an adjustment; a live-only loss is always affordable (`FundsModule.ProcessFundsSpending`) and carries no purchase expectation (`KscActionExpectationClassifier`). `Patches/ContractDebugCompletePatch.cs` scopes a debug Complete as cheat income and refuses it for a contract with a committed result. `ContractCancelPatch.ContractSystemRebuildContractsScopePatch` refuses Regenerate (`FindRebuildBlockers`, the Cancel button's blocked dialog). `Crew/CheatKerbalCreation.cs` + `Patches/KerbalCreateCapturePatch.cs` file a free live-only `KerbalHire` (additive keys `kerbalGender`, `kerbalLevel`, `kerbalVeteran`, `kerbalBadass`), kept when a committed recording carries the kerbal. `Patches/HackGravityPatch.cs` refuses the toggle and slider (one screen message, design-gui-inventory 3.14 now 97 producers); `ParsekScenario.OnAwake` restores a hacked gravity at load. `Patches/DebugCheatMenuPatches.cs`: `ConsoleSwitchCommandPatch` (reuses `AlarmJumpSwitchPatch.DecideLive`, path `consoleSwitch`), `CheatRendezvousTargetPatch`, `CheatCometKillPatch` (`ClaimedVesselDisposalGate.IsHeldLive`). `FlightRecorder.CheatTeleport.cs` seams every off-rails teleport (`CheatTeleportDecision.ArmsSeam`). Allowed as stock does it: the CheatOptions toggles, Max tech / facility / XP / progress (existing capture), Fix repairable parts, the other contract buttons, comet spawn, physics sliders, Database reload, the read-only console commands.
+
+---
+
+## CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4: an on-rails cheat teleport to another body writes no seam, so split rules 3 and 4 can read it as an SOI change [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY review; open; recordings, cheats, low]
+
+A Set Orbit / Rendezvous from one coast to another on a different body (`CheatTeleportDecision` outcome `CrossBodyHandledBySoi`) spans zero recorded time and the SOI path closes the section, so no seam is written. Rules 1 and 2 keep it one row; rules 3 (`RecordingOptimizer.BurnCuts.cs`) and 4 (`SplitRuleV4.cs` around line 394) read the body change as a reach of a new SOI and may label or cut a transfer that never flew. Fix: arm the seam for this outcome too, or let the split rules read a zero-length body change as a discontinuity. Needs a case for both rule versions.
+
+---
+
+## CHEAT-REGENERATE-SKIPS-FUNDS-RESERVATION: inside Regenerate contracts, the Cancel backstop skips the funds-reservation check [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY audit; predates it; open; contracts, ledger, low]
+
+`ContractSystemRebuildContractsScopePatch` lets Regenerate through when no Active contract has a committed result, and the per-contract cancels it runs are not checked against reserved funds, so their penalties can spend money a committed future needs (the walk then shows a debt). Fix: refuse Regenerate when the summed cancel penalties exceed spendable funds, with the Cancel button's reservation text.
+
+---
+
+## CHEAT-PHYSICS-GRAVITY-UNDETECTED: a gravity change through the physics database or a mod is not refused like Hack Gravity [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY audit; open; recordings, cheats, low]
+
+`GravityHackDetector` and `HackGravityPatch` cover the cheat menu's toggle and slider (`CelestialBody.GeeASL` hacks). A change to a body's gravity by another path (a physics cfg reload, a mod writing `gravParameter`) is not detected, so ghost orbits recorded under it bend on replay. Fix (if wanted): compare each body's `gravParameter` against its loaded value at recording start and warn once.
+
+---
+
+## CHEAT-DATABASE-RELOAD-KSC-GHOSTS: Database reload at the Space Center with KSC ghosts alive is unverified [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY audit; open; ghosts, low]
+
+The debug menu's Database reload is disabled in flight and the editor but runs at the Space Center, where KSC ghost builds hold part prefabs and materials. Not traced; a lane that reloads with KSC ghosts showing and checks the ghosts rebuild would settle it.
+
+---
+
+## CHEAT-MAX-TECH-PRELEDGER-PARTS: Max tech can leave pre-ledger purchased parts unowned after a rewind [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY audit; inferred, not traced; open; ledger, low]
+
+Max tech books free tech rows through `FreeTechUnlockCapturePatch`. Parts bought before Parsek's ledger began are not in it; if a later rewind's recalculation resets part purchases from the ledger, those parts may read as unbought. Check with a fixture that has purchased parts and no ledger rows for them.
+
+---
+
+## CHEAT-CONSOLE-SWITCH-EDGES: console /switch in flight can skip the Merge / Discard question in two edge states [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY review; open; recordings, low]
+
+With stock's `CanSwitchVesselsFar = false`, or in the frames before `FlightGlobals.ready`, `ConsoleSwitchCommandPatch` can let stock's forced switch run without `PrepareOwnedVesselSwitch`, as the alarm Jump can (GC-13). The ghost, drone, Re-Fly and claim refusals still hold. Fix with the alarm Jump's, if one is made.
+
+---
+
+## CHEAT-CREATED-KERBAL-NAME-CLASH: a kerbal created with the debug menu may reuse an applicant's name [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY review; open; crew, low]
+
+`CheatKerbalCreation` files the new kerbal by name. If stock's applicant pool later offers the same name (after the created kerbal was dropped by a rewind), the hire row of the created kerbal and the applicant's can share a name key. Not seen; check `KerbalsModule` keys a re-hire by the later row.
+
+---
+
+## CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE: a supply route built from a flight flown with Infinite propellant or electricity may deliver what its inputs never paid for [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY audit; inferred, not traced; open; logistics, low]
+
+Infinite propellant / electricity are allowed (a ghost replays what was recorded), but a route analysed from such a flight may count converter output whose inputs were never drained. Check a route proof over a cheat flight; refuse or warn in the route analysis if it holds.
+
+---
+
 ## ~~MAP-ICON-POLYLINE-HEAD-PUBLISH~~: the polyline decide pass did not publish where the drawn line's head is, so the map icon could not be placed on Parsek's own line [FILED 2026-12-07 from step 5 of the map icons plan (`map-icons/plan-current.md`); FIXED 2026-12-07, branch `ghost-silent-situation` (1.0.5), no player-visible change; xUnit `PolylineHeadMathTests`, `MapGroupDrawGateTests` (re-counted, plus mutation 20b), `PolylineDriverWalkDeleteGateTests.DriverWalk_HeadPublish_IsWiredAfterTheHeadClips_AndOwnsNothing`; in-game `MapRender` cell `PolylineHeadPublish_MatchesTheDrawnHead`; lane S1.7 flown green 2026-12-07 `_1834`; map view, low]
 
 The map icon of a ghost on a non-orbital phase rides the polyline through `TryAnchorMarkerToPolyline`, which reads last frame's scratch points from `onPreCull`, after stock already read the icon in `OrbitRendererBase.LateUpdate`. Step 6 of the plan places the stock icon on the drawn line in the same frame, so the decide pass (LateUpdate -50) must say where the head will be drawn before stock reads it.
@@ -4901,7 +4957,7 @@ path is the one that still builds it.
 
 **Cause:** a cut inside a stretch where the vessel did not move continuously (a time jump, or a teleport between the last sample and the boundary seam the recorder writes after it) interpolates between two unrelated states: `RecordingOptimizer.SplitAtUT` synthesizes a boundary point there, and an optimizer split there gives each half a bound inside the jump.
 
-**Fix:** `RecordingDiscontinuities` (pure) collects the windows from `TimeJump` segment events (`preUT` / `postUT`) and from `isBoundarySeam` sections (last sample before the seam to the seam), and moves a cut out of them. Re-Fly: `RecordingTreeSplitter.ResolveDiscontinuitySafeCutUT` cuts at the window's start, the last recorded point before it, so HEAD still ends at or before the rewind (the chain-head carve-out reads `HEAD.EndUT <= rewindUT`); the windows are read over the vessel's chain neighbours so a re-entry after the split resolves the same cut, and the span check, the existing-tip checks, the cut and the post-split retags all use it. Info `[Splitter] Re-Fly cut moved out of <kind>[a,b]: ... rewindUT=<ut> cutUT=<ut>`. Optimizer: `RecordingOptimizer.TryPlaceSplitOutsideDiscontinuity` moves a split whose boundary lies inside a window to the section boundary at its nearer edge (the other edge next), and refuses the split when no usable boundary sits there; Verbose `Split moved out of ...` / `Split refused: ... lies inside ...`, counted as `discontinuityKept=` on the split summary. A same-body cheat teleport's own boundary is a seam the optimizer never splits; a cross-body cheat teleport writes no marker, so it is not detected.
+**Fix:** `RecordingDiscontinuities` (pure) collects the windows from `TimeJump` segment events (`preUT` / `postUT`) and from `isBoundarySeam` sections (last sample before the seam to the seam), and moves a cut out of them. Re-Fly: `RecordingTreeSplitter.ResolveDiscontinuitySafeCutUT` cuts at the window's start, the last recorded point before it, so HEAD still ends at or before the rewind (the chain-head carve-out reads `HEAD.EndUT <= rewindUT`); the windows are read over the vessel's chain neighbours so a re-entry after the split resolves the same cut, and the span check, the existing-tip checks, the cut and the post-split retags all use it. Info `[Splitter] Re-Fly cut moved out of <kind>[a,b]: ... rewindUT=<ut> cutUT=<ut>`. Optimizer: `RecordingOptimizer.TryPlaceSplitOutsideDiscontinuity` moves a split whose boundary lies inside a window to the section boundary at its nearer edge (the other edge next), and refuses the split when no usable boundary sits there; Verbose `Split moved out of ...` / `Split refused: ... lies inside ...`, counted as `discontinuityKept=` on the split summary. A same-body cheat teleport's own boundary is a seam the optimizer never splits; a cross-body cheat teleport off rails writes the same seam since 2026-12-07 (CHEAT-MENU-COMPATIBILITY); an on-rails coast-to-coast one still writes none (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
 
 **Tests:** `RecordingDiscontinuitiesTests` (collection, edge choice, the producer's details format, optimizer move / refuse / stay) and `RecordingTreeSplitterTests.SplitOriginAtRewindUT_RewindInsideATimeJump_CutsAtTheJumpStart_AndReentryIsIdempotent`; the splitter and optimizer cells red under mutations that skip the move.
 
