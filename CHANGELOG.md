@@ -67,6 +67,8 @@ Not released yet.
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
+- **Clicking a ghost's row in the Tracking Station list opens its popup,** like its icon; a ghost
+  not in orbit no longer claims to show an orbit. (TS-GHOST-ROW-CLICK-POPUP)
 - **A career ledger Parsek cannot read is kept as written,** never saved back empty.
   (LEDGER-UNREADABLE-WIPED)
 - **An error while applying the career to the game no longer stops the rest from applying.**

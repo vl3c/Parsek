@@ -1608,6 +1608,21 @@ namespace Parsek
             return selection.ShowPopup;
         }
 
+        /// <summary>True while the ghost popup is open for the ghost vessel <paramref name="ghostPid"/>.</summary>
+        internal bool IsGhostPopupOpenForGhost(uint ghostPid)
+        {
+            return ghostPopup.IsOpen && IsGhostPopupKeyForGhost(currentGhostPopupKey, ghostPid);
+        }
+
+        /// <summary>Pure: whether a popup key (<c>ghost:&lt;pid&gt;:&lt;phase&gt;</c>) names <paramref name="ghostPid"/>.</summary>
+        internal static bool IsGhostPopupKeyForGhost(string key, uint ghostPid)
+        {
+            if (string.IsNullOrEmpty(key) || ghostPid == 0)
+                return false;
+            string prefix = "ghost:" + ghostPid.ToString(CultureInfo.InvariantCulture) + ":";
+            return key.StartsWith(prefix, System.StringComparison.Ordinal);
+        }
+
         private static string BuildGhostPopupKey(
             TrackingStationGhostSelectionInfo selection,
             double currentUT)

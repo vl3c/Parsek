@@ -4278,7 +4278,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
         "H22-ui-complexity-mode":    ("UiComplexityMode", 4, "FLIGHT"),
-        "H23-tracking-station":      ("TrackingStation", 10, "TRACKSTATION"),
+        "H23-tracking-station":      ("TrackingStation", 11, "TRACKSTATION"),
         "H24-ksp-api-sanity":        ("KspApiSanity", 5, "FLIGHT"),
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
@@ -5104,6 +5104,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # ScienceDataLog category's one FLIGHT cell over the lane's committed EVA tree, `total=1`
     # literal with the split regexed). Not an H-series id; CommittedBatchTallySourceSyncTests
     # gates its `total=`. It LEFT on its first green flight, 2026-11-29 `_1349` 1 / 0.
+    # H23-tracking-station RE-ENTERED on 2026-12-05 (map icons step 4: the TrackingStation
+    # category's eleventh cell, TrackingStationGhostRowAndIconClick_OpenPopup, `total=11`
+    # literal with the split regexed, expected passed=10 skipped=1). It LEFT on its first
+    # green flight, 2026-12-07 `_1834` 10 / 1.
     # RW-27-facility-upgrade-earlier ENTERED on 2026-12-06 (todo
     # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED: LedgerGroundTruth after an upgrade bought
     # earlier than the committed one, `total=3` literal with the split regexed, RW-1's
