@@ -1645,7 +1645,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (96 producers)
+### 3.14 Screen messages (97 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1672,7 +1672,10 @@ second, while a watch ends at the end of its recording. One has joined (95, 2026
 design-mission-rewatch.md 13): `Warping to <row> (<body>), T+<time>` when a rewatch's jump to a
 mission moment starts (`RewatchSession.StartJump`), one per jump. One has joined (96, 2026-12-02, todo
 CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY): the claimed-vessel leave's message, queued in FLIGHT and
-posted by the Space Center (`ClaimedPlayerVesselLeave.TickPendingNotice`), one per leave.
+posted by the Space Center (`ClaimedPlayerVesselLeave.TickPendingNotice`), one per leave. One has joined (97,
+2026-12-07, owner ruling, `docs/dev/design-cheat-menu-compatibility.md`): `Hack Gravity is not
+available in a Parsek game: gravity stays normal` (`Patches/HackGravityPatch.cs`), one per refused
+toggle or slider move of the stock cheat.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1688,6 +1691,7 @@ posted by the Space Center (`ClaimedPlayerVesselLeave.TickPendingNotice`), one p
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | |

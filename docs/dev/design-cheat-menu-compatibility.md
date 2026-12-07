@@ -1,0 +1,121 @@
+# Design: the stock cheat menu (Alt+F12) in a Parsek game
+
+Status: built 2026-12-07 (1.0.5), branch `claude/project-thread-edq3ug`. Owner request 2026-12-07
+("check exhaustively the compatibility of debug / cheat menu actions with Parsek, and block anything
+that could break the Parsek systems, ledger, recording consistency, saves"), owner rulings
+2026-12-07 (decision cards: a rewind undoes every cheat change; Hack Gravity is refused; "every
+cheat gain and loss gets its own ledger row, so everything is consistent"). Audit write-up with the
+full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)".
+
+## 1. Game rules for the player
+
+1. **A cheat belongs to the moment you used it.** Every change the cheat menu or the debug console
+   makes to funds, science or reputation, up or down, is one ledger row at that moment, shown as
+   `Income (Cheating)` or its loss counterpart. A rewind, Re-Fly, revert or quickload to before
+   that moment undoes it; it is never replayed as committed future.
+2. **A contract completed from the debug menu is a cheat too.** Its rewards follow rule 1. A
+   contract whose result your timeline already holds (completed, failed or cancelled by a
+   committed flight later) cannot be completed from the debug menu.
+3. **Regenerate contracts does nothing while an Active contract has a result your timeline
+   already holds.** The same blocked dialog as the stock Cancel button names the contracts.
+4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
+   removes that kerbal, unless a committed flight carried them; then they come back exactly as made
+   (trait, level, courage, stupidity, veteran, badass).
+5. **Hack Gravity is not available in a Parsek game.** The toggle and slider do nothing and a
+   screen message says so; gravity that was already hacked when the game loads is put back.
+6. **`/switch <name>` follows the same rules as every other way to change vessel:** it never
+   opens a ghost or the camera drone, never opens a vessel a committed future flight claims,
+   opens the vessel you named, and in flight asks Merge / Discard first when you are recording.
+7. **Rendezvous never parks you beside a ghost or the camera drone.** Real targets work as in
+   stock.
+8. **Kill all comets leaves alone any comet a committed future flight grabs.**
+9. **A Set Orbit, Set Position or Rendezvous to another planet is marked in the recording** the
+   way a same-planet teleport already is, so the recording never reads the jump as a transfer
+   and never cuts inside it.
+10. Every other action of the menu is allowed as stock does it (section 3).
+
+## 2. Traced scenarios
+
+- **Cheat gain then rewind.** Day 10: +100,000 funds from the menu. Ledger row `FundsEarning`,
+  `incomeReason = Cheating`, live-only. Rewind to day 5: the loaded save has the old funds and the
+  row is dropped (`LiveOnlyIncome.DropAfterTimeTravelLoad`); the pool reference forgets it, so no
+  update re-adopts it as an adjustment.
+- **Console `/funds 0` with 12,345.67 funds.** One live-only `FundsSpending` row of 12,345.67
+  (source `LiveOnly`). It is always affordable (a float rounding above the walk balance is not a
+  debt and logs no WRN) and it never becomes a `StockPoolAdjustment`. Before 1.0.5 a loss or a set
+  became a permanent adjustment that survived rewinds.
+- **Regenerate after a rewind.** A contract is Active on day 20 and a committed flight completes
+  it on day 40. Regenerate on day 20 used to cancel it (penalty charged) and the ledger then zeroed
+  the day-40 reward as "explicitly resolved": earned value reduced retroactively. Now the click
+  is refused and nothing changes.
+- **`/switch` at the Tracking Station.** Stock saves (the file holds no ghosts) and focuses the
+  vessel by its index in the live list (which does). Two ghosts listed before the target used to
+  open the vessel two places later. Now the ghosts are stripped before stock takes the index, the
+  Fly intent is armed and a claimed vessel is refused, as for the alarm Jump (GC-13).
+- **Kill all comets at the Space Center.** A committed flight grabs comet C on day 30; it is
+  still live in its pre-claim form today. Killing it would destroy C and the day-30 spawn would
+  bring it back: a time paradox. Now C is kept (`ClaimedVesselDisposalGate.IsHeldLive`, the GC-2
+  predicate) and every other comet dies.
+
+## 3. Every action and its handling
+
+Career and ledger: menu funds / science / reputation +/- (rule 1), console `/funds` `/science`
+`/reputation` and `/b4d455` (rule 1; its tech, facility and progress parts as below), Max tech
+(free tech rows, existing `FreeTechUnlockCapturePatch`), Max facility (free upgrade rows, existing
+facility capture and its committed-rebuild refusal), Max XP (live-only by construction: the
+roster comes from the save), Max progress / early progress (zero-reward milestone rows; stock
+pays nothing), Fix repairable parts (recorded as repair part events), Difficulty toggles (earlier
+rulings, ksp-settings-vs-parsek Q1), Create kerbal (rule 4), contract Accept / Decline / Cancel
+(existing backstops), Complete (rule 2), Remove finished / Clear finished / Clear current / Add /
+Reset weights (allowed; Clear current heals at the next ledger pass), Regenerate (rule 3),
+`/waypoint` `/ksc` (allowed).
+
+Flight, recording, ghosts and saves: Pause on unpack (does nothing outside the Unity editor),
+Unbreakable joints / No crash damage / Ignore max temperature / Infinite propellant / Infinite
+electricity (allowed: a ghost replays what was recorded), biomes / part clipping / loose
+attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (seam,
+rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
+(allowed), Kill all comets (rule 8), Object thrower (allowed: not vessels), physics sliders
+(allowed), Database reload (allowed; button disabled in flight and the editor), Missions screens
+(Parsek is off in mission mode), `/switch` (rule 6), `/targetv` (allowed: ghosts are targetable
+by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment` `/stacktrace`
+`/settingsload` `/settingssave` (read-only).
+
+## 4. Where it lives
+
+| Rule | Code |
+|---|---|
+| 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
+| 2 | `Patches/ContractDebugCompletePatch.cs` |
+| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
+| 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys) |
+| 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
+| 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
+| 9 | `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`) |
+
+Parsek's own automation uses some of the same stock entry points and stays working: the
+`PlaceBeside` verb calls `SetShipOrbitRendezvous` with real targets only (RSQ-5), the part-parity
+lanes set `CheatOptions.InfinitePropellant`, and `CycleVessel forceGhost=true` proves the ghost
+switch refusal. Every new patch is behind `ParsekGameModeGate`.
+
+## 5. Proof
+
+xUnit: `CheatCurrencyLedgerTests`, `LiveOnlyIncomeTests`, `CheatKerbalCreationTests`,
+`DebugCheatMenuPatchesTests`, `GravityHackDetectorTests`, `CheatTeleportRecorderTests`,
+`MissionControlCancelBlockTests`, `ParsekGameModeGateTests`. In game: category `CheatMenuBlocks`
+(every patch bound on real KSP, funds / science / reputation cheats each file one live-only row
+and no adjustment, the Hack Gravity widget leaves gravity alone, the Regenerate decision over the
+live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-cheat-menu-blocks`.
+
+## 6. Known limits
+
+- An on-rails coast-to-coast teleport to another body (`CrossBodyHandledBySoi`) spans zero time,
+  so it writes no seam; split rules 1 and 2 keep it one row, but rules 3 and 4 read the body change
+  as an SOI reach (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
+- Inside Regenerate the Cancel backstop skips the funds-reservation check, so a Regenerate whose
+  cancel penalties exceed spendable funds is allowed (predates this work).
+- `/switch` in flight with stock's `CanSwitchVesselsFar = false`, or in the frames before
+  `FlightGlobals.ready`, can reach stock's forced switch without the Merge / Discard question, as
+  the alarm Jump can.
+- Infinite propellant / electricity during a flight a supply route is built from may let the
+  route repeat converter output its inputs never paid for (inferred, not traced).
