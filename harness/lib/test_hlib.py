@@ -5106,8 +5106,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # gates its `total=`. It LEFT on its first green flight, 2026-11-29 `_1349` 1 / 0.
     # H23-tracking-station RE-ENTERED on 2026-12-05 (map icons step 4: the TrackingStation
     # category's eleventh cell, TrackingStationGhostRowAndIconClick_OpenPopup, `total=11`
-    # literal with the split regexed, expected passed=10 skipped=1). It leaves on its first
-    # flight with the cell.
+    # literal with the split regexed, expected passed=10 skipped=1). It LEFT on its first
+    # green flight, 2026-12-07 `_1834` 10 / 1.
     # RW-27-facility-upgrade-earlier ENTERED on 2026-12-06 (todo
     # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED: LedgerGroundTruth after an upgrade bought
     # earlier than the committed one, `total=3` literal with the split regexed, RW-1's
@@ -5115,7 +5115,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 3 / 0 (re-hosted on career-pad-craft after two INVALID flights on cs-career-mun4).
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "H23-tracking-station",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.

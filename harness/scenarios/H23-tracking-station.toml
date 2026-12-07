@@ -87,17 +87,18 @@ count = { min = 0, max = 0 }
 # every local suite run; if a test is added to the category, BOTH numbers move here
 # in the same commit.
 #
-# INTERIM since 2026-12-05 (map icons step 4): an eleventh cell,
+# Since 2026-12-05 (map icons step 4): an eleventh cell,
 # TrackingStationGhostRowAndIconClick_OpenPopup (an orbiting synthetic ghost's
-# "Ghost: <name>" list row click and its icon click each open the ghost popup), never
-# flown, so `total=11` is literal and the split is regexed (expected passed=10
-# skipped=1) with the id back in IngameBatchWiringGroupTests.INTERIM_PIN_IDS until
-# its first flight pins it whole again.
+# "Ghost: <name>" list row click, a second click on the same row, and its icon click
+# each open the ghost popup). Its first flight, 2026-12-07 `_1834` (leased copy,
+# PASS), logged
+#   BATCH_COMPLETE v1 total=11 passed=10 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
+# so the split is pinned whole again (the skip is still the attribute one).
 required  = [
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "TrackingStationSceneEntry_HostIsActive: vessels=\\d+ ghostPids=\\d+",
-  "BATCH_COMPLETE v1 total=11 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=TrackingStation scene=TRACKSTATION",
+  "BATCH_COMPLETE v1 total=11 passed=10 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
