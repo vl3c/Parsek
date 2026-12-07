@@ -1751,7 +1751,7 @@ The optimization pass (Section 9A.5) still runs over the whole committed list on
 - **Roles.** Every pass re-reads the role of each version-2 and later row from its content (`CommittedListOptimizer.ReReadRowRoles`); the answer is stable while the content is.
 - **Burn cut evidence** (version 3) is read over the row's chain line, the pieces before and after it (`RecordingOptimizer.ResolveBurnLineContext`), so what the pass finds on a row depends on the pieces its chain holds when it runs.
 
-Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; designed, not built) makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
+Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; current since 2026-12-06) makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
 
 **What a rewind changes (owner rulings 2026-10-22 and 2026-10-24).** V: "rewind to launch just takes the timeline to that moment, it does not unseal anything". A Rewind-to-Launch moves the clock and the world, nothing else:
 

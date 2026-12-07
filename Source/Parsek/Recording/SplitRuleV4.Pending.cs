@@ -7,8 +7,9 @@ namespace Parsek
     /// Split rule version 4, the stored state of a row (docs/dev/design-split-rule-v4.md 1.6,
     /// 3.9, 5.4, 6.1): which rows the first stamp flags pending, which row ends are commit
     /// ends, how a later pass reads both back from the rows alone, which rows a pass clears,
-    /// and the linked old tip of 5.4. Pure over the recordings; called only by tests while
-    /// version 3 is current (design 7.3 wires it).
+    /// and the linked old tip of 5.4. Pure over the recordings; the stamps, the commits
+    /// (TreeCommitService), the Re-Fly merge, the optimization pass and the merge guard call it
+    /// (design 7.3 step 4).
     /// </summary>
     internal static partial class SplitRuleV4
     {

@@ -1,6 +1,9 @@
 # Split rule version 4: causal maneuver cuts (design)
 
-Status: design; Phase 0 measured 2026-12-04 (section 11: the judgment as pure code called only from
+Status (2026-12-06): built through step 5 of 7.3. `SplitRuleVersionCurrent` is 4, so every flight
+committed from this build on is cut by these rules; the live proof (three lanes flown, one fixture
+harvested, its rows pinned) is owed on the PC (7.3 step 5, "As built").
+Design status: Phase 0 measured 2026-12-04 (section 11: the judgment as pure code called only from
 measurement tests, nothing dispatched; gates: edge kinds PASS, re-aim PASS for variant A, R3 PASS,
 R4 on the real Re-Fly shape FAIL by the snapshot tier at a fork fence, two-session PASS).
 Revision 3 the same day (10.1, re-run 11.5): the fork fence reads its separation, the stay test
@@ -1572,7 +1575,8 @@ version 4 for this reason too.
 A committed fixture with organized version-4 rows (one re-harvest of an existing lane, 7.3 step 5);
 a codec round trip of a version-4 tree with a pending row (revision 6 has one: the stored-facts
 cell of 3.9 saves and loads two pending commits through the real codecs); the forward-gate cell
-with version-5 rows.
+with version-5 rows. The fixture exists since 2026-12-07: `harness/fixtures/saves/mun-landing-recorded-v4`,
+B13's flight `2026-12-07_0054` (7.3 step 5).
 
 ### 6.3 Older builds
 
@@ -1913,6 +1917,61 @@ Report the numbers in the PR; any change to a rule here goes back through review
    lane, harvest, and pin the produced rows against the Profile edges with the probe's join turned
    into a committed test (`SplitRuleV4FixtureAlignmentTests`), plus `CLAUDE.md`'s split-predicate
    paragraph (version 4, organized once, mirrors copied).
+   As built 2026-12-06 (branch `v4-step5`; everything that needs no KSP):
+   - The precondition held: `SavedBeforeCommit_ActiveTree_SaveStampCodecCommitPass_TheCutMade` and
+     `SavedBeforeCommit_ReFlyProvisional_SavedInSessionThenMerged_TheCutMade` pass, before and after
+     the flip.
+   - `SplitRuleVersionCurrent` reads 4 (RecordingOptimizer.SplitRules.cs). The test hook
+     `SplitRuleV4.CurrentVersionForTesting` stays: zero in a player build, and a cell that pins the
+     version-3 stamps now forces 3 through it. The frozen source pin re-pinned one member,
+     `SplitRuleVersionCurrent`; the row pins of versions 2, 3 and 4 are unchanged.
+   - Codec round trip: `OptimizerSplitRulesV2Tests.Codec_VersionAndRole_RoundTrip_AbsentKeyIsVersionOne`
+     now covers a pending version-4 row with its commit-end marker and an organized one (no key for
+     either flag). The forward-gate cells (`NewerSplitRuleVersion_*`) build their rows at
+     `SplitRuleVersionCurrent + 1`, so they are the version-5 cells of 6.2 now; the merge mirror
+     moved to version 3, the last version whose rows still merge (an organized version-4 row never
+     does).
+   - R8 (11.4): the judgment summary carries `ms=`; measured in
+     `SplitRuleV4FixtureAlignmentTests.R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass`.
+   - `SplitRuleV4FixtureAlignmentTests`: the join of the Phase 0 probe (`SplitRuleV4Phase0Tests.ProfileLines`,
+     2 s) over every fixture save that carries `splitRuleVersion = 4` (none yet: the cell asserts each
+     such row organized after its commit's pass) and over the hosts of the three lanes forced to
+     version 4 (the prediction), pinned in `SplitRulePins/alignment-v4.txt`. Forced, `mun-landing-recorded`
+     puts 6 of its 7 Mun edges on a row (the pad time is the miss, rule 5b) with two off-edge cuts
+     (4896.5, a correction before the core drops; 22971.7, the approach band); `minmus-mun-recorded`
+     stays one row (0 of 2, sibling transfer by ruling); `bdock-recorded` 5 of 9 (pad time twice,
+     the station's circularization end, the rendezvous: no causal rule, 3.5).
+   - Lane clauses, pre-registered from xUnit (`LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`
+     reads each spec's count window against the version-4 row count of the save the lane last
+     produced; `LaneLogTokens_PinnedInTheSpecs_MatchTheVersion4PassLog` matches each version-4 token
+     against the log of that pass): B13 count 13 -> 16 and four tokens (the judgment summary, the
+     organized line with `still-pending=0`, a placed maneuver cut, a row named `descent`); B46 the
+     summary and the organized line required, any placed maneuver cut forbidden; BDOCK-1 the summary
+     (its window 19 to 22 holds 22, its version-3 count too). The flip also moves two other exact windows
+     whose produced save's version-3 count equals their window: B11 12 -> 13 and CS-5 16 -> 17,
+     pre-registered the same way. Review follow-up: the cell reads a lane as its produced save with
+     the template's own trees at their stamped version and the lane's flight forced to version 4,
+     plus an analog form for a lane with no produced save; from it B5 11 -> 12 (analog CS-5, the
+     transfer | transfer L2 cut at the course correction that every Mun flight of the `b5_decide`
+     machine among the fixtures carries), KSS-1 13 -> 16 and CS-6 25 -> 26, with B12, B16, B17,
+     B19 to B22 and CS-6c held exact. Every fixture's version-3 against version-4 count, with its
+     snapshots loaded (`RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots`), and
+     the lanes a flight may still move (B14, B6, B7, B15, V3C, CS-7, RF-21) are in the todo entry.
+   - Flown 2026-12-07 (copy lease, stock-minimal; todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT): B46
+     `2026-12-06_2346` PASS (one row, no maneuver cut) and BDOCK-1 `2026-12-07_0013` PASS (22 rows)
+     on `496c94ba8`. B13 `2026-12-06_2324` read 15 rows against the pre-registered 16: its Mun park
+     lasted 60 s, under the 120 s maneuver gap, so the capture and the descent burn are one maneuver
+     (one L4 cut at the capture's start, no parking-orbit row; the fixture's flight parked 181 s).
+     That is rule 3.4, so B13 and KSS-1 take 15 to 16. B13 re-flown `2026-12-07_0054` PASS at 15
+     (`fdadfceaa`, C# source = `496c94ba8`), the park again 60 s.
+   - Harvested: B13's produced save is the fixture `mun-landing-recorded-v4` (6.2), 15 rows, every one
+     `splitRuleVersion = 4` and none pending. Re-pinned with it alone: the row pins of versions 2 to
+     4 (the same 15 rows under each) and the organized section of `alignment-v4.txt` (every row
+     organized after the cold-load pass; 5 of its 6 Mun line edges on a row, the pad time the miss;
+     off-edge 4897.3, the L2 course correction, and 22843.0, the approach row). B13's lane keeps
+     `mun-landing-recorded` as its host: the lane cells replay a commit by forcing the host's rows
+     pending, which over an already-cut save re-judges pieces and places no cut; the forced section
+     keeps that host's prediction beside the harvest.
 
 ## 8. Owner decisions
 
@@ -2637,7 +2696,14 @@ Mutations of the revision 8 code, one line each, `SplitRuleV4JudgmentTests` (85 
 
 ### 11.4 Not measured
 
-- R8 (pass time) was not timed.
+- R8 (pass time) was not timed. Timed at step 5 (2026-12-06, mono test host, verbose log captured,
+  `SplitRuleV4FixtureAlignmentTests.R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass`) over
+  83 fixture saves, every row of every tree pending at once (a worst case: a commit judges only its
+  own tree's lines): the pass forced to version 3 took 829 ms in all, forced to version 4 7647 ms, of
+  which the judgment 6708 ms over 189 lines (35 ms a line; slowest save interbody-route-recorded,
+  539 ms; then jool-tour 346 ms, jool-laythe-bop 267 ms); a second version-4 pass (a later load,
+  nothing pending) 6 ms in all and no judgment. Two runs agreed within 2 %. In the game the
+  summary's `ms=` gives the same number per commit.
 - `PlaceSplitOutsideDiscontinuity`: the judgment's cuts are not passed through the scan's time-jump
   placement, so a cut it would move or refuse still counts in 11.1 (10.2, non-blocking item 4).
 - The line against `EffectiveTipRecordingId` on every fixture tree (3.1 LINE): written 2026-12-05
@@ -2735,6 +2801,12 @@ Step 4 (dispatch, the production calls, each with its cell over the real pass, c
 - The logs of 3.10.
 
 Step 5 (flip):
+- BUILT 2026-12-06 (7.3 step 5, "As built"): the flip, the codec and forward-gate
+  cells, R8, `SplitRuleV4FixtureAlignmentTests` with its pins and the lane pre-registrations, the
+  CHANGELOG line, the todo entry and the `CLAUDE.md` paragraph. FLOWN 2026-12-07: the three lane
+  flights PASS (B13 on its widened 15 to 16 window) and the fixture with organized version-4 rows
+  (6.2), `mun-landing-recorded-v4`, harvested from B13's flight and pinned. Other lanes owe their
+  first version-4 flight the next time their tiers fly (todo entry).
 - Only after the saved-before-commit cell passes: `SplitRuleVersionCurrent` to 4, the codec round
   trip, the forward-gate cell, the CHANGELOG line and todo entry, the live proof lanes with
   `SplitRuleV4FixtureAlignmentTests`, a committed fixture with organized version-4 rows (6.2), the
