@@ -188,11 +188,16 @@ namespace Parsek
         /// (<see cref="GameAction.IncomeReason"/> set, design 3.15 step 9).</summary>
         internal const string LiveOnlyScience = "income";
 
+        /// <summary><see cref="GameActionType.ScienceSpending"/> filed as a live-only cheat loss
+        /// (<see cref="GameAction.IncomeReason"/> set, no tech node; owner ruling 2026-12-07).</summary>
+        internal const string LiveOnlyScienceLoss = "loss";
+
         private const string ConversionLegBy =
             "ConversionLegBinding (the walk scales the leg by its cause row's counted share in the cause's currency; "
             + "a leg naming no cause, or whose cause row is missing or ambiguous, is applied as captured)";
         private const string LiveOnlyBy =
-            "LiveOnlyIncome (filed untagged at its event UT under its stock reason; a time-travel load to before it drops it)";
+            "LiveOnlyIncome (filed untagged at its event UT under its stock reason, a cheat's gain or loss from the "
+            + "changed event at the amount stock applied; a time-travel load to before it drops it)";
         private const string PurchaseStateBy =
             " (PurchaseOwnershipBook: not charged while the walk owns the item, bought by a purchase captured after the row; PurchaseAlreadyOwned)";
 
@@ -252,6 +257,8 @@ namespace Parsek
                     return new[] { MilestoneOneShot, MilestoneWorldRecord };
                 case GameActionType.ScienceLabEarning:
                     return new[] { LabPayout, OrbitalSurvey, LiveOnlyScience };
+                case GameActionType.ScienceSpending:
+                    return new[] { null, LiveOnlyScienceLoss };
                 case GameActionType.ScienceEarning:
                     return new[] { ScienceSubject, ScienceContinuous };
                 default:
@@ -276,6 +283,8 @@ namespace Parsek
                     return MilestonesModule.IsRepeatableWorldRecordMilestone(action.MilestoneId ?? "")
                         ? MilestoneWorldRecord
                         : MilestoneOneShot;
+                case GameActionType.ScienceSpending:
+                    return action.IsLiveOnlyIncome && string.IsNullOrEmpty(action.NodeId) ? LiveOnlyScienceLoss : null;
                 case GameActionType.ScienceLabEarning:
                     if (action.IsLiveOnlyIncome) return LiveOnlyScience;
                     return string.IsNullOrEmpty(action.ScanBodyName) ? LabPayout : OrbitalSurvey;
@@ -386,6 +395,8 @@ namespace Parsek
                     .WithStock(null, true),
                 Enforced(GameActionType.ScienceSpending, null, "tech node id", LedgerIdentityRule.PurchaseStateRule,
                     "ScienceModule.ProcessSpending" + PurchaseStateBy + "; a tech it cannot pay is charged into a science debt"),
+                Enforced(GameActionType.ScienceSpending, LiveOnlyScienceLoss, "reason + event UT",
+                    LedgerIdentityRule.LiveOnly, "ScienceModule.ProcessSpending (no node, as applied) via " + LiveOnlyBy),
                 Enforced(GameActionType.StrategyScienceDebit, StrategyConversionSource.Converter.ToString(),
                     "its cause row", LedgerIdentityRule.FollowsCause, "ScienceModule via " + ConversionLegBy)
                     .WithStock(null, true),
@@ -455,6 +466,8 @@ namespace Parsek
                 Enforced(GameActionType.FundsSpending, FundsSpendingSource.PartUpgrade.ToString(),
                     "part upgrade name", LedgerIdentityRule.PurchaseStateRule,
                     F + ".ProcessFundsSpending" + PurchaseStateBy),
+                Enforced(GameActionType.FundsSpending, FundsSpendingSource.LiveOnly.ToString(),
+                    "reason + event UT", LedgerIdentityRule.LiveOnly, F + " (as applied) via " + LiveOnlyBy),
 
                 // ---- Milestones ----
                 Enforced(GameActionType.MilestoneAchievement, MilestoneOneShot,
@@ -503,6 +516,8 @@ namespace Parsek
                 Enforced(GameActionType.ReputationEarning, ReputationSource.Strategy.ToString(),
                     "its cause row", LedgerIdentityRule.FollowsCause, R + " (curve re-run) via " + ConversionLegBy)
                     .WithStock(null, true),
+                Enforced(GameActionType.ReputationEarning, ReputationSource.LiveOnly.ToString(),
+                    "reason + event UT", LedgerIdentityRule.LiveOnly, R + " (as applied, post-curve) via " + LiveOnlyBy),
 
                 Enforced(GameActionType.ReputationPenalty, ReputationPenaltySource.ContractFail.ToString(),
                     "contract guid (legacy source: the penalty rides ContractFail)", LedgerIdentityRule.AsRecorded,
@@ -520,6 +535,8 @@ namespace Parsek
                 Enforced(GameActionType.ReputationPenalty, ReputationPenaltySource.StrategyConverter.ToString(),
                     "its cause row", LedgerIdentityRule.FollowsCause, R + " (curve re-run) via " + ConversionLegBy)
                     .WithStock(null, true),
+                Enforced(GameActionType.ReputationPenalty, ReputationPenaltySource.LiveOnly.ToString(),
+                    "reason + event UT", LedgerIdentityRule.LiveOnly, R + " (as applied, post-curve) via " + LiveOnlyBy),
 
                 // ---- Kerbals ----
                 NoEffect(GameActionType.KerbalAssignment, "recording + kerbal"),

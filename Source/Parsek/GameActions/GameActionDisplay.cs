@@ -37,7 +37,12 @@ namespace Parsek
 
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
-        /// <summary>Pure: the label of a live-only income row, e.g. <c>Income (Cheating) +500</c>.</summary>
+        /// <summary>
+        /// Pure: the label of a live-only row, e.g. <c>Income (Cheating) +500</c> or
+        /// <c>Loss (Cheating) -500</c>; null for a row of another shape (a contract a debug
+        /// menu completed, a strategy leg inside that completion), which reads as its usual
+        /// description with the reason appended (<see cref="GetDescription"/>).
+        /// </summary>
         internal static string FormatLiveOnlyIncome(GameAction action)
         {
             string reason = action.IncomeReason ?? "unknown";
@@ -49,9 +54,27 @@ namespace Parsek
                 case GameActionType.ScienceLabEarning:
                     return string.Format(IC, "Income ({0}) +{1:0.#} sci", reason, action.ScienceAwarded);
                 case GameActionType.ReputationEarning:
+                    if (action.RepSource != ReputationSource.Other && action.RepSource != ReputationSource.LiveOnly)
+                        return null;
                     return string.Format(IC, "Income ({0}) +{1:0.#} rep", reason, action.NominalRep);
-                default:
+                case GameActionType.FundsEarning:
+                    if (action.FundsSource != FundsEarningSource.Other)
+                        return null;
                     return string.Format(IC, "Income ({0}) +{1:0}", reason, action.FundsAwarded);
+                case GameActionType.FundsSpending:
+                    if (action.FundsSpendingSource != FundsSpendingSource.LiveOnly)
+                        return null;
+                    return string.Format(IC, "Loss ({0}) -{1:0}", reason, action.FundsSpent);
+                case GameActionType.ScienceSpending:
+                    if (!string.IsNullOrEmpty(action.NodeId))
+                        return null;
+                    return string.Format(IC, "Loss ({0}) -{1:0.#} sci", reason, action.Cost);
+                case GameActionType.ReputationPenalty:
+                    if (action.RepPenaltySource != ReputationPenaltySource.LiveOnly)
+                        return null;
+                    return string.Format(IC, "Loss ({0}) -{1:0.#} rep", reason, action.NominalPenalty);
+                default:
+                    return null;
             }
         }
 
@@ -61,10 +84,19 @@ namespace Parsek
             if (action == null)
                 return "";
 
-            // Live-only income (design 3.15 step 9) names the stock reason it was paid under.
+            // A live-only row (design 3.15 step 9) names the stock reason it was filed under.
             if (action.IsLiveOnlyIncome)
-                return FormatLiveOnlyIncome(action);
+            {
+                string liveOnly = FormatLiveOnlyIncome(action);
+                if (liveOnly != null)
+                    return liveOnly;
+                return GetDescriptionCore(action, currentMode) + " (" + action.IncomeReason + ")";
+            }
+            return GetDescriptionCore(action, currentMode);
+        }
 
+        private static string GetDescriptionCore(GameAction action, Game.Modes? currentMode)
+        {
             switch (action.Type)
             {
                 case GameActionType.ScienceEarning:
@@ -599,6 +631,7 @@ namespace Parsek
                     return "Strategy converter";
                 case FundsSpendingSource.Other:           return "Part";
                 case FundsSpendingSource.PartUpgrade:     return "Part upgrade";
+                case FundsSpendingSource.LiveOnly:        return "Loss";
                 default:                                  return "Expense";
             }
         }
@@ -610,6 +643,7 @@ namespace Parsek
                 case ReputationSource.ContractComplete: return "Contract";
                 case ReputationSource.Milestone:        return "Milestone";
                 case ReputationSource.Strategy:         return "Strategy";
+                case ReputationSource.LiveOnly:         return "Income";
                 default:                                return "Rep";
             }
         }
@@ -624,6 +658,7 @@ namespace Parsek
                 case ReputationPenaltySource.Strategy:        return "Strategy";
                 case ReputationPenaltySource.StrategyConverter:
                     return "Strategy converter";
+                case ReputationPenaltySource.LiveOnly:        return "Loss";
                 default:                                      return "Penalty";
             }
         }

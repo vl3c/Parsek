@@ -427,7 +427,16 @@ namespace Parsek
         /// <c>AvailablePart</c> name. Stock charges it under the same
         /// <c>TransactionReasons.RnDPartPurchase</c> as a part purchase.
         /// </summary>
-        PartUpgrade = 8
+        PartUpgrade = 8,
+        /// <summary>
+        /// A live-only loss (design 3.15 step 9, owner ruling 2026-12-07): funds a cheat took
+        /// away (the Alt+F12 menu's minus buttons, the debug console's <c>/funds</c> setting a
+        /// lower value). <see cref="GameAction.IncomeReason"/> names the stock reason;
+        /// <see cref="GameAction.FundsSpent"/> is the positive amount stock removed. Filed
+        /// untagged at its own UT by <see cref="LiveOnlyIncome"/>; a time-travel load to before
+        /// it drops it. Not a purchase: no part, no key, nothing reserved for it.
+        /// </summary>
+        LiveOnly = 9
     }
 
     /// <summary>Where reputation earnings came from.</summary>
@@ -451,7 +460,15 @@ namespace Parsek
         /// the exchanger family's post-curve <c>ReputationChanged</c> capture) is a
         /// different mechanism and must not be confused with this.</para>
         /// </summary>
-        Strategy         = 3
+        Strategy         = 3,
+        /// <summary>
+        /// A live-only reputation gain (design 3.15 step 9, owner ruling 2026-12-07): a cheat's
+        /// reputation change as stock APPLIED it. <see cref="GameAction.NominalRep"/> is the
+        /// post-curve amount read off stock's own pool (a debug console set runs no curve at
+        /// all), so <c>ReputationModule</c> applies it as stored and never re-curves it. An
+        /// older cheat gain filed nominal from the currency query keeps <see cref="Other"/>.
+        /// </summary>
+        LiveOnly         = 4
     }
 
     /// <summary>Where reputation penalties came from.</summary>
@@ -505,7 +522,14 @@ namespace Parsek
         /// <para>Magnitude is POSITIVE, like every other member here: the sign lives in
         /// the action TYPE, not in the field.</para>
         /// </summary>
-        StrategyConverter = 5
+        StrategyConverter = 5,
+        /// <summary>
+        /// A live-only reputation loss (design 3.15 step 9, owner ruling 2026-12-07): a cheat's
+        /// reputation drop as stock APPLIED it (post-curve, positive magnitude in
+        /// <see cref="GameAction.NominalPenalty"/>). Pre-curved like <see cref="Strategy"/>:
+        /// <c>ReputationModule</c> never re-curves it. A time-travel load to before it drops it.
+        /// </summary>
+        LiveOnly = 6
     }
 
     // KerbalEndState enum is in KerbalEndState.cs (Aboard=0, Dead=1, Recovered=2, Unknown=3)
@@ -628,18 +652,21 @@ namespace Parsek
         internal const string ConversionCauseKey = "conversionCause";
 
         /// <summary>
-        /// Live-only income (design 3.15 step 9): the stock transaction reason of an earning no
-        /// ledger channel converts (cheat currency, a mod's own reason). Set only on the
-        /// untagged row <see cref="LiveOnlyIncome"/> files at the earning's own UT; a
-        /// time-travel load to before that UT drops the row. Null on every other row. Additive
-        /// key <see cref="IncomeReasonKey"/>, written only when set; no schema bump.
+        /// Live-only rows (design 3.15 step 9): the stock transaction reason of an earning no
+        /// ledger channel converts (a mod's own reason, a Making History mission reward) and of
+        /// every cheat change of funds, science or reputation, up or down (owner ruling
+        /// 2026-12-07: <c>Cheating</c>, from the Alt+F12 menu or the debug console), and of the
+        /// rows a contract completed from the debug menu files (<see cref="CheatLedgerScope"/>).
+        /// Set only on the untagged rows filed at the change's own UT; a time-travel load to
+        /// before that UT drops the row. Null on every other row. Additive key
+        /// <see cref="IncomeReasonKey"/>, written only when set; no schema bump.
         /// </summary>
         public string IncomeReason;
 
         /// <summary>ConfigNode key for <see cref="IncomeReason"/>; absent reads null.</summary>
         internal const string IncomeReasonKey = "incomeReason";
 
-        /// <summary>True for a live-only income row (<see cref="IncomeReason"/> set).</summary>
+        /// <summary>True for a live-only row, gain or loss (<see cref="IncomeReason"/> set).</summary>
         internal bool IsLiveOnlyIncome => !string.IsNullOrEmpty(IncomeReason);
 
         // ---- Derived fields (recalculated, NOT serialized) ----

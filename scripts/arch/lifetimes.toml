@@ -946,3 +946,13 @@ reason = "the save hold; only the statics below are tagged (heldSaveFolder stays
 [type.fields]
 heldKind = "process: why the held save is held (failed backup or cold-load fault), set and cleared with heldSaveFolder; a held save stays held across its scene changes until a load from the main menu clears it"
 automationLoadFaultPhase = "load-transition: the command seam's one-shot load fault (LoadGame loadFault=<phase>), armed before a load and taken by the next OnLoad's context, or dropped by an inert one"
+
+[[type]]
+name = "Parsek.CheatLedgerScope"
+default = "scoped"
+reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
+
+[[type]]
+name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"
+default = "scoped"
+reason = "opened around one debug-menu contract handler call, closed by its Finalizer"
