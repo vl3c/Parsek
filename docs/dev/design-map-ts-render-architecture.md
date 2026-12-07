@@ -913,6 +913,15 @@ or `TracedPathTreatment`.
   (`DecideStayEllipse`, `DecideStockLineShowsAtHead`) and the run answer the arc Prefix reads
   (`DecideGhostArcDraw`), all source-gated by `MapGroupDrawGateTests`. Forward arcs and the stay
   ellipse are forward draws and never publish ownership.
+- Seam bridges (`GhostTrajectoryPolylineRenderer.SeamBridges.cs`, todo
+  MAP-SEAM-BRIDGE-SMOOTH-CURVES): `DecideSeamBridges` only finds the adjacent conic and arms; the
+  draw measures the seam on the leg's DRAWN end (`MeasureDrawnSeam`; an anchored future leg is drawn
+  at its own UT, so a live-rotation reading would see the planet's spin) and draws one cubic
+  Hermite curve (`TryBuildSeamBridgeCurve`) tangent to the leg's last drawn direction and to the
+  conic at a join `ComputeBridgeJoinLength` along it (3 x the gap plus the conic's travel over the
+  seam time gap, in [0.01, 1] x the radius), trimming the cached arc to that join
+  (`TrimArcUnderBridge`). Bands: above 45 deg skip, at most 0.1 deg (gap over radius) skip as
+  meeting, overshoot skip, else draw. Contract: `design-map-lines-by-section.md` 3.6.
 - The icon floor + `ghostsWithSuppressedIcon` + `IsIconSuppressed` are a KEPT PERMANENT
   fallback - the ONLY marker signal for below-atmosphere descent, off-arc / window-clamp, and
   no-bounds (loiter / terminal / atmospheric) ghosts; do not delete them.
@@ -1067,6 +1076,9 @@ orbit" holds between groups.
 - Only the part ahead of the head draws: the forward run's window is `[head, group stop]`, traced
   legs are drawn from the head on (the head leg clipped through the run's stored answer), forward
   arcs from the head on (sample UTs kept from sampling), and seam bridges inside the group only.
+  A seam bridge is one smooth curve from the leg's drawn end to a point on the conic, tangent to
+  both, its length scaled by the gap, measured where the leg is drawn (todo
+  MAP-SEAM-BRIDGE-SMOOTH-CURVES; contract `design-map-lines-by-section.md` 3.6).
 - A stay (an orbit the ghost stays in, bound and clear) is a full ellipse: stock's line when it
   shows at the head (the arc Prefix draws it whole while the live orbit is the stay's conic), else
   the forward pass's own ellipse from the stay's stored elements (`DecideStayEllipse`, with
@@ -1290,6 +1302,28 @@ on a stale velocity; the attitude eases from the last recorded one to the tail's
 in a Relative section, on another body, or a recorded next segment keeps the hold. The flight
 slide re-applies its pose body-fixed (a `SinglePoint` ghost-pos entry), not through the Orbit
 entry that would rebuild the tail start.
+
+**One placement resolver for both plain icons (2026-12-05, map icons plan step 3).** The
+flight-map marker and the Tracking Station marker (with its focus target, selection and the
+ghost CommNet node's sample branch) no longer resolve the icon separately: both construct a
+`GhostMapPlacementResolver` (`Controllers/`, pure `Plan` + `[NoInlining]` shell `TryResolve`)
+and call nothing else. The rules, in order: nothing outside the recording's span, the tail
+included; the orbit tail, then the slide below; an `OrbitalCheckpoint` stretch is refused (a
+conic phase, the stock icon's); a Relative stretch only through `bodyFixedFrames` that cover the
+UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
+interpolated between the two samples around the UT, never past the first or last sample, with a
+Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended
+Landed or Splashed holds its last sample up to its end (`TryGetSurfaceHoldUT`; the Tracking
+Station marker's time gate reads the same span through `IsInsidePlacementSpan`), any other ending
+with no tail shows nothing there. A refusal inside the recording still rides the drawn polyline
+where it owns the phase (`ShouldRidePolylineOnRefusal`: the polyline draws a frameless orbit
+checkpoint stretch through its conic gap fill), in both scenes. The flight scene adds the 3D
+model's pose ahead of these through a probe (`TryResolveMeshPose`: a positioned visible model,
+unless the polyline owns the phase). The Tracking Station used to answer the lower bracket
+sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
+inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
+unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
+step 5. The bullets above name the two old resolvers as they were on 2026-11-21.
 
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle
 evaluates an orbit tail at its loop UT, so the inertial tail sits where it was in space while

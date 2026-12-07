@@ -201,7 +201,18 @@ allowedAnomalies = []
 #   CommitTreeFlight: optimization pass ran committed=8->11
 # The other two burns keep their orbit kind (`burns=4 burnsUnjudged=0 burnKindKept=2`).
 # Still exact: 10 (a cut or a recording missing) and 12 (an extra one) both red.
-count = { min = 11, max = 11 }
+# PRE-REGISTERED 12 (2026-12-06, split rule version 4 current, design-split-rule-v4.md
+# 7.3 step 5; NOT FLOWN): no B5 flight has a harvested save, so the count is derived from
+# its analog, CS-5's flight of `b5_mun_flyby_return` (the same `mlib.b5_decide` ascent,
+# TLI and course corrections, a reentry after the flyby) in `cs-career-mun1`: version 4
+# keeps every version-3 cut and adds one row, a transfer | transfer cut (rule L2) at the
+# course correction (CS-5 7603.7). Every Mun flight of this machine among the fixtures
+# carries that one cut (B11 4895.4 and 4896.7, B13 4896.5, CS-5 7603.7, CS-6 71397.1), and
+# B5's version-3 cuts sit at B11's and B13's UTs (213, 300.8, 1872.8). Derived by xUnit
+# `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`
+# (the analog save's change 16 -> 17 rows, CS-5's own tree 9 -> 10, added to this window);
+# this was `count = { min = 11, max = 11 }`.
+count = { min = 12, max = 12 }
 
 [expectations.logContracts]
 # POPULATION gate: the count window cannot be one (it is COMMIT-BLIND, and a

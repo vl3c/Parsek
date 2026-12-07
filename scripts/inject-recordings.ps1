@@ -46,6 +46,7 @@ $injectFilterByPreset = @{
     "future-recording-map"  = "InjectFutureRecordingMap"
     "passed-segments-map"   = "InjectPassedSegmentsMap"
     "profile-sections-map"  = "InjectProfileSectionsMap"
+    "measured-stay-map"     = "InjectMeasuredStayMap"
 }
 
 # Per-preset default save name, applied only when -SaveName is not given. Keeps a
@@ -84,6 +85,7 @@ $defaultSaveByPreset = @{
     "future-recording-map"  = "future-recording-map-fixture"
     "passed-segments-map"   = "passed-segments-map-fixture"
     "profile-sections-map"  = "profile-sections-map-fixture"
+    "measured-stay-map"     = "measured-stay-map-fixture"
 }
 
 $ErrorActionPreference = "Stop"

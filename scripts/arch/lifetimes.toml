@@ -160,6 +160,7 @@ stockContractsLoadedHandler = "process: GameEvents subscription; the deferred pa
 rescueDeferralDrainHandler = "process: GameEvents subscription; the RescueAcceptDeferrals list it drains is replaced by every Cold load"
 DeferredContractPatchState = "save: readonly holder whose pending patch ResetForSaveLoad cancels"
 PartPurchaseLiveUtProviderForTesting = "test-hook"
+PatchStepFaultForTesting = "test-hook: fault injector"
 protoTechNodesReflectionWarnEmitted = "process: once-per-process Warn latch"
 ResourceScanLiveUtProviderForTesting = "test-hook"
 scienceSubjectsReflectionWarnEmitted = "process: once-per-process Warn latch"
@@ -369,6 +370,7 @@ default = "save"
 reason = "LoadFromNodeCore replaces the actions, the held nodes and the progress seed from the save"
 [type.fields]
 StateVersion = "process: monotonic change counter caches key on"
+LoadFaultAfterRowsForTesting = "test-hook: fault injector"
 
 [[type]]
 name = "Parsek.NoSaveSceneExit"
@@ -818,13 +820,6 @@ LiveHomeBodyReaderForTesting = "test-hook"
 BodyNameReaderForTesting = "test-hook"
 
 [[type]]
-name = "Parsek.ParsekTrackingStation"
-reason = "the Tracking Station scene addon"
-[type.fields]
-tsTailPositionLogKeys = "process: rate-limit keys of the per-frame tail line, composed from the recording id alone, so an entry never goes stale"
-tsTailSlideLogKeys = "process: rate-limit keys of the per-frame tail-slide line, composed from the recording id alone, so an entry never goes stale"
-
-[[type]]
 name = "Parsek.StockExplosionPrefabCache"
 reason = "silent copies of stock's explosion prefabs kept from the flight scene"
 [type.fields]
@@ -938,3 +933,16 @@ name = "Parsek.MilestoneNodeDetails"
 reason = "the progress-node detail sync of the milestone patch; only the static below is tagged"
 [type.fields]
 refFieldsByType = "process: reflection cache per stock node type"
+
+[[type]]
+name = "Parsek.SplitRuleV4"
+reason = "the version-4 split rules; only the static below is tagged"
+[type.fields]
+activePass = "scoped: set by BeginPass at the start of one RunOptimizationPass and cleared by EndPass and the pass's finally (ForgetPass)"
+
+[[type]]
+name = "Parsek.PreParsekBackup"
+reason = "the save hold; only the statics below are tagged (heldSaveFolder stays in the pinned untagged set)"
+[type.fields]
+heldKind = "process: why the held save is held (failed backup or cold-load fault), set and cleared with heldSaveFolder; a held save stays held across its scene changes until a load from the main menu clears it"
+automationLoadFaultPhase = "load-transition: the command seam's one-shot load fault (LoadGame loadFault=<phase>), armed before a load and taken by the next OnLoad's context, or dropped by an inert one"

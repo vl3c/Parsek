@@ -383,10 +383,51 @@ namespace Parsek.Tests
         // mutating the committed copy in place, the explosion played, the slot closed.
         [Fact]
         public void ApplyStockDeletion_EndsDestroyed_CrewDead_QuietEnd_SlotOpen()
+            => AssertStockDeletionEndsDestroyed(version4: false);
+
+        /// <summary>Marks every row organized at split rule version 4 and makes the build read
+        /// version 4; returns the prior test hook value to restore.</summary>
+        internal static int AtVersion4(params Recording[] recs)
+        {
+            int prior = SplitRuleV4.CurrentVersionForTesting;
+            SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
+            foreach (Recording r in recs)
+            {
+                r.SplitRuleVersion = SplitRuleV4.Version;
+                r.SplitPending = false;
+            }
+            return prior;
+        }
+
+        // The split rule v4 twin (design-split-rule-v4.md 5.4 reader audit, TreeCommitService):
+        // the stock deletion's clone commit (P-STOCK / Q4d) of a tree holding version-4 rows is an
+        // ending rewrite, never a later flight: the row ends Destroyed exactly as at version 3.
+        // catches: the predicted descent samples of the clone read as later flight and appended
+        // as a new chain piece (the committed row left Landed predicted, a piece [1000,1100]).
+        [Fact]
+        public void ApplyStockDeletion_Version4Rows_EndsDestroyed_NothingAppended()
+        {
+            int prior = SplitRuleV4.CurrentVersionForTesting;
+            try
+            {
+                AssertStockDeletionEndsDestroyed(version4: true);
+                Assert.Equal(2, RecordingStore.FindCommittedTreeById(TreeId).Recordings.Count);
+                Assert.Contains(logLines, l => l.Contains("split rules v4 append skipped for tree=" + TreeId));
+                Assert.DoesNotContain(logLines, l => l.Contains("split rules v4 append: later flight"));
+            }
+            finally
+            {
+                SplitRuleV4.CurrentVersionForTesting = prior;
+            }
+        }
+
+        private void AssertStockDeletionEndsDestroyed(bool version4)
         {
             Recording booster = PredictedTouchdownBooster();
             double touchdownUT = booster.EndUT;
-            RecordingTree committed = CommitTreeWith(Core(), booster);
+            Recording core = Core();
+            if (version4) AtVersion4(core, booster);
+            RecordingTree committed = CommitTreeWith(core, booster);
             List<GameAction> before = Rows(GameActionType.KerbalAssignment, BoosterId);
             Assert.Single(before);
             Assert.Equal(KerbalEndState.Aboard, before[0].KerbalEndStateField);
@@ -439,9 +480,34 @@ namespace Parsek.Tests
         // keep), or the crew rows not following the live ending
         [Fact]
         public void ApplyContradiction_PredictedTouchdown_DropsTheDescent()
+            => AssertContradictionDropsTheDescent(version4: false);
+
+        // The split rule v4 twin: the contradiction's clone commit of a tree holding version-4
+        // rows is an ending rewrite, never a later flight; the descent is dropped as at version 3.
+        // catches: the append keeping the committed row in place of the clone (the rewrite
+        // refused as a duplicate, the row left a predicted touchdown).
+        [Fact]
+        public void ApplyContradiction_Version4Rows_DropsTheDescent()
+        {
+            int prior = SplitRuleV4.CurrentVersionForTesting;
+            try
+            {
+                AssertContradictionDropsTheDescent(version4: true);
+                Assert.Equal(2, RecordingStore.FindCommittedTreeById(TreeId).Recordings.Count);
+                Assert.Contains(logLines, l => l.Contains("split rules v4 append skipped for tree=" + TreeId));
+            }
+            finally
+            {
+                SplitRuleV4.CurrentVersionForTesting = prior;
+            }
+        }
+
+        private void AssertContradictionDropsTheDescent(bool version4)
         {
             Recording booster = PredictedTouchdownBooster();
-            RecordingTree committed = CommitTreeWith(Core(), booster);
+            Recording core = Core();
+            if (version4) AtVersion4(core, booster);
+            RecordingTree committed = CommitTreeWith(core, booster);
 
             PredictedCrashContradictionResult result = PredictedCrashReconciler.ApplyContradiction(
                 committed, BoosterId, 1200.0, coastEvidence: null,

@@ -218,6 +218,9 @@ namespace Parsek
             new HashSet<string>(StringComparer.Ordinal);
         private static bool committedFutureSnapshotValid;
         private static bool clockAdvanceRecalcInProgress;
+        // A commit walk inside OnLoad left its KSP patch to the load's own walk; see
+        // RecalculateAndPatchAfterCommit and PayOwedLoadCommitPatch.
+        private static bool loadCommitPatchOwed;
 
         private const double InitialResourceBaselineMaxUtSeconds = 1.0;
 
@@ -243,7 +246,7 @@ namespace Parsek
         internal const string DismissalSkipRewindPending = "rewind-ut-adjustment-pending";
         internal const string DismissalSkipClockNotReady = "clock-not-ready";
 
-        internal const string HeldLedgerPatchDeferralReason = "ledger held from a newer Parsek version";
+        internal const string HeldLedgerPatchDeferralReason = "ledger held unreadable";
 
         /// <summary>
         /// Test-only one-frame defer host. Non-null replaces
@@ -385,6 +388,7 @@ namespace Parsek
             postWalkCountAfterReservationReleaseTrigger = -1;
             committedFutureActionIdsAtLastPatch.Clear();
             committedFutureSnapshotValid = false;
+            loadCommitPatchOwed = false;
         }
 
         /// <summary>Reset all state for testing.</summary>
@@ -426,6 +430,7 @@ namespace Parsek
             committedFutureActionIdsAtLastPatch.Clear();
             committedFutureSnapshotValid = false;
             clockAdvanceRecalcInProgress = false;
+            loadCommitPatchOwed = false;
             ParsekLog.Verbose(Tag, "ResetForTesting: all state cleared");
         }
 

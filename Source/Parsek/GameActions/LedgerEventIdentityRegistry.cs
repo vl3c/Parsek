@@ -204,6 +204,8 @@ namespace Parsek
             "CommittedMilestoneReach (record band raised without reward)";
         private const string MirrorParameter =
             "CommittedMilestoneReach (parameter completed without reward on its Active contract)";
+        private const string MirrorOutcome =
+            "CommittedMilestoneReach (Active contract filed into stock's finished list without reward or penalty)";
         private const string MirrorScan =
             "CommittedMilestoneReach (body or biome unlocked)";
 
@@ -477,13 +479,13 @@ namespace Parsek
                 Enforced(GameActionType.ContractComplete, null, "contract guid, one outcome ever (re-accept does not reopen it)",
                     LedgerIdentityRule.FirstWins,
                     "ContractsModule.ProcessComplete (once ever; not after a deadline, fail or cancel)")
-                    .WithStock(null, true),
+                    .WithStock(MirrorOutcome, true),
                 Enforced(GameActionType.ContractFail, null, "contract guid, one outcome ever (re-accept does not reopen it)",
                     LedgerIdentityRule.FirstWins, "ContractsModule.ProcessFail (ContractOutcomeAfterEnd)")
-                    .WithStock(null, true),
+                    .WithStock(MirrorOutcome, true),
                 Enforced(GameActionType.ContractCancel, null, "contract guid, one outcome ever (re-accept does not reopen it)",
                     LedgerIdentityRule.FirstWins, "ContractsModule.ProcessCancel (ContractOutcomeAfterEnd)")
-                    .WithStock(null, true),
+                    .WithStock(MirrorOutcome, true),
                 Enforced(GameActionType.ContractParameterComplete, null, "contract guid + parameter path",
                     LedgerIdentityRule.FirstWinsWhileContractOpen,
                     "ContractsModule.ProcessParameterComplete (once per parameter; not after the contract's completion, deadline, fail or cancel)")

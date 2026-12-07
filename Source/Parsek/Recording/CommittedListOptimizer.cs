@@ -80,19 +80,34 @@ namespace Parsek
                 PendingTreeSlot.SavedPendingTreeDuringActiveRestore,
                 CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptTreeId);
 
-            RunMergeSplitToFixedPoint(recordings, routeSourceIds, out int mergeCount, out int splitCount);
-            // After the split: a split gives the tail the recording's end (terminal state and
-            // snapshot), so the spawn stamp goes with it; this also heals saves split earlier.
-            RecordingOptimizer.MoveChainSpawnStampsToTip(
-                recordings, ParsekScenario.Instance?.RecordingSupersedes);
-            if (mergeCount > 0 || splitCount > 0)
+            // Version 4 (design 3.9): the judgment of every line with a pending row runs first,
+            // ahead of the merge and split rounds and of the boring-tail trim, and its cut set
+            // lives for this pass only.
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = ParsekScenario.Instance?.RecordingSupersedes;
+            SplitRuleV4.BeginPass(recordings, routeSourceIds, RecordingStore.CommittedTrees, supersedes);
+            int mergeCount, splitCount;
+            try
             {
-                ParsekLog.Verbose("RecordingStore",
-                    $"Optimization pass: committed list restructured (merges={mergeCount} splits={splitCount}) - " +
-                    $"StateVersion now {RecordingStore.StateVersion}");
+                RunMergeSplitToFixedPoint(recordings, routeSourceIds, out mergeCount, out splitCount);
+                // After the split: a split gives the tail the recording's end (terminal state and
+                // snapshot), so the spawn stamp goes with it; this also heals saves split earlier.
+                RecordingOptimizer.MoveChainSpawnStampsToTip(
+                    recordings, ParsekScenario.Instance?.RecordingSupersedes);
+                if (mergeCount > 0 || splitCount > 0)
+                {
+                    ParsekLog.Verbose("RecordingStore",
+                        $"Optimization pass: committed list restructured (merges={mergeCount} splits={splitCount}) - " +
+                        $"StateVersion now {RecordingStore.StateVersion}");
+                }
+                TrimBoringTailsForOptimization(recordings, routeSourceIds,
+                    CollectLiveContinuationTrimHoldIds(recordings, liveContinuationRecordingId));
+                // The rows this pass judged or covered are organized from here on (1.6).
+                SplitRuleV4.EndPass(recordings, routeSourceIds, supersedes);
             }
-            TrimBoringTailsForOptimization(recordings, routeSourceIds,
-                CollectLiveContinuationTrimHoldIds(recordings, liveContinuationRecordingId));
+            finally
+            {
+                SplitRuleV4.ForgetPass();
+            }
 
             // Loop sync pass: link debris recordings to their parent recording
             // so debris ghosts replay in sync with the parent's loop cycle.
@@ -184,6 +199,7 @@ namespace Parsek
                 var target = recordings[idxA];
                 var absorbed = recordings[idxB];
 
+                HydrateAbsorbedEndSnapshotForMerge(target, absorbed);
                 string absorbedId = RecordingOptimizer.MergeInto(target, absorbed);
                 if (absorbedId == null)
                 {
@@ -237,6 +253,51 @@ namespace Parsek
                     $"[{FormatSortedIds(heldForRoutes)}] - a supply route's source recordings stay whole");
 
             return mergeCount;
+        }
+
+        /// <summary>What <see cref="HydrateAbsorbedEndSnapshotForMerge"/> found.</summary>
+        internal enum AbsorbedSnapshotHydration
+        {
+            /// <summary>Memory already held the absorbed recording's vessel snapshot.</summary>
+            InMemory,
+            /// <summary>Read back from the absorbed recording's own <c>_vessel.craft</c>.</summary>
+            Hydrated,
+            /// <summary>The absorbed recording gave its snapshot away to a later split half.</summary>
+            GivenAway,
+            /// <summary>No usable sidecar: the absorbed recording has no end snapshot.</summary>
+            None,
+        }
+
+        /// <summary>
+        /// The merged recording ends where the absorbed one ended, so <see cref="RecordingOptimizer.MergeInto"/>
+        /// takes the absorbed recording's vessel snapshot, and the pass then deletes the absorbed
+        /// recording's files. A committed recording's in-memory snapshot can be null while its
+        /// <c>_vessel.craft</c> is intact (the load-time crew auto-unreserve drops it), so read it
+        /// back first; otherwise the merge keeps the target's own snapshot (null on a chain head
+        /// whose file the split or the chain head repair deleted) and the end vessel is lost with
+        /// the absorbed file (todo CHAIN-HEAD-MERGE-LOSES-END-SNAPSHOT). Never reads a given-away
+        /// file and never falls back to the ghost snapshot (the merged recording persists it).
+        /// </summary>
+        internal static AbsorbedSnapshotHydration HydrateAbsorbedEndSnapshotForMerge(
+            Recording target, Recording absorbed)
+        {
+            if (absorbed == null || absorbed.VesselSnapshot != null)
+                return AbsorbedSnapshotHydration.InMemory;
+            AbsorbedSnapshotHydration outcome;
+            if (absorbed.VesselSnapshotGivenAway)
+                outcome = AbsorbedSnapshotHydration.GivenAway;
+            else if (RecordingSidecarStore.TryHydrateVesselSnapshotFromOwnSidecar(absorbed))
+                outcome = AbsorbedSnapshotHydration.Hydrated;
+            else
+                outcome = AbsorbedSnapshotHydration.None;
+            string line =
+                $"Optimization: merge of '{absorbed.RecordingId}' into '{target?.RecordingId ?? "(null)"}' " +
+                $"absorbed end snapshot={outcome} (in-memory copy was dropped; targetHasSnapshot={target?.VesselSnapshot != null})";
+            if (outcome == AbsorbedSnapshotHydration.Hydrated)
+                ParsekLog.Info("RecordingStore", line + " - read back from its _vessel.craft before the merge deletes it");
+            else
+                ParsekLog.Verbose("RecordingStore", line);
+            return outcome;
         }
 
         /// <summary>
@@ -416,6 +477,7 @@ namespace Parsek
                 var second = RecordingOptimizer.SplitAtSection(original, secIdx);
 
                 CopySplitIdentityFields(original, second);
+                SplitRuleV4.NotePassSplit(original, second);
                 AssignSplitRoles(original, second, splitReasons[chosen]);
 
                 RetagLedgerActionsAfterOptimizationSplit(original, second);
@@ -523,8 +585,20 @@ namespace Parsek
             Recording original, Recording second, RecordingOptimizer.SplitBoundaryReason reason)
         {
             if (!RecordingOptimizer.UsesCurrentSplitRules(original)) return;
-            original.SegmentRole = RecordingOptimizer.ResolveHeadRoleAfterSplit(original, reason);
-            second.SegmentRole = RecordingOptimizer.ResolveCutRole(reason, second);
+            SplitRuleV4.PassCut v4Cut = reason == RecordingOptimizer.SplitBoundaryReason.ManeuverCut
+                ? SplitRuleV4.PassCutAt(second) : null;
+            if (v4Cut != null)
+            {
+                // Version 4 (design 3.8): the tail is named by the cut's rule, the head keeps its
+                // content role unless that is unclassified.
+                original.SegmentRole = SplitRuleV4.HeadRoleAt(RecordingOptimizer.ResolveHeadRoleAfterCut(original), v4Cut.Rule);
+                second.SegmentRole = v4Cut.Role ?? RecordingOptimizer.ResolveCutRole(reason, second);
+            }
+            else
+            {
+                original.SegmentRole = RecordingOptimizer.ResolveHeadRoleAfterSplit(original, reason);
+                second.SegmentRole = RecordingOptimizer.ResolveCutRole(reason, second);
+            }
             ParsekLog.Verbose("Optimizer",
                 $"Split roles: '{original.RecordingId}'={original.SegmentRole ?? "<none>"} " +
                 $"'{second.RecordingId}'={second.SegmentRole ?? "<none>"} (cut {reason})");
@@ -550,6 +624,7 @@ namespace Parsek
                 Recording rec = recordings[i];
                 if (!RecordingOptimizer.UsesCurrentSplitRules(rec)
                     || RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(rec)
+                    || SplitRuleV4.KeepsRole(rec)
                     || IsRouteSource(rec, heldIds))
                     continue;
                 string role = RecordingOptimizer.ResolveHeadRoleAfterCut(rec);
@@ -656,6 +731,8 @@ namespace Parsek
             second.SupersedeTargetId = original.SupersedeTargetId;
             second.SwitchSegmentSessionId = original.SwitchSegmentSessionId;
             second.SplitRuleVersion = original.SplitRuleVersion;
+            // The commit marker already moved with SplitAtSection; only the flag is copied here.
+            second.SplitPending = original.SplitPending;
         }
 
         /// <summary>
@@ -710,6 +787,11 @@ namespace Parsek
                 {
                     trimmed = false;
                     skipCategory = "live-continuation";
+                }
+                else if (SplitRuleV4.IsOrganizedRow(recordings[i]))
+                {
+                    trimmed = false;
+                    skipCategory = "organized-v4";
                 }
                 else
                 {
@@ -962,6 +1044,59 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The cut of the version-4 append (docs/dev/design-split-rule-v4.md 5.4): the live copy
+        /// <paramref name="live"/> of a committed version-4 row, held in the not yet committed
+        /// tree <paramref name="liveTree"/>, is split at the old tip's commit end
+        /// <paramref name="commitEnd"/> with the bookkeeping an optimizer split does for its
+        /// second half: a fresh id and the identity fields, the ledger rows, game-state events and
+        /// pending science after the cut retagged, an awaiting stock payout moved, the child
+        /// branch point and every branch point parent or child link after the cut repointed in
+        /// <paramref name="liveTree"/>, and the tree's active recording moved to the tail. The
+        /// cut is the first section boundary at or after the commit end, else the commit end
+        /// itself (<see cref="RecordingOptimizer.SplitAtUT"/>). Returns the second half, which the
+        /// caller adds to the tree in place of nothing (the live head it leaves is dropped), or
+        /// null when the recording cannot be cut there (nothing changed).
+        /// </summary>
+        internal static Recording SplitLaterFlightOffLiveCopy(RecordingTree liveTree, Recording live, double commitEnd)
+        {
+            if (liveTree == null || live == null || string.IsNullOrEmpty(live.RecordingId)
+                || double.IsNaN(commitEnd) || double.IsInfinity(commitEnd))
+                return null;
+            const double eps = 1e-6;
+            int sectionIndex = -1;
+            if (live.TrackSections != null)
+                for (int i = 1; i < live.TrackSections.Count; i++)
+                    if (live.TrackSections[i].startUT >= commitEnd - eps)
+                    {
+                        sectionIndex = i;
+                        break;
+                    }
+            Recording second = sectionIndex > 0
+                ? RecordingOptimizer.SplitAtSection(live, sectionIndex)
+                : RecordingOptimizer.SplitAtUT(live, commitEnd);
+            if (second == null)
+                return null;
+            CopySplitIdentityFields(live, second);
+            RetagLedgerActionsAfterOptimizationSplit(live, second);
+            InFlightRecoveryRequest.MoveAwaitingStockPayout(live.RecordingId, second.RecordingId, "split-rules-v4-append");
+            DeriveSplitSegmentBodyNames(live, second);
+            bool moves = false;
+            if (!string.IsNullOrEmpty(live.ChildBranchPointId) && liveTree.BranchPoints != null)
+                foreach (BranchPoint bp in liveTree.BranchPoints)
+                    if (bp != null && string.Equals(bp.Id, live.ChildBranchPointId, StringComparison.Ordinal))
+                    {
+                        moves = bp.UT >= second.StartUT - 0.0001;
+                        break;
+                    }
+            AssignSplitChildBranchPoint(live, second, moves);
+            SplitParentLinks.RepointToTail(liveTree, live.RecordingId, second, second.StartUT, null,
+                "Split rules v4 append");
+            MoveActiveRecordingToSplitTail(liveTree, live, second);
+            second.FilesDirty = true;
+            return second;
+        }
+
+        /// <summary>
         /// Adds (or replaces) <paramref name="rec"/> in the first committed tree whose id is
         /// <paramref name="treeId"/>; a null or empty id, or no such tree, changes nothing.
         /// </summary>
@@ -1093,6 +1228,10 @@ namespace Parsek
             if (RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(piece)
                 || RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(survivor))
                 return "it carries split rules newer than this build (held verbatim)";
+            // Version 4 (design 5.4): a committed row is organized once and a later flight is
+            // appended after it, never folded into it.
+            if (SplitRuleV4.IsOrganizedRow(piece))
+                return "organized under split rules v4 (a later flight is appended, never folded)";
             if (survivor != null)
             {
                 int pieceVersion = RecordingOptimizer.EffectiveSplitRuleVersion(piece);

@@ -105,7 +105,9 @@ namespace Parsek.Tests
             TreeCommitService.CommitRecordingDirect(rec);
 
             Assert.Equal(RecordingOptimizer.SplitRuleVersionCurrent, rec.SplitRuleVersion);
-            Assert.Contains(logLines, l => l.Contains("stamped version 3 on rec=direct at direct commit"));
+            Assert.Contains(logLines, l => l.Contains("stamped version "
+                + RecordingOptimizer.SplitRuleVersionCurrent.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + " on rec=direct at direct commit"));
         }
     }
 }

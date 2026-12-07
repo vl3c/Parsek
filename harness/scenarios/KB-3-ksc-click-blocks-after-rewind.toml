@@ -74,6 +74,15 @@ id = "KB-3-ksc-click-blocks-after-rewind"
 # THE DIALOG TITLE for the tech reads the tech id (`Cannot research "basicRocketry"`): the
 # seam's hosted RDTech carries no title, where the R&D node's own RDTech does. The body,
 # which is what (c) compares, does not depend on it.
+#
+# STILL BLOCKED AFTER THE 2026-12-06 RULING (todo FACILITY-UPGRADE-EARLIER-THAN-COMMITTED,
+# design 14.4 "Bought earlier than the timeline"). Research and a facility upgrade may now be
+# bought earlier than a committed row that carries a capture number, with free money. This
+# host's rows carry none (a ledger load stamps no `cseq`, and the census fixture was written
+# without it), and an unnumbered row still holds the control, so every block here stands
+# with no token change; the forbidden `Allowing tech research` / `Allowing facility upgrade`
+# lines are what would red if an unnumbered row stopped holding. RW-27 and KB-2 fly the
+# allowed-earlier path.
 tier = "nightly"
 description = "Rewound career whose committed timeline researches basicRocketry, upgrades the Tracking Station, hires Verhat Kerman and accepts a survey contract after the clock: each stock control is greyed with the committed-timeline explanation, and the stock call behind each (Research, Upgrade, Hire, Accept) is refused with the blocked dialog carrying the SAME explanation, changing no state, funds, science or ledger row."
 instanceProfile = "stock-minimal"

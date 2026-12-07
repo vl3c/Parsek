@@ -747,9 +747,11 @@ namespace Parsek
             // over branch-0 chain peers, so chainEndUT >= EndUT and
             // inRange implies !pastEffectiveEnd. Shadow firing here
             // therefore cannot collide with the past-end branch below.
-            int chainNextIndex = ResolveChainNextIndex != null
-                ? ResolveChainNextIndex(i)
-                : -1;
+            // The chain-next slot is read only by the shadow check (in range) and by the stale
+            // past-end cleanup step (a slot that still holds ghost state). The host resolver
+            // scans the whole committed list, so an ended slot with no ghost state, the common
+            // case for most of a long career, skips it (todo PLAYBACK-MAINLOOP-COST-PER-RECORDING).
+            int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange, state);
             bool continuationHasActiveGhost = chainNextIndex >= 0
                 && HasActiveGhost(chainNextIndex);
             // Defensive: never shadow the watched head. WatchModeController
@@ -825,6 +827,29 @@ namespace Parsek
             // which re-evaluates it after FireDeferredFrameEvents in this same frame.
             ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state,
                 chainNextIndex, continuationHasActiveGhost);
+        }
+
+        /// <summary>
+        /// Whether <see cref="UpdatePlaybackEntry"/> needs the chain-next slot for an entry that
+        /// reached the chain-seam step: the shadow check reads it only in range, and the stale
+        /// past-end cleanup step returns at once for a slot with no ghost state. Every other
+        /// entry would discard the value, so the O(committed) host lookup is not made. Pure.
+        /// </summary>
+        internal static bool ShouldResolveChainNextForEntry(bool inRange, bool hasGhostState)
+        {
+            return inRange || hasGhostState;
+        }
+
+        /// <summary>
+        /// The chain-next slot of entry <paramref name="i"/> when
+        /// <see cref="ShouldResolveChainNextForEntry"/> says it will be read, else -1 (the value
+        /// an engine with no resolver uses).
+        /// </summary>
+        private int ResolveChainNextIndexForEntry(int i, bool inRange, GhostPlaybackState state)
+        {
+            if (ResolveChainNextIndex == null || !ShouldResolveChainNextForEntry(inRange, state != null))
+                return -1;
+            return ResolveChainNextIndex(i);
         }
 
         /// <summary>

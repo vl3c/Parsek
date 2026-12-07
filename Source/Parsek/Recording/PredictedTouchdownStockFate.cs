@@ -88,6 +88,9 @@ namespace Parsek
         public readonly Dictionary<PredictedTouchdownOutcome, int> Counts =
             new Dictionary<PredictedTouchdownOutcome, int>();
         public int Candidates;
+        // Predicted touchdowns / final orbits on a linked old tip (split rule v4 5.4), never
+        // candidates: the later flight continued the vessel from the old tip's commit end.
+        public int LinkedOldTips;
         // A vessel still in the air, or a sighting awaiting confirmation: look again soon.
         public bool NeedsRecheck;
         public bool AwaitingConfirmation;
@@ -349,6 +352,11 @@ namespace Parsek
                         BuildCandidate(rec, isOwnedElsewhere, isRemovedByPlayer);
                     if (!candidate.IsPredictedTouchdown && !candidate.IsPredictedFinalOrbit)
                         continue;
+                    if (LinkedOldTip.Is(rec, recordings))
+                    {
+                        result.LinkedOldTips++;
+                        continue;
+                    }
                     result.Candidates++;
 
                     bool lookupDue = sceneSettled && candidate.HasLaunchGuid && !candidate.OwnedElsewhere
@@ -448,7 +456,7 @@ namespace Parsek
                 "failed={5} consistent={6} stillDeciding={7} stillSimulating={8} mayStillRemove={9} " +
                 "awaitingConfirmation={10} removedByPlayer={11} notInThisTimeline={12} spawned={13} " +
                 "active={14} ownedElsewhere={15} noLaunchGuid={16} recheck={17} finalOrbitHeld={18} " +
-                "finalOrbitNotCompared={19}",
+                "finalOrbitNotCompared={19} linkedOldTips={20}",
                 scene ?? "(none)",
                 FormatUT(nowUT),
                 pass.Candidates,
@@ -468,7 +476,8 @@ namespace Parsek
                 pass.Count(PredictedTouchdownOutcome.NoLaunchGuid),
                 pass.NeedsRecheck ? "true" : "false",
                 pass.Count(PredictedTouchdownOutcome.FinalOrbitHeld),
-                pass.Count(PredictedTouchdownOutcome.FinalOrbitNotCompared));
+                pass.Count(PredictedTouchdownOutcome.FinalOrbitNotCompared),
+                pass.LinkedOldTips);
         }
 
         /// <summary>

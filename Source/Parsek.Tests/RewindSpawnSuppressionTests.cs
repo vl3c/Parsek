@@ -1087,6 +1087,25 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void IsNearbySpawnCandidateEligible_Debris_IsNotListed()
+        {
+            var rec = MakeRecording(
+                "rsc-debris",
+                "Mining Rover RC Debris",
+                110406741u,
+                treeId: null,
+                startUT: 31.0,
+                endUT: 1829.9);
+            Assert.True(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(
+                rec, currentUT: 60.0, chains: null));
+
+            rec.IsDebris = true;
+
+            Assert.False(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(
+                rec, currentUT: 60.0, chains: null));
+        }
+
+        [Fact]
         public void IsNearbySpawnCandidateEligible_PastEnd_IsNotListed()
         {
             var rec = MakeRecording(

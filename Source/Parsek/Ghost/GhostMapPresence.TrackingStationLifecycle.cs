@@ -1396,7 +1396,14 @@ namespace Parsek
                 treeContext: null,
                 GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec));
             if (!spawnResult.needsSpawn)
-                return spawnResult;
+            {
+                // The shared decision refuses a non-tip chain segment too; keep the Tracking
+                // Station's own reason token for it.
+                return string.Equals(spawnResult.reason,
+                        GhostPlaybackLogic.IntermediateChainSegmentSpawnReason, StringComparison.Ordinal)
+                    ? (false, TrackingStationSpawnSkipIntermediateChainSegment)
+                    : spawnResult;
+            }
 
             if (RecordingChainQueries.IsChainMidSegment(rec))
                 return (false, TrackingStationSpawnSkipIntermediateChainSegment);

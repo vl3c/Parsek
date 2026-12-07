@@ -1816,6 +1816,7 @@ namespace Parsek
                             rewindRetired),
                     isMidChain = isMidChain,
                     chainEndUT = chainEndUT,
+                    endIsLinkedOldTip = RecordingChainQueries.IsLinkedOldTip(rec),
                     needsSpawn = finalNeedsSpawn,
                     isActiveChainMember = false,
                     isChainLooping = chainLooping,

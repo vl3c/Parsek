@@ -993,6 +993,116 @@ namespace Parsek.Tests
             Assert.False(GameStateRecorder.IsReplayingActions);
         }
 
+        // ================================================================
+        // PatchAll / ApplyRecalculatedStateToKsp - per-step isolation
+        // ================================================================
+
+        [Fact]
+        public void RunPatchStep_LogsAThrowWithTheStepName_AndReturnsFalse()
+        {
+            var failed = new List<string>();
+            bool ran = false;
+
+            Assert.True(KspStatePatcher.RunPatchStep("KspStatePatcher", "ok-step", failed, () => ran = true));
+            Assert.False(KspStatePatcher.RunPatchStep("KspStatePatcher", "bad-step", failed,
+                () => throw new InvalidOperationException("boom")));
+
+            Assert.True(ran);
+            Assert.Equal(new[] { "bad-step" }, failed.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("Patch step 'bad-step' threw InvalidOperationException: boom; continuing with the next step"));
+            Assert.DoesNotContain(logLines, l => l.Contains("'ok-step'"));
+        }
+
+        // catches: one step that throws aborting PatchAll, which left facilities, milestones,
+        // contracts and strategies unpatched for the session (a half-patched stock state).
+        [Fact]
+        public void PatchAll_APoolsStepThatThrows_StillPatchesEveryLaterStep()
+        {
+            var reached = new List<string>();
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                reached.Add(step);
+                if (step == "pools") throw new InvalidOperationException("injected pools fault");
+            };
+
+            KspStatePatcher.PatchAll(new ScienceModule(), new FundsModule(), new ReputationModule(),
+                new MilestonesModule(), new FacilitiesModule());
+
+            Assert.Equal(new[] { "readback-guard", "pools", "facilities", "milestones", "contracts" }, reached.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("Patch step 'pools' threw InvalidOperationException: injected pools fault"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("PatchAll finished with 1 failed step(s): [pools]"));
+            Assert.Contains(logLines, l => l.Contains("[KspStatePatcher]") && l.Contains("PatchAll complete"));
+            // The pools body never ran; the suppression scope still closed.
+            Assert.DoesNotContain(logLines, l => l.Contains("PatchFunds: Funding.Instance is null"));
+            Assert.False(GameStateRecorder.SuppressResourceEvents);
+            Assert.False(GameStateRecorder.IsReplayingActions);
+        }
+
+        [Fact]
+        public void PatchAll_AFacilitiesStepThatThrows_KeepsThePoolsItAlreadyPatched()
+        {
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                if (step == "facilities") throw new InvalidOperationException("injected facilities fault");
+            };
+
+            KspStatePatcher.PatchAll(new ScienceModule(), new FundsModule(), new ReputationModule(),
+                new MilestonesModule(), new FacilitiesModule());
+
+            Assert.Contains(logLines, l => l.Contains("PatchFunds: Funding.Instance is null"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("PatchAll finished with 1 failed step(s): [facilities]"));
+        }
+
+        [Fact]
+        public void PatchAll_AContractsStepThatThrowsBeforeItsClock_SkipsStrategiesWithAWarn()
+        {
+            var reached = new List<string>();
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                reached.Add(step);
+                if (step == "contracts") throw new InvalidOperationException("injected contracts fault");
+            };
+
+            KspStatePatcher.PatchAll(new ScienceModule(), new FundsModule(), new ReputationModule(),
+                new MilestonesModule(), new FacilitiesModule(), strategies: new StrategiesModule());
+
+            Assert.DoesNotContain("strategies", reached);
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("strategies patch skipped: the committed-row clock did not resolve"));
+        }
+
+        // catches: a throw in the first stock write of a recalculation (the roster) skipping the
+        // pools, facilities, milestones, contracts and the hire / rescue / dismissal passes.
+        [Fact]
+        public void RecalculateAndPatch_ARosterStepThatThrows_StillRunsEveryLaterStep()
+        {
+            LedgerOrchestrator.Initialize();
+            var reached = new List<string>();
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                reached.Add(step);
+                if (step == "roster") throw new InvalidOperationException("injected roster fault");
+            };
+
+            LedgerOrchestrator.RecalculateAndPatch();
+
+            Assert.Contains("patch-all", reached);
+            Assert.Contains("pools", reached);
+            Assert.Contains("hires", reached);
+            Assert.Contains("rescues", reached);
+            Assert.Contains("dismissals", reached);
+            Assert.True(reached.IndexOf("roster") < reached.IndexOf("patch-all"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][LedgerOrchestrator]")
+                && l.Contains("Patch step 'roster' threw InvalidOperationException: injected roster fault"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][LedgerOrchestrator]")
+                && l.Contains("RecalculateAndPatch: 1 stock patch step(s) failed: [roster]"));
+            Assert.Contains(logLines, l => l.Contains("[KspStatePatcher]") && l.Contains("PatchAll complete"));
+        }
+
         [Fact]
         public void PatchAll_RepeatedSandboxNoop_LogsStableSkipsOnce()
         {

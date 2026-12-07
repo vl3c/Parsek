@@ -643,6 +643,11 @@ namespace Parsek
         // A null in-memory snapshot with no sidecar cannot gain one later, so
         // caching the failure is safe; reset implicitly each session (default false).
         public bool VesselSnapshotHydrationFailed;
+        // Transient (not serialized): the recording gave its end snapshot away (an optimizer
+        // split moved it to the second half), so the _vessel.craft sidecar on disk is stale.
+        // The next sidecar write deletes it and lazy hydration never reads it back (todo
+        // CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9). Cleared once the file is gone.
+        [NonSerialized] internal bool VesselSnapshotGivenAway;
 
         public uint SpawnedVesselPersistentId;  // persistentId of spawned vessel (0 = not yet spawned)
         public string TerminalSpawnSupersededByRecordingId; // Later continuation owns the real terminal spawn
@@ -1283,6 +1288,8 @@ namespace Parsek
             SegmentPhase = source.SegmentPhase;
             SegmentBodyName = source.SegmentBodyName;
             SplitRuleVersion = source.SplitRuleVersion;
+            SplitPending = source.SplitPending;
+            SplitCommitEnd = source.SplitCommitEnd;
             SegmentRole = source.SegmentRole;
             PlaybackEnabled = source.PlaybackEnabled;
             Hidden = source.Hidden;
@@ -1523,6 +1530,7 @@ namespace Parsek
             clone.SidecarEpochAdvancePending = source.SidecarEpochAdvancePending;
             clone.PrecHash = source.PrecHash;
             clone.VesselSnapshotHash = source.VesselSnapshotHash;
+            clone.VesselSnapshotGivenAway = source.VesselSnapshotGivenAway;
             clone.GhostSnapshotHash = source.GhostSnapshotHash;
             clone.SidecarVersionsResolved = source.SidecarVersionsResolved;
             clone.SidecarLoadFailed = source.SidecarLoadFailed;

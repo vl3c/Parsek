@@ -74,10 +74,18 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the measured tier
 
-        // catches: the frozen measured tier (MeasuredCopy, LambertCopy, the feed and the margin
-        // reading) giving another answer than the Profile's on a real coast.
+        // What this pins (review of step 3): the frozen measured tier (MeasuredCopy, LambertCopy
+        // and the margin reading) against the LIVE MeasuredOrbit.TryMeasureCoast and
+        // MissionPhaseAnalyzer.FromMeasured, both fed the coast the same way
+        // (SplitRuleV4Phase0Tests.MeasureCoast: the coast's flown physics points on its body,
+        // thrust events of the coast's own recordings within 60 s). It does not run the
+        // Profile's private MissionPhaseAnalyzer.MeasureCoast, whose feed differs by design
+        // (events within EdgeClearanceSeconds, 2 s, from every piece of the line), so it claims
+        // equality with the source measurement and reading, not with the Profile's feed.
+        // catches: the frozen copy of MeasuredOrbit, UvLambert or FromMeasured drifting from its
+        // source on a real coast.
         [Fact]
-        public void MeasuredTier_FrozenCopyEqualsTheProfilesOnEveryFixtureCoast()
+        public void MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast()
         {
             int fixtures = 0, coasts = 0, measured = 0;
             var diffs = new List<string>();
@@ -101,7 +109,7 @@ namespace Parsek.Tests
                             if (a) measured++;
                             if (a != b || !Same(fa, fb) || !Same(la, lb))
                                 diffs.Add(fixture + " " + line.Key + " coast " + c.Start + ".." + c.End
-                                    + ": profile " + a + " " + Show(fa) + " " + Show(la)
+                                    + ": live " + a + " " + Show(fa) + " " + Show(la)
                                     + ", frozen " + b + " " + Show(fb) + " " + Show(lb));
                         }
                     }

@@ -5108,6 +5108,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # category's eleventh cell, TrackingStationGhostRowAndIconClick_OpenPopup, `total=11`
     # literal with the split regexed, expected passed=10 skipped=1). It leaves on its first
     # flight with the cell.
+    # RW-27-facility-upgrade-earlier ENTERED on 2026-12-06 (todo
+    # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED: LedgerGroundTruth after an upgrade bought
+    # earlier than the committed one, `total=3` literal with the split regexed, RW-1's
+    # passed=3 skipped=0 expected). It LEFT on its first green flight, 2026-12-07 `_0039`
+    # 3 / 0 (re-hosted on career-pad-craft after two INVALID flights on cs-career-mun4).
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "H23-tracking-station",
@@ -10862,6 +10867,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "self-authored RewindPoint needs a multi-controllable "
                                        "split plus a seam channel. No unattended run discharges them.",
         # S4.2-refly-world-preservation DROPPED 2026-08-12 - see DROPPED_2026_08_12.
+        "LFH-1-load-fault-hold.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-05_1433 (PASS "
+                                       "attempt 1, todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). "
+                                       "Debt left: the operator -> daily promotion call "
+                                       "(the PPB-3 precedent).",
         "PPB-3-backup-failure-hold.toml":
                                        "tier=operator, FLOWN GREEN 2026-11-06_1331 (PASS "
                                        "attempt 1, after a seam fix for flight-ready in an "
@@ -11143,7 +11153,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RW-5-rewind-refly-discard.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's Re-Fly discard lane (plan row 8) on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): RW-1's committed pad flight and its contract accept, a Rewind-to-Launch, a CS Flea Probe flight decoupled on the pad into two controllable vessels (a rewind point) and committed with its pod slot stashed, a Re-Fly of that slot whose stand-in earns Kerbin's SurfaceEVA world-first, Discard Re-fly restoring the pools and ledger rows held before the Re-Fly started, a Space Center warp across the committed rows, then LedgerGroundTruth. Authored 2026-10-28, never flown; owed: the first flight, then the ordinary promotion call",
         "RW-6-refly-science-discard-merge.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's Re-Fly science lane (plan row 7) on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): RW-5's committed pad flight, contract accept, Rewind-to-Launch and pad-decoupled CS Flea Probe flight with its pod slot stashed, then two Re-Flys of that slot that take the Mk1 pod's crew report: the first discarded (the report never reaches the ledger, the pools and rows return to their pre-invoke values), the second merged and its pod recovered from the Tracking Station (the subject credited once at full value under the merged flight), the sealed slot refused by the value gate, a Space Center warp across the committed rows, then LedgerGroundTruth. Authored 2026-10-28, never flown; owed: the first flight, then the ordinary promotion call",
         "RW-7-refly-kerbal-death.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's Re-Fly kerbal death lane (plan row 5) on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): RW-6's committed pad flight, contract accept, Rewind-to-Launch and pad-decoupled CS Flea Probe flight with its pod slot stashed, then two Re-Flys of that slot that light the SRB without staging (PartAction activate) so the unchuted pod crashes with its stand-in: the first discarded (no death row, no rep penalty, no tombstone, the pools and rows back to their pre-invoke values), the second merged (loss swap variant B tombstones the re-fly's own KerbalDeath rep penalty, the death stays under the merged flight with a stock respawn after 7200 s), a Space Center warp across the committed rows and past the respawn, then LedgerGroundTruth. LIVE-PROVEN 2026-10-28 (`2026-10-28_1810`, the pod destroyed by PartAction explode); owed: the ordinary promotion call",
-        "RW-1-ksc-economy.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's Space Center economy lane on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): a Jumping Flea recorded on the pad and committed, a survey contract accepted and the Runway upgraded at the Space Center, two Rewinds-to-Launch to the same launch whose accept and upgrade clicks the committed rows refuse, a Space Center warp across the rows (each applied once), then LedgerGroundTruth. Authored 2026-10-28, never flown; owed: the first flight, then the ordinary promotion call LIVE-PROVEN 2026-10-28 (`2026-10-28_0743`, first flight); owed: the ordinary promotion call",
+        "RW-1-ksc-economy.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's Space Center economy lane on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): a Jumping Flea recorded on the pad and committed, a survey contract accepted and the Runway upgraded at the Space Center, two Rewinds-to-Launch to the same launch whose accept click the committed row refuses (the upgrade click removed 2026-12-06: owner ruling 2026-12-06 lets an upgrade be bought earlier, RW-27; re-flight owed), a Space Center warp across the rows (each applied once), then LedgerGroundTruth. Authored 2026-10-28, never flown; owed: the first flight, then the ordinary promotion call LIVE-PROVEN 2026-10-28 (`2026-10-28_0743`, first flight); owed: the ordinary promotion call",
         "RW-4-claimed-vessel-disposal.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's plan row 6 (claimed vessel disposal) on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): a Jumping Flea recorded on the pad and left standing, a second Flea recorded on the Runway, both recovered at the Space Center, a Rewind-to-Launch to the Runway launch that holds the pad Flea out of the world for its committed recovery, its Space Center marker and Tracking Station Recover both refused vessel-not-found, the committed recovery rows crossed once, then LedgerGroundTruth. Authored 2026-10-28, never flown; owed: the first flight, then the ordinary promotion call LIVE-PROVEN 2026-10-28 (`2026-10-28_0942`, first flight); owed: the ordinary promotion call",
         "RW-9-strategy-repair-rebuy.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's strategy discount lane on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): Aggressive Negotiations active, the R&D annex demolished, a Jumping Flea recorded on the pad, committed and recovered, the R&D facility repaired with the discount, a Rewind-to-Launch, the refused second repair and the crossing; LIVE-PROVEN 2026-10-28 (`2026-10-28_1538`); owed: the ordinary promotion call",
         "RW-8-free-tech-gift-rewind.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's free tech gift lane on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): a Jumping Flea recorded on the pad, committed and recovered, the Aviation node gifted for free at the Space Center (KscAction gift-tech, stock's UnlockProtoTechNode), a Rewind-to-Launch to before the gift, the crossing and a cold reload; LIVE-PROVEN 2026-10-28 (`2026-10-28_1505`); owed: the ordinary promotion call",
@@ -11212,6 +11222,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PADX-3-pad-row-crossed-while-recording.toml": "tier=operator by the calibration discipline, NOT debt: PADX-1's crash and rewind on `career-pad-craft` (stock-minimal), then a second flight RECORDED on the pad while the flight clock crosses the committed collapse at 1x, so the flight clock cursor's building hook demolishes the flag under a live recorder and the recorder captures no second collapse (todo FLIGHT-CLOCK-CROSSING-COMMITTED-ROWS). AUTHORED 2026-11-21 (branch `test-gaps-batch3`), never flown; owed: the first flight, then the ordinary promotion call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1138`, runner run b3-flights-4); owed: the ordinary promotion call",
         "SLM-2-standalone-loop-map-pause.toml": "tier=operator by the calibration discipline, NOT debt: the same `standalone-loop-map` preset on `pad-runway-pair` (stock-minimal), read in FLIGHT map view in the pause after its second run, where no map ghost may exist. LIVE-PROVEN 2026-11-01 (`2026-11-01_0036`, 104 s) after a first flight red on a fixture defect; owed: the ordinary promotion call",
         "RW-20-strategy-and-deadline-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane on `cs-career-mun4` (stock-tree, not in the nightly instance set): a Jumping Flea on the pad, a strategy activated at the Space Center and a real contract deadline passed by warp, a Rewind-to-Launch before both, the same strategy refused, and the committed fail applied once when the deadline passes again. LIVE-PROVEN 2026-10-31 (`2026-10-31_0425_RW-20-strategy-and-deadline-after-rewind`); owed: the ordinary promotion call",
+        "RW-27-facility-upgrade-earlier.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane for owner ruling 2026-12-06 (todo FACILITY-UPGRADE-EARLIER-THAN-COMMITTED) on `career-pad-craft` (stock-minimal, re-hosted 2026-12-07 from `cs-career-mun4`, whose free money after the committed row could not pay the early buy; operator until its p50 is measured): L8's committed pad Flea and a Runway upgrade, a Rewind-to-Launch, the same upgrade bought before the committed row (allowed, charged once), the warp past the row (not counted, the Runway kept at level 1, the funds where the old timeline ended), then LedgerGroundTruth. Authored 2026-12-06; LIVE-PROVEN 2026-12-07 (`2026-12-07_0039`, first green flight, 189 s); owed: the ordinary promotion call",
+        "RW-26-takeback-survives-f5-f9.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane on `cs-career-mun4` (stock-tree, not in the nightly instance set): RW-20's flight through its take-back of stock's repeated Sun/Flyby, a second Rewind-to-Launch to before the repeat, a Space Center warp past it, then F5 and the player's F9 of the quicksave, which must take nothing back (todo TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT). Built 2026-12-05, never flown; owed: the first flight, then the ordinary promotion call",
         "CS-6c-career-mun-science.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 6c on `cs-career-mun3` (CS-6b's produced save, stock-tree, not in the nightly instance set): the CS Mun Science launched from the VAB, CS-6's ascent, Mun transfer, capture and park, Goo / 2HOT / EVA-report readings in high Mun space, two lowering nodes under the Mun's 60 km threshold, crew report / Goo / 2HOT / EVA-report readings in low space, a MechJeb moon-return departure and CS-5's return tail in the composed mission `b11_mun_science_return`, the pod recovered and auto-committed, basicScience and electrics researched, closed by LedgerGroundTruth. LIVE-PROVEN 2026-10-28 (`2026-10-28_0028`, first flight); owed: the ordinary promotion call",
         "CS-7-career-mun-landing.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 7 on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): the CS Mun Solar Lander launched from the VAB, B5's ascent and Mun transfer, B11's capture and park, B13's landing, the seam's EvaExit / PlantFlag / EvaBoard from inside the flight, a Mun ascent, a MechJeb moon-return departure and CS-5's return tail in the composed mission `b13_mun_landing_return`, the pod recovered and auto-committed, closed by LedgerGroundTruth. AUTHORED 2026-10-28; first flight 2026-10-27_2326 INVALID (the pod's charge ran out on the ascent coast), re-cut with OX-STATs, a Z-100, four legs and the ascent-coast wheel release, LIVE-PROVEN 2026-10-31 (`2026-10-31_0654_CS-7-career-mun-landing_a2`, PASS on attempt 2); owed: the ordinary promotion call",
         "CS-4-career-orbit-return.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 4 on `cs-career-mc1` (CS-3b's produced save): research engineering101 + survivability, fly the CS Orbiter to LKO through MechJeb's classic ascent and a node-free native circularization (Tracking Station at level 0), deorbit, splash down, recover, completing REACHSPACE and ORBIT, then LedgerGroundTruth. LIVE-PROVEN 2026-10-26 (`2026-10-26_0521`); owed: the ordinary promotion call (stock-tree is not in the nightly set)",
@@ -11358,6 +11370,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FRM-1-future-recording-draws-nothing-early.toml": "tier=operator by the calibration discipline, NOT debt: the regression lane for todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY on CN-1T / TSS-3's host (gloops-airshow plus the future-recording-map preset): booted into the Tracking Station, a non-looped recording opening 600 s after the clock draws no render run before its start and draws one on its ascent; AUTHORED 2026-11-29, never flown; operator until its p50 is measured, not a human review call",
         "FRM-2-map-draws-no-passed-segments.toml": "tier=operator by the calibration discipline, NOT debt: the regression lane for todo MAP-PASSED-SEGMENTS-DRAWN on FRM-1's host (gloops-airshow plus the passed-segments-map preset): booted into the Tracking Station, with the ghost on its transfer arc the map draws only the arc ahead, not the passed parking arcs or ascent leg; AUTHORED 2026-12-01, never flown; operator until its p50 is measured, not a human review call",
         "FRM-3-map-lines-by-section.toml": "tier=operator by the calibration discipline, NOT debt: map lines by section step 7 (design-map-lines-by-section.md 7.3) on FRM-2's host (gloops-airshow plus the profile-sections-map preset, one Mun flight): booted into the Tracking Station, at six marks the forward pass draws the head's own profile group; AUTHORED 2026-12-04, LIVE-PROVEN 2026-12-05_0407 (437 s, under the 1,800 s longhaul line); operator by its measured cost, not a human review call",
+        "FRM-4-measured-stay-ellipse.toml": "tier=operator by the calibration discipline, NOT debt: the live proof of todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT (design-map-lines-by-section.md 3.5) on FRM-3's host (gloops-airshow plus the measured-stay-map preset, one Kerbin flight whose parking orbit is flown as physics points only): booted into the Tracking Station, at one mark inside the stay the forward pass draws its full ellipse from the Profile's measured orbit (`tier=measured`); AUTHORED 2026-12-06, first flight 2026-12-06_1838 PARSEK-FAIL (no map vessel, fixed), LIVE-PROVEN 2026-12-06_1937; operator by its cost class (FRM-3's), not a human review call",
         "TSS-3-two-deliveries-same-spot-ts.toml": "tier=operator by the calibration discipline (the regression lane for todo SPAWN-TS-STACK-NO-DE-OVERLAP, fixed 2026-11-17: the Tracking Station handoff stacked two landed spawns on one spot), NOT debt; todo END-SPAWN-SCENE-LANES-2026-11-17 (the end-of-recording spawn audit, scope 1c): the injected `spawn-stack` pair on `gloops-airshow` crossed by an uncapped Tracking Station warp, pinned >= 10 m apart and placed with no spawn-death in FLIGHT; AUTHORED 2026-11-17, FLOWN ONCE 2026-11-17 (run 2026-11-17_2333) PARSEK-FAIL(expectation) on two spec errors (a 200,000 s warp tops at 10,000x; the FLIGHT visit's committed-tree restore adds a third recording) with every defect token green, re-pinned; LIVE-PROVEN 2026-11-20 (run 2026-11-20_2157, PASS attempt 1, 173 s, the re-flight); owed: the ordinary promotion call",
         "KSS-1-mun-lander-ksc-end-spawn.toml": "tier=operator by the calibration discipline (B13's Mun landing flight, the rewound playhead and the Space Center past-end spawn are unmeasured on this shape), NOT debt; todo END-SPAWN-SCENE-LANES-2026-11-17 (the end-of-recording spawn audit, scope 2a): B13's Mun landing committed, Rewound-to-Launch, its Landed-on-the-Mun end crossed at the Space Center (the KSC-END-SPAWN-SKIPS-OFF-KERBIN fix), LeafVesselPlacement there; AUTHORED 2026-11-17; LIVE-PROVEN 2026-11-17 (run 2026-11-17_2336, PASS attempt 1, 1279 s, first flight); owed: the ordinary promotion call",
         "KSS-2-orbit-deferred-ksc-then-ts.toml": "tier=operator by the calibration discipline (the trimmed coast end and the Tracking Station opening UT are unmeasured), NOT debt; todo END-SPAWN-SCENE-LANES-2026-11-17 (the end-of-recording spawn audit, scope 2b): Kerbal X's LKO coast on `eva2-lko-crewed` committed, Rewound-to-Launch, its Orbiting end deferred at the Space Center and paid on the next Tracking Station visit, LeafVesselPlacement there; AUTHORED 2026-11-17, FLOWN ONCE 2026-11-17 (run 2026-11-17_2336) PARSEK-FAIL(expectation) on a spec error (the Tracking Station spawn lands inside the load, before the mark the token was anchored on), re-anchored; LIVE-PROVEN 2026-11-20 (run 2026-11-20_2154, PASS attempt 1, 205 s, the re-flight); owed: the ordinary promotion call",
@@ -11410,6 +11423,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RSQ-4-rescue-deferral-kept-across-discard-refly.toml": "tier=operator by the calibration discipline, NOT debt: RSQ-3's prefix on `cs-career-mun4` (stock-tree), a two-command craft split on the pad after the in-flight deferral authors a rewind point holding the list, its stashed slot is Re-Flown and Discard Re-fly keeps the rewind point's list (landed=1, installed load DiscardReFly pending=1) so the landed Space Center regenerates the pod once, a second visit adding nothing (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD); AUTHORED 2026-11-21, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1148`, runner run b3-flights-4); owed: the ordinary promotion call",
         "RSQ-5-rescue-pod-held-until-pickup.toml": "tier=operator by the calibration discipline, NOT debt: on `cs-career-mun4` (stock-tree) a committed rescue of Rayvan Kerman (an empty Jumping Flea put beside his pod with PlaceBeside; the Switch-To onto the pod completes the rescue as a switch segment; he boards the Flea) and a Rewind-to-Launch to before the pickup: the pod is held for its segment, he is stranded with no stand-in, the flight's end makes him Crew, and a load of a save written while held keeps the hold (todos REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, REWOUND-RESCUE-POD-STAYS-LIVE); AUTHORED 2026-11-30, LIVE-PROVEN 2026-12-01 (2026-12-01_0039); what is open is the tier call by measured p50, not a human review call",
         "CPR-1-contract-parameter-paid-once-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: a contract parameter's own reward paid once across a rewind on `cs-career-new` (stock-tree, not in the nightly instance set): FIRSTLAUNCH (its parameter pays 3200 funds on its own) completed by a committed Flea hop, a Rewind-to-Launch, and a second hop completing it earlier; the walk credits the earlier parameter and contract rows and zeroes the later ones, nothing taken back, LedgerGroundTruth closes. AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
+        "CRP-1-contract-closed-when-flight-clock-crosses.toml": "tier=operator by the calibration discipline, NOT debt: RW-17's host `cs-career-mun1` (stock-tree, not in the nightly instance set): a committed pad flight completes part test 4b53ec52, a Rewind-to-Launch onto it, and a second flight recording on the pad across that completion UT finds the contract filed as Completed silently by the live mirror, stock paying nothing again and nothing taken back, LedgerGroundTruth closing the career (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK); AUTHORED 2026-12-05, tag `flown`; FIRST GREEN FLIGHT 2026-12-05 (`2026-12-05_1538`); owed: the ordinary promotion call",
         "IR-6T-route-warp-in-tracking-station.toml": "tier=operator by the calibration discipline, NOT debt: IR-6's Tracking Station half on `rover-route-recorded` with `trackingStationIntroDone = true`: the rover route activated in flight, the save reloaded into the Tracking Station, and real warp there across two cycles at 10x (one unloaded delivery each, tank 297.6 then 395.2) and hundreds at 100000x (every fire BLOCKED, `warp jump=` collapse). AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
         "SSC-1-sealed-split-chain-route-gate.toml": "tier=operator by the calibration discipline, NOT debt: todo SEAL-SPLIT-CHAIN-LANE-OWED's lane on `rover-route-recorded`: a CS Flea Probe decoupled on the pad (a Rewind Point), hopped, landed and exploded, so its slot commits as an open Unfinished Flight whose recording the commit's optimizer splits at the landing; SealSlot in tree mode completes, IsTreeFullySealed reads the tree sealed through the chain's closed tip and the route-create gate passes its sealed check (refused only as ineligible). AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
         "CT-2-parttest-rebuilt-experimental-part.toml": "tier=operator by the calibration discipline, NOT debt: RSQ-1's prefix on `cs-career-mun3` (stock-tree, not in the nightly instance set): a part test (PartTest fd341164, the unpurchased Decoupler.1p5) accepted at the Space Center after a committed pad Flea, Rewind-to-Launch, the Space Center warp that reaches the accept makes the part experimental again once and a Cold reload adds no second count (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS item 4); AUTHORED 2026-11-21, first flight 2026-11-22_1132 PASS attempt 1; owed: the ordinary promotion call",
@@ -11956,7 +11970,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "STR-1-strategies-across-rewind-and-f9.toml": "operator by the reading-run discipline; AUTHORED 2026-10-25, LIVE-PROVEN on its first flight 2026-10-25_1151 (career-pad-craft: Bail-Out Grant and Appreciation Campaign activated at the Space Center, Rewind-to-Launch, the activations crossed in flight twice around an F9; the gate switches Appreciation on at its UT both times and never re-pays the one-shot grant, then LedgerGroundTruth after a cold load); pinned whole off that flight, the tier is promoted by its measured p50",
         "STR-2-strategy-crossed-in-refly.toml": "operator by the reading-run discipline; AUTHORED 2026-10-25, LIVE-PROVEN on its first flight 2026-10-25_1153 (L13's host and Re-Fly: Appreciation Campaign activated at the Space Center after the separation stays off in stock from the invoke until the session's clock reaches it, the gate switches it on during the re-flown descent, then LedgerGroundTruth after the merge); pinned whole off that flight, the tier is promoted by its measured p50",
         "STR-3-revert-takes-back-strategy-share.toml": "operator by the reading-run discipline; AUTHORED 2026-10-25, LIVE-PROVEN on its first flight 2026-10-25_1148 (QL-2c's hop under Leadership Initiative, then Revert to Launch: the strategy's tagged share rows are pruned with the reverted flight and LedgerGroundTruth on the pad finds no divergence); pinned whole off that flight, the tier is promoted by its measured p50",
-        "STR-4-transponders-and-negotiations-across-rewind.toml": "operator by the reading-run discipline; LIVE-PROVEN 2026-11-07 `2026-11-07_0408` (career-pad-craft-purchase, RW-23's shape: Recovery Transponder Fitting activated before a pad Flea V that is recovered under it, then at T1 switched off, Aggressive Negotiations switched on and the Runway upgraded at its discount, a Rewind-to-Launch refusing a second upgrade, the crossing and LedgerGroundTruth with the strategy facet). Promotion by measured p50 after its first green flight.",
+        "STR-4-transponders-and-negotiations-across-rewind.toml": "operator by the reading-run discipline; LIVE-PROVEN 2026-11-07 `2026-11-07_0408` (career-pad-craft-purchase, RW-23's shape: Recovery Transponder Fitting activated before a pad Flea V that is recovered under it, then at T1 switched off, Aggressive Negotiations switched on and the Runway upgraded at its discount, a Rewind-to-Launch (its refused second upgrade removed 2026-12-06 by owner ruling 2026-12-06, re-flight owed), the crossing and LedgerGroundTruth with the strategy facet). Promotion by measured p50 after its first green flight.",
         # Crew death in a career across Rewind-to-Launch (owner rules: never retroactively
         # reduce an earned value, never allow a time-travel paradox); operator by the same
         # reading-run discipline.
@@ -18957,6 +18971,70 @@ class LoadGameBackupFaultSourceSyncTests(unittest.TestCase):
         text = self._source("TestCommands", "TestCommandDispatcher.cs")
         self.assertIn("TestCommandLoadGame.TryParseBackupFault(", text)
         self.assertIn("TestCommandLoadGame.BackupFaultArgInvalidReason", text)
+
+
+class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
+    """`LoadGame loadFault=<phase>` (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, lane LFH-1).
+    Reads OUTSIDE harness/: the key, the accepted phases and the two refusal reasons of the
+    comment-stripped TestCommands/TestCommandLoadGame.cs, and the dispatcher's parse."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# LoadGame loadFault tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_key_phases_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandLoadGame.cs")
+        self.assertIn('internal const string LoadFaultKey = "%s";'
+                      % hlib.LOADGAME_LOAD_FAULT_KEY, text)
+        start = text.index("internal static readonly string[] LoadFaultPhases =")
+        body = text[text.index("{", start) + 1:text.index("}", start)]
+        self.assertEqual(hlib.LOADGAME_LOAD_FAULT_VALUES,
+                         tuple(re.findall(r'"([^"]+)"', body)))
+        self.assertIn('internal const string LoadFaultArgInvalidReason = "%s";'
+                      % hlib.LOADGAME_LOAD_FAULT_INVALID_REASON, text)
+        self.assertIn('internal const string LoadFaultNotFromMainMenuReason = "%s";'
+                      % hlib.LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON, text)
+        self.assertEqual(("LoadGame", hlib.LOADGAME_LOAD_FAULT_VALUES),
+                         hlib.VERB_SCOPED_CLOSED_ARGS[hlib.LOADGAME_LOAD_FAULT_KEY])
+        for reason in (hlib.LOADGAME_LOAD_FAULT_INVALID_REASON,
+                       hlib.LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON):
+            self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS.get(reason))
+            self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_dispatcher_refuses_a_bad_spelling_and_a_load_outside_the_main_menu(self):
+        text = self._source("TestCommands", "TestCommandDispatcher.cs")
+        self.assertIn("TestCommandLoadGame.TryParseLoadFault(", text)
+        self.assertIn("TestCommandLoadGame.LoadFaultArgInvalidReason", text)
+        self.assertIn("TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, state.Scene)", text)
+
+    def _spec(self):
+        return copy.deepcopy(load_spec("LFH-1-load-fault-hold.toml"))
+
+    def test_the_lane_validates_and_arms_its_fault_on_the_first_load(self):
+        spec = self._spec()
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        steps = spec["driver"]["steps"]
+        self.assertEqual("LoadGame", steps[0]["cmd"])
+        self.assertIn(steps[0]["args"][hlib.LOADGAME_LOAD_FAULT_KEY],
+                      hlib.LOADGAME_LOAD_FAULT_VALUES)
+
+    def test_a_load_fault_after_an_in_game_step_is_refused_pre_launch(self):
+        spec = self._spec()
+        steps = spec["driver"]["steps"]
+        loads = [i for i, s in enumerate(steps) if s.get("cmd") == "LoadGame"]
+        steps[loads[1]]["args"][hlib.LOADGAME_LOAD_FAULT_KEY] = "ledger-load"
+        errs = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any(hlib.LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON in e for e in errs), errs)
+
+    def test_a_bad_phase_is_refused_pre_launch(self):
+        spec = self._spec()
+        spec["driver"]["steps"][0]["args"][hlib.LOADGAME_LOAD_FAULT_KEY] = "ledger-recalculate"
+        errs = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any(hlib.LOADGAME_LOAD_FAULT_KEY in e and "must be one of" in e
+                            for e in errs), errs)
 
 
 class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):
@@ -27103,7 +27181,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
     GATED = {
         "PWR-2-physwarp-ascent-medium.toml": (9, 9, "b2_decide", False),
         "B4-reentry-splashdown.toml": (11, 11, "b4_decide", True),
-        "B5-mun-flyby.toml":          (11, 11, "b5_decide", True),
+        "B5-mun-flyby.toml":          (12, 12, "b5_decide", True),
         "B6-minmus-flyby.toml":       (11, 11, "b5_decide", True),
         "B7-duna-flyby.toml":         (10, 10, "b5_decide", True),
     }
@@ -27126,9 +27204,10 @@ class DebrisPopulationGateTests(unittest.TestCase):
     # (reading 2026-10-01_1143, confirmed 2026-10-01_2023 PASS at 11). Split rule version
     # 3 adds the orbit-insertion cut on B5 / B6 / B7 / PWR-2 and the departure cut on B5 / B6
     # (B7's departure stays inside its interplanetary transfer row; PWR-2 never leaves its
-    # orbit): each re-pinned exact.
+    # orbit): each re-pinned exact. Split rule version 4 (current since 2026-12-06) adds
+    # B5's fourth: a transfer | transfer cut at the course correction (PRE_REGISTERED).
     OPTIMIZER_SPLITS = {"B7-duna-flyby.toml": 2, "B4-reentry-splashdown.toml": 2,
-                        "B5-mun-flyby.toml": 3, "B6-minmus-flyby.toml": 3,
+                        "B5-mun-flyby.toml": 4, "B6-minmus-flyby.toml": 3,
                         "PWR-2-physwarp-ascent-medium.toml": 2}
 
     # spec -> (measured count, the PASS run ids it was read from). Every value is
@@ -27159,6 +27238,18 @@ class DebrisPopulationGateTests(unittest.TestCase):
         "B6-minmus-flyby.toml":       (11, ("2026-11-23_0858_B6-minmus-flyby",)),
         # 8 recordings plus two optimizer splits (OPTIMIZER_SPLITS).
         "B7-duna-flyby.toml":         (10, ("2026-11-23_0828_B7-duna-flyby",)),
+    }
+
+    # spec -> (pre-registered count, its derivation): a window moved by a split rule
+    # change before any flight on the new build measured it. The spec's floor must equal
+    # it, and it must be the MEASURED count above plus the rows the rule change adds, so a
+    # pre-registration cannot hide a population change. Delete the entry and replace the
+    # MEASURED row with the first PASS on the new pin.
+    PRE_REGISTERED = {
+        "B5-mun-flyby.toml": (12, 1, "split rule version 4 (design-split-rule-v4.md 7.3 "
+                              "step 5): one transfer | transfer cut at the course "
+                              "correction, derived by xUnit SplitRuleV4FixtureAlignmentTests "
+                              "from its analog CS-5 (cs-career-mun1, 16 -> 17)"),
     }
 
     CELL = "parent-anchored-debris"
@@ -27416,6 +27507,12 @@ class DebrisPopulationGateTests(unittest.TestCase):
             with self.subTest(spec=name):
                 self.assertTrue(run_ids, "a measurement needs a run id to cite")
                 count = load_spec(name)["expectations"]["recordings"]["count"]
+                if name in self.PRE_REGISTERED:
+                    pinned, added, _why = self.PRE_REGISTERED[name]
+                    self.assertEqual(measured + added, pinned,
+                                     "%s: a pre-registered count is the measured one plus "
+                                     "the rows the rule change adds" % name)
+                    measured = pinned
                 self.assertEqual(
                     measured, count["min"],
                     "%s: measured %d on %s but floors at %d. The MEASUREMENT "

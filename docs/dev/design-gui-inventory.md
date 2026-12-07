@@ -3,6 +3,13 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-05 (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER): one message text joins, no
+producer: `Parsek could not finish loading this save, so Parsek is switched off for it and keeps
+its saved data unchanged. Load the save again from the main menu to retry.`, queued once when a
+Cold load throws before its last store loaded (`ParsekScenario.EnterLoadFaultHold`) and posted
+by the existing settled-scene notice site in `ParsekHarmony`, like the pre-Parsek backup hold's
+notice, so 3.14 stays at **96** producers. No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-02 (todo REWATCH-END-WARP-SETTLE, `docs/dev/design-mission-rewatch.md`
 11.21): wording only. In a Mission Rewatch the Watching box's existing hint line reads `warp held:
 mission ends in N s  |  [ ] leave` during the 3 s settle at 1x before the end countdown and for a
@@ -902,7 +909,7 @@ unused cells empty on the right.
 Row model: one row per `TimelineEntry` surviving `IsEntryVisible`; the list is built by
 `TimelineBuilder.Build` from `EffectiveState.ComputeERS()` + `ComputeELS()` +
 `MilestoneStore.Milestones` and sorted by UT only. **There are no sort controls and no header
-row** - chronological is the only order. Cells: a 160 px time label (`TimeColumnWidth`), a
+row** - chronological is the only order. Cells: a time label as wide as the widest date (`timeColumnWidth`, measured once from `TimeColumnWidestLabel`; the now divider's label keeps its own width), a
 14 px gutter, an expanding description label, then zero or more right-aligned action buttons.
 Row colour is one of the cached styles: grey when `!IsEffective`, dim when future, blue when
 `IsPlayerAction`, else green / red / white (green, red and the player-action blue are the
@@ -1680,7 +1687,7 @@ posted by the Space Center (`ClaimedPlayerVesselLeave.TickPendingNotice`), one p
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |
-| Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | |
@@ -2388,7 +2395,7 @@ class of defect the Milestones `Rewards` overflow belongs to:
 |---|---|
 | Recordings tab | `ColW_*` 20 / 30 / expand / 120 / 80 / 110 / 70 / 120 / 60 / 60 / 90 / 50 / 60 / 90 / 80 (header order; `UI/RecordingsTableUI.cs`); `ColHeaderHeight` 32; body row height 29 measured |
 | Missions tab | 20 / 30 / expand / 120 / 110 / 85 / 120 / 116 (`ColW_*`; Interact = `InteractButtonWidth` 100 + 2 x `InteractCellInset` 8); Interact pair halves 48 + gap 4; loop grid column A 70 (`ColW_HeaderButton`), column B 92, Log slot 100, `LoopCellWidth` 192; `ColHeaderHeight` 32; `CompositionRowMinHeight` 22 |
-| Timeline | `TimeColumnWidth` 160, every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
+| Timeline | `timeColumnWidth` measured from `Y999, D999, 00:00` (was a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
 | Kerbals | Roster 210 / 220 / expand; Flights 130 / expand / 110 (`KerbalsWindowUI.ColW_*`) |
 | Logistics | routes 30 / expand / 95 / 180 / 150 / 80 / 135 / 240 / 120 / 190 = 1220 fixed; candidates 30 / expand / 95 / 180 / 260 / 80 / 190 = 835 fixed (`UI/LogisticsWindowUI.cs:343-372`). The `MinWindowWidth` comment at `:383-389` is stale: it still totals a 90 px Next column and claims about 1175 |
 | Structure | 28 / 110 / expand / 95 / 185 / 140 (`UI/StructureListWindowUI.cs:62-67`) |

@@ -415,10 +415,10 @@ RATIFIED_TOLERANCES: Dict[str, float] = {
     "GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount": 60.0,
     # :1670 (45 degrees in radians)
     "GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians": 0.7853981633974483,
-    # :1699 (5 degrees in radians)
-    "GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians": 0.08726646259971647,
-    # :1713 (0.5 degrees in radians)
-    "GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians": 0.008726646259971648,
+    # BridgeMeetFloorRadians (0.1 degrees in radians; replaced the 5 deg merge-slice
+    # floor and the 0.5 deg chord floor when the bridge became one smooth curve,
+    # todo MAP-SEAM-BRIDGE-SMOOTH-CURVES)
+    "GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians": 0.0017453292519943296,
     # :1677
     "GhostTrajectoryPolylineRenderer.BridgeMaxSeamGapSeconds": 120.0,
     # :1685

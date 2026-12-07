@@ -39,6 +39,8 @@ namespace Parsek
         // already-tracked ghost orbits; the expensive create/destroy + stock vessel-list
         // rebuild fire only at actual boundaries regardless of cadence.
         private const float LifecycleCheckIntervalSec = 0.25f;
+        // The UT the lifecycle gate last read, for the head-crossed-a-conic-edge signal.
+        private double lastLifecycleGateUT = double.NaN;
         private const float GhostPopupWidth = 180f;
         private const float MaterializedFocusRetryDurationSec = 20.0f;
         private const float MaterializedFocusRetryIntervalSec = 0.1f;
@@ -78,6 +80,10 @@ namespace Parsek
 
         /// <summary>Cached interpolation indices for atmospheric ghost icon rendering (per recording index).</summary>
         private readonly Dictionary<int, int> atmosCachedIndices = new Dictionary<int, int>();
+
+        // The plain-icon position: the one resolver the flight map marker reads too.
+        private readonly GhostMapPlacementResolver placementResolver =
+            new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
 
         // Slice (iii) TS port: reusable per-recording head-UT buffer for the per-instance overlap marker
         // branch (mirror of ParsekFlightMapMarkers.overlapHeadUtBuffer). Cleared (not reallocated) per overlap recording inside
@@ -385,7 +391,22 @@ namespace Parsek
                 }
             }
 
-            if (Time.time < nextLifecycleCheckTime) return;
+            // A ghost's head crossed the edge of its applied conic this frame: the visible bounds
+            // already moved to the next conic, so run the lifecycle now (it applies that conic)
+            // instead of drawing a piece of the old orbit until the next tick (todo
+            // MAP-GHOST-ORBIT-APPLIED-ON-A-TICK). An edge, so once per crossing.
+            double previousLifecycleGateUT = lastLifecycleGateUT;
+            lastLifecycleGateUT = tsNowUT;
+            bool timerElapsed = Time.time >= nextLifecycleCheckTime;
+            bool headCrossedEdge = !timerElapsed
+                && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleGateUT, tsNowUT);
+            if (!timerElapsed && !headCrossedEdge) return;
+            if (headCrossedEdge)
+                ParsekLog.VerboseRateLimited(Tag, "ts-lifecycle-edge",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Lifecycle tick forced by a head crossing its applied conic: {0:F2} -> {1:F2}",
+                        previousLifecycleGateUT, tsNowUT),
+                    5.0);
             nextLifecycleCheckTime = Time.time + LifecycleCheckIntervalSec;
 
             GhostMapPresence.UpdateTrackingStationGhostLifecycle(cachedLoopUnits);
@@ -578,14 +599,18 @@ namespace Parsek
                 }
             }
 
-            if (TrySelectTrackingStationFocusFrames(rec, ut, out List<TrajectoryPoint> frames, out _)
-                && frames != null && frames.Count > 0
-                && ut >= frames[0].ut && ut <= frames[frames.Count - 1].ut)
+            // The plain icon's own placement, from recorded samples only (the resolver never
+            // clamps to a sample it does not bracket); a tail answer is left to the orbit branch.
+            int cachedIndex = -1;
+            if (placementResolver.TryResolve(
+                    rec, index, ut, 0.0, ref cachedIndex,
+                    out GhostMapPlacementResolver.GhostMapPlacement placement)
+                && placement.Source == GhostMapPlacementResolver.PlacementSource.Samples)
             {
-                int cachedIndex = 0;
-                return TryResolveRecordingWorldPosition(
-                    rec, ut, ref cachedIndex, out worldPos, out _, out _, out _);
+                worldPos = placement.WorldPos;
+                return true;
             }
+            worldPos = Vector3d.zero;
             return false;
         }
 
@@ -971,18 +996,22 @@ namespace Parsek
                 {
                     resolved = TryResolveRecordingWorldPosition(
                         rec,
+                        i,
                         effUT,
                         ref cached,
                         out worldPos,
                         out _,
                         out sampledPoint,
                         out resolveReason,
+                        out GhostMapPlacementResolver.PlacementRefusal tsRefusal,
                         tsBodyFixedShift);
                     if (resolved)
                     {
                         atmosCachedIndices[i] = cached;
                     }
-                    else if (Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
+                    else if (GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(
+                            tsRefusal, polylineOwnsPhase: true)
+                        && Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
                             rec.RecordingId, effUT, out Vector3 riddenWorldPos))
                     {
                         // Playtest-12 follow-up (icon vanished on the gap-filled landing chord): the
@@ -1209,7 +1238,7 @@ namespace Parsek
             // Past the last recorded point the ghost rides its orbit tail (a crash or landing
             // coast has no proto icon, so this marker is its only one): inside the tail the
             // marker draws, past the recording's end it does not.
-            if (!GhostPlaybackLogic.IsInsidePointsOrTail(rec, currentUT))
+            if (!GhostMapPlacementResolver.IsInsidePlacementSpan(rec, currentUT))
                 return AtmosphericMarkerSkipReason.OutsideTimeRange;
             if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
                 return AtmosphericMarkerSkipReason.SuppressedByChainFilter;
@@ -1402,7 +1431,9 @@ namespace Parsek
             // between legs). A fresh local cache index per call is fine (N <= 20 cycles).
             int cached = -1;
             if (!TryResolveRecordingWorldPosition(
-                    rec, headUT, ref cached, out Vector3d worldPos, out _, out _, out _))
+                    rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
+                    out GhostMapPlacementResolver.PlacementRefusal refusal)
+                && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(refusal, polylineOwnsPhase: true))
                 return false;
 
             // Ride the SINGLE shared polyline at this instance's head; never draw off-line. GAP-1: use
@@ -1918,6 +1949,7 @@ namespace Parsek
             int cached = atmosphericFocusCachedIndex;
             if (TryResolveRecordingWorldPosition(
                     recording,
+                    -1,
                     Planetarium.GetUniversalTime(),
                     ref cached,
                     out Vector3d worldPos,
@@ -1965,6 +1997,7 @@ namespace Parsek
 
             return TryResolveRecordingWorldPosition(
                 recording,
+                -1,
                 currentUT,
                 ref cachedIndex,
                 out worldPos,
@@ -1973,365 +2006,53 @@ namespace Parsek
                 out reason);
         }
 
-        internal static bool TryResolveRecordingWorldPosition(
+        /// <summary>
+        /// The plain icon's world position for <paramref name="recording"/> at
+        /// <paramref name="currentUT"/>, read from <see cref="GhostMapPlacementResolver"/> (the
+        /// rules the flight map marker reads too). <paramref name="reason"/> carries the
+        /// refusal (<see cref="GhostMapPlacementResolver.DescribeRefusal"/>) on false.
+        /// </summary>
+        private bool TryResolveRecordingWorldPosition(
             Recording recording,
+            int recordingIndex,
+            double currentUT,
+            ref int cachedIndex,
+            out Vector3d worldPos,
+            out CelestialBody body,
+            out TrajectoryPoint sampledPoint,
+            out string reason)
+        {
+            return TryResolveRecordingWorldPosition(
+                recording, recordingIndex, currentUT, ref cachedIndex,
+                out worldPos, out body, out sampledPoint, out reason, out _);
+        }
+
+        /// <summary>
+        /// <see cref="TryResolveRecordingWorldPosition(Recording,int,double,ref int,out Vector3d,out CelestialBody,out TrajectoryPoint,out string)"/>
+        /// with the refusal itself, for the callers that ride the polyline on a refusal
+        /// (<see cref="GhostMapPlacementResolver.ShouldRidePolylineOnRefusal"/>).
+        /// </summary>
+        private bool TryResolveRecordingWorldPosition(
+            Recording recording,
+            int recordingIndex,
             double currentUT,
             ref int cachedIndex,
             out Vector3d worldPos,
             out CelestialBody body,
             out TrajectoryPoint sampledPoint,
             out string reason,
+            out GhostMapPlacementResolver.PlacementRefusal refusal,
             double bodyFixedShiftSeconds = 0.0)
         {
-            worldPos = default(Vector3d);
-            body = null;
-            sampledPoint = default(TrajectoryPoint);
-            reason = null;
-
-            if (recording == null)
-            {
-                reason = "recording-null";
-                return false;
-            }
-            // Past the last recorded point: follow the orbit tail instead of clamping to the
-            // last sample (the icon used to freeze there for the whole predicted coast).
-            if (GhostPlaybackLogic.TryFindTailSegment(recording, currentUT, out OrbitSegment tailSegment))
-                return TryResolveRecordingTailWorldPosition(
-                    recording, tailSegment, currentUT, out worldPos, out body, out reason);
-            // A predicted tail that starts past the bridge cap: slide to it across the gap.
-            if (GhostPlaybackLogic.TryFindTailSlide(
-                    recording, currentUT, out OrbitSegment slideSegment, out double slideLastPointUT))
-                return TryResolveRecordingTailSlideWorldPosition(
-                    recording, slideSegment, slideLastPointUT, currentUT, bodyFixedShiftSeconds,
-                    out worldPos, out body, out reason);
-            if (!TrySelectTrackingStationFocusFrames(
-                    recording,
-                    currentUT,
-                    out List<TrajectoryPoint> frames,
-                    out reason))
-            {
-                return false;
-            }
-
-            double sampleUT = currentUT;
-            double firstUT = frames[0].ut;
-            double lastUT = frames[frames.Count - 1].ut;
-            if (sampleUT < firstUT)
-                sampleUT = firstUT;
-            else if (sampleUT > lastUT)
-                sampleUT = lastUT;
-
-            TrajectoryPoint? pt = TrajectoryMath.BracketPointAtUT(
-                frames,
-                sampleUT,
-                ref cachedIndex);
-            if (!pt.HasValue)
-            {
-                reason = "bracket-miss";
-                return false;
-            }
-
-            sampledPoint = pt.Value;
-            body = FindBodyByNameNoAlloc(pt.Value.bodyName);
-            if (body == null)
-            {
-                reason = "body-missing";
-                return false;
-            }
-
-            // M4b phasing-knob body-fixed derotation (identity at shift 0): see the flight-map
-            // marker resolver.
-            worldPos = body.GetWorldSurfacePosition(
-                pt.Value.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    pt.Value.longitude, bodyFixedShiftSeconds, body),
-                pt.Value.altitude);
-            return true;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryResolveRecordingTailSlideWorldPosition(
-            Recording recording,
-            OrbitSegment slideSegment,
-            double lastPointUT,
-            double currentUT,
-            double bodyFixedShiftSeconds,
-            out Vector3d worldPos,
-            out CelestialBody body,
-            out string reason)
-        {
-            worldPos = default(Vector3d);
-            reason = null;
-            body = FindBodyByNameNoAlloc(slideSegment.bodyName);
-            if (body == null)
-            {
-                reason = "body-missing";
-                return false;
-            }
-            if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
-                    recording, slideSegment, body, lastPointUT, currentUT, bodyFixedShiftSeconds, out worldPos))
-            {
-                reason = "tail-slide-failed";
-                return false;
-            }
-            if (ParsekLog.IsVerboseEnabled)
-            {
-                ParsekLog.VerboseRateLimitedComposed(Tag,
-                    TailLogKey(tsTailSlideLogKeys, "ts-tail-slide-", recording.RecordingId),
-                    new TailLogState
-                    {
-                        RecordingId = recording.RecordingId,
-                        UT = currentUT,
-                        A = lastPointUT,
-                        B = slideSegment.startUT,
-                        BodyName = slideSegment.bodyName,
-                    },
-                    s => string.Format(CultureInfo.InvariantCulture,
-                        "TS marker slides to the predicted tail: rec={0} ut={1:F1} lastPointUT={2:F1} tailStartUT={3:F1} body={4}",
-                        s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.BodyName ?? "(null)"),
-                    5.0);
-            }
-            return true;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryResolveRecordingTailWorldPosition(
-            Recording recording,
-            OrbitSegment tailSegment,
-            double currentUT,
-            out Vector3d worldPos,
-            out CelestialBody body,
-            out string reason)
-        {
-            worldPos = default(Vector3d);
-            reason = null;
-            body = FindBodyByNameNoAlloc(tailSegment.bodyName);
-            if (body == null)
-            {
-                reason = "body-missing";
-                return false;
-            }
-            if (!GhostPlaybackLogic.TryGetTailWorldPosition(tailSegment, body, currentUT, out worldPos))
-            {
-                reason = "tail-propagation-failed";
-                return false;
-            }
-            if (ParsekLog.IsVerboseEnabled)
-            {
-                ParsekLog.VerboseRateLimitedComposed(Tag,
-                    TailLogKey(tsTailPositionLogKeys, "ts-tail-position-", recording.RecordingId),
-                    new TailLogState
-                    {
-                        RecordingId = recording.RecordingId,
-                        UT = currentUT,
-                        A = tailSegment.startUT,
-                        B = tailSegment.endUT,
-                        Predicted = tailSegment.isPredicted,
-                        BodyName = tailSegment.bodyName,
-                    },
-                    s => string.Format(CultureInfo.InvariantCulture,
-                        "TS marker follows orbit tail: rec={0} ut={1:F1} segment=[{2:F1},{3:F1}] predicted={4} body={5}",
-                        s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.Predicted, s.BodyName ?? "(null)"),
-                    5.0);
-            }
-            return true;
-        }
-
-        // The per-frame tail lines' values, handed to a lambda that captures nothing, so a
-        // call the rate limiter swallows formats nothing.
-        private struct TailLogState
-        {
-            public string RecordingId;
-            public double UT;
-            public double A;
-            public double B;
-            public bool Predicted;
-            public string BodyName;
-        }
-
-        // Rate-limit keys of the per-frame tail lines, composed once per recording id instead
-        // of concatenated every frame. A key depends on the id alone, so an entry never goes
-        // stale; the set is bounded by the recordings the process has drawn.
-        private static readonly Dictionary<string, string> tsTailPositionLogKeys =
-            new Dictionary<string, string>(System.StringComparer.Ordinal);
-        private static readonly Dictionary<string, string> tsTailSlideLogKeys =
-            new Dictionary<string, string>(System.StringComparer.Ordinal);
-
-        private static string TailLogKey(Dictionary<string, string> cache, string prefix, string recordingId)
-        {
-            string id = recordingId ?? "(none)";
-            if (!cache.TryGetValue(id, out string key))
-            {
-                key = ParsekLog.ComposeKey(Tag, prefix + id);
-                cache[id] = key;
-            }
-            return key;
-        }
-
-        // Runs per frame for every drawn TS marker: a plain loop, no predicate closure.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static CelestialBody FindBodyByNameNoAlloc(string bodyName)
-        {
-            List<CelestialBody> bodies = FlightGlobals.Bodies;
-            if (bodies == null || string.IsNullOrEmpty(bodyName))
-                return null;
-            for (int i = 0; i < bodies.Count; i++)
-            {
-                CelestialBody candidate = bodies[i];
-                if (candidate != null && candidate.name == bodyName)
-                    return candidate;
-            }
-            return null;
-        }
-
-        internal static bool TrySelectTrackingStationFocusFrames(
-            Recording recording,
-            double sampleUT,
-            out List<TrajectoryPoint> frames,
-            out string reason)
-        {
-            frames = null;
-            reason = null;
-            if (recording == null)
-            {
-                reason = "recording-null";
-                return false;
-            }
-
-            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(
-                recording.TrackSections,
-                sampleUT);
-            if (sectionIdx >= 0
-                && recording.TrackSections != null
-                && sectionIdx < recording.TrackSections.Count)
-            {
-                if (TrySelectTrackingStationFocusFramesFromSection(
-                        recording,
-                        recording.TrackSections[sectionIdx],
-                        sampleUT,
-                        out frames,
-                        out reason,
-                        out bool blockedBySection))
-                {
-                    return true;
-                }
-
-                if (blockedBySection)
-                    return false;
-            }
-            else if (TryFindNearestTrackSectionForUT(
-                recording.TrackSections,
-                sampleUT,
-                out TrackSection nearestSection))
-            {
-                if (TrySelectTrackingStationFocusFramesFromSection(
-                        recording,
-                        nearestSection,
-                        sampleUT,
-                        out frames,
-                        out reason,
-                        out bool blockedByNearestSection))
-                {
-                    return true;
-                }
-
-                if (blockedByNearestSection)
-                    return false;
-            }
-
-            if (recording.Points == null || recording.Points.Count == 0)
-            {
-                reason = "no-points";
-                return false;
-            }
-
-            frames = recording.Points;
-            return true;
-        }
-
-        private static bool TrySelectTrackingStationFocusFramesFromSection(
-            Recording recording,
-            TrackSection section,
-            double sampleUT,
-            out List<TrajectoryPoint> frames,
-            out string reason,
-            out bool blocked)
-        {
-            frames = null;
-            reason = null;
-            blocked = false;
-
-            if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-            {
-                reason = "checkpoint-section";
-                blocked = true;
-                return false;
-            }
-
-            if (section.referenceFrame == ReferenceFrame.Relative)
-            {
-                // TryResolveRecordingWorldPosition consumes the selected list as
-                // body-fixed lat/lon/alt. Relative frames are anchor-local
-                // metre offsets, so Tracking Station focus/icon positioning must
-                // use the body-fixed primary surface unless this path grows a
-                // real relative world-pose resolver.
-                if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
-                        section, sampleUT, out _, out _))
-                {
-                    reason = "relative-body-fixed-primary-out-of-range";
-                    blocked = true;
-                    return false;
-                }
-
-                frames = section.bodyFixedFrames;
-                return true;
-            }
-
-            if (section.frames != null && section.frames.Count > 0)
-            {
-                frames = section.frames;
-                return true;
-            }
-
-            // Empty absolute sections are not a safety block; let callers try
-            // the nearest section or the legacy flat Points list.
-            return false;
-        }
-
-        private static bool TryFindNearestTrackSectionForUT(
-            List<TrackSection> sections,
-            double sampleUT,
-            out TrackSection nearestSection)
-        {
-            nearestSection = default(TrackSection);
-            if (sections == null || sections.Count == 0)
-                return false;
-            if (double.IsNaN(sampleUT) || double.IsInfinity(sampleUT))
-                return false;
-
-            double bestDistance = double.PositiveInfinity;
-            bool hasNearest = false;
-            for (int i = 0; i < sections.Count; i++)
-            {
-                TrackSection section = sections[i];
-
-                double distance;
-                if (sampleUT < section.startUT)
-                    distance = section.startUT - sampleUT;
-                else if (sampleUT > section.endUT)
-                    distance = sampleUT - section.endUT;
-                else
-                    distance = 0.0;
-
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    nearestSection = section;
-                    hasNearest = true;
-                }
-            }
-
-            return hasNearest;
+            bool placed = placementResolver.TryResolve(
+                recording, recordingIndex, currentUT, bodyFixedShiftSeconds, ref cachedIndex,
+                out GhostMapPlacementResolver.GhostMapPlacement placement);
+            worldPos = placement.WorldPos;
+            body = placement.Body;
+            sampledPoint = placement.Sampled;
+            refusal = placement.Refusal;
+            reason = placed ? null : GhostMapPlacementResolver.DescribeRefusal(placement.Refusal);
+            return placed;
         }
 
         private static void UpdateAtmosphericFocusTransform(
@@ -2441,9 +2162,9 @@ namespace Parsek
                 ParsekLog.ScreenMessage(
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "Warped to spawn \"{0}\" ({1:F0}s)",
+                        "Warped to spawn \"{0}\" ({1})",
                         recording.VesselName ?? "ghost",
-                        jumpDelta),
+                        ParsekTimeFormat.FormatSpanShort(jumpDelta)),
                     3f);
                 currentUT = Planetarium.GetUniversalTime();
             }

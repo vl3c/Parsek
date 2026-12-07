@@ -153,7 +153,10 @@ namespace Parsek
                     continue; // never kill the active Re-Fly target's own vessel
                 }
 
-                bool destroyedTerminal = rec.TerminalStateValue == TerminalState.Destroyed;
+                // A linked old tip's Destroyed (split rule v4 5.4) is commit evidence: its vessel
+                // went on in the chain's later piece, whose own ending decides.
+                bool destroyedTerminal = rec.TerminalStateValue == TerminalState.Destroyed
+                    && !LinkedOldTip.Is(rec, markerTree.Recordings.Values);
                 bool inSuppressedSubtree = suppressedSet != null
                     && !string.IsNullOrEmpty(rec.RecordingId)
                     && suppressedSet.Contains(rec.RecordingId);

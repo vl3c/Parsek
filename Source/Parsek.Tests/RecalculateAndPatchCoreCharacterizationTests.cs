@@ -136,7 +136,7 @@ namespace Parsek.Tests
             sb.Append("== ").Append(label).Append('\n');
             sb.Append("outcome ").Append(outcome).Append('\n');
             sb.Append("timelineChanged ").Append(timelineChanged.ToString(CultureInfo.InvariantCulture)).Append('\n');
-            sb.Append("held ").Append(Ledger.IsHeldFromNewerVersion ? "yes" : "no").Append('\n');
+            sb.Append("held ").Append(Ledger.IsHeldUnreadable ? "yes" : "no").Append('\n');
             foreach (var a in Ledger.Actions)
             {
                 sb.Append("row ").Append(a.Type)
@@ -597,7 +597,7 @@ namespace Parsek.Tests
             "log [Parsek][INFO][KerbalsModule] PostWalk summary: reservations=0 permanent=0 temporary=0 slots=0 retired=0 slotsCreated=0 released=0 respawnPending=0 walkClockUT=250.0 nextReleaseUT=INDEFINITE",
             "log [Parsek][INFO][CrewReservations] Recomputed after cutoff walk: 0 reservations remain (permanent=0 temporary=0) (cutoffUT=250).",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (active uncommitted flight tree)",
-            "log [Parsek][VERBOSE][CommittedMilestones] Apply: nothing to mark at clock=250.0 (reason=deferred-patch; marked=0 alreadyComplete=0 credited=0 notInTree=0 recordNodes=0 recordBandsRaised=0 recordBandsAtOrAbove=0 subjectsMirrored=1 parameters=0 parametersCompleted=0 scans=0 scansUnlocked=0 reFlySuppressedRows=0)",
+            "log [Parsek][VERBOSE][CommittedMilestones] Apply: nothing to mark at clock=250.0 (reason=deferred-patch; marked=0 alreadyComplete=0 credited=0 notInTree=0 recordNodes=0 recordBandsRaised=0 recordBandsAtOrAbove=0 subjectsMirrored=1 parameters=0 parametersCompleted=0 contractOutcomes=0 contractsClosed=0 scans=0 scansUnlocked=0 reFlySuppressedRows=0)",
             "log [Parsek][INFO][GameStateStore] RebuildCommittedScienceSubjects: before=0, rebuilt with 1 subjects",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RebuildCommittedScienceFromSurvivingLedger: rebuilt committedScienceSubjects from surviving ledger (subjects=1, scienceActions=1, actions=5)",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch complete: 5 actions walked",
@@ -765,6 +765,7 @@ namespace Parsek.Tests
             "row ReputationEarning ut=300.0 rec=<null>",
             "row ScienceInitial ut=0.0 rec=<null>",
             "row ReputationInitial ut=0.0 rec=<null>",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] Tombstone refresh walk: full replay (cutoffUT=null) - clockUsable=True onLoadInProgress=False rewindUTAdjustmentPending=False",
             "log [Parsek][VERBOSE][RecalcEngine] ClearModules: removed=0",
             "log [Parsek][VERBOSE][RecalcEngine] Registered first-tier module: MilestonesModule, total=1",
             "log [Parsek][VERBOSE][RecalcEngine] Registered first-tier module: ContractsModule, total=2",
@@ -835,6 +836,7 @@ namespace Parsek.Tests
             "row ReputationEarning ut=300.0 rec=<null>",
             "row ScienceInitial ut=0.0 rec=<null>",
             "row ReputationInitial ut=0.0 rec=<null>",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] Tombstone refresh walk: full replay (cutoffUT=null) - clockUsable=True onLoadInProgress=False rewindUTAdjustmentPending=False",
             "log [Parsek][VERBOSE][RecalcEngine] ClearModules: removed=0",
             "log [Parsek][VERBOSE][RecalcEngine] Registered first-tier module: MilestonesModule, total=1",
             "log [Parsek][VERBOSE][RecalcEngine] Registered first-tier module: ContractsModule, total=2",
@@ -1001,8 +1003,8 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][Contracts] SetMaxSlots: maxSlots=2",
             "log [Parsek][VERBOSE][Strategies] SetMaxSlots: maxSlots=1",
             "log [Parsek][VERBOSE][LedgerOrchestrator] UpdateSlotLimits: MissionControl level=1 -> 2 contract slots, Administration level=1 -> 1 strategy slots",
-            "log [Parsek][INFO][LedgerOrchestrator] RecalculateAndPatch: KSP state patch skipped (ledger held from a newer Parsek version); funds, science, reputation, tech, contracts, facilities and strategies keep the save's values",
-            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held from a newer Parsek version)",
+            "log [Parsek][INFO][LedgerOrchestrator] RecalculateAndPatch: KSP state patch skipped (ledger held unreadable); funds, science, reputation, tech, contracts, facilities and strategies keep the save's values",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held unreadable)",
             "log [Parsek][VERBOSE][CommittedMilestones] Apply skipped: no trusted clock (reason=deferred-patch, clock=NaN) - the next pass with a clock marks the nodes",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch complete: 0 actions walked",
             "== R13 held ledger cutoff walk",
@@ -1035,8 +1037,8 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=0 cached=0 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=150.0",
             "log [Parsek][INFO][KerbalsModule] PostWalk summary: reservations=0 permanent=0 temporary=0 slots=0 retired=0 slotsCreated=0 released=0 respawnPending=0 walkClockUT=150.0 nextReleaseUT=INDEFINITE",
             "log [Parsek][INFO][CrewReservations] Recomputed after cutoff walk: 0 reservations remain (permanent=0 temporary=0) (cutoffUT=150).",
-            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held from a newer Parsek version)",
-            "log [Parsek][VERBOSE][CommittedMilestones] Apply: no committed once-ever milestone or record row at or before clock=150.0 (nor subject science, contract parameter or resource scan; reason=deferred-patch, reFlySuppressedRows=0)",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: deferred KSP state patch (ledger held unreadable)",
+            "log [Parsek][VERBOSE][CommittedMilestones] Apply: no committed once-ever milestone or record row at or before clock=150.0 (nor subject science, contract parameter, contract outcome or resource scan; reason=deferred-patch, reFlySuppressedRows=0)",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch complete: 0 actions walked",
         }) + "\n";
     }

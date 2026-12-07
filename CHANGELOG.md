@@ -15,6 +15,16 @@ Not released yet.
 
 ### Changed
 
+- **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
+  with free money; the button says so. (FACILITY-UPGRADE-EARLIER-THAN-COMMITTED)
+- **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**
+  Their Recordings rows line up with the Profile's sections. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
+- **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
+  sized to the gap they close. (MAP-SEAM-BRIDGE-SMOOTH-CURVES)
+- **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.
+  (PLAYBACK-MAINLOOP-COST-PER-RECORDING)
+- **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or
+  splashed ghost keeps its icon after its last recorded point. (GHOST-MAP-ONE-PLACEMENT)
 - **A coasting ghost faces and rolls the way the recorded ship did,** so it turns before a burn,
   not during it. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A ghost's map line ahead ends where its flight section ends,** so a transfer arc shows from
@@ -25,6 +35,8 @@ Not released yet.
   ghost, in map view and Tracking Station.
 - **A ghost with no orbit line of its own, such as a crashed flight's, shows the same:** its full
   ellipse while in orbit and its arcs from the ghost on.
+- **An orbit with no saved orbit data now shows its full ellipse too,** worked out from the
+  ghost's recorded path. (MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT)
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
   tree lines are gone.
 - **Identical Timeline rows at the same time show once with a count,** such as a tourism
@@ -32,15 +44,61 @@ Not released yet.
 - **The Timeline's Launch row names the mission too:** "Launch: Mission (Ship)" when the two
   names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
 - **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
+- **The Timeline's Overview lists tech tree unlocks;** part purchases stay in Details.
+- **The Timeline no longer lists stock's automatic crew removals,** such as tourists leaving.
+- **The Timeline lists a crew assignment once per flight,** not again for each part of it.
+- **The Timeline's time column is narrower,** so event text sits closer to its time.
 - **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
+- **Debris appears without an on-screen message,** and merge messages and Real Spawn Control
+  list only controllable vessels. (DEBRIS-APPEAR-NO-TOAST)
+- **Fast-forward and warp messages give the jump in years, days, hours and minutes,** not a
+  long count of seconds, on the game's calendar.
 
 ### Fixed
 
+- **A ghost's map line no longer flashes a piece of its old orbit** as it moves onto the next one.
+  (MAP-GHOST-ORBIT-APPLIED-ON-A-TICK)
+- **A ghost on an orbit that dips into the air shows its map line ahead,** not nothing.
+  (MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE)
+- **Quickloading past a split flight no longer spawns a second copy of its vessel;** a copy an
+  older build left is removed on the next Space Center load. (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9)
+- **Rejoining two pieces of a split flight keeps the vessel it ends with.**
+  (CHAIN-HEAD-MERGE-LOSES-END-SNAPSHOT)
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
 - **Clicking a ghost's row in the Tracking Station list opens its popup,** like its icon; a ghost
   not in orbit no longer claims to show an orbit. (TS-GHOST-ROW-CLICK-POPUP)
+- **A career ledger Parsek cannot read is kept as written,** never saved back empty.
+  (LEDGER-UNREADABLE-WIPED)
+- **An error while applying the career to the game no longer stops the rest from applying.**
+  (PATCH-STEP-EXCEPTION-HALF-PATCHES-STOCK)
+- **A save Parsek could not finish loading is never saved over:** Parsek switches off for it and
+  keeps its data unchanged until it is loaded again. (COLD-LOAD-FAULT-SAVES-EMPTY-CAREER)
+- **A mission whose recording file cannot be read on load is kept, not erased,** and loads again
+  once the file reads. (UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD)
+- **Parsek's files are flushed to disk before they replace the old ones,** so a power cut while
+  saving cannot leave a recording or a rewind point empty. (SAFE-WRITE-NO-FLUSH-BEFORE-SWAP)
+- **A Parsek data file left missing by a crash mid-save is put back on the next load,** from the
+  copies the save left beside it. (SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING)
+- **Temporary rewind saves a crash left in the save folder are deleted on the next load,** so they
+  no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
+- **A contract a recorded flight already finished closes when a later flight's clock passes it,**
+  so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
+- **Loading a save after a rewind and a fast-forward no longer takes a reward back twice,**
+  so the career keeps what its timeline earned. (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT)
+- **Loading a save from an older Parsek no longer takes back a reward already taken back once.**
+  (TAKE-BACK-AGAIN-ON-OLD-BUILD-SAVE)
+- **A first-time reward stock pays again at the Space Center after a rewind is no longer lost**
+  from the career's funds, science and reputation. (KSC-KIND-ROW-COUNTS-REPEAT-BEFORE-ENRICHMENT)
+- **A newly committed flight's mission is saved with it at once,** so it keeps the same identity
+  from one load to the next. (MISSION-NOT-SEEDED-AT-COMMIT)
+- **A dropped stage's ghost no longer blinks out for a moment** where its recording hands over
+  from one stretch to the next. (DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM)
+- **Loading a save from the main menu no longer briefly gives the career reputation and firsts**
+  from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
+- **Merging a Re-Fly no longer writes later flights' reputation and firsts into the career**
+  before its first save. (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE)
 
 ## 1.0.4
 

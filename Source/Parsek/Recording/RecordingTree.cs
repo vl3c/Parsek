@@ -1304,6 +1304,7 @@ namespace Parsek
             int total = 0;
             int terminalCount = 0;
             int aliveCount = 0;
+            int linkedOldTips = 0;
             bool result = true;
 
             // Deliberately scan every leaf here: this is a destruction merge gate,
@@ -1317,6 +1318,13 @@ namespace Parsek
                 // Skip non-leaf recordings (they branched into children)
                 if (!IsLeafForDestructionGate(rec, recordings, branchPoints))
                     continue;
+                // A linked old tip (split rule v4 5.4) is no line end: its line goes on in its
+                // chain's later piece, which this walk counts on its own.
+                if (LinkedOldTip.Is(rec, recordings.Values))
+                {
+                    linkedOldTips++;
+                    continue;
+                }
 
                 total++;
                 bool isActiveRecording = activeRecordingId != null && rec.RecordingId == activeRecordingId;
@@ -1358,7 +1366,7 @@ namespace Parsek
 
             ParsekLog.Verbose("TreeDestruction",
                 $"AreAllLeavesTerminal: leaves={total} terminal={terminalCount} " +
-                $"alive={aliveCount} -> {result}");
+                $"alive={aliveCount} -> {result} linkedOldTips={linkedOldTips}");
             return result;
         }
 
@@ -1385,6 +1393,9 @@ namespace Parsek
             {
                 var rec = kvp.Value;
                 if (!IsLeafForDestructionGate(rec, recordings, branchPoints))
+                    continue;
+                // Same line-end rule as AreAllLeavesTerminal: a linked old tip blocks nothing.
+                if (LinkedOldTip.Is(rec, recordings.Values))
                     continue;
 
                 bool isActiveRecording = activeRecordingId != null && rec.RecordingId == activeRecordingId;

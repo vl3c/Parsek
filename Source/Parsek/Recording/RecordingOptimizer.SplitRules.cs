@@ -30,8 +30,14 @@ namespace Parsek
         /// <summary>The version-2 rules plus the orbit-kind burn cuts (2026-11-21).</summary>
         internal const int SplitRuleVersionBurnCuts = 3;
 
-        /// <summary>The rules every new commit is stamped with.</summary>
-        internal const int SplitRuleVersionCurrent = SplitRuleVersionBurnCuts;
+        /// <summary>The version-3 rules plus the causal maneuver cuts, each row organized once by
+        /// its commit's pass (design docs/dev/design-split-rule-v4.md).</summary>
+        internal const int SplitRuleVersionManeuverCuts = 4;
+
+        /// <summary>The rules every new commit is stamped with (a test may force another version
+        /// through <see cref="SplitRuleV4.CurrentVersionForTesting"/>, never a player build).</summary>
+        internal static int SplitRuleVersionCurrent
+            => SplitRuleV4.CurrentVersionForTesting > 0 ? SplitRuleV4.CurrentVersionForTesting : SplitRuleVersionManeuverCuts;
 
         /// <summary>
         /// Ruling Q8: a Surface run shorter than this, bracketed by Atmospheric / Approach on
@@ -150,6 +156,7 @@ namespace Parsek
         {
             if (rec == null || rec.SplitRuleVersion != SplitRuleVersionUnset) return false;
             rec.SplitRuleVersion = SplitRuleVersionCurrent;
+            rec.SplitPending = SplitRuleV4.PendingAtFirstStamp(rec, rec.SplitRuleVersion);
             ParsekLog.Verbose("Optimizer",
                 $"Split rules: stamped version {SplitRuleVersionCurrent.ToString(CultureInfo.InvariantCulture)} " +
                 $"on rec={rec.RecordingId ?? "<no-id>"} at {context ?? "commit"}");
@@ -172,6 +179,7 @@ namespace Parsek
             {
                 if (rec == null || rec.SplitRuleVersion != SplitRuleVersionUnset) continue;
                 rec.SplitRuleVersion = SplitRuleVersionCurrent;
+                rec.SplitPending = SplitRuleV4.PendingAtFirstStamp(rec, rec.SplitRuleVersion);
                 stamped++;
             }
             if (stamped > 0)

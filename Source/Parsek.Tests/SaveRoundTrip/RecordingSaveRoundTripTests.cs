@@ -40,6 +40,8 @@ namespace Parsek.Tests.SaveRoundTrip
             .NotPersisted("index into the committed list, recomputed by every RecordingOptimizer pass",
                 "LoopSyncParentIdx")
             .NotPersisted("dirty flag for the next OnSave sidecar write", "FilesDirty")
+            .NotPersisted("transient mark for the next OnSave sidecar write: it deletes the given-away vessel file",
+                "VesselSnapshotGivenAway")
             .NotPersisted("process-lifetime flag, see its declaration: lost on quit by design",
                 "SidecarEpochAdvancePending")
             .NotPersisted(HydrationState,

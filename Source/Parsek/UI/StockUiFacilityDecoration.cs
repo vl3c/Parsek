@@ -14,9 +14,11 @@ namespace Parsek
     /// <summary>
     /// KSC facility context menu annotation on stock mechanisms (docs/dev/research/
     /// stock-ui-reservation-overlays-2026-09-25.md, section 5, the KSC facility row): a
-    /// facility a committed row changes level later, or whose current destruction a
-    /// committed row repairs later (the upgrade's free <c>ResetStructures</c> would repair it
-    /// now), gets a non-interactable Upgrade button (block at the control) carrying a stock
+    /// facility a committed Rebuild or an unnumbered committed upgrade changes level later
+    /// (an ordinary committed upgrade ahead leaves Upgrade to stock, owner ruling
+    /// 2026-12-06), or whose current destruction a committed row repairs later (the
+    /// upgrade's free <c>ResetStructures</c> would repair it now), gets a non-interactable
+    /// Upgrade button (block at the control) carrying a stock
     /// <see cref="TooltipController_Text"/> with the explanation (why). The mark and the
     /// block read the rows the <c>FacilityUpgradeSpendPatch</c> refusal reads, over the menu
     /// host's buildings, through <see cref="StockUiDecorationQuery.ForFacilityMenu"/>, with
@@ -29,14 +31,16 @@ namespace Parsek
     /// refresh this class drives), so the block is re-applied after it and "lifting" only
     /// needs the reason removed.
     ///
-    /// <para>The Repair button gets the same treatment (KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE):
-    /// a facility whose destroyed building's destruction a committed row already repairs
-    /// later gets a non-interactable Repair button with the explanation in a stock tooltip,
-    /// through <see cref="StockUiDecorationQuery.ForFacilityMenuRepair"/>, the predicate the
-    /// <c>RepairFacility</c> refusal (<see cref="Patches.FacilityRepairBlock"/>) reads. Stock
-    /// re-sets Repair's interactable state last in the same <c>OnFacilityValuesModified</c>,
-    /// so the postfix runs after it. The Repair state is kept apart from the Upgrade state
-    /// (<see cref="RepairStateOf"/>), so each button restores only what Parsek changed on it.</para>
+    /// <para>The Repair button is never held by a committed repair (owner ruling 2026-12-06:
+    /// a repair is allowed earlier than the timeline's, paid or free). A facility whose
+    /// destroyed building's destruction a committed row repairs later keeps Repair clickable
+    /// with the allowed-earlier note in its stock tooltip
+    /// (<see cref="StockUiDecorationQuery.ForFacilityMenuRepair"/>); only the click reservation
+    /// (<see cref="LayerRepairReserve"/>, the decision the <c>RepairFacility</c> prefix refuses
+    /// on) greys it. Stock re-sets Repair's interactable state last in the same
+    /// <c>OnFacilityValuesModified</c>, so the postfix runs after it. The Repair state is kept
+    /// apart from the Upgrade state (<see cref="RepairStateOf"/>), so each button restores only
+    /// what Parsek changed on it.</para>
     ///
     /// <para>The "Rebuild lvl N" button (stock's private <c>DowngradeButton</c>, shown with Left
     /// Ctrl held on an out-of-service facility above level 1) gets it too (owner ruling
@@ -71,18 +75,26 @@ namespace Parsek
         internal struct UpgradeButtonDecision
         {
             internal bool DisableUpgrade;
-            /// <summary>The explanation shown on the disabled button, or null.</summary>
+            /// <summary>The explanation shown on the disabled button, or the allowed-earlier
+            /// note on a live one (<see cref="NoteOnly"/>), or null.</summary>
             internal string Reason;
+            /// <summary>True when <see cref="Reason"/> is an allowed-earlier note on a button
+            /// left clickable (owner ruling 2026-12-06): text only, no greyed state.</summary>
+            internal bool NoteOnly;
         }
 
         /// <summary>
         /// The facility menu decision: Upgrade is disabled, with the explanation, exactly
         /// when the decoration is blocked (the refusal set). An unblocked decoration leaves
-        /// the button to stock.
+        /// the button to stock, carrying its allowed-earlier note
+        /// (<see cref="StockUiDecoration.Note"/>) in the same slot when it has one.
         /// </summary>
         internal static UpgradeButtonDecision Decide(StockUiDecoration d)
         {
-            if (!d.Blocked) return default(UpgradeButtonDecision);
+            if (!d.Blocked)
+                return d.Note != null
+                    ? new UpgradeButtonDecision { Reason = d.Note, NoteOnly = true }
+                    : default(UpgradeButtonDecision);
             return new UpgradeButtonDecision { DisableUpgrade = true, Reason = d.Why };
         }
 
@@ -539,6 +551,19 @@ namespace Parsek
                 return;
             }
 
+            if (decision.NoteOnly)
+            {
+                Button upgrade = upgradeButtonRef(menu);
+                if (upgrade != null)
+                {
+                    if (state == null) state = menuStates.GetValue(menu, _ => new MenuState());
+                    string where = ShowReason(menu, upgrade, state, decision.Reason);
+                    ParsekLog.Verbose(Tag, "FacilityMenu " + facilityId
+                        + ": Upgrade left clickable (allowed earlier), note on the " + where);
+                    return;
+                }
+            }
+
             if (state != null && ClearReason(menu, state))
                 ParsekLog.Verbose(Tag, "FacilityMenu " + (facilityId ?? "<none>")
                     + ": block lifted - Upgrade left to stock, Parsek reason removed");
@@ -587,8 +612,9 @@ namespace Parsek
 
         /// <summary>
         /// The Repair half of the postfix: stock has just set Repair from the facility's
-        /// damage and repair cost; disable it with the reason when a committed row already
-        /// repairs a destroyed building's destruction later, else clear any reason Parsek
+        /// damage and repair cost; disable it with the reason when the click reservation
+        /// refuses the repair (free funds), show the allowed-earlier note when a committed
+        /// repair covers a destroyed building's destruction, else clear any reason Parsek
         /// left on this menu's Repair button.
         /// </summary>
         private static void ApplyRepair(KSCFacilityContextMenu menu, string reason)
@@ -622,6 +648,19 @@ namespace Parsek
                 string where = ShowReason(menu, repair, state, decision.Reason);
                 ParsekLog.Verbose(Tag, "FacilityMenu " + facilityId + ": Repair disabled, reason on the " + where);
                 return;
+            }
+
+            if (decision.NoteOnly && anyDestroyed)
+            {
+                Button repair = RepairButtonOf(menu);
+                if (repair != null)
+                {
+                    if (state == null) state = repairStates.GetValue(menu, _ => new MenuState());
+                    string where = ShowReason(menu, repair, state, decision.Reason);
+                    ParsekLog.Verbose(Tag, "FacilityMenu " + facilityId
+                        + ": Repair left clickable (allowed earlier), note on the " + where);
+                    return;
+                }
             }
 
             if (state != null && ClearReason(menu, state))

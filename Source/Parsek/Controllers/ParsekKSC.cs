@@ -2253,6 +2253,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure over the committed list: a linked old tip (split rule v4, 5.4) ends at a chain
+        /// seam, so the KSC ghost plays no explosion or quiet end there and stays as it is, as a
+        /// version 1 to 3 chain middle does.
+        /// </summary>
+        internal static bool IsLinkedOldTipEnd(Recording rec)
+        {
+            return RecordingChainQueries.IsLinkedOldTip(rec);
+        }
+
+        /// <summary>
         /// Trigger explosion FX if the recording ended with vessel destruction.
         /// Guards against repeat firing via state.explosionFired.
         /// </summary>
@@ -2262,6 +2272,14 @@ namespace Parsek
             if (state == null || state.ghost == null) return;
             if (state.explosionFired) return;
             if (rec.TerminalStateValue != TerminalState.Destroyed) return;
+            if (IsLinkedOldTipEnd(rec))
+            {
+                state.explosionFired = true;
+                ParsekLog.VerboseRateLimited("KSCGhost", $"linked-old-tip-end-{recIdx}",
+                    $"Ending effects skipped for ghost #{recIdx} \"{rec.VesselName}\": linked old tip " +
+                    "(its Destroyed is commit evidence; the chain goes on)");
+                return;
+            }
             if (GhostPlaybackLogic.IsQuietDestroyedEnd(rec))
             {
                 state.explosionFired = true;

@@ -108,6 +108,23 @@ namespace Parsek
         /// </summary>
         internal static string FormatBackupHoldLogLine(string saveFolder, GameScenes scene, string site)
         {
+            return FormatBackupHoldLogLine(saveFolder, scene, site, PreParsekBackup.HoldKind.BackupFailed);
+        }
+
+        /// <summary>
+        /// The hold's log line for <paramref name="kind"/>: a failed backup, or a Cold load that
+        /// threw before every store loaded (its node is saved back as loaded).
+        /// </summary>
+        internal static string FormatBackupHoldLogLine(
+            string saveFolder, GameScenes scene, string site, PreParsekBackup.HoldKind kind)
+        {
+            if (kind == PreParsekBackup.HoldKind.LoadFault)
+                return "Parsek inert: save '" + (saveFolder ?? "") + "' did not finish loading"
+                    + " (a load error)"
+                    + " scene=" + scene
+                    + " site=" + (string.IsNullOrEmpty(site) ? "?" : site)
+                    + " - Parsek saves the save's Parsek data back as loaded and changes nothing"
+                    + " (load the save again from the main menu to retry)";
             return "Parsek inert: save '" + (saveFolder ?? "") + "' has no pre-Parsek backup"
                 + " (the first-time backup failed)"
                 + " scene=" + scene
@@ -194,7 +211,7 @@ namespace Parsek
                 anyHoldLogged = true;
                 lastHoldLoggedGame = gameToken;
                 lastHoldLoggedScene = scene;
-                ParsekLog.Info(Tag, FormatBackupHoldLogLine(saveFolder, scene, site));
+                ParsekLog.Info(Tag, FormatBackupHoldLogLine(saveFolder, scene, site, PreParsekBackup.HeldKind));
             }
             return true;
         }

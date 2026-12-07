@@ -437,6 +437,16 @@ namespace Parsek
                 return true;
             }
 
+            // A non-tip chain segment never spawns: the vessel goes on in the next segment,
+            // and only the chain tip spawns. Every scene and path reads this one answer, so a
+            // completion that first fires past the chain end (a load past it) refuses too
+            // (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+            if (!string.IsNullOrEmpty(rec.ChainId) && RecordingChainQueries.IsChainMidSegment(rec))
+            {
+                reason = IntermediateChainSegmentSpawnReason;
+                return true;
+            }
+
             // Suppress spawning for recordings belonging to a chain currently being built
             if (isActiveChainMember)
             {
@@ -453,8 +463,8 @@ namespace Parsek
             // The same holds for a chain with a looped phase (design 12.7, operator ruling
             // 2026-09-27): its first run is real, so its tip spawns once at the end of that
             // run and later loop replays stay ghost-only. There is deliberately no
-            // "chain looping" refusal here; which segment spawns is the tip rule (mid-chain
-            // segments are refused by each scene's chain-tip gate).
+            // "chain looping" refusal here; which segment spawns is the tip rule (a mid-chain
+            // segment is refused by the chain-tip gate above).
 
             // Breakup-continuous check: the foreground recording continued past a breakup
             // (ProcessBreakupEvent sets ChildBranchPointId without creating a same-PID
@@ -521,6 +531,12 @@ namespace Parsek
             reason = DebrisNotKeptByStockSettingReason;
             return true;
         }
+
+        /// <summary>
+        /// The reason every spawn decision gives for a non-tip chain segment: the vessel goes on
+        /// in the next segment of its chain, so only the chain tip spawns.
+        /// </summary>
+        internal const string IntermediateChainSegmentSpawnReason = "intermediate chain segment (not tip)";
 
         internal const string SpawnedDebrisGoneReason =
             "spawned debris gone (the player's to clear; comes back only after a rewind)";
@@ -982,12 +998,16 @@ namespace Parsek
         /// suppresses it. The #573 rewind lift is resolved the same way as the playback
         /// spawn (<see cref="ResolveRewindSuppressionLiveLaunchPresence"/>), so a standalone
         /// Rewind-to-Launch target the player did not re-fly is listed, not only spawned
-        /// once its ghost runs out.
+        /// once its ghost runs out. Debris (<see cref="Recording.IsDebris"/>, no controller
+        /// part) is never listed: the window is for controllable vessels only (owner,
+        /// 2026-12-05, DEBRIS-APPEAR-NO-TOAST); debris still spawns at its end as before.
         /// </summary>
         internal static bool IsNearbySpawnCandidateEligible(
             Recording rec, double currentUT, Dictionary<uint, GhostChain> chains)
         {
             if (rec == null || rec.EndUT <= currentUT)
+                return false;
+            if (rec.IsDebris)
                 return false;
             // The spawner skips these outright (VesselSpawner.SpawnOrRecoverIfTooClose), so a
             // Warp to them could only move the clock.
@@ -1064,7 +1084,7 @@ namespace Parsek
             // In Flight, ShouldSuppressSpawnForChain handles this via runtime GhostChain
             // state, but at KSC there are no GhostChain objects. Use the committed data.
             if (RecordingChainQueries.IsChainMidSegment(rec))
-                return (false, "intermediate chain segment (not tip)");
+                return (false, IntermediateChainSegmentSpawnReason);
 
             // Scene-agnostic #573 rewind lift: a standalone Rewind-to-Launch target the
             // player did not re-fly (no live same-craft vessel present) still spawns its
