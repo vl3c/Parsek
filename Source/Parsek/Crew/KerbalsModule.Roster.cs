@@ -396,16 +396,20 @@ namespace Parsek
         /// stock <c>KerbalRoster.HireApplicant</c> does minus its <c>OnCrewmemberHired</c>
         /// (decompiled: fire, then <c>type = Crew</c>), whose Funding listener would charge
         /// the cost a second time; the row's cost reaches the funds patch. Anyone not an
-        /// Applicant is left alone. Returns the number promoted.
+        /// Applicant is left alone. A kerbal missing from the roster whose row says the debug
+        /// menu made him (<see cref="CheatKerbalCreation"/>; the load predates him) is made
+        /// again as made through <paramref name="createMade"/>, when given and it knows him.
+        /// Returns the number promoted or made.
         /// </summary>
         internal static int PromoteReachedCommittedHires(
             IList<string> kerbalNames,
             Func<string, ProtoCrewMember.KerbalType?> readType,
-            Func<string, bool> promote)
+            Func<string, bool> promote,
+            Func<string, bool?> createMade = null)
         {
             if (kerbalNames == null || kerbalNames.Count == 0 || readType == null || promote == null)
                 return 0;
-            int promoted = 0, notApplicant = 0, missing = 0, failed = 0;
+            int promoted = 0, notApplicant = 0, missing = 0, failed = 0, made = 0;
             for (int i = 0; i < kerbalNames.Count; i++)
             {
                 string name = kerbalNames[i];
@@ -413,6 +417,22 @@ namespace Parsek
                 ProtoCrewMember.KerbalType? type = readType(name);
                 if (!type.HasValue)
                 {
+                    // null: no creation row names him; true / false: made / the make failed.
+                    bool? createdMade = createMade != null ? createMade(name) : null;
+                    if (createdMade == true)
+                    {
+                        made++;
+                        ParsekLog.Info(Tag,
+                            $"Committed hire applied: '{name}' was made by the debug menu and is not on the " +
+                            "loaded roster; made again as made (a committed recording flew him)");
+                        continue;
+                    }
+                    if (createdMade == false)
+                    {
+                        failed++;
+                        ParsekLog.Warn(Tag, $"Committed hire reached but making debug-menu kerbal '{name}' again failed");
+                        continue;
+                    }
                     missing++;
                     ParsekLog.Warn(Tag,
                         $"Committed hire reached but '{name}' is not on the roster; nothing to hire");
@@ -443,12 +463,15 @@ namespace Parsek
                 $"promoted={promoted.ToString(CultureInfo.InvariantCulture)} " +
                 $"notApplicant={notApplicant.ToString(CultureInfo.InvariantCulture)} " +
                 $"missing={missing.ToString(CultureInfo.InvariantCulture)} " +
-                $"failed={failed.ToString(CultureInfo.InvariantCulture)}");
-            return promoted;
+                $"failed={failed.ToString(CultureInfo.InvariantCulture)} " +
+                $"made={made.ToString(CultureInfo.InvariantCulture)}");
+            return promoted + made;
         }
 
-        /// <summary>Live wrapper over the pure core, on the game's roster.</summary>
-        internal static int PromoteReachedCommittedHires(KerbalRoster roster, IList<string> kerbalNames)
+        /// <summary>Live wrapper over the pure core, on the game's roster. A missing kerbal
+        /// whose creation row is in <paramref name="actions"/> is made again as made.</summary>
+        internal static int PromoteReachedCommittedHires(
+            KerbalRoster roster, IList<string> kerbalNames, IList<GameAction> actions = null)
         {
             if (roster == null)
             {
@@ -473,6 +496,20 @@ namespace Parsek
                         catch { pcm = null; }
                         if (pcm == null) return false;
                         pcm.type = ProtoCrewMember.KerbalType.Crew;
+                        return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    },
+                    name =>
+                    {
+                        GameAction creation = CheatKerbalCreation.FindCreationRow(
+                            actions as IReadOnlyList<GameAction>
+                                ?? (actions != null ? new List<GameAction>(actions) : null), name);
+                        if (creation == null) return null;
+                        // As the spawn path creates a missing crew member, with his own stats.
+                        ProtoCrewMember pcm = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
+                        if (pcm == null) return false;
+                        pcm.ChangeName(name);
+                        CheatKerbalCreation.ApplyStats(pcm, creation);
+                        pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
                         return pcm.type == ProtoCrewMember.KerbalType.Crew;
                     });
             }

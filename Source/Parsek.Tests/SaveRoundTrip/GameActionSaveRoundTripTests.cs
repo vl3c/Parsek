@@ -86,7 +86,10 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ReputationPenalty] = new[] { "NominalPenalty", "RepPenaltySource" },
             [GameActionType.KerbalAssignment] = Kerbal
                 .Concat(new[] { "StartUT", "EndUT", "KerbalEndStateField", "XpGained" }).ToArray(),
-            [GameActionType.KerbalHire] = Kerbal.Concat(new[] { "HireCost" }).ToArray(),
+            [GameActionType.KerbalHire] = Kerbal.Concat(new[]
+            {
+                "HireCost", "KerbalGender", "KerbalLevel", "Courage", "Stupidity", "KerbalVeteran", "KerbalBadass",
+            }).ToArray(),
             [GameActionType.KerbalDismissal] = Kerbal,
             [GameActionType.KerbalRescue] = Kerbal.Concat(new[] { "EndUT" }).ToArray(),
             [GameActionType.KerbalStandIn] = Kerbal.Concat(new[] { "ReplacesKerbal", "Courage", "Stupidity" }).ToArray(),

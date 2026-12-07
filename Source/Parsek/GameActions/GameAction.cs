@@ -1217,11 +1217,36 @@ namespace Parsek
         /// <summary>Name of the kerbal this stand-in replaces.</summary>
         public string ReplacesKerbal;
 
-        /// <summary>Stand-in kerbal's courage (randomized).</summary>
+        /// <summary>Stand-in kerbal's courage (randomized); a cheat-made kerbal's chosen courage
+        /// on his KerbalHire row (<see cref="CarriesCreatedKerbalStats"/>).</summary>
         public float Courage;
 
-        /// <summary>Stand-in kerbal's stupidity (randomized).</summary>
+        /// <summary>Stand-in kerbal's stupidity (randomized); a cheat-made kerbal's chosen
+        /// stupidity on his KerbalHire row (<see cref="CarriesCreatedKerbalStats"/>).</summary>
         public float Stupidity;
+
+        /// <summary>
+        /// A KerbalHire row filed for a kerbal the Alt+F12 debug menu made
+        /// (<see cref="CheatKerbalCreation"/>): his <c>ProtoCrewMember.Gender</c> name. It marks
+        /// the row as carrying the made kerbal's stats (<see cref="KerbalLevel"/>,
+        /// <see cref="Courage"/>, <see cref="Stupidity"/>, <see cref="KerbalVeteran"/>,
+        /// <see cref="KerbalBadass"/>), which are written only with it. Null on every other row.
+        /// Additive keys, written only when set; no schema bump.
+        /// </summary>
+        public string KerbalGender;
+
+        /// <summary>A cheat-made kerbal's experience level (0-5) as the debug menu set it.</summary>
+        public int KerbalLevel;
+
+        /// <summary>A cheat-made kerbal's veteran flag.</summary>
+        public bool KerbalVeteran;
+
+        /// <summary>A cheat-made kerbal's badass flag.</summary>
+        public bool KerbalBadass;
+
+        /// <summary>True when this KerbalHire row carries a made kerbal's stats
+        /// (<see cref="KerbalGender"/> set).</summary>
+        internal bool CarriesCreatedKerbalStats => !string.IsNullOrEmpty(KerbalGender);
 
         // ---- Facility fields ----
 
@@ -2127,6 +2152,15 @@ namespace Parsek
             if (KerbalName != null) n.AddValue("kerbalName", KerbalName);
             if (KerbalRole != null) n.AddValue("kerbalRole", KerbalRole);
             n.AddValue("hireCost", HireCost.ToString("R", IC));
+            if (CarriesCreatedKerbalStats)
+            {
+                n.AddValue("kerbalGender", KerbalGender);
+                n.AddValue("kerbalLevel", KerbalLevel.ToString(IC));
+                n.AddValue("courage", Courage.ToString("R", IC));
+                n.AddValue("stupidity", Stupidity.ToString("R", IC));
+                n.AddValue("kerbalVeteran", KerbalVeteran.ToString(IC));
+                n.AddValue("kerbalBadass", KerbalBadass.ToString(IC));
+            }
         }
 
         private static void DeserializeKerbalHire(ConfigNode n, GameAction a)
@@ -2134,6 +2168,19 @@ namespace Parsek
             a.KerbalName = n.GetValue("kerbalName");
             a.KerbalRole = n.GetValue("kerbalRole");
             TryParseFloat(n, "hireCost", out a.HireCost);
+            string gender = n.GetValue("kerbalGender");
+            if (string.IsNullOrEmpty(gender))
+                return;
+            a.KerbalGender = gender;
+            TryParseInt(n, "kerbalLevel", out a.KerbalLevel);
+            TryParseFloat(n, "courage", out a.Courage);
+            TryParseFloat(n, "stupidity", out a.Stupidity);
+            string veteran = n.GetValue("kerbalVeteran");
+            if (veteran != null)
+                bool.TryParse(veteran, out a.KerbalVeteran);
+            string badass = n.GetValue("kerbalBadass");
+            if (badass != null)
+                bool.TryParse(badass, out a.KerbalBadass);
         }
 
         private void SerializeKerbalDismissal(ConfigNode n)
