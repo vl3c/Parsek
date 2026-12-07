@@ -382,6 +382,12 @@ namespace Parsek
             // mis-guard) and this clears the stranded flag before any new-scene recalc reads
             // it. EndRewindResourceAdjustment is idempotent.
             RewindContext.EndRewindResourceAdjustment();
+
+            // The Hack Gravity cheat is refused in a Parsek game (owner ruling 2026-12-07): a
+            // hack made in a game Parsek leaves alone (it is session-wide, never saved) is put
+            // back to factor 1 before this game's first physics frame.
+            if (!ParsekGameModeGate.CheckInert("ParsekScenario.OnAwake"))
+                GravityHackDetector.RestoreActiveHack("ParsekScenario.OnAwake");
         }
 
         /// <summary>

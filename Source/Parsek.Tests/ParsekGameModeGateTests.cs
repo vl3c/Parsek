@@ -227,7 +227,7 @@ namespace Parsek.Tests
         // only on ghost vessels, and an inert game creates none).
         private static readonly string[] GatedEntryPointNames =
         {
-            "Parsek.ParsekScenario.OnLoad", "Parsek.ParsekScenario.OnSave",
+            "Parsek.ParsekScenario.OnLoad", "Parsek.ParsekScenario.OnSave", "Parsek.ParsekScenario.OnAwake",
             "Parsek.ParsekFlight.Start", "Parsek.ParsekKSC.Start", "Parsek.ParsekTrackingStation.Start",
             "Parsek.StockUiOverlayController.Awake", "Parsek.CurrencyReservationOverlay.Start",
             "Parsek.WarpToTimeConsumer.HandleLevelWasLoaded",
@@ -289,7 +289,9 @@ namespace Parsek.Tests
             "Parsek.Patches.FacilityUpgradePatch.Prefix",
             "Parsek.Patches.FreeTechUnlockCapturePatch.Prefix",
             "Parsek.Patches.FacilityUpgradeSpendPatch.Prefix",
-            "Parsek.Patches.HackGravityPatch.Postfix",
+            "Parsek.Patches.HackGravityPatch.Prefix",
+            "Parsek.Patches.HackGravitySliderPatch.Prefix",
+            "Parsek.Patches.HackGravityTogglePatch.Prefix",
             "Parsek.Patches.GhostTrackingStationInitPatch.Prefix",
             "Parsek.Patches.KerbalAutoHireApplicantPatch.Prefix",
             "Parsek.Patches.KerbalCreateCapturePatch.Postfix",
