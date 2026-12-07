@@ -1253,11 +1253,13 @@ namespace Parsek
             for (int i = 0; i < KnownEmptyGroups.Count; i++)
                 if (!existing.Contains(KnownEmptyGroups[i]))
                     existing.Add(KnownEmptyGroups[i]);
+            // A folder only an unloaded recording names (an inert tree's) is taken too.
+            HashSet<string> retained = GroupHierarchyStore.CollectRetainedFolderNames();
 
             for (int n = 1; ; n++)
             {
                 string name = "Group " + n;
-                if (!existing.Contains(name)) return name;
+                if (!existing.Contains(name) && !retained.Contains(name)) return name;
             }
         }
 

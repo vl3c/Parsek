@@ -630,14 +630,73 @@ namespace Parsek
             return savedName;
         }
 
-        // Carries a folder's id across a rename (called from RenameGroupInHierarchy).
+        // Carries a folder's id across a rename (called from RenameGroupInHierarchy). Never takes
+        // the id of another folder: when newName already holds a different id (an inert tree's
+        // folder the rename's collision check missed), the registry is left unchanged, so that
+        // folder and its retained members keep their id; the renamed recordings then join it.
         private static void MoveFolderId(string oldName, string newName)
         {
             if (!folderIdsByName.TryGetValue(oldName, out string id))
                 return;
+            if (folderIdsByName.TryGetValue(newName, out string held)
+                && !string.IsNullOrEmpty(held)
+                && !string.Equals(held, id, StringComparison.Ordinal))
+            {
+                ParsekLog.Warn("GroupHierarchy",
+                    $"Folder id={id} not moved across rename '{oldName}' -> '{newName}': " +
+                    $"'{newName}' already holds folder id={held}; registry unchanged");
+                return;
+            }
             folderIdsByName.Remove(oldName);
             folderIdsByName[newName] = id;
             ParsekLog.Verbose("GroupHierarchy", $"Folder id={id} kept across rename '{oldName}' -> '{newName}'");
+        }
+
+        /// <summary>
+        /// The names of the folders the retained membership names (the folders of a recording
+        /// this build did not load: a tree held inert, a newer build's recording). A rename or a
+        /// new folder must not take one of these names, or the folder's id would move to another
+        /// folder and the retained recordings would lose their membership at the next save.
+        /// Compared case-insensitively, as folder names are.
+        /// </summary>
+        internal static HashSet<string> CollectRetainedFolderNames()
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (retainedFolderMembership.Count == 0)
+                return names;
+            var nameById = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var kvp in folderIdsByName)
+            {
+                if (!string.IsNullOrEmpty(kvp.Value) && !nameById.ContainsKey(kvp.Value))
+                    nameById[kvp.Value] = kvp.Key;
+            }
+            foreach (var kvp in retainedFolderMembership)
+            {
+                for (int i = 0; i < kvp.Value.Count; i++)
+                {
+                    if (nameById.TryGetValue(kvp.Value[i], out string name) && !string.IsNullOrEmpty(name))
+                        names.Add(name);
+                }
+            }
+            return names;
+        }
+
+        /// <summary>
+        /// True when <paramref name="name"/> (case-insensitively) is a retained folder's name
+        /// other than <paramref name="exceptName"/> (ordinal: the folder being renamed, which may
+        /// itself hold retained members and keeps its id across the rename).
+        /// </summary>
+        internal static bool IsRetainedFolderName(string name, string exceptName = null)
+        {
+            if (string.IsNullOrEmpty(name) || retainedFolderMembership.Count == 0)
+                return false;
+            foreach (string retained in CollectRetainedFolderNames())
+            {
+                if (string.Equals(retained, name, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(retained, exceptName, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         // Folder names the retained membership names: they stay live through the hierarchy prune.

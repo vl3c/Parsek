@@ -16,7 +16,7 @@ Not released yet.
 ### Changed
 
 - **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
-  mission keeps the typed name. Saves keep folders by id. (FOLDERS-BY-ID)
+  mission keeps the typed name. Parsek 1.0.4 shows such a save with no folders. (FOLDERS-BY-ID)
 - **A renamed ship keeps its new name** in the career log's vessel recovered / terminated lines and
   as a supply route's depot origin. (STORED-NAME-LABELS)
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**

@@ -867,6 +867,8 @@ namespace Parsek
             }
 
             var existing = new HashSet<string>(GetGroupNames(committedRecordings), StringComparer.OrdinalIgnoreCase);
+            // A folder only an unloaded recording names (an inert tree's) is taken too.
+            existing.UnionWith(GroupHierarchyStore.CollectRetainedFolderNames());
             return GenerateUniqueGroupName(baseName, existing);
         }
 
@@ -1026,7 +1028,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Renames a group across all committed recordings. Returns false if newName already exists.
+        /// Renames a group across all committed recordings. Returns false if newName already exists,
+        /// on a committed recording or as the folder of a recording this build did not load (an
+        /// inert tree's, whose folder id the rename would otherwise take).
         /// </summary>
         internal static bool RenameGroup(
             string oldName,
@@ -1046,6 +1050,12 @@ namespace Parsek
                     ParsekLog.Warn("RecordingStore", $"RenameGroup: cannot rename '{oldName}' to '{newName}' — name already exists");
                     return false;
                 }
+            }
+            if (GroupHierarchyStore.IsRetainedFolderName(newName, oldName))
+            {
+                ParsekLog.Warn("RecordingStore",
+                    $"RenameGroup: cannot rename '{oldName}' to '{newName}' - the name is the folder of a recording not loaded (inert tree)");
+                return false;
             }
 
             int updated = 0;
