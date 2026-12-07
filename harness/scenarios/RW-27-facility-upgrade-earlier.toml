@@ -86,8 +86,7 @@ id = "RW-27-facility-upgrade-earlier"
 #   python harness/provision/provision.py --profile stock-minimal   (or: tools/ksp_lease.py claim,
 #   then provision.py --profile stock-minimal --lease)
 #   python harness/run.py --id RW-27-facility-upgrade-earlier    (add --lease when leased)
-# Then pin the LedgerGroundTruth split whole and drop the id from
-# IngameBatchWiringGroupTests.INTERIM_PIN_IDS.
+# The LedgerGroundTruth split is pinned whole (first green flight 2026-12-07_0039).
 # =====================================================================================
 tier = "operator"
 description = "Rewind ledger campaign, a building upgrade bought earlier than the committed one (owner ruling 2026-12-06): on career-pad-craft a committed pad flight and the Runway upgraded at the Space Center; after a Rewind-to-Launch the same upgrade bought before the committed row is allowed and charged once, the warp past the committed row leaves it not counted and the Runway at level 1, the funds end where the old timeline ended, and LedgerGroundTruth closes the career."
@@ -204,9 +203,8 @@ required = [
   # ---- the ground truth, in FLIGHT on the unrecorded check Flea ----
   "ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  # INTERIM: total=3 from the source (the LedgerGroundTruth category's FLIGHT cells); the
-  # split is owed off the first green flight.
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  # Pinned whole off the first green flight (2026-12-07_0039: 3 passed, 0 skipped).
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

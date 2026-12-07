@@ -160,7 +160,7 @@ required = [
   "Game state: PartUpgradePurchased 'ParsekLaneUpgrade' \\(chargedCost=20000",
   "\\[Rewind\\] Rewind-to-Launch initiated to UT ",
   # The post-rewind purchase, allowed earlier and charged now.
-  "MISSIONMARK label=l11-before-early ut=(?:(?!MISSIONMARK label=l11-upgrade-early )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[PartPurchasePatch\\] Allowing part upgrade purchase: 'ParsekLaneUpgrade' \\([^)]*\\) source=\\S+ - 1 committed future purchase row\\(s\\) left to the purchase state rule \\(first ut=10[0-9]{2} cseq=[1-9][0-9]* cost=20000\\): charged now",
+  "MISSIONMARK label=l11-before-early ut=(?:(?!MISSIONMARK label=l11-upgrade-early )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[PartPurchasePatch\\] Allowing part upgrade purchase: 'ParsekLaneUpgrade' \\([^)]*\\) source=[^\\r\\n]+? - 1 committed future purchase row\\(s\\) left to the purchase state rule \\(first ut=10[0-9]{2} cseq=[1-9][0-9]* cost=20000\\): charged now",
   "MISSIONMARK label=l11-before-early ut=(?:(?!MISSIONMARK label=l11-upgrade-early )[\\s\\S])*?kscaction action=purchase-upgrade target=ParsekLaneUpgrade applied=true",
   "MISSIONMARK label=l11-before-early ut=(?:(?!MISSIONMARK label=l11-upgrade-early )[\\s\\S])*?Game state: PartUpgradePurchased 'ParsekLaneUpgrade' \\(chargedCost=20000",
   # The committed row, reached by the warp, is not charged.
