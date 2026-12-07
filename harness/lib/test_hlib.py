@@ -5109,8 +5109,14 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # earlier than the committed one, `total=3` literal with the split regexed, RW-1's
     # passed=3 skipped=0 expected). It LEFT on its first green flight, 2026-12-07 `_0039`
     # 3 / 0 (re-hosted on career-pad-craft after two INVALID flights on cs-career-mun4).
+    # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
+    # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
+    # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on
+    # its first flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "CHEAT-1-cheat-menu-blocks",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
