@@ -109,6 +109,31 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// The player's current name for a vessel Parsek knows only by a stored identity (a
+        /// supply route's depot: its launch guid, else its root part flightID), or null when no
+        /// name decision names it. The guid is looked up as stored, then along its link rows
+        /// (a spawn, resume or undock re-keyed the ship); a missing guid falls back to the
+        /// dock-absorb row of <paramref name="rootPartUId"/>. Reads the store only; the caller
+        /// shows its stored text on null (design-vessel-and-mission-names.md 7.11).
+        /// </summary>
+        internal static string DecisionNameForVessel(string guid, uint rootPartUId)
+        {
+            string current = NormalizeKnownGuid(guid);
+            if (current == null && rootPartUId != 0u && dockAbsorbs.TryGetValue(rootPartUId, out DockAbsorbRow row))
+                current = NormalizeKnownGuid(row.Guid);
+            if (current == null || decisions.Count == 0) return null;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int hop = 0; hop < 32 && current != null && seen.Add(current); hop++)
+            {
+                VesselNameDecision d = FindByGuid(current);
+                if (d != null && !string.IsNullOrEmpty(d.Name)) return d.Name;
+                if (!links.TryGetValue(current, out VesselIdentityLink link)) return null;
+                current = NormalizeKnownGuid(link.ToGuid);
+            }
+            return null;
+        }
+
         /// <summary>The dock-absorb row keyed by <paramref name="rootPartUId"/>, if any.</summary>
         internal static bool TryGetDockAbsorb(uint rootPartUId, out DockAbsorbRow row)
             => dockAbsorbs.TryGetValue(rootPartUId, out row);
