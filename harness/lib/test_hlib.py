@@ -5111,10 +5111,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 3 / 0 (re-hosted on career-pad-craft after two INVALID flights on cs-career-mun4).
     # S1.7-maprender-parity ENTERED on 2026-12-07 (todo MAP-ICON-POLYLINE-HEAD-PUBLISH: the
     # MapRender category gained PolylineHeadPublishInGameTest, `total=23` literal with the
-    # split regexed, 22 / 1 predicted). It leaves on its first green flight.
+    # split regexed, 22 / 1 predicted). It LEFT on its first green flight, 2026-12-07
+    # `_1834` 22 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "S1.7-maprender-parity",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -26680,17 +26680,16 @@ S17_FLOWN_BATCH_LINE_2026_11_12 = (
 S17_FLOWN_BATCH_LINE_2026_11_24 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=22 passed=21 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
-# PREDICTED 2026-12-07, NOT YET FLOWN: PolylineHeadPublishInGameTest (todo
-# MAP-ICON-POLYLINE-HEAD-PUBLISH) moved the category to total=23. The spec pins total=23
-# literally with the split regexed (S1.7 is in IngameBatchWiringGroupTests.INTERIM_PIN_IDS);
-# the line below is the predicted split and the head publish line is the shape the cell
-# prints (its numbers invented). Replace both with the first green flight's lines.
+# MEASURED 2026-12-07 `_1834` (leased copy, PASS): PolylineHeadPublishInGameTest (todo
+# MAP-ICON-POLYLINE-HEAD-PUBLISH) moved the category to total=23; the first green flight
+# read the predicted split exactly, so the spec pins it whole again. Both lines below are
+# that flight's.
 S17_EXPECTED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_HEAD_PUBLISH_LINE = (
-    "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.012m"
-    " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.087m anchoredFrames=5"
+    "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.160m"
+    " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.523m anchoredFrames=5"
     " lastRead=point")
 S17_EXPECTED_ICON_REVEAL_LINE = (
     "[Parsek][INFO][TestRunner] IconRevealDrive: pid=3794203339 frame=10021"
@@ -26753,9 +26752,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
         self.assertIsNotNone(re.search(pat, S17_MEASURED_BATCH_LINE))
-        # While the split is interim (2026-12-07, until S1.7's first flight at total=23) a
-        # test that flips to Skip at this total is not caught here; the required
-        # PolylineHeadPublish line catches the new cell standing down.
+        # The split is pinned whole (first flight at total=23, 2026-12-07 `_1834`), so a
+        # test that flips to Skip at this total reds too.
         for bad, why in (
                 ("BATCH_COMPLETE v1 total=22 passed=21 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
@@ -26769,6 +26767,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                  "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
                 ("BATCH_COMPLETE v1 total=23 passed=0 failed=0 skipped=23 "
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
+                ("BATCH_COMPLETE v1 total=23 passed=21 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test flipped to Skip"),
                 ("BATCH_COMPLETE v1 total=23 passed=22 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
                 ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
