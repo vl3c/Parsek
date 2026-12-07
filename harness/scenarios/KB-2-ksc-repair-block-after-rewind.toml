@@ -9,7 +9,7 @@ id = "KB-2-ksc-repair-block-after-rewind"
 # row. Repairing it again now put a second repair of the same collapse in the ledger and
 # the funds walk charged both. The fix refuses the repair and greys the facility menu's
 # Repair button with the ReservationExplanation text, both off ONE predicate
-# (StockUiReservationPredicates.IsFacilityRepairBlocked over
+# (then StockUiReservationPredicates.IsFacilityRepairBlocked, since deleted, over
 # CommittedRepairCoveringDestruction), refused FIRST in the RepairFacility(bool) prefix so
 # a refused repair debits nothing. Headless-proven by FacilityRepairBlockTests; this lane
 # is its first live run.
@@ -24,41 +24,73 @@ id = "KB-2-ksc-repair-block-after-rewind"
 # The dish is KB-1's target (the Tracking Station has two live destructibles at level 0,
 # `building` and `OuterDish`; 4000 is the repair cost KB-1's flights measured). The repair
 # row precedes the census's Tracking Station upgrade (UT 90000), whose structure reset would
-# otherwise have repaired the dish first. A lane at 1x never reaches UT 80000.
+# otherwise have repaired the dish first. The lane warps to 80100 at its end to cross the
+# committed repair, and no further.
+#
+# RE-PINNED 2026-12-06: THE REPAIR IS NOW ALLOWED EARLIER (owner ruling 2026-12-06, todo
+# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED; design parsek-game-actions-and-resources-recorder-
+# design.md 14.4, "Bought earlier than the timeline"). Since the ruling (23:32: a free
+# later repair does not hold it either) no covering committed repair refuses a repair, at
+# any cost: every covering repair is left to the walk's intact rule, which finds the
+# building already intact at the committed row and charges nothing there
+# (FundsModule.ShouldChargeFacilityRepair; the row reads "Not counted", FacilityAlreadyIntact).
+# The repair rule reads no capture number, so the fixture's unnumbered row (a ledger load
+# stamps no `cseq`) does not block either. The lane's old refusal is now the
+# allowed-earlier path; RW-27 is its facility-upgrade twin. FIRST FLOWN 2026-12-07
+# (`2026-12-07_0206`, PARSEK-FAIL on three blind pins, gameplay as designed): the funds read
+# fundsDelta=0 (the available floor), the not-charged line needs a walk that crosses UT 80000,
+# and the forbidden charge line matched the early row itself. Re-pinned: fundsDelta=0, the
+# crossing warp, and a forbidden second charge in one walk. The crossing warp met stock's
+# repair input lock (`_0213`, INVALID), so a save and reload came first, and that save, taken
+# mid-animation, stored the dish down (`_0214`, the live patch repaired it); the lane now waits
+# out the animation (a refused second repair) before the save.
 #
 # WHAT IT PROVES, each pinned below:
-#   (a) THE GREYED CONTROL. Opening the Tracking Station menu decorates Repair: the
-#       decoration item line (marked + blocked, kind FacilityRepair, the explanation), the
-#       applicator's "Repair disabled, reason on the stock tooltip", the capture-time
-#       record, and the control readback `name=Repair:... interactable=false visible=true`
-#       (the fact behind the greyed look). The hover (`item=repair`, added with this lane)
-#       photographs the tooltip carrying the explanation.
-#   (b) THE REFUSED CLICK. KscAction repair-facility makes the menu's own call,
-#       SpaceCenterBuilding.RepairFacility(true). The prefix refuses it ("Blocking facility
-#       repair" naming the dish and the covering row at UT 80000), shows the blocked dialog
-#       with the same text, and the seam reads no building repaired (REJECTED
-#       repair-not-applied) with the funds pool identical on both sides of the call
-#       (`fundsBefore=X fundsAfter=X fundsDelta=0`, a backreference).
-#   (c) NOTHING CHARGED OR REPAIRED. No StructureRepair funds change, no BuildingRepaired,
-#       no repair scope, no FacilityRepair ledger row, no "Allowing facility repair", and
-#       the live building patch leaves the dish alone.
+#   (a) THE NOTE, NOT THE GREY. Opening the Tracking Station menu leaves Repair clickable
+#       (`control ... interactable=true`) and writes the allowed-earlier note in the slot the
+#       block reason used (the stock tooltip): the `note screen=FacilityMenu tab=Repair` line
+#       (ReservationExplanation.FacilityRepairEarlierNote), "Repair left clickable (allowed
+#       earlier), note on the ...", and the "left to the walk's intact rule" line. No
+#       decorate / record line marks it, and no greyed state. The hover photographs the note.
+#   (b) THE ALLOWED CLICK. KscAction repair-facility makes the menu's own RepairFacility(true)
+#       call: the prefix allows it with the Info line "Allowing facility repair: ... 1
+#       committed future repair(s) left to the intact rule, first building='...OuterDish'
+#       ut=80000 cost=4000: ... laterRowFree=false", stock debits 4000 (StructureRepair), the
+#       dish is repaired and one
+#       FacilityRepair row is recorded now.
+#   (c) THE COMMITTED REPAIR NOT CHARGED. The walk after the click finds the dish intact at
+#       the committed row (`FacilityRepair not charged: building '...OuterDish' is already
+#       intact at ut=80000`); the live patch neither demolishes nor repairs the dish, and no
+#       guard clamps or files a pool adjustment. No blocked dialog, no block line.
+#   The menu re-opened after the repair shows no Repair note (the dish is up).
+#
+# NOT PINNED: a LedgerTrace funds backreference across the repair (RW-27's money check).
+# The tracer is switched on after the load, so no Structural line precedes the click to
+# compare against. The money arithmetic on this fixture (232416.75 live at the reading run):
+# both timelines reach the same minimum after UT 160000, so the available funds read the
+# same before and after the early repair.
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - `Blocking facility repair` with REJECTED `repair-not-applied`: the build predates the
+#     ruling (the committed-repair refusal was deleted with it; no `laterRowFree=` literal
+#     in the DLL).
+#   - `Purchase refused, reserved for later costs: facility repair` (Repair `kind=
+#     ContractReserve` or similar, interactable=false): the free money after the committed
+#     rows is below 4000 on this host. A host reading, not the ruling; read the reserve line's
+#     `spendable=`.
+#   - The committed row charged after the click (`FacilityRepair: -4000, facilityId=
+#     SpaceCenter/TrackingStation/Facility/OuterDish` in a walk after the mark): the walk did
+#     not see the early repair before UT 80000; read the `KSC spending recorded` UT.
 #
 # A POINTER LANE. The `act=hover` step moves the OS cursor machine-wide (the verb writes
 # `stockscreen pointer moving the OS cursor ...`); a hover capture that looks wrong reads
 # back against "someone was using the mouse". Nothing gated depends on the picture.
 #
-# READING RUN AND ARMING. Every token below was derived from the source, not a log. A
-# driver-INVALID on the Repair hover (`stockscreen-item-not-found control=Repair (not
-# shown)` or `stockscreen-no-tooltip control=Repair`) means stock did not show the Repair
-# button over the loaded destroyed dish - a fixture reading, not a product defect. The
-# reading run `2026-09-27_1024` read PASS attempt 1 with every token matched as written
-# (funds read `fundsBefore=232416.75 fundsAfter=232416.75 fundsDelta=0`), so the lane is
-# armed with no token change. Negative controls OFFLINE through hlib.evaluate_expectations
-# over that log: green as recorded; the control readback flipped to `interactable=true`
-# reds on exactly the two gated readback tokens; the `Blocking facility repair` line
-# removed reds on exactly that token.
+# HISTORY. Authored 2026-09-27 as the live proof of the repair block (PR #1881); reading run
+# `2026-09-27_1024` PASS, armed with no token change; re-flown `2026-10-16_2316` PASS. Those
+# runs read the refusal this re-pin replaces.
 tier = "nightly"
-description = "Rewound career with the Tracking Station dish destroyed before the clock and its committed repair after it: the KSC facility menu's Repair button is greyed with the committed-timeline explanation on its stock tooltip, and a repair through the menu's own RepairFacility call is refused with the blocked dialog, repairing nothing and charging no funds."
+description = "Rewound career with the Tracking Station dish destroyed before the clock and its paid committed repair after it (owner ruling 2026-12-06): the KSC facility menu's Repair stays clickable with the allowed-earlier note on its stock tooltip, a repair through the menu's own RepairFacility call is allowed and charged once now, and the committed repair finds the dish intact and is not charged."
 instanceProfile = "stock-minimal"
 tags = ["ledger", "facilities", "stock-ui", "action-blocking", "KB-2"]
 
@@ -72,28 +104,46 @@ kind = "seam"
 steps = [
   # Vessel-less, so the NoVesselSpaceCenter route (GUI-28's boot).
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
-  # The decoration item lines and the applicator line are Verbose.
+  # The note and applicator lines are Verbose.
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "pointer", park = "true" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "kb2-ksc" }, expect = "OK" },
 
-  # (a) the greyed Repair control
+  # (a) the Repair control, clickable, with the note
   { cmd = "StockScreen", args = { screen = "facilitymenu", act = "open", item = "SpaceCenter/TrackingStation" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "kb2-facility-menu" }, expect = "OK" },
   { cmd = "StockScreen", args = { screen = "facilitymenu", act = "hover", item = "repair" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "kb2-repair-hover" }, expect = "OK" },
   { cmd = "StockScreen", args = { screen = "facilitymenu", act = "close" }, expect = "OK" },
 
-  # (b) the refused click: the menu's own RepairFacility(true) call
-  { cmd = "KscAction",  args = { action = "repair-facility", facility = "SpaceCenter/TrackingStation" }, expect = "REJECTED", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "kb2-repair-refused" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
+  # (b) the allowed click: the menu's own RepairFacility(true) call
+  { cmd = "MissionMark", args = { label = "kb2-before-repair" }, expect = "OK" },
+  { cmd = "KscAction",  args = { action = "repair-facility", facility = "SpaceCenter/TrackingStation" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "kb2-repaired" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "kb2-repaired" }, expect = "OK" },
 
-  # The block holds after the refusal: the menu still greys Repair, the dish still down.
+  # After the repair: the dish is up, so no note.
   { cmd = "StockScreen", args = { screen = "facilitymenu", act = "open", item = "SpaceCenter/TrackingStation" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "kb2-facility-menu-after" }, expect = "OK" },
   { cmd = "StockScreen", args = { screen = "facilitymenu", act = "close" }, expect = "OK" },
+
+  # (c) the crossing: a visible walk stops at the current UT, so the committed repair's
+  # not-charged line prints only from the walk that crosses UT 80000 (the census rows at 30000,
+  # 50000 and 70000 are crossed on the way).
+  # Stock holds a KSC_ALL input lock ('<facility>_<building>_Repairs', SpaceCenterBuilding) until
+  # the repair animation ends, so the warp is refused `warp-locked` (2026-12-07_0213, as RW-9's);
+  # a save and reload unregisters the building, which drops the lock. The save waits out the
+  # animation first: a save taken mid-repair stores the dish down (`intact = False`), and the next
+  # walk's live patch then repairs it (2026-12-07_0214). A second repair defers on
+  # `structures-settling` until the animation ends, then is refused `facility-intact` (KB-1's wait).
+  { cmd = "MissionMark", args = { label = "kb2-settle" }, expect = "OK" },
+  { cmd = "KscAction",   args = { action = "repair-facility", facility = "SpaceCenter/TrackingStation" }, expect = "REJECTED", budget = 60 },
+  { cmd = "SaveGame",    args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "kb2-before-crossing" }, expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "80100" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "kb2-crossed" }, expect = "OK" },
 
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -111,35 +161,48 @@ count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required = [
-  # (a) the menu's own decoration pass: the Repair item, marked and blocked, with the
-  #     ReservationExplanation text for one covering repair on the committed timeline.
-  "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] decorate screen=FacilityMenu tab=Repair item=SpaceCenter/TrackingStation kind=FacilityRepair marked=true blocked=true why=\"Repaired on [^\"]+, blocked by timeline until then\\.\"",
-  "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] FacilityMenu SpaceCenter/TrackingStation: Repair disabled, reason on the stock tooltip",
-  # ...read back at capture time from the same decision, and the stock control as stock
-  #    holds it in that frame.
-  "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] record label=kb2-facility-menu screen=FacilityMenu tab=Repair items=1 marked=1 blocked=1",
-  "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] record label=kb2-facility-menu screen=FacilityMenu tab=Repair item=SpaceCenter/TrackingStation kind=FacilityRepair marked=true blocked=true why=\"Repaired on ",
-  "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] control label=kb2-facility-menu screen=FacilityMenu name=Repair:SpaceCenter/TrackingStation state=- interactable=false visible=true",
+  # (a) the menu's own decoration pass: Repair not marked, the note in the reason's slot.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] note screen=FacilityMenu tab=Repair item=SpaceCenter/TrackingStation note=\"Repaired on [^\"]+ on timeline\\. You can repair earlier: the later repair is then not charged\\.\"",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] FacilityMenu SpaceCenter/TrackingStation Repair left to stock \\([^)]*\\): every covering committed future repair is left to the walk's intact rule \\(allowed earlier\\)",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[StockUiOverlay\\] FacilityMenu SpaceCenter/TrackingStation: Repair left clickable \\(allowed earlier\\), note on the ",
+  # ...and the stock control as stock holds it at capture time: clickable.
+  "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] control label=kb2-facility-menu screen=FacilityMenu name=Repair:SpaceCenter/TrackingStation state=- interactable=true visible=true",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] stockscreen ok screen=facilitymenu act=hover item=repair ",
-  # (b) the refusal in the RepairFacility prefix, the dialog with the same text, the seam's
-  #     own before / after read (funds identical), and the typed refusal.
-  "\\[Parsek\\]\\[INFO\\]\\[FacilityRepairPatch\\] Blocking facility repair: 'SpaceCenter/TrackingStation' - 1 destroyed building\\(s\\) of 1 already repaired by a committed future row, first building='SpaceCenter/TrackingStation/Facility/OuterDish' ut=80000 last ut=80000 nowUT=",
-  "\\[Parsek\\]\\[INFO\\]\\[CommittedAction\\] Blocked action: Cannot repair \"[^\"]+\" - Repaired on [^\\n]+, blocked by timeline until then\\.",
-  "kscaction repair-facility not applied: target=SpaceCenter/TrackingStation destroyedBefore=1 destroyedAfter=1 fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0",
-  "kscaction refused action=repair-facility reason=repair-not-applied target=SpaceCenter/TrackingStation",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false",
-  # The block holds after the refusal.
-  "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] control label=kb2-facility-menu-after screen=FacilityMenu name=Repair:SpaceCenter/TrackingStation state=- interactable=false visible=true",
+  # (b) the allowed click, charged once now.
+  "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[FacilityRepairPatch\\] Allowing facility repair: 'SpaceCenter/TrackingStation' - destroyedBuildings=1, 1 committed future repair\\(s\\) left to the intact rule, first building='SpaceCenter/TrackingStation/Facility/OuterDish' ut=80000 cost=4000: charged now, the later repair finds the building intact and is not charged, laterRowFree=false ",
+  "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?FacilityRepair scope open: facility='\\S*TrackingStation' destroyedBuildings=1 ",
+  "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?Game state: FundsChanged -4000 \\(StructureRepair\\)",
+  # fundsDelta=0: stock debits the cost (the StructureRepair line above) and the patch writes the
+  # available funds back, the lowest point ahead (465808 on the first flight), which the early repair
+  # does not move because the committed repair it replaces is no longer charged.
+  "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?Game state: BuildingRepaired '\\S*/OuterDish' cost=([0-9.]+) [\\s\\S]*?kscaction action=repair-facility target=SpaceCenter/TrackingStation applied=true manifestKind=facility-repair observedAfter=repaired=1 cost=\\1 fundsDelta=0 ",
+  "MISSIONMARK label=kb2-before-repair ut=(?:(?!MISSIONMARK label=kb2-repaired )[\\s\\S])*?KSC spending recorded: type=FacilityRepair, UT=[0-9.]+, key=\\S*/OuterDish",
+  # The settle wait: the second repair is refused because the dish is up.
+  "MISSIONMARK label=kb2-settle ut=[\\s\\S]*?kscaction refused action=repair-facility reason=facility-intact target=SpaceCenter/TrackingStation",
+  # (c) the committed repair at UT 80000 finds the dish intact and is not charged.
+  "MISSIONMARK label=kb2-before-crossing ut=[\\s\\S]*?\\[Funds\\] FacilityRepair not charged: building 'SpaceCenter/TrackingStation/Facility/OuterDish' is already intact at ut=80000 ",
 ]
 forbidden = [
-  # (c) nothing charged, nothing repaired, no second repair row.
-  "Game state: FundsChanged -?[0-9.]+ \\(StructureRepair\\)",
-  "Game state: BuildingRepaired",
-  "FacilityRepair scope open",
-  "KSC spending recorded: type=FacilityRepair",
-  "Allowing facility repair: 'SpaceCenter/TrackingStation'",
-  "FacilityMenu SpaceCenter/TrackingStation Repair left to stock",
+  # No refusal and no grey on the Repair.
+  "Blocking facility repair: 'SpaceCenter/TrackingStation'",
+  "Blocked action: Cannot repair ",
+  # (the settle wait's `facility-intact` refusal is required above; any other refusal is not)
+  "kscaction refused action=repair-facility reason=(?!facility-intact )",
+  "kscaction repair-facility not applied",
+  "Purchase refused, reserved for later costs: facility repair",
+  "tab=Repair item=SpaceCenter/TrackingStation kind=FacilityRepair marked=true",
+  "control label=kb2-facility-menu screen=FacilityMenu name=Repair:SpaceCenter/TrackingStation state=- interactable=false",
+  # Stock charges the repair once, and the ledger records one repair now.
+  "\\A(?:[\\s\\S]*?Game state: FundsChanged -?[0-9.]+ \\(StructureRepair\\)){2}",
+  "\\A(?:[\\s\\S]*?KSC spending recorded: type=FacilityRepair){2}",
+  # The committed row is never charged after the early repair: the early row's own charge line
+  # reads the same and has no UT, so the gate is a second charge of the dish inside one walk (a walk
+  # starts at FundsInitial).
+  "FacilityRepair: -4000, facilityId=SpaceCenter/TrackingStation/Facility/OuterDish,[^\\n]*\\n(?:(?![^\\n]*FundsInitial)[^\\n]*\\n)*?[^\\n]*FacilityRepair: -4000, facilityId=SpaceCenter/TrackingStation/Facility/OuterDish,",
+  # The live patch leaves the dish alone; no pool movement the ledger does not explain.
   "PatchDestructionState: (demolished|repaired) '\\S*/OuterDish'",
+  "MISSIONMARK label=kb2-before-repair ut=[\\s\\S]*GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "MISSIONMARK label=kb2-before-repair ut=[\\s\\S]*filed StockPoolAdjustment amount=",
   "Facility repair block check failed",
   "Facility menu Repair block failed",
 ]

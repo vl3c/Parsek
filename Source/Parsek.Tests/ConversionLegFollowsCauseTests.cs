@@ -819,6 +819,42 @@ namespace Parsek.Tests
                 reputation.GetRunningRep(), 4);
         }
 
+        // catches: a part upgrade bought earlier than the committed one (owner ruling
+        // 2026-12-06) leaving the committed purchase's strategy legs counted, so the discount
+        // and the reputation Add are paid twice.
+        [Fact]
+        public void PartUpgrade_BoughtEarlierThanTheCommittedOne_TheCommittedLegsFollowItUncounted()
+        {
+            Seeds(10000, 0, 50);
+            const string cause = "FundsSpending|Funds|PartUpgrade:engineUpgrade1";
+            Func<string, double, long, GameAction> upgrade = (id, ut, cseq) => new GameAction
+            {
+                ActionId = id, UT = ut, CaptureSequence = cseq, Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.PartUpgrade, DedupKey = "engineUpgrade1", FundsSpent = 1000f,
+            };
+            // The committed purchase at UT 1000 (captured first) with its discount leg.
+            ledger.Add(upgrade("upA", 1000, 10));
+            ledger.Add(FundsCreditLeg("legA", 1000, 11, 300f, cause));
+            // The early purchase after a rewind, at UT 600, captured later, with its own leg.
+            ledger.Add(upgrade("upB", 600, 20));
+            ledger.Add(FundsCreditLeg("legB", 600, 21, 300f, cause));
+
+            Walk();
+
+            GameAction upA = ledger.Single(x => x.ActionId == "upA");
+            GameAction legA = ledger.Single(x => x.ActionId == "legA");
+            GameAction legB = ledger.Single(x => x.ActionId == "legB");
+            Assert.False(upA.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, upA.NotCountedReason);
+            Assert.False(legA.Effective);
+            Assert.Equal(GameActionNotCountedReason.ConversionCauseNotCounted, legA.NotCountedReason);
+            Assert.Equal(0f, legA.ConversionShare);
+            Assert.True(legB.Effective);
+            Assert.Equal(1f, legB.ConversionShare);
+            // Charged once, discounted once: 10000 - 1000 + 300.
+            Assert.Equal(9300.0, funds.GetRunningBalance(), 6);
+        }
+
         // catches: a repair of a building the walk already has intact keeping its discount
         // (the repair is free, its 1% refund still paid), or one facility debit's discount
         // landing on one building row.
