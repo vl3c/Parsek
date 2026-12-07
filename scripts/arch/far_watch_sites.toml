@@ -226,9 +226,12 @@ members = [
 "Parsek.Patches.GhostTrackingDeletePatch::Prefix(KSP.UI.Screens.SpaceTracking)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:757" }
 "Parsek.Patches.GhostTrackingFlyPatch::Prefix(KSP.UI.Screens.SpaceTracking,Vessel)" = { count = 2, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:625, 647" }
 "Parsek.Patches.GhostTrackingRecoverPatch::Prefix(KSP.UI.Screens.SpaceTracking)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:888" }
+"Parsek.Patches.GhostTrackingRequestVesselPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "map icons step 4: a ghost list row click arms the ghost popup intent; Tracking Station only, where the drone never exists" }
+"Parsek.Patches.GhostTrackingRowReclickPatch::Prefix(KSP.UI.Screens.TrackingStationWidget,bool&,bool)" = { count = 1, codes = ["DRONE-NA"], audit = "map icons step 4 review: a second click on a ghost list row reaches RequestVessel again; Tracking Station only, where the drone never exists" }
 "Parsek.Patches.GhostTrackingSetVesselPatch::Postfix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:847" }
 "Parsek.Patches.GhostTrackingSetVesselPatch::Prefix(KSP.UI.Screens.SpaceTracking,Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:800" }
 "Parsek.Patches.GhostTrackingVesselIconClickPatch::Postfix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:860" }
+"Parsek.Patches.GhostTrackingVesselIconClickPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "map icons step 4: the icon click arms the ghost popup intent before stock RequestVessel runs; Tracking Station only, where the drone never exists" }
 "Parsek.Patches.GhostVesselForceSwitchPatch::ShouldRefuse(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:585" }
 "Parsek.Patches.GhostVesselLoadPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:422" }
 "Parsek.Patches.GhostVesselLoadedInertPatch::ShouldMakeInert(uint32,bool)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:465; kept on the ghost set (step 2 review): the Postfix sends the drone (pid and guid) to CameraDrone.MakeInert before this ghost-only hardening is asked; todo GHOST-MAP-VESSEL-NEVER-LOADED gates it on a real load (a refused load still runs the postfix)" }

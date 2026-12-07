@@ -36,9 +36,12 @@ namespace Parsek
     /// The flight scene adds today's 3D model rule ahead of these, through the
     /// <see cref="MeshPoseProbe"/> it constructs the resolver with: a positioned, visible ghost
     /// model wins unless the polyline owns the phase. The Tracking Station has no model.
-    /// The published polyline head is not read here yet; when the polyline decide pass
-    /// publishes the head of the leg it owns, it becomes a placement source ahead of the
-    /// samples (map icons plan, step 5).
+    /// The polyline decide pass publishes the head of the leg it draws (map icons plan, step 5;
+    /// <c>GhostTrajectoryPolylineRenderer.TryGetPublishedHead</c>), and
+    /// <see cref="TryResolvePolylineHead"/> places a read of it as the
+    /// <see cref="PlacementSource.PolylineHead"/> source. The caller does the read and passes it
+    /// in, so this type does not reach the renderer (that edge would pull the resolver into the
+    /// architecture knot). No marker reads it yet: the placement pass of step 6 is its first caller.
     /// <see cref="Plan"/> is the pure core; <see cref="TryResolve"/> is the Unity shell that
     /// finds the body and lifts the plan to a world position.
     /// </summary>
@@ -51,7 +54,10 @@ namespace Parsek
             MeshPose,
             OrbitTail,
             TailSlide,
-            Samples
+            Samples,
+            /// <summary>The head the polyline decide pass published this frame, on its drawn
+            /// line (<see cref="TryResolvePolylineHead"/>).</summary>
+            PolylineHead
         }
 
         /// <summary>Why no placement exists at the UT.</summary>
@@ -104,6 +110,10 @@ namespace Parsek
             public CelestialBody Body;
             public TrajectoryPoint Sampled;
             public bool SurfaceHold;
+            /// <summary>The position minus the body centre, for a
+            /// <see cref="PlacementSource.PolylineHead"/> placement (the value the head was
+            /// published as; the world position moves with the floating origin).</summary>
+            public Vector3d BodyRelative;
         }
 
         /// <summary>
@@ -129,6 +139,8 @@ namespace Parsek
         private readonly Dictionary<string, string> sampleKeys =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> holdKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> headKeys =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string[]> refusalKeys =
             new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -564,6 +576,73 @@ namespace Parsek
             public double B;
             public bool Predicted;
             public string Text;
+        }
+
+        /// <summary>
+        /// PURE: the placement a published-head read gives. A
+        /// <see cref="Parsek.Display.PolylineHeadRead.Point"/> read places the ghost at the head
+        /// (<see cref="PlacementSource.PolylineHead"/>, body and body-relative position; the
+        /// shell adds the world position); every other read places nothing.
+        /// </summary>
+        internal static GhostMapPlacement PlacementFromPublishedHead(
+            Parsek.Display.PolylineHeadRead read, Parsek.Display.PolylineHeadPoint head)
+        {
+            var placement = new GhostMapPlacement { Source = PlacementSource.None };
+            if (read != Parsek.Display.PolylineHeadRead.Point
+                || head.State != Parsek.Display.PolylineHeadState.OnLeg)
+                return placement;
+            placement.Source = PlacementSource.PolylineHead;
+            placement.Body = head.Body;
+            placement.BodyRelative = head.BodyRelative;
+            return placement;
+        }
+
+        /// <summary>
+        /// Live: the polyline head the decide pass published for <paramref name="rec"/> on
+        /// <paramref name="frame"/>, as the caller read it
+        /// (<c>GhostTrajectoryPolylineRenderer.TryGetPublishedHead(rec.RecordingId, frame, ...)</c>,
+        /// which hands out only that frame's entry), lifted to a world position through its body.
+        /// <paramref name="read"/> says why there is none: nothing published, an entry from another
+        /// frame, a leg-less recording, or a leg with no sample UTs; that reason is logged. Not
+        /// called by the markers yet (map icons plan step 6 wires it).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool TryResolvePolylineHead(
+            Recording rec, int recordingIndex, int frame,
+            Parsek.Display.PolylineHeadRead read, Parsek.Display.PolylineHeadPoint head,
+            out GhostMapPlacement placement)
+        {
+            placement = PlacementFromPublishedHead(read, head);
+            // A reference test: Unity's overloaded null would read a headless test body as missing.
+            if (placement.Source != PlacementSource.PolylineHead || ReferenceEquals(placement.Body, null))
+            {
+                placement.Source = PlacementSource.None;
+                LogHeadUnavailable(rec, recordingIndex, frame, read);
+                return false;
+            }
+            placement.WorldPos = placement.Body.position + placement.BodyRelative;
+            return true;
+        }
+
+        private void LogHeadUnavailable(
+            Recording rec, int recordingIndex, int frame, Parsek.Display.PolylineHeadRead read)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(logTag,
+                Key(headKeys, "polyline-head-", rec?.RecordingId),
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingId = rec?.RecordingId,
+                    RecordingIndex = recordingIndex,
+                    UT = frame,
+                    Text = Parsek.Display.PolylineHeadMath.DescribeRead(read),
+                },
+                s => string.Format(CultureInfo.InvariantCulture,
+                    "{0} polyline head unavailable: rec=#{1} id={2} frame={3:F0} read={4}",
+                    s.Prefix, s.RecordingIndex, s.RecordingId ?? "(none)", s.UT, s.Text),
+                5.0);
         }
 
         private string Key(Dictionary<string, string> cache, string kind, string recordingId)

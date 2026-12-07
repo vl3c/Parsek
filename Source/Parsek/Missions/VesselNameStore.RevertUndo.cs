@@ -257,10 +257,15 @@ namespace Parsek
                 }
 
                 RemoveDecision(added);
+                // Every covered leg goes back to the name it was recorded with (the leg's own
+                // RecordedVesselName; the decision's captured entry for a leg that has none).
                 foreach (string legId in added.CoveredLegIds)
-                    if (added.CapturedNames.TryGetValue(legId, out string captured) && !string.IsNullOrEmpty(captured))
-                        legRestores.Add(new KeyValuePair<string, KeyValuePair<string, string>>(
-                            legId, new KeyValuePair<string, string>(captured, added.Name)));
+                {
+                    added.CapturedNames.TryGetValue(legId, out string captured);
+                    legRestores.Add(new KeyValuePair<string, KeyValuePair<string, string>>(
+                        legId, new KeyValuePair<string, string>(
+                            string.IsNullOrEmpty(captured) ? null : captured, added.Name)));
+                }
 
                 string restoredDesc = "none";
                 if (e.ReplacedCopy != null)
@@ -306,7 +311,11 @@ namespace Parsek
                         {
                             if (copy == null || !string.Equals(copy.VesselName, r.Value.Value, StringComparison.Ordinal))
                                 continue;
-                            copy.VesselName = r.Value.Key;
+                            string recorded = copy.RecordedVesselName ?? r.Value.Key;
+                            if (string.IsNullOrEmpty(recorded)
+                                || string.Equals(recorded, copy.VesselName, StringComparison.Ordinal))
+                                continue;
+                            copy.SetDisplayVesselName(recorded);
                             result.LegsRestored++;
                         }
                     }

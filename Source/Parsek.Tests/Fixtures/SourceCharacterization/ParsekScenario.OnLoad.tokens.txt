@@ -215,6 +215,10 @@ C:RecorderStateLog.RecState
 S:"OnLoad:active-tree-restored"
 C:CaptureScenarioRecorderState
 A:ctx.Phase
+S:"vessel-names-restored-tree-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:restored-trees:in-session"
+A:ctx.Phase
 S:"in-session-handoff-step-b"
 C:ApplyInSessionStagedStateHandoffStepB
 A:ctx.Phase
@@ -586,6 +590,10 @@ A:ctx.Phase
 S:"recording-trees"
 C:LoadRecordingTrees
 A:ctx.LoadedRecordingCount
+A:ctx.Phase
+S:"vessel-names-load-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:committed-trees"
 A:inertTreeNotice
 C:InertRecordingTrees.TakeLoadNotice
 C:ParsekHarmony.QueueNoticeForSettledScene
@@ -625,6 +633,10 @@ S:"restored as finalized pending"
 C:ParsekLog.Info
 S:"Scenario"
 S:$"OnLoad: cold-start pending tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — "
+A:ctx.Phase
+S:"vessel-names-restored-tree-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:restored-trees:cold"
 A:ctx.Phase
 S:"milestones"
 C:MilestoneStore.RestoreMutableState

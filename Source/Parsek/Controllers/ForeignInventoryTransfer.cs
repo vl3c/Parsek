@@ -620,6 +620,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = foreignVesselPid,
                 VesselName = foreignVesselName,
+                RecordedVesselName = foreignVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = transferUT,
                 IsDebris = false,

@@ -1883,7 +1883,8 @@ namespace Parsek.Tests
         {
             var committedTree = MakeTree("tree_refly_salvage", "Committed", 2);
             var committedRoot = committedTree.Recordings["root_tree_refly_salvage"];
-            committedRoot.VesselName = "Committed Root";
+            committedRoot.SetRecordedVesselName("Recorded Root");
+            committedRoot.SetDisplayVesselName("Committed Root");
             committedRoot.Points.Add(new TrajectoryPoint { ut = 999 });
             committedRoot.SidecarEpoch = 6;
             committedRoot.FilesDirty = false;
@@ -1912,6 +1913,7 @@ namespace Parsek.Tests
             var restoredRoot = activeTree.Recordings["root_tree_refly_salvage"];
             Assert.Same(activeRootReference, restoredRoot);
             Assert.Equal("Committed Root", restoredRoot.VesselName);
+            Assert.Equal("Recorded Root", restoredRoot.RecordedVesselName);
             Assert.Equal(3, restoredRoot.Points.Count);
             Assert.Equal(6, restoredRoot.SidecarEpoch);
             Assert.False(restoredRoot.FilesDirty);

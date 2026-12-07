@@ -330,7 +330,11 @@ namespace Parsek.Tests
             Assert.Contains("a2", d.UncoveredLegIds);
             Assert.DoesNotContain("a2", d.CoveredLegIds);
             Assert.Equal("P1 Debris", a2.VesselName);
+            // Still recording time on the open leg: the stock name is its recorded name too
+            // (ruling 10); the closed leg keeps the name it was recorded with.
+            Assert.Equal("P1 Debris", a2.RecordedVesselName);
             Assert.Equal("P1", a1.VesselName);
+            Assert.Equal("Mission1", a1.RecordedName);
             Assert.True(DisplayNames.Version > display);
             Assert.Contains(logLines, l => l.Contains("[INFO][VesselNames]")
                 && l.Contains("stock automatic name kept on pid=1 leg=a2 'P1' -> 'P1 Debris'")
@@ -550,6 +554,33 @@ namespace Parsek.Tests
             Assert.Null(VesselNameStore.FindByGuid(G1));
             Assert.Equal("Mission1", a1.VesselName);
             Assert.Equal("Mission1", a2.VesselName);
+        }
+
+        // Ruling 10: a leg made by copying a renamed leg (an optimizer split) keeps the name
+        // the original was recorded with, so the undo gives it that name back, not the
+        // decision name the old capture would have stored for the new id.
+        [Fact]
+        public void Revert_ASplitCopyOfARenamedLeg_GetsTheRecordedNameBack()
+        {
+            Recording a1 = Rec("a1", "Mission1", 0, 100, pid: 1, guid: G1);
+            RecordingTree t = Tree("T", a1);
+            UseUniverse(t);
+            VesselNameStore.NoteFlightReady(new object());
+            Assert.True(StockAccept(t, G1, 1, "Mission1", "P1", out _, out _));
+            var half = new Recording { ExplicitStartUT = 50, ExplicitEndUT = 100, StartBodyName = "Kerbin" };
+            CommittedListOptimizer.CopySplitIdentityFields(a1, half);
+            t.Recordings[half.RecordingId] = half;
+            VesselNameStore.ApplyTo(Resolve(t), "optimizer");
+            Assert.Equal("P1", half.VesselName);
+            Assert.Equal("Mission1", VesselNameStore.FindByGuid(G1).CapturedNames[half.RecordingId]);
+
+            VesselNameStore.UndoResult r = VesselNameStore.UndoCurrentFlightEpoch("onload:StockRevert");
+
+            Assert.Equal(1, r.Undone);
+            Assert.Equal(2, r.LegsRestored);
+            Assert.Equal("Mission1", a1.VesselName);
+            Assert.Equal("Mission1", half.VesselName);
+            Assert.Equal("Mission1", half.RecordedName);
         }
 
         [Fact]

@@ -4278,7 +4278,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
         "H22-ui-complexity-mode":    ("UiComplexityMode", 4, "FLIGHT"),
-        "H23-tracking-station":      ("TrackingStation", 10, "TRACKSTATION"),
+        "H23-tracking-station":      ("TrackingStation", 11, "TRACKSTATION"),
         "H24-ksp-api-sanity":        ("KspApiSanity", 5, "FLIGHT"),
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
@@ -5104,11 +5104,19 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # ScienceDataLog category's one FLIGHT cell over the lane's committed EVA tree, `total=1`
     # literal with the split regexed). Not an H-series id; CommittedBatchTallySourceSyncTests
     # gates its `total=`. It LEFT on its first green flight, 2026-11-29 `_1349` 1 / 0.
+    # H23-tracking-station RE-ENTERED on 2026-12-05 (map icons step 4: the TrackingStation
+    # category's eleventh cell, TrackingStationGhostRowAndIconClick_OpenPopup, `total=11`
+    # literal with the split regexed, expected passed=10 skipped=1). It LEFT on its first
+    # green flight, 2026-12-07 `_1834` 10 / 1.
     # RW-27-facility-upgrade-earlier ENTERED on 2026-12-06 (todo
     # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED: LedgerGroundTruth after an upgrade bought
     # earlier than the committed one, `total=3` literal with the split regexed, RW-1's
     # passed=3 skipped=0 expected). It LEFT on its first green flight, 2026-12-07 `_0039`
     # 3 / 0 (re-hosted on career-pad-craft after two INVALID flights on cs-career-mun4).
+    # S1.7-maprender-parity ENTERED on 2026-12-07 (todo MAP-ICON-POLYLINE-HEAD-PUBLISH: the
+    # MapRender category gained PolylineHeadPublishInGameTest, `total=23` literal with the
+    # split regexed, 22 / 1 predicted). It LEFT on its first green flight, 2026-12-07
+    # `_1834` 22 / 1.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -26679,9 +26687,20 @@ S17_FLOWN_BATCH_LINE_2026_11_12 = (
 # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) moved the category to total=22. Both lines
 # below are the ones `2026-11-24_1630_S1.7-maprender-parity` (PASS attempt 1) printed: the
 # predicted tally held, with the one batch-disabled canary as its skip.
-S17_EXPECTED_BATCH_LINE = (
+S17_FLOWN_BATCH_LINE_2026_11_24 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=22 passed=21 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
+# MEASURED 2026-12-07 `_1834` (leased copy, PASS): PolylineHeadPublishInGameTest (todo
+# MAP-ICON-POLYLINE-HEAD-PUBLISH) moved the category to total=23; the first green flight
+# read the predicted split exactly, so the spec pins it whole again. Both lines below are
+# that flight's.
+S17_EXPECTED_BATCH_LINE = (
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
+    " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_HEAD_PUBLISH_LINE = (
+    "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.160m"
+    " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.523m anchoredFrames=5"
+    " lastRead=point")
 S17_EXPECTED_ICON_REVEAL_LINE = (
     "[Parsek][INFO][TestRunner] IconRevealDrive: pid=3794203339 frame=10021"
     " staleMeters=1472037 placedMeters=0.000 drawIcons=OBJ suppressed=False"
@@ -26731,7 +26750,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
         log = "\n".join((S17_MEASURED_KERBIN_LINE, S17_MEASURED_MUN_LINE,
                          S17_MEASURED_REAIM_LINE, S17_MEASURED_BATCH_SKIP_LINE,
                          S17_MEASURED_BATCH_LINE,
-                         S17_EXPECTED_ICON_REVEAL_LINE)) + "\n"
+                         S17_EXPECTED_ICON_REVEAL_LINE,
+                         S17_EXPECTED_HEAD_PUBLISH_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
@@ -26742,28 +26762,44 @@ class MapRenderParityScenarioTests(unittest.TestCase):
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
         self.assertIsNotNone(re.search(pat, S17_MEASURED_BATCH_LINE))
+        # The split is pinned whole (first flight at total=23, 2026-12-07 `_1834`), so a
+        # test that flips to Skip at this total reds too.
         for bad, why in (
+                ("BATCH_COMPLETE v1 total=22 passed=21 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT",
+                 "the pre-2026-12-07 tally, i.e. the head publish cell removed"),
                 ("BATCH_COMPLETE v1 total=22 passed=0 failed=0 skipped=22 "
-                 "category=MapRender scene=FLIGHT", "an all-skip batch"),
-                ("BATCH_COMPLETE v1 total=22 passed=20 failed=0 skipped=2 "
-                 "category=MapRender scene=FLIGHT", "a test that flipped to Skip"),
+                 "category=MapRender scene=FLIGHT", "an all-skip batch at the old total"),
                 ("BATCH_COMPLETE v1 total=21 passed=20 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-2026-11-24 tally, i.e. the icon reveal cell removed"),
                 ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
-                ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
-                 "category=MapRender scene=FLIGHT",
-                 "the pre-2026-11-12 tally, i.e. the RouteLineDraw pair back"),
-                ("BATCH_COMPLETE v1 total=21 passed=0 failed=0 skipped=21 "
+                ("BATCH_COMPLETE v1 total=23 passed=0 failed=0 skipped=23 "
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
-                ("BATCH_COMPLETE v1 total=21 passed=19 failed=0 skipped=2 "
-                 "category=MapRender scene=FLIGHT",
-                 "a test that flipped to Skip at this total"),
+                ("BATCH_COMPLETE v1 total=23 passed=21 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test flipped to Skip"),
                 ("BATCH_COMPLETE v1 total=23 passed=22 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
-                ("BATCH_COMPLETE v1 total=22 passed=21 failed=0 skipped=1 "
+                ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
+            self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
+
+    def test_the_head_publish_arm_reds_when_the_cell_proves_nothing(self):
+        pat = next(p for p in self.required if "PolylineHeadPublish" in p)
+        good = S17_EXPECTED_HEAD_PUBLISH_LINE
+        self.assertIsNotNone(re.search(pat, good))
+        for repl, why in (
+                (("bodyFixed compared=5", "bodyFixed compared=0"),
+                 "the body-fixed leg never compared"),
+                (("anchored compared=5", "anchored compared=0"),
+                 "the anchored leg never compared"),
+                (("anchoredFrames=5", "anchoredFrames=0"),
+                 "the anchored leg drew body-fixed (the slerp path never ran)"),
+                (("anchoredFrames=0 lastRead=point;", "anchoredFrames=2 lastRead=point;"),
+                 "the body-fixed leg published as anchored")):
+            bad = good.replace(*repl)
+            self.assertNotEqual(good, bad)
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
     def test_the_icon_reveal_arm_reds_when_the_icon_is_not_placed(self):
