@@ -26,7 +26,8 @@ namespace Parsek.Tests
     ///
     /// A deliberate change re-pins with PARSEK_SPLIT_PINS_WRITE=1 and is named in the commit;
     /// the dispatch members design 1.5 lists (UsesBurnCutRules, the two stamps) are expected to
-    /// re-pin in build step 4, with the row pins unchanged as the proof.
+    /// re-pin in build step 4, and SplitRuleVersionCurrent in build step 5 (the flip to 4), with
+    /// the row pins unchanged as the proof.
     /// </summary>
     [Collection("Sequential")]
     public class SplitRuleFrozenProofTests : IDisposable
@@ -175,7 +176,7 @@ namespace Parsek.Tests
                     RecordingStore.CommittedRecordings.ToList(), forcedVersion);
                 if (forcedVersion == SplitRuleV4.Version)
                 {
-                    // Version 4 (build step 4): the current version raised by the test hook, every
+                    // Version 4 (current since build step 5; the hook keeps the cell independent of it), every
                     // row pending as its first stamp leaves it, the commit's marker per tree.
                     SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
                     foreach (Recording r in RecordingStore.CommittedRecordings) r.SplitPending = true;

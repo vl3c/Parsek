@@ -1,0 +1,41 @@
+## organized version-4 fixtures
+# harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
+line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
+  edge 36.8 Prelaunch > Ascent miss
+  edge 213.1 Ascent > Circularization row
+  edge 299.7 Circularization > Orbit row
+  edge 1871.8 Orbit > Transfer row
+  edge 21555.4 Transfer > Descent row
+  edge 23009.3 Descent > SurfaceStay row
+  off-edge 4897.3
+  off-edge 22843.0
+## lane hosts forced to version 4
+# harness/fixtures/saves/bdock-recorded edges=9 on-row=5
+line 788554a928324f148dd313dd26322638/a32f62f52dc84d6a94daf93460ec6548 rows=2 span=[26.0,387.0]
+  edge 28.0 Prelaunch > Ascent miss
+  edge 196.3 Ascent > Circularization row
+  edge 381.3 Circularization > Orbit miss
+line 788554a928324f148dd313dd26322638/b07cfd6cc27d47e7a6fb497d9836e665 rows=1 span=[382.2,387.0]
+line 8c677bba0ec04e558c6ebec4ad8c3c9f/500c0ba9c18b4e2f96d64dd4d3b40b63 rows=1 span=[692.8,8951.5]
+line 8c677bba0ec04e558c6ebec4ad8c3c9f/5157d6555bd3499592c46d8508dbedf4 rows=5 span=[391.1,8951.5]
+  edge 392.0 Prelaunch > Ascent miss
+  edge 568.2 Ascent > Circularization row
+  edge 691.8 Circularization > Orbit row
+  edge 7743.6 Orbit > Rendezvous miss
+  edge 8949.3 Rendezvous > Docked row
+  edge 8950.6 Docked > Orbit row
+# harness/fixtures/saves/minmus-mun-recorded edges=2 on-row=0
+line fa7c9d0c50f74187b31d99b9080eb99e/cbb8e08733f746afa9e367af18a5c2cf rows=1 span=[277206.5,745638.1]
+  edge 280384.9 Orbit > Transfer miss
+  edge 745576.8 Transfer > Orbit miss
+# harness/fixtures/saves/mun-landing-recorded edges=7 on-row=6
+line 0da22482a8a648c6835b7bcd6b0f200d/61f3775361fe4130a66a69b1425b7209 rows=9 span=[34.5,23157.9]
+  edge 39.4 Prelaunch > Ascent miss
+  edge 212.2 Ascent > Circularization row
+  edge 298.9 Circularization > Orbit row
+  edge 1870.9 Orbit > Transfer row
+  edge 21591.9 Transfer > Orbit row
+  edge 21773.2 Orbit > Descent row
+  edge 23143.0 Descent > SurfaceStay row
+  off-edge 4896.5
+  off-edge 22971.7

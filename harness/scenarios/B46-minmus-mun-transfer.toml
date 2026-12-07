@@ -170,11 +170,21 @@ required  = [
   "SOI change boundary suppressed in tree mode: Kerbin to Mun",
   "CommitTreeFlight: starting tree commit at UT=",
   "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Mun",
+  # SPLIT RULE VERSION 4 (PRE-REGISTERED 2026-12-06, design-split-rule-v4.md 7.3 step 5;
+  # NOT FLOWN): the commit's pass judged the flight and organized every row. Minmus to
+  # Mun is a transfer between two children of Kerbin, one row by ruling (design 8.0
+  # item 2, guards G1 / G3), so the forbidden list below refuses any placed version-4
+  # cut. Matched by xUnit `SplitRuleV4FixtureAlignmentTests.LaneLogTokens_PinnedInTheSpecs_MatchTheVersion4PassLog`
+  # against the version-4 pass over this lane's last produced save, `minmus-mun-recorded`
+  # (one row, inside the count window above).
+  "Split rules v4: judged lines=[1-9]",
+  "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "SOI change boundary suppressed in tree mode: \\w+ to Sun",
   "SOI change boundary suppressed in tree mode: Sun to \\w+",
+  "Maneuver cut placed: rec=\\w+ ut=[0-9.]+ rule=\\S+ placed=",
 ]
 
 [expectations.rewind]

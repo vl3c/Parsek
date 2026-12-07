@@ -27170,7 +27170,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
     GATED = {
         "PWR-2-physwarp-ascent-medium.toml": (9, 9, "b2_decide", False),
         "B4-reentry-splashdown.toml": (11, 11, "b4_decide", True),
-        "B5-mun-flyby.toml":          (11, 11, "b5_decide", True),
+        "B5-mun-flyby.toml":          (12, 12, "b5_decide", True),
         "B6-minmus-flyby.toml":       (11, 11, "b5_decide", True),
         "B7-duna-flyby.toml":         (10, 10, "b5_decide", True),
     }
@@ -27193,9 +27193,10 @@ class DebrisPopulationGateTests(unittest.TestCase):
     # (reading 2026-10-01_1143, confirmed 2026-10-01_2023 PASS at 11). Split rule version
     # 3 adds the orbit-insertion cut on B5 / B6 / B7 / PWR-2 and the departure cut on B5 / B6
     # (B7's departure stays inside its interplanetary transfer row; PWR-2 never leaves its
-    # orbit): each re-pinned exact.
+    # orbit): each re-pinned exact. Split rule version 4 (current since 2026-12-06) adds
+    # B5's fourth: a transfer | transfer cut at the course correction (PRE_REGISTERED).
     OPTIMIZER_SPLITS = {"B7-duna-flyby.toml": 2, "B4-reentry-splashdown.toml": 2,
-                        "B5-mun-flyby.toml": 3, "B6-minmus-flyby.toml": 3,
+                        "B5-mun-flyby.toml": 4, "B6-minmus-flyby.toml": 3,
                         "PWR-2-physwarp-ascent-medium.toml": 2}
 
     # spec -> (measured count, the PASS run ids it was read from). Every value is
@@ -27226,6 +27227,18 @@ class DebrisPopulationGateTests(unittest.TestCase):
         "B6-minmus-flyby.toml":       (11, ("2026-11-23_0858_B6-minmus-flyby",)),
         # 8 recordings plus two optimizer splits (OPTIMIZER_SPLITS).
         "B7-duna-flyby.toml":         (10, ("2026-11-23_0828_B7-duna-flyby",)),
+    }
+
+    # spec -> (pre-registered count, its derivation): a window moved by a split rule
+    # change before any flight on the new build measured it. The spec's floor must equal
+    # it, and it must be the MEASURED count above plus the rows the rule change adds, so a
+    # pre-registration cannot hide a population change. Delete the entry and replace the
+    # MEASURED row with the first PASS on the new pin.
+    PRE_REGISTERED = {
+        "B5-mun-flyby.toml": (12, 1, "split rule version 4 (design-split-rule-v4.md 7.3 "
+                              "step 5): one transfer | transfer cut at the course "
+                              "correction, derived by xUnit SplitRuleV4FixtureAlignmentTests "
+                              "from its analog CS-5 (cs-career-mun1, 16 -> 17)"),
     }
 
     CELL = "parent-anchored-debris"
@@ -27483,6 +27496,12 @@ class DebrisPopulationGateTests(unittest.TestCase):
             with self.subTest(spec=name):
                 self.assertTrue(run_ids, "a measurement needs a run id to cite")
                 count = load_spec(name)["expectations"]["recordings"]["count"]
+                if name in self.PRE_REGISTERED:
+                    pinned, added, _why = self.PRE_REGISTERED[name]
+                    self.assertEqual(measured + added, pinned,
+                                     "%s: a pre-registered count is the measured one plus "
+                                     "the rows the rule change adds" % name)
+                    measured = pinned
                 self.assertEqual(
                     measured, count["min"],
                     "%s: measured %d on %s but floors at %d. The MEASUREMENT "

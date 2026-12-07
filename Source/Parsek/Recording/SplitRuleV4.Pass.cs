@@ -14,8 +14,8 @@ namespace Parsek
     internal static partial class SplitRuleV4
     {
         /// <summary>Test hook: when above zero, <c>RecordingOptimizer.SplitRuleVersionCurrent</c>
-        /// reads this version (the version-4 build cells force 4). Zero in every player build;
-        /// no setting or environment hook writes it.</summary>
+        /// reads this version (a cell that pins the version-3 stamps forces 3). Zero in every
+        /// player build; no setting or environment hook writes it.</summary>
         internal static int CurrentVersionForTesting;
 
         /// <summary>One kept cut of the pass's cut set, with the fences that bound its
@@ -78,6 +78,8 @@ namespace Parsek
                 anyPending = IsPendingRow(recordings[i]) && JudgmentCovers(recordings[i]);
             if (!anyPending) return;
 
+            // R8 (design 7.1): the judgment is timed so a large career's cost reads off the log.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var state = new PassState();
             List<RecordingSupersedeRelation> rels = supersedes?.ToList() ?? new List<RecordingSupersedeRelation>();
             var seenTrees = new HashSet<string>(StringComparer.Ordinal);
@@ -128,9 +130,10 @@ namespace Parsek
                 }
             }
             activePass = state;
+            clock.Stop();
             ParsekLog.Info("Optimizer", string.Format(CultureInfo.InvariantCulture,
-                "Split rules v4: judged lines={0} pending-pieces={1} normalized={2} cut-set={3} held-trees={4}",
-                state.Lines, pendingPieces, normalized, state.Cuts, state.HeldTrees.Count));
+                "Split rules v4: judged lines={0} pending-pieces={1} normalized={2} cut-set={3} held-trees={4} ms={5:F1}",
+                state.Lines, pendingPieces, normalized, state.Cuts, state.HeldTrees.Count, clock.Elapsed.TotalMilliseconds));
         }
 
         private static void AddLineOf(PassState state, string recId, string lineKey)

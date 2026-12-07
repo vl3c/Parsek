@@ -2933,6 +2933,60 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "d9b5675fc64f439aa5fff170f72d6ad4"],
             "schemaGeneration": 4,
         },
+        # --- THE SPLIT-RULE-VERSION-4 MUN LANDING ------------------------
+        # PROVENANCE: mun-landing-recorded-v4 <- B13-mun-landing, run
+        # 2026-12-07_0054, PASS (mission OK, recordings.count 15 inside the
+        # widened 15..16 window), --keep-parsek through the
+        # --expect-situation LANDED gate, from the run's own `_save`
+        # snapshot. Flown on branch v4-step5 at fdadfceaa, whose C# source is
+        # build 496c94ba8 (`SplitRuleVersionCurrent` = 4), copy lease on
+        # stock-minimal, deployed DLL sha256 9f18576f86cf... A NEW fixture
+        # beside `mun-landing-recorded`, never over it: that one's consumers
+        # (V23M, V23T, FW-6, KSS-1, ...) and pins stay.
+        #
+        # The same flight profile as `mun-landing-recorded`, committed under
+        # split rule version 4, so every row carries `splitRuleVersion = 4`,
+        # none is left `splitPending`, and the main craft is EIGHT chain
+        # segments (chain 37e99f28...): ascent | circularization 213.06,
+        # circularization | orbit 300.75 (A1), orbit | transfer 1872.81
+        # (L1), transfer | transfer 4897.29 (L2, the course correction),
+        # transfer | descent 21556.38 (L4 at the capture's start: this
+        # flight held its Mun parking orbit about 60 s, under the 120 s
+        # maneuver gap, so the capture and the descent burn are one
+        # maneuver and the parking orbit gets no row), descent | approach
+        # 22843.03, approach | surface 23009.27. 15 recordings = 8 chain
+        # segments + 7 debris. `trees` is 1 although the file holds TWO
+        # RECORDING_TREE nodes: the second is the in-flight copy
+        # (isActive = True) of the same tree id 397664441cc1..., so every
+        # recording id is reported twice (as on every B13 run since
+        # 2026-11-01). Landed 1 = the last chain segment cd455703...;
+        # Destroyed 7 = the seven debris rows; the other seven chain
+        # segments carry no terminal state. Save clock 23,292.373.
+        # 54 authoritative sidecars over the 15 recordings.
+        "mun-landing-recorded-v4": {
+            "trees": 1, "committedTrees": 1, "recordings": 15,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1, "Destroyed": 7},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 54,
+            "recordingIds": ["308510df52c543728d7efaa468063968",
+                             "393200cba04b42ebbe55861f265cdd3b",
+                             "3e9e19817c34471f90f80ce39890588f",
+                             "42b4f70236ed4743bc793ec402485a92",
+                             "581b33b8273b4245b28cc05548dde594",
+                             "5d4a191c20714100af9f6885c424c288",
+                             "72c40072d3414c0fae0c3f4fec37cea5",
+                             "7f675750ef8a4128a72af5bf6131731f",
+                             "82d31ed81b394df2b3ed689267b9706b",
+                             "88e8b43e90254c4d83e26a8ee6b3bd08",
+                             "9aa2952b2294424bae9a7a8160b747fb",
+                             "b0c318450d144f8bade95a51f19ca011",
+                             "b852f161963f46bbb1646d797d27e95f",
+                             "beecb4a3c9a24d39a30421514fcd9208",
+                             "cd45570342c242b6bfd514fb8a7b0434"],
+            "schemaGeneration": 4,
+        },
         # --- THE FIRST FREE-PLAY SUBJECT (A NEW PROVENANCE CLASS) --------
         # PROVENANCE: duna-one-recorded <- THE OPERATOR'S OWN HAND-PLAYED
         # SESSION, snapshot `logs/2026-08-25_1537_s15-duna-one-manifest-run2`
