@@ -203,7 +203,8 @@ namespace Parsek.Tests
         public void Explanation_NamesTheCommittedFlight_AndTheDate()
         {
             var index = Index(Purchase(500, Booster, 800f, "rec-committed"));
-            var text = StockUiReservationPredicates.ExplainPartPurchase(index, Booster, 100, Fmt);
+            var text = ReservationExplanation.PartPurchase(
+                StockUiReservationPredicates.CommittedPartPurchaseAfter(index, Booster, 100), Fmt);
 
             Assert.Equal("Purchased on D5", text.Title);
             Assert.Equal("Purchased on D5, blocked by timeline until then.", text.Body);
@@ -213,7 +214,8 @@ namespace Parsek.Tests
         public void Explanation_KscRow_ReadsTheSameSentence()
         {
             var index = Index(Purchase(500, Pod, 1600f));
-            var text = StockUiReservationPredicates.ExplainPartPurchase(index, Pod, 100, Fmt);
+            var text = ReservationExplanation.PartPurchase(
+                StockUiReservationPredicates.CommittedPartPurchaseAfter(index, Pod, 100), Fmt);
             Assert.Equal("Purchased on D5, blocked by timeline until then.", text.Body);
         }
 

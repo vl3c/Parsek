@@ -604,8 +604,7 @@ namespace Parsek
         /// earliest <c>FundsSpending</c> / <c>Other</c> row for this part (key =
         /// <c>AvailablePart.name</c>, the runtime dot-form the capture stores), or null,
         /// whatever its cost or capture number (a zero-cost row is an identical part stock
-        /// bought free with a paid sibling). The R&amp;D purchase-all skip and the fallback
-        /// block text read it; the single purchase reads only the rows that hold it
+        /// bought free with a paid sibling). The R&amp;D purchase-all skip reads it; the single purchase reads only the rows that hold it
         /// (<see cref="IsPartPurchaseBlocked"/>), which is inert under bypass-entry-purchase.
         /// </summary>
         internal static CommittedFutureEntry CommittedPartPurchaseAfter(
@@ -652,14 +651,6 @@ namespace Parsek
             return CommittedPartPurchaseAfter(index, partName, currentUT) != null;
         }
 
-        internal static ReservationText ExplainPartPurchase(
-            CommittedFutureIndex index, string partName, double currentUT, Func<double, string> formatDate)
-        {
-            var holders = EarlierPurchaseHolders(index, CommittedFutureKind.PartPurchase, partName, currentUT);
-            return ReservationExplanation.PartPurchase(
-                holders.Count > 0 ? holders[0] : CommittedPartPurchaseAfter(index, partName, currentUT), formatDate);
-        }
-
         /// <summary>The part's allowed-earlier note, or null when no row is left to the
         /// purchase state rule.</summary>
         internal static string NotePartPurchase(
@@ -667,19 +658,6 @@ namespace Parsek
         {
             var rows = PurchasesLeftToPurchaseRule(index, CommittedFutureKind.PartPurchase, partName, currentUT);
             return rows.Count > 0 ? ReservationExplanation.PurchaseEarlierNote(rows[0], formatDate) : null;
-        }
-
-        /// <summary>
-        /// The committed part upgrade purchase still ahead of <paramref name="currentUT"/>:
-        /// the earliest <c>FundsSpending</c> / <c>PartUpgrade</c> row for this upgrade (key =
-        /// the stock <c>PARTUPGRADE</c> name), or null, whatever its cost or capture number
-        /// (the fallback block text reads it).
-        /// </summary>
-        internal static CommittedFutureEntry CommittedPartUpgradePurchaseAfter(
-            CommittedFutureIndex index, string upgradeName, double currentUT)
-        {
-            if (index == null || string.IsNullOrEmpty(upgradeName)) return null;
-            return index.FirstFuture(CommittedFutureKind.PartUpgradePurchase, upgradeName, currentUT);
         }
 
         /// <summary>
@@ -700,16 +678,6 @@ namespace Parsek
         {
             if (bypassEntryPurchase || unlockedInStock) return false;
             return EarlierPurchaseHolders(index, CommittedFutureKind.PartUpgradePurchase, upgradeName, currentUT).Count > 0;
-        }
-
-        /// <summary>The part upgrade's block text over its first holding row.</summary>
-        internal static ReservationText ExplainPartUpgradePurchase(
-            CommittedFutureIndex index, string upgradeName, double currentUT, Func<double, string> formatDate)
-        {
-            var holders = EarlierPurchaseHolders(index, CommittedFutureKind.PartUpgradePurchase, upgradeName, currentUT);
-            return ReservationExplanation.PartUpgradePurchase(
-                holders.Count > 0 ? holders[0] : CommittedPartUpgradePurchaseAfter(index, upgradeName, currentUT),
-                formatDate);
         }
 
         /// <summary>The part upgrade's allowed-earlier note, or null.</summary>
