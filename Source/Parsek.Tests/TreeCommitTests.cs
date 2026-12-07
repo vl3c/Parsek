@@ -1163,6 +1163,8 @@ namespace Parsek.Tests
                 ChildRecordingIds = new List<string> { "rec_refly" }
             });
 
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             PendingTreeSlot.StashPendingTree(replacement);
             TreeCommitService.CommitPendingTree();
 
@@ -1170,6 +1172,11 @@ namespace Parsek.Tests
             Assert.Single(RecordingStore.CommittedTrees);
             Assert.Same(replacement, RecordingStore.CommittedTrees[0]);
             Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
+            // The designed append of a committed tree flown again logs at Info, not Warn.
+            Assert.Contains(logLines, l => l.Contains("[INFO][RecordingStore]")
+                && l.Contains("already committed with a different topology"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]")
+                && l.Contains("already committed with a different topology"));
             Assert.Contains(RecordingStore.CommittedRecordings,
                 r => r.RecordingId == "rec_refly");
 

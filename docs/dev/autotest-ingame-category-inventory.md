@@ -238,7 +238,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `TestRunner` | 2 | 2 | 2 | 2 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `TestRunnerIsolation` | 2 | 1 | 2 | 1 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 2 at FLIGHT - the SPACECENTER cell scene-skips) + LT-2-long-tail-spacecenter (MULTI, flown 2026-09-07, executes 1 of 2 at SPACECENTER - the in-memory-restore gate cell self-skips pending its own green run) | B |
 | `Timeline` | 1 | 1 | 1 | 1 | 0 | 1 | ST-1-storage-timeline-ingame (MULTI, authored 2026-09-25 by coverage wave 4, LIVE-PROVEN the same day: reading `2026-09-25_2043`, armed `2026-09-25_2049` PASS attempt 1, executes 1 of 1 - the whole category at FLIGHT with zero skips, pinned whole. `TimelineProjectsEffectiveLedger` is the D15 `timeline-projection` cell. Its first flight, on the pre-fix DLL (`2026-09-25_2039`), FAILED on a real defect - KerbalExperience rows rendered as raw `KerbalExperience` LegacyEvent rows (todo TIMELINE-KERBAL-EXPERIENCE-RAW-ROW, fixed in the same PR). PROMOTED to bucket **A** (A3) by the armed flight, on the promotion rule below) | A |
-| `TrackingStation` | 10 | 0 | 0 | 9 | 1 | 3 | H23 | A |
+| `TrackingStation` | 11 | 0 | 0 | 10 | 1 | 4 | H23 (2026-12-05, map icons step 4: an eleventh cell, `TrackingStationGhostRowAndIconClick_OpenPopup`, never flown, pin `total=11` interim: an orbiting synthetic ghost's "Ghost: <name>" list row click, a second click on the same row, and its icon click each open the ghost popup; it self-skips when the Tracking Station filter hides the ghost's vessel type) | A |
 | `TrajectoryMath` | 8 | 8 | 8 | 8 | 0 | 0 | H7 | A |
 | `TreeIntegrity` | 4 | 4 | 4 | 4 | 0 | 3 | H49 (flown 2026-08-28, executes 4 of 4) | A |
 | `TreeRestoreCoroutine` | 3 | 3 | 0 | 0 | 0 | 3 | LT-5-long-tail-playback-flight (MULTI, appended 2026-11-16 by test gap audit B11 and MEASURED the same day: reading run `2026-11-16_2036`, PASS attempt 1, 122 s, `total=3 passed=3 failed=0 skipped=0` - every cell ran and passed - pinned whole. PROMOTED to bucket **A** (A3) by that run, on the promotion rule below). Was NOT DRIVEN (wave-2 refactor W8b-2, 2026-11-10, branch `refactor-w8b2-restore-pending`). Three FLIGHT cells that drive the REAL `ParsekFlight.RestoreActiveTreeFromPending` coroutine over a synthetic pending tree and put the pending slot back afterwards: the no-pending-tree skip, the unresolvable active recording (tree left in Limbo) and the 3 s give-up over a recording that shares the active vessel's pid but carries another launch guid (each guid reject logged once across the polled frames). The characterization for the coroutine's extraction into decision units; the success and fresh-rollout paths change the live session and are left to the quickload lanes. Its own category so no pinned `BATCH_COMPLETE` tally moves. Self-skips with a real pending tree, a running restore, a pending rewind invocation or a live Re-Fly session. | A |
@@ -253,11 +253,13 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-07: **159 categories / 750 declarations**.
-Buckets **A 124 categories (448 declarations)**, **B 31 categories (294 declarations)**,
+Totals, re-derived from the table on 2026-12-07: **159 categories / 751 declarations**.
+Buckets **A 124 categories (449 declarations)**, **B 31 categories (294 declarations)**,
 **C 4 categories (8 declarations)**: on 2026-12-07 the FLIGHT polyline head publish cell made
-`MapRender` 23 (lane S1.7 on an interim split, todo MAP-ICON-POLYLINE-HEAD-PUBLISH; B 293 -> 294,
-749 -> 750 declarations). Before it, on 2026-12-05 the FLIGHT category `GhostMapLoad` 2 (wired
+`MapRender` 23 (lane S1.7, todo MAP-ICON-POLYLINE-HEAD-PUBLISH; B 293 -> 294, 750 -> 751
+declarations). Before it, on 2026-12-05 the TRACKSTATION ghost row and icon popup cell made
+`TrackingStation` 11 (lane H23; A 448 -> 449, 749 -> 750 declarations), and before that, on
+2026-12-05 the FLIGHT category `GhostMapLoad` 2 (wired
 into `GC-4-vessel-cycle-skips-ghost-marker`, todo GHOST-MAP-VESSEL-NEVER-LOADED; A 123 -> 124,
 446 -> 448; 158 -> 159 categories, 747 -> 749 declarations). Before it, on 2026-12-04 the FLIGHT probe-lens cell made `GhostMap` 26
 (lanes S1.6 and H44; B 292 -> 293, 746 -> 747 declarations). Before it, on 2026-12-02 the FLIGHT category `GhostWarpFx` 1 (wired into
@@ -980,7 +982,7 @@ of its cells carry run-time Skip guards that only the fixture rules out.
 | `H19-recording-finalization` | RecordingFinalization | 3 | BackgroundRecorder finalization-cache apply: destroyed-tail trim, stable-cache Orbiting, crash-tail append |
 | `H20-eva-spawn-position` | EvaSpawnPosition | 2 | The category the 2026-07-25 EVA decision deferred to a dedicated batch-only spec; runs from the crewed landed pod host |
 | `H22-ui-complexity-mode` | UiComplexityMode | 4 | The LIVE `InputLockManager`, which headless xUnit structurally cannot reach: entering Basic must force-close every gated window AND leave no Parsek control lock held, or the player's mouse soft-locks for the rest of the scene session |
-| `H23-tracking-station` | TrackingStation | 10 | The TRACKSTATION scene itself, unreachable by any driven run until R12. The TS scene host, the span-clock TS seam, the synthetic-ghost ProtoVessel lifecycle and Fly-strip, and the map/TS render tracer's LIVE Vectrosity line truth. Note it breaks A1's shape: its `LoadGame` carries `scene = "trackstation"`, so it is the only spec here whose batch runs outside FLIGHT |
+| `H23-tracking-station` | TrackingStation | 11 | The TRACKSTATION scene itself, unreachable by any driven run until R12. The TS scene host, the span-clock TS seam, the synthetic-ghost ProtoVessel lifecycle and Fly-strip, the ghost row and icon click popup, and the map/TS render tracer's LIVE Vectrosity line truth. Note it breaks A1's shape: its `LoadGame` carries `scene = "trackstation"`, so it is the only spec here whose batch runs outside FLIGHT |
 
 PHASE-4 WAVE 1 (2026-08-29) MOVED FOURTEEN CATEGORIES OUT OF B, and the split is
 worth reading because only TEN of them landed in A. A category joins A when a lane

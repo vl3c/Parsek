@@ -91,6 +91,8 @@ phase vessel-names
 call VesselNameStore.Load
 phase recording-trees
 call ParsekScenario.LoadRecordingTrees
+phase vessel-names-load-apply
+call VesselNameStore.ApplyNamesForLoad
 call InertRecordingTrees.TakeLoadNotice
 phase sanitize-nonloopable-loop
 call RecordingStore.SanitizeNonLoopableLoopPlayback
@@ -107,6 +109,8 @@ call ParsekScenario.TryRestoreActiveTreeNode
 phase cold-attempt-events
 call ParsekScenario.ApplySaveAttemptEventsAfterActiveTreeRestore
 call ParsekScenario.TryRestorePendingTreeNode
+phase vessel-names-restored-tree-apply
+call VesselNameStore.ApplyNamesForLoad
 phase milestones
 call MilestoneStore.RestoreMutableState
 phase ledger-load
@@ -323,6 +327,8 @@ call ParsekScenario.TryRestoreActiveTreeNode
 call ParsekScenario.TryRestorePendingTreeNode
 call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
+phase vessel-names-restored-tree-apply
+call VesselNameStore.ApplyNamesForLoad
 phase in-session-handoff-step-b
 call ParsekScenario.ApplyInSessionStagedStateHandoffStepB
 phase revert-classification
@@ -476,6 +482,8 @@ call ParsekScenario.TryRestoreActiveTreeNode
 call ParsekScenario.TryRestorePendingTreeNode
 call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
+phase vessel-names-restored-tree-apply
+call VesselNameStore.ApplyNamesForLoad
 phase in-session-handoff-step-b
 call ParsekScenario.ApplyInSessionStagedStateHandoffStepB
 phase revert-classification
@@ -632,6 +640,8 @@ call ParsekScenario.TryRestoreActiveTreeNode
 call ParsekScenario.TryRestorePendingTreeNode
 call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
+phase vessel-names-restored-tree-apply
+call VesselNameStore.ApplyNamesForLoad
 phase in-session-handoff-step-b
 call ParsekScenario.ApplyInSessionStagedStateHandoffStepB
 phase revert-classification
@@ -802,6 +812,8 @@ call ParsekScenario.TryRestoreActiveTreeNode
 call ParsekScenario.TryRestorePendingTreeNode
 call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
+phase vessel-names-restored-tree-apply
+call VesselNameStore.ApplyNamesForLoad
 phase in-session-handoff-step-b
 call ParsekScenario.ApplyInSessionStagedStateHandoffStepB
 phase revert-classification
@@ -956,6 +968,8 @@ call ParsekScenario.TryRestoreActiveTreeNode
 call ParsekScenario.TryRestorePendingTreeNode
 call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
+phase vessel-names-restored-tree-apply
+call VesselNameStore.ApplyNamesForLoad
 phase in-session-handoff-step-b
 call ParsekScenario.ApplyInSessionStagedStateHandoffStepB
 phase revert-classification

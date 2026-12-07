@@ -2093,6 +2093,49 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ClassifyBoundaryDiscontinuity_OneTickAtSpeed_TaggedAdjacentSamples()
+        {
+            // Steam play test 2026-12-07: a debris Relative -> Absolute seam one physics tick
+            // (0.02 s) apart at ~1000 m/s measured 20.07 m, ratio 1.00. That is two adjacent
+            // samples of a moving vessel, not a frame bug.
+            var prev = MakeSectionWithFrame(100.00, 0, 0, 70000, new Vector3(1003.5f, 0, 0));
+            var next = MakeSectionWithFrame(100.02, 0, 0, 70020, new Vector3(1003.5f, 0, 0));
+            SessionMerger.ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev: true, discMeters: 20.07f,
+                out double dt, out double expected, out string cause);
+            Assert.InRange(dt, 0.0199, 0.0201);
+            Assert.InRange(expected, 20.0, 20.1);
+            Assert.Equal("adjacent-samples", cause);
+            Assert.True(SessionMerger.IsDesignedBoundaryDiscontinuityCause(cause));
+        }
+
+        [Fact]
+        public void ClassifyBoundaryDiscontinuity_OneTickJumpPastVelocity_StillFrameMismatch()
+        {
+            // Same tick, same speed, but a jump 3x what the velocity explains: a frame bug.
+            var prev = MakeSectionWithFrame(100.00, 0, 0, 70000, new Vector3(1000f, 0, 0));
+            var next = MakeSectionWithFrame(100.02, 0, 0, 70060, new Vector3(1000f, 0, 0));
+            SessionMerger.ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev: true, discMeters: 60f,
+                out double _, out double _, out string cause);
+            Assert.Equal("frame-mismatch", cause);
+            Assert.False(SessionMerger.IsDesignedBoundaryDiscontinuityCause(cause));
+        }
+
+        [Theory]
+        [InlineData(25.9f, "adjacent-samples")]   // bound is 1.25 x 20 + 1 = 26 m
+        [InlineData(26.5f, "frame-mismatch")]     // just past it
+        public void ClassifyBoundaryDiscontinuity_AdjacentSamplesBound(float disc, string expectedCause)
+        {
+            var prev = MakeSectionWithFrame(100.00, 0, 0, 70000, new Vector3(1000f, 0, 0));
+            var next = MakeSectionWithFrame(100.02, 0, 0, 70020, new Vector3(1000f, 0, 0));
+            SessionMerger.ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev: true, discMeters: disc,
+                out double _, out double _, out string cause);
+            Assert.Equal(expectedCause, cause);
+        }
+
+        [Fact]
         public void ClassifyBoundaryDiscontinuity_GapMatchesVelocity_TaggedUnrecordedGap()
         {
             // #449 reproducer: ~1s of unrecorded vessel motion at ~130 m/s after a
@@ -2354,13 +2397,14 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("unrecorded-gap", true)]
+        [InlineData("adjacent-samples", true)]
         [InlineData("sample-skip", false)]
         [InlineData("frame-mismatch", false)]
         [InlineData("save-load-teleport", false)]
         [InlineData("invalid-data", false)]
         [InlineData("prev-no-frames", false)]
         [InlineData(null, false)]
-        public void IsDesignedBoundaryDiscontinuityCause_OnlyTheUnrecordedGap(string cause, bool designed)
+        public void IsDesignedBoundaryDiscontinuityCause_OnlyTheVelocityExplainedCauses(string cause, bool designed)
         {
             Assert.Equal(designed, SessionMerger.IsDesignedBoundaryDiscontinuityCause(cause));
         }
