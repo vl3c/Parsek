@@ -1006,8 +1006,9 @@ or `TracedPathTreatment`.
   `VesselPrecalculate.MainPhysics` -> `OrbitDriver.UpdateOrbit`; the `Update` path skips packed
   vessels), the line Postfix once per render frame. Render frames with no FixedUpdate are ordinary
   (above the physics rate) and, in a paused game, every frame.
-- While the polyline owns the leg the drive defers to stock, which propagates the raw recorded epoch
-  at the live clock: the hidden icon of a loop-shifted ghost is far from its orbit. A fresh
+- While the polyline owns the leg the drive propagates the raw recorded epoch at the live clock (it
+  deferred to stock until step 6, which does the same propagation in `DriveAtLiveClock`): the hidden
+  icon of a loop-shifted ghost is far from its orbit. A fresh
   StockConic seed (`IsDirectorDriveActive`) says which conic the Director wants, never that the
   icon has been placed on it.
 - `EnsurePlacedForReveal` is the gate, before `drawIcons`, in `director-stockconic-visible` and
@@ -1023,6 +1024,54 @@ or `TracedPathTreatment`.
   ghost hidden or shown.
 - Stock draws the map node (`DrawNodes`) before the Postfix in the same `LateUpdate`, so `drawIcons`
   set on frame N shows from N + 1.
+
+### One placement record per ghost per frame (map icons step 6, 2026-12-07)
+
+- `Controllers/GhostIconPlacementPass.cs` (`[DefaultExecutionOrder(-45)]`, a DDOL `KSPAddon`,
+  FLIGHT and TRACKSTATION) runs in `LateUpdate` after the polyline decide pass (-50) and before
+  stock's `OrbitRendererBase.LateUpdate` (0). For every `ghostMapVesselPids` member it runs the line
+  branch classifier (`GhostOrbitLinePatch.ClassifyForPass`, the same branches and side effects the
+  Postfix ran), finds a pose when the branch is not a conic with its icon shown, and records one
+  `GhostIconPlacement` (`Ghost/GhostIconPlacement.cs`): `Conic`, `Placed`, `Fallback` or `Hidden`.
+- The mode rule is pure (`GhostIconPlacement.ResolveMode`): a conic branch with its icon shown is
+  `Conic`; the `terminal-visible` branch is `Conic` only when no recorded pose is at the head (a
+  recorded pose there makes it `Placed`, before the recording starts `Hidden`); every other branch
+  is `Placed` on a recorded or tail pose the writer accepted, `Hidden` before the recording, else
+  `Fallback`. The pose comes from the published polyline head while Parsek's line owns the phase,
+  else `GhostMapPlacementResolver.TryResolve` at the loop-mapped sample UT, else (flight) the ghost
+  mesh.
+- The pass writes the mode to the renderer before stock reads it: a frame that is not `Conic` sets
+  `drawMode = OFF` (the saved mode comes back on the next `Conic` frame) and the line off, never
+  `lineOpacity`; `Placed` shows `drawIcons = OBJ` and leaves the suppressed-icon set; `Fallback` and
+  `Hidden` show no stock icon. The line Postfix then enforces `line.active == (mode == Conic)` and
+  the same icons, from the pass's decision for this frame (or its own classification when the pass
+  has not seen the pid this frame).
+- `Controllers/GhostIconPlacedWriter.cs` places a `Placed` ghost: `UpdateFromStateVectors` at the
+  pose with a finite-difference velocity, nudged 0.5 m/s east when slower than that or radial (so
+  the reseed never divides by zero), rolled back to the last good elements when any reseeded element
+  is non-finite; the conic it replaced is held aside and restored on the first frame that is not
+  `Placed`, while the orbit is still the one the writer wrote. The drive Prefix re-applies the pose
+  on every physics tick of a `Placed` ghost (`TryReapplyPlaced`, a record of this frame or the one
+  before), except while the pass itself is classifying that pid.
+- The drive Prefix never returns `true` for a ghost: the traced-suppress, degenerate-orbit and
+  no-bounds paths propagate at the live clock themselves (`DriveAtLiveClock`) and a non-finite
+  result keeps the driver's last pose, so stock never removes a ghost's orbit driver for a NaN
+  orbit.
+- The plain marker (`ShouldDrawNonProtoMarkerForGhost`) draws exactly on a `Fallback` frame when the
+  pid has a record for this frame (`GhostIconPlacement.ShouldDrawPlainMarker`), and keeps the legacy
+  decision without one (a flight ghost with no map vessel). A vessel with no committed recording
+  behind its pid (a flight chain ghost) finds no pose, so off its conic it is `Fallback`. One record per frame is
+  one icon per ghost per frame.
+- `Patches/GhostIconStockMarksPatch.cs`: `GhostTargetApproachMarksPatch` (Prefix / Finalizer on the
+  private `OrbitTargeter.UpdateNodesAndVectors`) hides the closest-approach marks of a targeted
+  ghost whose fresh record is not `Conic` (they would sit on a conic nobody draws);
+  `GhostIconPlacedFadePatch` (Postfix on `OrbitRendererBase.SplineOpacityUpdate`) re-runs stock's
+  zoom fade for a `Placed` ghost against the planet's radius instead of the hidden conic's
+  semi-major axis, so the icon fades with the planet rather than with an orbit it is not on.
+- The situation (`GhostMapSituationPolicy.ResolveForVessel`) reads the record's altitude for the
+  inside-atmosphere test when the record has a pose (`GhostIconPlacement.ResolveInsideAtmosphere`),
+  else the orbit's own altitude; it no longer reads `staticPressurekPa`, which stock does not
+  refresh for an unloaded ghost.
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 

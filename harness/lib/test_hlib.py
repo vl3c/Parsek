@@ -26685,9 +26685,19 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # literally with the split regexed (S1.7 is in IngameBatchWiringGroupTests.INTERIM_PIN_IDS);
 # the line below is the predicted split and the head publish line is the shape the cell
 # prints (its numbers invented). Replace both with the first green flight's lines.
+# PREDICTED 2026-12-07 (later), NOT YET FLOWN: IconPlacementHandoffInGameTest (map icons
+# step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24 on the same
+# interim; its two required lines below are the shape the cell prints (pid invented).
 S17_EXPECTED_BATCH_LINE = (
-    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=24 passed=23 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_HANDOFF_PLACED_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=line pid=3794203339 mode=Placed"
+    " lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
+S17_EXPECTED_HANDOFF_CONIC_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=conic-2 pid=3794203339 mode=Conic"
+    " lineActive=True drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False"
+    " orbitFinite=True")
 S17_EXPECTED_HEAD_PUBLISH_LINE = (
     "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.012m"
     " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.087m anchoredFrames=5"
@@ -26742,7 +26752,9 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_MEASURED_REAIM_LINE, S17_MEASURED_BATCH_SKIP_LINE,
                          S17_MEASURED_BATCH_LINE,
                          S17_EXPECTED_ICON_REVEAL_LINE,
-                         S17_EXPECTED_HEAD_PUBLISH_LINE)) + "\n"
+                         S17_EXPECTED_HEAD_PUBLISH_LINE,
+                         S17_EXPECTED_HANDOFF_PLACED_LINE,
+                         S17_EXPECTED_HANDOFF_CONIC_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
@@ -26753,10 +26765,13 @@ class MapRenderParityScenarioTests(unittest.TestCase):
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
         self.assertIsNotNone(re.search(pat, S17_MEASURED_BATCH_LINE))
-        # While the split is interim (2026-12-07, until S1.7's first flight at total=23) a
+        # While the split is interim (2026-12-07, until S1.7's first flight at total=24) a
         # test that flips to Skip at this total is not caught here; the required
-        # PolylineHeadPublish line catches the new cell standing down.
+        # PolylineHeadPublish and IconPlacementHandoff lines catch the new cells standing down.
         for bad, why in (
+                ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT",
+                 "the pre-step-6 tally, i.e. the icon placement handoff cell removed"),
                 ("BATCH_COMPLETE v1 total=22 passed=21 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-2026-12-07 tally, i.e. the head publish cell removed"),
@@ -26765,14 +26780,36 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                 ("BATCH_COMPLETE v1 total=21 passed=20 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-2026-11-24 tally, i.e. the icon reveal cell removed"),
-                ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
+                ("BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
-                ("BATCH_COMPLETE v1 total=23 passed=0 failed=0 skipped=23 "
+                ("BATCH_COMPLETE v1 total=24 passed=0 failed=0 skipped=24 "
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
-                ("BATCH_COMPLETE v1 total=23 passed=22 failed=1 skipped=0 "
+                ("BATCH_COMPLETE v1 total=24 passed=23 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
-                ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
+                ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
+            self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
+
+    def test_the_handoff_arms_red_when_a_step_draws_wrong(self):
+        placed = next(p for p in self.required if "step=line" in p)
+        conic = next(p for p in self.required if "step=conic-2" in p)
+        self.assertIsNotNone(re.search(placed, S17_EXPECTED_HANDOFF_PLACED_LINE))
+        self.assertIsNotNone(re.search(conic, S17_EXPECTED_HANDOFF_CONIC_LINE))
+        for pat, good, repl, why in (
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("mode=Placed", "mode=Fallback"),
+                 "the line step fell back to the plain marker"),
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("lineActive=False", "lineActive=True"),
+                 "the stock line drew on a Placed frame"),
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("marker=False", "marker=True"),
+                 "the plain marker drew beside the stock icon"),
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("orbitFinite=True", "orbitFinite=False"),
+                 "the Placed reseed left a NaN orbit"),
+                (conic, S17_EXPECTED_HANDOFF_CONIC_LINE, ("drawMode=REDRAW_AND_RECALCULATE", "drawMode=OFF"),
+                 "the draw mode was not restored on the conic"),
+                (conic, S17_EXPECTED_HANDOFF_CONIC_LINE, ("mode=Conic", "mode=Placed"),
+                 "the ghost never went back to its conic")):
+            bad = good.replace(*repl)
+            self.assertNotEqual(bad, good)
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
     def test_the_head_publish_arm_reds_when_the_cell_proves_nothing(self):

@@ -96,6 +96,13 @@ tier = "daily"
 #   Predicted: 23 / 22 / 0 / 1. The new cell's own line is required below, so the cell
 #   standing down (or comparing on too few frames) reds the lane.
 #
+#   2026-12-07 (later): IconPlacementHandoffInGameTest was added (map icons plan step 6,
+#   todo MAP-ICON-ONE-PLACEMENT-RECORD), so the source derives total=24 = 0 scene-skipped
+#   + 1 batch-skipped + 23 executable. NOT YET FLOWN, still on the interim split above.
+#   Predicted: 24 / 23 / 0 / 1. The cell's Placed step and its return-to-conic step are
+#   required below, so the cell standing down, or either step drawing both icons, the
+#   stock line on a Placed frame or a non-finite orbit, reds the lane.
+#
 #   PredictedTailMapRender: body=Kerbin radius=600000 atm=70000 sma=840500
 #     ecc=0.296847 tail=[3811.9,5022.0] entry=4853.3 legs=2 arcs=1 hole=0.0s
 #     tailPts=26 worstBelowSurface=0.000m tol=0.457m
@@ -309,7 +316,9 @@ count = { min = 274, max = 274 }
 # All are ParsekLog.Info, so they survive with verbose off.
 required = [
   "BATCH_COMPLETE v1 .* failed=0\\b",
-  "BATCH_COMPLETE v1 total=23 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=MapRender scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=24 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=MapRender scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=line pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=conic-2 pid=\\d+ mode=Conic lineActive=True drawMode=REDRAW_[A-Z_]+ drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] PolylineHeadPublish: bodyFixed compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=0 lastRead=[a-z-]+; anchored compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=[1-9]\\d* lastRead=[a-z-]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconRevealDrive: pid=\\d+ frame=\\d+ staleMeters=[1-9][0-9]{5,} placedMeters=[0-9]\\.\\d+ drawIcons=OBJ suppressed=False lineActive=True testFrameUnchanged=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MultiBodyConcurrent Kerbin: pid=\\d+ body=Kerbin sampled=True skip=\\(none\\) hasMeas=True maxDev=[0-9.]+m tol=[0-9.]+m over=False",

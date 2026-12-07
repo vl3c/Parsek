@@ -1,0 +1,235 @@
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    /// <summary>
+    /// How a ghost map vessel is shown on one frame (map icons plan step 6). One mode per ghost
+    /// per frame, decided once by the placement pass
+    /// (<c>Parsek.GhostIconPlacementPass</c>, execution order -45: after the polyline decide pass
+    /// at -50 publishes its heads, before stock <c>OrbitRendererBase.LateUpdate</c> at 0 reads the
+    /// icon), and read by every surface that draws the ghost: the stock line, the stock icon and
+    /// Parsek's plain marker. One record feeding all three is what rules out two icons for one
+    /// ghost.
+    /// </summary>
+    internal enum GhostIconMode
+    {
+        /// <summary>Stock draws the ghost's conic line and its icon on it (the icon drive
+        /// places it).</summary>
+        Conic = 0,
+
+        /// <summary>Stock draws the icon at the pose the placement pass wrote; the line is
+        /// off.</summary>
+        Placed = 1,
+
+        /// <summary>No stock line or icon; Parsek's plain marker draws the ghost.</summary>
+        Fallback = 2,
+
+        /// <summary>Nothing draws the ghost (before its recording starts, or loop-hidden).</summary>
+        Hidden = 3,
+    }
+
+    /// <summary>
+    /// What the placement pass found as the ghost's pose this frame.
+    /// </summary>
+    internal enum GhostIconPoseKind
+    {
+        /// <summary>No pose was asked for (a conic frame).</summary>
+        None = 0,
+
+        /// <summary>A recorded pose: the published polyline head, the flight ghost model, or
+        /// the recorded samples.</summary>
+        Recorded = 1,
+
+        /// <summary>The recording's orbit tail past its recorded points.</summary>
+        Tail = 2,
+
+        /// <summary>Before the recording starts, or the loop clock hides the member.</summary>
+        BeforeStart = 3,
+
+        /// <summary>Past the recording's end with nothing to place it on.</summary>
+        PastEnd = 4,
+
+        /// <summary>Any other refusal of the placement resolver.</summary>
+        Refused = 5,
+    }
+
+    /// <summary>
+    /// One ghost map vessel's placement on one frame, and the per-scene store of the latest one
+    /// per ghost. The placement pass writes it through <see cref="Record"/>; the line Postfix,
+    /// the icon drive, the plain markers, the approach-mark and zoom-fade patches and the
+    /// situation policy read it.
+    /// </summary>
+    internal struct GhostIconPlacement
+    {
+        public uint Pid;
+        public int Frame;
+        public GhostIconMode Mode;
+
+        /// <summary>True when the stock icon is drawn this frame (Conic or Placed).</summary>
+        public bool Shown;
+
+        /// <summary>The line classifier's branch the mode came from.</summary>
+        public string Branch;
+
+        public GhostIconPoseKind PoseKind;
+
+        /// <summary>True when <see cref="BodyRelative"/>, <see cref="Body"/> and
+        /// <see cref="Altitude"/> hold the pose this frame (a Placed or Fallback frame with a
+        /// resolved pose).</summary>
+        public bool HasPose;
+
+        public CelestialBody Body;
+
+        /// <summary>The pose minus the body centre, world axes (the floating origin moves the
+        /// world position, not this).</summary>
+        public Vector3d BodyRelative;
+
+        /// <summary>Altitude of the pose above the body's sea level, metres.</summary>
+        public double Altitude;
+
+        /// <summary>The live UT the pose is for.</summary>
+        public double UT;
+
+        private static readonly Dictionary<uint, GhostIconPlacement> latest =
+            new Dictionary<uint, GhostIconPlacement>();
+
+        /// <summary>Number of ghosts with a stored placement (tests and diagnostics).</summary>
+        internal static int Count => latest.Count;
+
+        /// <summary>Stores <paramref name="placement"/> as its ghost's latest one.</summary>
+        internal static void Record(GhostIconPlacement placement)
+        {
+            latest[placement.Pid] = placement;
+        }
+
+        /// <summary>The ghost's placement, only when it was recorded on <paramref name="frame"/>.</summary>
+        internal static bool TryGetThisFrame(uint pid, int frame, out GhostIconPlacement placement)
+        {
+            if (latest.TryGetValue(pid, out placement) && placement.Frame == frame)
+                return true;
+            placement = default(GhostIconPlacement);
+            return false;
+        }
+
+        /// <summary>The ghost's latest placement, of any frame.</summary>
+        internal static bool TryGetLatest(uint pid, out GhostIconPlacement placement)
+        {
+            return latest.TryGetValue(pid, out placement);
+        }
+
+        /// <summary>Drops one ghost's placement (its map vessel is gone).</summary>
+        internal static void Forget(uint pid)
+        {
+            latest.Remove(pid);
+        }
+
+        /// <summary>Drops every placement (a scene change).</summary>
+        internal static void Clear()
+        {
+            latest.Clear();
+        }
+
+        internal static void ResetForTesting()
+        {
+            latest.Clear();
+        }
+
+        /// <summary>
+        /// PURE: is a placement recorded on <paramref name="recordFrame"/> the one a physics tick
+        /// on <paramref name="frame"/> re-applies? The pass writes in LateUpdate; the ticks of the
+        /// next frame run before the next pass, so the record of this frame or the one before
+        /// counts. An older record (the pass stopped placing the ghost) does not.
+        /// </summary>
+        internal static bool IsFreshForDrive(int recordFrame, int frame)
+        {
+            int age = frame - recordFrame;
+            return age == 0 || age == 1;
+        }
+
+        /// <summary>
+        /// PURE: does the placement pass need a pose for this frame? Only a conic frame whose
+        /// icon the drive placed, on a branch with recorded bounds, needs none. The terminal
+        /// branch (no bounds) asks too: it is Conic only when no recorded pose is at the head.
+        /// </summary>
+        internal static bool NeedsPose(bool conicBranch, bool conicIconShown, bool terminalBranch)
+        {
+            return !(conicBranch && conicIconShown && !terminalBranch);
+        }
+
+        /// <summary>
+        /// PURE: the mode for one ghost on one frame.
+        /// <list type="bullet">
+        /// <item>A conic branch whose icon the drive placed is Conic, except on the terminal
+        /// branch (a ghost with no recorded bounds, whose orbit came from a seed): there it is
+        /// Conic only when no recorded pose is at the head (past the end, on the orbit tail, or
+        /// any other refusal); a recorded pose places the icon there, and before the recording
+        /// starts the ghost is hidden. This is the two-icons fix: a terminal-orbit ghost early
+        /// in its flight no longer shows its icon on the seed conic while its recorded phase is
+        /// drawn elsewhere.</item>
+        /// <item>Every other frame takes its pose: a recorded or tail pose the writer accepted
+        /// is Placed, one it refused is Fallback; before the start (or loop-hidden) is Hidden;
+        /// any other refusal is Fallback, so the plain marker keeps its own route (the polyline
+        /// ride) as today.</item>
+        /// </list>
+        /// </summary>
+        internal static GhostIconMode ResolveMode(
+            bool conicBranch,
+            bool conicIconShown,
+            bool terminalBranch,
+            GhostIconPoseKind pose,
+            bool writerAccepted)
+        {
+            if (conicBranch && conicIconShown)
+            {
+                if (!terminalBranch)
+                    return GhostIconMode.Conic;
+                if (pose == GhostIconPoseKind.Recorded)
+                    return writerAccepted ? GhostIconMode.Placed : GhostIconMode.Fallback;
+                if (pose == GhostIconPoseKind.BeforeStart)
+                    return GhostIconMode.Hidden;
+                return GhostIconMode.Conic;
+            }
+            switch (pose)
+            {
+                case GhostIconPoseKind.Recorded:
+                case GhostIconPoseKind.Tail:
+                    return writerAccepted ? GhostIconMode.Placed : GhostIconMode.Fallback;
+                case GhostIconPoseKind.BeforeStart:
+                    return GhostIconMode.Hidden;
+                default:
+                    return GhostIconMode.Fallback;
+            }
+        }
+
+        /// <summary>
+        /// PURE: does Parsek's plain marker draw for a ghost that has a map vessel? With a
+        /// placement this frame, exactly on a Fallback frame: a Conic or Placed frame shows the
+        /// stock icon and a Hidden frame shows nothing. Without one (the pass did not see the
+        /// ghost this frame), <paramref name="legacyDecision"/> answers as before.
+        /// </summary>
+        internal static bool ShouldDrawPlainMarker(
+            bool hasPlacementThisFrame, GhostIconMode mode, bool legacyDecision)
+        {
+            return hasPlacementThisFrame ? mode == GhostIconMode.Fallback : legacyDecision;
+        }
+
+        /// <summary>
+        /// PURE: the situation policy's per-frame "inside the atmosphere" input. A placement
+        /// with a pose answers from its own body and altitude; otherwise the orbit's own
+        /// altitude at the current UT does (<paramref name="orbitInside"/>). Never the vessel's
+        /// measured static pressure: a ghost's transform is not where stock measures it.
+        /// </summary>
+        internal static bool ResolveInsideAtmosphere(
+            bool havePlacementPose,
+            bool placementBodyHasAtmosphere,
+            double placementAltitude,
+            double placementAtmosphereDepth,
+            bool orbitInside)
+        {
+            if (!havePlacementPose || double.IsNaN(placementAltitude)
+                || double.IsInfinity(placementAltitude))
+                return orbitInside;
+            return placementBodyHasAtmosphere && placementAltitude < placementAtmosphereDepth;
+        }
+    }
+}

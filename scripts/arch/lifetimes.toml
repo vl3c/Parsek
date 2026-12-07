@@ -946,3 +946,25 @@ reason = "the save hold; only the statics below are tagged (heldSaveFolder stays
 [type.fields]
 heldKind = "process: why the held save is held (failed backup or cold-load fault), set and cleared with heldSaveFolder; a held save stays held across its scene changes until a load from the main menu clears it"
 automationLoadFaultPhase = "load-transition: the command seam's one-shot load fault (LoadGame loadFault=<phase>), armed before a load and taken by the next OnLoad's context, or dropped by an inert one"
+
+[[type]]
+name = "Parsek.GhostIconPlacement"
+default = "scene"
+reason = "map icons step 6: the latest placement per ghost map vessel; cleared by the placement pass on a scene change, with the ghost map vessels and by GhostMapPresence.ResetForTesting"
+
+[[type]]
+name = "Parsek.GhostIconPlacedWriter"
+default = "scene"
+reason = "map icons step 6: the Placed writer's per-ghost pose and held conic, and the pid the pass is classifying; cleared by the placement pass on a scene change"
+
+[[type]]
+name = "Parsek.GhostIconPlacementPass"
+default = "process"
+reason = "the DontDestroyOnLoad placement pass singleton (KSPAddon once)"
+
+
+[[type]]
+name = "Parsek.Patches.GhostOrbitLinePatch"
+reason = "the ghost orbit line Postfix"
+[type.fields]
+passDecisions = "scene: the placement pass's line-branch decision of this frame per ghost, read back by the Postfix of the same frame; cleared by the pass on a scene change"

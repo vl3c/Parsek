@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
+  orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
   with free money; the button says so. (FACILITY-UPGRADE-EARLIER-THAN-COMMITTED)
 - **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**

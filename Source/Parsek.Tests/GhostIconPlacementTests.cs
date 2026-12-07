@@ -1,0 +1,541 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using Parsek.Patches;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Map icons step 6: one placement record per ghost map vessel per frame
+    /// (<see cref="GhostIconPlacement"/>) decides the stock line, the stock icon and Parsek's plain
+    /// marker together. These cells pin the pure halves: every line branch to its mode, the record
+    /// the pass builds, the renderer state the Postfix enforces, the marker rule, the Placed
+    /// writer's seed and roll-back rules, the approach-mark and zoom-fade decisions, the situation
+    /// input, and the Mun 4 two-icons shape (Vlad's report of 2026-12-05).
+    /// </summary>
+    [Collection("Sequential")]
+    public class GhostIconPlacementTests : IDisposable
+    {
+        private const uint Pid = 81_004u;
+
+        public GhostIconPlacementTests()
+        {
+            GhostIconPlacement.ResetForTesting();
+            GhostIconPlacedWriter.ResetForTesting();
+            GhostOrbitLinePatch.ResetPassDecisionsForTesting();
+        }
+
+        public void Dispose()
+        {
+            GhostIconPlacement.ResetForTesting();
+            GhostIconPlacedWriter.ResetForTesting();
+            GhostOrbitLinePatch.ResetPassDecisionsForTesting();
+        }
+
+        // ---- every line branch to a mode ----
+
+        /// <summary>
+        /// The shape each classifier branch produces (line on, icon on the conic, terminal), the
+        /// mode it gets for each pose the pass can find, and the line / icon the renderer then
+        /// draws. Columns of the pose: Recorded, Tail, BeforeStart, PastEnd, Refused.
+        /// </summary>
+        public static IEnumerable<object[]> Branches()
+        {
+            // Off the conic: the pose decides.
+            foreach (string r in new[]
+            {
+                "director-traced-path-suppress", "polyline-owns-phase", "below-atmosphere",
+                "terminal-below-atmosphere", "past-body-frame-end", "before-body-frame-start",
+                "stale-segment-awaiting-reseed", "post-polyline-release-grace",
+                "director-terminal-suppress",
+            })
+                yield return new object[] { r, false, false, false,
+                    "Placed", "Placed", "Hidden", "Fallback", "Fallback" };
+            // On the conic with the icon the drive placed: Conic whatever the pose.
+            foreach (string r in new[] { "director-stockconic-visible", "visible-body-frame", "parking-conic-loiter-hold" })
+                yield return new object[] { r, true, true, false,
+                    "Conic", "Conic", "Conic", "Conic", "Conic" };
+            // A conic branch whose reveal the drive refused: off the conic this frame.
+            foreach (string r in new[] { "director-stockconic-visible", "visible-body-frame" })
+                yield return new object[] { r, true, false, false,
+                    "Placed", "Placed", "Hidden", "Fallback", "Fallback" };
+            // The terminal branch: Conic only when no recorded pose is at the head.
+            yield return new object[] { "terminal-visible", true, true, true,
+                "Placed", "Conic", "Hidden", "Conic", "Conic" };
+        }
+
+        [Theory]
+        [MemberData(nameof(Branches))]
+        public void EveryBranch_MapsToAMode(
+            string branch, bool lineActive, bool iconShown, bool terminal,
+            string recorded, string tail, string beforeStart, string pastEnd, string refused)
+        {
+            var poses = new[]
+            {
+                GhostIconPoseKind.Recorded, GhostIconPoseKind.Tail, GhostIconPoseKind.BeforeStart,
+                GhostIconPoseKind.PastEnd, GhostIconPoseKind.Refused,
+            };
+            var expected = new[] { recorded, tail, beforeStart, pastEnd, refused };
+            for (int i = 0; i < poses.Length; i++)
+            {
+                GhostIconMode mode = GhostIconPlacement.ResolveMode(
+                    lineActive, iconShown, terminal, poses[i], writerAccepted: true);
+                Assert.True(expected[i] == mode.ToString(),
+                    branch + " pose=" + poses[i] + " expected " + expected[i] + " got " + mode);
+
+                // The renderer follows the mode: the line exactly on Conic.
+                GhostOrbitLinePatch.ResolveRendererState(true, mode, lineActive,
+                    iconShown ? OrbitRendererBase.DrawIcons.OBJ : OrbitRendererBase.DrawIcons.NONE,
+                    out bool line, out OrbitRendererBase.DrawIcons icons);
+                Assert.Equal(mode == GhostIconMode.Conic, line);
+                Assert.Equal(mode == GhostIconMode.Conic || mode == GhostIconMode.Placed,
+                    icons != OrbitRendererBase.DrawIcons.NONE);
+            }
+            Assert.Equal(!(lineActive && iconShown && !terminal),
+                GhostIconPlacement.NeedsPose(lineActive, iconShown, terminal));
+        }
+
+        [Fact]
+        public void WriterRefusal_IsFallback_NeverPlaced()
+        {
+            Assert.Equal(GhostIconMode.Fallback, GhostIconPlacement.ResolveMode(
+                false, false, false, GhostIconPoseKind.Recorded, writerAccepted: false));
+            Assert.Equal(GhostIconMode.Fallback, GhostIconPlacement.ResolveMode(
+                true, true, true, GhostIconPoseKind.Recorded, writerAccepted: false));
+        }
+
+        /// <summary>
+        /// The branch table above names every reason the classifier can write: a new branch reds
+        /// here until it is given a mode row.
+        /// </summary>
+        [Fact]
+        public void BranchTable_CoversEveryClassifierReason()
+        {
+            string src = File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs"));
+            int start = src.IndexOf("internal static LineBranchDecision ClassifyLineBranch(", StringComparison.Ordinal);
+            int end = src.IndexOf("internal static class GhostOrbitArcCheck", StringComparison.Ordinal);
+            Assert.True(start > 0 && end > start);
+            string body = src.Substring(start, end - start);
+            var reasons = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Match m in Regex.Matches(body, @"d\.Reason\s*=\s*([^;]+);"))
+                foreach (Match lit in Regex.Matches(m.Groups[1].Value, "\"([a-z-]+)\""))
+                    reasons.Add(lit.Groups[1].Value);
+            var table = new HashSet<string>(StringComparer.Ordinal);
+            foreach (object[] row in Branches())
+                table.Add((string)row[0]);
+            Assert.Equal(13, reasons.Count);
+            Assert.True(table.SetEquals(reasons),
+                "classifier reasons: " + string.Join(",", reasons) + " / table: " + string.Join(",", table));
+        }
+
+        // ---- the renderer without a placement ----
+
+        [Fact]
+        public void NoPlacement_TheBranchDrawsAsBefore()
+        {
+            GhostOrbitLinePatch.ResolveRendererState(false, GhostIconMode.Hidden, true,
+                OrbitRendererBase.DrawIcons.ALL, out bool line, out OrbitRendererBase.DrawIcons icons);
+            Assert.True(line);
+            Assert.Equal(OrbitRendererBase.DrawIcons.ALL, icons);
+        }
+
+        [Fact]
+        public void ConicFrame_KeepsTheBranchIcons_PlacedFrameIsObjOnly()
+        {
+            GhostOrbitLinePatch.ResolveRendererState(true, GhostIconMode.Conic, true,
+                OrbitRendererBase.DrawIcons.ALL, out _, out OrbitRendererBase.DrawIcons conic);
+            Assert.Equal(OrbitRendererBase.DrawIcons.ALL, conic);
+            GhostOrbitLinePatch.ResolveRendererState(true, GhostIconMode.Placed, true,
+                OrbitRendererBase.DrawIcons.ALL, out bool line, out OrbitRendererBase.DrawIcons placed);
+            Assert.False(line);
+            Assert.Equal(OrbitRendererBase.DrawIcons.OBJ, placed);
+        }
+
+        // ---- the record and the store ----
+
+        [Fact]
+        public void Store_ThisFrameAndLatest()
+        {
+            GhostIconPlacement.Record(new GhostIconPlacement { Pid = Pid, Frame = 10, Mode = GhostIconMode.Placed });
+            Assert.True(GhostIconPlacement.TryGetThisFrame(Pid, 10, out GhostIconPlacement p));
+            Assert.Equal(GhostIconMode.Placed, p.Mode);
+            Assert.False(GhostIconPlacement.TryGetThisFrame(Pid, 11, out _));
+            Assert.True(GhostIconPlacement.TryGetLatest(Pid, out _));
+            GhostIconPlacement.Forget(Pid);
+            Assert.False(GhostIconPlacement.TryGetLatest(Pid, out _));
+        }
+
+        [Theory]
+        [InlineData(10, 10, true)]
+        [InlineData(10, 11, true)]
+        [InlineData(10, 12, false)]
+        [InlineData(11, 10, false)]
+        public void FreshForDrive_IsThisFrameOrTheOneBefore(int recordFrame, int frame, bool fresh)
+        {
+            Assert.Equal(fresh, GhostIconPlacement.IsFreshForDrive(recordFrame, frame));
+        }
+
+        [Fact]
+        public void BuildRecord_CarriesThePoseOnlyWhenPlacedOrFallback()
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            var pose = new GhostIconPlacementPass.PoseResolution
+            {
+                Kind = GhostIconPoseKind.Recorded,
+                Body = kerbin,
+                BodyRelative = new Vector3d(0, 0, 650000.0),
+            };
+            GhostIconPlacement placed = GhostIconPlacementPass.BuildRecord(
+                Pid, 7, 100.0, "polyline-owns-phase", false, false, false, pose, writerAccepted: true);
+            Assert.Equal(GhostIconMode.Placed, placed.Mode);
+            Assert.True(placed.Shown);
+            Assert.True(placed.HasPose);
+            Assert.Equal(50000.0, placed.Altitude, 6);
+
+            GhostIconPlacement conic = GhostIconPlacementPass.BuildRecord(
+                Pid, 7, 100.0, "visible-body-frame", true, true, false, pose, writerAccepted: true);
+            Assert.Equal(GhostIconMode.Conic, conic.Mode);
+            Assert.True(conic.Shown);
+            Assert.False(conic.HasPose);
+        }
+
+        [Fact]
+        public void ResolverAnswer_ToPoseKind()
+        {
+            // (A Theory would put the internal enums on a public signature, CS0051.)
+            Assert.Equal(GhostIconPoseKind.Recorded, GhostIconPlacementPass.ClassifyResolverAnswer(
+                true, GhostMapPlacementResolver.PlacementSource.Samples,
+                GhostMapPlacementResolver.PlacementRefusal.None, 50.0, 0.0));
+            Assert.Equal(GhostIconPoseKind.Recorded, GhostIconPlacementPass.ClassifyResolverAnswer(
+                true, GhostMapPlacementResolver.PlacementSource.PolylineHead,
+                GhostMapPlacementResolver.PlacementRefusal.None, 50.0, 0.0));
+            Assert.Equal(GhostIconPoseKind.Recorded, GhostIconPlacementPass.ClassifyResolverAnswer(
+                true, GhostMapPlacementResolver.PlacementSource.MeshPose,
+                GhostMapPlacementResolver.PlacementRefusal.None, 50.0, 0.0));
+            Assert.Equal(GhostIconPoseKind.Tail, GhostIconPlacementPass.ClassifyResolverAnswer(
+                true, GhostMapPlacementResolver.PlacementSource.OrbitTail,
+                GhostMapPlacementResolver.PlacementRefusal.None, 50.0, 0.0));
+            Assert.Equal(GhostIconPoseKind.Tail, GhostIconPlacementPass.ClassifyResolverAnswer(
+                true, GhostMapPlacementResolver.PlacementSource.TailSlide,
+                GhostMapPlacementResolver.PlacementRefusal.None, 50.0, 0.0));
+            Assert.Equal(GhostIconPoseKind.BeforeStart, GhostIconPlacementPass.ClassifyResolverAnswer(
+                false, GhostMapPlacementResolver.PlacementSource.None,
+                GhostMapPlacementResolver.PlacementRefusal.OutsideRecording, 5.0, 10.0));
+            Assert.Equal(GhostIconPoseKind.PastEnd, GhostIconPlacementPass.ClassifyResolverAnswer(
+                false, GhostMapPlacementResolver.PlacementSource.None,
+                GhostMapPlacementResolver.PlacementRefusal.OutsideRecording, 50.0, 10.0));
+            Assert.Equal(GhostIconPoseKind.Refused, GhostIconPlacementPass.ClassifyResolverAnswer(
+                false, GhostMapPlacementResolver.PlacementSource.None,
+                GhostMapPlacementResolver.PlacementRefusal.CheckpointSection, 50.0, 10.0));
+        }
+
+        // ---- the plain marker: superset unless placed ----
+
+        [Fact]
+        public void PlainMarker_DrawsExactlyOnFallback()
+        {
+            Assert.True(GhostIconPlacement.ShouldDrawPlainMarker(true, GhostIconMode.Fallback, false));
+            Assert.False(GhostIconPlacement.ShouldDrawPlainMarker(true, GhostIconMode.Placed, true));
+            Assert.False(GhostIconPlacement.ShouldDrawPlainMarker(true, GhostIconMode.Conic, true));
+            Assert.False(GhostIconPlacement.ShouldDrawPlainMarker(true, GhostIconMode.Hidden, true));
+            Assert.True(GhostIconPlacement.ShouldDrawPlainMarker(false, GhostIconMode.Conic, true));
+            Assert.False(GhostIconPlacement.ShouldDrawPlainMarker(false, GhostIconMode.Fallback, false));
+        }
+
+        /// <summary>One icon at most per ghost per frame, whatever the record says.</summary>
+        [Fact]
+        public void NeverTheStockIconAndThePlainMarkerOnOneFrame()
+        {
+            foreach (GhostIconMode mode in Enum.GetValues(typeof(GhostIconMode)))
+            foreach (bool traced in new[] { false, true })
+            foreach (bool poly in new[] { false, true })
+            foreach (bool legacy in new[] { false, true })
+            {
+                GhostOrbitLinePatch.ResolveRendererState(true, mode, true,
+                    OrbitRendererBase.DrawIcons.OBJ, out _, out OrbitRendererBase.DrawIcons icons);
+                bool stockIcon = icons != OrbitRendererBase.DrawIcons.NONE;
+                bool marker = GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                    true, mode, traced, poly, legacy);
+                Assert.False(stockIcon && marker, mode + " draws both icons");
+                // Fallback draws the marker: no gap while the stock icon is off.
+                if (mode == GhostIconMode.Fallback)
+                    Assert.True(marker);
+            }
+        }
+
+        // ---- the Mun 4 report ----
+
+        /// <summary>
+        /// "Ghost: Mun 4 - SPL" (TS row "Orbiting Kerbin", MET 2m 26s) showed two icons. Its map
+        /// vessel came from the recording's terminal orbit (no recorded bounds, the terminal-visible
+        /// branch, drawIcons ALL) while Parsek's line drew the ascent and its plain marker rode the
+        /// line's head: stock propagated the seed orbit at the live clock for one icon, the marker
+        /// drew the other. Under the one-record rule the terminal branch is Conic only when no
+        /// recorded pose is at the head; here the published head is, so the ghost is Placed there,
+        /// the line is off and the plain marker does not draw: one icon, at the head.
+        /// </summary>
+        [Fact]
+        public void Mun4_OrbitingEndingRecordingEarlyInFlight_OneIconAtThePublishedHead()
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            var head = new Parsek.Display.PolylineHeadPoint
+            {
+                State = Parsek.Display.PolylineHeadState.OnLeg,
+                Frame = 4410,
+                HeadUT = 146.0,
+                Body = kerbin,
+                BodyName = "Kerbin",
+                BodyRelative = new Vector3d(12_000.0, 21_500.0, 628_000.0),
+            };
+            GhostMapPlacementResolver.GhostMapPlacement fromHead =
+                GhostMapPlacementResolver.PlacementFromPublishedHead(
+                    Parsek.Display.PolylineHeadRead.Point, head);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.PolylineHead, fromHead.Source);
+
+            var pose = new GhostIconPlacementPass.PoseResolution
+            {
+                Kind = GhostIconPoseKind.Recorded,
+                Source = fromHead.Source,
+                Body = fromHead.Body,
+                BodyRelative = fromHead.BodyRelative,
+            };
+            // The terminal-visible branch: line on, ALL icons, terminal.
+            GhostIconPlacement record = GhostIconPlacementPass.BuildRecord(
+                Pid, 4410, 146.0, "terminal-visible", conicBranch: true, conicIconShown: true,
+                terminalBranch: true, pose, writerAccepted: true);
+
+            Assert.Equal(GhostIconMode.Placed, record.Mode);
+            Assert.True(record.HasPose);
+            Assert.Equal(head.BodyRelative.x, record.BodyRelative.x);
+            Assert.Equal(head.BodyRelative.y, record.BodyRelative.y);
+            Assert.Equal(head.BodyRelative.z, record.BodyRelative.z);
+            Assert.Same(kerbin, record.Body);
+
+            GhostOrbitLinePatch.ResolveRendererState(true, record.Mode, true,
+                OrbitRendererBase.DrawIcons.ALL, out bool line, out OrbitRendererBase.DrawIcons icons);
+            Assert.False(line);
+            Assert.Equal(OrbitRendererBase.DrawIcons.OBJ, icons);
+
+            // The legacy marker rule drew (Parsek's line owned the phase); the record says no.
+            Assert.True(GhostMapPresence.ResolveMarkerDrawDecision(false, true, false));
+            bool marker = GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, record.Mode, false, true, false);
+            Assert.False(marker);
+            int icons_ = (icons != OrbitRendererBase.DrawIcons.NONE ? 1 : 0) + (marker ? 1 : 0);
+            Assert.Equal(1, icons_);
+
+            // The same ghost past its recording (the parked terminal ellipse) is Conic again.
+            var past = new GhostIconPlacementPass.PoseResolution { Kind = GhostIconPoseKind.PastEnd };
+            Assert.Equal(GhostIconMode.Conic, GhostIconPlacementPass.BuildRecord(
+                Pid, 9000, 5000.0, "terminal-visible", true, true, true, past, true).Mode);
+            // And before its recording starts, nothing draws for it.
+            var before = new GhostIconPlacementPass.PoseResolution { Kind = GhostIconPoseKind.BeforeStart };
+            Assert.Equal(GhostIconMode.Hidden, GhostIconPlacementPass.BuildRecord(
+                Pid, 1, 0.0, "terminal-visible", true, true, true, before, true).Mode);
+        }
+
+        // ---- the Placed writer ----
+
+        [Fact]
+        public void SeedVelocity_SlowOrRadial_GetsTheEastwardNudge()
+        {
+            var r = new Vector3d(700_000.0, 0, 0);
+            var axis = new Vector3d(0, 1, 0);
+            Vector3d slow = GhostIconPlacedWriter.ComputeSeedVelocity(r, new Vector3d(0, 0.1, 0), axis, out bool n1);
+            Assert.True(n1);
+            Assert.Equal(0.5, Math.Abs(slow.z), 9);
+            Vector3d radial = GhostIconPlacedWriter.ComputeSeedVelocity(r, new Vector3d(300.0, 0, 0), axis, out bool n2);
+            Assert.True(n2);
+            Assert.Equal(300.0, radial.x, 9);
+            Assert.Equal(0.5, Math.Abs(radial.z), 9);
+            Vector3d fine = GhostIconPlacedWriter.ComputeSeedVelocity(r, new Vector3d(10, 0, 2200), axis, out bool n3);
+            Assert.False(n3);
+            Assert.Equal(2200.0, fine.z);
+            // The nudge leaves a velocity with angular momentum: the reseed cannot divide by zero.
+            Assert.Null(OrbitReseed.ClassifyDegenerateStateVectorSeed(r, radial));
+            Assert.Null(OrbitReseed.ClassifyDegenerateStateVectorSeed(r, slow));
+        }
+
+        [Fact]
+        public void SeedVelocity_NonFinite_IsTreatedAsZero_AndNudged()
+        {
+            Vector3d v = GhostIconPlacedWriter.ComputeSeedVelocity(new Vector3d(0, 0, 700_000.0),
+                new Vector3d(double.NaN, 0, 0), new Vector3d(0, 1, 0), out bool nudged);
+            Assert.True(nudged);
+            Assert.False(double.IsNaN(v.x));
+            Assert.Equal(0.5, v.magnitude, 9);
+        }
+
+        [Fact]
+        public void EastUnit_OnTheSpinAxis_IsStillPerpendicular()
+        {
+            var r = new Vector3d(0, 650_000.0, 0);
+            Vector3d east = GhostIconPlacedWriter.EastUnit(r, new Vector3d(0, 1, 0));
+            Assert.Equal(1.0, east.magnitude, 9);
+            Assert.Equal(0.0, Vector3d.Dot(east, r), 3);
+        }
+
+        [Fact]
+        public void FiniteDifference_NeedsAnEarlierPoseOnTheSameBodyAndATick()
+        {
+            var a = new Vector3d(0, 0, 600_000.0);
+            var b = new Vector3d(100.0, 0, 600_000.0);
+            Assert.Equal(50.0, GhostIconPlacedWriter.FiniteDifferenceVelocity(true, true, a, 10.0, b, 12.0).x, 9);
+            Assert.Equal(0.0, GhostIconPlacedWriter.FiniteDifferenceVelocity(false, true, a, 10.0, b, 12.0).magnitude);
+            Assert.Equal(0.0, GhostIconPlacedWriter.FiniteDifferenceVelocity(true, false, a, 10.0, b, 12.0).magnitude);
+            Assert.Equal(0.0, GhostIconPlacedWriter.FiniteDifferenceVelocity(true, true, a, 12.0, b, 12.0).magnitude);
+        }
+
+        [Fact]
+        public void Reseed_NonFiniteElements_RollBackToTheLastGoodOrbit()
+        {
+            var good = new GhostIconPlacedWriter.Elements
+            {
+                Inclination = 1, Eccentricity = 0.1, SemiMajorAxis = 700_000, Lan = 2,
+                ArgumentOfPeriapsis = 3, MeanAnomalyAtEpoch = 0.4, Epoch = 100,
+            };
+            GhostIconPlacedWriter.Elements bad = good;
+            bad.Inclination = double.NaN;
+            Assert.True(GhostIconPlacedWriter.AreElementsFinite(good));
+            Assert.False(GhostIconPlacedWriter.AreElementsFinite(bad));
+            Assert.True(GhostIconPlacedWriter.ShouldRollBackReseed(bad, true, good));
+            Assert.False(GhostIconPlacedWriter.ShouldRollBackReseed(good, true, good));
+            Assert.False(GhostIconPlacedWriter.ShouldRollBackReseed(bad, false, good));
+            GhostIconPlacedWriter.Elements badEpoch = good;
+            badEpoch.Epoch = double.PositiveInfinity;
+            Assert.True(GhostIconPlacedWriter.ShouldRollBackReseed(badEpoch, true, good));
+        }
+
+        // ---- the drive Prefix never hands a ghost to stock ----
+
+        /// <summary>
+        /// Problem 5 of the plan: stock removes the driver of a vessel whose propagation is NaN
+        /// ("had a NaN Orbit"). The drive Prefix returns true (stock runs) only before it knows the
+        /// vessel is a ghost (no driver / vessel, not a ghost) and for the reverse driver; every
+        /// ghost path propagates itself and skips a non-finite result.
+        /// </summary>
+        [Fact]
+        public void DrivePrefix_ReturnsTrueOnlyForNonGhostsAndTheReverseDriver()
+        {
+            string src = File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs"));
+            int start = src.IndexOf("static bool Prefix(OrbitDriver __instance", StringComparison.Ordinal);
+            int end = src.IndexOf("internal static bool IsFiniteVector(", StringComparison.Ordinal);
+            Assert.True(start > 0 && end > start);
+            string prefix = StripComments(src.Substring(start, end - start));
+            Assert.Equal(3, Regex.Matches(prefix, @"return\s+true\s*;").Count);
+            int reverse = prefix.IndexOf("if (__instance.reverse) return true;", StringComparison.Ordinal);
+            int reapply = prefix.IndexOf("GhostIconPlacedWriter.TryReapplyPlaced(", StringComparison.Ordinal);
+            Assert.True(reverse > 0 && reapply > reverse);
+            Assert.Contains("DriveAtLiveClock(__instance, pid, setPosition, ref ___updateUT, \"traced-suppress\")", prefix);
+            Assert.Contains("DriveAtLiveClock(__instance, pid, setPosition, ref ___updateUT, \"degenerate-orbit\")", prefix);
+            Assert.Contains("DriveAtLiveClock(__instance, pid, setPosition, ref ___updateUT, \"no-bounds\")", prefix);
+        }
+
+        [Fact]
+        public void FiniteVector_RejectsNaNAndInfinity()
+        {
+            Assert.True(GhostOrbitIconDrivePatch.IsFiniteVector(new Vector3d(1, 2, 3)));
+            Assert.False(GhostOrbitIconDrivePatch.IsFiniteVector(new Vector3d(double.NaN, 2, 3)));
+            Assert.False(GhostOrbitIconDrivePatch.IsFiniteVector(new Vector3d(1, double.PositiveInfinity, 3)));
+            Assert.False(GhostOrbitIconDrivePatch.IsFiniteVector(new Vector3d(1, 2, double.NegativeInfinity)));
+        }
+
+        // ---- the approach marks ----
+
+        [Fact]
+        public void ApproachMarks_DroppedOnlyForAGhostOffItsConic()
+        {
+            foreach (GhostIconMode mode in Enum.GetValues(typeof(GhostIconMode)))
+            {
+                Assert.Equal(mode != GhostIconMode.Conic,
+                    GhostTargetApproachMarksPatch.ShouldDropApproachMarks(true, true, mode));
+                // No fresh record (a stale one, or none): stock's marks stand.
+                Assert.False(GhostTargetApproachMarksPatch.ShouldDropApproachMarks(true, false, mode));
+                // Not a ghost: never touched.
+                Assert.False(GhostTargetApproachMarksPatch.ShouldDropApproachMarks(false, true, mode));
+            }
+        }
+
+        // ---- the zoom fade ----
+
+        [Fact]
+        public void PlacedOpacity_IsStocksStep()
+        {
+            // Inside the band and under 1: rises 0.25 per second, capped.
+            Assert.Equal(0.525f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.5f, 5f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(1f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.99f, 5f, 1f, 10f, 0.1f), 1e-5f);
+            // Outside the band: falls, floored.
+            Assert.Equal(0.475f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.5f, 20f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.01f, 0.5f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0f, 0.5f, 1f, 10f, 0.1f), 1e-5f);
+            // On the band's edge: outside (stock's strict compare).
+            Assert.Equal(0.475f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.5f, 1f, 1f, 10f, 0.1f), 1e-5f);
+            // At 1 inside the band stock steps down, and back up the next frame.
+            Assert.Equal(0.975f, GhostIconPlacedFadePatch.ComputePlacedOpacity(1f, 5f, 1f, 10f, 0.1f), 1e-5f);
+        }
+
+        [Fact]
+        public void PlacedFade_ReadsThePlanetRadius()
+        {
+            // Kerbin's radius at the stock scale (1/6000): a camera 1000 scaled units out.
+            Assert.Equal(10f, GhostIconPlacedFadePatch.ComputeCamVsRadiusRatio(1000.0, 600_000.0, 1.0 / 6000.0), 1e-4f);
+            Assert.Equal(0f, GhostIconPlacedFadePatch.ComputeCamVsRadiusRatio(double.NaN, 600_000.0, 1.0 / 6000.0));
+            Assert.True(GhostIconPlacedFadePatch.ShouldRefade(true, false, 3f));
+            Assert.False(GhostIconPlacedFadePatch.ShouldRefade(true, true, 3f));
+            Assert.False(GhostIconPlacedFadePatch.ShouldRefade(true, false, 0f));
+            Assert.False(GhostIconPlacedFadePatch.ShouldRefade(false, false, 3f));
+        }
+
+        // ---- the situation input ----
+
+        [Theory]
+        // A placement answers by its own body and altitude.
+        [InlineData(true, true, 30_000.0, 70_000.0, false, true)]
+        [InlineData(true, true, 80_000.0, 70_000.0, true, false)]
+        [InlineData(true, false, 1_000.0, 0.0, true, false)]
+        // No placement, or a non-finite altitude: the orbit's own altitude answers.
+        [InlineData(false, true, 30_000.0, 70_000.0, false, false)]
+        [InlineData(false, true, 30_000.0, 70_000.0, true, true)]
+        [InlineData(true, true, double.NaN, 70_000.0, true, true)]
+        [InlineData(true, true, double.PositiveInfinity, 70_000.0, false, false)]
+        public void InsideAtmosphere_ReadsThePlacementFirst(
+            bool havePose, bool bodyHasAtmosphere, double altitude, double depth, bool orbitInside, bool expected)
+        {
+            Assert.Equal(expected, GhostIconPlacement.ResolveInsideAtmosphere(
+                havePose, bodyHasAtmosphere, altitude, depth, orbitInside));
+        }
+
+        [Fact]
+        public void SituationPolicy_NoLongerReadsStaticPressure()
+        {
+            string src = StripComments(File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Ghost", "GhostMapSituationPolicy.cs")));
+            Assert.DoesNotContain("staticPressurekPa", src);
+            Assert.Contains("GhostIconPlacement.ResolveInsideAtmosphere(", src);
+        }
+
+        // ---- helpers ----
+
+        private static string StripComments(string s)
+        {
+            s = Regex.Replace(s, @"/\*.*?\*/", "", RegexOptions.Singleline);
+            return Regex.Replace(s, @"//[^\n]*", "");
+        }
+
+        private static string RepoRoot()
+        {
+            string dir = AppContext.BaseDirectory;
+            for (int i = 0; i < 10 && !string.IsNullOrEmpty(dir); i++)
+            {
+                if (Directory.Exists(Path.Combine(dir, "scripts")) && Directory.Exists(Path.Combine(dir, "Source")))
+                    return dir;
+                dir = Path.GetDirectoryName(dir);
+            }
+            throw new InvalidOperationException("repo root not found from " + AppContext.BaseDirectory);
+        }
+    }
+}

@@ -164,6 +164,11 @@ namespace Parsek.Patches
             // branch is already deferred by the null-vessel guard above).
             if (__instance.reverse) return true;
 
+            // Map icons step 6: a ghost the placement pass placed (a Placed frame) keeps that pose on
+            // every physics tick until the next pass, so stock never propagates its orbit here.
+            if (GhostIconPlacedWriter.TryReapplyPlaced(__instance, pid, setPosition, ref ___updateUT))
+                return false;
+
             // Director TracedPath suppression (unconditional since 8e S4; Phase 5b re-routed it onto the
             // single intent-sourced selector IsTracedPathOwnedThisFrame - the legacy side-channel was
             // deleted): when the spine's active segment for this ghost is a non-orbital leg (ascent /
@@ -191,7 +196,7 @@ namespace Parsek.Patches
                 // return pre-empts it). Stamp the suppression-ENTER here so the un-suppress EXIT (the
                 // snap) fires correctly when the next frame re-establishes a StockConic drive below.
                 EmitIconSuppressTransition(__instance, pid, suppressedThisFrame: true, currentUT: Planetarium.GetUniversalTime());
-                return true;
+                return DriveAtLiveClock(__instance, pid, setPosition, ref ___updateUT, "traced-suppress");
             }
 
             Orbit orbit = __instance.orbit;
@@ -204,7 +209,7 @@ namespace Parsek.Patches
             // recorded escape arc within its segment window. (A hyperbolic period is +Infinity, which
             // passes the period<=0 degeneracy guard; NaN/zero periods still defer.)
             if (orbit == null || double.IsNaN(orbit.period) || orbit.period <= 0.0)
-                return true;
+                return DriveAtLiveClock(__instance, pid, setPosition, ref ___updateUT, "degenerate-orbit");
             // ecc==1 (exactly parabolic) counts as hyperbolic here so the icon still drives it
             // (deferring an open orbit to stock flings the icon out, per the comment above); the
             // arc-clip LINE instead defers exactly-parabolic to stock (its sampler returns the origin
@@ -242,7 +247,7 @@ namespace Parsek.Patches
                 // event actually takes.
                 EmitIconSuppressTransition(__instance, pid, suppressNoBounds, currentUT);
 
-                return true;
+                return DriveAtLiveClock(__instance, pid, setPosition, ref ___updateUT, "no-bounds");
             }
             else
             {
@@ -443,8 +448,11 @@ namespace Parsek.Patches
             // reseed) and bailing before the write keeps the driver state clean, matching stock's
             // contract that the destroy decision runs on a fresh re-propagation rather than on a
             // half-written effUT NaN.
-            if (double.IsNaN(pos.x))
-                return true;
+            if (!IsFiniteVector(pos) || !IsFiniteVector(vel))
+            {
+                LogKeptLastPose(pid, "drive", propagateUT);
+                return false;
+            }
             // Keep the driver's recorded propagation time faithful to the position we set: stock sets
             // updateUT = now, we propagated at propagateUT (effUT legacy, or liveDriveUT under the
             // director-drive epoch-bake). updateUT is private, injected here via ___updateUT.
@@ -520,6 +528,71 @@ namespace Parsek.Patches
             // Tier-C icon-jump anomaly), behind the mapRenderTracing setting, so the steady-state
             // per-frame cost is gone from normal play. See docs/dev/design-map-ts-render-tracer.md.
             return false;
+        }
+
+        /// <summary>
+        /// PURE: are all three components finite? A NaN or infinite propagation is never written into
+        /// a ghost's driver.
+        /// </summary>
+        internal static bool IsFiniteVector(Vector3d v)
+        {
+            return !double.IsNaN(v.x) && !double.IsInfinity(v.x)
+                && !double.IsNaN(v.y) && !double.IsInfinity(v.y)
+                && !double.IsNaN(v.z) && !double.IsInfinity(v.z);
+        }
+
+        /// <summary>
+        /// Stock's own propagation for a ghost, at the live clock, done here so stock never runs it:
+        /// stock removes the driver of a vessel whose propagation is NaN ("had a NaN Orbit"), which
+        /// for a ghost map vessel strands its icon. A missing orbit or a non-finite result keeps the
+        /// driver's last position and logs; nothing else changes. Always returns false (skip stock).
+        /// </summary>
+        private static bool DriveAtLiveClock(
+            OrbitDriver driver, uint pid, bool setPosition, ref double updateUT, string site)
+        {
+            double now = Planetarium.GetUniversalTime();
+            Orbit orbit = driver.orbit;
+            if (orbit == null)
+            {
+                LogKeptLastPose(pid, site + "-no-orbit", now);
+                return false;
+            }
+            orbit.UpdateFromUT(now);
+            Vector3d pos = orbit.pos;
+            Vector3d vel = orbit.vel;
+            pos.Swizzle();
+            vel.Swizzle();
+            if (!IsFiniteVector(pos) || !IsFiniteVector(vel))
+            {
+                LogKeptLastPose(pid, site, now);
+                return false;
+            }
+            updateUT = now;
+            driver.pos = pos;
+            driver.vel = vel;
+            if (!setPosition)
+                return false;
+            Vessel v = driver.vessel;
+            CelestialBody refBody = driver.referenceBody;
+            if (v != null && refBody != null && driver.driverTransform != null)
+            {
+                Vector3d off = (QuaternionD)driver.driverTransform.rotation * (Vector3d)v.localCoM;
+                v.SetPosition(refBody.position + pos - off);
+                v.CoMD = refBody.position + pos;
+                v.CoM = v.CoMD;
+            }
+            return false;
+        }
+
+        private static void LogKeptLastPose(uint pid, string site, double ut)
+        {
+            ParsekLog.InfoRateLimited("GhostOrbitIcon",
+                "kept-last-pose-" + site + "-" + pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Ghost orbit propagation not finite: pid={0} site={1} ut={2:F1} - kept the driver's last "
+                    + "position instead of letting stock remove the orbit driver",
+                    pid, site, ut),
+                30.0);
         }
 
         /// <summary>
@@ -872,6 +945,92 @@ namespace Parsek.Patches
             return placed;
         }
 
+        /// <summary>
+        /// One line-classifier decision: which branch the ghost's proto line is on this frame, what
+        /// the branch would draw (the conic line, and the icon on it), and the trace stamps the
+        /// branch's own condition measures. The placement pass (execution order -45) asks it once per
+        /// ghost per frame and turns it into the frame's <see cref="GhostIconPlacement"/>; the Postfix
+        /// reads the same decision back, so the branch is classified once and its side effects (the
+        /// polyline stamp, the reveal drive, the suppressed-set writes) run once.
+        /// </summary>
+        internal struct LineBranchDecision
+        {
+            public int Frame;
+            public string Reason;
+
+            /// <summary>The branch draws the conic line.</summary>
+            public bool LineActive;
+
+            /// <summary>The icon the branch shows on the conic (NONE when it shows none).</summary>
+            public OrbitRendererBase.DrawIcons Icons;
+
+            /// <summary>The terminal-visible branch: no recorded bounds, the orbit came from a seed.</summary>
+            public bool Terminal;
+
+            public bool BelowAtmosphere;
+            public bool HasBounds;
+            public double StartUT;
+            public double EndUT;
+            public MapRenderTrace.RenderWindowCoverage Coverage;
+            public MapRenderTrace.LineHandoffKind Handoff;
+        }
+
+        // The pass's classification of this frame, per pid, read back by the Postfix.
+        private static readonly Dictionary<uint, LineBranchDecision> passDecisions =
+            new Dictionary<uint, LineBranchDecision>();
+
+        internal static void ResetPassDecisionsForTesting()
+        {
+            passDecisions.Clear();
+        }
+
+        /// <summary>Drops every stored pass decision (a scene change).</summary>
+        internal static void ClearPassDecisions()
+        {
+            passDecisions.Clear();
+        }
+
+        /// <summary>
+        /// The placement pass's entry: classifies the ghost's line branch on <paramref name="frame"/>
+        /// and keeps the decision for the Postfix of the same frame.
+        /// </summary>
+        internal static LineBranchDecision ClassifyForPass(
+            OrbitRendererBase renderer, uint pid, double currentUT, int frame)
+        {
+            LineBranchDecision d = ClassifyLineBranch(renderer, pid, currentUT, frame);
+            passDecisions[pid] = d;
+            return d;
+        }
+
+        /// <summary>
+        /// PURE: what the stock renderer draws for a ghost this frame. With a placement this frame
+        /// the line is on exactly on a Conic frame (the line is hidden with the line flag, never with
+        /// its opacity) and the icon is the branch's conic icon on a Conic frame, OBJ on a Placed
+        /// frame and none otherwise. Without one, the branch decides as before.
+        /// </summary>
+        internal static void ResolveRendererState(
+            bool hasPlacement,
+            GhostIconMode mode,
+            bool branchLineActive,
+            OrbitRendererBase.DrawIcons branchIcons,
+            out bool lineActive,
+            out OrbitRendererBase.DrawIcons icons)
+        {
+            if (!hasPlacement)
+            {
+                lineActive = branchLineActive;
+                icons = branchIcons;
+                return;
+            }
+            lineActive = mode == GhostIconMode.Conic;
+            switch (mode)
+            {
+                case GhostIconMode.Conic: icons = branchIcons; break;
+                case GhostIconMode.Placed: icons = OrbitRendererBase.DrawIcons.OBJ; break;
+                default: icons = OrbitRendererBase.DrawIcons.NONE; break;
+            }
+        }
+
         internal static void Postfix(OrbitRendererBase __instance)
         {
             if (__instance.vessel == null)
@@ -894,421 +1053,254 @@ namespace Parsek.Patches
                 return;
             }
 
-            // Director TracedPath suppression (unconditional since 8e S4; Phase 5b re-routed it onto the
-            // single intent-sourced selector IsTracedPathOwnedThisFrame), checked FIRST so it
-            // pre-empts the polyline-owns / show branches deterministically. When the spine's
-            // active segment for this ghost is a non-orbital leg, the polyline owns it:
-            // kill the stock orbit line + proto icon so a show branch can't re-show them on the
-            // per-frame gap-glide reseed orbit (the burn-seam icon teleport + the
-            // orbit-line-active-while-polyline-owns flicker). Recomputed per frame, so the line/icon
-            // re-show via the director-stockconic-visible branch the moment the next StockConic
-            // segment starts.
-            if (Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, Time.frameCount))
+            int frame = Time.frameCount;
+            double currentUT = Planetarium.GetUniversalTime();
+            // The pass classified this ghost on this frame: read its decision back rather than
+            // classify again, so the reveal drive and the suppressed-set writes run once. A ghost the
+            // pass did not see (no placement this frame) classifies here, as before.
+            LineBranchDecision d;
+            if (!passDecisions.TryGetValue(pid, out d) || d.Frame != frame)
+                d = ClassifyLineBranch(__instance, pid, currentUT, frame);
+
+            bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
+            ResolveRendererState(hasPlacement, placement.Mode, d.LineActive, d.Icons,
+                out bool lineActive, out OrbitRendererBase.DrawIcons icons);
+            line.active = lineActive;
+            __instance.drawIcons = icons;
+            LogOrbitLineDecision(
+                pid,
+                d.Reason,
+                line.active,
+                __instance.drawIcons,
+                GhostMapPresence.IsIconSuppressed(pid),
+                d.BelowAtmosphere,
+                d.HasBounds,
+                currentUT,
+                d.StartUT,
+                d.EndUT,
+                d.Coverage,
+                d.Handoff);
+        }
+
+        /// <summary>
+        /// The line branch of a ghost map vessel this frame, top-down: the Director's TracedPath
+        /// leg, the polyline owning the phase, below the atmosphere, the Director's StockConic, the
+        /// body-frame window (<see cref="ClassifyBodyFrame"/>) and the terminal population
+        /// (<see cref="ClassifyTerminal"/>). Runs each branch's side effects (the polyline stamp, the
+        /// reveal drive, the suppressed-set writes) but writes nothing to the renderer: the placement
+        /// pass and the Postfix do, from the frame's placement.
+        /// </summary>
+        internal static LineBranchDecision ClassifyLineBranch(
+            OrbitRendererBase renderer, uint pid, double currentUT, int frame)
+        {
+            var d = new LineBranchDecision
             {
-                line.active = false;
-                __instance.drawIcons = OrbitRendererBase.DrawIcons.NONE;
+                Frame = frame,
+                Icons = OrbitRendererBase.DrawIcons.NONE,
+                StartUT = double.NaN,
+                EndUT = double.NaN,
+                Coverage = MapRenderTrace.RenderWindowCoverage.Unknown,
+                Handoff = MapRenderTrace.LineHandoffKind.None,
+            };
+
+            // Director TracedPath suppression, checked FIRST so it pre-empts the polyline-owns / show
+            // branches deterministically: the spine's active segment for this ghost is a non-orbital
+            // leg, so the polyline owns it.
+            if (Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, frame))
+            {
                 GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
-                LogOrbitLineDecision(
-                    pid,
-                    "director-traced-path-suppress",
-                    line.active,
-                    __instance.drawIcons,
-                    GhostMapPresence.IsIconSuppressed(pid),
-                    belowAtmosphere: false,
-                    hasBounds: false,
-                    Planetarium.GetUniversalTime(),
-                    double.NaN,
-                    double.NaN,
-                    // THE handoff stamp, and the only one: this branch's own condition
-                    // (IsTracedPathOwnedThisFrame) IS the measurement, so recording it is a positive
-                    // fact about a real, permanent transition rather than a widened blink window. It
-                    // deliberately does NOT stamp windowCoverage: this decision hides the line because
-                    // the spine handed the leg to the polyline, NOT because the clock left the
-                    // recording's rendered body-frame window, and conflating the two would let the
-                    // window-transition exemption fire on a within-window suppress. See
-                    // MapRenderTrace.ResolveTracedPathHandoffExempt
-                    // (V15M-LINEBLINK-IS-TRACEDPATH-HANDOFF-CADENCE).
-                    handoff: MapRenderTrace.LineHandoffKind.TracedPathOwned);
-                return;
+                d.Reason = "director-traced-path-suppress";
+                // THE handoff stamp, and the only one: this branch's own condition
+                // (IsTracedPathOwnedThisFrame) IS the measurement. It deliberately does NOT stamp the
+                // window coverage: this decision hides the line because the spine handed the leg to
+                // the polyline, not because the clock left the recording's body-frame window. See
+                // MapRenderTrace.ResolveTracedPathHandoffExempt
+                // (V15M-LINEBLINK-IS-TRACEDPATH-HANDOFF-CADENCE).
+                d.Handoff = MapRenderTrace.LineHandoffKind.TracedPathOwned;
+                return d;
             }
 
-            // Polyline ownership (PR #970): while the map-view trajectory polyline
-            // draws this recording's CURRENT non-orbital leg, hide the orbit LINE so
-            // the two visuals do not overlap (and the orbit does not churn under
-            // warp). Keep the renderer ENABLED (do NOT touch orbitRenderer.enabled)
-            // so this Postfix keeps running every frame and re-shows the line
-            // automatically once the polyline relinquishes the phase. line.active is
-            // the real visibility control (same idiom as the atmosphere / out-of-
-            // bounds suppression below). Works identically in flight and the Tracking
-            // Station because it is driven by the renderer's own LateUpdate, not the
-            // orbit-updater cadence. Distinct from the Director TracedPath suppress
-            // above: this keys on the ACTUAL polyline draw, which includes the
-            // fenced Driver-direct legs the Director classifies StockConic (the
-            // re-aim "bridge" legs - RETAINED at 5b), so the proto line can never
-            // double-draw under a drawn leg (the polyline-orbit-overlap oracle
-            // invariant).
+            // Polyline ownership (PR #970): while the map-view trajectory polyline draws this
+            // recording's CURRENT non-orbital leg, the proto line and icon are off (the placement pass
+            // places the stock icon at the published polyline head instead). The "polyline owning"
+            // real-time stamp is KEPT: the post-release grace below and the labeled marker read it.
             if (GhostMapPresence.IsPolylineOwningGhostPhase(pid))
             {
-                // Stamp the "polyline owning" real-time clock so the no-bounds branch (below)
-                // can defer the icon-show for a short grace after the polyline releases. Without
-                // this defer the stock orbit icon would appear at the OrbitDriver's STALE mesh
-                // transform (the pre-polyline segment's endpoint - e.g. the parking-orbit endpoint
-                // before the orbit-raise gap) for the ~0.5s between polyline release and the next
-                // seg-drive dispatcher tick, which is the visible "icon teleported far away to the
-                // wrong position on the loiter orbit" symptom from the playtest. Stamping every
-                // frame the polyline owns means the grace measures time-since-RELEASE precisely.
-                // The ParsekUI labeled-marker draw reads the same stamp (via
-                // IsPolylineRecentlyOwningGhostPhase) to prefer the trajectory-derived position
-                // through the same window, so this stamp is a KEPT mechanism.
                 GhostMapPresence.StampPolylineOwning(pid);
-
-                // Hide the orbit line AND the proto-vessel icon, and mark the icon
-                // suppressed (same as the below-atmosphere branch). During a
-                // non-orbital phase the proto orbit is meaningless and
-                // GhostOrbitIconDrivePatch already suppresses the icon off-arc,
-                // which makes ClassifyAtmosphericMarkerSkip draw the non-proto
-                // trajectory marker. Leaving the proto icon as OBJ here would draw
-                // BOTH the proto icon and the non-proto marker (the overlapping
-                // icons seen in playtest), so the proto icon is hidden and the
-                // non-proto marker is the sole position indicator for the phase.
-                // Renderer stays enabled, so this re-shows next frame once the
-                // polyline relinquishes (visible-body-frame / terminal branches
-                // restore OBJ/ALL + remove the suppression).
-                line.active = false;
-                __instance.drawIcons = OrbitRendererBase.DrawIcons.NONE;
                 GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
-                LogOrbitLineDecision(
-                    pid,
-                    "polyline-owns-phase",
-                    line.active,
-                    __instance.drawIcons,
-                    GhostMapPresence.IsIconSuppressed(pid),
-                    belowAtmosphere: false,
-                    hasBounds: false,
-                    Planetarium.GetUniversalTime(),
-                    double.NaN,
-                    double.NaN);
-                return;
+                d.Reason = "polyline-owns-phase";
+                return d;
             }
 
-            // Below-atmosphere icon floor (KEPT permanent fallback, the 8f reassessment): below the
-            // atmosphere boundary a Keplerian orbit is meaningless (drag makes it flicker wildly),
-            // and the ghostsWithSuppressedIcon add here is the ONLY marker signal for a
-            // below-atmosphere ghost (the Director's TracedPath / polyline-owns paths do not own
-            // this case), so the trajectory-interpolated atmospheric marker takes over. Shared by
-            // segment-based and terminal-orbit ghosts, and checked BEFORE the Director StockConic
-            // show below so a driven conic dipping under the atmosphere still hides.
-            CelestialBody body = __instance.driver?.referenceBody;
-            bool belowAtmosphere = GhostMapPresence.IsOrbitLineBelowAtmosphere(body, __instance.vessel.orbit);
-
-            // Body-frame bounds (the run of consecutive same-body OrbitSegments around the playback
-            // head): resolved once for the below-atmosphere log fields and the legacy-population
-            // fallback below. Presence discriminates segment-based from terminal-orbit ghosts.
-            double currentUT = Planetarium.GetUniversalTime();
+            // Below-atmosphere floor: a Keplerian orbit is meaningless under drag.
+            CelestialBody body = renderer.driver?.referenceBody;
+            bool belowAtmosphere = GhostMapPresence.IsOrbitLineBelowAtmosphere(body, renderer.vessel.orbit);
             bool hasBodyFrameBounds = GhostMapPresence.TryGetBodyFrameOrbitBoundsForGhostVessel(
                 pid, currentUT, out double startUT, out double endUT);
-
+            d.BelowAtmosphere = belowAtmosphere;
             if (belowAtmosphere)
             {
-                line.active = false;
-                __instance.drawIcons = OrbitRendererBase.DrawIcons.NONE;
                 GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
-                LogOrbitLineDecision(
-                    pid,
-                    hasBodyFrameBounds ? "below-atmosphere" : "terminal-below-atmosphere",
-                    line.active,
-                    __instance.drawIcons,
-                    GhostMapPresence.IsIconSuppressed(pid),
-                    belowAtmosphere,
-                    hasBounds: hasBodyFrameBounds,
-                    currentUT,
-                    hasBodyFrameBounds ? startUT : double.NaN,
-                    hasBodyFrameBounds ? endUT : double.NaN);
-                return;
+                d.Reason = hasBodyFrameBounds ? "below-atmosphere" : "terminal-below-atmosphere";
+                d.HasBounds = hasBodyFrameBounds;
+                if (hasBodyFrameBounds)
+                {
+                    d.StartUT = startUT;
+                    d.EndUT = endUT;
+                }
+                return d;
             }
 
-            // Phase 5a - THE SPINE DECIDES (migration plan section 7 / 5a): a Director-driven
-            // StockConic ghost shows its line HERE, sourced from the SAME fresh seed the icon-drive
-            // Prefix bakes (StockConicTreatment.SeedAndDriveLive) and the arc-clip switches to live
-            // bounds on - one decision source for icon, line, and show/hide. The legacy per-frame
-            // line-visibility cascade that re-derived this decision from bounds/atmosphere/terminal
-            // state was DELETED here (Phase 5a); the branches below this one serve ONLY populations
-            // the Director does not drive. Gated on the applied segment bounds covering the live
-            // clock: the arc-clip clips to those bounds and the icon-drive window-clamps on them, so
-            // a fresh seed whose applied bounds lag the head must not re-show a stale clip range
-            // (the legacy stale-segment contract, folded into this gate).
+            // THE SPINE DECIDES: a Director-driven StockConic ghost shows its line here, gated on the
+            // applied segment bounds covering the live clock.
             bool haveAppliedBounds = GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
                 pid, currentUT, out double segStartUT, out double segEndUT);
             bool appliedBoundsCoverHead =
                 haveAppliedBounds && currentUT >= segStartUT && currentUT <= segEndUT;
             if (appliedBoundsCoverHead
-                && Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, Time.frameCount))
+                && Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, frame))
             {
-                // The icon shows only where the drive put it: a fresh seed says which conic the Director
-                // wants, not that this frame had a physics step to place the icon on it. The reveal drives
-                // it here when none did, and the drive itself takes the pid out of the suppressed set.
+                // The icon shows only where the drive put it: the reveal drives it here when no
+                // physics step did, and the drive itself takes the pid out of the suppressed set.
                 bool iconPlaced = EnsurePlacedForReveal(
-                    __instance, pid, "director-stockconic-visible", currentUT);
-                line.active = true;
-                __instance.drawIcons = iconPlaced
+                    renderer, pid, "director-stockconic-visible", currentUT);
+                d.LineActive = true;
+                d.Icons = iconPlaced
                     ? OrbitRendererBase.DrawIcons.OBJ
                     : OrbitRendererBase.DrawIcons.NONE;
-                LogOrbitLineDecision(
-                    pid,
-                    "director-stockconic-visible",
-                    line.active,
-                    __instance.drawIcons,
-                    GhostMapPresence.IsIconSuppressed(pid),
-                    belowAtmosphere,
-                    hasBounds: true,
-                    currentUT,
-                    segStartUT,
-                    segEndUT,
-                    // LIT and provably INSIDE covered bounds: the branch is gated on
-                    // appliedBoundsCoverHead, i.e. currentUT is within the applied segment's own
-                    // range. The line-blink exemption needs this POSITIVE fact for the lit half of a
-                    // toggle pair - "not stamped Outside" would wrongly admit terminal-visible, which
-                    // is lit PAST the recorded window. See MapRenderTrace.ClassifyLineToggle.
-                    windowCoverage: MapRenderTrace.RenderWindowCoverage.Inside);
-                return;
+                d.Reason = "director-stockconic-visible";
+                d.HasBounds = true;
+                d.StartUT = segStartUT;
+                d.EndUT = segEndUT;
+                // LIT and provably INSIDE covered bounds (the branch is gated on
+                // appliedBoundsCoverHead): the lit half's positive fact, see
+                // MapRenderTrace.ClassifyLineToggle.
+                d.Coverage = MapRenderTrace.RenderWindowCoverage.Inside;
+                return d;
             }
 
-            // ---- RETAINED legacy fallback (Phase-5a re-scope) ----
-            // Every branch below serves ONLY ghosts the Director does not drive this frame:
-            //  - the per-active-segment re-aim skip (a DECLINED synodic window renders the recorded
-            //    conic through the legacy seg-drive, with no Director seed by design - see
-            //    ShadowRenderDriver.ShouldSkipReaimSegment),
-            //  - terminal-orbit / endpoint-tail protos (no spine model: the Director emits Hidden
-            //    past the recorded window while the parked terminal ellipse must keep rendering),
-            //  - the seg-drive reseed lag and the no-bounds transients.
-            // A Director-driven ghost always returned above, so these decisions are fallback-only.
+            // RETAINED legacy fallback: every branch below serves ONLY ghosts the Director does not
+            // drive this frame (a declined re-aim window, terminal-orbit / endpoint-tail protos, the
+            // seg-drive reseed lag and the no-bounds transients).
             if (hasBodyFrameBounds)
+                return ClassifyBodyFrame(renderer, pid, currentUT, d, startUT, endUT,
+                    haveAppliedBounds, appliedBoundsCoverHead, segStartUT, segEndUT);
+            return ClassifyTerminal(pid, frame, d);
+        }
+
+        /// <summary>
+        /// The body-frame branches: the clock outside the window (the parking-conic loiter hold, or
+        /// the window-exit off), the stale applied segment, and the visible body frame.
+        /// </summary>
+        private static LineBranchDecision ClassifyBodyFrame(
+            OrbitRendererBase renderer, uint pid, double currentUT, LineBranchDecision d,
+            double startUT, double endUT,
+            bool haveAppliedBounds, bool appliedBoundsCoverHead, double segStartUT, double segEndUT)
+        {
+            d.HasBounds = true;
+            d.StartUT = startUT;
+            d.EndUT = endUT;
+            bool pastEnd = currentUT > endUT;
+            bool beforeStart = currentUT < startUT;
+            if (pastEnd || beforeStart)
             {
-                bool pastEnd = currentUT > endUT;
-                bool beforeStart = currentUT < startUT;
-                if (pastEnd || beforeStart)
+                // Re-aim descent parking-conic LINE HOLD: a descent-trigger transfer member in the
+                // captureShift loiter gap keeps its parking ellipse drawn until the live descent
+                // trigger fires. Past-end only.
+                bool holdActive =
+                    GhostMapPresence.TryGetParkingConicLineHold(pid, currentUT, out _);
+                bool hold = ShouldHoldParkingConicLine(
+                    pastEnd, belowAtmosphere: false, beforeStart, holdActive,
+                    IsOrbitFiniteElliptical(renderer.vessel?.orbit));
+                if (hold)
                 {
-                    // Layer B (re-aim descent parking-conic LINE HOLD): a descent-trigger TRANSFER member in the
-                    // captureShift loiter gap holds its FULL parking ellipse drawn through the whole loiter (the
-                    // seg-6 deorbit-arc window AND the post-seg-6 gap) until the live descent trigger fires - even
-                    // though the LIVE currentUT is past the parking conic's live-UT upper bound. The map-presence
-                    // reseed sites stamp the per-pid hold while the loiter-gap predicate is true and clear it the
-                    // instant it goes false (descent fired / loop wrapped), so the hold's deadline IS the trigger
-                    // UT and the line retires cleanly the same frame the descent set takes over. PAST-END ONLY:
-                    // below-atmosphere (handled above) / before-start still retire. Retained as a belt-and-
-                    // suspenders override: when the spine keeps the parking-conic seed fresh through the loiter
-                    // gap (the span clock's ClampTransferMemberHeadToLoiterGap wrap), the director branch above
-                    // already holds the line and this never fires.
-                    bool holdActive =
-                        GhostMapPresence.TryGetParkingConicLineHold(pid, currentUT, out _);
-                    if (ShouldHoldParkingConicLine(
-                            pastEnd, belowAtmosphere: false, beforeStart, holdActive,
-                            IsOrbitFiniteElliptical(__instance.vessel?.orbit)))
-                    {
-                        // Place a hidden icon before showing it, as in the director branch. The result
-                        // is not read: the hold shows the icon whatever the drive decides (in the
-                        // Tracking Station the drive has no loop units and clamps it to the parking
-                        // conic's end), so only the stale stock placement is ruled out here.
-                        EnsurePlacedForReveal(
-                            __instance, pid, "parking-conic-loiter-hold", currentUT);
-                        line.active = true;
-                        __instance.drawIcons = OrbitRendererBase.DrawIcons.OBJ;
-                        GhostMapPresence.ghostsWithSuppressedIcon.Remove(pid);
-                        LogOrbitLineDecision(
-                            pid,
-                            "parking-conic-loiter-hold",
-                            line.active,
-                            __instance.drawIcons,
-                            GhostMapPresence.IsIconSuppressed(pid),
-                            belowAtmosphere: false,
-                            hasBounds: true,
-                            currentUT,
-                            startUT,
-                            endUT,
-                            // LIT, and OUTSIDE the window - this branch is only reachable under
-                            // pastEnd || beforeStart. Load-bearing for the line-blink exemption rather
-                            // than bookkeeping: this is the ONE decision that holds the line lit out
-                            // there, so a toggle pair that pivots on it has NOTHING inside the window
-                            // and is a real on-screen flash. Stamping Outside (not Inside, and not
-                            // Unknown) is what makes ResolveWindowTransitionExempt decline it from
-                            // both edges.
-                            windowCoverage: MapRenderTrace.RenderWindowCoverage.Outside);
-                        return;
-                    }
-
-                    line.active = false;
-                    __instance.drawIcons = OrbitRendererBase.DrawIcons.NONE;
-                    LogOrbitLineDecision(
-                        pid,
-                        pastEnd ? "past-body-frame-end" : "before-body-frame-start",
-                        line.active,
-                        __instance.drawIcons,
-                        GhostMapPresence.IsIconSuppressed(pid),
-                        belowAtmosphere,
-                        hasBounds: true,
-                        currentUT,
-                        startUT,
-                        endUT,
-                        // THE window-exit OFF. The enclosing branch condition IS the measurement
-                        // (pastEnd || beforeStart against the body-frame bounds), so the darkness is
-                        // "there is no recorded arc at this clock", not a flicker. This is the dark
-                        // half the line-blink exemption is built on - see
-                        // MapRenderTrace.ClassifyLineToggle.
-                        windowCoverage: MapRenderTrace.RenderWindowCoverage.Outside);
-                    return;
-                }
-
-                // Stale-segment guard: the per-frame orbit reseed lags the head by up to
-                // the refresh interval (~0.5 s), so right after a propulsive->orbital
-                // handoff the proto-vessel still carries the PREVIOUS segment's orbit
-                // elements for a moment. The body-frame bounds above span consecutive
-                // same-body segments, so the line would otherwise re-show that STALE
-                // (pre-burn) arc until the reseed catches up (the "old orbit then the
-                // correct one" handoff flicker). Keep the line hidden (the always-on
-                // trajectory polyline / non-proto marker covers the gap) until the APPLIED
-                // SEGMENT bounds actually cover the head, so only the correct orbit is ever
-                // drawn.
-                if (haveAppliedBounds && !appliedBoundsCoverHead)
-                {
-                    line.active = false;
-                    __instance.drawIcons = OrbitRendererBase.DrawIcons.NONE;
-                    GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
-                    LogOrbitLineDecision(
-                        pid,
-                        "stale-segment-awaiting-reseed",
-                        line.active,
-                        __instance.drawIcons,
-                        GhostMapPresence.IsIconSuppressed(pid),
-                        belowAtmosphere,
-                        hasBounds: true,
-                        currentUT,
-                        segStartUT,
-                        segEndUT);
-                    return;
-                }
-
-                // Inside a body frame, above atmosphere: show line + vessel icon only
-                // (no Ap/Pe/AN/DN). The arc shape itself follows the per-segment orbit
-                // via GhostOrbitArcPatch, so the visible line continuously redraws when
-                // the orbit driver retargets at each segment transition — but line.active
-                // stays True, so the user never sees the line blink off mid-body-frame.
-                //
-                // The icon shows only where the drive put it (see the director branch). Without applied
-                // bounds the drive defers to stock every step and never takes the pid out of the
-                // suppressed set, so that population keeps stock's placement.
-                bool iconPlaced = true;
-                if (haveAppliedBounds)
-                    iconPlaced = EnsurePlacedForReveal(
-                        __instance, pid, "visible-body-frame", currentUT);
-                else
+                    // Place a hidden icon before showing it. The result is not read: the hold shows
+                    // the icon whatever the drive decides.
+                    EnsurePlacedForReveal(renderer, pid, "parking-conic-loiter-hold", currentUT);
                     GhostMapPresence.ghostsWithSuppressedIcon.Remove(pid);
-                line.active = true;
-                __instance.drawIcons = iconPlaced
-                    ? OrbitRendererBase.DrawIcons.OBJ
-                    : OrbitRendererBase.DrawIcons.NONE;
-                LogOrbitLineDecision(
-                    pid,
-                    "visible-body-frame",
-                    line.active,
-                    __instance.drawIcons,
-                    GhostMapPresence.IsIconSuppressed(pid),
-                    belowAtmosphere,
-                    hasBounds: true,
-                    currentUT,
-                    startUT,
-                    endUT,
-                    // LIT and provably INSIDE the body-frame window: control only reaches here after
-                    // the pastEnd || beforeStart block returned, so currentUT is within
-                    // [startUT, endUT]. The lit half's positive fact - see ClassifyLineToggle.
-                    windowCoverage: MapRenderTrace.RenderWindowCoverage.Inside);
-                return;
+                    d.LineActive = true;
+                    d.Icons = OrbitRendererBase.DrawIcons.OBJ;
+                    d.Reason = "parking-conic-loiter-hold";
+                    // LIT, and OUTSIDE the window: the one decision that holds the line lit out
+                    // there, so a toggle pair that pivots on it has nothing inside the window and is
+                    // a real on-screen flash (ResolveWindowTransitionExempt declines it).
+                    d.Coverage = MapRenderTrace.RenderWindowCoverage.Outside;
+                    return d;
+                }
+                d.Reason = pastEnd ? "past-body-frame-end" : "before-body-frame-start";
+                // THE window-exit OFF: the enclosing condition IS the measurement, so the darkness
+                // is "there is no recorded arc at this clock". The dark half the line-blink
+                // exemption is built on, see MapRenderTrace.ClassifyLineToggle.
+                d.Coverage = MapRenderTrace.RenderWindowCoverage.Outside;
+                return d;
             }
 
-            // Non-segment ghosts (terminal orbits): no seg-drive bounds at all.
-            // Post-polyline-release icon grace: the trajectory polyline just released ownership
-            // of this ghost's non-orbital phase (within PolylineReleaseGraceSeconds, stamped each
-            // frame the polyline-owns branch above fired). The seg-drive dispatcher runs on a
-            // ~0.5s cadence so the next orbital segment has NOT been applied yet, which means
-            // the OrbitDriver mesh transform is still at the pre-polyline segment's endpoint
-            // (e.g. the parking-orbit endpoint before the orbit-raise gap). Showing the stock
-            // orbit icon now (drawIcons=ALL) would draw it at that stale position - the visible
-            // "icon teleported far away to the wrong position on the loiter orbit" playtest
-            // seam. Defer the icon-show until seg-drive applies. The orbit LINE is ALSO held off
-            // here: with no fresh segment applied yet (hasBounds is false in this terminal
-            // branch), the renderer still holds the PREVIOUS segment's ellipse, so re-enabling
-            // the line would briefly redraw that stale ellipse (the parking circle flashing for
-            // ~0.3-0.5s before the loiter line appears - the "glimpse of another circular orbit
-            // before the loiter" playtest report). A hidden line for the few grace frames until
-            // seg-drive applies is strictly better than drawing the wrong ellipse; the trajectory
-            // polyline already covered the visual through the non-orbital phase. On the next tick,
-            // seg-drive applies, bounds return, and the director / visible-body-frame branches
-            // (above) fire with the fresh loiter orbit, so line + icon show in the right place.
+            // Stale-segment guard: the reseed lags the head right after a propulsive -> orbital
+            // handoff, so keep the line off until the APPLIED segment bounds cover the head.
+            if (haveAppliedBounds && !appliedBoundsCoverHead)
+            {
+                GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
+                d.Reason = "stale-segment-awaiting-reseed";
+                d.StartUT = segStartUT;
+                d.EndUT = segEndUT;
+                return d;
+            }
+
+            // Inside a body frame, above atmosphere: line + vessel icon. The icon shows only where
+            // the drive put it; without applied bounds the drive never takes the pid out of the
+            // suppressed set, so that population keeps the drive's live-clock placement.
+            bool iconPlaced = true;
+            if (haveAppliedBounds)
+                iconPlaced = EnsurePlacedForReveal(renderer, pid, "visible-body-frame", currentUT);
+            else
+                GhostMapPresence.ghostsWithSuppressedIcon.Remove(pid);
+            d.LineActive = true;
+            d.Icons = iconPlaced
+                ? OrbitRendererBase.DrawIcons.OBJ
+                : OrbitRendererBase.DrawIcons.NONE;
+            d.Reason = "visible-body-frame";
+            // LIT and provably INSIDE the body-frame window: control reaches here only after the
+            // pastEnd || beforeStart block returned.
+            d.Coverage = MapRenderTrace.RenderWindowCoverage.Inside;
+            return d;
+        }
+
+        /// <summary>
+        /// The no-bounds branches: the post-polyline-release grace, the Director's no-bounds
+        /// transient, and the terminal-orbit population (a proto parked on its recording's terminal
+        /// ellipse). The terminal branch is a conic candidate only: the placement pass shows it as
+        /// Conic only when no recorded pose is at the head (<see cref="GhostIconPlacement.ResolveMode"/>).
+        /// </summary>
+        private static LineBranchDecision ClassifyTerminal(uint pid, int frame, LineBranchDecision d)
+        {
+            // Post-polyline-release grace: the next orbital segment is not applied yet, so the
+            // renderer still holds the previous segment's ellipse.
             bool postPolylineReleaseGrace =
                 GhostMapPresence.IsPolylineRecentlyOwningGhostPhase(pid, PolylineReleaseGraceSeconds)
                 && !GhostMapPresence.IsPolylineOwningGhostPhase(pid);
             if (postPolylineReleaseGrace)
             {
-                line.active = false;
-                __instance.drawIcons = OrbitRendererBase.DrawIcons.NONE;
                 GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
-                LogOrbitLineDecision(
-                    pid,
-                    "post-polyline-release-grace",
-                    line.active,
-                    __instance.drawIcons,
-                    GhostMapPresence.IsIconSuppressed(pid),
-                    belowAtmosphere,
-                    hasBounds: false,
-                    currentUT,
-                    double.NaN,
-                    double.NaN);
-                return;
+                d.Reason = "post-polyline-release-grace";
+                return d;
             }
 
-            // Director no-bounds suppression: a director-tracked ghost only reaches this
-            // terminal (no-bounds) branch transiently, when the legacy gap-glide cleared its segment
-            // bounds at a loiter->burn transition and reseeded a phantom eccentric orbit. Showing it
-            // here (ALL) is the residual icon teleport. Suppress instead - the Director re-shows the
-            // icon via the StockConic / visible-body-frame path once bounds return (the hyperbolic).
-            if (Parsek.MapRender.ShadowRenderDriver.IsDirectorTracking(pid, Time.frameCount))
+            // Director no-bounds suppression: the legacy gap-glide cleared the segment bounds and
+            // reseeded a phantom eccentric orbit; showing it is the residual icon teleport.
+            if (Parsek.MapRender.ShadowRenderDriver.IsDirectorTracking(pid, frame))
             {
-                line.active = false;
-                __instance.drawIcons = OrbitRendererBase.DrawIcons.NONE;
                 GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
-                LogOrbitLineDecision(
-                    pid,
-                    "director-terminal-suppress",
-                    line.active,
-                    __instance.drawIcons,
-                    GhostMapPresence.IsIconSuppressed(pid),
-                    belowAtmosphere,
-                    hasBounds: false,
-                    currentUT,
-                    double.NaN,
-                    double.NaN);
-                return;
+                d.Reason = "director-terminal-suppress";
+                return d;
             }
 
-            // Terminal-orbit population (not spine-modeled): a proto parked on its recording's
-            // terminal ellipse past the recorded window. The Director emits Hidden for it
-            // (OutsideWindow), but the parked ellipse must keep rendering - the tracking-station
-            // fleet ghosts. Full stock icon set (ALL) as before. No reveal drive: without bounds the
-            // drive defers to stock every step, hidden or shown, so stock's placement is the one the
-            // icon always has here.
-            line.active = true;
-            __instance.drawIcons = OrbitRendererBase.DrawIcons.ALL;
+            // Terminal-orbit population (not spine-modeled): the full stock icon set (ALL).
             GhostMapPresence.ghostsWithSuppressedIcon.Remove(pid);
-            LogOrbitLineDecision(
-                pid,
-                "terminal-visible",
-                line.active,
-                __instance.drawIcons,
-                GhostMapPresence.IsIconSuppressed(pid),
-                belowAtmosphere,
-                hasBounds: false,
-                currentUT,
-                double.NaN,
-                double.NaN);
+            d.LineActive = true;
+            d.Icons = OrbitRendererBase.DrawIcons.ALL;
+            d.Terminal = true;
+            d.Reason = "terminal-visible";
+            return d;
         }
     }
 

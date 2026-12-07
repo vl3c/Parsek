@@ -247,6 +247,7 @@ namespace Parsek
             ghostMapVesselPids.Remove(ghostPid);
             ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
+            GhostIconPlacement.Forget(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
             ghostBodyFrameOrbitBounds.Remove(ghostPid);
@@ -382,6 +383,7 @@ namespace Parsek
             ghostMapVesselPids.Clear();
             ForgetGhostPidLogKeys(removedGhostPids, reason);
             ghostsWithSuppressedIcon.Clear();
+            GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
             ghostBodyFrameOrbitBounds.Clear();
@@ -810,6 +812,7 @@ namespace Parsek
             ghostMapVesselPids.Remove(ghostPid);
             ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
+            GhostIconPlacement.Forget(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
             ghostBodyFrameOrbitBounds.Remove(ghostPid);
