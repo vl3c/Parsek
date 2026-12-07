@@ -43,6 +43,9 @@ namespace Parsek
             string reason = action.IncomeReason ?? "unknown";
             switch (action.Type)
             {
+                case GameActionType.KerbalHire:
+                    // A kerbal the debug menu made (CheatKerbalCreation): free, live-only.
+                    return string.Format(IC, "Hire ({0}): {1}", reason, action.KerbalName ?? "unknown");
                 case GameActionType.ScienceLabEarning:
                     return string.Format(IC, "Income ({0}) +{1:0.#} sci", reason, action.ScienceAwarded);
                 case GameActionType.ReputationEarning:

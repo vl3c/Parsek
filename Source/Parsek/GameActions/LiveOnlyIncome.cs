@@ -129,7 +129,24 @@ namespace Parsek
         /// </summary>
         internal static bool ShouldDrop(GameAction row, double loadedUT)
         {
-            return row != null && row.IsLiveOnlyIncome && LedgerHeldWindow.CaptureMomentUT(row) > loadedUT;
+            return ShouldDrop(row, loadedUT, null);
+        }
+
+        /// <summary>
+        /// Pure: <see cref="ShouldDrop(GameAction, double)"/>, except that the live-only
+        /// KerbalHire row of a kerbal the debug menu made (<see cref="CheatKerbalCreation"/>)
+        /// is kept when <paramref name="flownByCommittedRecording"/> names him: a committed
+        /// flight carried him, so the row stays as the record of how he was made (the reached
+        /// row makes him again, as made: <c>KerbalsModule.PromoteReachedCommittedHires</c>).
+        /// </summary>
+        internal static bool ShouldDrop(GameAction row, double loadedUT, Func<string, bool> flownByCommittedRecording)
+        {
+            if (row == null || !row.IsLiveOnlyIncome || !(LedgerHeldWindow.CaptureMomentUT(row) > loadedUT))
+                return false;
+            if (row.Type == GameActionType.KerbalHire && flownByCommittedRecording != null
+                && !string.IsNullOrEmpty(row.KerbalName) && flownByCommittedRecording(row.KerbalName))
+                return false;
+            return true;
         }
 
         /// <summary>
@@ -182,7 +199,24 @@ namespace Parsek
                 return 0;
             }
 
-            List<GameAction> removed = Ledger.RemoveWhere(row => ShouldDrop(row, loadedUT), "live-only income");
+            // The kerbals the last walk saw on a committed recording (KerbalAssignment rows of
+            // the effective recordings); the in-memory ledger and recordings outlive the load.
+            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
+            int keptMadeKerbals = 0;
+            Func<string, bool> flown = name => kerbals != null && kerbals.IsKerbalInAnyRecording(name);
+            List<GameAction> removed = Ledger.RemoveWhere(row =>
+            {
+                bool drop = ShouldDrop(row, loadedUT, flown);
+                if (!drop && row != null && row.Type == GameActionType.KerbalHire && ShouldDrop(row, loadedUT))
+                {
+                    keptMadeKerbals++;
+                    ParsekLog.Info(Tag,
+                        $"Kept live-only {row.Type} for '{row.KerbalName}' id={row.ActionId ?? "(none)"} " +
+                        $"ut={row.UT.ToString("R", IC)} after the loaded UT: a committed recording flew him, " +
+                        "so the row stays and makes him again as made when the clock reaches it");
+                }
+                return drop;
+            }, "live-only income");
             var dropped = new List<string>();
             for (int i = 0; i < removed.Count; i++)
             {
@@ -195,11 +229,12 @@ namespace Parsek
                         $"reason={row.IncomeReason} ut={row.UT.ToString("R", IC)} (after the loaded UT)");
             }
             int forgotten = StockPoolReference.ForgetCounted(dropped);
-            if (removed.Count > 0)
+            if (removed.Count > 0 || keptMadeKerbals > 0)
                 ParsekLog.Info(Tag,
                     $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: dropped " +
                     $"{removed.Count.ToString(IC)} live-only income row(s) earned after it " +
-                    $"(reference rows forgotten={forgotten.ToString(IC)})");
+                    $"(reference rows forgotten={forgotten.ToString(IC)} " +
+                    $"keptMadeKerbals={keptMadeKerbals.ToString(IC)})");
             else
                 ParsekLog.Verbose(Tag,
                     $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: no live-only income after it");
@@ -216,6 +251,7 @@ namespace Parsek
                 case GameActionType.FundsEarning: return "funds=" + row.FundsAwarded.ToString("R", IC);
                 case GameActionType.ScienceLabEarning: return "science=" + row.ScienceAwarded.ToString("R", IC);
                 case GameActionType.ReputationEarning: return "nominalRep=" + row.NominalRep.ToString("R", IC);
+                case GameActionType.KerbalHire: return "kerbal=" + (row.KerbalName ?? "(none)");
                 default: return row.Type.ToString();
             }
         }
