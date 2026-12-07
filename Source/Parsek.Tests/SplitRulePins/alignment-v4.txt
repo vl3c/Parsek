@@ -1,4 +1,14 @@
 ## organized version-4 fixtures
+# harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
+line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
+  edge 36.8 Prelaunch > Ascent miss
+  edge 213.1 Ascent > Circularization row
+  edge 299.7 Circularization > Orbit row
+  edge 1871.8 Orbit > Transfer row
+  edge 21555.4 Transfer > Descent row
+  edge 23009.3 Descent > SurfaceStay row
+  off-edge 4897.3
+  off-edge 22843.0
 ## lane hosts forced to version 4
 # harness/fixtures/saves/bdock-recorded edges=9 on-row=5
 line 788554a928324f148dd313dd26322638/a32f62f52dc84d6a94daf93460ec6548 rows=2 span=[26.0,387.0]

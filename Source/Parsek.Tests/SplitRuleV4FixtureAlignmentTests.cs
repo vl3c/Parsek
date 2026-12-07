@@ -98,7 +98,10 @@ namespace Parsek.Tests
                 Required = new[] { JudgedToken, OrganizedToken }, Forbidden = new[] { CutPlacedToken } },
             // B13 and KSS-1 hold 15 or 16: a Mun parking stay under the 120 s maneuver gap is one
             // maneuver with the capture and the descent burn (B13's first version-4 flight,
-            // 2026-12-06_2324, parked 60 s and read 15; the fixture's flight parked 181 s).
+            // 2026-12-06_2324, parked 60 s and read 15; the fixture's flight parked 181 s). The
+            // host stays the version-3 save: the cells replay the lane's commit by forcing the
+            // host's rows pending, and B13's version-4 save (mun-landing-recorded-v4, already cut)
+            // would re-judge pieces and place no cut. That save is pinned in section 1 instead.
             new Lane { Spec = "B13-mun-landing", Host = "mun-landing-recorded", ExactCount = false,
                 Required = new[] { JudgedToken, OrganizedToken, CutPlacedToken, DescentRowToken } },
             // Exact windows the flip moves (their produced save's version-3 row count equals the
@@ -201,7 +204,8 @@ namespace Parsek.Tests
         // sections: (1) every committed fixture save with version-4 rows, loaded as the game
         // loads it (one cold-load pass), every version-4 row organized (no flag, no marker);
         // (2) the three proof lanes' hosts forced to version 4, the prediction a re-harvest is
-        // compared with. Until a version-4 flight is harvested, section 1 is empty.
+        // compared with (mun-landing-recorded's prediction against B13's harvested flight,
+        // mun-landing-recorded-v4, in section 1).
         // catches: a harvested version-4 row left pending, a cold-load pass that moves an
         // organized row off its edge, or a judgment change that moves a lane's rows.
         [Fact]
