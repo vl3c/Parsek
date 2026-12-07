@@ -73,13 +73,7 @@ namespace Parsek.Display
         /// </summary>
         internal static bool IsSeamResidualTooLarge(
             float predResidStartKm, float predResidEndKm, float legRadiusKm)
-        {
-            if (predResidStartKm > AnchorMaxResidualKm || predResidEndKm > AnchorMaxResidualKm)
-                return true;
-            float relResid = legRadiusKm > 1f
-                ? Mathf.Max(predResidStartKm, predResidEndKm) / legRadiusKm : 0f;
-            return relResid > AnchorMaxRelResidual;
-        }
+            => PolylineHeadMath.SeamResidualTooLarge(predResidStartKm, predResidEndKm, legRadiusKm);
 
         /// <summary>
         /// PURE run-leg frame classifier (playtest-5 rule, 2026-06-09): may this leg participate in the
@@ -457,14 +451,11 @@ namespace Parsek.Display
             Quaternion rotStart = Quaternion.FromToRotation(relStartInertial, cRelStart);
             Quaternion rotEnd = Quaternion.FromToRotation(relEndInertial, cRelEnd);
 
-            double t0 = leg.startUT, span = leg.endUT - leg.startUT;
-            bool haveUTs = leg.recordedUTs != null && leg.recordedUTs.Length == m && span > 0.0;
             for (int i = 0; i < m; i++)
             {
-                float frac = haveUTs
-                    ? (float)((leg.recordedUTs[i] - t0) / span)
-                    : (m > 1 ? (float)i / (m - 1) : 0f);
-                if (frac < 0f) frac = 0f; else if (frac > 1f) frac = 1f;
+                // The one slerp-fraction rule the published head (PolylineHeadMath) reads too.
+                float frac = (float)PolylineHeadMath.AnchorSlerpFraction(
+                    leg.recordedUTs, m, i, leg.startUT, leg.endUT);
                 Quaternion rot = Quaternion.Slerp(rotStart, rotEnd, frac);
                 leg.scratchScaledSpace[i] = center + rot * (leg.scratchScaledSpace[i] - center);
             }
@@ -544,16 +535,7 @@ namespace Parsek.Display
         /// </summary>
         internal static void ResolveMarkerBracket(double[] recordedUTs, int m, double headUT,
             out int idx, out float frac)
-        {
-            idx = m - 2;
-            for (int i = 0; i < m - 1; i++)
-            {
-                if (headUT <= recordedUTs[i + 1]) { idx = i; break; }
-            }
-            double u0 = recordedUTs[idx], u1 = recordedUTs[idx + 1];
-            frac = u1 > u0 ? (float)((headUT - u0) / (u1 - u0)) : 0f;
-            if (frac < 0f) frac = 0f; else if (frac > 1f) frac = 1f;
-        }
+            => PolylineHeadMath.MarkerRideBracket(recordedUTs, m, headUT, out idx, out frac);
 
         internal static bool TryAnchorMarkerToPolyline(
             string recordingId, double headUT, out Vector3 worldPos)

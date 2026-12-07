@@ -70,14 +70,14 @@ namespace Parsek.Display
     }
 
     /// <summary>A rotation in doubles (x, y, z, w), the layout of Unity's <c>Quaternion</c>.</summary>
-    internal struct QuaternionD
+    internal struct HeadRotation
     {
         public double X;
         public double Y;
         public double Z;
         public double W;
 
-        internal static readonly QuaternionD Identity = new QuaternionD { W = 1.0 };
+        internal static readonly HeadRotation Identity = new HeadRotation { W = 1.0 };
     }
 
     /// <summary>
@@ -97,9 +97,52 @@ namespace Parsek.Display
         /// takes the normalized linear blend at or above it.</summary>
         internal const double UnitySlerpLinearDot = 0.95;
 
+        /// <summary>Absolute floor for the conic-anchor seam-residual reject (km); covers small-radius bodies.</summary>
+        internal const float AnchorMaxResidualKm = 50f;
+
+        /// <summary>Relative (fraction of leg radius) ceiling for the conic-anchor seam-residual reject.</summary>
+        internal const float AnchorMaxRelResidual = 0.05f;
+
+        /// <summary>
+        /// The conic anchor's seam-residual reject (the body of
+        /// <c>GhostTrajectoryPolylineRenderer.IsSeamResidualTooLarge</c>, which forwards here so
+        /// the draw and the published head read one rule): true when either radial residual
+        /// exceeds <see cref="AnchorMaxResidualKm"/> or the larger one exceeds
+        /// <see cref="AnchorMaxRelResidual"/> of the leg radius. Pure.
+        /// </summary>
+        internal static bool SeamResidualTooLarge(
+            float predResidStartKm, float predResidEndKm, float legRadiusKm)
+        {
+            if (predResidStartKm > AnchorMaxResidualKm || predResidEndKm > AnchorMaxResidualKm)
+                return true;
+            float relResid = legRadiusKm > 1f
+                ? Math.Max(predResidStartKm, predResidEndKm) / legRadiusKm : 0f;
+            return relResid > AnchorMaxRelResidual;
+        }
+
+        /// <summary>
+        /// The marker ride's bracket (the body of
+        /// <c>GhostTrajectoryPolylineRenderer.ResolveMarkerBracket</c>, which forwards here): the
+        /// pair <c>[idx, idx+1]</c> with the first <c>i</c> where <c>head &lt;= recordedUTs[i+1]</c>,
+        /// else the last pair, and the clamped float fraction along it. Requires
+        /// <c>m &gt;= 2</c> and <c>recordedUTs.Length == m</c> (the caller's guard). Pure.
+        /// </summary>
+        internal static void MarkerRideBracket(double[] recordedUTs, int m, double headUT,
+            out int idx, out float frac)
+        {
+            idx = m - 2;
+            for (int i = 0; i < m - 1; i++)
+            {
+                if (headUT <= recordedUTs[i + 1]) { idx = i; break; }
+            }
+            double u0 = recordedUTs[idx], u1 = recordedUTs[idx + 1];
+            frac = u1 > u0 ? (float)((headUT - u0) / (u1 - u0)) : 0f;
+            if (frac < 0f) frac = 0f; else if (frac > 1f) frac = 1f;
+        }
+
         /// <summary>
         /// The drawn bracket pair the head sits on: the marker ride's pair
-        /// (<see cref="GhostTrajectoryPolylineRenderer.ResolveMarkerBracket"/>), moved inside
+        /// (<see cref="MarkerRideBracket"/>), moved inside
         /// the drawn range <c>[drawStart, drawEnd]</c>. A head at or before the first drawn
         /// sample reads that sample (fraction 0); one at or after the last drawn sample reads it
         /// (fraction 1). The partial leg draw keeps the ride's point inside the drawn range, so
@@ -123,8 +166,7 @@ namespace Parsek.Display
             if (drawEnd <= drawStart)
                 return false;
 
-            GhostTrajectoryPolylineRenderer.ResolveMarkerBracket(
-                recordedUTs, pointCount, headUT, out int idx, out float _);
+            MarkerRideBracket(recordedUTs, pointCount, headUT, out int idx, out float _);
             double u0 = recordedUTs[idx];
             double u1 = recordedUTs[idx + 1];
             double frac = u1 > u0 ? (headUT - u0) / (u1 - u0) : 0.0;
@@ -150,8 +192,9 @@ namespace Parsek.Display
         /// <summary>
         /// The conic anchor's rotation fraction for sample <paramref name="index"/>: its recorded
         /// UT's share of the leg span when the leg carries per-sample UTs of its own length and a
-        /// positive span, else its index share; clamped to [0, 1]. Mirrors the draw's per-point
-        /// <c>Slerp(rotStart, rotEnd, frac)</c> input.
+        /// positive span, else its index share; clamped to [0, 1]. The draw's conic anchor
+        /// (<c>TryAnchorLegToConicSeam</c>) reads its per-point <c>Slerp(rotStart, rotEnd, frac)</c>
+        /// input from here too, so the draw and the published head cannot drift on it.
         /// </summary>
         internal static double AnchorSlerpFraction(
             double[] recordedUTs, int pointCount, int index, double legStartUT, double legEndUT)
@@ -171,7 +214,7 @@ namespace Parsek.Display
         /// Whether the conic anchor accepts the leg, from rotation-invariant radii only (metres
         /// from the body centre): the leg's two end samples and the two bracketing conic points.
         /// Mirrors <c>TryAnchorLegToConicSeam</c>'s guards: a near-zero scaled vector is refused,
-        /// then <see cref="GhostTrajectoryPolylineRenderer.IsSeamResidualTooLarge"/> on the radial
+        /// then <see cref="SeamResidualTooLarge"/> on the radial
         /// residuals. <paramref name="inverseScale"/> is <c>ScaledSpace.InverseScaleFactor</c>.
         /// </summary>
         internal static bool AnchorAcceptsRadii(
@@ -187,7 +230,7 @@ namespace Parsek.Display
             float residStartKm = (float)(Math.Abs(legStartRadius - conicStartRadius) / 1000.0);
             float residEndKm = (float)(Math.Abs(legEndRadius - conicEndRadius) / 1000.0);
             float legRadiusKm = (float)(legStartRadius / 1000.0);
-            return !GhostTrajectoryPolylineRenderer.IsSeamResidualTooLarge(residStartKm, residEndKm, legRadiusKm);
+            return !SeamResidualTooLarge(residStartKm, residEndKm, legRadiusKm);
         }
 
         private static bool IsFinitePositive(double v)
@@ -220,7 +263,7 @@ namespace Parsek.Display
         internal static Vector3d AnchoredHead(
             Vector3d inertialA, double slerpFractionA,
             Vector3d inertialB, double slerpFractionB,
-            QuaternionD rotStart, QuaternionD rotEnd, double fraction)
+            HeadRotation rotStart, HeadRotation rotEnd, double fraction)
         {
             Vector3d a = Rotate(Slerp(rotStart, rotEnd, slerpFractionA), inertialA);
             Vector3d b = Rotate(Slerp(rotStart, rotEnd, slerpFractionB), inertialB);
@@ -233,17 +276,17 @@ namespace Parsek.Display
         /// vector or parallel directions; for opposite directions a half turn about an axis
         /// perpendicular to <paramref name="from"/>.
         /// </summary>
-        internal static QuaternionD FromToRotation(Vector3d from, Vector3d to)
+        internal static HeadRotation FromToRotation(Vector3d from, Vector3d to)
         {
             double lf = Math.Sqrt(from.x * from.x + from.y * from.y + from.z * from.z);
             double lt = Math.Sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
             if (!(lf > 0.0) || !(lt > 0.0))
-                return QuaternionD.Identity;
+                return HeadRotation.Identity;
             double ax = from.x / lf, ay = from.y / lf, az = from.z / lf;
             double bx = to.x / lt, by = to.y / lt, bz = to.z / lt;
             double dot = ax * bx + ay * by + az * bz;
             if (dot >= 1.0 - 1e-15)
-                return QuaternionD.Identity;
+                return HeadRotation.Identity;
             if (dot <= -1.0 + 1e-12)
             {
                 // Half turn: any axis perpendicular to `from`.
@@ -254,13 +297,13 @@ namespace Parsek.Display
                     px = az; py = 0.0; pz = -ax; // from x (0,1,0)
                     pl = Math.Sqrt(px * px + pz * pz);
                 }
-                return new QuaternionD { X = px / pl, Y = py / pl, Z = pz / pl, W = 0.0 };
+                return new HeadRotation { X = px / pl, Y = py / pl, Z = pz / pl, W = 0.0 };
             }
             double cx = ay * bz - az * by;
             double cy = az * bx - ax * bz;
             double cz = ax * by - ay * bx;
             double s = Math.Sqrt((1.0 + dot) * 2.0);
-            return Normalize(new QuaternionD { X = cx / s, Y = cy / s, Z = cz / s, W = s * 0.5 });
+            return Normalize(new HeadRotation { X = cx / s, Y = cy / s, Z = cz / s, W = s * 0.5 });
         }
 
         /// <summary>
@@ -268,14 +311,14 @@ namespace Parsek.Display
         /// way round (b negated when the dot is negative), the spherical blend below
         /// <see cref="UnitySlerpLinearDot"/> and the normalized linear blend at or above it.
         /// </summary>
-        internal static QuaternionD Slerp(QuaternionD a, QuaternionD b, double t)
+        internal static HeadRotation Slerp(HeadRotation a, HeadRotation b, double t)
         {
             if (double.IsNaN(t) || t < 0.0) t = 0.0; else if (t > 1.0) t = 1.0;
             double dot = a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W;
             if (dot < 0.0)
             {
                 dot = -dot;
-                b = new QuaternionD { X = -b.X, Y = -b.Y, Z = -b.Z, W = -b.W };
+                b = new HeadRotation { X = -b.X, Y = -b.Y, Z = -b.Z, W = -b.W };
             }
             if (dot < UnitySlerpLinearDot)
             {
@@ -283,13 +326,13 @@ namespace Parsek.Display
                 double inv = 1.0 / Math.Sin(angle);
                 double wa = Math.Sin(angle * (1.0 - t)) * inv;
                 double wb = Math.Sin(angle * t) * inv;
-                return new QuaternionD
+                return new HeadRotation
                 {
                     X = a.X * wa + b.X * wb, Y = a.Y * wa + b.Y * wb,
                     Z = a.Z * wa + b.Z * wb, W = a.W * wa + b.W * wb,
                 };
             }
-            return Normalize(new QuaternionD
+            return Normalize(new HeadRotation
             {
                 X = a.X + (b.X - a.X) * t, Y = a.Y + (b.Y - a.Y) * t,
                 Z = a.Z + (b.Z - a.Z) * t, W = a.W + (b.W - a.W) * t,
@@ -297,7 +340,7 @@ namespace Parsek.Display
         }
 
         /// <summary><paramref name="v"/> turned by the unit rotation <paramref name="q"/>.</summary>
-        internal static Vector3d Rotate(QuaternionD q, Vector3d v)
+        internal static Vector3d Rotate(HeadRotation q, Vector3d v)
         {
             // v' = v + 2w (u x v) + 2 u x (u x v), u = (x, y, z).
             double tx = 2.0 * (q.Y * v.z - q.Z * v.y);
@@ -309,11 +352,11 @@ namespace Parsek.Display
                 v.z + q.W * tz + (q.X * ty - q.Y * tx));
         }
 
-        private static QuaternionD Normalize(QuaternionD q)
+        private static HeadRotation Normalize(HeadRotation q)
         {
             double l = Math.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W);
-            if (!(l > 0.0)) return QuaternionD.Identity;
-            return new QuaternionD { X = q.X / l, Y = q.Y / l, Z = q.Z / l, W = q.W / l };
+            if (!(l > 0.0)) return HeadRotation.Identity;
+            return new HeadRotation { X = q.X / l, Y = q.Y / l, Z = q.Z / l, W = q.W / l };
         }
 
         /// <summary>
