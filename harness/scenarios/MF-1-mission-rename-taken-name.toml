@@ -16,11 +16,14 @@ id = "MF-1-mission-rename-taken-name"
 #
 # HOST: `interbody-route-recorded` (QL-10's and GUI-25's host). Mission ids are fixture
 # constants: 8ca9bcf0354a49caa0d956d7f8f9efc5 = "Kerbal X #4", e652acdafdfb438081972b1b15e31d1a
-# = "Duna Supply 1". The fixture is a parsekSaveFormat 1 save, so the FIRST load runs the
-# save-wide 1 -> 2 upgrade (recording folder names -> FOLDERS).
+# = "Duna Supply 1". The fixture carries NO parsekSaveFormat stamp (pre-1.0, classified
+# Missing), so the FIRST load reads its folders through the older-shape readers (recording
+# folder names, GROUP_HIERARCHY) and runs no upgrade step; the F5 writes FOLDERS at format 2.
+# The 1 -> 2 step itself is covered by xUnit (FormatGoldenV1Tests). First flight
+# 2026-12-07_2219 was PARSEK-FAIL on this premise only (it pinned the upgrade line).
 #
 # THE ROUTE (one scene, the Space Center, no flight):
-#   ACT 0  LoadGame persistent at the Space Center (the upgrade), verbose; Missions window,
+#   ACT 0  LoadGame persistent at the Space Center (older-shape folders), verbose; Missions window,
 #          Missions tab.
 #   ACT 1  rename mission "Kerbal X #4" to "Duna Supply 1" (committed).
 #   ACT 2  F5 (`SaveGame quicksave`).
@@ -50,7 +53,7 @@ craft              = []
 [driver]
 kind = "seam"
 steps = [
-  # ACT 0: the Space Center (the save-wide upgrade of the parsekSaveFormat 1 fixture).
+  # ACT 0: the Space Center (the pre-1.0 fixture's folders read by the older-shape readers).
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
   { cmd = "UiAction",   args = { op = "complexity", mode = "advanced" },     expect = "OK" },
@@ -89,9 +92,10 @@ count = { min = 1 }
 
 [expectations.logContracts]
 required = [
-  # GROUP 1 - THE FIRST LOAD UPGRADES THE FORMAT-1 FIXTURE AND READS FOLDERS BY ID.
-  "Upgraded \\S+ PARSEK node from 1 to 2 through 1 step\\(s\\)",
-  "\\[GroupHierarchy\\] Loaded [1-9][0-9]* folder\\(s\\) from FOLDERS: ",
+  # GROUP 1 - THE FIRST LOAD READS THE PRE-1.0 FIXTURE'S FOLDERS THROUGH THE OLDER-SHAPE
+  # READERS (the fixture has no parsekSaveFormat stamp, so no upgrade step runs).
+  "\\[SaveFormat\\] pre-1.0 save \\(no parsekSaveFormat\\); loading best effort",
+  "\\[GroupHierarchy\\] Loaded [1-9][0-9]* group hierarchy entries",
 
   # GROUP 2 - THE TAKEN-NAME RENAME: exact mission name, numbered folder.
   "RenameMissionGroup: folder name 'Duna Supply 1' is taken; tree=\\S+ root folder numbered 'Duna Supply 1 #2', mission keeps 'Duna Supply 1'",
@@ -101,6 +105,7 @@ required = [
   "savegame name=quicksave folder=.+ saved=true",
   "\\[GroupHierarchy\\] Saved [1-9][0-9]* folder\\(s\\): memberships=[1-9][0-9]* ",
   "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!Load classified: )[\\s\\S])*Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "loadgame player-load: firing [\\s\\S]*parsekSaveFormat=2 \\(current\\) writtenBy=",
   "loadgame player-load: firing [\\s\\S]*\\[GroupHierarchy\\] Loaded [1-9][0-9]* folder\\(s\\) from FOLDERS: ",
 
   # =================================================================================
