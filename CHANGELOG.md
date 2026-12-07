@@ -58,6 +58,8 @@ Not released yet.
 
 ### Fixed
 
+- **An EVA hop off the ground no longer shows "Recording STARTED (auto)";** the kerbal's own
+  recording just carries on. (STEAM-1207-LOG-FIXES)
 - **A ghost's map line no longer flashes a piece of its old orbit** as it moves onto the next one.
   (MAP-GHOST-ORBIT-APPLIED-ON-A-TICK)
 - **A ghost on an orbit that dips into the air shows its map line ahead,** not nothing.

@@ -627,6 +627,8 @@ namespace Parsek
 
         /// <summary>
         /// True for a boundary discontinuity cause that is a designed condition, logged at Info:
+        /// <c>adjacent-samples</c>, a sub-tick boundary whose jump the previous tail velocity
+        /// times dt explains (two consecutive samples of a moving vessel), and
         /// <c>unrecorded-gap</c>, a jump the previous tail velocity times the unsampled time
         /// explains (the vessel moved while nothing sampled it, e.g. the short gap a parent-
         /// anchored debris tail clamp leaves before its next section). Every other cause
@@ -635,15 +637,24 @@ namespace Parsek
         /// </summary>
         internal static bool IsDesignedBoundaryDiscontinuityCause(string cause)
         {
-            return string.Equals(cause, "unrecorded-gap", StringComparison.Ordinal);
+            return string.Equals(cause, "unrecorded-gap", StringComparison.Ordinal)
+                || string.Equals(cause, "adjacent-samples", StringComparison.Ordinal);
         }
+
+        // Bound for "adjacent-samples": the jump may exceed the tail velocity times dt by
+        // 25 percent (the velocity sample is one tick stale) plus one metre of noise.
+        internal const double AdjacentSamplesVelocityMargin = 1.25;
+        internal const double AdjacentSamplesFloorMeters = 1.0;
 
         /// <summary>
         /// Classifies a boundary discontinuity using the time gap and the previous section's
         /// last-frame velocity (#449). Output buckets:
         /// <list type="bullet">
-        ///   <item><c>frame-mismatch</c> — gap is effectively zero (&lt;0.05s) but the
-        ///   position jumps; points at an interpolation/source-frame bug.</item>
+        ///   <item><c>adjacent-samples</c> - gap under 0.05s and the jump is within
+        ///   1.25 x <c>|prev.velocity| x dt</c> + 1 m: two consecutive samples of a moving
+        ///   vessel, a designed seam (logged at Info, never healed).</item>
+        ///   <item><c>frame-mismatch</c> - gap under 0.05s and the jump exceeds that bound;
+        ///   points at an interpolation/source-frame bug.</item>
         ///   <item><c>unrecorded-gap</c> — discontinuity is consistent with
         ///   <c>|prev.velocity| × dt</c> (with a tolerance margin); points at a legitimate
         ///   pause-and-resume span (quickload-resume, scene-reload, frame-budget spike) that
@@ -719,7 +730,16 @@ namespace Parsek
             double tolerance = expectedMeters * 2.0 + 5.0;
 
             if (dtAbs < 0.05)
-                cause = "frame-mismatch";
+            {
+                // A sub-tick gap whose jump the tail velocity explains is two adjacent
+                // samples of a moving vessel (one physics tick at 1000 m/s is 20 m), not
+                // a frame bug. A real frame bug jumps kilometres, far past this bound.
+                double adjacentTolerance = expectedMeters * AdjacentSamplesVelocityMargin
+                    + AdjacentSamplesFloorMeters;
+                cause = (double)discMeters <= adjacentTolerance
+                    ? "adjacent-samples"
+                    : "frame-mismatch";
+            }
             else if ((double)discMeters <= tolerance)
                 cause = "unrecorded-gap";
             else if (looksLikeSaveLoadTeleport)

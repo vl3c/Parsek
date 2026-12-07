@@ -335,6 +335,49 @@ namespace Parsek.Tests
                 && l.Contains("debris carries no solver"));
         }
 
+        [Theory]
+        [InlineData(true, null, true)]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(null, false, false)]
+        [InlineData(false, true, false)]
+        public void ShouldWarnSolverUnavailable_OnlyTheActiveVesselWarns(
+            bool? unlocked, bool? isActiveVessel, bool warn)
+        {
+            Assert.Equal(warn, PatchedConicSnapshot.ShouldWarnSolverUnavailable(
+                unlocked, isDebris: false, isActiveVessel: isActiveVessel));
+        }
+
+        // Stock attaches the solver in Vessel.MakeActive only, so a background vessel that
+        // was never flown has none (the owner's Steam play test of 2026-12-07 warned 17 times
+        // for a decoupled, uncontrolled relay, vesselType Relay, not Debris).
+        [Fact]
+        public void Snapshot_NullSolver_BackgroundVessel_LogsVerboseNotWarn()
+        {
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "Minmus 6 - CL Relay",
+                patchedConicsUnlocked: true, isDebris: false, isActiveVessel: false);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.NullSolver, result.FailureReason);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][PatchedSnapshot]")
+                && l.Contains("vessel=Minmus 6 - CL Relay solver unavailable")
+                && l.Contains("only the active vessel carries a solver"));
+        }
+
+        [Fact]
+        public void Snapshot_NullSolver_ActiveVessel_StillWarns()
+        {
+            PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "Active Craft",
+                patchedConicsUnlocked: true, isDebris: false, isActiveVessel: true);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][WARN][PatchedSnapshot]")
+                && l.Contains("vessel=Active Craft solver unavailable"));
+        }
+
         [Fact]
         public void Snapshot_RestoresLimitOnUpdateException()
         {

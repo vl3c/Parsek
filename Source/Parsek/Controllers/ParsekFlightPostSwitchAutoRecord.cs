@@ -46,6 +46,28 @@ namespace Parsek
             host.pendingAutoRecord = false;
         }
 
+        /// <summary>
+        /// True when the armed post-switch watch owns the next start for the active vessel:
+        /// the watch is armed for that vessel as a tracked member of the active tree, and the
+        /// tree has no active recording, so <c>StartRecording</c> would refuse the head and
+        /// only the watch's promotion can bind the recorder. Pure.
+        /// </summary>
+        internal static bool PostSwitchWatchOwnsLaunchStart(
+            bool watchArmed,
+            uint watchVesselPid,
+            bool watchTrackedInActiveTree,
+            uint activeVesselPid,
+            bool hasActiveTree,
+            string activeTreeActiveRecordingId)
+        {
+            return watchArmed
+                && watchTrackedInActiveTree
+                && activeVesselPid != 0
+                && watchVesselPid == activeVesselPid
+                && hasActiveTree
+                && string.IsNullOrEmpty(activeTreeActiveRecordingId);
+        }
+
         internal static ParsekFlight.AutoRecordLaunchDecision EvaluateAutoRecordLaunchDecision(
             bool isRecording,
             bool isActiveVessel,
@@ -54,7 +76,8 @@ namespace Parsek
             double lastLandedUt,
             double currentUt,
             double landedSettleThreshold,
-            bool suppressForTimeJumpTransient)
+            bool suppressForTimeJumpTransient,
+            bool postSwitchWatchOwnsActiveVessel = false)
         {
             if (isRecording)
                 return ParsekFlight.AutoRecordLaunchDecision.SkipAlreadyRecording;
@@ -71,6 +94,13 @@ namespace Parsek
 
             if (!isActiveVessel)
                 return ParsekFlight.AutoRecordLaunchDecision.SkipInactiveVessel;
+
+            // The active vessel is a background member of the active tree with no active
+            // recording (an EVA kerbal or a craft just switched to): a fresh start would be
+            // refused (active-recording-id-missing), and the armed post-switch watch promotes
+            // that member's own recording on the same movement instead.
+            if (postSwitchWatchOwnsActiveVessel)
+                return ParsekFlight.AutoRecordLaunchDecision.SkipPostSwitchWatchOwns;
 
             if (fromSituation == Vessel.Situations.PRELAUNCH)
             {
