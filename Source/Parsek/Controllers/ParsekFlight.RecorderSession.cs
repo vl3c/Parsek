@@ -1297,6 +1297,7 @@ namespace Parsek
                     TreeId = treeId,
                     VesselPersistentId = vesselPid,
                     VesselName = activeTree.TreeName,
+                    RecordedVesselName = activeTree.TreeName,
                     RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
                     // Pin start-of-recording controller identity directly on the
                     // always-tree root. Without this, a switch-away that backgrounds

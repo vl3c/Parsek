@@ -146,6 +146,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = placedVesselPid,
                 VesselName = placedVesselName,
+                RecordedVesselName = placedVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = placementUT,
                 IsDebris = false,

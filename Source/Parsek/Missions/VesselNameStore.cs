@@ -272,15 +272,19 @@ namespace Parsek
                     continue;
                 }
                 d.CoveredLegIds.Add(legId);
-                // A leg the replaced decision already renamed keeps its original capture.
-                if (replaced != null && replaced.CapturedNames.TryGetValue(legId, out string kept))
+                // The leg's captured name is the name it was recorded with (ruling 10), never
+                // the display name a decision put over it; the replaced decision's entry only
+                // serves a leg whose copies carry none.
+                string recordedName = FirstRecordedName(copies);
+                if (!string.IsNullOrEmpty(recordedName))
+                    d.CapturedNames[legId] = recordedName;
+                else if (replaced != null && replaced.CapturedNames.TryGetValue(legId, out string kept))
                     d.CapturedNames[legId] = kept;
                 if (copies == null) continue;
                 foreach (Recording copy in copies)
                 {
                     if (copy == null || string.IsNullOrEmpty(copy.VesselName)) continue;
                     priors.Add(copy.VesselName);
-                    if (!d.CapturedNames.ContainsKey(legId)) d.CapturedNames[legId] = copy.VesselName;
                 }
             }
             if (replaced != null)
@@ -347,6 +351,21 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The name a leg was recorded with (<see cref="Recording.RecordedName"/> of its first
+        /// copy that has one), or null. Pure.
+        /// </summary>
+        internal static string FirstRecordedName(List<Recording> copies)
+        {
+            if (copies == null) return null;
+            for (int i = 0; i < copies.Count; i++)
+            {
+                string n = copies[i]?.RecordedName;
+                if (!string.IsNullOrEmpty(n)) return n;
+            }
+            return null;
+        }
+
         /// <summary>Whether a leg is debris: any of its object copies says so.</summary>
         internal static bool IsDebrisLeg(List<Recording> copies)
         {
@@ -377,13 +396,16 @@ namespace Parsek
             VesselNameDecision replaced, string legId, List<Recording> copies)
         {
             if (replaced == null || copies == null || !replaced.CoveredLegIds.Contains(legId)) return;
-            if (!replaced.CapturedNames.TryGetValue(legId, out string captured) || string.IsNullOrEmpty(captured))
-                return;
+            replaced.CapturedNames.TryGetValue(legId, out string fallback);
             foreach (Recording copy in copies)
             {
                 if (copy == null || !string.Equals(copy.VesselName, replaced.Name, StringComparison.Ordinal))
                     continue;
-                copy.VesselName = captured;
+                // The leg's own recorded name; the captured entry for a copy that has none.
+                string captured = copy.RecordedVesselName ?? fallback;
+                if (string.IsNullOrEmpty(captured) || string.Equals(captured, copy.VesselName, StringComparison.Ordinal))
+                    continue;
+                copy.SetDisplayVesselName(captured);
                 ParsekLog.Verbose(Tag, "Debris leg " + legId + " name restored to '" + captured +
                     "' (the new decision leaves debris uncovered; replaced seq=" +
                     replaced.Seq.ToString(CultureInfo.InvariantCulture) + ")");
@@ -506,6 +528,108 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The load-time names-only pass (design 7.4 steps 1, 2 and 4, NO live write; 7.6): a
+        /// save holds each leg's RECORDED name (ruling 10), so right after the committed trees
+        /// and the name store are in memory, and again after a tree is restored from the save,
+        /// the display names are put back before any later load step compares names. Runs the
+        /// recorded-name backfill first (<see cref="BackfillRecordedNames"/>). A no-op when the
+        /// store holds no decision; never throws.
+        /// </summary>
+        internal static ApplyResult ApplyNamesForLoad(string reason)
+        {
+            if (decisions.Count == 0) return default;
+            try
+            {
+                List<RecordingTree> trees = GatherTrees();
+                VesselIdentity.Resolution res = ResolveUniverse(trees, GatherLoose(trees));
+                BackfillRecordedNames(res, reason);
+                return ApplyTo(res, reason);
+            }
+            catch (Exception ex)
+            {
+                // Runs inside OnLoad: a naming fault must never take the load down. The tail
+                // apply pass retries.
+                ParsekLog.Warn(Tag, "Load names pass (" + (reason ?? "<none>") + ") threw: " +
+                    ex.GetType().Name + ": " + ex.Message);
+                return default;
+            }
+        }
+
+        /// <summary>What one recorded-name backfill did, for its summary line and the tests.</summary>
+        internal struct RecordedNameBackfillResult
+        {
+            internal int Decisions;
+            internal int CapturedEntries;
+            internal int Backfilled;
+            internal int AlreadyRecorded;
+            internal int MissingLeg;
+            internal int CoveredWithoutCaptured;
+        }
+
+        /// <summary>
+        /// A save written before ruling 10 (2026-12-07) holds the DISPLAY name under a covered
+        /// leg's <c>vesselName</c> key: the decision's <c>CAPTURED</c> entry is the only record of
+        /// the name the leg was recorded with. For every captured entry whose leg's copies carry
+        /// another recorded name, set <see cref="Recording.RecordedVesselName"/> to it (the
+        /// display name is left to the apply pass). A covered leg with no captured entry keeps
+        /// the file's value. One Info summary line per pass. Idempotent: a save written by this
+        /// build already agrees, so nothing moves.
+        /// </summary>
+        internal static RecordedNameBackfillResult BackfillRecordedNames(VesselIdentity.Resolution res, string reason)
+        {
+            var r = new RecordedNameBackfillResult();
+            if (res == null || decisions.Count == 0) return r;
+            string firstBackfilled = null;
+            string firstWithoutCaptured = null;
+            foreach (VesselNameDecision d in decisions)
+            {
+                r.Decisions++;
+                foreach (KeyValuePair<string, string> kv in d.CapturedNames)
+                {
+                    r.CapturedEntries++;
+                    if (string.IsNullOrEmpty(kv.Value)) continue;
+                    List<Recording> copies = res.Copies(kv.Key);
+                    if (copies == null || copies.Count == 0) { r.MissingLeg++; continue; }
+                    bool moved = false;
+                    foreach (Recording copy in copies)
+                    {
+                        if (copy == null || string.Equals(copy.RecordedName, kv.Value, StringComparison.Ordinal))
+                            continue;
+                        copy.RecordedVesselName = kv.Value;
+                        moved = true;
+                    }
+                    if (moved)
+                    {
+                        r.Backfilled++;
+                        if (firstBackfilled == null) firstBackfilled = kv.Key;
+                    }
+                    else r.AlreadyRecorded++;
+                }
+                foreach (string legId in d.CoveredLegIds)
+                {
+                    if (d.CapturedNames.ContainsKey(legId)) continue;
+                    List<Recording> copies = res.Copies(legId);
+                    if (copies == null || copies.Count == 0) continue;
+                    r.CoveredWithoutCaptured++;
+                    if (firstWithoutCaptured == null) firstWithoutCaptured = legId;
+                }
+            }
+            ParsekLog.Info(Tag,
+                "Recorded name backfill (" + (reason ?? "<none>") + "): decisions=" +
+                r.Decisions.ToString(CultureInfo.InvariantCulture) +
+                " captured=" + r.CapturedEntries.ToString(CultureInfo.InvariantCulture) +
+                " backfilled=" + r.Backfilled.ToString(CultureInfo.InvariantCulture) +
+                " alreadyRecorded=" + r.AlreadyRecorded.ToString(CultureInfo.InvariantCulture) +
+                " missingLeg=" + r.MissingLeg.ToString(CultureInfo.InvariantCulture) +
+                " coveredWithoutCaptured=" + r.CoveredWithoutCaptured.ToString(CultureInfo.InvariantCulture) +
+                (firstBackfilled != null ? " firstBackfilled=" + firstBackfilled : "") +
+                (firstWithoutCaptured != null
+                    ? " firstWithoutCaptured=" + firstWithoutCaptured + " (file name kept)"
+                    : ""));
+            return r;
+        }
+
+        /// <summary>
         /// Apply pass steps 1, 2 and 4 (design 7.4) over <paramref name="res"/>: classify every
         /// not-yet-classified leg of every identity with a decision from its own captured
         /// name (any copy), set every covered leg's <see cref="Recording.VesselName"/> (every
@@ -543,11 +667,17 @@ namespace Parsek
                         }
                         if (!debrisRefused)
                         {
+                            // Classified from the name the leg was recorded with; the display
+                            // name still counts (a copy made before the recorded name was kept),
+                            // and the captured entry is always the recorded name (ruling 10).
                             foreach (Recording copy in copies)
-                                if (copy != null && d.CoversCapturedName(copy.VesselName))
+                                if (copy != null && (d.CoversCapturedName(copy.RecordedName)
+                                    || d.CoversCapturedName(copy.VesselName)))
                                 {
                                     covered = true;
-                                    d.CapturedNames[legId] = copy.VesselName;
+                                    d.CapturedNames[legId] = !string.IsNullOrEmpty(copy.RecordedName)
+                                        ? copy.RecordedName
+                                        : copy.VesselName;
                                     break;
                                 }
                         }
@@ -560,7 +690,7 @@ namespace Parsek
                     {
                         if (copy == null || string.Equals(copy.VesselName, d.Name, StringComparison.Ordinal))
                             continue;
-                        copy.VesselName = d.Name;
+                        copy.SetDisplayVesselName(d.Name);
                         result.LegsRenamed++;
                         if (firstRenamed == null) firstRenamed = legId;
                     }
