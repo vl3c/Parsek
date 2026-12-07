@@ -64,7 +64,13 @@ S:"OnLoad:settings-applied"
 C:CaptureScenarioRecorderState
 A:ctx.Phase
 S:"save-format"
+A:saveFormatClass
 C:SaveFormat.ClassifyLoadedScenarioNode
+A:upgradedNode
+C:SaveFormat.UpgradeScenarioNodeForLoad
+C:object.ReferenceEquals
+C:ctx.UseUpgradedNode
+A:node
 A:recordings
 A:ctx.Recordings
 A:ctx.LoadedRecordingCount
@@ -114,7 +120,7 @@ S:""
 A:ctx.Phase
 S:"save-scoped-reset"
 A:ctx.ColdLoadNodeCopy
-C:node?.CreateCopy
+C:ctx.OriginalNode?.CreateCopy
 C:ResetSaveScopedSessionState
 C:KerbalLoadRepairDiagnostics.Begin
 A:ctx.Phase
@@ -625,6 +631,7 @@ S:"restored as finalized pending"
 C:ParsekLog.Info
 S:"Scenario"
 S:$"OnLoad: cold-start pending tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — "
+C:HandFolderMembershipToLoadedRecordings
 A:ctx.Phase
 S:"milestones"
 C:MilestoneStore.RestoreMutableState

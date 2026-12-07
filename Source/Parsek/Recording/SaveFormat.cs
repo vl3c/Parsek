@@ -85,8 +85,12 @@ namespace Parsek
         /// and registers an upgrade step for <see cref="Save"/>; an additive key does not. The
         /// self-versioned stores (recordings, trees, sidecars, ledger, game-state store,
         /// milestones, mission selection) keep their own rows below.
+        /// 2: folders by id (owner rules 2026-12-07): the <c>FOLDERS</c> node replaces the
+        /// recordings' <c>recordingGroup</c> names, the trees' auto folder names (now ids),
+        /// <c>GROUP_HIERARCHY</c> and <c>HIDDEN_GROUPS</c>; step 1 -> 2 is
+        /// <see cref="RecordingGroupStore.UpgradeScenarioNodeToFolders"/>.
         /// </summary>
-        internal const int CurrentSaveFormat = 1;
+        internal const int CurrentSaveFormat = 2;
         internal const string SaveFormatKey = "parsekSaveFormat";
         internal const string WrittenByKey = "parsekWrittenBy";
 
@@ -125,10 +129,22 @@ namespace Parsek
             Ledger, GameStateStoreFormat, Milestones, MissionSelection,
         };
 
-        // Upgrade steps per format name, ordered by From. Empty while every Current equals its
-        // Baseline; a format bump adds its step here in the same commit.
+        // Upgrade steps per format name, ordered by From; a format bump adds its step here in
+        // the same commit.
         private static readonly Dictionary<string, List<SaveFormatUpgradeStep>> steps =
-            new Dictionary<string, List<SaveFormatUpgradeStep>>(StringComparer.Ordinal);
+            new Dictionary<string, List<SaveFormatUpgradeStep>>(StringComparer.Ordinal)
+            {
+                ["save"] = new List<SaveFormatUpgradeStep>
+                {
+                    new SaveFormatUpgradeStep
+                    {
+                        From = 1,
+                        Description = "folders by id: FOLDERS replaces recordingGroup names, tree auto "
+                            + "folder names, GROUP_HIERARCHY and HIDDEN_GROUPS",
+                        UpgradeNode = RecordingGroupStore.UpgradeScenarioNodeToFolders,
+                    },
+                },
+            };
 
         private static readonly Dictionary<string, int> currentOverridesForTesting =
             new Dictionary<string, int>(StringComparer.Ordinal);
@@ -339,6 +355,32 @@ namespace Parsek
                     break;
             }
             return c;
+        }
+
+        /// <summary>
+        /// The PARSEK node OnLoad reads: for an Upgradable save-wide stamp, a copy brought to the
+        /// current shape through the <see cref="Save"/> steps (stamped current); for every other
+        /// class, or when the upgrade fails, <paramref name="node"/> itself (the readers keep a
+        /// fallback for the older shape, and a Newer node is never rewritten). Never changes
+        /// <paramref name="node"/>.
+        /// </summary>
+        internal static ConfigNode UpgradeScenarioNodeForLoad(ConfigNode node, SaveFormatClass classification)
+        {
+            if (node == null || classification != SaveFormatClass.Upgradable)
+                return node;
+            int? stored = ParseStored(node.GetValue(SaveFormatKey));
+            if (!stored.HasValue)
+                return node;
+            ConfigNode copy = node.CreateCopy();
+            if (!TryUpgradeNode(Save, stored.Value, copy, "PARSEK node", out string failure))
+            {
+                ParsekLog.Warn(Tag,
+                    $"PARSEK node upgrade from parsekSaveFormat={stored.Value.ToString(CultureInfo.InvariantCulture)} " +
+                    $"failed ({failure}); loading the node as written through the older-shape readers");
+                return node;
+            }
+            copy.SetValue(SaveFormatKey, Save.Current.ToString(CultureInfo.InvariantCulture), true);
+            return copy;
         }
 
         // ---------------------------------------------------------------- registry internals

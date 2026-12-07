@@ -1881,15 +1881,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ManualGroupMutations_ClearAutoAssignedStandaloneGroupMarker()
+        public void ManualGroupMutations_ClearAutoAssignedStandaloneGroupMarker_ExceptAFolderRename()
         {
             var renameRec = MakeRec("rename", "Bob Kerman", pid: 300, startUT: 120, endUT: 180);
             renameRec.RecordingGroups = new List<string> { "Bob Kerman" };
             RecordingStore.AddRecordingWithTreeForTesting(renameRec);
             renameRec.AutoAssignedStandaloneGroupName = "Bob Kerman"; // the marker as a loaded save carries it
 
+            // A folder rename never edits a recording entry (owner rule A, 2026-12-07): the legacy
+            // marker stays, and it no longer matches the renamed folder, so adoption ignores it.
             Assert.True(RecordingGroupStore.RenameGroup("Bob Kerman", "Crew A", RecordingStore.CommittedRecordings, RecordingStore.CommittedTrees));
-            Assert.Null(renameRec.AutoAssignedStandaloneGroupName);
+            Assert.Equal("Bob Kerman", renameRec.AutoAssignedStandaloneGroupName);
+            Assert.Equal(new List<string> { "Crew A" }, renameRec.RecordingGroups);
 
             var replaceRec = MakeRec("replace", "Bill Kerman", pid: 301, startUT: 120, endUT: 180);
             replaceRec.RecordingGroups = new List<string> { "Bill Kerman" };

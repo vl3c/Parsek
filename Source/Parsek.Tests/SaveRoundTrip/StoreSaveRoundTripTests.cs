@@ -126,9 +126,15 @@ namespace Parsek.Tests.SaveRoundTrip
                 Name = "GroupHierarchyStore", Store = typeof(GroupHierarchyStore),
                 // WriteInto: SaveInto first prunes groups no committed recording names, which with an
                 // empty recording store is every filled group.
-                Save = GroupHierarchyStore.WriteInto, Reset = GroupHierarchyStore.ResetForTesting,
+                Save = n => GroupHierarchyStore.WriteInto(n), Reset = GroupHierarchyStore.ResetForTesting,
                 Load = n => { GroupHierarchyStore.LoadGroupHierarchy(n); GroupHierarchyStore.LoadHiddenGroups(n); },
-                Spec = () => new FieldSpec(typeof(GroupHierarchyStore)),
+                Spec = () => new FieldSpec(typeof(GroupHierarchyStore))
+                    .Derived("the folder id registry: ids are minted for every folder the save writes and "
+                             + "re-read from FOLDERS; FolderMembershipTests pins the ids across a round trip",
+                        "folderIdsByName")
+                    .Derived("FOLDERS rec ids no loaded recording carries, re-read from FOLDERS on load and "
+                             + "narrowed by the cold tree load (FolderMembershipTests.UnknownRecordingIds_*)",
+                        "retainedFolderMembership"),
             },
             new StoreCase
             {

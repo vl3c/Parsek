@@ -125,11 +125,39 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>Set PARSEK_WRITE_FORMAT_GOLDEN=v2 to write the v2 golden (once; it is frozen).</summary>
+        internal sealed class WriteFormatGoldenV2FactAttribute : FactAttribute
+        {
+            public WriteFormatGoldenV2FactAttribute()
+            {
+                if (Environment.GetEnvironmentVariable(FormatGolden.WriteEnvVar) != "v2")
+                    Skip = "set " + FormatGolden.WriteEnvVar + "=v2 to write Fixtures/FormatGolden/v2 "
+                           + "(frozen once written; a format bump adds a new vN folder instead)";
+            }
+        }
+
         // ---------------------------------------------------------------- the writer
 
         [Trait("Category", "Manual")]
         [WriteFormatGoldenV1Fact]
         public void WriteV1()
+        {
+            WriteGolden(1, copyCareer: true);
+        }
+
+        /// <summary>
+        /// The save-format-2 golden (folders by id, 2026-12-07): the same generated state as v1,
+        /// written by the build whose folder state is the <c>FOLDERS</c> node. No career copy:
+        /// a harvested career at format 2 does not exist yet.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [WriteFormatGoldenV2Fact]
+        public void WriteV2()
+        {
+            WriteGolden(2, copyCareer: false);
+        }
+
+        private void WriteGolden(int version, bool copyCareer)
         {
             string repo = SyntheticRecordingTests.ResolveProjectRoot();
             RecordingPaths.SaveRootOverrideForTesting = staging;
@@ -158,20 +186,24 @@ namespace Parsek.Tests
                 FormatGolden.BuildManifestText(SaveFormat.All));
 
             // Move into the committed tree.
-            string target = FormatGolden.VersionDir(1);
+            string target = FormatGolden.VersionDir(version);
             if (Directory.Exists(target))
                 Directory.Delete(target, recursive: true);
             FormatGolden.CopyTree(staging, target);
-            string careerSource = Path.Combine(repo, "Source", "Parsek.Tests", "Fixtures", "C2CareerPostFix");
-            FormatGolden.CopyTree(careerSource, Path.Combine(target, FormatGolden.CareerFolderName));
+            if (copyCareer)
+            {
+                string careerSource = Path.Combine(repo, "Source", "Parsek.Tests", "Fixtures", "C2CareerPostFix");
+                FormatGolden.CopyTree(careerSource, Path.Combine(target, FormatGolden.CareerFolderName));
+            }
 
             // Checksums: this folder's lines are rewritten, every other folder's kept verbatim.
+            string prefix = "v" + version.ToString(CultureInfo.InvariantCulture) + "/";
             string root = FormatGolden.Root();
             string checksumsPath = Path.Combine(root, FormatGolden.ChecksumsFileName);
             var map = File.Exists(checksumsPath)
                 ? FormatGolden.ReadChecksums(checksumsPath)
                 : new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string key in map.Keys.Where(k => k.StartsWith("v1/", StringComparison.Ordinal)).ToList())
+            foreach (string key in map.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList())
                 map.Remove(key);
             foreach (string path in FormatGolden.FrozenFiles(target))
                 map[FormatGolden.RelativeKey(root, path)] = FormatGolden.Sha256(path);
@@ -217,7 +249,8 @@ namespace Parsek.Tests
         {
             LedgerOrchestrator.Kerbals?.SaveSlots(node);
             CrewReservationManager.SaveCrewReplacements(node);
-            GroupHierarchyStore.SaveInto(node);
+            ParsekScenario.CollectFolderSaveSources(out List<Recording> folderRecordings, out List<string> folderNames);
+            GroupHierarchyStore.SaveInto(node, folderRecordings, folderNames);
 
             var eventsBuild = GameStateStore.BuildEventsNode(
                 RecordingStore.CommittedTreeRestoreAttemptTreeId,

@@ -20,6 +20,7 @@ call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
 phase save-format
 call SaveFormat.ClassifyLoadedScenarioNode
+call SaveFormat.UpgradeScenarioNodeForLoad
 phase hooks
 call ParsekScenario.RegisterMainMenuHook
 call ParsekScenario.DetectSaveFolderChange
@@ -107,6 +108,7 @@ call ParsekScenario.TryRestoreActiveTreeNode
 phase cold-attempt-events
 call ParsekScenario.ApplySaveAttemptEventsAfterActiveTreeRestore
 call ParsekScenario.TryRestorePendingTreeNode
+call ParsekScenario.HandFolderMembershipToLoadedRecordings
 phase milestones
 call MilestoneStore.RestoreMutableState
 phase ledger-load
@@ -179,6 +181,7 @@ call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
 phase save-format
 call SaveFormat.ClassifyLoadedScenarioNode
+call SaveFormat.UpgradeScenarioNodeForLoad
 phase hooks
 call ParsekScenario.RegisterMainMenuHook
 call ParsekScenario.DetectSaveFolderChange
@@ -270,6 +273,7 @@ call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
 phase save-format
 call SaveFormat.ClassifyLoadedScenarioNode
+call SaveFormat.UpgradeScenarioNodeForLoad
 phase hooks
 call ParsekScenario.RegisterMainMenuHook
 call ParsekScenario.DetectSaveFolderChange
@@ -423,6 +427,7 @@ call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
 phase save-format
 call SaveFormat.ClassifyLoadedScenarioNode
+call SaveFormat.UpgradeScenarioNodeForLoad
 phase hooks
 call ParsekScenario.RegisterMainMenuHook
 call ParsekScenario.DetectSaveFolderChange
@@ -581,6 +586,7 @@ call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
 phase save-format
 call SaveFormat.ClassifyLoadedScenarioNode
+call SaveFormat.UpgradeScenarioNodeForLoad
 phase hooks
 call ParsekScenario.RegisterMainMenuHook
 call ParsekScenario.DetectSaveFolderChange
@@ -751,6 +757,7 @@ call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
 phase save-format
 call SaveFormat.ClassifyLoadedScenarioNode
+call SaveFormat.UpgradeScenarioNodeForLoad
 phase hooks
 call ParsekScenario.RegisterMainMenuHook
 call ParsekScenario.DetectSaveFolderChange
@@ -905,6 +912,7 @@ call ParsekScenario.CaptureScenarioRecorderState
 call RecorderStateLog.RecState
 phase save-format
 call SaveFormat.ClassifyLoadedScenarioNode
+call SaveFormat.UpgradeScenarioNodeForLoad
 phase hooks
 call ParsekScenario.RegisterMainMenuHook
 call ParsekScenario.DetectSaveFolderChange

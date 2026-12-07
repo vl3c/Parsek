@@ -182,7 +182,7 @@ namespace Parsek.Tests
             SaveFormat.StampScenarioNode(node);
 
             Assert.Single(node.GetValues(SaveFormat.SaveFormatKey));
-            Assert.Equal("1", node.GetValue(SaveFormat.SaveFormatKey));
+            Assert.Equal("2", node.GetValue(SaveFormat.SaveFormatKey));
             Assert.Single(node.GetValues(SaveFormat.WrittenByKey));
             Assert.Equal(typeof(SaveFormat).Assembly.GetName().Version.ToString(), node.GetValue(SaveFormat.WrittenByKey));
         }
@@ -213,7 +213,7 @@ namespace Parsek.Tests
             SaveFormat.StampScenarioNode(node);
 
             Assert.Equal(SaveFormatClass.Current, SaveFormat.ClassifyLoadedScenarioNode(node, hasParsekData: true));
-            Assert.Contains(logLines, l => l.Contains("[VERBOSE][SaveFormat]") && l.Contains("parsekSaveFormat=1 (current)"));
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][SaveFormat]") && l.Contains("parsekSaveFormat=2 (current)"));
             Assert.DoesNotContain(logLines, l => l.Contains("[INFO][SaveFormat]") || l.Contains("[WARN][SaveFormat]"));
         }
 
@@ -226,7 +226,7 @@ namespace Parsek.Tests
 
             Assert.Equal(SaveFormatClass.Newer, SaveFormat.ClassifyLoadedScenarioNode(node, hasParsekData: true));
             Assert.Single(logLines, l => l.Contains("[WARN][SaveFormat]")
-                && l.Contains("parsekSaveFormat=3 > current=1") && l.Contains("writtenBy=9.9.9.0"));
+                && l.Contains("parsekSaveFormat=3 > current=2") && l.Contains("writtenBy=9.9.9.0"));
         }
 
         // ---------------------------------------------------------------- recording gate

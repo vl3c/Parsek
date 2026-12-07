@@ -58,6 +58,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// After a cold load restored its trees: the FOLDERS membership of every recording now in
+        /// memory (committed, pending, the pending tree an active restore parked) is carried by
+        /// that recording; only the membership of recordings this build did not load stays
+        /// retained, so a recording deleted later never comes back into a folder.
+        /// </summary>
+        internal static void HandFolderMembershipToLoadedRecordings()
+        {
+            var ids = new List<string>();
+            foreach (Recording rec in RecordingFileJanitor.BuildKnownRecordingsForCleanup())
+            {
+                if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
+                    ids.Add(rec.RecordingId);
+            }
+            RecordingTree parked = PendingTreeSlot.SavedPendingTreeDuringActiveRestore;
+            if (parked != null && parked.Recordings != null)
+                ids.AddRange(parked.Recordings.Keys);
+            GroupHierarchyStore.DropRetainedMembershipOfLoadedRecordings(ids, "cold-load");
+        }
+
+        /// <summary>
         /// Loads committed recording trees from RECORDING_TREE ConfigNodes. Clears stale
         /// trees, loads each tree and its bulk data, and adds tree recordings to the
         /// committed recordings list for ghost playback.
@@ -107,6 +127,7 @@ namespace Parsek
 
                     CollectNamedCommittedRecordingIds(treeNode, namedCommittedRecordingIds);
                     var tree = RecordingTree.Load(treeNode);
+                    RecordingGroupStore.ApplyFolderMembershipFromSave(tree, treeNode, node, "committed-tree");
                     // GC-3: a committed tree the schema gate rejected, wholly or in part (T6), is
                     // kept inert and written back verbatim by SaveTreeRecordings (a pass-through,
                     // not a migration); anything else that loaded empty is skipped as before.

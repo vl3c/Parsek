@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
+  mission keeps the typed name. Saves keep folders by id. (FOLDERS-BY-ID)
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
   with free money; the button says so. (FACILITY-UPGRADE-EARLIER-THAN-COMMITTED)
 - **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**

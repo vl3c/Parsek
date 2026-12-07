@@ -31,6 +31,8 @@ S:"pending"
 C:CollectNamedCommittedRecordingIds
 A:tree
 C:RecordingTree.Load
+C:RecordingGroupStore.ApplyFolderMembershipFromSave
+S:"committed-tree"
 A:inertReason
 C:InertRecordingTrees.ClassifyCommittedTreeSchemaRejection
 C:InertRecordingTrees.SetAside
