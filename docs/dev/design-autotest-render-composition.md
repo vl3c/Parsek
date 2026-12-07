@@ -262,8 +262,9 @@ The catalog is encoded twice, deliberately in different forms:
   The C# exporter writes the live values of every tolerance the rules need,
   keyed by their code names: `PhaseSeamClassifier.DefaultTangentToleranceRadians`,
   the `SeamEndpointOracle` ratio tolerance, the bridge constants
-  (`BridgeMaxAngleRadians`, `BridgeMinAngleRadians`,
-  `BridgeChordMinAngleRadians`, `BridgeMaxSeamGapSeconds`,
+  (`BridgeMaxAngleRadians`, `BridgeMeetFloorRadians` (which replaced
+  `BridgeMinAngleRadians` and `BridgeChordMinAngleRadians` on 2026-12-06),
+  `BridgeMaxSeamGapSeconds`,
   `BridgeSeamSharedBoundaryToleranceSeconds`, `BridgeMergeSampleCount`),
   `AnchorMaxResidualKm` / `AnchorMaxRelResidual`, `SeedFreshnessFrames`, the
   descent member-selection epsilon, the loiter-run detection thresholds, and

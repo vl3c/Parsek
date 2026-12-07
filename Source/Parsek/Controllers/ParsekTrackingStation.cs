@@ -39,6 +39,8 @@ namespace Parsek
         // already-tracked ghost orbits; the expensive create/destroy + stock vessel-list
         // rebuild fire only at actual boundaries regardless of cadence.
         private const float LifecycleCheckIntervalSec = 0.25f;
+        // The UT the lifecycle gate last read, for the head-crossed-a-conic-edge signal.
+        private double lastLifecycleGateUT = double.NaN;
         private const float GhostPopupWidth = 180f;
         private const float MaterializedFocusRetryDurationSec = 20.0f;
         private const float MaterializedFocusRetryIntervalSec = 0.1f;
@@ -389,7 +391,22 @@ namespace Parsek
                 }
             }
 
-            if (Time.time < nextLifecycleCheckTime) return;
+            // A ghost's head crossed the edge of its applied conic this frame: the visible bounds
+            // already moved to the next conic, so run the lifecycle now (it applies that conic)
+            // instead of drawing a piece of the old orbit until the next tick (todo
+            // MAP-GHOST-ORBIT-APPLIED-ON-A-TICK). An edge, so once per crossing.
+            double previousLifecycleGateUT = lastLifecycleGateUT;
+            lastLifecycleGateUT = tsNowUT;
+            bool timerElapsed = Time.time >= nextLifecycleCheckTime;
+            bool headCrossedEdge = !timerElapsed
+                && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleGateUT, tsNowUT);
+            if (!timerElapsed && !headCrossedEdge) return;
+            if (headCrossedEdge)
+                ParsekLog.VerboseRateLimited(Tag, "ts-lifecycle-edge",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Lifecycle tick forced by a head crossing its applied conic: {0:F2} -> {1:F2}",
+                        previousLifecycleGateUT, tsNowUT),
+                    5.0);
             nextLifecycleCheckTime = Time.time + LifecycleCheckIntervalSec;
 
             GhostMapPresence.UpdateTrackingStationGhostLifecycle(cachedLoopUnits);
@@ -2130,9 +2147,9 @@ namespace Parsek
                 ParsekLog.ScreenMessage(
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "Warped to spawn \"{0}\" ({1:F0}s)",
+                        "Warped to spawn \"{0}\" ({1})",
                         recording.VesselName ?? "ghost",
-                        jumpDelta),
+                        ParsekTimeFormat.FormatSpanShort(jumpDelta)),
                     3f);
                 currentUT = Planetarium.GetUniversalTime();
             }

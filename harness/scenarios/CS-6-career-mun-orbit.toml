@@ -254,7 +254,14 @@ allowedAnomalies = []
 #   Split candidate (DepartureBurnStart) splitUT=94199.60     (Mun)
 #   Split candidate (FinalDescentEntry) splitUT=119266.15     (reentry)
 # The ground-truth launch is unrecorded. Exact: 24 and 26 both red.
-count = { min = 25, max = 25 }
+# PRE-REGISTERED 26 (2026-12-06, split rule version 4 current, design-split-rule-v4.md
+# 7.3 step 5; NOT FLOWN): the host's fourteen rows keep their stamped version; this lane's
+# own flight, read from the save it last produced (`cs-career-mun2`, its tree forced to
+# version 4), gains one row, a cut inside the Kerbin to Mun transfer at 71397.1 (transfer |
+# transfer, rule L2, the course correction), 11 -> 12 CS Mun Flyby rows with the debris.
+# Derived by xUnit `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`;
+# this was `count = { min = 25, max = 25 }`.
+count = { min = 26, max = 26 }
 
 [expectations.logContracts]
 # Source of each literal (Source/Parsek/...):

@@ -452,7 +452,7 @@ namespace Parsek
             string message = string.Format(ic,
                 "Fast-forward to just before \"{0}\" next launch at {1}?\n\nTime will advance by {2}.",
                 missionName, KSPUtil.PrintDateCompact(relaunchUT, true),
-                ParsekTimeFormat.FormatDurationFull(previewDelta));
+                ParsekTimeFormat.FormatSpanWords(previewDelta));
 
             var flight = parentUI.Flight;
             PopupDialog.SpawnPopupDialog(
@@ -496,7 +496,8 @@ namespace Parsek
                                 target, label, target - curUT, relaunchUT));
                             TimeJumpManager.ExecuteForwardJump(target);
                             ParsekLog.ScreenMessage(string.Format(ic,
-                                "Fast-forwarded to {0} ({1:F0}s)", label, target - curUT), 3f);
+                                "Fast-forwarded to {0} ({1})", label,
+                                ParsekTimeFormat.FormatSpanShort(target - curUT)), 3f);
                         }
                     }),
                     new DialogGUIButton("Cancel", () =>

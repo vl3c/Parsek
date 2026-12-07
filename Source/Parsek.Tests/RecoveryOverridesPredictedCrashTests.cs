@@ -173,10 +173,46 @@ namespace Parsek.Tests
         [InlineData(1310.0)]
         [InlineData(5000.0)]
         public void CommittedPredictedCrash_RecoveredAfterThePredictedCrash_EndsRecovered_CrewLive(double recoveryUT)
+            => AssertRecoveredAfterThePredictedCrash(recoveryUT, version4: false);
+
+        // The split rule v4 twin (design-split-rule-v4.md 5.4 reader audit, TreeCommitService):
+        // the rows of the committed tree are version 4, so the recovery's clone commit is a copy
+        // of a tree holding version-4 rows. It is an ending rewrite, never a later flight: the
+        // conversion lands exactly as at version 3.
+        // catches: the later-flight append run on the recovery's clone (the committed row swapped
+        // back, the replace read as a duplicate and refused: applied=0, Jeb still Dead).
+        [Theory]
+        [InlineData(1300.0)]
+        [InlineData(5000.0)]
+        public void CommittedPredictedCrash_Version4Rows_RecoveredAfterThePredictedCrash_EndsRecovered_CrewLive(double recoveryUT)
+        {
+            int prior = SplitRuleV4.CurrentVersionForTesting;
+            SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
+            try
+            {
+                AssertRecoveredAfterThePredictedCrash(recoveryUT, version4: true);
+                Assert.Contains(logLines, l => l.Contains("split rules v4 append skipped for tree=" + F.TreeId));
+                Assert.DoesNotContain(logLines, l => l.Contains("split rules v4 append summary"));
+                Assert.Equal(SplitRuleV4.Version, RecordingStore.FindRecordingById(StageId).SplitRuleVersion);
+            }
+            finally
+            {
+                SplitRuleV4.CurrentVersionForTesting = prior;
+            }
+        }
+
+        private void AssertRecoveredAfterThePredictedCrash(double recoveryUT, bool version4)
         {
             AddVesselLossEvent(StageId, 1300.0);
             Recording stage = ChutedStagePredictedToCrash();
-            F.CommitTreeWith(F.Core(), stage);
+            Recording core = F.Core();
+            if (version4)
+                foreach (Recording r in new[] { core, stage })
+                {
+                    r.SplitRuleVersion = SplitRuleV4.Version;
+                    r.SplitPending = false;
+                }
+            F.CommitTreeWith(core, stage);
             Assert.Equal(KerbalEndState.Dead, Rows(GameActionType.KerbalAssignment, StageId)[0].KerbalEndStateField);
             Assert.Single(Rows(GameActionType.ReputationPenalty, StageId));
             Assert.Equal(PredictedEndingRecoveryOutcome.Recover,

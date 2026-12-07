@@ -96,6 +96,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <see cref="LinkedOldTip.Is"/> over the committed list: a version-4 row a
+        /// later flight was appended to (docs/dev/design-split-rule-v4.md 5.4). It keeps the
+        /// terminal fields of its commit, but its end is a chain seam, not its vessel's ending.
+        /// False at once for a row of versions 1 to 3.
+        /// </summary>
+        internal static bool IsLinkedOldTip(Recording rec)
+        {
+            return LinkedOldTip.Is(rec, RecordingStore.CommittedRecordings);
+        }
+
+        /// <summary>
         /// Returns true if this recording is a mid-chain segment (not the last in its chain).
         /// Mid-chain ghosts should hold at their final position instead of being despawned.
         /// </summary>

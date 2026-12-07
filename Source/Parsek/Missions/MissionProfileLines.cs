@@ -342,24 +342,43 @@ namespace Parsek
             if (lastStage != null && bp.UT - lastStage.UT <= window)
             {
                 lastStage.Count += debris.Count;
-                lastStage.RefName = JoinEndings(lastStage.RefName, debris);
+                lastStage.RefName = JoinEndings(lastStage.RefName, debris, req.Tree.Recordings);
                 // The batch's last decouple: the analyzer pairs every staging read inside it.
                 lastStage.EndUT = bp.UT;
                 return lastStage;
             }
-            var stage = Anchor(ProfileEventKind.StageSeparation, bp, null, JoinEndings(null, debris));
+            var stage = Anchor(ProfileEventKind.StageSeparation, bp, null, JoinEndings(null, debris, req.Tree.Recordings));
             stage.Count = debris.Count;
             line.Anchors.Add(stage);
             return stage;
         }
 
         // The endings of the dropped pieces, for the stage separation's hover.
-        private static string JoinEndings(string existing, List<Recording> debris)
+        private static string JoinEndings(string existing, List<Recording> debris,
+            Dictionary<string, Recording> treeRecordings)
         {
             var parts = new List<string>();
             if (!string.IsNullOrEmpty(existing)) parts.Add(existing);
-            foreach (Recording d in debris) parts.Add(DebrisEnding(d.TerminalStateValue));
+            foreach (Recording d in debris) parts.Add(DebrisEnding(DebrisLineTerminal(d, treeRecordings)));
             return string.Join(", ", parts.ToArray());
+        }
+
+        /// <summary>
+        /// The ending a dropped piece's hover names: its own terminal, except on a linked old tip
+        /// (split rule v4, design-split-rule-v4.md 5.4), whose kept terminal is commit evidence:
+        /// there the last piece of its chain in the tree ends the piece. Pure.
+        /// </summary>
+        internal static TerminalState? DebrisLineTerminal(Recording d, Dictionary<string, Recording> treeRecordings)
+        {
+            if (d == null) return null;
+            if (treeRecordings == null || !LinkedOldTip.Is(d, treeRecordings.Values))
+                return d.TerminalStateValue;
+            Recording tip = d;
+            foreach (Recording r in treeRecordings.Values)
+                if (r != null && r.ChainBranch == d.ChainBranch && r.ChainIndex > tip.ChainIndex
+                    && string.Equals(r.ChainId, d.ChainId, StringComparison.Ordinal))
+                    tip = r;
+            return tip.TerminalStateValue;
         }
 
         internal static string DebrisEnding(TerminalState? t)

@@ -58,6 +58,7 @@ KspStatePatcher.stockContractsLoadedHandler process-lifetime GameEvents subscrip
 KspStatePatcher.rescueDeferralDrainHandler process-lifetime GameEvents subscription; the RescueAcceptDeferrals list it drains is reset by the Cold load step
 KspStatePatcher.DeferredContractPatchState readonly holder; ResetForSaveLoad cancels its pending patch (ContractPatchDeferralTests)
 KspStatePatcher.PartPurchaseLiveUtProviderForTesting test seam
+KspStatePatcher.PatchStepFaultForTesting test seam
 KspStatePatcher.protoTechNodesReflectionWarnEmitted once-per-process latch of a reflection-failure Warn
 KspStatePatcher.ResourceScanLiveUtProviderForTesting test seam
 KspStatePatcher.scienceSubjectsReflectionWarnEmitted once-per-process latch of a reflection-failure Warn

@@ -410,10 +410,12 @@ namespace Parsek.Tests
             RecordingStore.AppendCommittedUnbumped(fresh);
             RecordingStore.AppendCommittedUnbumped(old);
             Assert.Equal(RecordingOptimizer.SplitRuleVersionCurrent, fresh.SplitRuleVersion);
-            Assert.Equal(3, RecordingOptimizer.SplitRuleVersionCurrent);
+            Assert.Equal(RecordingOptimizer.SplitRuleVersionManeuverCuts, RecordingOptimizer.SplitRuleVersionCurrent);
+            Assert.True(fresh.SplitPending, "a version-4 first stamp leaves the row pending (design-split-rule-v4.md 1.6)");
             Assert.Equal(1, old.SplitRuleVersion);
+            Assert.False(old.SplitPending);
             Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("stamped version 3 on rec=fresh at tree commit"));
+                && l.Contains("stamped version 4 on rec=fresh at tree commit"));
         }
 
         [Fact]
@@ -442,21 +444,32 @@ namespace Parsek.Tests
         [Fact]
         public void Codec_VersionAndRole_RoundTrip_AbsentKeyIsVersionOne()
         {
-            foreach (int version in new[] { 0, 1, 2, 3 })
+            // Version 4 (design-split-rule-v4.md 6.1, 6.2): a pending row with its commit-end
+            // marker and an organized one both round-trip; the two flags are written only while
+            // true, so an organized row carries neither key.
+            foreach (int version in new[] { 0, 1, 2, 3, 4, 40 })
             {
+                bool pending = version == 4;
+                int v = version == 40 ? 4 : version;
                 var rec = new Recording
                 {
                     RecordingId = "codec" + version,
-                    SplitRuleVersion = version,
-                    SegmentRole = version >= 2 ? (version == 3 ? "circularization" : "reentry") : null,
+                    SplitRuleVersion = v,
+                    SegmentRole = v >= 2 ? (v == 3 ? "circularization" : v == 4 ? "descent" : "reentry") : null,
+                    SplitPending = pending,
+                    SplitCommitEnd = pending,
                 };
                 var node = new ConfigNode("RECORDING");
                 RecordingTreeRecordCodec.SaveRecordingResourceAndState(node, rec);
-                Assert.Equal(version >= 2, node.HasValue("splitRuleVersion"));
+                Assert.Equal(v >= 2, node.HasValue("splitRuleVersion"));
+                Assert.Equal(pending, node.HasValue("splitPending"));
+                Assert.Equal(pending, node.HasValue("splitCommitEnd"));
                 var back = new Recording();
                 RecordingTreeRecordCodec.LoadRecordingResourceAndState(node, back);
-                Assert.Equal(version >= 2 ? version : 1, back.SplitRuleVersion);
+                Assert.Equal(v >= 2 ? v : 1, back.SplitRuleVersion);
                 Assert.Equal(rec.SegmentRole, back.SegmentRole);
+                Assert.Equal(pending, back.SplitPending);
+                Assert.Equal(pending, back.SplitCommitEnd);
             }
             var legacy = new Recording();
             RecordingTreeRecordCodec.LoadRecordingResourceAndState(new ConfigNode("RECORDING"), legacy);
@@ -599,8 +612,9 @@ namespace Parsek.Tests
                 && l.Contains("newer than this build"));
             Assert.NotNull(CommittedListOptimizer.SplitPieceFoldRefusal(d, c));
 
-            // Mirror: the same pair at the current version still merges.
-            c.SplitRuleVersion = d.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionCurrent;
+            // Mirror: the same pair at version 3 (the last version whose committed rows still
+            // merge; an organized version-4 row never does, design-split-rule-v4.md 1.6) merges.
+            c.SplitRuleVersion = d.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionBurnCuts;
             Assert.True(RecordingOptimizer.CanAutoMerge(c, d));
             Assert.Null(CommittedListOptimizer.DescribeTrimHold(c, null, null, null));
         }

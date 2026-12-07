@@ -1015,6 +1015,18 @@ class WalkPastClockTests(unittest.TestCase):
         self.assertEqual(la.REPORT, r["status"])
         self.assertIn("unready clock", "\n".join(r["details"]))
 
+    def test_boot_load_walk_at_the_saved_clock_is_a_cutoff_walk(self):
+        # REPUTATION-UNCUT-WALK-WRITES-FUTURE: the unready-clock decision is followed by a
+        # walk cut at the loaded save's clock, so a rise is not a walk past the clock.
+        r = self._r([kspload_decision(ready=False, max_ut=0.0), input_summary(cutoff="409.6"),
+                     patched(), patch_move("Reputation", 1.0, 4.0)])
+        self.assertEqual(la.PASS, r["status"])
+        self.assertNotIn("unready clock", "\n".join(r["details"]))
+        # The full replay of an older build stays REPORT.
+        r = self._r([kspload_decision(ready=False, max_ut=0.0), input_summary(cutoff="null"),
+                     patched(), patch_move("Reputation", 1.0, 4.0)])
+        self.assertEqual(la.REPORT, r["status"])
+
     def test_cold_load_with_rows_ahead_of_a_ready_clock_fails(self):
         r = self._r([kspload_decision(), patched(), patch_move("Reputation", 1.0, 4.0)])
         self.assertEqual(la.FAIL, r["status"])

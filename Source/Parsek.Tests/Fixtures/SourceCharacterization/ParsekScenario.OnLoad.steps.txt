@@ -142,6 +142,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase quit-without-saving-reap
 call NoSaveSceneExit.ReapDroppedFlightSidecars
 phase file-collection
@@ -385,6 +387,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -542,6 +546,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -710,6 +716,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -861,6 +869,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
@@ -1012,6 +1022,8 @@ phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
 call RewindPointReaper.ReapOrphanedRPs
+phase chain-head-duplicate-repair
+call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply

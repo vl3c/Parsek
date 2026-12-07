@@ -4,46 +4,47 @@ using System.Globalization;
 namespace Parsek.Patches
 {
     /// <summary>
-    /// The facility-repair click block (KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE). After a
-    /// Parsek rewind to a UT between a building's destruction and its committed repair, the
-    /// repair is a future ledger row; repairing again now would put a second repair of the
-    /// same destruction in the ledger and the funds walk would charge both. The refusal runs
-    /// first in the <c>SpaceCenterBuilding.RepairFacility(bool)</c> prefix
-    /// (<see cref="FacilityRepairScopePatch"/>), BEFORE stock's affordability check and
-    /// funds debit, so a refused repair deducts nothing and repairs nothing. It reads
-    /// <see cref="StockUiReservationPredicates.IsFacilityRepairBlocked"/>, the predicate the
-    /// facility menu's greyed Repair button reads through
-    /// <see cref="StockUiDecorationQuery.ForFacilityMenuRepair"/> (the pairing rule), and
-    /// shows the same text.
+    /// The facility-repair allow line and the repair refusal's dialog title. A committed
+    /// future repair never refuses a repair now (owner rulings 2026-12-06, which narrowed
+    /// KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE to nothing): after a rewind to a UT between a
+    /// building's destruction and its committed repair, a repair now is charged now and the
+    /// later row finds the building intact and charges nothing (<c>FacilityAlreadyIntact</c>),
+    /// paid or free on timeline. The only refusal left is the click reservation (free funds),
+    /// which <see cref="FacilityRepairScopePatch"/> runs in the
+    /// <c>SpaceCenterBuilding.RepairFacility(bool)</c> prefix over the same decision the
+    /// facility menu's greyed Repair button reads (<c>StockUiFacilityDecoration.LayerRepairReserve</c>,
+    /// the pairing rule), titled by <see cref="BlockedDialogTitle"/>.
     /// </summary>
     internal static class FacilityRepairBlock
     {
         private const string Tag = "FacilityRepairPatch";
 
-        /// <summary>The refusal over a live building: true when the repair must be BLOCKED.</summary>
-        internal static bool TryBlockFacilityRepair(SpaceCenterBuilding building)
+        /// <summary>The allow line over a live building.</summary>
+        internal static void LogRepairAllowed(SpaceCenterBuilding building)
         {
-            if (building == null) return false;
+            if (building == null) return;
             string facilityId = building.Facility != null ? building.Facility.id : building.facilityName;
-            return TryBlockFacilityRepairForBuildings(facilityId,
+            LogRepairAllowedForBuildings(facilityId,
                 FacilityRepairCapturePatchHelpers.ReadBuildings(building));
         }
 
         /// <summary>
-        /// The refusal over one facility's buildings as stock holds them now (id, destroyed).
-        /// Returns true when the repair must be BLOCKED, and shows the refusal dialog as a
-        /// side effect; false to let stock repair. <paramref name="facilityId"/> only names
-        /// the facility in the log and the dialog title.
+        /// The allow line over one facility's buildings as stock holds them now (id,
+        /// destroyed): Info naming the first covering committed repair when one covers a
+        /// destroyed building's destruction (left to the intact rule, with
+        /// <c>laterRowFree</c> saying whether that row costs nothing on timeline), else the
+        /// Verbose "no committed future repair covers the destruction".
+        /// <paramref name="facilityId"/> only names the facility in the log.
         /// </summary>
-        internal static bool TryBlockFacilityRepairForBuildings(
+        internal static void LogRepairAllowedForBuildings(
             string facilityId, IList<FacilityRepairCapture.BuildingRepairInput> buildings)
         {
             var ic = CultureInfo.InvariantCulture;
             string name = string.IsNullOrEmpty(facilityId) ? "<none>" : facilityId;
             if (GameStateRecorder.IsReplayingActions)
             {
-                ParsekLog.Verbose(Tag, $"Bypassing repair block for '{name}' - action replay in progress");
-                return false;
+                ParsekLog.Verbose(Tag, $"Allowing facility repair: '{name}' - action replay in progress");
+                return;
             }
 
             var index = CommittedFutureIndexCache.Current;
@@ -53,26 +54,22 @@ namespace Parsek.Patches
                 for (int i = 0; i < buildings.Count; i++)
                     if (buildings[i].IsDestroyed) destroyed++;
 
-            var covering = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, buildings, nowUT);
-            if (covering.Count == 0)
+            var left = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, buildings, nowUT);
+            if (left.Count > 0)
             {
-                ParsekLog.Verbose(Tag,
+                bool free = StockUiReservationPredicates.IsFreeOnTimeline(left[0]);
+                ParsekLog.Info(Tag,
                     $"Allowing facility repair: '{name}' - destroyedBuildings={destroyed.ToString(ic)}, " +
-                    $"no committed future repair covers the destruction (nowUT={nowUT.ToString("F0", ic)})");
-                return false;
+                    $"{left.Count.ToString(ic)} committed future repair(s) left to the intact rule, " +
+                    $"first building='{left[0].Key}' ut={left[0].UT.ToString("F0", ic)} " +
+                    $"cost={left[0].Amount.ToString("F0", ic)}: charged now, the later repair finds the " +
+                    $"building intact and is not charged, laterRowFree={(free ? "true" : "false")} " +
+                    $"(nowUT={nowUT.ToString("F0", ic)})");
+                return;
             }
-
-            var last = covering[covering.Count - 1];
-            ParsekLog.Info(Tag,
-                $"Blocking facility repair: '{name}' - {covering.Count.ToString(ic)} destroyed building(s) of " +
-                $"{destroyed.ToString(ic)} already repaired by a committed future row, first building='{covering[0].Key}' " +
-                $"ut={covering[0].UT.ToString("F0", ic)} last ut={last.UT.ToString("F0", ic)} " +
-                $"nowUT={nowUT.ToString("F0", ic)}");
-
-            var text = StockUiReservationPredicates.ExplainFacilityRepair(
-                index, buildings, nowUT, ReservationExplanation.DefaultDateFormatter);
-            CommittedActionDialog.ShowBlocked(BlockedDialogTitle(facilityId ?? covering[0].Key), text.Body, "");
-            return true;
+            ParsekLog.Verbose(Tag,
+                $"Allowing facility repair: '{name}' - destroyedBuildings={destroyed.ToString(ic)}, " +
+                $"no committed future repair covers the destruction (nowUT={nowUT.ToString("F0", ic)})");
         }
 
         /// <summary>The refusal dialog's title: the building's stock name, never the raw id.</summary>

@@ -321,7 +321,7 @@ namespace Parsek
         /// uncommitted or pending, that patch is deferred and the live building patch skips
         /// (the flight owns collapses the ledger has not received); the rows the clock just
         /// crossed are still the committed timeline's facts at their UT, so they apply, and
-        /// only they. Never inside OnLoad, from a ledger held from a newer version, on a clock
+        /// only they. Never inside OnLoad, from a held unreadable ledger, on a clock
         /// that is not ready, or for an empty window (a backward clock).
         /// </summary>
         internal static CrossedBuildingPatchMode ResolveCrossedBuildingPatchMode(
@@ -332,7 +332,7 @@ namespace Parsek
             if (onLoadInProgress) { reason = "scene load in progress"; return CrossedBuildingPatchMode.Skip; }
             if (ledgerHeldFromNewerVersion)
             {
-                reason = "ledger held from a newer Parsek version";
+                reason = "ledger held unreadable";
                 return CrossedBuildingPatchMode.Skip;
             }
             if (!(liveUt > 0.0)) { reason = "universe clock not ready"; return CrossedBuildingPatchMode.Skip; }
@@ -373,7 +373,7 @@ namespace Parsek
                 GameStateRecorder.HasActiveUncommittedTree(),
                 PendingTreeSlot.HasPendingTree,
                 ParsekScenario.IsOnLoadInProgress,
-                Ledger.IsHeldFromNewerVersion,
+                Ledger.IsHeldUnreadable,
                 windowAfterUT, liveUt, out why);
             if (mode != CrossedBuildingPatchMode.Apply)
             {

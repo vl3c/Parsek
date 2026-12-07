@@ -148,7 +148,12 @@ namespace Parsek
         /// an active one only Deactivate; null reads it as unknown, which names Activate for
         /// an activation row and Deactivate for a deactivation row. A facility repair's
         /// block depends on the building being destroyed NOW, which the row cannot know, so
-        /// a repair row never claims one.
+        /// a repair row never claims one. A facility level change names the Rebuild, and the
+        /// Upgrade too only when the row itself holds it (a Rebuild, or an upgrade with no
+        /// capture number; owner ruling 2026-12-06). A research, part or part upgrade row
+        /// names its control only when the row itself holds it (no capture number, whatever it
+        /// costs, <c>StockUiReservationPredicates.HoldsEarlierPurchase</c>), and a row the walk does
+        /// not count (<see cref="TimelineEntry.IsEffective"/> false) names nothing.
         /// </summary>
         internal static string ForTimelineRow(
             TimelineEntry entry, CommittedFutureIndex index, double currentUT,
@@ -157,11 +162,15 @@ namespace Parsek
         {
             if (entry == null || entry.Action == null || index == null) return null;
             if (!CommittedFutureIndex.IsFuture(entry.UT, currentUT)) return null;
+            // A row the walk does not count holds nothing it can name (owner ruling
+            // 2026-12-06, "not counted, not named"); its hover says why it is not counted.
+            if (!entry.IsEffective) return null;
             CommittedFutureKind kind;
             string key;
             if (!CommittedFutureIndex.TryClassify(entry.Action, out kind, out key)) return null;
             string control = TimelineHeldControl(
-                kind, key, index, currentUT, partPurchaseBlocked, strategyActiveNow, upgradePurchaseBlocked);
+                kind, key, index, currentUT, partPurchaseBlocked, strategyActiveNow, upgradePurchaseBlocked,
+                entry.Action);
             if (control == null) return null;
             return TimelineHoldsPrefix + control + " until " + FormatDate(entry.UT, formatDate) + ".";
         }
@@ -169,16 +178,21 @@ namespace Parsek
         /// <summary>The opening of every Timeline hold sentence.</summary>
         internal const string TimelineHoldsPrefix = "Holds ";
 
-        /// <summary>The stock control a future row of (kind, key) holds now, or null.</summary>
+        /// <summary>The stock control a future row of (kind, key) holds now, or null.
+        /// <paramref name="row"/> is the hovered ledger row, read where the hold depends on the
+        /// row itself (a facility level change); null answers for the key.</summary>
         internal static string TimelineHeldControl(
             CommittedFutureKind kind, string key, CommittedFutureIndex index, double currentUT,
             Func<string, bool> partPurchaseBlocked, Func<string, bool> strategyActiveNow = null,
-            Func<string, bool> upgradePurchaseBlocked = null)
+            Func<string, bool> upgradePurchaseBlocked = null, GameAction row = null)
         {
             switch (kind)
             {
                 case CommittedFutureKind.TechResearch:
+                    // Only a row that itself holds the research (no capture number; owner
+                    // ruling 2026-12-06, a free unlock included) names it.
                     return StockUiReservationPredicates.IsTechResearchBlocked(index, key, currentUT)
+                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence))
                         ? "Research in R&D" : null;
                 case CommittedFutureKind.ContractAccept:
                     return StockUiReservationPredicates.IsContractAcceptBlocked(index, key, currentUT)
@@ -189,9 +203,18 @@ namespace Parsek
                     return StockUiReservationPredicates.IsContractCancelBlocked(index, key, currentUT)
                         ? "Cancel in Mission Control" : null;
                 case CommittedFutureKind.FacilityUpgrade:
-                    // Any later level change (upgrade or Rebuild) holds both level controls.
-                    return StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, key, currentUT)
-                        ? "Upgrade and Rebuild on this facility" : null;
+                {
+                    // Any later level change holds the Rebuild. The Upgrade is held only by a
+                    // later Rebuild or an upgrade row with no capture number (owner ruling
+                    // 2026-12-06): an ordinary upgrade row leaves an earlier upgrade to the
+                    // purchase state rule, so its own hover names the Rebuild alone.
+                    if (!StockUiReservationPredicates.IsFacilityRebuildBlocked(index, key, null, currentUT))
+                        return null;
+                    bool upgradeHeld = StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, key, currentUT)
+                        && (row == null
+                            || StockUiReservationPredicates.HoldsFacilityUpgrade(row.FacilityDowngrade, row.CaptureSequence));
+                    return upgradeHeld ? "Upgrade and Rebuild on this facility" : "Rebuild on this facility";
+                }
                 case CommittedFutureKind.KerbalHire:
                     return StockUiReservationPredicates.IsKerbalHireBlocked(index, key, currentUT)
                         ? "Hire in the Astronaut Complex" : null;
@@ -221,9 +244,11 @@ namespace Parsek
                         ? "Deactivate in Administration" : null;
                 case CommittedFutureKind.PartPurchase:
                     return partPurchaseBlocked != null && partPurchaseBlocked(key)
+                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence))
                         ? "Purchase for this part" : null;
                 case CommittedFutureKind.PartUpgradePurchase:
                     return upgradePurchaseBlocked != null && upgradePurchaseBlocked(key)
+                        && (row == null || StockUiReservationPredicates.HoldsEarlierPurchase(row.CaptureSequence))
                         ? "Purchase for this part upgrade" : null;
                 default:
                     return null;
@@ -304,11 +329,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The facility level-change explanation over every level change of the facility
-        /// timeline makes later (UT ascending): upgrades and Rebuilds (owner ruling
-        /// 2026-10-07). The Upgrade block lifts once the clock passes the last one, so every
-        /// row is listed, earliest first: <c>Upgraded to level 2 on A and to level 3 on B</c>,
-        /// <c>Rebuilt to level 1 on A and upgraded to level 2 on B</c>.
+        /// The Upgrade explanation over the rows that hold the facility's Upgrade (UT
+        /// ascending): the level changes the timeline makes later that hold it (Rebuilds, and
+        /// upgrade rows with no capture number; owner ruling 2026-12-06, which leaves an
+        /// ordinary numbered upgrade to the purchase state rule) and the repairs that cover
+        /// the current destruction. The block lifts once the clock passes the last one, so
+        /// every row is listed, earliest first: <c>Upgraded to level 2 on A and to level 3 on
+        /// B</c>, <c>Rebuilt to level 1 on A and upgraded to level 2 on B</c>.
         /// </summary>
         internal static ReservationText FacilityUpgrade(
             IReadOnlyList<CommittedFutureEntry> futureUpgrades, Func<double, string> formatDate)
@@ -317,23 +344,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The facility-repair explanation over the repairs timeline makes later that already
-        /// cover the facility's current destruction (UT ascending, one per destroyed building).
-        /// Stock repairs a facility's buildings together, so the rows usually share one date;
-        /// distinct dates are all listed, because the block lifts only once the clock passes
-        /// the last one.
-        /// </summary>
-        internal static ReservationText FacilityRepair(
-            IReadOnlyList<CommittedFutureEntry> coveringRepairs, Func<double, string> formatDate)
-        {
-            return FacilityRows(coveringRepairs, "Repaired", formatDate);
-        }
-
-        /// <summary>
         /// The Rebuild explanation: every committed future row that holds the facility menu's
         /// "Rebuild lvl N" (its level changes, and the repairs that cover its current
         /// destruction, which the Rebuild's free repair would rewrite), UT ascending. One kind
-        /// alone reads exactly as the Upgrade or the Repair button does.
+        /// alone reads exactly as the Upgrade block or a repair row does (<c>Repaired on ...</c>).
         /// </summary>
         internal static ReservationText FacilityRebuild(
             IReadOnlyList<CommittedFutureEntry> blockingRows, Func<double, string> formatDate)
@@ -359,6 +373,17 @@ namespace Parsek
                     Fact = emptyParticiple + " later" + BlockedEnd
                 };
 
+            return new ReservationText
+            {
+                Title = FacilityParticiple(rows[0]) + " on " + FormatDate(rows[0].UT, formatDate),
+                Fact = FacilityRowsPhrase(rows, formatDate) + BlockedUntilThen
+            };
+        }
+
+        /// <summary>The row list of <see cref="FacilityRows"/> without its closing clause
+        /// (<c>Upgraded to level 2 on A and to level 3 on B</c>). Rows must be non-empty.</summary>
+        private static string FacilityRowsPhrase(IReadOnlyList<CommittedFutureEntry> rows, Func<double, string> formatDate)
+        {
             var parts = new List<string>();
             var repairDates = new HashSet<string>(StringComparer.Ordinal);
             string previous = null;
@@ -366,7 +391,7 @@ namespace Parsek
             {
                 var row = rows[i];
                 string participle = FacilityParticiple(row);
-                string date = FormatDate(row.UT, formatDate);
+                string date = FormatDate(row != null ? row.UT : 0.0, formatDate);
                 bool repair = row != null && row.Kind == CommittedFutureKind.FacilityRepair;
                 if (repair && !repairDates.Add(date)) continue;
 
@@ -380,10 +405,126 @@ namespace Parsek
                 parts.Add(head + " " + (repair ? "on " + date : tail));
                 previous = participle;
             }
+            return JoinAnd(parts);
+        }
+
+        // ---------------- allowed-earlier notes (owner ruling 2026-12-06) ----------------
+
+        /// <summary>The closing of a note's first sentence: the row is on timeline, not a
+        /// block (the owner's "on the timeline", in the house wording that never says
+        /// "the timeline").</summary>
+        internal const string OnTimeline = " on timeline.";
+
+        /// <summary>The closing of a note's first sentence when the row it names costs
+        /// nothing on timeline (a free unlock, a part bought free with a paid sibling, a
+        /// repair that came free with a level change).</summary>
+        internal const string OnTimelineAtNoCost = " on timeline at no cost.";
+
+        /// <summary>The opening of every note's second sentence (a marker the in-game cells
+        /// and the harness lanes read).</summary>
+        internal const string EarlierNoteMarker = "You can ";
+
+        /// <summary>
+        /// The note a stock control carries when Parsek leaves it clickable because the
+        /// action is allowed earlier than the timeline does it (owner ruling 2026-12-06): the
+        /// row's own fact (<c>&lt;Participle&gt; on &lt;date&gt; on timeline.</c>), then what the
+        /// player can do and what it costs the later row. Text only, in the slot the block
+        /// reason uses; no tint, no greyed state. Two sentences by the owner's example.
+        /// </summary>
+        private static string EarlierNote(string fact, string verb, string laterRow)
+        {
+            return fact + OnTimeline + " " + EarlierNoteMarker + verb + " earlier: " + laterRow + " is then not charged.";
+        }
+
+        /// <summary>
+        /// The note when the row it names is free on timeline (owner ruling 2026-12-06 23:32:
+        /// a later free row does not block paying earlier, it is the player's choice):
+        /// <c>&lt;fact&gt; on timeline at no cost. You can &lt;verb&gt; earlier, but you pay for
+        /// it now.</c>
+        /// </summary>
+        private static string EarlierNoteFree(string fact, string verb)
+        {
+            return fact + OnTimelineAtNoCost + " " + EarlierNoteMarker + verb + " earlier, but you pay for it now.";
+        }
+
+        private static bool IsFree(CommittedFutureEntry row)
+        {
+            return StockUiReservationPredicates.IsFreeOnTimeline(row);
+        }
+
+        /// <summary>The R&amp;D node's note: <c>Researched on D on timeline. You can research
+        /// earlier: the later research is then not charged.</c>, or for a free unlock
+        /// <c>Researched on D on timeline at no cost. You can research earlier, but you pay for
+        /// it now.</c> Null for a null row.</summary>
+        internal static string TechEarlierNote(CommittedFutureEntry row, Func<double, string> formatDate)
+        {
+            if (row == null) return null;
+            string fact = "Researched on " + FormatDate(row.UT, formatDate);
+            return IsFree(row) ? EarlierNoteFree(fact, "research") : EarlierNote(fact, "research", "the later research");
+        }
+
+        /// <summary>A part's or a part upgrade's note: <c>Purchased on D on timeline. You can
+        /// purchase earlier: the later purchase is then not charged.</c>, or for a free row
+        /// <c>Purchased on D on timeline at no cost. You can purchase earlier, but you pay for
+        /// it now.</c> Null for a null row.</summary>
+        internal static string PurchaseEarlierNote(CommittedFutureEntry row, Func<double, string> formatDate)
+        {
+            if (row == null) return null;
+            string fact = "Purchased on " + FormatDate(row.UT, formatDate);
+            return IsFree(row) ? EarlierNoteFree(fact, "purchase") : EarlierNote(fact, "purchase", "the later purchase");
+        }
+
+        /// <summary>
+        /// The Upgrade button's note over the counted upgrade rows an upgrade now is left to
+        /// the purchase state rule for (walk order), or null for none: one row reads
+        /// <c>Upgraded to level 2 on D on timeline. You can upgrade earlier: the later upgrade
+        /// is then not charged.</c>; several rows list each level and date, and the later
+        /// clause names an upgrade to a level the facility already has, the walk's rule.
+        /// </summary>
+        internal static string FacilityUpgradeEarlierNote(
+            IReadOnlyList<CommittedFutureEntry> rows, Func<double, string> formatDate)
+        {
+            if (rows == null || rows.Count == 0) return null;
+            return EarlierNote(FacilityRowsPhrase(rows, formatDate), "upgrade",
+                rows.Count == 1 ? "the later upgrade" : "a later upgrade to a level you already have");
+        }
+
+        /// <summary>
+        /// The Repair button's note over the counted covering repairs (UT ascending), or null
+        /// for none; distinct dates are all listed. Every row paid: <c>Repaired on D on
+        /// timeline. You can repair earlier: the later repair is then not charged.</c>. Every
+        /// row free: <c>Repaired on D on timeline at no cost. You can repair earlier, but you
+        /// pay for it now.</c>. Some free, some paid: <c>Repaired on A and B on timeline. You
+        /// can repair earlier: you pay for it now, and no later repair is charged.</c>
+        /// </summary>
+        internal static string FacilityRepairEarlierNote(
+            IReadOnlyList<CommittedFutureEntry> rows, Func<double, string> formatDate)
+        {
+            if (rows == null || rows.Count == 0) return null;
+            int free = 0;
+            for (int i = 0; i < rows.Count; i++)
+                if (IsFree(rows[i])) free++;
+            string fact = FacilityRowsPhrase(rows, formatDate);
+            if (free == rows.Count)
+                return EarlierNoteFree(fact, "repair");
+            if (free > 0)
+                return fact + OnTimeline + " " + EarlierNoteMarker
+                    + "repair earlier: you pay for it now, and no later repair is charged.";
+            return EarlierNote(fact, "repair", rows.Count == 1 ? "the later repair" : "each later repair");
+        }
+
+        /// <summary>
+        /// The R&amp;D purchase-all skip line for a part the single purchase allows earlier but
+        /// purchase-all still skips (<c>StockUiReservationPredicates.IsPartPurchaseSkippedInPurchaseAll</c>):
+        /// <c>Purchased on D on timeline, buy it on its own to purchase it earlier.</c>
+        /// </summary>
+        internal static ReservationText PurchaseAllEarlierSkip(CommittedFutureEntry row, Func<double, string> formatDate)
+        {
+            string head = "Purchased on " + FormatDate(row != null ? row.UT : 0.0, formatDate);
             return new ReservationText
             {
-                Title = FacilityParticiple(rows[0]) + " on " + FormatDate(rows[0].UT, formatDate),
-                Fact = JoinAnd(parts) + BlockedUntilThen
+                Title = head,
+                Fact = head + " on timeline, buy it on its own to purchase it earlier."
             };
         }
 

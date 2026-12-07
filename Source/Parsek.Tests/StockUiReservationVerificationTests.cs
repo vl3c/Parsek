@@ -73,7 +73,12 @@ namespace Parsek.Tests
             };
         }
 
-        private static GameAction CommittedUpgrade(double ut, int toLevel)
+        /// <summary>A committed upgrade row. Unnumbered by default (an older save's row, which
+        /// the purchase state rule never judges, so it holds the Upgrade under owner ruling
+        /// 2026-12-06); pass 0 to let the ledger stamp it as an ordinary numbered upgrade,
+        /// which leaves the Upgrade to the purchase state rule.</summary>
+        private static GameAction CommittedUpgrade(double ut, int toLevel,
+            long captureSequence = CaptureSequence.Unsequenced)
         {
             return new GameAction
             {
@@ -81,7 +86,8 @@ namespace Parsek.Tests
                 Type = GameActionType.FacilityUpgrade,
                 FacilityId = LaunchPadId,
                 ToLevel = toLevel,
-                FacilityCost = 75000f
+                FacilityCost = 75000f,
+                CaptureSequence = captureSequence
             };
         }
 
@@ -149,6 +155,19 @@ namespace Parsek.Tests
             var later = StockUiReservationPredicates.ExplainFacilityUpgrade(
                 CommittedFutureIndexCache.Current, LaunchPadId, 1500, Fmt);
             Assert.Equal("Upgraded to level 3 on D20, blocked by timeline until then.", later.Body);
+        }
+
+        // Owner ruling 2026-12-06: an ordinary numbered committed upgrade no longer holds the
+        // Upgrade; the earlier purchase is charged and the later row is not counted.
+        [Fact]
+        public void F1_ANumberedCommittedUpgrade_LeavesTheUpgradeToThePurchaseStateRule()
+        {
+            Ledger.AddAction(CommittedUpgrade(1000, 2, captureSequence: 0));
+            Ledger.AddAction(CommittedUpgrade(2000, 3, captureSequence: 0));
+            Assert.False(LaunchPadUpgradeBlockedAt(500));
+            Assert.False(LaunchPadUpgradeBlockedAt(1500));
+            Assert.True(StockUiReservationPredicates.IsFacilityRebuildBlocked(
+                CommittedFutureIndexCache.Current, LaunchPadId, null, 1500));
         }
 
         [Fact]

@@ -760,6 +760,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: is <paramref name="index"/> a linked old tip in this frame's flags (split rule v4,
+        /// design-split-rule-v4.md 5.4)? Its end is a chain seam, so no path of the frame (the past
+        /// end, a loop cycle, an expiring copy, an early debris end) plays an ending from the
+        /// terminal it keeps as commit evidence. False outside the frame (no flags).
+        /// </summary>
+        internal static bool IsLinkedOldTipEndThisFrame(TrajectoryPlaybackFlags[] flags, int index)
+        {
+            return flags != null && index >= 0 && index < flags.Length && flags[index].endIsLinkedOldTip;
+        }
+
+        /// <summary>
         /// Checks whether the recording ended with destruction and spawns an explosion FX if so.
         /// Takes warpRate as parameter (engine does not read KSP globals directly).
         /// </summary>
@@ -769,6 +780,13 @@ namespace Parsek
             if (state == null)
             {
                 ParsekLog.Verbose("Engine", $"TriggerExplosionIfDestroyed: ghost #{recIdx} — skipped (state is null)");
+                return;
+            }
+            if (IsLinkedOldTipEndThisFrame(frameFlags, recIdx))
+            {
+                ParsekLog.VerboseRateLimited("Engine", $"linked-old-tip-explosion-{recIdx}",
+                    $"Ending effects skipped for ghost #{recIdx} \"{traj?.VesselName}\": linked old tip " +
+                    $"(terminal={traj?.TerminalStateValue?.ToString() ?? "none"} kept as commit evidence; the chain goes on)");
                 return;
             }
             if (!state.explosionFired && state.ghost != null && GhostPlaybackLogic.IsQuietDestroyedEnd(traj))

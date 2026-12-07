@@ -9,7 +9,11 @@ namespace Parsek
     /// </summary>
     public static class ParsekLog
     {
-        // When true, suppresses Debug.Log calls (for unit testing outside Unity)
+        // When true, suppresses Debug.Log calls (unit tests, and SuppressScope around walks
+        // whose lines a visible walk prints). Every keyed helper below (rate-limited,
+        // on-change, TryClaimRateLimitSlot) returns before reading or writing its per-key
+        // state while it is set: a hidden call that claimed a slot or stored an on-change
+        // key would make the next VISIBLE call for that key print nothing.
         [ThreadStatic]
         internal static bool SuppressLogging;
 
@@ -187,6 +191,9 @@ namespace Parsek
             string message,
             double minIntervalSeconds = DefaultRateLimitSeconds)
         {
+            if (SuppressLogging)
+                return;
+
             if (!IsVerboseEnabled)
                 return;
 
@@ -232,6 +239,9 @@ namespace Parsek
             Func<string> messageFactory,
             double minIntervalSeconds = DefaultRateLimitSeconds)
         {
+            if (SuppressLogging)
+                return;
+
             if (!IsVerboseEnabled)
                 return;
 
@@ -297,6 +307,9 @@ namespace Parsek
             Func<string> messageFactory,
             double minIntervalSeconds = DefaultRateLimitSeconds)
         {
+            if (SuppressLogging)
+                return;
+
             if (!IsVerboseEnabled)
                 return;
 
@@ -325,6 +338,9 @@ namespace Parsek
             Func<TState, string> messageFactory,
             double minIntervalSeconds = DefaultRateLimitSeconds)
         {
+            if (SuppressLogging)
+                return;
+
             if (!IsVerboseEnabled)
                 return;
 
@@ -402,6 +418,9 @@ namespace Parsek
             string stateKey,
             string message)
         {
+            if (SuppressLogging)
+                return;
+
             if (!IsVerboseEnabled)
                 return;
 
@@ -454,6 +473,9 @@ namespace Parsek
             string stateKey,
             Func<string> messageFactory)
         {
+            if (SuppressLogging)
+                return;
+
             if (!IsVerboseEnabled)
                 return;
 
@@ -482,6 +504,9 @@ namespace Parsek
             TState messageState,
             Func<TState, string> messageFactory)
         {
+            if (SuppressLogging)
+                return;
+
             if (!IsVerboseEnabled)
                 return;
 
@@ -639,6 +664,9 @@ namespace Parsek
             string message,
             double minIntervalSeconds = DefaultRateLimitSeconds)
         {
+            if (SuppressLogging)
+                return;
+
             if (string.IsNullOrEmpty(key))
             {
                 Warn(subsystem, message);
@@ -690,6 +718,9 @@ namespace Parsek
             string message,
             double minIntervalSeconds = DefaultRateLimitSeconds)
         {
+            if (SuppressLogging)
+                return;
+
             if (string.IsNullOrEmpty(key))
             {
                 Info(subsystem, message);
@@ -734,7 +765,8 @@ namespace Parsek
         /// <paramref name="suppressedCount"/> carrying the emissions swallowed since
         /// the last one (0 on the first claim for a key) so the caller can render the
         /// usual "| suppressed=N" suffix. Returns false when still inside the interval,
-        /// having bumped that count.
+        /// having bumped that count. While <see cref="SuppressLogging"/> is set it returns
+        /// false and touches nothing, so the hidden call neither claims the slot nor counts.
         /// </summary>
         /// <param name="compositeKey">
         /// Already-composed key including the caller's own prefix, so satellite keys
@@ -746,6 +778,9 @@ namespace Parsek
             out int suppressedCount)
         {
             suppressedCount = 0;
+            if (SuppressLogging)
+                return false;
+
             double now = GetLogClockSeconds();
             if (!rateLimitStateByKey.TryGetValue(compositeKey, out var state))
             {

@@ -349,7 +349,7 @@ namespace Parsek.Tests
             Assert.False(Ledger.LoadFromFile(LedgerPath));
 
             Assert.Empty(Ledger.Actions);
-            Assert.True(Ledger.IsHeldFromNewerVersion);
+            Assert.True(Ledger.IsHeldUnreadable);
             Assert.Contains(logLines, l =>
                 l.Contains("[Ledger]") &&
                 l.Contains("written by a newer Parsek") &&
@@ -1462,7 +1462,7 @@ namespace Parsek.Tests
             // Garbage parses to a node with no version: read as a pre-1.0 ledger, started empty.
             Assert.False(ok);
             Assert.Equal(0, Ledger.Actions.Count);
-            Assert.False(Ledger.IsHeldFromNewerVersion);
+            Assert.False(Ledger.IsHeldUnreadable);
             Assert.Contains(logLines, l =>
                 l.Contains("[Ledger]") && l.Contains("starting with empty ledger"));
         }
@@ -1492,7 +1492,7 @@ namespace Parsek.Tests
 
             Assert.False(ok);
             Assert.Equal(0, Ledger.Actions.Count);
-            Assert.True(Ledger.IsHeldFromNewerVersion);
+            Assert.True(Ledger.IsHeldUnreadable);
             Assert.Contains(logLines, l =>
                 l.Contains("[WARN][Ledger]") && l.Contains("written by a newer Parsek: version=1 > current=0"));
         }

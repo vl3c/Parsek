@@ -3,6 +3,7 @@ C:ShouldKeepBackupHold
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnLoad"
 C:StashInertGameModeNode
+C:HeldSaveInertReason
 S:"inert game mode"
 C:PreParsekBackup.DropUnusedAutomationFault
 S:"an inert load makes no backup attempt"
@@ -112,6 +113,8 @@ S:" (a revert is pending)"
 S:""
 A:ctx.Phase
 S:"save-scoped-reset"
+A:ctx.ColdLoadNodeCopy
+C:node?.CreateCopy
 C:ResetSaveScopedSessionState
 C:KerbalLoadRepairDiagnostics.Begin
 A:ctx.Phase
@@ -531,6 +534,9 @@ C:RunTestBatchCrashReconcile
 A:ctx.Phase
 S:"rewind-point-reap"
 C:RewindPointReaper.ReapOrphanedRPs
+A:ctx.Phase
+S:"chain-head-duplicate-repair"
+C:RunChainHeadDuplicateRepairOnLoad
 A:earlyLoadKind
 A:ctx.Phase
 S:"file-collection"
@@ -655,6 +661,10 @@ S:"routes"
 C:RouteStore.LoadRoutesFrom
 C:RouteStore.RevalidateSources
 S:"OnLoad"
+A:ctx.SaveScopedStoresLoaded
+C:ParsekLog.Verbose
+S:"Scenario"
+S:"OnLoad: every save-scoped store loaded (cold)"
 A:ctx.Phase
 S:"route-loop-reconcile"
 A:reconcileUtForLoops
@@ -777,6 +787,9 @@ A:ctx.Phase
 S:"rewind-point-reap"
 C:RewindPointReaper.ReapOrphanedRPs
 A:ctx.Phase
+S:"chain-head-duplicate-repair"
+C:RunChainHeadDuplicateRepairOnLoad
+A:ctx.Phase
 S:"quit-without-saving-reap"
 C:NoSaveSceneExit.ReapDroppedFlightSidecars
 A:earlyLoadKind
@@ -797,6 +810,7 @@ A:ctx.Status
 S:"exception"
 C:LogScenarioLifecycleException
 S:"OnLoad"
+C:HoldSaveAfterColdLoadFault
 A:onLoadInProgress
 C:SidecarVersionResolution.End
 S:"cold-onload"

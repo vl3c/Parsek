@@ -130,6 +130,25 @@ namespace Parsek
                     continue;
                 bool owned = ownedElsewhere != null && ownedElsewhere(rec);
                 PredictedEndingRecoveryOutcome outcome = DecideRecovery(rec, liveGuid, recoveryUT, owned);
+                if (outcome == PredictedEndingRecoveryOutcome.Recover
+                    && LinkedOldTip.Is(rec, effectiveRecordings))
+                {
+                    // Split rule v4 5.4: a later flight continued this vessel from the old tip's
+                    // commit end, so its kept prediction is commit evidence, not the vessel's
+                    // ending; the recovery belongs to the chain's later piece.
+                    ParsekLog.Info(LogTag,
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Recovery of a committed ending left as committed: context={0} rec={1} vessel='{2}' " +
+                            "terminal={3} predicted={4} endUT={5} recoveryUT={6} reason=linked-old-tip",
+                            context ?? "(none)",
+                            rec.RecordingId,
+                            rec.VesselName ?? "",
+                            rec.TerminalStateValue.HasValue ? rec.TerminalStateValue.Value.ToString() : "null",
+                            rec.TerminalPredicted ? "true" : "false",
+                            FormatUT(rec.EndUT),
+                            FormatUT(recoveryUT)));
+                    continue;
+                }
                 if (outcome == PredictedEndingRecoveryOutcome.Recover)
                 {
                     targets.Add(rec);

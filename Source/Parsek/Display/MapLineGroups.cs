@@ -1040,9 +1040,24 @@ namespace Parsek
         // ------------------------------------------------------------------ 3.3 arc clip
 
         /// <summary>
+        /// The end of an orbit group's stay piece (3.5): its closing orbit change's first burn's
+        /// start when that falls inside the group, else the group's end. From there on the ghost
+        /// flies the change, drawn from the head as an open leg (3.2), so no full stay is drawn,
+        /// by stock or by the forward pass (todo MAP-STAY-FULL-NOT-CUT-AT-CLOSING-BURN).
+        /// </summary>
+        internal static double StayPieceEndUT(MapLineGroup group)
+        {
+            if (group == null) return double.NaN;
+            ProfileManeuverSpan closing = group.ClosingManeuver;
+            return closing != null && closing.FirstBurnStartUT < group.EndUT
+                ? closing.FirstBurnStartUT : group.EndUT;
+        }
+
+        /// <summary>
         /// The stock orbit line's clip for a ghost proto (3.3), in order: no group or a head
         /// outside the segment keep today's segment span; a bound, clear ellipse in an orbit
-        /// group is stock's full ellipse (R6); a closed orbit stored over a period or more is
+        /// group is stock's full ellipse (R6) while the head is on the stay piece (before
+        /// <see cref="StayPieceEndUT"/>, the cut the forward pass's stay ellipse makes too); a closed orbit stored over a period or more is
         /// full (today's rule); anything else is open, from the later of the segment start and
         /// the head to the earlier of the segment end and <see cref="DrawStopUT"/> (the
         /// window's stop, with the same <paramref name="runDataEndUT"/> and
@@ -1059,7 +1074,8 @@ namespace Parsek
         {
             if (group == null || !(headUT >= segStartUT && headUT < segEndUT))
                 return new MapArcClip { Mode = MapArcClipMode.Segment, From = segStartUT, To = segEndUT };
-            if (boundClearEllipse && !hyperbolic && group.Rule == MapGroupRule.Orbit)
+            if (boundClearEllipse && !hyperbolic && group.Rule == MapGroupRule.Orbit
+                && headUT < StayPieceEndUT(group))
                 return new MapArcClip { Mode = MapArcClipMode.FullEllipse, From = segStartUT, To = segEndUT };
             if (!hyperbolic && period > 0 && segEndUT - segStartUT >= period)
                 return new MapArcClip { Mode = MapArcClipMode.FullEllipse, From = segStartUT, To = segEndUT };

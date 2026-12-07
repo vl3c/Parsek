@@ -26,7 +26,7 @@ namespace Parsek.InGameTests
     public partial class FlightIntegrationTests
     {
         [InGameTest(Category = "StockUiOverlay", Scene = GameScenes.SPACECENTER,
-            Description = "Stock-UI pairing, facility Rebuild: with a committed future upgrade of a level-0 facility the Rebuild decoration is blocked with the explanation, a shown Rebuild is greyed with that reason and a hidden one is left to stock, and the click through stock's DowngradeFacility is refused by the Harmony prefix with the same text in the blocked dialog, with no level or funds change; the block lifts when the row goes.")]
+            Description = "Stock-UI pairing, facility Rebuild: with a committed future ordinary upgrade of a level-0 facility the Rebuild decoration is blocked with the explanation while the Upgrade is left to stock (owner ruling 2026-12-06), a shown Rebuild is greyed with that reason and a hidden one is left to stock, and the click through stock's DowngradeFacility is refused by the Harmony prefix with the same text in the blocked dialog, with no level or funds change; the block lifts when the row goes.")]
         public IEnumerator FacilityRebuildRefusedWithTheMenusReason()
         {
             yield return WaitForLoadedScene(GameScenes.SPACECENTER, 15f);
@@ -87,6 +87,16 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(d.Why, shown.Reason, "The greyed Rebuild should carry the decoration's text");
                 var hidden = StockUiFacilityDecoration.DecideRebuild(d, false);
                 InGameAssert.IsFalse(hidden.DisableUpgrade, "A hidden Rebuild should be left to stock");
+                // The same ordinary numbered upgrade row leaves the Upgrade to stock (owner
+                // ruling 2026-12-06): an upgrade bought earlier is charged then, and the walk
+                // leaves this row not counted. The Rebuild stays held.
+                InGameAssert.IsFalse(StockUiReservationPredicates.IsFacilityUpgradeBlocked(
+                        CommittedFutureIndexCache.Current, facilityId, buildings, now),
+                    $"An ordinary committed upgrade of '{facilityId}' ahead should leave its Upgrade to stock");
+                InGameAssert.IsFalse(StockUiDecorationQuery.ForFacilityMenu(
+                        CommittedFutureIndexCache.Current, now, facilityId, buildings, false,
+                        ReservationExplanation.DefaultDateFormatter).Blocked,
+                    $"The Upgrade decoration of '{facilityId}' should be left to stock");
 
                 // ---- the click: stock's own method, through the installed prefix ----
                 CommittedActionDialog.TestHookForTesting = (action, reason, detail) =>

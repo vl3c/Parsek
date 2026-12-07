@@ -525,7 +525,8 @@ namespace Parsek
             Dictionary<Guid, RetiredContractMove> moves,
             List<Contract> finishedContracts,
             ref int archived,
-            ref int archiveFailed)
+            ref int archiveFailed,
+            string logPrefix = "PatchContracts")
         {
             if (removedCurrent == null || moves == null || moves.Count == 0)
                 return;
@@ -540,14 +541,14 @@ namespace Parsek
                 {
                     archiveFailed++;
                     ParsekLog.Warn(Tag,
-                        $"PatchContracts: could not file ended contract {move.Id} '{c.Title ?? ""}' " +
+                        $"{logPrefix}: could not file ended contract {move.Id} '{c.Title ?? ""}' " +
                         $"into stock's finished list (outcome={move.Outcome}) - it is off the active list only");
                     continue;
                 }
                 finishedContracts.Add(c);
                 archived++;
                 ParsekLog.Info(Tag,
-                    $"PatchContracts: filed ended contract {move.Id} '{c.Title ?? ""}' into stock's finished list " +
+                    $"{logPrefix}: filed ended contract {move.Id} '{c.Title ?? ""}' into stock's finished list " +
                     $"as {move.FinishedState} (outcome={move.Outcome}, " +
                     $"finishedUT={move.FinishedUT.ToString("R", IC)}) silently: no GameEvents, no reward or penalty");
             }

@@ -2612,5 +2612,274 @@ namespace Parsek.Tests
                 e.Source == TimelineSource.GameAction &&
                 e.DisplayText == "Part: liquidEngine2 -1200");
         }
+
+        // ================================================================
+        // Tech node unlocks show in Overview (V 2026-12-05); part purchases and the
+        // strategy science debit that shares the ScienceSpending entry type do not.
+        // ================================================================
+
+        [Fact]
+        public void TechUnlockRow_IsT1_ButPartPurchaseAndStrategyScienceDebitStayT2()
+        {
+            var actions = new List<GameAction>
+            {
+                new GameAction
+                {
+                    UT = 300, Type = GameActionType.ScienceSpending, Effective = true,
+                    NodeId = "basicRocketry", Cost = 5f
+                },
+                new GameAction
+                {
+                    UT = 310, Type = GameActionType.FundsSpending, Effective = true,
+                    FundsSpendingSource = FundsSpendingSource.Other,
+                    FundsSpent = 1200f, DedupKey = "liquidEngine2"
+                },
+                new GameAction
+                {
+                    UT = 320, Type = GameActionType.StrategyScienceDebit, Effective = true,
+                    StrategyId = "FundraisingCampaign", Cost = 10f
+                }
+            };
+
+            var result = TimelineBuilder.Build(
+                new List<Recording>(), actions, new List<Milestone>(), _ => true);
+
+            var tech = Assert.Single(result, e => e.UT == 300);
+            Assert.Equal(TimelineEntryType.ScienceSpending, tech.Type);
+            Assert.Equal(SignificanceTier.T1, tech.Tier);
+            Assert.StartsWith("Tech: ", tech.DisplayText);
+
+            var part = Assert.Single(result, e => e.UT == 310);
+            Assert.Equal(SignificanceTier.T2, part.Tier);
+
+            var debit = Assert.Single(result, e => e.UT == 320);
+            Assert.Equal(TimelineEntryType.ScienceSpending, debit.Type);
+            Assert.Equal(SignificanceTier.T2, debit.Tier);
+
+            // The Overview filter keeps the tech row and drops the other two.
+            Assert.True(TimelineWindowUI.IsEntryVisibleInView(TimelineWindowUI.TimelineTierFilterMode.Overview,
+                tech, false, true, true, true, null, null));
+            Assert.False(TimelineWindowUI.IsEntryVisibleInView(TimelineWindowUI.TimelineTierFilterMode.Overview,
+                part, false, true, true, true, null, null));
+            Assert.False(TimelineWindowUI.IsEntryVisibleInView(TimelineWindowUI.TimelineTierFilterMode.Overview,
+                debit, false, true, true, true, null, null));
+            Assert.True(TimelineWindowUI.IsEntryVisibleInView(TimelineWindowUI.TimelineTierFilterMode.Details,
+                part, false, true, true, true, null, null));
+        }
+
+        [Fact]
+        public void TechUnlockRow_NotEffective_IsDemotedToT2()
+        {
+            var actions = new List<GameAction>
+            {
+                new GameAction
+                {
+                    UT = 300, Type = GameActionType.ScienceSpending, Effective = false,
+                    NodeId = "basicRocketry", Cost = 5f
+                }
+            };
+
+            var result = TimelineBuilder.Build(
+                new List<Recording>(), actions, new List<Milestone>(), _ => true);
+
+            var tech = Assert.Single(result);
+            Assert.Equal(SignificanceTier.T2, tech.Tier);
+            Assert.False(tech.IsEffective);
+        }
+
+        [Fact]
+        public void LegacyTechResearchedWithoutLedgerTwin_IsT1_LegacyPartPurchaseStaysT2()
+        {
+            var milestone = new Milestone
+            {
+                Committed = true,
+                Events = new List<GameStateEvent>
+                {
+                    new GameStateEvent
+                    {
+                        ut = 300, eventType = GameStateEventType.TechResearched,
+                        key = "basicRocketry", detail = "cost=5"
+                    },
+                    new GameStateEvent
+                    {
+                        ut = 320, eventType = GameStateEventType.PartPurchased,
+                        key = "liquidEngine2", detail = "cost=1200"
+                    }
+                }
+            };
+
+            var result = TimelineBuilder.Build(
+                new List<Recording>(), new List<GameAction>(),
+                new List<Milestone> { milestone }, _ => true);
+
+            var tech = Assert.Single(result, e => e.UT == 300);
+            Assert.Equal(TimelineSource.Legacy, tech.Source);
+            Assert.Equal(SignificanceTier.T1, tech.Tier);
+
+            var part = Assert.Single(result, e => e.UT == 320);
+            Assert.Equal(TimelineSource.Legacy, part.Source);
+            Assert.Equal(SignificanceTier.T2, part.Tier);
+        }
+
+        [Fact]
+        public void GetGameActionTier_OnlyScienceSpendingOverridesTheEntryTypeTier()
+        {
+            Assert.Equal(SignificanceTier.T1, TimelineEntryDisplay.GetGameActionTier(
+                GameActionType.ScienceSpending, TimelineEntryType.ScienceSpending));
+            Assert.Equal(SignificanceTier.T2, TimelineEntryDisplay.GetGameActionTier(
+                GameActionType.StrategyScienceDebit, TimelineEntryType.ScienceSpending));
+            Assert.Equal(SignificanceTier.T2, TimelineEntryDisplay.GetGameActionTier(
+                GameActionType.FundsSpending, TimelineEntryType.FundsSpending));
+            Assert.Equal(SignificanceTier.T1, TimelineEntryDisplay.GetGameActionTier(
+                GameActionType.FacilityUpgrade, TimelineEntryType.FacilityUpgrade));
+        }
+
+        [Fact]
+        public void LegacyCrewRemoved_TouristAndApplicantCleanup_IsNotListed()
+        {
+            // Stock's KerbalRoster.Remove fires for a tourist leaving after its contract,
+            // an expired applicant and a dead kerbal taken off the Lost list; none is a
+            // player action (V 2026-12-05). A hire and a dismissal stay listed.
+            var milestone = new Milestone
+            {
+                Committed = true,
+                Events = new List<GameStateEvent>
+                {
+                    new GameStateEvent
+                    {
+                        ut = 300, eventType = GameStateEventType.CrewRemoved,
+                        key = "Aldley Kerman", detail = "trait=Tourist"
+                    },
+                    new GameStateEvent
+                    {
+                        ut = 300, eventType = GameStateEventType.CrewRemoved,
+                        key = "Tribert Kerman", detail = "trait=Tourist"
+                    },
+                    new GameStateEvent
+                    {
+                        ut = 310, eventType = GameStateEventType.CrewDismissed,
+                        key = "Bob Kerman", detail = "trait=Scientist"
+                    }
+                }
+            };
+
+            var result = TimelineBuilder.Build(
+                new List<Recording>(), new List<GameAction>(),
+                new List<Milestone> { milestone }, _ => true);
+
+            Assert.DoesNotContain(result, e => e.DisplayText != null
+                && e.DisplayText.Contains("Removed"));
+            Assert.Contains(logLines, l => l.Contains("[Timeline]")
+                && l.Contains("Filtered 2 automatic roster removal (CrewRemoved) event(s)"));
+        }
+
+        // ================================================================
+        // Crew assignment rows: one per kerbal per vessel per mission, the assignment
+        // that flew (V 2026-12-05). Every recording of a flight books its crew again.
+        // ================================================================
+
+        private static Recording MakeTreeRecording(string treeId, string guid, string vessel,
+            double startUT, double endUT)
+        {
+            var rec = MakeRecording(vessel, startUT, endUT);
+            rec.TreeId = treeId;
+            rec.RecordedVesselGuid = guid;
+            return rec;
+        }
+
+        private static GameAction Assign(Recording rec, string kerbal, double ut)
+        {
+            return new GameAction
+            {
+                UT = ut, Type = GameActionType.KerbalAssignment, Effective = true,
+                RecordingId = rec.RecordingId, KerbalName = kerbal, KerbalRole = "Pilot"
+            };
+        }
+
+        [Fact]
+        public void CrewAssignment_EachRecordingOfOneFlight_ShowsOnlyTheFirstRow()
+        {
+            var launch = MakeTreeRecording("tree-1", "guid-A", "R1.2B", 100, 200);
+            var coast = MakeTreeRecording("tree-1", "guid-A", "R1.2B", 200, 300);
+            var landing = MakeTreeRecording("tree-1", "guid-A", "R1.2B", 300, 400);
+            var actions = new List<GameAction>
+            {
+                // Arrive out of UT order: the earliest row is the one kept.
+                Assign(landing, "Jebediah Kerman", 300),
+                Assign(coast, "Jebediah Kerman", 200),
+                Assign(launch, "Jebediah Kerman", 100),
+                Assign(launch, "Jerrick Kerman", 100),
+                Assign(coast, "Jerrick Kerman", 200),
+            };
+
+            var result = TimelineBuilder.Build(
+                new List<Recording> { launch, coast, landing }, actions,
+                new List<Milestone>(), _ => true);
+
+            var assigns = result.Where(e => e.Action != null
+                && e.Action.Type == GameActionType.KerbalAssignment).ToList();
+            Assert.Equal(2, assigns.Count);
+            Assert.All(assigns, e => Assert.Equal(100, e.UT));
+            Assert.Contains(assigns, e => e.DisplayText.StartsWith("Assign: Jebediah Kerman"));
+            Assert.Contains(assigns, e => e.DisplayText.StartsWith("Assign: Jerrick Kerman"));
+            Assert.Contains(logLines, l => l.Contains("[Timeline]")
+                && l.Contains("Filtered 3 repeated KerbalAssignment action(s)"));
+        }
+
+        [Fact]
+        public void CrewAssignment_NewMissionOrOtherVessel_IsShownAgain()
+        {
+            var first = MakeTreeRecording("tree-1", "guid-A", "Lander", 100, 200);
+            var station = MakeTreeRecording("tree-1", "guid-S", "Station", 200, 300);
+            var secondFlight = MakeTreeRecording("tree-2", "guid-A", "Lander", 500, 600);
+            var actions = new List<GameAction>
+            {
+                Assign(first, "Jebediah Kerman", 100),
+                Assign(station, "Jebediah Kerman", 200),
+                Assign(secondFlight, "Jebediah Kerman", 500),
+            };
+
+            var result = TimelineBuilder.Build(
+                new List<Recording> { first, station, secondFlight }, actions,
+                new List<Milestone>(), _ => true);
+
+            var assignUTs = result.Where(e => e.Action != null
+                && e.Action.Type == GameActionType.KerbalAssignment).Select(e => e.UT).ToList();
+            Assert.Equal(new double[] { 100, 200, 500 }, assignUTs);
+        }
+
+        [Fact]
+        public void CrewAssignment_EvaReshuffleAtFirstUT_DoesNotHideTheNextListableRow()
+        {
+            // The EVA reshuffle row is noise; the stay's first LISTABLE row is the one kept.
+            var parent = MakeTreeRecording("tree-1", "guid-A", "Pod", 100, 300);
+            var eva = MakeTreeRecording("tree-1", "guid-E", "Bob Kerman", 150, 160);
+            eva.EvaCrewName = "Bob Kerman";
+            eva.ParentRecordingId = parent.RecordingId;
+            var later = MakeTreeRecording("tree-1", "guid-A", "Pod", 300, 400);
+            var actions = new List<GameAction>
+            {
+                Assign(parent, "Jebediah Kerman", 150),
+                Assign(later, "Jebediah Kerman", 300),
+            };
+
+            var result = TimelineBuilder.Build(
+                new List<Recording> { parent, eva, later }, actions,
+                new List<Milestone>(), _ => true);
+
+            var assign = Assert.Single(result, e => e.Action != null
+                && e.Action.Type == GameActionType.KerbalAssignment);
+            Assert.Equal(300, assign.UT);
+        }
+
+        [Theory]
+        [InlineData(104.2f, 111f)]
+        [InlineData(100f, 106f)]
+        [InlineData(0f, 120f)]
+        [InlineData(float.NaN, 120f)]
+        public void ResolveTimeColumnWidth_FitsTheMeasuredLabel(float measured, float expected)
+        {
+            Assert.Equal(expected, TimelineWindowUI.ResolveTimeColumnWidth(measured));
+        }
     }
 }

@@ -1,0 +1,307 @@
+schema = 1
+id = "RW-26-takeback-survives-f5-f9"
+# =====================================================================================
+# RW-26: A TAKE-BACK, A SECOND REWIND BEFORE THE REPEAT, A FAST-FORWARD PAST IT, THEN F5
+# AND F9: THE LOAD TAKES NOTHING BACK (the live check for todo
+# TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT, branch `w2-ledger`, PR #3049).
+#
+# THE DEFECT. xUnit `StockShadowTakeBackTests.Risk1_RewindBeforeTheRepeat_FastForwardPast_
+# QuicksaveThenLoad_TakesNothingBack`: after a take-back of a repeated world-first (a repeat a
+# rewind made stock forget), a second rewind to before the repeat and a fast-forward past it
+# leave the repeat counted at effect 0 and step 0 (the write applies the credit, stock pays
+# nothing for that row). `StockPoolReference.SaveTo` used to skip such a row, so after F5 / F9
+# the repeat read as a payment stock had just made: the load took the award back from a pool
+# that never held it, the pool fell short by the award and a negative StockPoolAdjustment row
+# was filed. The fix writes every counted row; the load must take nothing back.
+#
+# THE HOST AND THE REPEAT. RW-20's flight verbatim up to its take-back, on `cs-career-mun4`. An
+# unowned Mun debris piece reaches the Sun on rails near UT 432000, so stock pays Kerbin's career
+# `Sun/Flyby` (+38000, +2 science, +4 rep) during the first warp to the deadline (the committed
+# row, `_0425` UT 432995.9). After the Rewind-to-Launch onto H, the second warp past it makes
+# stock pay it again; when that lands after the committed row (`_0425` UT 433509.8) the walk takes
+# the payment back once per pool (`Took back ... stock paid again for milestone 'Sun/Flyby'`).
+#
+# PLAN (UTs are the plan; RW-20's steps through `rw26-crossed`):
+#   boot       LoadGame persistent at the Space Center; warp to 185800.
+#   H          a Jumping Flea on the pad, recorded to 185840, committed, recovered at its marker.
+#   strategy   185900: activate AgressiveNegotiations (RW-20's committed row).
+#   deadline   warp to 9202100: stock pays Sun/Flyby on the way (the witness) and expires the
+#              contract.
+#   rewind 1   Rewind-to-Launch onto H: clock ~185785.
+#   refused    the same strategy again: refused, blocked by timeline.
+#   crossing   warp to 9202100: stock pays Sun/Flyby again. AFTER the committed row it is taken
+#              back (required); BEFORE it, the repeat is the credit and the committed row is
+#              zeroed as the duplicate (accepted). See THE ORDER below.
+#   rewind 2   Rewind-to-Launch onto H again (L8 rewinds the same tree twice): clock ~185785,
+#              the rewind save's stock pool reference predates the repeat and the take-back.
+#   ff         warp to 440000 at the Space Center: past both Sun/Flyby rows (432995.9,
+#              433509.8), short of the deadline.
+#   F5         SaveGame name=quicksave.
+#   F9         LoadGame name=quicksave scene=spacecenter playerLoad=true: the player's load of
+#              that file, a Cold save-file load (RW-3's shape; stock's F9 fires the same
+#              onGameStatePostLoad the seam fires). The reference comes back from the quicksave
+#              (`Loaded (Cold)`), and the load's walk runs at the clock.
+#   settle     warp to 440030 at the Space Center (one more measured patch), the default save.
+#
+# THE GATE. After the quicksave mark: no `Took back`, no funds write with a negative delta of 1
+# or more, and (anywhere) no `filed StockPoolAdjustment`, no `take-back found no stock payment`,
+# no `Refused a second take-back`. Before the fix this flight reads `Took back 38000 Funds ...`
+# after the F9, the pool short by it and a -38000 adjustment row (the xUnit cell's red).
+#
+# THE ORDER (measured 2026-12-05 over five flights, RW-26 `_1810` / `_1945` and RW-20 `RW-20-2026-12-05`,
+# `RW-20-main-baseline-2026-12-05`, `_1955`). Sun/Flyby is earned by one of the fixture's three
+# `CS Mun ... Debris` pieces (eccentric Kerbin orbits, apoapsis at the Mun) after a Mun flyby, not
+# by H. Stock's on-rails SOI code (decompiled `OrbitDriver.OnRailsSOITransition`) solves the Mun
+# ENTRY exactly (`Transition UT: 228293.006` and `292018.132` in every pass), but every EXIT
+# (Mun->Kerbin, Kerbin->Sun) logs `Transition UT` equal to the range start, i.e. the orbit is
+# re-based at the previous frame, up to one warp step (2000 s at 100000x) before the true exit. The
+# trajectory after the Mun therefore depends on the warp's frame phase, and the milestone fires at
+# the frame after the Sun crossing: first-pass rows 432573.3 / 432628.8 / 432912.0 / 433137.4 /
+# 433287.6, repeats 433546.1 / 433362.6 / 432310.0 / 432378.5 / 432477.4 (each `Transition UT
+# Range` is a whole 2000 s step). Two of five orders came out AFTER. A seam warp choreography
+# (fine through the Mun exit in both passes, fine across the Sun crossing in the first, coarse in
+# the second) would only shift the odds: the coarse step at the crossing depends on the warp
+# ramp, the fine passes still differ by their own exit quantization, and a fine first pass
+# changes which trajectory flies at all. Not built. Instead the lane accepts both orders with one
+# alternation: either the take-back inside the crossing warp, or the FIRST pass's own row (its
+# `AddEvent ... ut=` captured and back-referenced) zeroed as the duplicate inside it. An AFTER
+# flight with no take-back matches neither branch (checked offline against `_1810`, the pre-fix
+# AFTER flight: no match; with a take-back line injected: match; `_1945`, BEFORE: match). In a
+# BEFORE flight the F5 / F9 gate still runs but has no taken-back repeat to lose, so only an AFTER
+# flight proves the fix; the run notes which branch matched by the presence of `Took back`.
+#
+# THE THIRD WARP. Whether stock pays Sun/Flyby a third time after the second rewind is a matter
+# of warp steps, as it was in RW-20. Either way the lane discriminates: the second rewind loads a
+# reference with no taken-back fact, the repeat row of the first take-back is walked at effect 0
+# and step 0 in this timeline, and that is the row the old SaveTo dropped. A take-back DURING the
+# third warp (a third stock payment) is allowed; only one after the quicksave is forbidden.
+#
+# LITERALS (Source/Parsek/..., read 2026-12-05 by grep on branch w2-ledger):
+#   MISSIONMARK label=                       TestCommands/TestCommandMissionMark.cs:22
+#   [LedgerTrace] phase=Structural           GameActions/LedgerTrace.cs:268
+#   kscaction action= / refused action=      TestCommands/TestCommandKscAction.cs:519 / :498
+#   [Rewind] Rewind-to-Launch initiated      Rewind/RewindLauncher.cs:531
+#   invokerewindtolaunch refused             TestCommands/ParsekTestCommandAddon.InvokeRewindToLaunch.cs:103
+#   Timeline break recorded: kind=           GameActions/StockShadowTakeBack.cs:335
+#   [TakeBack] Took back <n> <pool> stock paid again for milestone '<id>'
+#                                            GameActions/StockShadowTakeBack.cs:514, :489 (Warn at
+#                                            GameActions/KspStatePatcher.PoolGuards.cs:372)
+#   Refused a second take-back of            GameActions/StockShadowTakeBack.cs:536
+#   AddEvent: <type> key='<k>' tag='' ut=    GameActions/GameStateStore.cs:180 (F1)
+#   Duplicate milestone '<id>' zeroed at UT=<F1> (recording=
+#                                            GameActions/MilestonesModule.cs:207-208
+#   take-back found no stock payment         GameActions/KspStatePatcher.PoolGuards.cs:324
+#   take-back shortfall                      GameActions/KspStatePatcher.PoolGuards.cs:404
+#   filed StockPoolAdjustment amount=        GameActions/KspStatePatcher.PoolGuards.cs:441
+#   [StockPoolReference] Loaded (<kind>): pools=N rows=N badRows=N takenBackRows=N
+#                                            GameActions/StockPoolReference.cs:1018 (kind from
+#                                            Controllers/ParsekScenario.LoadSteps.cs:111)
+#   Clock-crossing reached committed-future rows: crossed=
+#                                            GameActions/LedgerOrchestrator.Recalculate.cs:490
+#   savegame name=<n> folder= saved=true     TestCommands/ParsekTestCommandAddon.cs:2267
+#   loadgame start / player-load: firing     TestCommands/ParsekTestCommandAddon.cs:2391 / :2469
+#   Load classified: ... coldReason=         Controllers/LoadReconcilePolicy.cs:450 / :458
+#   OnKspLoad recalc decision:               GameActions/LedgerOrchestrator.Persistence.cs:162
+#   Current-UT ledger recalculation: reason= GameActions/LedgerOrchestrator.Recalculate.cs:68
+#   PatchFunds: <from> -> <to> (delta=       GameActions/KspStatePatcher.FundsReputation.cs:170
+#   GUARDED (UPLIFT|DRAWDOWN) clamped        GameActions/KspStatePatcher.PoolGuards.cs:653-654
+#   ABORTING rewind ledger patch             GameActions/KspStatePatcher.cs:97
+#   archiveNoClock=                          GameActions/KspStatePatcher.Contracts.cs:678
+#   Game state: ContractFailed / Completed   GameActions/GameStateRecorder.Handlers.cs:426 / :265
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - the order clause unmatched: neither a take-back nor the first-pass row zeroed inside the
+#     crossing warp. Read the two `AddEvent: MilestoneAchieved key='Sun/Flyby'` UTs: repeat
+#     after the row with no `Took back` is a take-back that did not fire (a defect); no second
+#     AddEvent means stock did not pay the repeat at all (prevention, read `PatchMilestones`).
+#   - a PASS with no `Took back` line: the BEFORE order (`_1945`); green but it did not exercise
+#     the fix, so fly it again when the fix needs a live proof.
+#   - `Loaded (PlainRewind): ... takenBackRows=` above 0 at the second rewind: the rewind save
+#     carried a reference written after the take-back (read which save the rewind loaded).
+#   - `useCurrentUtCutoff=False` at the F9: the clock was not ready at the load (RW-3's reading);
+#     read the deferred seed walk's lines after it, the forbidden window still covers it.
+#   - a `Took back` after `rw26-quicksaved` naming `Sun/Flyby`: the defect itself (the reference
+#     lost the repeat's counted row across the save); read `Saved: pools=` before the F5 and
+#     `Loaded (Cold): ... rows=` after it.
+#   - `filed StockPoolAdjustment` before the quicksave: an adjustment the first part of the flight
+#     filed (RW-20 never did on this host); read its reason before reading the F9.
+#
+# FAST-LANE CHECKLIST: (1) reuse: RW-20's flight is the prefix, but its spec ends with an
+#   unrecorded launch and a LedgerGroundTruth batch in FLIGHT, and this lane needs the Space Center
+#   after the crossing for the second rewind; folding it into RW-20 would drop RW-20's own check,
+#   so it is a new lane. (2) explicit-UT warps only. (3)-(5) no dwell, burn or coast. (6) retry
+#   `once` (the take-back's order is a warp-step outcome). (7) recordings window 35..35 (RW-20's
+#   measured count; the second rewind removes none). (8) operator, like RW-20 (stock-tree is not
+#   in the nightly set). (9) flight_efficiency.py after the first green flight.
+#
+# STATUS: BUILT 2026-12-05. Flown `2026-12-05_1810` (pre-fix build, AFTER order: found the defect
+# fixed on PR #3049) and `2026-12-05_1945` (fixed build, BEFORE order: PARSEK-FAIL(expectations)
+# on the then-required take-back alone, correct behaviour). The order clause now accepts both;
+# not yet re-flown in this shape.
+# =====================================================================================
+tier = "operator"
+description = "Rewind ledger campaign, a take-back that survives F5 / F9 (todo TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT): on cs-career-mun4 RW-20's flight through its take-back of stock's repeated Sun/Flyby, then a second Rewind-to-Launch to before the repeat, a Space Center warp past it, a quicksave and the player's load of it: the load takes nothing back, files no adjustment row and lowers no pool."
+instanceProfile = "stock-tree"
+tags = ["RW-26", "career", "ledger", "rewind", "rewind-to-launch", "take-back", "milestone",
+        "quickload", "cold-load", "strategies", "contracts", "deadline", "ksc-marker", "editor",
+        "timeline-ops"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: 2 x 300 LoadGame + 4 x 120 short warps + 3 x 300 long warps + 120 GoToEditor
+# + 180 LaunchFromEditor + 180 StartRecording + 120 CommitTree + 120 ExitToSpaceCenter + 60
+# KscMarkerRecover + 2 x 60 KscAction + 2 x 300 rewinds + 6 x 120 SaveGame = 4300; runtime 5000
+# adds the inert steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- H: the Flea on the pad, recorded, committed, recovered at its marker (RW-20) ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "h",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "185840" },                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rw26-h-committed" },                         expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rw26-01-after-h-commit" },                   expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${h.pid}" },                                 expect = "OK", budget = 60 },
+  # ---- the committed strategy, then the real deadline; stock pays Sun/Flyby on the way ----
+  { cmd = "WarpToUT",       args = { ut = "185900", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "AgressiveNegotiations" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw26-strategy" },                            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "9202100" },                                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw26-deadline-passed" },                     expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rw26-02-after-deadline" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw26-before-rewind" },                       expect = "OK" },
+  # ---- rewind 1 onto H's launch ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw26-rewound" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "AgressiveNegotiations" }, expect = "REJECTED", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw26-strategy-refused" },                    expect = "OK" },
+  # ---- the crossing: stock's repeat of Sun/Flyby, taken back once ----
+  { cmd = "WarpToUT",       args = { ut = "9202100" },                                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw26-crossed" },                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rw26-03-after-takeback" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw26-before-rewind-2" },                     expect = "OK" },
+  # ---- rewind 2 onto H's launch: before both Sun/Flyby rows ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw26-rewound-2" },                           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  # ---- the fast-forward past the repeat, short of the deadline ----
+  { cmd = "WarpToUT",       args = { ut = "440000" },                                      expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw26-past-repeat" },                         expect = "OK" },
+  # ---- F5, then F9 (the player's load of the quicksave, a Cold save-file load) ----
+  { cmd = "SaveGame",       args = { name = "quicksave" },                                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw26-quicksaved" },                          expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw26-quickloaded" },                         expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  # ---- the settle: one more Space Center patch, then the default slot ----
+  { cmd = "WarpToUT",       args = { ut = "440030", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw26-settled" },                             expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "reputation", "milestones", "strategies", "recalc-engine", "ksp-state-patcher"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34 recordings plus H (RW-20 measured 35 with the same H); nothing records after H.
+count = { min = 35, max = 35 }
+
+[expectations.logContracts]
+required = [
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
+  "kscaction action=activate-strategy target=AgressiveNegotiations applied=true",
+
+  # ---- rewind 1 and the refused strategy (RW-20's pins) ----
+  "MISSIONMARK label=rw26-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw26-rewound ut=1857[0-9]{2}\\.",
+  "MISSIONMARK label=rw26-rewound ut=(?:(?!MISSIONMARK label=rw26-strategy-refused )[\\s\\S])*?kscaction refused action=activate-strategy reason=strategy-cannot-activate Activated on [^\\r\\n]+, blocked by timeline until then\\. target=AgressiveNegotiations",
+
+  # ---- the take-back of stock's repeated Sun/Flyby, inside the crossing warp ----
+  # THE ORDER (header): AFTER -> the take-back inside the crossing warp; BEFORE -> the first
+  # pass's own Sun/Flyby row (its UT back-referenced) zeroed as the duplicate inside it.
+  "(?:MISSIONMARK label=rw26-strategy-refused ut=(?:(?!MISSIONMARK label=rw26-crossed )[\\s\\S])*?\\[TakeBack\\] Took back \\S+ Funds stock paid again for milestone 'Sun/Flyby' |MISSIONMARK label=rw26-strategy ut=(?:(?!MISSIONMARK label=rw26-deadline-passed )[\\s\\S])*?AddEvent: MilestoneAchieved key='Sun/Flyby' tag='' ut=([0-9]+\\.[0-9]) [\\s\\S]*?MISSIONMARK label=rw26-strategy-refused ut=(?:(?!MISSIONMARK label=rw26-crossed )[\\s\\S])*?Duplicate milestone 'Sun/Flyby' zeroed at UT=\\1 \\(recording=null\\))",
+  "MISSIONMARK label=rw26-strategy-refused ut=(?:(?!MISSIONMARK label=rw26-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* ",
+
+  # ---- rewind 2: before the repeat, a reference with no taken-back fact ----
+  "MISSIONMARK label=rw26-before-rewind-2 ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw26-rewound-2 ut=1857[0-9]{2}\\.",
+  "MISSIONMARK label=rw26-before-rewind-2 ut=(?:(?!MISSIONMARK label=rw26-rewound-2 )[\\s\\S])*?\\[TakeBack\\] Timeline break recorded: kind=PlainRewind loadedUT=",
+  "MISSIONMARK label=rw26-before-rewind-2 ut=(?:(?!MISSIONMARK label=rw26-rewound-2 )[\\s\\S])*?\\[StockPoolReference\\] Loaded \\(PlainRewind\\): pools=[0-9] rows=[0-9]+ badRows=0 takenBackRows=0 ",
+
+  # ---- the fast-forward past the repeat ----
+  "MISSIONMARK label=rw26-rewound-2 ut=(?:(?!MISSIONMARK label=rw26-past-repeat )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* ",
+  "MISSIONMARK label=rw26-past-repeat ut=(?:43[4-9]|44[0-9])[0-9]{3}\\.",
+
+  # ---- F5 ----
+  "MISSIONMARK label=rw26-past-repeat ut=[\\s\\S]*?savegame name=quicksave folder=\\S+ saved=true[\\s\\S]*?MISSIONMARK label=rw26-quicksaved ut=",
+
+  # ---- F9: a Cold save-file load, the reference from the quicksave, the walk at the clock ----
+  "MISSIONMARK label=rw26-quicksaved ut=[\\s\\S]*?loadgame start save=\\S+ name=quicksave scene=SPACECENTER requestedScene=SpaceCenter [^\\r\\n]* playerLoad=true",
+  "MISSIONMARK label=rw26-quicksaved ut=[\\s\\S]*?loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave route=\\S+",
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!Load classified: )[\\s\\S])*Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave [\\s\\S]*?\\[StockPoolReference\\] Loaded \\(Cold\\): pools=[1-9] rows=[1-9][0-9]* badRows=0 [\\s\\S]*?MISSIONMARK label=rw26-quickloaded ut=",
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave [\\s\\S]*?OnKspLoad recalc decision: useCurrentUtCutoff=[\\s\\S]*?MISSIONMARK label=rw26-quickloaded ut=",
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave [\\s\\S]*?Current-UT ledger recalculation: reason=[\\s\\S]*?MISSIONMARK label=rw26-settled ut=",
+
+  # ---- the step saves and the default slot ----
+  "savegame name=rw26-01-after-h-commit folder=\\S+ saved=true",
+  "savegame name=rw26-02-after-deadline folder=\\S+ saved=true",
+  "savegame name=rw26-03-after-takeback folder=\\S+ saved=true",
+  "MISSIONMARK label=rw26-settled ut=[\\s\\S]*?savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "invokerewindtolaunch refused",
+  "loadgame rejected",
+  "loadgame failed",
+  "savegame refused ",
+  "savegame failed ",
+  "archiveNoClock=[1-9]",
+  "Game state: ContractCompleted ",
+  # ---- the defect's signatures, anywhere in the run ----
+  "filed StockPoolAdjustment amount=",
+  "take-back found no stock payment",
+  "take-back shortfall",
+  "Refused a second take-back",
+  # ---- the first take-back fires once per pool before the second rewind (RW-20) ----
+  "\\[TakeBack\\] Took back \\S+ Funds (?:(?!MISSIONMARK label=rw26-before-rewind-2 )[\\s\\S])*\\[TakeBack\\] Took back \\S+ Funds [\\s\\S]*?MISSIONMARK label=rw26-before-rewind-2 ",
+  # ---- THE GATE: nothing is taken back, and no pool lowered, after the F5 ----
+  "MISSIONMARK label=rw26-quicksaved ut=[\\s\\S]*\\[TakeBack\\] Took back ",
+  "MISSIONMARK label=rw26-quicksaved ut=[\\s\\S]*\\[KspStatePatcher\\] PatchFunds: [0-9.]+ -> [0-9.]+ \\(delta=-[1-9]",
+  # ---- no second stock fail after rewind 1, and no second activation ----
+  "MISSIONMARK label=rw26-rewound ut=[\\s\\S]*Game state: ContractFailed ",
+  "MISSIONMARK label=rw26-rewound ut=[\\s\\S]*kscaction action=activate-strategy target=AgressiveNegotiations applied=true",
+]
+
+[runtime]
+budgetSeconds = 5000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

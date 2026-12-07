@@ -722,10 +722,18 @@ values = ["timeline-projection"]
 # (`CleanOrphanFiles`). Not claimed: a crash of a new PROCESS, and the direct SafeWriteConfigNode
 # callers, whose `.tmp` each store now deletes on load (todo SAFE-WRITE-CONFIGNODE-TMP-NOT-SWEPT,
 # fixed 2026-09-26; unit-tested in SafeWriteTempSweepTests, not flown).
+#
+# `load-fault-hold` IS ADDED 2026-12-05 (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER): a Cold
+# OnLoad that throws before every save-scoped store loaded holds the save (Parsek inert,
+# every save writes the PARSEK node it was handed back verbatim), an in-session reload stays
+# held, and a load from the main menu clears the hold and loads the save cleanly. DECLARER:
+# LFH-1-load-fault-hold (authored 2026-12-05, not yet flown), driven by the automation-only
+# `LoadGame loadFault=<phase>` seam arg on `air-circuit-recorded` (ledger rows + one committed
+# tree), with an in-process ExitToMainMenu round trip for the retry.
 values = ["sidecar-prec", "sidecar-craft", "sidecar-pann",
           "rp-quicksaves", "deflate-snapshots", "txt-mirrors", "alias-mode",
           "sfs-scenario-node", "schema-gate", "path-validation", "safe-write",
-          "pre-parsek-backup"]
+          "pre-parsek-backup", "load-fault-hold"]
 
 [D17]  # mod compatibility (modded-compat instance profile only)
 # "making-history" is the EXCEPTION to the header above (DEFINED 2026-09-15, operator

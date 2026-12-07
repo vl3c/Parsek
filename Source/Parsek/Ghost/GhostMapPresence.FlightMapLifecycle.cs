@@ -213,9 +213,20 @@ namespace Parsek
                     "Map orbit reseed forced by a clock jump: {0:F2} -> {1:F2} (warp={2:F1})",
                     previousLifecycleUT, currentUT, TimeWarp.CurrentRate));
             }
+            // A head crossed the edge of its applied conic this frame: the visible bounds already
+            // moved to the next conic, so apply it now, at any warp, before the line patch draws a
+            // piece of the old orbit in the new window (todo MAP-GHOST-ORBIT-APPLIED-ON-A-TICK).
+            bool mapReseedHeadCrossedEdge = !mapReseedTimerElapsed && !mapReseedClockJumped
+                && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleUT, currentUT);
+            if (mapReseedHeadCrossedEdge)
+                ParsekLog.VerboseRateLimited("Policy", "map-reseed-edge",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Map orbit reseed forced by a head crossing its applied conic: {0:F2} -> {1:F2} (warp={2:F1})",
+                        previousLifecycleUT, currentUT, TimeWarp.CurrentRate),
+                    5.0);
             if (!ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(
                     mapReseedTimerElapsed, TimeWarp.CurrentRate, mapReseedHeadLeftSegment,
-                    mapReseedClockJumped))
+                    mapReseedClockJumped, mapReseedHeadCrossedEdge))
                 return;
             nextMapOrbitUpdateTime = UnityEngine.Time.time + mapReseedIntervalSec;
 
@@ -1348,8 +1359,28 @@ namespace Parsek
                     source,
                     segment,
                     stateVectorPoint,
-                    startUT);
-                if (ghost != null)
+                    startUT,
+                    out bool retryLater);
+                if (ClassifyInitialMapCreate(ghost != null, retryLater) == InitialMapCreateOutcome.QueuedForRetry)
+                {
+                    // A refused create that asked to be retried (a degenerate state-vector seed,
+                    // the active Re-Fly gate) joins the pending queue the deferral branch below
+                    // uses, so the per-frame pass resolves the source again on a later tick
+                    // instead of waiting for another path (todo FLIGHT-GHOST-CREATED-MAP-SEED-NO-RETRY).
+                    flightPendingMapVessels[evt.Index] = new PendingMapVessel(
+                        evt.Trajectory,
+                        allowSoiGapStateVectorFallback: false,
+                        expectedSoiGapBody: null);
+                    ParsekLog.VerboseRateLimited("Policy", $"retry-map-{evt.Index}",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Queued ghost map vessel for #{0} \"{1}\" for retry: initial create refused " +
+                            "with retryLater (source={2})",
+                            evt.Index,
+                            evt.Trajectory.VesselName,
+                            source),
+                        3.0);
+                }
+                else if (ghost != null)
                 {
                     if (IsStateVectorGhostSource(source))
                     {
@@ -1387,6 +1418,27 @@ namespace Parsek
                         initialRenderHidden),
                     3.0);
             }
+        }
+
+        /// <summary>What the flight ghost-created handler does after its initial map vessel create.</summary>
+        internal enum InitialMapCreateOutcome
+        {
+            /// <summary>The map vessel exists.</summary>
+            Created,
+            /// <summary>The create was refused and asked to be retried: the recording joins the
+            /// pending queue the per-frame pass works through.</summary>
+            QueuedForRetry,
+            /// <summary>The create failed for good: nothing is queued.</summary>
+            Dropped,
+        }
+
+        /// <summary>PURE: the outcome of the ghost-created handler's initial create, from whether a
+        /// vessel came back and whether a refused create asked to be retried
+        /// (todo FLIGHT-GHOST-CREATED-MAP-SEED-NO-RETRY).</summary>
+        internal static InitialMapCreateOutcome ClassifyInitialMapCreate(bool created, bool retryLater)
+        {
+            if (created) return InitialMapCreateOutcome.Created;
+            return retryLater ? InitialMapCreateOutcome.QueuedForRetry : InitialMapCreateOutcome.Dropped;
         }
 
         internal static void HandleFlightGhostDestroyedMapPresence(int index)

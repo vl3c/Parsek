@@ -551,7 +551,23 @@ allowedAnomalies = []
 # RE-PINNED 13 (2026-11-22, run 2026-11-22_0204): split rule version 3 adds two burn-cut rows
 # to this flight (burn cuts at orbit-kind changes, design section 14.1). The
 # ascent and debris population above is unchanged; this was `count = { min = 11, max = 11 }`.
-count = { min = 13, max = 13 }
+# PRE-REGISTERED 16 (2026-12-06, split rule version 4 current, design-split-rule-v4.md
+# 7.3 step 5; NOT FLOWN): the version-4 pass over this lane's last produced save
+# (`mun-landing-recorded`, every row forced to version 4 as its commit leaves it) leaves
+# 16 rows, 3 more than version 3: a cut inside the transfer at 4896.5 (a correction
+# before the core drops, transfer | transfer), the Mun capture at 21592.9 (transfer |
+# orbit) and the descent burn at 21774.2 (orbit | descent). Derived by xUnit
+# `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`,
+# which reds while this window and that count differ; the same save's version-3 count
+# is 13, the window the 2026-11-22 flight measured. This was `count = { min = 13, max = 13 }`.
+# FIRST FLIGHT ON THE VERSION-4 BUILD (2026-12-06_2324, 496c94ba8): 15, PARSEK-FAIL against
+# the exact 16, no product fault. That flight held its Mun parking orbit 60 s (mission PARK
+# dwell from 21586.4, descent from 21646.6); the fixture's flight held it about 181 s.
+# Burns under the 120 s maneuver gap are one maneuver (design 3.4, owner plan step 1), so
+# the capture and the descent burn were judged as one (E -> F, rule L4, one cut at the
+# capture's start) and the parking orbit got no row of its own. The window takes both
+# readings: 15 when the Mun parking stay is under 120 s, 16 when it is longer.
+count = { min = 15, max = 16 }
 
 [expectations.logContracts]
 # Every token below is sourced from the ACTUAL emitting ParsekLog call site.
@@ -693,6 +709,16 @@ required = [
   "CommitTreeFlight terminal: rec=\\w+ terminalState=Landed terminalOrbitBody=Mun",
   "Environment transition: (Approach|ExoBallistic|ExoPropulsive) -> Surface(Stationary|Mobile) at UT=",
   "Environment transition: \\w+ -> (Surface(?:Stationary|Mobile)) at UT=[^\\n]*\\n(?:(?![^\\n]*Environment transition: )[^\\n]*\\n)*[^\\n]*MISSIONMARK label=b5-landed-expect-(?:\\1|either) ",
+  # SPLIT RULE VERSION 4 (PRE-REGISTERED 2026-12-06, design-split-rule-v4.md 7.3 step 5;
+  # NOT FLOWN). The commit's pass judged the flight (the judgment summary), placed a
+  # version-4 cut, named a row `descent` (the Mun descent burn, Orbit > Descent, which
+  # no version-3 rule cuts on this flight) and left no row pending. Each token is matched
+  # by xUnit `SplitRuleV4FixtureAlignmentTests.LaneLogTokens_PinnedInTheSpecs_MatchTheVersion4PassLog`
+  # against the version-4 pass over this lane's last produced save, `mun-landing-recorded`.
+  "Split rules v4: judged lines=[1-9]",
+  "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0",
+  "Maneuver cut placed: rec=\\w+ ut=[0-9.]+ rule=\\S+ placed=",
+  "Split roles: '\\w+'=\\w+ '\\w+'=descent \\(cut",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 

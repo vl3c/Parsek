@@ -46,9 +46,6 @@ namespace Parsek
         /// the informational row label <c>Stand-in for &lt;owner&gt;</c> and the dismissal
         /// block, whose refusal text is the record's why.</summary>
         KerbalStandIn,
-        /// <summary>A facility whose current destruction a committed row already repairs
-        /// later: the facility menu's greyed Repair button and the repair refusal.</summary>
-        FacilityRepair,
         /// <summary>A facility a committed row changes level later, or whose current
         /// destruction a committed row repairs later: the facility menu's greyed
         /// "Rebuild lvl N" button and the rebuild refusal (owner ruling 2026-10-07).</summary>
@@ -100,6 +97,13 @@ namespace Parsek
         /// (<see cref="StockUiDecorationKind.ContractReserve"/>, also merged into a
         /// <see cref="StockUiDecorationKind.ContractSlot"/> decision's Decline).</summary>
         internal StockUiReserveButtons ReserveButtons;
+        /// <summary>The allowed-earlier note (owner ruling 2026-12-06), or null: set only on
+        /// an item Parsek leaves clickable because the action is allowed earlier than the
+        /// timeline does it. Shown as text in the slot <see cref="Why"/> uses; never a mark
+        /// (<see cref="Marked"/>, <see cref="Blocked"/> and <see cref="Kind"/> stay unset, so
+        /// the GUI mirror's pairing rule never reads it). A refusal (the funds or science
+        /// click check) clears it: the refusal text wins.</summary>
+        internal string Note;
     }
 
     /// <summary>The Mission Control buttons the click reservation refuses.</summary>
@@ -146,9 +150,79 @@ namespace Parsek
     /// </summary>
     internal static class StockUiReservationPredicates
     {
+        /// <summary>
+        /// True when a committed future purchase row (tech research, part purchase, part
+        /// upgrade purchase) holds its control while it is ahead (owner ruling 2026-12-06,
+        /// "free money only", the facility upgrade rule extended): only a row with no capture
+        /// number (<see cref="CommittedFutureEntry.CaptureSequence"/> at or below 0, an older
+        /// save), because the purchase state rule never judges such a row and the walk would
+        /// charge it again. A numbered row holds nothing, whatever it costs: buying the item
+        /// earlier is a purchase the walk then owns, and the later row is not counted (design
+        /// 3.15 step 6, <c>PurchaseStateRule</c>; <c>ScienceModule.ProcessSpending</c> and
+        /// <c>FundsModule.SkipOwnedPurchase</c> mark it <c>PurchaseAlreadyOwned</c>). A later
+        /// row of cost 0 (a free tech unlock, a part stock bought free with a paid sibling)
+        /// does not hold either: paying earlier for what the timeline gets free is the
+        /// player's choice (owner ruling 2026-12-06 23:32).
+        /// </summary>
+        internal static bool HoldsEarlierPurchase(CommittedFutureEntry entry)
+        {
+            return entry != null && HoldsEarlierPurchase(entry.CaptureSequence);
+        }
+
+        /// <summary><see cref="HoldsEarlierPurchase(CommittedFutureEntry)"/> over a row's
+        /// capture number (the Timeline row hover reads its ledger row).</summary>
+        internal static bool HoldsEarlierPurchase(long captureSequence)
+        {
+            return captureSequence <= 0;
+        }
+
+        /// <summary>True when a committed future row the allowed-earlier note or the allow
+        /// line names costs nothing on timeline (cost 0): the note then says the timeline gets
+        /// it at no cost and an earlier purchase is paid now.</summary>
+        internal static bool IsFreeOnTimeline(CommittedFutureEntry entry)
+        {
+            return entry != null && !(entry.Amount > 0f);
+        }
+
+        /// <summary>The committed future rows of (kind, key) still ahead that hold the
+        /// purchase control (<see cref="HoldsEarlierPurchase(CommittedFutureEntry)"/>), in
+        /// walk order.</summary>
+        internal static List<CommittedFutureEntry> EarlierPurchaseHolders(
+            CommittedFutureIndex index, CommittedFutureKind kind, string key, double currentUT)
+        {
+            var result = new List<CommittedFutureEntry>();
+            if (index == null || string.IsNullOrEmpty(key)) return result;
+            var rows = index.FutureEntries(kind, key, currentUT);
+            for (int i = 0; i < rows.Count; i++)
+                if (HoldsEarlierPurchase(rows[i])) result.Add(rows[i]);
+            return result;
+        }
+
+        /// <summary>The committed future rows of (kind, key) still ahead that hold nothing
+        /// (numbered, any cost): a purchase now is left to the purchase state rule for each of
+        /// them. In walk order; the allowed-earlier note names the first.</summary>
+        internal static List<CommittedFutureEntry> PurchasesLeftToPurchaseRule(
+            CommittedFutureIndex index, CommittedFutureKind kind, string key, double currentUT)
+        {
+            var result = new List<CommittedFutureEntry>();
+            if (index == null || string.IsNullOrEmpty(key)) return result;
+            var rows = index.FutureEntries(kind, key, currentUT);
+            for (int i = 0; i < rows.Count; i++)
+                if (!HoldsEarlierPurchase(rows[i])) result.Add(rows[i]);
+            return result;
+        }
+
+        /// <summary>
+        /// The tech research block: true while a committed future research row of the node
+        /// that holds it is ahead (<see cref="HoldsEarlierPurchase(CommittedFutureEntry)"/>: no
+        /// capture number). A numbered row, a free unlock included, leaves an earlier research
+        /// to the purchase state rule (owner ruling 2026-12-06). The tinted node,
+        /// the greyed Research button and the <c>ResearchTech</c> / <c>UnlockTech</c>
+        /// refusals read this one predicate.
+        /// </summary>
         internal static bool IsTechResearchBlocked(CommittedFutureIndex index, string techId, double currentUT)
         {
-            return index != null && index.HasFuture(CommittedFutureKind.TechResearch, techId, currentUT);
+            return EarlierPurchaseHolders(index, CommittedFutureKind.TechResearch, techId, currentUT).Count > 0;
         }
 
         /// <summary>The Accept block; the Decline block (<c>ContractDeclinePatch</c>), the
@@ -217,31 +291,113 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The level-change half of the Upgrade block: true while any committed level change
-        /// of this facility is still ahead, an upgrade or a stock Rebuild (owner ruling
-        /// 2026-10-07: levels are absolute, so a level change placed before a recorded one
-        /// would rewrite it). Once the clock passes the last one it lifts, so a later upgrade
-        /// the committed timeline never made is allowed (the F1 fix). The <c>SetLevel</c>
-        /// backstop and the Timeline row hover read this alone; the facility menu and the
+        /// True when a committed facility level change holds the facility's Upgrade while it
+        /// is ahead (owner ruling 2026-12-06, amending 2026-10-07 for ordinary upgrades): a
+        /// stock Rebuild (<see cref="CommittedFutureEntry.FacilityDowngrade"/>), because an
+        /// upgrade now could take the facility past the level that Rebuild starts its run
+        /// from and turn the row into a different jump; or an upgrade row with no capture
+        /// number (<see cref="CommittedFutureEntry.CaptureSequence"/> at or below 0, an older
+        /// save), because the purchase state rule never judges such a row and the walk would
+        /// charge it again. An ordinary numbered upgrade row holds nothing on Upgrade: buying
+        /// that level (or any level) earlier is a purchase the walk then owns, and the later
+        /// row is not counted and not applied (design 3.15 step 6, <c>PurchaseStateRule</c>).
+        /// Every level change still holds the Rebuild
+        /// (<see cref="FacilityLevelChangeBlockers"/>).
+        /// </summary>
+        internal static bool HoldsFacilityUpgrade(CommittedFutureEntry entry)
+        {
+            return entry != null && entry.Kind == CommittedFutureKind.FacilityUpgrade
+                && HoldsFacilityUpgrade(entry.FacilityDowngrade, entry.CaptureSequence);
+        }
+
+        /// <summary><see cref="HoldsFacilityUpgrade(CommittedFutureEntry)"/> over a level
+        /// change's direction and capture number (the Timeline row hover reads its ledger row).</summary>
+        internal static bool HoldsFacilityUpgrade(bool facilityDowngrade, long captureSequence)
+        {
+            return facilityDowngrade || captureSequence <= 0;
+        }
+
+        /// <summary>The committed level changes of the facility still ahead that hold its
+        /// Upgrade (<see cref="HoldsFacilityUpgrade"/>), UT ascending in walk order. Empty for
+        /// a null index or a null or empty id.</summary>
+        internal static List<CommittedFutureEntry> FacilityUpgradeLevelChangeHolders(
+            CommittedFutureIndex index, string facilityId, double currentUT)
+        {
+            var result = new List<CommittedFutureEntry>();
+            if (index == null || string.IsNullOrEmpty(facilityId)) return result;
+            var rows = index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT);
+            for (int i = 0; i < rows.Count; i++)
+                if (HoldsFacilityUpgrade(rows[i])) result.Add(rows[i]);
+            return result;
+        }
+
+        /// <summary>How many committed upgrade rows of the facility still ahead hold nothing
+        /// on Upgrade (numbered ordinary upgrades, <see cref="HoldsFacilityUpgrade"/> false)
+        /// and are still counted by the walk: an upgrade now is left to the purchase state
+        /// rule for each of them. A row the walk already owns is not counted here.</summary>
+        internal static int FacilityUpgradesLeftToPurchaseRule(
+            CommittedFutureIndex index, string facilityId, double currentUT)
+        {
+            if (index == null || string.IsNullOrEmpty(facilityId)) return 0;
+            var rows = index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT);
+            int n = 0;
+            for (int i = 0; i < rows.Count; i++)
+                if (!HoldsFacilityUpgrade(rows[i]) && !rows[i].OwnedNotCounted) n++;
+            return n;
+        }
+
+        /// <summary>The committed upgrade rows of the facility still ahead that an upgrade now
+        /// is left to the purchase state rule for and that the walk still counts (numbered,
+        /// not a Rebuild, <see cref="CommittedFutureEntry.OwnedNotCounted"/> false), in walk
+        /// order. The Upgrade button's allowed-earlier note names them; a row the walk does not
+        /// count is never named (owner ruling 2026-12-06).</summary>
+        internal static List<CommittedFutureEntry> FacilityUpgradesLeftToPurchaseRuleRows(
+            CommittedFutureIndex index, string facilityId, double currentUT)
+        {
+            var result = new List<CommittedFutureEntry>();
+            if (index == null || string.IsNullOrEmpty(facilityId)) return result;
+            var rows = index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT);
+            for (int i = 0; i < rows.Count; i++)
+                if (!HoldsFacilityUpgrade(rows[i]) && !rows[i].OwnedNotCounted) result.Add(rows[i]);
+            return result;
+        }
+
+        /// <summary>The Upgrade button's allowed-earlier note, or null when no counted row is
+        /// left to the purchase state rule.</summary>
+        internal static string NoteFacilityUpgrade(
+            CommittedFutureIndex index, string facilityId, double currentUT, Func<double, string> formatDate)
+        {
+            return ReservationExplanation.FacilityUpgradeEarlierNote(
+                FacilityUpgradesLeftToPurchaseRuleRows(index, facilityId, currentUT), formatDate);
+        }
+
+        /// <summary>
+        /// The level-change half of the Upgrade block, with no buildings read: true while a
+        /// committed level change of this facility that holds the Upgrade is still ahead
+        /// (<see cref="HoldsFacilityUpgrade"/>: a Rebuild, or an upgrade row with no capture
+        /// number). An ordinary numbered upgrade ahead does not hold it (owner ruling
+        /// 2026-12-06): an upgrade bought earlier than the timeline's is charged now, and the
+        /// later row stays on the timeline not counted. The <c>SetLevel</c> backstop and the
+        /// Timeline row hover read this alone; the facility menu and the
         /// <c>UpgradeFacility</c> refusal read the full block over the buildings too.
         /// </summary>
         internal static bool IsFacilityUpgradeBlocked(CommittedFutureIndex index, string facilityId, double currentUT)
         {
-            return index != null && index.HasFuture(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT);
+            return FacilityUpgradeLevelChangeHolders(index, facilityId, currentUT).Count > 0;
         }
 
         /// <summary>
-        /// The Upgrade block: true while a committed level change of the facility is still
-        /// ahead (<see cref="IsFacilityUpgradeBlocked(CommittedFutureIndex, string, double)"/>),
-        /// or a committed repair covers the current destruction of one of its buildings
+        /// The Upgrade block: true while a committed level change of the facility that holds
+        /// the Upgrade is still ahead
+        /// (<see cref="IsFacilityUpgradeBlocked(CommittedFutureIndex, string, double)"/>), or
+        /// a committed repair covers the current destruction of one of its buildings
         /// (<see cref="CommittedRepairsCoveringFacility"/>): stock's <c>UpgradeFacility</c>
         /// runs the free <c>ResetStructures</c> repair first, and leaves Upgrade clickable on
         /// an out-of-service facility, so an upgrade now would repair the building ahead of
         /// the recorded repair and rewrite it (owner principle 2026-10-07,
-        /// FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR). The same rows hold the
-        /// Rebuild (<see cref="IsFacilityRebuildBlocked"/>). The greyed Upgrade button and the
-        /// <c>UpgradeFacility</c> refusal read this one predicate. A null or empty id (a
-        /// building with no upgradeable facility) is never blocked.
+        /// FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR). The greyed Upgrade button,
+        /// the <c>UpgradeFacility</c> refusal and its text read this one predicate. A null or
+        /// empty id (a building with no upgradeable facility) is never blocked.
         /// </summary>
         internal static bool IsFacilityUpgradeBlocked(CommittedFutureIndex index, string facilityId,
             IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings, double currentUT)
@@ -249,13 +405,34 @@ namespace Parsek
             return FacilityUpgradeBlockers(index, facilityId, buildings, currentUT).Count > 0;
         }
 
-        /// <summary>The rows behind the buildings-aware Upgrade block, UT ascending:
-        /// <see cref="FacilityLevelChangeBlockers"/>, or none for a null or empty id.</summary>
+        /// <summary>The rows behind the buildings-aware Upgrade block, UT ascending: the level
+        /// changes that hold the Upgrade (<see cref="FacilityUpgradeLevelChangeHolders"/>) and
+        /// the covering repairs (<see cref="CommittedRepairsCoveringFacility"/>), or none for
+        /// a null or empty id.</summary>
         internal static List<CommittedFutureEntry> FacilityUpgradeBlockers(CommittedFutureIndex index, string facilityId,
             IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings, double currentUT)
         {
-            if (string.IsNullOrEmpty(facilityId)) return new List<CommittedFutureEntry>();
-            return FacilityLevelChangeBlockers(index, facilityId, buildings, currentUT);
+            var result = new List<CommittedFutureEntry>();
+            if (index == null || string.IsNullOrEmpty(facilityId)) return result;
+            result.AddRange(FacilityUpgradeLevelChangeHolders(index, facilityId, currentUT));
+            result.AddRange(CommittedRepairsCoveringFacility(index, buildings, currentUT));
+            SortLevelChangesBeforeRepairs(result);
+            return result;
+        }
+
+        /// <summary>The blockers' order: UT ascending; at one UT a level change before a
+        /// repair, then by key, so the order is fixed.</summary>
+        private static void SortLevelChangesBeforeRepairs(List<CommittedFutureEntry> rows)
+        {
+            rows.Sort((x, y) =>
+            {
+                int c = x.UT.CompareTo(y.UT);
+                if (c != 0) return c;
+                // A level change before a repair at one UT; then by key, so the order is fixed.
+                c = (x.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0)
+                    .CompareTo(y.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0);
+                return c != 0 ? c : string.CompareOrdinal(x.Key, y.Key);
+            });
         }
 
         /// <summary>
@@ -304,37 +481,51 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The repair block (KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE): repairing a facility now
-        /// is refused while any of its destroyed buildings has a committed future repair
-        /// that already covers that destruction, because the ledger walk would charge both
-        /// repairs. It lifts once the clock passes the covering repair (the walk then shows
-        /// the building repaired). The greyed Repair button and the
-        /// <c>SpaceCenterBuilding.RepairFacility</c> refusal read this one predicate.
+        /// The covering repairs a repair now is left to the walk's intact rule for: every
+        /// committed repair that covers the current destruction of one of the facility's
+        /// destroyed buildings (<see cref="CommittedRepairsCoveringFacility"/>) and that the
+        /// walk still counts (<see cref="CommittedFutureEntry.OwnedNotCounted"/> false), UT
+        /// ascending. No covering repair holds the Repair button, paid or free, numbered or
+        /// not (owner rulings 2026-12-06, KSC-REPAIR-AFTER-REWIND-DOUBLE-CHARGE narrowed to
+        /// nothing): a repair now is charged now, and the walk then finds the building intact
+        /// at the later row and charges nothing there (<c>FundsModule.ProcessFacilityRepair</c>,
+        /// <c>FacilityAlreadyIntact</c>); paying earlier for a repair the timeline gets free is
+        /// the player's choice. Only the click reservation (free funds) can refuse a repair.
+        /// Upgrade and Rebuild still read every covering repair, any cost
+        /// (<see cref="FacilityUpgradeBlockers"/>, <see cref="FacilityLevelChangeBlockers"/>):
+        /// their free repair would rewrite the recorded one. The Repair button's
+        /// allowed-earlier note names these rows.
         /// </summary>
-        internal static bool IsFacilityRepairBlocked(
+        internal static List<CommittedFutureEntry> FacilityRepairsLeftToIntactRule(
             CommittedFutureIndex index, IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings,
             double currentUT)
         {
-            return CommittedRepairsCoveringFacility(index, buildings, currentUT).Count > 0;
+            var covering = CommittedRepairsCoveringFacility(index, buildings, currentUT);
+            covering.RemoveAll(e => e.OwnedNotCounted);
+            return covering;
         }
 
-        internal static ReservationText ExplainFacilityRepair(
+        /// <summary>The Repair button's allowed-earlier note, or null when nothing is left to
+        /// the intact rule.</summary>
+        internal static string NoteFacilityRepair(
             CommittedFutureIndex index, IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings,
             double currentUT, Func<double, string> formatDate)
         {
-            return ReservationExplanation.FacilityRepair(
-                CommittedRepairsCoveringFacility(index, buildings, currentUT), formatDate);
+            return ReservationExplanation.FacilityRepairEarlierNote(
+                FacilityRepairsLeftToIntactRule(index, buildings, currentUT), formatDate);
         }
 
         /// <summary>
-        /// Every committed future row that holds a level change of the facility now, the
-        /// menu's Upgrade (<c>SpaceCenterBuilding.UpgradeFacility</c>) and "Rebuild lvl N"
-        /// (<c>DowngradeFacility</c>) alike, UT ascending: each level change of the facility
-        /// still ahead, and each committed repair that covers the current destruction of one
-        /// of its destroyed buildings (<see cref="CommittedRepairsCoveringFacility"/>): both
-        /// stock methods reset every building for free (<c>ResetStructures</c>) before
-        /// <c>SetLevel</c>, so either would repair now what the committed row repairs later.
-        /// Empty when nothing holds it.
+        /// Every committed future row that holds the menu's "Rebuild lvl N"
+        /// (<c>DowngradeFacility</c>) now, UT ascending: each level change of the facility
+        /// still ahead, an upgrade or a Rebuild, numbered or not (a Rebuild now would end the
+        /// run that owns a later upgrade, or turn a later row into a different jump), and
+        /// each committed repair that covers the current destruction of one of its destroyed
+        /// buildings (<see cref="CommittedRepairsCoveringFacility"/>): stock resets every
+        /// building for free (<c>ResetStructures</c>) before <c>SetLevel</c>, so it would
+        /// repair now what the committed row repairs later. The Upgrade reads a narrower set
+        /// (<see cref="FacilityUpgradeBlockers"/>, owner ruling 2026-12-06). Empty when
+        /// nothing holds it.
         /// </summary>
         internal static List<CommittedFutureEntry> FacilityLevelChangeBlockers(
             CommittedFutureIndex index, string facilityId,
@@ -344,24 +535,18 @@ namespace Parsek
             if (index == null) return result;
             result.AddRange(index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT));
             result.AddRange(CommittedRepairsCoveringFacility(index, buildings, currentUT));
-            result.Sort((x, y) =>
-            {
-                int c = x.UT.CompareTo(y.UT);
-                if (c != 0) return c;
-                // A level change before a repair at one UT; then by key, so the order is fixed.
-                c = (x.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0)
-                    .CompareTo(y.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0);
-                return c != 0 ? c : string.CompareOrdinal(x.Key, y.Key);
-            });
+            SortLevelChangesBeforeRepairs(result);
             return result;
         }
 
         /// <summary>
-        /// The Rebuild block (owner ruling 2026-10-07): a Rebuild now is refused while a level
-        /// change of the facility is committed later (it would turn that row into a different
-        /// jump, or undo it), and while a committed repair covers the facility's current
-        /// destruction (the Rebuild's free repair would rewrite it). The greyed Rebuild button
-        /// and the <c>DowngradeFacility</c> refusal read this one predicate.
+        /// The Rebuild block (owner ruling 2026-10-07, unchanged by the 2026-12-06 ruling that
+        /// frees the Upgrade): a Rebuild now is refused while any level change of the facility
+        /// is committed later (it would turn that row into a different jump, or undo it, or
+        /// end the run that owns an upgrade bought early), and while a committed repair covers
+        /// the facility's current destruction (the Rebuild's free repair would rewrite it). The
+        /// greyed Rebuild button and the <c>DowngradeFacility</c> refusal read this one
+        /// predicate.
         /// </summary>
         internal static bool IsFacilityRebuildBlocked(CommittedFutureIndex index, string facilityId,
             IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings, double currentUT)
@@ -417,12 +602,10 @@ namespace Parsek
         /// <summary>
         /// The committed part purchase still ahead of <paramref name="currentUT"/>: the
         /// earliest <c>FundsSpending</c> / <c>Other</c> row for this part (key =
-        /// <c>AvailablePart.name</c>, the runtime dot-form the capture stores), or null.
-        /// A zero-cost row reserves the part too: it is an identical part stock bought
-        /// free with a paid sibling, and <c>KspStatePatcher.PatchPurchasedParts</c> marks
-        /// it purchased at its UT, so buying it now would pay for what the timeline gets
-        /// free. Under bypass-entry-purchase every row is zero-cost and
-        /// <see cref="IsPartPurchaseBlocked"/> is inert.
+        /// <c>AvailablePart.name</c>, the runtime dot-form the capture stores), or null,
+        /// whatever its cost or capture number (a zero-cost row is an identical part stock
+        /// bought free with a paid sibling). The R&amp;D purchase-all skip reads it; the single purchase reads only the rows that hold it
+        /// (<see cref="IsPartPurchaseBlocked"/>), which is inert under bypass-entry-purchase.
         /// </summary>
         internal static CommittedFutureEntry CommittedPartPurchaseAfter(
             CommittedFutureIndex index, string partName, double currentUT)
@@ -433,14 +616,34 @@ namespace Parsek
 
         /// <summary>
         /// The part-purchase block (P1): buying <paramref name="partName"/> now is refused
-        /// when the committed timeline buys it later and stock still shows it unpurchased.
-        /// Inert with stock's bypass-entry-purchase difficulty option on (purchases are free
-        /// and every researched part is rehydrated). It lifts at the committed row's UT,
-        /// when <c>KspStatePatcher.PatchPurchasedParts</c> marks the part purchased. The
-        /// greyed tooltip button, the editor / R&amp;D purchase refusals and the R&amp;D
-        /// purchase-all skip all read this one predicate (the pairing rule).
+        /// when the committed timeline buys it later in a row that holds the purchase
+        /// (<see cref="HoldsEarlierPurchase(CommittedFutureEntry)"/>: no capture number) and
+        /// stock still shows it unpurchased. A numbered row, free or paid, leaves an earlier
+        /// purchase to the purchase state rule (owner ruling 2026-12-06): it is charged now
+        /// and the later row is not counted. Inert with stock's bypass-entry-purchase
+        /// difficulty option on (purchases are free and every researched part is
+        /// rehydrated). It lifts at the holding row's UT, when
+        /// <c>KspStatePatcher.PatchPurchasedParts</c> marks the part purchased. The greyed
+        /// tooltip button and the editor / R&amp;D purchase refusals read this one predicate
+        /// (the pairing rule); the R&amp;D purchase-all reads the wider
+        /// <see cref="IsPartPurchaseSkippedInPurchaseAll"/>.
         /// </summary>
         internal static bool IsPartPurchaseBlocked(
+            CommittedFutureIndex index, string partName, double currentUT,
+            bool bypassEntryPurchase, bool purchasedInStock)
+        {
+            if (bypassEntryPurchase || purchasedInStock) return false;
+            return EarlierPurchaseHolders(index, CommittedFutureKind.PartPurchase, partName, currentUT).Count > 0;
+        }
+
+        /// <summary>
+        /// The R&amp;D purchase-all skip: every part with ANY committed purchase ahead, held or
+        /// not. Stock's purchase-all buys the node's parts one by one, each through the
+        /// per-part funds check, and nothing checks the whole click against the free funds,
+        /// so it stays conservative (owner ruling 2026-12-06 frees the single purchase only).
+        /// Inert under bypass-entry-purchase or for a part stock shows purchased.
+        /// </summary>
+        internal static bool IsPartPurchaseSkippedInPurchaseAll(
             CommittedFutureIndex index, string partName, double currentUT,
             bool bypassEntryPurchase, bool purchasedInStock)
         {
@@ -448,30 +651,22 @@ namespace Parsek
             return CommittedPartPurchaseAfter(index, partName, currentUT) != null;
         }
 
-        internal static ReservationText ExplainPartPurchase(
+        /// <summary>The part's allowed-earlier note, or null when no row is left to the
+        /// purchase state rule.</summary>
+        internal static string NotePartPurchase(
             CommittedFutureIndex index, string partName, double currentUT, Func<double, string> formatDate)
         {
-            return ReservationExplanation.PartPurchase(
-                CommittedPartPurchaseAfter(index, partName, currentUT), formatDate);
-        }
-
-        /// <summary>
-        /// The committed part upgrade purchase still ahead of <paramref name="currentUT"/>:
-        /// the earliest <c>FundsSpending</c> / <c>PartUpgrade</c> row for this upgrade (key =
-        /// the stock <c>PARTUPGRADE</c> name), or null. A zero-cost row reserves it too, as
-        /// for a part.
-        /// </summary>
-        internal static CommittedFutureEntry CommittedPartUpgradePurchaseAfter(
-            CommittedFutureIndex index, string upgradeName, double currentUT)
-        {
-            if (index == null || string.IsNullOrEmpty(upgradeName)) return null;
-            return index.FirstFuture(CommittedFutureKind.PartUpgradePurchase, upgradeName, currentUT);
+            var rows = PurchasesLeftToPurchaseRule(index, CommittedFutureKind.PartPurchase, partName, currentUT);
+            return rows.Count > 0 ? ReservationExplanation.PurchaseEarlierNote(rows[0], formatDate) : null;
         }
 
         /// <summary>
         /// The part-upgrade block (todo PART-UPGRADE-PURCHASE-UNRESERVED): buying
         /// <paramref name="upgradeName"/> now is refused when the committed timeline buys it
-        /// later and stock still shows it locked, because the walk would charge it twice.
+        /// later in a row that holds the purchase (no capture number,
+        /// <see cref="HoldsEarlierPurchase(CommittedFutureEntry)"/>) and stock still shows it
+        /// locked, because the walk would charge it twice. A numbered row, free or paid,
+        /// leaves an earlier purchase to the purchase state rule (owner ruling 2026-12-06).
         /// Inert under bypass-entry-purchase (stock unlocks every researched upgrade free). It
         /// lifts at the committed row's UT, when <c>KspStatePatcher.PatchUnlockedUpgrades</c>
         /// unlocks it. The greyed upgrade tooltip button and its backstop read this one
@@ -482,14 +677,32 @@ namespace Parsek
             bool bypassEntryPurchase, bool unlockedInStock)
         {
             if (bypassEntryPurchase || unlockedInStock) return false;
-            return CommittedPartUpgradePurchaseAfter(index, upgradeName, currentUT) != null;
+            return EarlierPurchaseHolders(index, CommittedFutureKind.PartUpgradePurchase, upgradeName, currentUT).Count > 0;
+        }
+
+        /// <summary>The part upgrade's allowed-earlier note, or null.</summary>
+        internal static string NotePartUpgradePurchase(
+            CommittedFutureIndex index, string upgradeName, double currentUT, Func<double, string> formatDate)
+        {
+            var rows = PurchasesLeftToPurchaseRule(index, CommittedFutureKind.PartUpgradePurchase, upgradeName, currentUT);
+            return rows.Count > 0 ? ReservationExplanation.PurchaseEarlierNote(rows[0], formatDate) : null;
         }
 
         internal static ReservationText ExplainTech(
             CommittedFutureIndex index, string techId, double currentUT, Func<double, string> formatDate)
         {
+            var holders = EarlierPurchaseHolders(index, CommittedFutureKind.TechResearch, techId, currentUT);
             return ReservationExplanation.Tech(
-                index?.FirstFuture(CommittedFutureKind.TechResearch, techId, currentUT), formatDate);
+                holders.Count > 0 ? holders[0] : index?.FirstFuture(CommittedFutureKind.TechResearch, techId, currentUT),
+                formatDate);
+        }
+
+        /// <summary>The tech node's allowed-earlier note, or null.</summary>
+        internal static string NoteTech(
+            CommittedFutureIndex index, string techId, double currentUT, Func<double, string> formatDate)
+        {
+            var rows = PurchasesLeftToPurchaseRule(index, CommittedFutureKind.TechResearch, techId, currentUT);
+            return rows.Count > 0 ? ReservationExplanation.TechEarlierNote(rows[0], formatDate) : null;
         }
 
         internal static ReservationText ExplainContractAccept(
@@ -503,15 +716,12 @@ namespace Parsek
             CommittedFutureIndex index, string facilityId, double currentUT, Func<double, string> formatDate)
         {
             return ReservationExplanation.FacilityUpgrade(
-                index != null
-                    ? index.FutureEntries(CommittedFutureKind.FacilityUpgrade, facilityId, currentUT)
-                    : new List<CommittedFutureEntry>(),
-                formatDate);
+                FacilityUpgradeLevelChangeHolders(index, facilityId, currentUT), formatDate);
         }
 
         /// <summary>The Upgrade block's text over its rows: a level change alone reads as
-        /// before (<c>Upgraded to level 2 on ...</c>), a covering repair alone as the Repair
-        /// button does (<c>Repaired on ...</c>), and mixed rows each with their own participle,
+        /// before (<c>Upgraded to level 2 on ...</c>), a covering repair alone as
+        /// <c>Repaired on ...</c>, and mixed rows each with their own participle,
         /// earliest first.</summary>
         internal static ReservationText ExplainFacilityUpgrade(CommittedFutureIndex index, string facilityId,
             IEnumerable<FacilityRepairCapture.BuildingRepairInput> buildings, double currentUT, Func<double, string> formatDate)
@@ -616,8 +826,9 @@ namespace Parsek
             return "Stand-in for " + ownerName;
         }
 
-        /// <summary>R&amp;D tech tree: a node a committed future researches is marked and
-        /// its Research is refused.</summary>
+        /// <summary>R&amp;D tech tree: a node a committed future research row holds is marked
+        /// and its Research is refused; a node whose committed research is left to the
+        /// purchase state rule carries the allowed-earlier note instead.</summary>
         internal static List<StockUiDecoration> ForRnD(
             CommittedFutureIndex index,
             double currentUT,
@@ -638,7 +849,12 @@ namespace Parsek
                     d.Blocked = true;
                     d.Why = text.Body;
                     d.Title = text.Title;
-                    d.UT = index.FirstFuture(CommittedFutureKind.TechResearch, techId, currentUT).UT;
+                    d.UT = StockUiReservationPredicates.EarlierPurchaseHolders(
+                        index, CommittedFutureKind.TechResearch, techId, currentUT)[0].UT;
+                }
+                else
+                {
+                    d.Note = StockUiReservationPredicates.NoteTech(index, techId, currentUT, formatDate);
                 }
                 result.Add(d);
             }
@@ -825,10 +1041,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// KSC facility context menu: a facility a committed row changes level later (an
-        /// upgrade or a Rebuild), or whose current destruction a committed row repairs later
-        /// (the upgrade's free <c>ResetStructures</c> would repair it now), is marked and its
-        /// Upgrade button refused, over the buildings-aware
+        /// KSC facility context menu: a facility a committed Rebuild or an unnumbered
+        /// committed upgrade changes level later, or whose current destruction a committed row
+        /// repairs later (the upgrade's free <c>ResetStructures</c> would repair it now), is
+        /// marked and its Upgrade button refused; an ordinary numbered committed upgrade ahead
+        /// leaves it to stock (owner ruling 2026-12-06), over the buildings-aware
         /// <c>StockUiReservationPredicates.IsFacilityUpgradeBlocked</c>, the same predicate and
         /// text the <c>FacilityUpgradeSpendPatch</c> refusal reads
         /// (<c>FacilityUpgradePatch.TryBlockFacilityUpgradeFor</c>). While
@@ -850,7 +1067,10 @@ namespace Parsek
                 return d;
             var blockers = StockUiReservationPredicates.FacilityUpgradeBlockers(index, facilityId, buildings, currentUT);
             if (blockers.Count == 0)
+            {
+                d.Note = StockUiReservationPredicates.NoteFacilityUpgrade(index, facilityId, currentUT, formatDate);
                 return d;
+            }
             Mark(ref d, StockUiDecorationKind.FacilityUpgrade,
                 ReservationExplanation.FacilityUpgrade(blockers, formatDate), blockers[0].UT);
             d.Blocked = true;
@@ -858,11 +1078,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// KSC facility context menu, the Repair control: a facility whose destroyed
-        /// building's destruction a committed row already repairs later is marked and its
-        /// Repair refused, over <see cref="StockUiReservationPredicates.IsFacilityRepairBlocked"/>,
-        /// the same predicate and text the <c>RepairFacility</c> refusal reads. Bypassed while
-        /// <paramref name="replaying"/>, as the refusal is. <paramref name="facilityId"/> only
+        /// KSC facility context menu, the Repair control: never marked or refused by a
+        /// committed row (owner ruling 2026-12-06: a repair is allowed earlier than the
+        /// timeline's, paid or free). A facility whose destroyed building's destruction a
+        /// counted committed repair covers carries the allowed-earlier note
+        /// (<see cref="StockUiReservationPredicates.NoteFacilityRepair"/>); the click
+        /// reservation layered on top (<c>StockUiFacilityDecoration.LayerRepairReserve</c>,
+        /// the same decision the <c>RepairFacility</c> prefix refuses on) is the only grey.
+        /// Bypassed while <paramref name="replaying"/>. <paramref name="facilityId"/> only
         /// names the item; the decision reads <paramref name="buildings"/>.
         /// </summary>
         internal static StockUiDecoration ForFacilityMenuRepair(
@@ -875,11 +1098,7 @@ namespace Parsek
         {
             var d = Undecorated(StockUiScreen.FacilityMenu, FacilityMenuRepairTab, facilityId);
             if (replaying) return d;
-            var covering = StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, buildings, currentUT);
-            if (covering.Count == 0) return d;
-            Mark(ref d, StockUiDecorationKind.FacilityRepair,
-                ReservationExplanation.FacilityRepair(covering, formatDate), covering[0].UT);
-            d.Blocked = true;
+            d.Note = StockUiReservationPredicates.NoteFacilityRepair(index, buildings, currentUT, formatDate);
             return d;
         }
 
@@ -896,11 +1115,15 @@ namespace Parsek
                 ParsekLog.Verbose(Tag, FormatItemLine(d));
                 return;
             }
+            if (d.Note != null)
+                ParsekLog.Verbose(Tag, FormatNoteLine(d));
             string why;
             if (replaying)
-                why = "action replay in progress (the repair refusal is bypassed too)";
+                why = "action replay in progress";
             else if (!anyDestroyed)
                 why = "no destroyed building";
+            else if (d.Note != null)
+                why = "every covering committed future repair is left to the walk's intact rule (allowed earlier)";
             else
                 why = "no committed future repair covers the destruction";
             ParsekLog.Verbose(Tag, "FacilityMenu " + (string.IsNullOrEmpty(d.Id) ? "<none>" : d.Id)
@@ -966,6 +1189,8 @@ namespace Parsek
         internal static void LogFacilityMenu(StockUiDecoration d, bool replaying, string reason)
         {
             ParsekLog.Info(Tag, FormatFacilityMenuLine(d));
+            if (d.Note != null)
+                ParsekLog.Verbose(Tag, FormatNoteLine(d));
             string why;
             if (d.Marked)
                 why = "why=\"" + (d.Why ?? "") + "\"";
@@ -974,8 +1199,9 @@ namespace Parsek
             else if (replaying)
                 why = "unmarked: action replay in progress (the upgrade refusal is bypassed too)";
             else
-                why = "unmarked: no committed future level change of this facility, "
-                    + "and no committed future repair covers its destruction";
+                why = "unmarked: no committed future level change of this facility holds the upgrade "
+                    + "(a Rebuild or an unnumbered upgrade; an ordinary committed upgrade is left to the "
+                    + "purchase state rule), and no committed future repair covers its destruction";
             ParsekLog.Verbose(Tag, "decorate screen=" + StockUiScreen.FacilityMenu
                 + " facility=" + (string.IsNullOrEmpty(d.Id) ? "<none>" : d.Id)
                 + " (" + (reason ?? "refresh") + ") " + why);
@@ -1062,9 +1288,25 @@ namespace Parsek
                 }
                 ParsekLog.Verbose(Tag, FormatItemLine(d));
             }
+            // Allowed-earlier notes: one line each, bounded by the committed set like the marks.
+            for (int i = 0; i < decorations.Count; i++)
+                if (decorations[i].Note != null && !decorations[i].Marked && !decorations[i].Blocked)
+                    ParsekLog.Verbose(Tag, FormatNoteLine(decorations[i]));
             if (slotBlocked > 0)
                 ParsekLog.Verbose(Tag, "decorate screen=" + screen + " kind=" + StockUiDecorationKind.ContractSlot
                     + " blocked=" + slotBlocked.ToString(ic) + " marked=0 why=\"" + (slotWhy ?? "") + "\"");
+        }
+
+        /// <summary>
+        /// The allowed-earlier note's Verbose line: <c>note screen=S tab=T item=I
+        /// note="..."</c>. Its own verb, not <c>decorate</c>, so the GUI mirror (which parses
+        /// decorate / record / control) never reads a note as a mark without a block.
+        /// </summary>
+        internal static string FormatNoteLine(StockUiDecoration d)
+        {
+            return "note screen=" + d.Screen + " tab=" + d.Tab
+                   + " item=" + (string.IsNullOrEmpty(d.Id) ? "<none>" : d.Id)
+                   + " note=\"" + (d.Note ?? "") + "\"";
         }
 
         /// <summary>The per-item Verbose line.</summary>

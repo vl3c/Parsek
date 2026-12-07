@@ -705,8 +705,8 @@ namespace Parsek
             double delta = leadTarget - now;
             string launchDate = KSPUtil.PrintDateCompact(rec.StartUT, true);
             string message = string.Format(ic,
-                "Fast-forward to just before \"{0}\" launch at {1}?\n\nTime will advance by {2:F0} seconds.",
-                rec.VesselName, launchDate, delta);
+                "Fast-forward to just before \"{0}\" launch at {1}?\n\nTime will advance by {2}.",
+                rec.VesselName, launchDate, ParsekTimeFormat.FormatSpanWords(delta));
 
             var flight = parentUI.Flight;
             var capturedRec = rec;
@@ -754,8 +754,9 @@ namespace Parsek
                             TimeJumpManager.ExecuteForwardJump(ffTarget);
                             ParsekLog.ScreenMessage(
                                 string.Format(ic,
-                                    "Fast-forwarded to \"{0}\" ({1:F0}s)",
-                                    capturedRec.VesselName, jumpDelta), 3f);
+                                    "Fast-forwarded to \"{0}\" ({1})",
+                                    capturedRec.VesselName,
+                                    ParsekTimeFormat.FormatSpanShort(jumpDelta)), 3f);
                         }
                     }),
                     new DialogGUIButton("Cancel", () =>

@@ -231,7 +231,7 @@ namespace Parsek.Tests
             ParsekScenario.LoadGameStateFromNodeOrFiles(scenario);
 
             Assert.Empty(Ledger.Actions);
-            Assert.True(Ledger.IsHeldFromNewerVersion);
+            Assert.True(Ledger.IsHeldUnreadable);
             Assert.Contains(logLines, l => l.Contains("[WARN][Ledger]")
                 && l.Contains("Ledger node in the save's GAME_STATE was written by a newer Parsek: version=99")
                 && l.Contains("held verbatim"));
