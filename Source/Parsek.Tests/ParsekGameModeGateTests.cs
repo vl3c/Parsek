@@ -252,6 +252,7 @@ namespace Parsek.Tests
             "Parsek.Patches.ContractAcceptPatch.Prefix",
             "Parsek.Patches.ContractCancelPatch.Prefix",
             "Parsek.Patches.ContractConfiguratorCanAcceptPatch.Postfix",
+            "Parsek.Patches.ContractSystemRebuildContractsScopePatch.Prefix",
             "Parsek.Patches.CanAffordLaunchTestPatch.Postfix",
             "Parsek.Patches.EditorLaunchMark.Apply",
             "Parsek.Patches.LaunchSiteButtonsMark.Apply",
