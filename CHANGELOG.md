@@ -17,8 +17,15 @@ Not released yet.
 
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
+- **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
+  a rewind to before it undoes it, as it does a contract completed from the debug menu.
+- **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
+- **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
+  removes them unless a committed flight carried them.
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
   with free money; the button says so. (FACILITY-UPGRADE-EARLIER-THAN-COMMITTED)
+- **Renaming a vessel no longer edits its recordings:** the save keeps the name each was flown
+  under, and Parsek shows the new name over it. (RECORDINGS-IMMUTABLE-NAMES)
 - **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**
   Their Recordings rows line up with the Profile's sections. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
 - **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
@@ -58,6 +65,13 @@ Not released yet.
 
 ### Fixed
 
+- **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
+- **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
+  other ways to change vessel; Rendezvous never parks you beside a ghost.
+- **Kill all comets spares a comet that a committed later flight grabs.**
+- **A cheat teleport to another planet is marked in the recording,** so no cut lands inside it.
+- **An EVA hop off the ground no longer shows "Recording STARTED (auto)";** the kerbal's own
+  recording just carries on. (STEAM-1207-LOG-FIXES)
 - **A ghost's map line no longer flashes a piece of its old orbit** as it moves onto the next one.
   (MAP-GHOST-ORBIT-APPLIED-ON-A-TICK)
 - **A ghost on an orbit that dips into the air shows its map line ahead,** not nothing.
@@ -69,6 +83,8 @@ Not released yet.
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
+- **Clicking a ghost's row in the Tracking Station list opens its popup,** like its icon; a ghost
+  not in orbit no longer claims to show an orbit. (TS-GHOST-ROW-CLICK-POPUP)
 - **A career ledger Parsek cannot read is kept as written,** never saved back empty.
   (LEDGER-UNREADABLE-WIPED)
 - **An error while applying the career to the game no longer stops the rest from applying.**

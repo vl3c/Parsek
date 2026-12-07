@@ -362,7 +362,9 @@ namespace Parsek
             VesselNameStore.MarkLegUncoveredByStockName(d, leg);
             if (copies != null && !string.IsNullOrEmpty(captured))
                 foreach (Recording copy in copies)
-                    if (copy != null) copy.VesselName = captured;
+                    // Still recording time: the open leg was flown under this name, so it is
+                    // the name the leg is recorded with too (ruling 10).
+                    if (copy != null) copy.SetRecordedVesselName(captured);
             ParsekLog.Info(Tag, head + "open leg marked uncovered, no write" + tail);
             return true;
         }

@@ -3296,6 +3296,7 @@ namespace Parsek
             var carrier = new Recording
             {
                 VesselName = s.vesselName,
+                RecordedVesselName = s.vesselName,
                 VesselPersistentId = s.pid,
                 GhostVisualSnapshot = s.visual,
             };

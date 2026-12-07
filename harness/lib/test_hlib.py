@@ -4278,7 +4278,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
         "H22-ui-complexity-mode":    ("UiComplexityMode", 4, "FLIGHT"),
-        "H23-tracking-station":      ("TrackingStation", 10, "TRACKSTATION"),
+        "H23-tracking-station":      ("TrackingStation", 11, "TRACKSTATION"),
         "H24-ksp-api-sanity":        ("KspApiSanity", 5, "FLIGHT"),
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
@@ -5104,6 +5104,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # ScienceDataLog category's one FLIGHT cell over the lane's committed EVA tree, `total=1`
     # literal with the split regexed). Not an H-series id; CommittedBatchTallySourceSyncTests
     # gates its `total=`. It LEFT on its first green flight, 2026-11-29 `_1349` 1 / 0.
+    # H23-tracking-station RE-ENTERED on 2026-12-05 (map icons step 4: the TrackingStation
+    # category's eleventh cell, TrackingStationGhostRowAndIconClick_OpenPopup, `total=11`
+    # literal with the split regexed, expected passed=10 skipped=1). It LEFT on its first
+    # green flight, 2026-12-07 `_1834` 10 / 1.
     # RW-27-facility-upgrade-earlier ENTERED on 2026-12-06 (todo
     # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED: LedgerGroundTruth after an upgrade bought
     # earlier than the committed one, `total=3` literal with the split regexed, RW-1's
@@ -5115,6 +5119,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # `_1834` 22 / 1, and RE-ENTERED the same day (todo MAP-ICON-ONE-PLACEMENT-RECORD: the
     # category gained IconPlacementHandoffInGameTest, `total=24` literal with the split
     # regexed, 23 / 1 predicted). It leaves on its next green flight.
+    # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
+    # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
+    # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
+    # its first green flight, 2026-12-07 `_2231` 6 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "S1.7-maprender-parity",

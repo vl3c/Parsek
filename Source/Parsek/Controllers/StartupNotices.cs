@@ -35,8 +35,8 @@ namespace Parsek
         // switch-intent Fly patch is "vessel switch recording", not "ghost vessels".
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
-            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo" }, "vessel switch recording"),
-            (new[] { "Ghost", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite" }, "ghost vessels"),
+            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch" }, "vessel switch recording"),
+            (new[] { "Ghost", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
             (new[] { "Facility" }, "facility upgrade reservations"),
             (new[] { "MilestoneConversionCause", "ContractCompleteConversionCause", "ContractFailConversionCause",
@@ -48,7 +48,8 @@ namespace Parsek
             (new[] { "Kerbal", "Crew", "AstronautComplex", "ActiveCrewCount", "FlightEvaSpawn" }, "crew reservations"),
             (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "OrbitalSurveyCredit", "FreeTechUnlock", "MilestoneKindCapture" }, "science and milestone rewards"),
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
-            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "HackGravity", "DockingNodeUndockIntent", "FlagPickUp" }, "flight recording"),
+            (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
+            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept" }, "vessel names"),

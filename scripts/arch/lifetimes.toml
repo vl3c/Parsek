@@ -948,6 +948,16 @@ heldKind = "process: why the held save is held (failed backup or cold-load fault
 automationLoadFaultPhase = "load-transition: the command seam's one-shot load fault (LoadGame loadFault=<phase>), armed before a load and taken by the next OnLoad's context, or dropped by an inert one"
 
 [[type]]
+name = "Parsek.CheatLedgerScope"
+default = "scoped"
+reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
+
+[[type]]
+name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"
+default = "scoped"
+reason = "opened around one debug-menu contract handler call, closed by its Finalizer"
+
+[[type]]
 name = "Parsek.GhostIconPlacement"
 default = "scene"
 reason = "map icons step 6: the latest placement per ghost map vessel; cleared by the placement pass on a scene change, with the ghost map vessels and by GhostMapPresence.ResetForTesting"

@@ -129,12 +129,24 @@ namespace Parsek.Patches
         internal static JumpDecision DecideLive(uint targetPid, bool targetIsLive, string targetGuid,
             bool inFlight, bool log, out GhostChain claiming)
         {
+            return DecideLive(targetPid, targetIsLive, targetGuid, inFlight, log,
+                ReFlySwitchGate.PathAlarmJump, "Alarm Jump", out claiming);
+        }
+
+        /// <summary>
+        /// The same decision for another stock switch of the alarm's shape (the debug console's
+        /// <c>/switch</c>, <see cref="ConsoleSwitchCommandPatch"/>): <paramref name="reFlyPath"/>
+        /// names it to the Re-Fly gate and <paramref name="site"/> to the claimed-vessel check.
+        /// </summary>
+        internal static JumpDecision DecideLive(uint targetPid, bool targetIsLive, string targetGuid,
+            bool inFlight, bool log, string reFlyPath, string site, out GhostChain claiming)
+        {
             claiming = null;
             bool ghost = GhostMapPresence.IsGhostOrDroneVessel(targetPid);
             bool refused = !ghost
-                && ReFlySwitchGate.IsRefused(targetPid, ReFlySwitchGate.PathAlarmJump, log);
+                && ReFlySwitchGate.IsRefused(targetPid, reFlyPath, log);
             bool held = !ghost && !refused && !inFlight && targetIsLive
-                && ClaimedVesselDisposalGate.IsHeldLive(targetPid, targetGuid, "Alarm Jump", out claiming);
+                && ClaimedVesselDisposalGate.IsHeldLive(targetPid, targetGuid, site, out claiming);
             return Decide(ghost, refused, held);
         }
 

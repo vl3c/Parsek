@@ -232,6 +232,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SplitOriginAtRewindUT_RenamedOrigin_TipCarriesTheRecordedName()
+        {
+            // Owner ruling 10 (design-vessel-and-mission-names.md 1.1): the TIP is the same
+            // flight as the origin, so it keeps the name the origin was recorded with and
+            // shows the name a decision put over it.
+            var origin = BuildRecording("rec_origin", startUT: 8.0, endUT: 53.0,
+                midUT: 34.0, treeId: "tree_1");
+            origin.SetRecordedVesselName("Mission1");
+            origin.SetDisplayVesselName("P1");
+            InstallOriginInTree(origin, "tree_1");
+            var marker = BuildMarker(origin, rewindUT: 34.0);
+
+            var result = RecordingTreeSplitter.SplitOriginAtRewindUT(marker, null);
+
+            Assert.False(result.Skipped);
+            Recording head = FindCommitted("rec_origin");
+            Recording tip = FindCommitted(result.TipRecordingId);
+            Assert.Equal("P1", head.VesselName);
+            Assert.Equal("Mission1", head.RecordedVesselName);
+            Assert.Equal("P1", tip.VesselName);
+            Assert.Equal("Mission1", tip.RecordedVesselName);
+        }
+
+        [Fact]
         public void SplitOriginAtRewindUT_NoPromotion_WhenActiveIdDiffersFromOrigin()
         {
             // §Bug2c guard: the promotion is gated on tree.ActiveRecordingId

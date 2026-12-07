@@ -22,7 +22,11 @@ namespace Parsek
         /// Cross-body while on rails with a coastable new orbit: stock fired
         /// <c>onVesselSOIChanged</c> inside <c>PostOrbitSet</c> BEFORE the postfix, and
         /// <see cref="FlightRecorder.OnVesselSOIChanged"/> already closed the old segment,
-        /// re-captured the new orbit, split the section and set the SOI flag. Log only.
+        /// re-captured the new orbit, split the section and set the SOI flag. Log only: the
+        /// last recorded state (the go-on-rails sample or the old segment's end) and the new
+        /// orbit share the teleport's UT, so the jump spans no time and there is no window a
+        /// cut could land inside, and the new orbit keeps recording on rails (a warp right
+        /// after the teleport stays recorded).
         /// </summary>
         CrossBodyHandledBySoi,
         /// <summary>On rails, same body, coastable new orbit: re-capture the orbit segment.</summary>
@@ -35,7 +39,10 @@ namespace Parsek
         OnRailsToAbsolute,
         /// <summary>Not on rails (surface / atmosphere start), same body: seam at go-off-rails.</summary>
         OffRailsSameBody,
-        /// <summary>Not on rails, body changed: split the section by body now.</summary>
+        /// <summary>
+        /// Not on rails, body changed: split the section by body now and arm the seam the
+        /// go-off-rails writes on the new body.
+        /// </summary>
         OffRailsCrossBody,
     }
 
@@ -94,14 +101,30 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A same-body teleport is a discontinuity, not a phase change: its boundary is a
-        /// recorder bookkeeping artifact, so it is marked with a seam section and the
-        /// optimizer never splits there. A cross-body teleport keeps an unflagged boundary so
-        /// the optimizer's body rule (#251) splits the recording by body.
+        /// Whether a teleport arms the seam section the next go-off-rails writes
+        /// (<see cref="FlightRecorder.FinishPendingCheatTeleportAtOffRails"/>). A teleport is a
+        /// discontinuity, not a phase change and not a transfer, on one body or across bodies:
+        /// its boundary is a recorder bookkeeping artifact, so every teleport that leaves the
+        /// vessel without a recorded state until the unpack (off rails, or on rails onto an
+        /// orbit that is not a coast) is marked with a seam. The optimizer's step 1 never
+        /// splits beside it (so a cross-body teleport is neither cut by the body rule nor kept
+        /// as an SOI-change coast), and <see cref="RecordingDiscontinuities"/> reads the window
+        /// from the last sample before it to the seam, so no cut lands inside the jump. The
+        /// on-rails re-captures (<see cref="CheatTeleportAction.OnRailsRecapture"/>,
+        /// <see cref="CheatTeleportAction.CrossBodyHandledBySoi"/>) record the new orbit from
+        /// the teleport's own UT and arm nothing.
         /// </summary>
-        internal static bool UsesSeamSection(bool bodyChanged)
+        internal static bool ArmsSeam(CheatTeleportAction action)
         {
-            return !bodyChanged;
+            switch (action)
+            {
+                case CheatTeleportAction.OnRailsToAbsolute:
+                case CheatTeleportAction.OffRailsSameBody:
+                case CheatTeleportAction.OffRailsCrossBody:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         internal static string FormatLogLine(
@@ -263,15 +286,17 @@ namespace Parsek
                     CloseCurrentTrackSection(ut);
                     StartNewTrackSection(env, ReferenceFrame.Absolute, ut);
                     bool bodyChanged = !string.Equals(fromBody, toBody, StringComparison.Ordinal);
-                    ArmCheatTeleportPending(ut, seam: CheatTeleportDecision.UsesSeamSection(bodyChanged));
+                    bool seam = CheatTeleportDecision.ArmsSeam(action);
+                    ArmCheatTeleportPending(ut, seam);
                     ParsekLog.Info("Recorder",
                         $"{prefix}: new orbit is not a coast (body={toBody ?? "(null)"}) - left rails " +
-                        $"bookkeeping, Absolute section at UT={utText}, seam={(bodyChanged ? 0 : 1)} pending go-off-rails");
+                        $"bookkeeping, Absolute section at UT={utText}, seam={(seam ? 1 : 0)} " +
+                        $"crossBody={(bodyChanged ? 1 : 0)} pending go-off-rails");
                     return;
                 }
                 case CheatTeleportAction.OffRailsSameBody:
                 {
-                    ArmCheatTeleportPending(ut, seam: true);
+                    ArmCheatTeleportPending(ut, CheatTeleportDecision.ArmsSeam(action));
                     ParsekLog.Info("Recorder",
                         $"{prefix}: seam section pending go-off-rails (body={toBody ?? "(null)"}) at UT={utText}");
                     return;
@@ -282,10 +307,11 @@ namespace Parsek
                     StartNewTrackSection(env, ReferenceFrame.Absolute, ut);
                     SoiChangePending = true;
                     SoiChangeFromBody = fromBody;
-                    ArmCheatTeleportPending(ut, seam: false);
+                    bool seam = CheatTeleportDecision.ArmsSeam(action);
+                    ArmCheatTeleportPending(ut, seam);
                     ParsekLog.Info("Recorder",
                         $"{prefix}: section split by body {fromBody ?? "(null)"} -> {toBody ?? "(null)"} " +
-                        $"at UT={utText} (SOI change flagged)");
+                        $"at UT={utText} (SOI change flagged), seam={(seam ? 1 : 0)} pending go-off-rails");
                     return;
                 }
                 default:
@@ -378,10 +404,13 @@ namespace Parsek
 
         /// <summary>
         /// Finishes an armed teleport at the go-off-rails that follows it (stock holds the
-        /// unpack for 10 frames). For a same-body teleport it writes a zero-duration seam
-        /// section holding the first post-teleport frame (the producer-C shape of
+        /// unpack for 10 frames). For a seam-armed teleport (<see cref="CheatTeleportDecision.ArmsSeam"/>,
+        /// on one body or across bodies) it writes a zero-duration seam section holding the
+        /// first post-teleport frame (the producer-C shape of
         /// <c>BackgroundRecorder.FlushLoadedStateForOnRailsTransition</c>) and opens the next
-        /// section, so neither boundary is a split candidate. Returns true when a pending
+        /// section, so neither boundary is a split candidate; across bodies the section the
+        /// teleport opened on the new body is still empty here and the close discards it (the
+        /// unpack hold is well under a second), so the seam is the first section on the new body. Returns true when a pending
         /// teleport was consumed. <paramref name="commitBoundaryFrame"/> commits the live
         /// sample into the current section (the live caller passes SamplePosition).
         /// </summary>
@@ -401,7 +430,7 @@ namespace Parsek
             {
                 commitBoundaryFrame?.Invoke();
                 ParsekLog.Verbose("Recorder",
-                    "Cheat teleport: go-off-rails after cross-body teleport armed at UT=" +
+                    "Cheat teleport: go-off-rails after a teleport armed without a seam at UT=" +
                     armedUT.ToString("F2", CultureInfo.InvariantCulture));
                 return true;
             }

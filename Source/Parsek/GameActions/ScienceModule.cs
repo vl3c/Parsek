@@ -793,6 +793,18 @@ namespace Parsek
             float cost = action.Cost;
             action.UnaffordableRunningScience = null;
 
+            // A live-only cheat loss (owner ruling 2026-12-07) is no tech: no node, nothing owned,
+            // no debt. It removes what stock removed.
+            if (action.IsLiveOnlyIncome && string.IsNullOrEmpty(action.NodeId))
+            {
+                runningScience -= (double)cost;
+                action.Affordable = true;
+                ParsekLog.Verbose("ScienceModule",
+                    $"Live-only science loss: cost={cost.ToString("R", IC)} reason={action.IncomeReason} " +
+                    $"ut={action.UT.ToString("R", IC)} runningScience={runningScience.ToString("R", IC)}");
+                return;
+            }
+
             string holder;
             if (techOwnership.IsAlreadyOwned(action, out holder))
             {

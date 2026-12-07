@@ -382,6 +382,12 @@ namespace Parsek
             // mis-guard) and this clears the stranded flag before any new-scene recalc reads
             // it. EndRewindResourceAdjustment is idempotent.
             RewindContext.EndRewindResourceAdjustment();
+
+            // The Hack Gravity cheat is refused in a Parsek game (owner ruling 2026-12-07): a
+            // hack made in a game Parsek leaves alone (it is session-wide, never saved) is put
+            // back to factor 1 before this game's first physics frame.
+            if (!ParsekGameModeGate.CheckInert("ParsekScenario.OnAwake"))
+                GravityHackDetector.RestoreActiveHack("ParsekScenario.OnAwake");
         }
 
         /// <summary>
@@ -1518,6 +1524,10 @@ namespace Parsek
             bool pendingTreeRestoredFromSave = TryRestorePendingTreeNode(
                 node, activeTreeRestoredFromSave);
             RecorderStateLog.RecState("OnLoad:active-tree-restored", CaptureScenarioRecorderState());
+            // A tree restored from the save holds recorded names (ruling 10): put the display
+            // names back before the revert dispatch and the tail compare names (design 7.6).
+            ctx.Phase = "vessel-names-restored-tree-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:restored-trees:in-session");
 
             // Step B of the in-session handoff: rewind points of trees memory still holds
             // committed come from memory, the rest from the save. After the restores
@@ -2259,6 +2269,10 @@ namespace Parsek
             ctx.Phase = "recording-trees";
             LoadRecordingTrees(node, recordings);
             ctx.LoadedRecordingCount = recordings.Count;
+            // The save holds each leg's recorded name (ruling 10): put the display names back
+            // before any later step compares names (design-vessel-and-mission-names.md 7.6).
+            ctx.Phase = "vessel-names-load-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:committed-trees");
             // GC-3: one screen message per load that kept trees of another schema
             // generation inert (posted once the scene settles).
             string inertTreeNotice = InertRecordingTrees.TakeLoadNotice();
@@ -2324,6 +2338,9 @@ namespace Parsek
             bool coldPendingTreeRestoredFromSave = TryRestorePendingTreeNode(
                 node, coldActiveTreeRestoredFromSave);
             OnLoadPhaseLogColdPendingTreeRestore(coldPendingTreeRestoredFromSave);
+            // The trees restored from the save carry recorded names too.
+            ctx.Phase = "vessel-names-restored-tree-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:restored-trees:cold");
 
             // Restore milestone mutable state (LastReplayedEventIndex) from .sfs
             ctx.Phase = "milestones";

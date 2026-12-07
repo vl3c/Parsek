@@ -65,6 +65,19 @@ namespace Parsek
             if (action == null)
                 return new KscActionExpectation { Class = KscReconcileClass.NoResourceImpact };
 
+            // A live-only row (design 3.15 step 9, a cheat's gain or loss) is filed from the very
+            // change it records, under a reason no purchase or research event carries: it pairs
+            // with nothing, and as a part purchase or tech leg it would be summed into the
+            // reconcile of a real purchase at the same moment.
+            if (action.IsLiveOnlyIncome)
+            {
+                return new KscActionExpectation
+                {
+                    Class = KscReconcileClass.Transformed,
+                    SkipReason = "live-only income or loss -- filed from its own pool change, no paired event"
+                };
+            }
+
             switch (action.Type)
             {
                 // ---- Untransformed: raw field equals post-walk contribution. ----
