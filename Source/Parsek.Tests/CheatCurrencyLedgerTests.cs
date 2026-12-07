@@ -203,6 +203,78 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[ScienceModule]") && l.Contains("Live-only science loss: cost=30"));
         }
 
+        // catches: a cheat Set to 0 whose float magnitude rounds above the walk's double
+        // balance read as an unaffordable spending and warned as data corruption.
+        [Fact]
+        public void Funds_CheatLossToZero_FloatRoundedAboveBalance_IsAffordableWithoutWarn()
+        {
+            var module = new FundsModule();
+            module.Reset();
+            module.ProcessAction(new GameAction { Type = GameActionType.FundsInitial, UT = 0, InitialFunds = 12345f });
+            module.ProcessAction(new GameAction
+            {
+                Type = GameActionType.FundsEarning, UT = 5, FundsAwarded = 0.7f,
+                FundsSource = FundsEarningSource.Other
+            });
+            double balance = module.GetRunningBalance();
+            GameAction loss = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, -balance, 10);
+            Assert.True((double)loss.FundsSpent > balance);
+
+            module.ProcessAction(loss);
+
+            Assert.True(loss.Affordable);
+            Assert.Equal(balance - (double)loss.FundsSpent, module.GetRunningBalance(), 9);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l => l.Contains("[Funds]") && l.Contains("Live-only funds loss"));
+        }
+
+        // catches: a cheat loss summed into the reconcile of a real part purchase or tech
+        // research at the same moment (a false WRN on a correct pair).
+        [Fact]
+        public void KscReconcile_CheatLossesAreNoPurchaseExpectation()
+        {
+            GameAction fundsLoss = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, -600, 1000);
+            GameAction scienceLoss = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Science, -30, 1000);
+            foreach (GameAction row in new[] { fundsLoss, scienceLoss })
+            {
+                var exp = KscActionExpectationClassifier.ClassifyAction(row);
+                Assert.NotEqual(KscActionExpectationClassifier.KscReconcileClass.Untransformed, exp.Class);
+                Assert.Equal(0, exp.LegCount);
+            }
+
+            var purchase = new GameAction
+            {
+                UT = 1000, Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.Other, FundsSpent = 600f, DedupKey = "solidBooster.v2"
+            };
+            var tech = new GameAction
+            {
+                UT = 1000, Type = GameActionType.ScienceSpending, NodeId = "basicRocketry", Cost = 30f
+            };
+            var events = new List<GameStateEvent>
+            {
+                new GameStateEvent
+                {
+                    ut = 1000, eventType = GameStateEventType.FundsChanged, key = "RnDPartPurchase",
+                    valueBefore = 50000, valueAfter = 49400, recordingId = ""
+                },
+                new GameStateEvent
+                {
+                    ut = 1000, eventType = GameStateEventType.ScienceChanged,
+                    key = LedgerOrchestrator.TechResearchScienceReasonKey,
+                    valueBefore = 100, valueAfter = 70, recordingId = ""
+                },
+            };
+            var ledger = new List<GameAction> { fundsLoss, scienceLoss, purchase, tech };
+
+            LedgerOrchestrator.ReconcileKscAction(events, ledger, purchase, 1000);
+            LedgerOrchestrator.ReconcileKscAction(events, ledger, tech, 1000);
+            LedgerOrchestrator.ReconcileKscAction(events, ledger, fundsLoss, 1000);
+            LedgerOrchestrator.ReconcileKscAction(events, ledger, scienceLoss, 1000);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+        }
+
         private double PatchFunds(List<GameAction> ledger, FundsModule funds, double now, double live,
             out StockPoolMeasurement m)
         {
