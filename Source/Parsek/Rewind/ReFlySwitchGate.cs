@@ -21,8 +21,9 @@ namespace Parsek
     /// (<c>MapFocusObjectOnSelectPatch</c>), the Tracking Station Fly
     /// (<c>GhostTrackingFlyPatch</c>), the KSC marker Fly (<c>KscVesselMarkerFlyPatch</c>),
     /// the <c>[</c> / <c>]</c> vessel cycle (<c>VesselCycleReFlySwitchPatch</c> on stock
-    /// <c>VesselSwitching.Update</c>) and the stock alarm dialog's Jump
-    /// (<c>AlarmJumpSwitchPatch</c>). <c>FlightGlobals.SetActiveVessel</c> itself is never
+    /// <c>VesselSwitching.Update</c>), the stock alarm dialog's Jump
+    /// (<c>AlarmJumpSwitchPatch</c>) and the debug console's <c>/switch</c>
+    /// (<c>ConsoleSwitchCommandPatch</c>). <c>FlightGlobals.SetActiveVessel</c> itself is never
     /// gated: stock calls it for an EVA, a board, a dock and an undock, and those are not
     /// switches.
     /// </summary>
@@ -35,6 +36,7 @@ namespace Parsek
         internal const string PathKscMarkerFly = "kscMarkerFly";
         internal const string PathVesselCycle = "vesselCycle";
         internal const string PathAlarmJump = "alarmJump";
+        internal const string PathConsoleSwitch = "consoleSwitch";
 
         internal const string ReasonNoSession = "noSession";
         internal const string ReasonSessionVessel = "sessionVessel";
