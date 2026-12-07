@@ -20,9 +20,10 @@ namespace Parsek.Tests
     ///    harvested from a flight flown on a version-4 build), and over the hosts of the three
     ///    live proof lanes forced to version 4, pinned in SplitRulePins/alignment-v4.txt
     ///    (re-pinned with PARSEK_SPLIT_PINS_WRITE=1, named in the commit).
-    /// 2. The recordings.count windows of the lanes whose exact window the flip moves, and of
-    ///    the three proof lanes, read from their specs and held against the version-4 row count
-    ///    of the save each lane last produced.
+    /// 2. The recordings.count windows of the three proof lanes and of the exact windows of the
+    ///    lanes that fly the same mission machines, read from their specs and held against the
+    ///    version-4 row count of the save each lane last produced (or, for a lane with no
+    ///    produced save, its version-3 window moved by an analog flight's change).
     /// 3. The version-4 log tokens those specs pin, matched against the log of the same forced
     ///    pass, so a pre-registered token is known to match the line the build writes.
     /// </summary>
@@ -67,6 +68,12 @@ namespace Parsek.Tests
             /// <summary>True when the spec's count window is exact (min == max == the forced
             /// version-4 row count); false when the window only has to hold it.</summary>
             internal bool ExactCount;
+            /// <summary>Set for a lane with no produced save of its own: its window must equal
+            /// this version-3 window plus the version-3 to version-4 row change of
+            /// <see cref="Host"/>, the produced save of another lane flying the same mission
+            /// machine (an analog), whose own template is <see cref="AnalogTemplate"/>.</summary>
+            internal int AnalogVersion3Window = -1;
+            internal string AnalogTemplate;
             internal string[] Required = new string[0];
             internal string[] Forbidden = new string[0];
         }
@@ -95,6 +102,26 @@ namespace Parsek.Tests
             // window each was re-pinned to after its version-3 flight).
             new Lane { Spec = "B11-mun-orbit", Host = "mun-orbit-recorded-v3", ExactCount = true },
             new Lane { Spec = "CS-5-career-mun-flyby", Host = "cs-career-mun1", ExactCount = true },
+            // B13's flight verbatim before its Rewind-to-Launch, so B13's produced save.
+            new Lane { Spec = "KSS-1-mun-lander-ksc-end-spawn", Host = "mun-landing-recorded", ExactCount = true },
+            // A career continuation: the template's own trees keep their stamped rows.
+            new Lane { Spec = "CS-6-career-mun-orbit", Host = "cs-career-mun2", ExactCount = true },
+            new Lane { Spec = "CS-6c-career-mun-science", Host = "cs-career-mun4", ExactCount = true },
+            // Exact windows the flip leaves alone (the version-4 pass over the produced save
+            // places the version-3 cuts and no other).
+            new Lane { Spec = "B12-minmus-orbit", Host = "minmus-orbit-recorded", ExactCount = true },
+            new Lane { Spec = "B16-eve-orbit", Host = "eve-orbit-recorded", ExactCount = true },
+            new Lane { Spec = "B17-duna-direct-orbit", Host = "duna-direct-recorded", ExactCount = true },
+            new Lane { Spec = "B19-dres-orbit", Host = "dres-orbit-recorded", ExactCount = true },
+            new Lane { Spec = "B20-moho-orbit", Host = "moho-orbit-recorded", ExactCount = true },
+            new Lane { Spec = "B21-eeloo-orbit", Host = "eeloo-orbit-recorded", ExactCount = true },
+            new Lane { Spec = "B22-jool-orbit", Host = "jool-orbit-recorded", ExactCount = true },
+            // B5 has no produced save. Its analog is CS-5's flight (`b5_mun_flyby_return`, the same
+            // `mlib.b5_decide` ascent, TLI and course corrections with a reentry after the
+            // flyby): version 4 adds one transfer | transfer cut at the course correction, as on
+            // every Mun flight of that machine among the fixtures (B11 twice, B13, CS-5, CS-6).
+            new Lane { Spec = "B5-mun-flyby", Host = "cs-career-mun1", ExactCount = true,
+                AnalogVersion3Window = 11, AnalogTemplate = "cs-career-ts1" },
         };
 
         private static bool Writing => Environment.GetEnvironmentVariable(WriteEnv) == "1";
@@ -221,10 +248,47 @@ namespace Parsek.Tests
             max = int.Parse(m.Groups[2].Value, Ic);
         }
 
+        /// <summary>The spec's fixture.saveTemplate leaf (the save the lane starts from).</summary>
+        private static string TemplateOf(string spec)
+        {
+            Match m = Regex.Match(SpecText(spec), @"\n\s*saveTemplate\s*=\s*""fixtures/saves/([^""]+)""");
+            Assert.True(m.Success, spec + ": no committed saveTemplate");
+            return m.Groups[1].Value;
+        }
+
+        /// <summary>The rows a lane leaves: <paramref name="host"/> (the save a flight from
+        /// <paramref name="template"/> produced) loaded with its snapshots, the template's own
+        /// trees left at their stamped versions (the lane does not re-commit them) and every other
+        /// tree, the lane's flight, forced to <paramref name="version"/> the way its commit leaves
+        /// it, then one real pass.</summary>
+        private static int LaneRows(string host, string template, int version)
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            var templateTrees = new HashSet<string>(StringComparer.Ordinal);
+            if (OptimizerRepeatPassSweepTests.LoadFixture(HostDir(template)) > 0)
+                foreach (RecordingTree t in RecordingStore.CommittedTrees) templateTrees.Add(t.Id);
+            OptimizerRepeatPassSweepTests.Reset();
+            Assert.True(OptimizerRepeatPassSweepTests.LoadFixture(HostDir(host)) > 0, host);
+            SplitRuleV4Phase0Tests.LoadSnapshots(HostDir(host));
+            List<Recording> flown = RecordingStore.CommittedRecordings.Where(r => !templateTrees.Contains(r.TreeId)).ToList();
+            Assert.NotEmpty(flown);
+            RecordingOptimizer.ForceSplitRuleVersionForTesting(flown, version);
+            if (version == SplitRuleV4.Version)
+            {
+                foreach (Recording r in flown) r.SplitPending = true;
+                foreach (RecordingTree t in RecordingStore.CommittedTrees.Where(t => !templateTrees.Contains(t.Id)))
+                    SplitRuleV4.MarkCommitEnds(t, null);
+            }
+            CommittedListOptimizer.RunOptimizationPass();
+            return RecordingStore.CommittedRecordings.Count;
+        }
+
         // Pre-registration (7.3 step 5): each lane's recordings.count window against the rows
-        // the version-4 pass leaves of the save that lane last produced. An exact window must
-        // equal it; the windows of BDOCK-1 and B46 must hold it. The count is read with the
-        // snapshots loaded, as the commit reads it.
+        // the version-4 pass leaves of the save that lane last produced (LaneRows: the lane's
+        // own flight forced to version 4, the template's trees as stamped). An exact window must
+        // equal it; the windows of BDOCK-1 and B46 must hold it; an analog lane's window must be
+        // its version-3 window moved by the analog's version-3 to version-4 change. The count is
+        // read with the snapshots loaded, as the commit reads it.
         // catches: a flip that leaves a nightly lane's exact window on its version-3 count (the
         // first flight reds PARSEK-FAIL(expectation) on the count alone), or a judgment change
         // that moves a lane's rows without its spec.
@@ -234,9 +298,20 @@ namespace Parsek.Tests
             var report = new StringBuilder();
             foreach (Lane lane in Lanes)
             {
-                Assert.True(LoadAndPass(HostDir(lane.Host), force: true), lane.Host);
-                int rows = RecordingStore.CommittedRecordings.Count;
                 CountWindow(lane.Spec, out int min, out int max);
+                if (lane.AnalogVersion3Window >= 0)
+                {
+                    int v3 = LaneRows(lane.Host, lane.AnalogTemplate, RecordingOptimizer.SplitRuleVersionBurnCuts);
+                    int v4 = LaneRows(lane.Host, lane.AnalogTemplate, SplitRuleV4.Version);
+                    int expected = lane.AnalogVersion3Window + v4 - v3;
+                    report.AppendLine(string.Format(Ic, "{0} analog={1} v3rows={2} v4rows={3} expected={4} window={{{5},{6}}}",
+                        lane.Spec, lane.Host, v3, v4, expected, min, max));
+                    Assert.True(min == expected && max == expected,
+                        string.Format(Ic, "{0}: count window {{{1},{2}}} is not its version-3 window {3} moved by the analog {4}'s change {5} -> {6}",
+                            lane.Spec, min, max, lane.AnalogVersion3Window, lane.Host, v3, v4));
+                    continue;
+                }
+                int rows = LaneRows(lane.Host, TemplateOf(lane.Spec), SplitRuleV4.Version);
                 report.AppendLine(string.Format(Ic, "{0} host={1} v4rows={2} window={{{3},{4}}}", lane.Spec, lane.Host, rows, min, max));
                 if (lane.ExactCount)
                 {
@@ -308,6 +383,49 @@ namespace Parsek.Tests
                 report.AppendLine(string.Format(Ic, "  judgment {0:F1} ms  {1}", k.Key, k.Value));
             output.WriteLine(report.ToString());
             SplitRuleV4Phase0Tests.WriteScratch("r8-pass-time", report);
+        }
+
+        // The lane prediction table (todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT, "Lanes whose produced
+        // fixture changes row count"): every fixture save loaded WITH its snapshots, as the game
+        // and the commit read it, forced to version 3 and, separately, to version 4 (pending, the
+        // commit's marker), one real pass each, and the row counts compared. The row pins
+        // (SplitRuleFrozenProofTests) load no snapshots, so their counts differ from these on the
+        // saves where the judgment's snapshot tier decides a cut; a lane window is read against
+        // THESE counts. Report-only (output and the scratch dir); asserted: the inventory is
+        // covered and the counts of the lanes above agree with the window cell's.
+        // catches: a todo or spec count quoted from the snapshot-less row pins.
+        [Fact]
+        public void RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots()
+        {
+            var report = new StringBuilder();
+            int fixtures = 0, changed = 0;
+            var v4Counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
+                SplitRuleV4Phase0Tests.LoadSnapshots(saveDir);
+                fixtures++;
+                RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), RecordingOptimizer.SplitRuleVersionBurnCuts);
+                CommittedListOptimizer.RunOptimizationPass();
+                int v3 = RecordingStore.CommittedRecordings.Count;
+                Assert.True(LoadAndPass(saveDir, force: true));
+                int v4 = RecordingStore.CommittedRecordings.Count;
+                string name = Path.GetFileName(saveDir.TrimEnd('/', '\\'));
+                v4Counts[name] = v4;
+                if (v3 != v4)
+                {
+                    changed++;
+                    report.AppendLine(string.Format(Ic, "  {0} {1} -> {2}", name, v3, v4));
+                }
+            }
+            OptimizerRepeatPassSweepTests.Reset();
+            Assert.True(fixtures >= 50, "fixtures=" + fixtures);
+            foreach (Lane lane in Lanes)
+                Assert.True(v4Counts.ContainsKey(lane.Host), lane.Host + " is not in the fixture inventory");
+            report.Insert(0, string.Format(Ic, "row counts with snapshots over {0} fixture saves, {1} change (forced v3 -> forced v4):\n", fixtures, changed));
+            output.WriteLine(report.ToString());
+            SplitRuleV4Phase0Tests.WriteScratch("row-counts-v3-v4", report);
         }
 
         /// <summary><see cref="LoadAndPass"/> forced to version 4, with the log cleared before

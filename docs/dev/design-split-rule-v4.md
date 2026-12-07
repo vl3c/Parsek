@@ -1946,10 +1946,16 @@ Report the numbers in the PR; any change to a rule here goes back through review
      against the log of that pass): B13 count 13 -> 16 and four tokens (the judgment summary, the
      organized line with `still-pending=0`, a placed maneuver cut, a row named `descent`); B46 the
      summary and the organized line required, any placed maneuver cut forbidden; BDOCK-1 the summary
-     (its window 19 to 22 holds 21). The flip also moves two other exact windows whose produced save's
-     version-3 count equals their window: B11 12 -> 13 and CS-5 16 -> 17, pre-registered the same way.
-     Other lanes whose produced fixtures move under version 4 are listed in the todo entry as
-     predictions (continuations, careers and a window the fixture count does not reproduce).
+     (its window 19 to 22 holds 22, its version-3 count too). The flip also moves two other exact windows
+     whose produced save's version-3 count equals their window: B11 12 -> 13 and CS-5 16 -> 17,
+     pre-registered the same way. Review follow-up: the cell reads a lane as its produced save with
+     the template's own trees at their stamped version and the lane's flight forced to version 4,
+     plus an analog form for a lane with no produced save; from it B5 11 -> 12 (analog CS-5, the
+     transfer | transfer L2 cut at the course correction that every Mun flight of the `b5_decide`
+     machine among the fixtures carries), KSS-1 13 -> 16 and CS-6 25 -> 26, with B12, B16, B17,
+     B19 to B22 and CS-6c held exact. Every fixture's version-3 against version-4 count, with its
+     snapshots loaded (`RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots`), and
+     the lanes a flight may still move (B14, B6, B7, B15, V3C, CS-7, RF-21) are in the todo entry.
    - Owed on the PC: fly the three lanes, harvest one into a new fixture with organized version-4 rows
      and re-pin (todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT, "build step 5").
 

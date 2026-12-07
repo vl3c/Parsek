@@ -344,7 +344,7 @@ required = [
   # NOT FLOWN): a commit's pass judged a version-4 line. Matched by xUnit
   # `SplitRuleV4FixtureAlignmentTests.LaneLogTokens_PinnedInTheSpecs_MatchTheVersion4PassLog`
   # against the version-4 pass over this lane's last produced save, `bdock-recorded`, whose
-  # 21 version-4 rows the count window above holds (22 under version 3).
+  # 22 version-4 rows the count window above holds (22 under version 3 too: no cut moves).
   "Split rules v4: judged lines=[1-9]",
 ]
 forbidden = [

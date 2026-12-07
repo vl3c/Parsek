@@ -157,7 +157,14 @@ allowedAnomalies = []
 #   Split candidate (SurfaceInvolved) splitUT=23003.71        (touchdown)
 #   CommitTreeFlight: optimization pass ran committed=8->13
 # The post-commit recorder is dropped by the rewind. Exact: 12 and 14 both red.
-count = { min = 13, max = 13 }
+# PRE-REGISTERED 16 (2026-12-06, split rule version 4 current, design-split-rule-v4.md
+# 7.3 step 5; NOT FLOWN): this lane flies B13's flight verbatim, so its rows are B13's:
+# the version-4 pass over `mun-landing-recorded` (B13's produced save) leaves 16, adding a
+# cut inside the transfer at 4896.5 (transfer | transfer), the Mun capture at 21592.9
+# (transfer | orbit) and the descent burn at 21774.2 (orbit | descent). Derived by xUnit
+# `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`;
+# this was `count = { min = 13, max = 13 }`.
+count = { min = 16, max = 16 }
 
 [expectations.logContracts]
 required = [
