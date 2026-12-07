@@ -5111,7 +5111,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 3 / 0 (re-hosted on career-pad-craft after two INVALID flights on cs-career-mun4).
     # S1.7-maprender-parity ENTERED on 2026-12-07 (todo MAP-ICON-POLYLINE-HEAD-PUBLISH: the
     # MapRender category gained PolylineHeadPublishInGameTest, `total=23` literal with the
-    # split regexed, 22 / 1 predicted). It leaves on its first green flight.
+    # split regexed, 22 / 1 predicted). It LEFT on its first green flight, 2026-12-07
+    # `_1834` 22 / 1, and RE-ENTERED the same day (todo MAP-ICON-ONE-PLACEMENT-RECORD: the
+    # category gained IconPlacementHandoffInGameTest, `total=24` literal with the split
+    # regexed, 23 / 1 predicted). It leaves on its next green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "S1.7-maprender-parity",
@@ -26680,14 +26683,19 @@ S17_FLOWN_BATCH_LINE_2026_11_12 = (
 S17_FLOWN_BATCH_LINE_2026_11_24 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=22 passed=21 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
-# PREDICTED 2026-12-07, NOT YET FLOWN: PolylineHeadPublishInGameTest (todo
-# MAP-ICON-POLYLINE-HEAD-PUBLISH) moved the category to total=23. The spec pins total=23
-# literally with the split regexed (S1.7 is in IngameBatchWiringGroupTests.INTERIM_PIN_IDS);
-# the line below is the predicted split and the head publish line is the shape the cell
-# prints (its numbers invented). Replace both with the first green flight's lines.
+# MEASURED 2026-12-07 `_1834` (leased copy, PASS): PolylineHeadPublishInGameTest (todo
+# MAP-ICON-POLYLINE-HEAD-PUBLISH) moved the category to total=23; the first green flight
+# read the predicted split exactly. That flight's batch line is kept as
+# S17_FLOWN_BATCH_LINE_2026_12_07 and its head publish line below is measured.
 # PREDICTED 2026-12-07 (later), NOT YET FLOWN: IconPlacementHandoffInGameTest (map icons
-# step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24 on the same
-# interim; its two required lines below are the shape the cell prints (pid invented).
+# step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24. The spec pins
+# total=24 literally with the split regexed (S1.7 is in
+# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the predicted
+# split and the two handoff lines are the shape the cell prints (pid invented). Replace
+# them with the first green flight's lines.
+S17_FLOWN_BATCH_LINE_2026_12_07 = (
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
+    " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=24 passed=23 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
@@ -26699,8 +26707,8 @@ S17_EXPECTED_HANDOFF_CONIC_LINE = (
     " lineActive=True drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False"
     " orbitFinite=True")
 S17_EXPECTED_HEAD_PUBLISH_LINE = (
-    "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.012m"
-    " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.087m anchoredFrames=5"
+    "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.160m"
+    " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.523m anchoredFrames=5"
     " lastRead=point")
 S17_EXPECTED_ICON_REVEAL_LINE = (
     "[Parsek][INFO][TestRunner] IconRevealDrive: pid=3794203339 frame=10021"

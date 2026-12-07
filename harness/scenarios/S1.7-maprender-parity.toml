@@ -90,15 +90,18 @@ tier = "daily"
 #
 #   2026-12-07: PolylineHeadPublishInGameTest was added (todo
 #   MAP-ICON-POLYLINE-HEAD-PUBLISH, map icons plan step 5), so the source derives
-#   total=23 = 0 scene-skipped + 1 batch-skipped + 22 executable. NOT YET FLOWN: the
-#   total is pinned literally and passed= / skipped= are regexed (the lane is in
-#   IngameBatchWiringGroupTests.INTERIM_PIN_IDS) until a green flight reads the split.
-#   Predicted: 23 / 22 / 0 / 1. The new cell's own line is required below, so the cell
-#   standing down (or comparing on too few frames) reds the lane.
+#   total=23 = 0 scene-skipped + 1 batch-skipped + 22 executable. Its first flight,
+#   2026-12-07 `_1834` (leased copy, PASS), read the predicted split exactly,
+#     BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 category=MapRender scene=FLIGHT
+#   with the head within 0.16 m (body-fixed) and 0.52 m (anchored) of the drawn line,
+#   so the split was pinned whole (until the next cell). The new cell's own line is required below, so
+#   the cell standing down (or comparing on too few frames) reds the lane.
 #
 #   2026-12-07 (later): IconPlacementHandoffInGameTest was added (map icons plan step 6,
 #   todo MAP-ICON-ONE-PLACEMENT-RECORD), so the source derives total=24 = 0 scene-skipped
-#   + 1 batch-skipped + 23 executable. NOT YET FLOWN, still on the interim split above.
+#   + 1 batch-skipped + 23 executable. NOT YET FLOWN: the total is pinned literally and
+#   passed= / skipped= are regexed again (the lane is back in INTERIM_PIN_IDS) until a
+#   green flight reads the split.
 #   Predicted: 24 / 23 / 0 / 1. The cell's Placed step and its return-to-conic step are
 #   required below, so the cell standing down, or either step drawing both icons, the
 #   stock line on a Placed frame or a non-finite orbit, reds the lane.
