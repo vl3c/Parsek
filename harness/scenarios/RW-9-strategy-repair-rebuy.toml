@@ -123,6 +123,13 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rw9-before-early" },                         expect = "OK" },
   { cmd = "KscAction",      args = { action = "repair-facility", facility = "SpaceCenter/ResearchAndDevelopment" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rw9-repaired-early" },                       expect = "OK" },
+  # Stock holds a KSC_ALL input lock ('<facility>_<building>_Repairs', SpaceCenterBuilding)
+  # from the repair's start until its animation ends, so a warp sent at once is refused
+  # `warp-locked` (2026-12-07_0022 / _0024), and the facilities stay locked for a Tracking
+  # Station trip too (`gototrackingstation-facilities-locked`, 2026-12-07_0030 / _0032). KB-1's
+  # save and reload unregisters the building, which drops the lock, before the crossing warp.
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   # ---- the crossing: the committed repair and its legs are not counted ----
   { cmd = "WarpToUT",       args = { ut = "185960", maxRate = "100" },                     expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "rw9-crossed" },                              expect = "OK" },
