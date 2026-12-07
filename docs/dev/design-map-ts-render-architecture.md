@@ -1049,10 +1049,27 @@ or `TracedPathTreatment`.
 - `Controllers/GhostIconPlacedWriter.cs` places a `Placed` ghost: `UpdateFromStateVectors` at the
   pose with a finite-difference velocity, nudged 0.5 m/s east when slower than that or radial (so
   the reseed never divides by zero), rolled back to the last good elements when any reseeded element
-  is non-finite; the conic it replaced is held aside and restored on the first frame that is not
-  `Placed`, while the orbit is still the one the writer wrote. The drive Prefix re-applies the pose
+  is non-finite; the conic it replaced is held aside. At the start of the next pass frame, BEFORE
+  the line is classified, the held conic goes back on the vessel (`RestoreHeldConic`; an orbit
+  someone else wrote since the reseed is kept and becomes the held conic), so the classifier and
+  any reveal drive read the conic, never the carrier orbit; a `Placed` frame then reseeds again.
+  The drive Prefix re-applies the pose
   on every physics tick of a `Placed` ghost (`TryReapplyPlaced`, a record of this frame or the one
   before), except while the pass itself is classifying that pid.
+- A ghost that was not `Conic` last frame is put in the suppressed-icon set before it is
+  classified. A conic branch that reveals through the drive (`EnsurePlacedForReveal`) drives it then;
+  a branch that shows the icon wherever the drive put it (`terminal-visible`, and the visible body
+  frame without applied bounds) flags `RevealPending`, and on a `Conic` frame the pass drives it to
+  the live clock (`DriveRevealForPass`, with the Placed re-apply gated off for that pid), so the
+  first conic frame never shows the icon at the last placed pose. A `Placed` frame never pays for
+  that drive. The Postfix's own classification (no pass record) does not run it.
+- Overlap instance pids (`IsOverlapInstanceVesselPid`) find no pose: they replay their own cycle,
+  not the primary's, so they keep the classifier's decision (`Conic`, or `Fallback` off it) until
+  overlap groups get one icon carrier (step 10). An exception inside one ghost's placement forgets
+  its record and releases the held conic, so the Postfix falls back to the branch decision for
+  that frame (`place-error`, Warn rate limited); the other ghosts are placed. The pass logs a mode change only (`IsLoggedChange`: mode,
+  pose kind, branch) and its summary through a composed rate-limited line, so a steady frame builds
+  no log string.
 - The drive Prefix never returns `true` for a ghost: the traced-suppress, degenerate-orbit and
   no-bounds paths propagate at the live clock themselves (`DriveAtLiveClock`) and a non-finite
   result keeps the driver's last pose, so stock never removes a ghost's orbit driver for a NaN

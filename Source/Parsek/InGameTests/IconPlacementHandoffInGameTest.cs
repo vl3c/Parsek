@@ -13,7 +13,10 @@ namespace Parsek.InGameTests
     //  1. the Director drives the ghost on its conic: Conic, the stock line and icon, no marker;
     //  2. the Director hands the leg to the polyline: Placed, the line off, the stock icon at the
     //     resolver's pose (the recorded samples), no marker, and the drive keeps it there;
-    //  3. back on the conic: Conic again, the line back, the icon on the conic at the live clock.
+    //  3. back on the conic: Conic again, the line back, the icon on the conic at the live clock;
+    //  4. the Mun 4 report's shape: a ghost seeded on the recording's terminal orbit, early in its
+    //     flight: Placed at the recording's pose, not on the seed conic, one icon;
+    //  5. the same ghost past the recording's end: Conic, on its terminal orbit.
     // At every step: never the stock icon and the plain marker together, and the orbit stays finite
     // (stock never sees a NaN orbit to remove the driver for).
     public class IconPlacementHandoffInGameTest
@@ -21,6 +24,7 @@ namespace Parsek.InGameTests
         private const string KerbinBodyName = "Kerbin";
         private const double MaxPlacedMeters = 50.0;
         private const double MaxConicMeters = 10.0;
+        private const double MinSeedOffsetMeters = 1000.0;
 
         [InGameTest(Category = "MapRender", Scene = GameScenes.FLIGHT,
             Description = "A ghost handed from its conic to Parsek's line and back shows one icon at each step: the stock icon on the conic, the stock icon at the recorded pose while the line owns the leg, never the plain marker beside it")]
@@ -112,6 +116,47 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(renderer.OrbitLine.active, "back on the conic the stock line draws");
                 InGameAssert.IsLessThan(Offset(ghost, kerbin, onConic), MaxConicMeters,
                     "back on the conic the icon sits on the conic, not at the last Placed pose");
+
+                // 4 and 5, the Mun 4 report's shape: a ghost vessel seeded on the recording's
+                // terminal orbit (no recorded bounds: the terminal-visible branch, every icon on)
+                // early in its flight shows one icon, at the recording's own pose, not on the seed;
+                // past the recording's end it is back on its terminal orbit.
+                pid = 0u;
+                ShadowRenderDriver.Reset();
+                GhostMapPresence.RemoveAllGhostVessels("icon-placement-handoff-test-terminal");
+                Vessel seeded = GhostMapPresence.CreateGhostVesselFromSource(
+                    recordingIndex, rec, GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                    seg, default(TrajectoryPoint), liveUT, loopEpochShiftSeconds: 0.0);
+                InGameAssert.IsTrue(seeded != null && seeded.orbitDriver != null
+                    && seeded.orbitDriver.orbit != null && seeded.orbitRenderer != null,
+                    "the terminal-orbit ghost must build where the segment ghost did");
+                pid = seeded.persistentId;
+                OrbitRenderer seededRenderer = seeded.orbitRenderer;
+                IconRevealDriveInGameTest.EnsureOrbitLine(seededRenderer);
+                Vector3d onSeed = seeded.orbitDriver.orbit.getRelativePositionAtUT(liveUT).xzy;
+
+                GhostIconMode mode4 = Step(seeded, seededRenderer, liveUT, "terminal-early");
+                InGameAssert.IsTrue(mode4 == GhostIconMode.Placed,
+                    "a terminal-orbit ghost early in its flight must be Placed, was " + mode4);
+                InGameAssert.IsTrue(GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement early)
+                    && early.HasPose, "the terminal step must record its pose");
+                double staleMeters = (onSeed - early.BodyRelative).magnitude;
+                double placedMeters = Offset(seeded, kerbin, early.BodyRelative);
+                ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                    "IconPlacementHandoff: terminal pid={0} branch={1} pose={2} staleMeters={3:F0} placedMeters={4:F3}",
+                    pid, early.Branch, early.PoseKind, staleMeters, placedMeters));
+                InGameAssert.IsTrue(staleMeters > MinSeedOffsetMeters,
+                    "the seed conic must be away from the recorded pose for the step to prove anything ("
+                    + staleMeters.ToString("F0", CultureInfo.InvariantCulture) + " m)");
+                InGameAssert.IsLessThan(placedMeters, MaxPlacedMeters,
+                    "the stock icon sits at the recording's pose, not on the seed conic");
+
+                double pastEndUT = seg.endUT + 200.0;
+                GhostIconMode mode5 = Step(seeded, seededRenderer, pastEndUT, "terminal-past-end");
+                InGameAssert.IsTrue(mode5 == GhostIconMode.Conic,
+                    "past the recording's end the terminal-orbit ghost must be Conic, was " + mode5);
+                InGameAssert.IsLessThan(Offset(seeded, kerbin, onSeed), MaxConicMeters,
+                    "past the end the icon is back on its terminal orbit at the live clock");
             }
             finally
             {

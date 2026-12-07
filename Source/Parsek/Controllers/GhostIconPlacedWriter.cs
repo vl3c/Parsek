@@ -76,6 +76,8 @@ namespace Parsek
 
         private sealed class PidState
         {
+            /// <summary>The nudge log's rate-limit key, composed once per Placed run.</summary>
+            public string NudgeKey;
             public bool HasPose;
             public CelestialBody Body;
             public Vector3d BodyRelative;
@@ -228,7 +230,10 @@ namespace Parsek
 
             if (!states.TryGetValue(pid, out PidState state))
             {
-                state = new PidState();
+                state = new PidState
+                {
+                    NudgeKey = ParsekLog.ComposeKey(Tag, "reseed-nudge-" + pid.ToString(ic)),
+                };
                 states[pid] = state;
             }
 
@@ -277,8 +282,41 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Before the placement pass classifies a ghost that was Placed: put the conic kept aside
+        /// back on the vessel, so the line classifier (the atmosphere floor, the arc test) and a
+        /// reveal drive read the conic the rest of Parsek seeded, never the reseeded carrier orbit.
+        /// An orbit someone else wrote since the last reseed (the seg-drive applying a new segment)
+        /// is kept and becomes the held conic. The pose history stays, so a Placed frame that follows
+        /// keeps its finite-difference velocity; the Placed writer then reseeds from this conic.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void RestoreHeldConic(Vessel v, uint pid)
+        {
+            if (!states.TryGetValue(pid, out PidState state) || !state.HasHeldConic || !state.HasWritten)
+                return;
+            Orbit orbit = v != null && v.orbitDriver != null ? v.orbitDriver.orbit : null;
+            if (orbit == null)
+                return;
+            Elements current = Elements.Of(orbit);
+            state.HasWritten = false;
+            if (!current.SameAs(state.Written))
+            {
+                // Replaced since the reseed: that orbit is the conic now.
+                if (AreElementsFinite(current) && !ReferenceEquals(current.Body, null))
+                    state.HeldConic = current;
+                return;
+            }
+            Elements e = state.HeldConic;
+            if (!AreElementsFinite(e) || ReferenceEquals(e.Body, null))
+                return;
+            orbit.SetOrbit(e.Inclination, e.Eccentricity, e.SemiMajorAxis, e.Lan,
+                e.ArgumentOfPeriapsis, e.MeanAnomalyAtEpoch, e.Epoch, e.Body);
+        }
+
+        /// <summary>
         /// A frame that is not Placed: put back the conic kept aside on the first Placed frame, when
-        /// nobody wrote the orbit since. Clears the ghost's pose so the next Placed run starts fresh.
+        /// nobody wrote the orbit since (a no-op after <see cref="RestoreHeldConic"/>). Clears the
+        /// ghost's pose so the next Placed run starts fresh.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void ReleaseIfHeld(Vessel v, uint pid)
@@ -345,15 +383,25 @@ namespace Parsek
             }
             else if (nudged)
             {
-                ParsekLog.VerboseRateLimited(Tag, "reseed-nudge-" + pid.ToString(ic),
-                    string.Format(ic,
-                        "Placed reseed nudged: pid={0} body={1} |v|={2:F3} -> eastward {3:F1} m/s added",
-                        pid, body.name, velocity.magnitude, SeedNudgeSpeed),
-                    5.0);
+                ParsekLog.VerboseRateLimitedComposed(Tag, state.NudgeKey,
+                    new NudgeLog { Pid = pid, Body = body, Speed = velocity.magnitude },
+                    NudgeFormatter, 5.0);
             }
             state.HasWritten = true;
             state.Written = after;
         }
+
+        private struct NudgeLog
+        {
+            public uint Pid;
+            public CelestialBody Body;
+            public double Speed;
+        }
+
+        // Captures nothing: a rate-limited frame builds no string.
+        private static readonly System.Func<NudgeLog, string> NudgeFormatter = n => string.Format(ic,
+            "Placed reseed nudged: pid={0} body={1} |v|={2:F3} -> eastward {3:F1} m/s added",
+            n.Pid, n.Body != null ? n.Body.name : "-", n.Speed, SeedNudgeSpeed);
 
         private static void ApplyPose(
             OrbitDriver driver, CelestialBody body, Vector3d bodyRelative, Vector3d velocity, double ut)

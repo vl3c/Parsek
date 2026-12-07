@@ -102,9 +102,11 @@ tier = "daily"
 #   + 1 batch-skipped + 23 executable. NOT YET FLOWN: the total is pinned literally and
 #   passed= / skipped= are regexed again (the lane is back in INTERIM_PIN_IDS) until a
 #   green flight reads the split.
-#   Predicted: 24 / 23 / 0 / 1. The cell's Placed step and its return-to-conic step are
-#   required below, so the cell standing down, or either step drawing both icons, the
-#   stock line on a Placed frame or a non-finite orbit, reds the lane.
+#   Predicted: 24 / 23 / 0 / 1. The cell's Placed step, its return-to-conic step and its
+#   terminal-orbit line (the Mun 4 shape: a ghost seeded on the recording's terminal orbit,
+#   placed at the recorded pose more than 1 km off the seed conic) are required below, so
+#   the cell standing down, or a step drawing both icons, the stock line on a Placed frame
+#   or a non-finite orbit, reds the lane.
 #
 #   PredictedTailMapRender: body=Kerbin radius=600000 atm=70000 sma=840500
 #     ecc=0.296847 tail=[3811.9,5022.0] entry=4853.3 legs=2 arcs=1 hole=0.0s
@@ -322,6 +324,8 @@ required = [
   "BATCH_COMPLETE v1 total=24 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=MapRender scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=line pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=conic-2 pid=\\d+ mode=Conic lineActive=True drawMode=REDRAW_[A-Z_]+ drawIcons=OBJ marker=False orbitFinite=True",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=terminal-early pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: terminal pid=\\d+ branch=terminal-visible pose=Recorded staleMeters=[1-9][0-9]{3,} placedMeters=[0-9]+\\.\\d{3}",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] PolylineHeadPublish: bodyFixed compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=0 lastRead=[a-z-]+; anchored compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=[1-9]\\d* lastRead=[a-z-]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconRevealDrive: pid=\\d+ frame=\\d+ staleMeters=[1-9][0-9]{5,} placedMeters=[0-9]\\.\\d+ drawIcons=OBJ suppressed=False lineActive=True testFrameUnchanged=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MultiBodyConcurrent Kerbin: pid=\\d+ body=Kerbin sampled=True skip=\\(none\\) hasMeas=True maxDev=[0-9.]+m tol=[0-9.]+m over=False",

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using Parsek.Patches;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
@@ -268,73 +269,181 @@ namespace Parsek.Tests
 
         // ---- the Mun 4 report ----
 
+        // "Ghost: Mun 4 - SPL" (TS row "Orbiting Kerbin", MET 2m 26s, flight map view, 2026-12-05)
+        // showed two icons: the plain marker with its label on the drawn path, and the stock icon
+        // far away, on an orbit the ghost was not on yet. No log of the report exists, so these
+        // cells pin the two shapes that give that picture on the code before step 6, run each
+        // through the old rule and the new one, and assert one icon, at the recording's own pose.
+
+        private const double Mun4LaunchUT = 100.0;
+        private const double Mun4UT = Mun4LaunchUT + 146.0;
+
+        private static Recording LoadMun4(RecordingBuilder builder, string id, TerminalState? terminal)
+        {
+            var rec = new Recording { RecordingId = id, VesselName = "Mun 4 - SPL" };
+            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(builder.BuildTrajectoryNode(), rec);
+            rec.TerminalStateValue = terminal;
+            return rec;
+        }
+
+        // The ascent: a point every 20 s from the pad to 70 km, 100 to 400.
+        private static RecordingBuilder Mun4Ascent(RecordingBuilder b, double fromUT, double toUT)
+        {
+            for (double ut = fromUT; ut <= toUT + 1e-9; ut += 20.0)
+            {
+                double t = (ut - Mun4LaunchUT) / 300.0;
+                b.AddPoint(ut, -0.1, -74.6 + 20.0 * t, 70000.0 * t);
+            }
+            return b;
+        }
+
+        private static GhostMapPlacementResolver Mun4Resolver(CelestialBody kerbin)
+        {
+            return new GhostMapPlacementResolver("GhostIconPlace", "Icon placement", "icon-place-test-",
+                null, bodyLookup: name => name == "Kerbin" ? kerbin : null);
+        }
+
+        private static int IconsDrawn(OrbitRendererBase.DrawIcons stockIcons, params bool[] markers)
+        {
+            int n = stockIcons != OrbitRendererBase.DrawIcons.NONE ? 1 : 0;
+            foreach (bool m in markers)
+                n += m ? 1 : 0;
+            return n;
+        }
+
         /// <summary>
-        /// "Ghost: Mun 4 - SPL" (TS row "Orbiting Kerbin", MET 2m 26s) showed two icons. Its map
-        /// vessel came from the recording's terminal orbit (no recorded bounds, the terminal-visible
-        /// branch, drawIcons ALL) while Parsek's line drew the ascent and its plain marker rode the
-        /// line's head: stock propagated the seed orbit at the live clock for one icon, the marker
-        /// drew the other. Under the one-record rule the terminal branch is Conic only when no
-        /// recorded pose is at the head; here the published head is, so the ghost is Placed there,
-        /// the line is off and the plain marker does not draw: one icon, at the head.
+        /// Shape 1, a split flight: the ascent piece replays (no ghost vessel of its own, so its plain
+        /// marker draws on its line), while the orbit piece that ends Orbiting already has a ghost
+        /// vessel seeded on its terminal orbit (no recorded bounds: the terminal-visible branch,
+        /// every icon on, stock propagating the seed at the live clock). The old rule draws both.
+        /// The pass finds the orbit piece's recording not started at the live clock: Hidden.
         /// </summary>
         [Fact]
-        public void Mun4_OrbitingEndingRecordingEarlyInFlight_OneIconAtThePublishedHead()
+        public void Mun4_LaterPieceSeededOnItsTerminalOrbit_WhileTheAscentReplays_OneIcon()
         {
             CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            GhostMapPlacementResolver resolver = Mun4Resolver(kerbin);
+            Recording ascent = LoadMun4(Mun4Ascent(new RecordingBuilder("Mun 4 - SPL")
+                .WithRecordingId("mun4-ascent"), 100.0, 400.0), "mun4-ascent", null);
+            Recording orbit = LoadMun4(new RecordingBuilder("Mun 4 - SPL")
+                .WithRecordingId("mun4-orbit")
+                .AddPoint(400.0, -0.1, -54.6, 70000.0)
+                .AddPoint(420.0, -0.1, -50.0, 75000.0)
+                .AddOrbitSegment(420.0, 3000.0), "mun4-orbit", TerminalState.Orbiting);
+
+            // The old rule: the orbit piece's line branch draws its icons, the ascent's marker draws.
+            GhostOrbitLinePatch.ResolveRendererState(false, GhostIconMode.Conic, true,
+                OrbitRendererBase.DrawIcons.ALL, out bool oldLine, out OrbitRendererBase.DrawIcons oldIcons);
+            bool ascentMarker = true; // no ghost vessel: the marker path draws, before and after
+            Assert.True(oldLine);
+            Assert.Equal(2, IconsDrawn(oldIcons, ascentMarker));
+
+            // The new rule: the pass asks the orbit piece's own recording at the live clock.
+            Assert.True(GhostIconPlacement.NeedsPose(true, true, terminalBranch: true));
+            int cache = -1;
+            GhostIconPlacementPass.PoseResolution pose = GhostIconPlacementPass.ResolveRecordedPose(
+                resolver, orbit, 1, Mun4UT, 0.0, ref cache);
+            Assert.Equal(GhostIconPoseKind.BeforeStart, pose.Kind);
+            GhostIconPlacement record = GhostIconPlacementPass.BuildRecord(
+                Pid, 4410, Mun4UT, "terminal-visible", true, true, true, pose, writerAccepted: false);
+            Assert.Equal(GhostIconMode.Hidden, record.Mode);
+            Assert.False(record.Shown);
+            GhostOrbitLinePatch.ResolveRendererState(true, record.Mode, true,
+                OrbitRendererBase.DrawIcons.ALL, out bool newLine, out OrbitRendererBase.DrawIcons newIcons);
+            Assert.False(newLine);
+            bool orbitPieceMarker = GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, record.Mode, false, false, true);
+            Assert.False(orbitPieceMarker);
+            Assert.Equal(1, IconsDrawn(newIcons, ascentMarker, orbitPieceMarker));
+
+            // The one icon left is the ascent's, where the ascent recording is.
+            cache = -1;
+            GhostIconPlacementPass.PoseResolution ascentPose = GhostIconPlacementPass.ResolveRecordedPose(
+                resolver, ascent, 0, Mun4UT, 0.0, ref cache);
+            Assert.Equal(GhostIconPoseKind.Recorded, ascentPose.Kind);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, ascentPose.Source);
+        }
+
+        /// <summary>
+        /// Shape 2, one recording: the ghost vessel of a flight that ends Orbiting was seeded on its
+        /// terminal orbit, and early in the flight (the ascent drawn by Parsek's line) the line
+        /// classifier reads the terminal-visible branch: the old rule shows the stock icon wherever
+        /// stock propagates the seed. The pass places it at the published polyline head (or the
+        /// recorded samples): Placed, the line off, no plain marker, one icon at the recorded pose.
+        /// Past the recording's end the same ghost is Conic again, on its terminal orbit.
+        /// </summary>
+        [Fact]
+        public void Mun4_TerminalSeededGhostEarlyInFlight_OneIconAtTheRecordedPose()
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            GhostMapPlacementResolver resolver = Mun4Resolver(kerbin);
+            Recording flight = LoadMun4(Mun4Ascent(new RecordingBuilder("Mun 4 - SPL")
+                    .WithRecordingId("mun4"), 100.0, 400.0)
+                .AddOrbitSegment(400.0, 3000.0), "mun4", TerminalState.Orbiting);
+
+            // The old rule: the terminal-visible branch shows every icon on the seed conic, and no
+            // pose was ever written, so the icon is where stock propagates the seed.
+            GhostOrbitLinePatch.ResolveRendererState(false, GhostIconMode.Conic, true,
+                OrbitRendererBase.DrawIcons.ALL, out bool oldLine, out OrbitRendererBase.DrawIcons oldIcons);
+            Assert.True(oldLine);
+            Assert.Equal(OrbitRendererBase.DrawIcons.ALL, oldIcons);
+            Assert.False(GhostIconPlacement.TryGetThisFrame(Pid, 4410, out _));
+
+            // The new rule, from the recorded samples.
+            int cache = -1;
+            GhostIconPlacementPass.PoseResolution samples = GhostIconPlacementPass.ResolveRecordedPose(
+                resolver, flight, 0, Mun4UT, 0.0, ref cache);
+            Assert.Equal(GhostIconPoseKind.Recorded, samples.Kind);
+            GhostIconPlacement fromSamples = GhostIconPlacementPass.BuildRecord(
+                Pid, 4410, Mun4UT, "terminal-visible", true, true, true, samples, writerAccepted: true);
+            Assert.Equal(GhostIconMode.Placed, fromSamples.Mode);
+            Assert.Equal(samples.BodyRelative.x, fromSamples.BodyRelative.x);
+            Assert.Equal(samples.BodyRelative.y, fromSamples.BodyRelative.y);
+            Assert.Equal(samples.BodyRelative.z, fromSamples.BodyRelative.z);
+
+            // The new rule, from the head of the line Parsek draws (while the line owns the ascent).
             var head = new Parsek.Display.PolylineHeadPoint
             {
                 State = Parsek.Display.PolylineHeadState.OnLeg,
                 Frame = 4410,
-                HeadUT = 146.0,
+                HeadUT = Mun4UT,
                 Body = kerbin,
                 BodyName = "Kerbin",
                 BodyRelative = new Vector3d(12_000.0, 21_500.0, 628_000.0),
             };
-            GhostMapPlacementResolver.GhostMapPlacement fromHead =
-                GhostMapPlacementResolver.PlacementFromPublishedHead(
-                    Parsek.Display.PolylineHeadRead.Point, head);
-            Assert.Equal(GhostMapPlacementResolver.PlacementSource.PolylineHead, fromHead.Source);
-
-            var pose = new GhostIconPlacementPass.PoseResolution
+            Assert.True(resolver.TryResolvePolylineHead(flight, 0, 4410,
+                Parsek.Display.PolylineHeadRead.Point, head,
+                out GhostMapPlacementResolver.GhostMapPlacement fromHead));
+            var headPose = new GhostIconPlacementPass.PoseResolution
             {
                 Kind = GhostIconPoseKind.Recorded,
                 Source = fromHead.Source,
                 Body = fromHead.Body,
                 BodyRelative = fromHead.BodyRelative,
             };
-            // The terminal-visible branch: line on, ALL icons, terminal.
             GhostIconPlacement record = GhostIconPlacementPass.BuildRecord(
-                Pid, 4410, 146.0, "terminal-visible", conicBranch: true, conicIconShown: true,
-                terminalBranch: true, pose, writerAccepted: true);
-
+                Pid, 4410, Mun4UT, "terminal-visible", true, true, true, headPose, writerAccepted: true);
             Assert.Equal(GhostIconMode.Placed, record.Mode);
             Assert.True(record.HasPose);
+            Assert.Same(kerbin, record.Body);
             Assert.Equal(head.BodyRelative.x, record.BodyRelative.x);
             Assert.Equal(head.BodyRelative.y, record.BodyRelative.y);
             Assert.Equal(head.BodyRelative.z, record.BodyRelative.z);
-            Assert.Same(kerbin, record.Body);
+            Assert.Equal(head.BodyRelative.magnitude - 600000.0, record.Altitude, 6);
 
             GhostOrbitLinePatch.ResolveRendererState(true, record.Mode, true,
                 OrbitRendererBase.DrawIcons.ALL, out bool line, out OrbitRendererBase.DrawIcons icons);
             Assert.False(line);
             Assert.Equal(OrbitRendererBase.DrawIcons.OBJ, icons);
-
-            // The legacy marker rule drew (Parsek's line owned the phase); the record says no.
-            Assert.True(GhostMapPresence.ResolveMarkerDrawDecision(false, true, false));
             bool marker = GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
                 true, record.Mode, false, true, false);
             Assert.False(marker);
-            int icons_ = (icons != OrbitRendererBase.DrawIcons.NONE ? 1 : 0) + (marker ? 1 : 0);
-            Assert.Equal(1, icons_);
+            Assert.Equal(1, IconsDrawn(icons, marker));
 
-            // The same ghost past its recording (the parked terminal ellipse) is Conic again.
+            // Past the recording (the parked terminal ellipse past its tail) it is Conic again.
             var past = new GhostIconPlacementPass.PoseResolution { Kind = GhostIconPoseKind.PastEnd };
             Assert.Equal(GhostIconMode.Conic, GhostIconPlacementPass.BuildRecord(
                 Pid, 9000, 5000.0, "terminal-visible", true, true, true, past, true).Mode);
-            // And before its recording starts, nothing draws for it.
-            var before = new GhostIconPlacementPass.PoseResolution { Kind = GhostIconPoseKind.BeforeStart };
-            Assert.Equal(GhostIconMode.Hidden, GhostIconPlacementPass.BuildRecord(
-                Pid, 1, 0.0, "terminal-visible", true, true, true, before, true).Mode);
         }
 
         // ---- the Placed writer ----

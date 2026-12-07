@@ -910,6 +910,17 @@ namespace Parsek.Patches
                 || DriveHiddenIconOnRenderFrame(renderer, pid, branch, currentUT);
         }
 
+        /// <summary>
+        /// The placement pass's reveal for a Conic frame whose branch shows the icon wherever the
+        /// drive put it (<see cref="LineBranchDecision.RevealPending"/>): one drive at the live
+        /// clock, so the icon leaves the last Placed pose on the frame the conic shows again.
+        /// </summary>
+        internal static void DriveRevealForPass(
+            OrbitRendererBase renderer, uint pid, string branch, double currentUT)
+        {
+            DriveHiddenIconOnRenderFrame(renderer, pid, branch, currentUT);
+        }
+
         // NoInlining: the Unity reads stay out of the headless-tested caller.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool DriveHiddenIconOnRenderFrame(
@@ -966,6 +977,11 @@ namespace Parsek.Patches
 
             /// <summary>The terminal-visible branch: no recorded bounds, the orbit came from a seed.</summary>
             public bool Terminal;
+
+            /// <summary>A branch that shows the icon wherever the drive put it found the icon hidden
+            /// (held off its conic): on a Conic frame the placement pass drives it onto the conic
+            /// before stock draws it (<see cref="DriveRevealForPass"/>).</summary>
+            public bool RevealPending;
 
             public bool BelowAtmosphere;
             public bool HasBounds;
@@ -1253,7 +1269,12 @@ namespace Parsek.Patches
             if (haveAppliedBounds)
                 iconPlaced = EnsurePlacedForReveal(renderer, pid, "visible-body-frame", currentUT);
             else
+            {
+                // This population shows the icon wherever the drive put it; one the placement pass
+                // held off its conic is driven there by the pass once the frame is Conic.
+                d.RevealPending = GhostMapPresence.IsIconSuppressed(pid);
                 GhostMapPresence.ghostsWithSuppressedIcon.Remove(pid);
+            }
             d.LineActive = true;
             d.Icons = iconPlaced
                 ? OrbitRendererBase.DrawIcons.OBJ
@@ -1294,7 +1315,10 @@ namespace Parsek.Patches
                 return d;
             }
 
-            // Terminal-orbit population (not spine-modeled): the full stock icon set (ALL).
+            // Terminal-orbit population (not spine-modeled): the full stock icon set (ALL). A hidden
+            // icon (the placement pass held it off its conic last frame) is driven onto the conic by
+            // the pass once the frame is Conic; a Placed frame never pays for that drive.
+            d.RevealPending = GhostMapPresence.IsIconSuppressed(pid);
             GhostMapPresence.ghostsWithSuppressedIcon.Remove(pid);
             d.LineActive = true;
             d.Icons = OrbitRendererBase.DrawIcons.ALL;

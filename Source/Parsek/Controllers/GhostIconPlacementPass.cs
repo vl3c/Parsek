@@ -192,7 +192,7 @@ namespace Parsek
                     continue;
                 }
                 seenThisFrame.Add(pid);
-                switch (PlaceOne(v, v.orbitRenderer, pid, frame, ut, loopUnits, flight))
+                switch (PlaceOneGuarded(v, pid, frame, ut, loopUnits, flight))
                 {
                     case GhostIconMode.Conic: conic++; break;
                     case GhostIconMode.Placed: placed++; break;
@@ -202,11 +202,56 @@ namespace Parsek
             }
             ForgetVanished();
 
-            ParsekLog.VerboseRateLimited(Tag, "pass-summary",
-                string.Format(ic,
-                    "Icon placement pass: scene={0} ghosts={1} conic={2} placed={3} fallback={4} hidden={5} skipped={6}",
-                    scene, pidBuffer.Count, conic, placed, fallback, hidden, skipped),
-                5.0);
+            ParsekLog.VerboseRateLimitedComposed(Tag, SummaryKey,
+                new PassSummary
+                {
+                    Scene = scene, Ghosts = pidBuffer.Count, ConicCount = conic, PlacedCount = placed,
+                    FallbackCount = fallback, HiddenCount = hidden, Skipped = skipped,
+                },
+                SummaryFormatter, 5.0);
+        }
+
+        private struct PassSummary
+        {
+            public GameScenes Scene;
+            public int Ghosts, ConicCount, PlacedCount, FallbackCount, HiddenCount, Skipped;
+        }
+
+        private static readonly string SummaryKey = ParsekLog.ComposeKey(Tag, "pass-summary");
+
+        private static readonly Func<PassSummary, string> SummaryFormatter = p => string.Format(ic,
+            "Icon placement pass: scene={0} ghosts={1} conic={2} placed={3} fallback={4} hidden={5} skipped={6}",
+            p.Scene, p.Ghosts, p.ConicCount, p.PlacedCount, p.FallbackCount, p.HiddenCount, p.Skipped);
+
+        /// <summary>
+        /// One ghost, its failure contained: a ghost whose placement throws gets no record this frame
+        /// (the line Postfix and the marker then decide as before the pass existed) and its held
+        /// conic back, so one bad ghost never stalls the others or keeps a carrier orbit.
+        /// </summary>
+        private GhostIconMode PlaceOneGuarded(
+            Vessel v, uint pid, int frame, double ut, GhostPlaybackLogic.LoopUnitSet loopUnits, bool flight)
+        {
+            try
+            {
+                return PlaceOne(v, v.orbitRenderer, pid, frame, ut, loopUnits, flight);
+            }
+            catch (Exception ex)
+            {
+                GhostIconPlacement.Forget(pid);
+                try
+                {
+                    GhostIconPlacedWriter.ReleaseIfHeld(v, pid);
+                }
+                catch (Exception)
+                {
+                    GhostIconPlacedWriter.Forget(pid);
+                }
+                ParsekLog.WarnRateLimited(Tag, "place-error",
+                    "Icon placement failed for pid=" + pid.ToString(ic) + ": "
+                        + ParsekLog.DescribeException(ex),
+                    30.0);
+                return GhostIconMode.Hidden;
+            }
         }
 
         /// <summary>
@@ -229,10 +274,16 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet loopUnits, bool flight)
         {
             // A ghost that was not on its conic last frame has not been placed on it since: mark it
-            // hidden so a conic branch's reveal drives it before showing it.
-            if (GhostIconPlacement.TryGetLatest(pid, out GhostIconPlacement previous)
-                && previous.Mode != GhostIconMode.Conic)
+            // hidden so a conic branch's reveal drives it before showing it. A Placed ghost gets its
+            // conic back first: the classifier and the reveal read the conic, not the carrier orbit
+            // the Placed writer reseeded.
+            bool hadPrevious = GhostIconPlacement.TryGetLatest(pid, out GhostIconPlacement previous);
+            if (hadPrevious && previous.Mode != GhostIconMode.Conic)
+            {
                 GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
+                if (previous.Mode == GhostIconMode.Placed)
+                    GhostIconPlacedWriter.RestoreHeldConic(v, pid);
+            }
 
             GhostOrbitLinePatch.LineBranchDecision d;
             GhostIconPlacedWriter.BeginClassify(pid);
@@ -258,11 +309,29 @@ namespace Parsek
                 pid, frame, ut, d.Reason, d.LineActive, conicShown, d.Terminal, pose, accepted);
             if (record.Mode != GhostIconMode.Placed)
                 GhostIconPlacedWriter.ReleaseIfHeld(v, pid);
+            if (record.Mode == GhostIconMode.Conic && d.RevealPending)
+                RevealOnConic(renderer, pid, d.Reason, ut);
 
             ApplyToRenderer(renderer, pid, record.Mode, d.Icons);
             GhostIconPlacement.Record(record);
-            LogModeChange(pid, record, previous.Mode, d.Reason);
+            if (!hadPrevious || GhostIconPlacement.IsLoggedChange(previous, record))
+                LogModeChange(record, hadPrevious, previous.Mode);
             return record.Mode;
+        }
+
+        // The drive of a ghost back on its conic, as the classifier's own reveal runs it: the drive
+        // Prefix must propagate the conic, not re-apply the last Placed pose.
+        private static void RevealOnConic(OrbitRendererBase renderer, uint pid, string branch, double ut)
+        {
+            GhostIconPlacedWriter.BeginClassify(pid);
+            try
+            {
+                GhostOrbitLinePatch.DriveRevealForPass(renderer, pid, branch, ut);
+            }
+            finally
+            {
+                GhostIconPlacedWriter.EndClassify();
+            }
         }
 
         /// <summary>
@@ -309,6 +378,12 @@ namespace Parsek
             Vessel v, uint pid, int frame, double ut, GhostPlaybackLogic.LoopUnitSet loopUnits, bool flight)
         {
             var pose = new PoseResolution { Kind = GhostIconPoseKind.Refused };
+            // An overlap instance replays its own cycle, which the per-recording sample clock below
+            // does not know: it keeps the classifier's own decision (Conic, or Fallback with its
+            // per-instance marker), as before the pass. Step 10 of the plan gives overlap groups
+            // their icon carrier.
+            if (GhostMapPresence.IsOverlapInstanceVesselPid(pid))
+                return pose;
             if (!GhostMapPresence.TryGetCommittedTrajectoryForPid(pid, out IPlaybackTrajectory trajectory, out int idx))
                 return pose;
             Recording rec = trajectory as Recording;
@@ -345,15 +420,10 @@ namespace Parsek
                 idx, ut, sampleUT, loopUnits);
             if (!cachedIndices.TryGetValue(idx, out int cachedIndex))
                 cachedIndex = -1;
-            bool placed = resolver.TryResolve(rec, idx, sampleUT, shift, ref cachedIndex,
-                out GhostMapPlacementResolver.GhostMapPlacement placement);
+            pose = ResolveRecordedPose(resolver, rec, idx, sampleUT, shift, ref cachedIndex);
             cachedIndices[idx] = cachedIndex;
-            pose.Kind = ClassifyResolverAnswer(placed, placement.Source, placement.Refusal, sampleUT, rec.StartUT);
-            if (!placed)
+            if (pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)
                 return pose;
-            pose.Source = placement.Source;
-            pose.Body = placement.Body;
-            pose.BodyRelative = placement.WorldPos - placement.Body.position;
 
             // The flight ghost model, positioned and visible, is where the ghost is drawn in 3D;
             // the polyline phase keeps it out (its transform is stale between reseeds).
@@ -362,8 +432,31 @@ namespace Parsek
             if (flight && resolver.TryResolveMeshPose(idx, !polylinePhase, out Vector3d meshPos))
             {
                 pose.Source = GhostMapPlacementResolver.PlacementSource.MeshPose;
-                pose.BodyRelative = meshPos - placement.Body.position;
+                pose.BodyRelative = meshPos - pose.Body.position;
             }
+            return pose;
+        }
+
+        /// <summary>
+        /// The pose the recording itself gives at <paramref name="sampleUT"/>: the shared resolver's
+        /// answer (samples, docking frames, the orbit tail and its slide) as a pose kind, body and
+        /// body-relative position. Headless with a resolver built on a body lookup.
+        /// </summary>
+        internal static PoseResolution ResolveRecordedPose(
+            GhostMapPlacementResolver resolver, Recording rec, int recordingIndex,
+            double sampleUT, double bodyFixedShiftSeconds, ref int cachedIndex)
+        {
+            bool placed = resolver.TryResolve(rec, recordingIndex, sampleUT, bodyFixedShiftSeconds,
+                ref cachedIndex, out GhostMapPlacementResolver.GhostMapPlacement placement);
+            var pose = new PoseResolution
+            {
+                Kind = ClassifyResolverAnswer(placed, placement.Source, placement.Refusal, sampleUT, rec.StartUT),
+            };
+            if (!placed)
+                return pose;
+            pose.Source = placement.Source;
+            pose.Body = placement.Body;
+            pose.BodyRelative = placement.WorldPos - placement.Body.position;
             return pose;
         }
 
@@ -428,16 +521,17 @@ namespace Parsek
                 "Icon placement state cleared on scene change {0} -> {1}", from, to));
         }
 
-        private static void LogModeChange(uint pid, GhostIconPlacement record, GhostIconMode previous, string branch)
+        // Logged on a change of mode, branch or pose kind only (the caller tests that against the
+        // ghost's previous record), so a steady ghost builds no string.
+        private static void LogModeChange(GhostIconPlacement record, bool hadPrevious, GhostIconMode previous)
         {
-            ParsekLog.VerboseOnChange(Tag,
-                "mode-" + pid.ToString(ic),
-                record.Mode.ToString() + "|" + (branch ?? "-") + "|" + record.PoseKind.ToString(),
-                () => string.Format(ic,
-                    "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8}",
-                    pid, record.Mode, branch ?? "-", record.PoseKind, record.Shown,
-                    record.HasPose && record.Body != null ? record.Body.name : "-",
-                    record.Altitude, record.UT, previous));
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8}",
+                record.Pid, record.Mode, record.Branch ?? "-", record.PoseKind, record.Shown,
+                record.HasPose && record.Body != null ? record.Body.name : "-",
+                record.Altitude, record.UT, hadPrevious ? previous.ToString() : "-"));
         }
     }
 }

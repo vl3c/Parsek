@@ -135,6 +135,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// PURE: does <paramref name="current"/> differ from the ghost's
+        /// <paramref name="previous"/> record in what the placement log reports (mode, line branch,
+        /// pose kind)? The branch names are literals, compared by value.
+        /// </summary>
+        internal static bool IsLoggedChange(GhostIconPlacement previous, GhostIconPlacement current)
+        {
+            return previous.Mode != current.Mode
+                || previous.PoseKind != current.PoseKind
+                || !string.Equals(previous.Branch, current.Branch, System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// PURE: is a placement recorded on <paramref name="recordFrame"/> the one a physics tick
         /// on <paramref name="frame"/> re-applies? The pass writes in LateUpdate; the ticks of the
         /// next frame run before the next pass, so the record of this frame or the one before

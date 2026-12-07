@@ -26691,8 +26691,8 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24. The spec pins
 # total=24 literally with the split regexed (S1.7 is in
 # IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the predicted
-# split and the two handoff lines are the shape the cell prints (pid invented). Replace
-# them with the first green flight's lines.
+# split and the four handoff lines are the shape the cell prints (pids and the terminal
+# step's staleMeters invented). Replace them with the first green flight's lines.
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
@@ -26706,6 +26706,12 @@ S17_EXPECTED_HANDOFF_CONIC_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=conic-2 pid=3794203339 mode=Conic"
     " lineActive=True drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False"
     " orbitFinite=True")
+S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-early pid=3794203340"
+    " mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
+S17_EXPECTED_HANDOFF_TERMINAL_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: terminal pid=3794203340"
+    " branch=terminal-visible pose=Recorded staleMeters=412345 placedMeters=0.000")
 S17_EXPECTED_HEAD_PUBLISH_LINE = (
     "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.160m"
     " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.523m anchoredFrames=5"
@@ -26762,13 +26768,28 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_EXPECTED_ICON_REVEAL_LINE,
                          S17_EXPECTED_HEAD_PUBLISH_LINE,
                          S17_EXPECTED_HANDOFF_PLACED_LINE,
-                         S17_EXPECTED_HANDOFF_CONIC_LINE)) + "\n"
+                         S17_EXPECTED_HANDOFF_CONIC_LINE,
+                         S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE,
+                         S17_EXPECTED_HANDOFF_TERMINAL_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
         for pat in self.forbidden:
             self.assertIsNone(re.search(pat, log),
                               "forbidden pattern matches a CLEAN log: %s" % pat)
+
+    def test_the_terminal_handoff_pattern_reds_on_a_vacuous_shape(self):
+        pat = next(p for p in self.required if "IconPlacementHandoff: terminal" in p)
+        self.assertIsNotNone(re.search(pat, S17_EXPECTED_HANDOFF_TERMINAL_LINE))
+        good = S17_EXPECTED_HANDOFF_TERMINAL_LINE
+        for bad, why in (
+                (good.replace("staleMeters=412345", "staleMeters=12"),
+                 "a seed conic within metres of the recorded pose proves nothing"),
+                (good.replace("branch=terminal-visible", "branch=visible-body-frame"),
+                 "a ghost off the terminal branch is not the Mun 4 shape"),
+                (good.replace("pose=Recorded", "pose=Tail"),
+                 "a pose from an orbit tail is not the recorded pose")):
+            self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
