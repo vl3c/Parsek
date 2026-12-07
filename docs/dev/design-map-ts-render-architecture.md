@@ -922,6 +922,32 @@ or `TracedPathTreatment`.
   seam time gap, in [0.01, 1] x the radius), trimming the cached arc to that join
   (`TrimArcUnderBridge`). Bands: above 45 deg skip, at most 0.1 deg (gap over radius) skip as
   meeting, overshoot skip, else draw. Contract: `design-map-lines-by-section.md` 3.6.
+- Published heads (map icons plan step 5, todo MAP-ICON-POLYLINE-HEAD-PUBLISH;
+  `GhostTrajectoryPolylineRenderer.HeadPublish.cs`, pure math `Display/PolylineHeadMath.cs`):
+  `PublishPolylineHeads(drawFrame)` runs once per decide pass, after `ApplyHeadLegClips()` and
+  before the draw handoff (`pendingDrawsFrame`), so it reads the clip the draw will use. Per
+  recording id it stores ONE entry: the first enqueued primary head-gated leg that is clipped at
+  the head (`IsPublishedHeadDraw`: not forward, `clipHead`; a deorbit tail, the boundary-overlap
+  secondary and the forward legs never publish), or a `NoLeg` entry for a leg-less recording.
+  The point is the draw's own: the drawn bracket pair around the head inside the window
+  `ResolveLegDrawWindow` leaves, each sample transformed as `TryDrawLeg` transforms it (the live
+  body-fixed capture, or, when the conic anchor's inputs accept the leg, its inertial re-capture
+  rotated by the same slerp with the shared fraction rule `PolylineHeadMath.AnchorSlerpFraction`),
+  then the chord. It is body-relative in doubles (`Body.position + BodyRelative` is world), so
+  no ScaledSpace offset or floating origin enters it. The dictionary is cleared at the top of
+  every `LateUpdate` (before any early return), on a level load and on a game-state load, and
+  `TryGetPublishedHead(id, frame)` hands out only an entry from that same frame
+  (`StaleFrame` otherwise). The publish reads only: it writes no ownership
+  (`drewNonOrbitalLegRecordings` stays the sole source, written on an actual draw) and adds no
+  `RecordLineIntent` stamp site (`PolylineDriverWalkDeleteGateTests`). Steady state allocates
+  nothing per leg (the anchor's seam conics reuse two `Orbit` instances through `SetOrbit`); one
+  rate-limited `Polyline heads published:` summary per interval. The placement resolver carries
+  the seam as `PlacementSource.PolylineHead` / `TryResolvePolylineHead`, which takes the read
+  from its caller (a resolver call into the renderer would pull the resolver into the
+  architecture knot); the markers do not read it yet (step 6). Known edge: the draw's anchor residual guard reads float scaled lengths and
+  the publish reads doubles, so a leg exactly on the 50 km / 5% threshold can disagree for a
+  frame; the in-game cell `PolylineHeadPublish_MatchesTheDrawnHead` checks the published head
+  against the drawn line's head within 1 m.
 - The icon floor + `ghostsWithSuppressedIcon` + `IsIconSuppressed` are a KEPT PERMANENT
   fallback - the ONLY marker signal for below-atmosphere descent, off-arc / window-clamp, and
   no-bounds (loiter / terminal / atmospheric) ghosts; do not delete them.

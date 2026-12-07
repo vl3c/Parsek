@@ -1530,6 +1530,10 @@ namespace Parsek
             bool pendingTreeRestoredFromSave = TryRestorePendingTreeNode(
                 node, activeTreeRestoredFromSave);
             RecorderStateLog.RecState("OnLoad:active-tree-restored", CaptureScenarioRecorderState());
+            // A tree restored from the save holds recorded names (ruling 10): put the display
+            // names back before the revert dispatch and the tail compare names (design 7.6).
+            ctx.Phase = "vessel-names-restored-tree-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:restored-trees:in-session");
 
             // Step B of the in-session handoff: rewind points of trees memory still holds
             // committed come from memory, the rest from the save. After the restores
@@ -2271,6 +2275,10 @@ namespace Parsek
             ctx.Phase = "recording-trees";
             LoadRecordingTrees(node, recordings);
             ctx.LoadedRecordingCount = recordings.Count;
+            // The save holds each leg's recorded name (ruling 10): put the display names back
+            // before any later step compares names (design-vessel-and-mission-names.md 7.6).
+            ctx.Phase = "vessel-names-load-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:committed-trees");
             // GC-3: one screen message per load that kept trees of another schema
             // generation inert (posted once the scene settles).
             string inertTreeNotice = InertRecordingTrees.TakeLoadNotice();
@@ -2339,6 +2347,9 @@ namespace Parsek
             // The save's folder membership now lives on the loaded recordings; what stays
             // retained is the membership of recordings this build did not load (written back).
             HandFolderMembershipToLoadedRecordings();
+            // The trees restored from the save carry recorded names too.
+            ctx.Phase = "vessel-names-restored-tree-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:restored-trees:cold");
 
             // Restore milestone mutable state (LastReplayedEventIndex) from .sfs
             ctx.Phase = "milestones";

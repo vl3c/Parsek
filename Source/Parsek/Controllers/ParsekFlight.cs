@@ -39,6 +39,7 @@ namespace Parsek
             SkipNotLaunchTransition,
             SkipDisabled,
             SkipTimeJumpTransient,
+            SkipPostSwitchWatchOwns,
             StartFromPrelaunch,
             StartFromSettledLanded
         }

@@ -392,7 +392,8 @@ namespace Parsek
                 TrackSections = trackSections != null
                     ? Recording.DeepCopyTrackSections(trackSections)
                     : new List<TrackSection>(),
-                VesselName = vesselName
+                VesselName = vesselName,
+                RecordedVesselName = vesselName
             };
 
             Log($"[Parsek] Created recording: {points.Count} points, " +

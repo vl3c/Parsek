@@ -88,6 +88,15 @@ tier = "daily"
 #   not depend on the frame rate the way TP-6's handoff does. It prints after the reveal,
 #   with the distance the icon was at before (`staleMeters`) and after it.
 #
+#   2026-12-07: PolylineHeadPublishInGameTest was added (todo
+#   MAP-ICON-POLYLINE-HEAD-PUBLISH, map icons plan step 5), so the source derives
+#   total=23 = 0 scene-skipped + 1 batch-skipped + 22 executable. Its first flight,
+#   2026-12-07 `_1834` (leased copy, PASS), read the predicted split exactly,
+#     BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 category=MapRender scene=FLIGHT
+#   with the head within 0.16 m (body-fixed) and 0.52 m (anchored) of the drawn line,
+#   so the split is pinned whole again. The new cell's own line is required below, so
+#   the cell standing down (or comparing on too few frames) reds the lane.
+#
 #   PredictedTailMapRender: body=Kerbin radius=600000 atm=70000 sma=840500
 #     ecc=0.296847 tail=[3811.9,5022.0] entry=4853.3 legs=2 arcs=1 hole=0.0s
 #     tailPts=26 worstBelowSurface=0.000m tol=0.457m
@@ -301,7 +310,8 @@ count = { min = 274, max = 274 }
 # All are ParsekLog.Info, so they survive with verbose off.
 required = [
   "BATCH_COMPLETE v1 .* failed=0\\b",
-  "BATCH_COMPLETE v1 total=22 passed=21 failed=0 skipped=1 category=MapRender scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 category=MapRender scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] PolylineHeadPublish: bodyFixed compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=0 lastRead=[a-z-]+; anchored compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=[1-9]\\d* lastRead=[a-z-]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconRevealDrive: pid=\\d+ frame=\\d+ staleMeters=[1-9][0-9]{5,} placedMeters=[0-9]\\.\\d+ drawIcons=OBJ suppressed=False lineActive=True testFrameUnchanged=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MultiBodyConcurrent Kerbin: pid=\\d+ body=Kerbin sampled=True skip=\\(none\\) hasMeas=True maxDev=[0-9.]+m tol=[0-9.]+m over=False",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MultiBodyConcurrent Mun: pid=\\d+ body=Mun sampled=True skip=\\(none\\) hasMeas=True maxDev=[0-9.]+m tol=[0-9.]+m over=False",

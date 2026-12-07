@@ -74,6 +74,33 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DriverWalk_HeadPublish_IsWiredAfterTheHeadClips_AndOwnsNothing()
+        {
+            // Map icons step 5: the decide pass publishes each primary leg's head after the head
+            // clips (so it reads the drawn range) and before the draw handoff, cleared at the top
+            // of every LateUpdate. The publish only reads: drewNonOrbitalLegRecordings stays the
+            // sole ownership source (published on an actual draw) and no line-intent stamp site
+            // is added (Appendix A of design-map-ts-render-architecture.md).
+            string all = StripComments(ReadRendererClassSource());
+            int clips = all.IndexOf("ApplyHeadLegClips();", StringComparison.Ordinal);
+            int publish = all.IndexOf("PublishPolylineHeads(drawFrame);", StringComparison.Ordinal);
+            int handoff = all.IndexOf("pendingDrawsFrame = drawFrame;", StringComparison.Ordinal);
+            Assert.True(clips >= 0 && clips < publish && publish < handoff,
+                "PublishPolylineHeads must run after ApplyHeadLegClips and before the draw handoff");
+            Assert.Contains("ClearPublishedHeads();", all);
+
+            string publishFile = StripComments(ReadParsekSource(
+                "Display/" + GhostTrajectoryPolylineRendererSourceFiles.HeadPublish));
+            Assert.DoesNotContain("drewNonOrbitalLegRecordings", publishFile);
+            Assert.DoesNotContain("RecordLineIntent", publishFile);
+            Assert.DoesNotContain("MapRenderTrace.", publishFile);
+
+            // The draw's anchor and the published head share one slerp-fraction rule.
+            Assert.Contains("PolylineHeadMath.AnchorSlerpFraction(", all);
+            Assert.Contains("PolylineHeadMath.AnchorSlerpFraction(", publishFile);
+        }
+
+        [Fact]
         public void ShadowRenderDriver_NoteIntentWrite_StaysDeleted()
         {
             // The reconciler store lost its last production reader at the Phase-8 unwiring; the

@@ -777,7 +777,7 @@ namespace Parsek
                 tip.ChainId = origin.ChainId;
                 tip.ChainBranch = origin.ChainBranch;
                 tip.TreeId = origin.TreeId;
-                tip.VesselName = origin.VesselName;
+                tip.CopyVesselNamesFrom(origin);
                 tip.VesselPersistentId = origin.VesselPersistentId;
                 tip.RecordedVesselGuid = origin.RecordedVesselGuid; // HEAD/TIP are the same launch
                 tip.PreLaunchFunds = origin.PreLaunchFunds;

@@ -6115,6 +6115,161 @@ namespace Parsek.InGameTests
             }
         }
 
+        private const int GhostPopupWaitFrames = 120;
+
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 4: an orbiting ghost's 'Ghost: <name>' list row click (twice) and its icon click open the ghost popup")]
+        public IEnumerator TrackingStationGhostRowAndIconClick_OpenPopup()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope("popup-click"))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var host = Object.FindObjectOfType<ParsekTrackingStation>();
+                InGameAssert.IsNotNull(host, "ParsekTrackingStation host should exist");
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-start");
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0, "Synthetic orbital TS recording should have a ghost PID");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "Synthetic TS ghost PID should resolve to a live Vessel");
+                InGameAssert.AreEqual(Vessel.Situations.ORBITING, ghost.situation,
+                    "The synthetic 700 km circular ghost should read ORBITING");
+                InGameAssert.IsTrue(
+                    Parsek.Patches.GhostTrackingSetVesselPatch.BuildGhostSelectedMessage(ghost.vesselName, ghost.situation)
+                        .Contains(Parsek.Patches.GhostTrackingSetVesselPatch.OrbitingMessageTail),
+                    "An orbiting ghost's selection message should name its orbit");
+
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                // Row click: the row's own click handler (stock binds it to RequestVessel).
+                TrackingStationWidget row = FindTrackingStationRow(tracking, ghost);
+                if (row == null)
+                {
+                    AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                    yield return null;
+                    row = FindTrackingStationRow(tracking, ghost);
+                }
+                InGameAssert.IsNotNull(row, string.Format(CultureInfo.InvariantCulture,
+                    "The ghost '{0}' should have a Tracking Station list row", ghost.vesselName));
+                InGameAssert.IsTrue(ghost.vesselName.StartsWith(GhostMapPresence.GhostVesselNamePrefix,
+                        System.StringComparison.Ordinal),
+                    "The ghost row should carry the 'Ghost: ' name");
+                InGameAssert.IsNotNull(
+                    AccessTools.Field(typeof(TrackingStationWidget), "onClickEventHandler").GetValue(row),
+                    "The ghost row should have a click handler");
+                ClickTrackingStationRow(row);
+
+                int rowFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
+                {
+                    rowFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A list row click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-row-done");
+                int closeFrames = 0;
+                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
+                {
+                    closeFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid),
+                    "The ghost popup should close when the selection is cleared");
+
+                // Second click on the same row: stock's widget keeps its `selected` flag after
+                // the first click (SetVessel never runs for a ghost), so only the re-click
+                // patch lets a single click reach the handler again.
+                ClickTrackingStationRow(row);
+                int reclickFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && reclickFrames < GhostPopupWaitFrames)
+                {
+                    reclickFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A second click on the same row should open the ghost popup again within {0} frames",
+                    GhostPopupWaitFrames));
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-reclick-done");
+                closeFrames = 0;
+                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
+                {
+                    closeFrames++;
+                    yield return null;
+                }
+
+                // Icon click: stock's own icon click handler.
+                AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")
+                    .Invoke(tracking, new object[] { ghost });
+                int iconFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && iconFrames < GhostPopupWaitFrames)
+                {
+                    iconFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-done");
+                yield return null;
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS ghost row and icon click popup");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3}",
+                        ghostPid, rowFrames, reclickFrames, iconFrames));
+            }
+        }
+
+        /// <summary>
+        /// A player's click on a list row as stock's widget sees it: the mouse is over the row
+        /// and its Toggle reports on. Calls the (Harmony-patched) <c>onToggle</c>, so the row's
+        /// <c>selected</c> / <c>hover</c> gates run as in a real click.
+        /// </summary>
+        private static void ClickTrackingStationRow(TrackingStationWidget row)
+        {
+            FieldInfo hover = AccessTools.Field(typeof(TrackingStationWidget), "hover");
+            hover.SetValue(row, true);
+            try
+            {
+                AccessTools.Method(typeof(TrackingStationWidget), "onToggle", new[] { typeof(bool) })
+                    .Invoke(row, new object[] { true });
+            }
+            finally
+            {
+                hover.SetValue(row, false);
+            }
+        }
+
+        private static TrackingStationWidget FindTrackingStationRow(SpaceTracking tracking, Vessel vessel)
+        {
+            var widgets = AccessTools.Field(typeof(SpaceTracking), "vesselWidgets")
+                .GetValue(tracking) as List<TrackingStationWidget>;
+            if (widgets == null)
+                return null;
+            for (int i = 0; i < widgets.Count; i++)
+            {
+                TrackingStationWidget widget = widgets[i];
+                if (widget != null && widget.vessel == vessel)
+                    return widget;
+            }
+            return null;
+        }
+
         [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
             Description = "#1005: MapRenderProbe reads a real orbit-line active truth (True/False) via OrbitRendererBase.OrbitLine, not a broken reflection sentinel")]
         public IEnumerator MapRenderProbe_ReadsRealLineActiveTruth()

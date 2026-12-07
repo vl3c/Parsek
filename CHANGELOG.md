@@ -21,6 +21,8 @@ Not released yet.
   as a supply route's depot origin. (STORED-NAME-LABELS)
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
   with free money; the button says so. (FACILITY-UPGRADE-EARLIER-THAN-COMMITTED)
+- **Renaming a vessel no longer edits its recordings:** the save keeps the name each was flown
+  under, and Parsek shows the new name over it. (RECORDINGS-IMMUTABLE-NAMES)
 - **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**
   Their Recordings rows line up with the Profile's sections. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
 - **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
@@ -60,6 +62,8 @@ Not released yet.
 
 ### Fixed
 
+- **An EVA hop off the ground no longer shows "Recording STARTED (auto)";** the kerbal's own
+  recording just carries on. (STEAM-1207-LOG-FIXES)
 - **A ghost's map line no longer flashes a piece of its old orbit** as it moves onto the next one.
   (MAP-GHOST-ORBIT-APPLIED-ON-A-TICK)
 - **A ghost on an orbit that dips into the air shows its map line ahead,** not nothing.
@@ -71,6 +75,8 @@ Not released yet.
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
+- **Clicking a ghost's row in the Tracking Station list opens its popup,** like its icon; a ghost
+  not in orbit no longer claims to show an orbit. (TS-GHOST-ROW-CLICK-POPUP)
 - **A career ledger Parsek cannot read is kept as written,** never saved back empty.
   (LEDGER-UNREADABLE-WIPED)
 - **An error while applying the career to the game no longer stops the rest from applying.**

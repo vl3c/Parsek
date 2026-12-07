@@ -142,7 +142,7 @@ namespace Parsek
 
         /// <summary>
         /// The unanchored alias pair from the owner's vessel name decision: the decision name
-        /// and the owner recording's own captured name (else its current name), minus the
+        /// and the owner recording's own captured name (else the name it was recorded with), minus the
         /// owner name itself.
         /// </summary>
         internal static void AddOwnerAliasNames(RewindOwnerStrip strip, Recording owner, VesselNameDecision decision)
@@ -150,7 +150,7 @@ namespace Parsek
             if (!string.IsNullOrEmpty(decision.Name)) strip.OwnerAliasNames.Add(decision.Name);
             string captured = owner.RecordingId != null
                 && decision.CapturedNames.TryGetValue(owner.RecordingId, out string c)
-                ? c : owner.VesselName;
+                ? c : owner.RecordedName;
             if (!string.IsNullOrEmpty(captured)) strip.OwnerAliasNames.Add(captured);
             strip.OwnerAliasNames.Remove(strip.OwnerName ?? "");
         }

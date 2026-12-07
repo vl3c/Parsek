@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-05
+# Pinned from Parsek.dll 2026-12-07
 
 [crossTypeStaticWrites]
 bound = 55
@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 385
+bound = 387
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -95,6 +95,7 @@ keys = [
     "Parsek.CoexistingTreeSiblingSpawn::IsKerbalOrPlacedPartMember(Parsek.RecordingTree,Parsek.Recording)",
     "Parsek.CommittedFutureIndex::FutureKeys(Parsek.CommittedFutureKind,float64)",
     "Parsek.CommittedFutureIndex::LastFuture(Parsek.CommittedFutureKind,string,float64)",
+    "Parsek.CommittedMilestoneClockCursor::get_SeedPassPending()",
     "Parsek.CommittedMilestoneReach::get_MirroredSubjectCount()",
     "Parsek.ContractAcceptWorldEffects::DecideDeferredRescueDrainStep(GameScenes,bool,bool,System.Nullable`1<bool>)",
     "Parsek.ContractSlotReservation::Forecast(Parsek.CommittedFutureIndex,System.Collections.Generic.IEnumerable`1<string>,int32,float64,System.Func`2<int32,int32>)",
@@ -136,6 +137,9 @@ keys = [
     "Parsek.GhostAudioPresets::ResolveEngineAudioClip(Part,int32)",
     "Parsek.GhostCoastAttitudePlan::get_NoseLocal()",
     "Parsek.GhostCoastRun::DefaultRun()",
+    "Parsek.GhostMapPlacementResolver::LogHeadUnavailable(Parsek.Recording,int32,int32,Parsek.Display.PolylineHeadRead)",
+    "Parsek.GhostMapPlacementResolver::PlacementFromPublishedHead(Parsek.Display.PolylineHeadRead,Parsek.Display.PolylineHeadPoint)",
+    "Parsek.GhostMapPlacementResolver::TryResolvePolylineHead(Parsek.Recording,int32,int32,Parsek.Display.PolylineHeadRead,Parsek.Display.PolylineHeadPoint,Parsek.GhostMapPlacementResolver/GhostMapPlacement&)",
     "Parsek.GhostMapPresence::FindTrackingStationSuppressedRecordingIds(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,float64,System.Collections.Generic.IReadOnlyList`1<Parsek.RecordingSupersedeRelation>)",
     "Parsek.GhostMapPresence::GetGhostVessel(uint32)",
     "Parsek.GhostMapPresence::GetTrackingStationGhostRemovalReason(Parsek.Recording,bool,bool,float64)",
@@ -302,6 +306,7 @@ keys = [
     "Parsek.ParsekFlight::ShouldAutoHorizonLock(bool,float64,float64)",
     "Parsek.ParsekFlight::ShouldUseSurfaceRelativeWatchHeading(bool,float64,float64)",
     "Parsek.ParsekFlight::allowAnchorCorrection(string,int32,Parsek.Rendering.AnchorCorrection&)",
+    "Parsek.ParsekGameModeGate::FormatBackupHoldLogLine(string,GameScenes,string)",
     "Parsek.ParsekKSC::GetCareerLedgerAdvanceReasonForKscUT(float64,float64,float64)",
     "Parsek.ParsekKSC::GetLoopIntervalSeconds(Parsek.Recording,int32)",
     "Parsek.ParsekKSC::ShouldShowInKSC(Parsek.Recording)",
@@ -399,15 +404,12 @@ keys = [
     "Parsek.SplitRuleV4/LambertCopy::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.SplitRuleV4/MeasuredCopy::TryPeriodBounds(float64,float64,float64&,float64&)",
     "Parsek.SplitRuleV4/MeasuredCopy::TryRelativeChangeBounds(float64,bool,float64,bool,float64&,float64&)",
-    "Parsek.SplitRuleV4::IsLinkedOldTip(Parsek.Recording,System.Collections.Generic.IEnumerable`1<Parsek.Recording>)",
-    "Parsek.SplitRuleV4::StartAppendedPiece(Parsek.Recording)",
     "Parsek.StockShadowStart::get_AppliedCount()",
     "Parsek.StockShadowStart::get_Known()",
     "Parsek.StockShadowTakeBack::get_EligibleFromCaptureSequence()",
     "Parsek.StockUiReservationPredicates::ExplainFacilityRebuild(Parsek.CommittedFutureIndex,string,System.Collections.Generic.IEnumerable`1<Parsek.FacilityRepairCapture/BuildingRepairInput>,float64,System.Func`2<float64,string>)",
     "Parsek.StockUiReservationPredicates::ExplainFacilityUpgrade(Parsek.CommittedFutureIndex,string,System.Collections.Generic.IEnumerable`1<Parsek.FacilityRepairCapture/BuildingRepairInput>,float64,System.Func`2<float64,string>)",
     "Parsek.StockUiReservationPredicates::ExplainFacilityUpgrade(Parsek.CommittedFutureIndex,string,float64,System.Func`2<float64,string>)",
-    "Parsek.StockUiReservationPredicates::IsFacilityRepairBlocked(Parsek.CommittedFutureIndex,System.Collections.Generic.IEnumerable`1<Parsek.FacilityRepairCapture/BuildingRepairInput>,float64)",
     "Parsek.StrategiesModule::GetActiveStrategyCount()",
     "Parsek.StrategiesModule::GetAvailableSlots()",
     "Parsek.StrategiesModule::IsStrategyActive(string)",
@@ -463,6 +465,7 @@ keys = [
 
 [complexityWatch]
 keys = [
+    "Parsek.CommittedFutureIndex::Build",
     "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::DecideForwardWindowForRecording",
     "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::LateUpdate",
     "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::OnMapCameraPreCull",
