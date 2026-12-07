@@ -159,6 +159,31 @@ namespace Parsek.Tests
             Assert.NotNull(typeof(GhostTrackingVesselIconClickPatch).GetMethod("Postfix", flags));
         }
 
+        [Fact]
+        public void RowReclickPatch_ClearsTheStockSelectedFlagBeforeOnToggle()
+        {
+            // Decompiled KSP 1.12.5: TrackingStationWidget.onToggle(bool st) invokes the row's
+            // click handler only while `selected` is false and `hover` is true; a ghost row's
+            // `selected` is never cleared by stock (SetVessel is blocked for ghosts).
+            MethodInfo onToggle = AccessTools.Method(typeof(TrackingStationWidget), "onToggle", new[] { typeof(bool) });
+            Assert.NotNull(onToggle);
+            Assert.Equal(typeof(bool), AccessTools.Field(typeof(TrackingStationWidget), "selected")?.FieldType);
+            Assert.Equal(typeof(bool), AccessTools.Field(typeof(TrackingStationWidget), "hover")?.FieldType);
+
+            var patch = typeof(GhostTrackingRowReclickPatch).GetCustomAttributes(typeof(HarmonyPatch), false)
+                .Cast<HarmonyPatch>().Single();
+            Assert.Equal(typeof(TrackingStationWidget), patch.info.declaringType);
+            Assert.Equal("onToggle", patch.info.methodName);
+
+            MethodInfo prefix = typeof(GhostTrackingRowReclickPatch).GetMethod(
+                "Prefix", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.NotNull(prefix);
+            ParameterInfo[] ps = prefix.GetParameters();
+            Assert.Equal("___selected", ps[1].Name);
+            Assert.True(ps[1].ParameterType.IsByRef);
+            Assert.Equal("___hover", ps[2].Name);
+        }
+
         // ----- alarm switch index strip (already fixed by GC-13; pinned here) -----
 
         [Fact]

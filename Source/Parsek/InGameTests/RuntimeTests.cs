@@ -6118,7 +6118,7 @@ namespace Parsek.InGameTests
         private const int GhostPopupWaitFrames = 120;
 
         [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
-            Description = "Map icons step 4: an orbiting ghost's 'Ghost: <name>' list row click and its icon click both open the ghost popup")]
+            Description = "Map icons step 4: an orbiting ghost's 'Ghost: <name>' list row click (twice) and its icon click open the ghost popup")]
         public IEnumerator TrackingStationGhostRowAndIconClick_OpenPopup()
         {
             using (var scope = new SyntheticTrackingStationRecordingScope("popup-click"))
@@ -6163,10 +6163,10 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(ghost.vesselName.StartsWith(GhostMapPresence.GhostVesselNamePrefix,
                         System.StringComparison.Ordinal),
                     "The ghost row should carry the 'Ghost: ' name");
-                var rowClick = AccessTools.Field(typeof(TrackingStationWidget), "onClickEventHandler")
-                    .GetValue(row) as Callback<Vessel>;
-                InGameAssert.IsNotNull(rowClick, "The ghost row should have a click handler");
-                rowClick(ghost);
+                InGameAssert.IsNotNull(
+                    AccessTools.Field(typeof(TrackingStationWidget), "onClickEventHandler").GetValue(row),
+                    "The ghost row should have a click handler");
+                ClickTrackingStationRow(row);
 
                 int rowFrames = 0;
                 while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
@@ -6188,6 +6188,28 @@ namespace Parsek.InGameTests
                 InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid),
                     "The ghost popup should close when the selection is cleared");
 
+                // Second click on the same row: stock's widget keeps its `selected` flag after
+                // the first click (SetVessel never runs for a ghost), so only the re-click
+                // patch lets a single click reach the handler again.
+                ClickTrackingStationRow(row);
+                int reclickFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && reclickFrames < GhostPopupWaitFrames)
+                {
+                    reclickFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A second click on the same row should open the ghost popup again within {0} frames",
+                    GhostPopupWaitFrames));
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-reclick-done");
+                closeFrames = 0;
+                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
+                {
+                    closeFrames++;
+                    yield return null;
+                }
+
                 // Icon click: stock's own icon click handler.
                 AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")
                     .Invoke(tracking, new object[] { ghost });
@@ -6208,8 +6230,28 @@ namespace Parsek.InGameTests
 
                 ParsekLog.Info("TestRunner",
                     string.Format(CultureInfo.InvariantCulture,
-                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} iconFrames={2}",
-                        ghostPid, rowFrames, iconFrames));
+                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3}",
+                        ghostPid, rowFrames, reclickFrames, iconFrames));
+            }
+        }
+
+        /// <summary>
+        /// A player's click on a list row as stock's widget sees it: the mouse is over the row
+        /// and its Toggle reports on. Calls the (Harmony-patched) <c>onToggle</c>, so the row's
+        /// <c>selected</c> / <c>hover</c> gates run as in a real click.
+        /// </summary>
+        private static void ClickTrackingStationRow(TrackingStationWidget row)
+        {
+            FieldInfo hover = AccessTools.Field(typeof(TrackingStationWidget), "hover");
+            hover.SetValue(row, true);
+            try
+            {
+                AccessTools.Method(typeof(TrackingStationWidget), "onToggle", new[] { typeof(bool) })
+                    .Invoke(row, new object[] { true });
+            }
+            finally
+            {
+                hover.SetValue(row, false);
             }
         }
 

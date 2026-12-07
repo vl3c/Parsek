@@ -965,6 +965,38 @@ namespace Parsek.Patches
         }
     }
 
+    /// <summary>
+    /// A second click on the same ghost list row opens the popup again. Decompiled KSP
+    /// 1.12.5 <c>TrackingStationWidget.onToggle(bool st)</c> invokes the row's click handler
+    /// only when the widget is not yet <c>selected</c> and the mouse is over it, then sets
+    /// <c>selected</c>; afterwards only a double-click reaches the handler. Stock clears
+    /// <c>selected</c> through <c>SpaceTracking.SetVessel</c>'s <c>SetAllTogglesOff</c>,
+    /// which never runs for a ghost (<see cref="GhostTrackingSetVesselPatch"/> blocks it),
+    /// so without this the ghost row stays <c>selected</c> and a later single click does
+    /// nothing. The Prefix clears <c>selected</c> on a ghost row under the mouse, so every
+    /// click on it reaches <c>RequestVessel</c> as a fresh row click.
+    /// </summary>
+    [HarmonyPatch(typeof(TrackingStationWidget), "onToggle")]
+    internal static class GhostTrackingRowReclickPatch
+    {
+        static void Prefix(TrackingStationWidget __instance, ref bool ___selected, bool ___hover)
+        {
+            if (!___selected || !___hover || __instance == null)
+                return;
+            Vessel v = __instance.vessel;
+            if (v == null || !GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                return;
+
+            ___selected = false;
+            ParsekLog.Verbose("GhostMap",
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Tracking Station ghost row re-click: cleared the row's selected flag so the click reaches RequestVessel: vessel='{0}' pid={1}",
+                    v.vesselName ?? "(unknown)",
+                    v.persistentId));
+        }
+    }
+
     [HarmonyPatch(typeof(SpaceTracking), "OnRecoverConfirm")]
     internal static class GhostTrackingRecoverPatch
     {
