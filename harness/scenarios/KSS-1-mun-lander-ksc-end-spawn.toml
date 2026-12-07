@@ -163,8 +163,10 @@ allowedAnomalies = []
 # cut inside the transfer at 4896.5 (transfer | transfer), the Mun capture at 21592.9
 # (transfer | orbit) and the descent burn at 21774.2 (orbit | descent). Derived by xUnit
 # `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`;
-# this was `count = { min = 13, max = 13 }`.
-count = { min = 16, max = 16 }
+# this was `count = { min = 13, max = 13 }`. Widened to 15 to 16 with B13 after B13's first
+# version-4 flight (2026-12-06_2324: 15 rows, a 60 s Mun parking stay is one maneuver with
+# the capture and the descent burn, so no orbit row; see B13's window).
+count = { min = 15, max = 16 }
 
 [expectations.logContracts]
 required = [

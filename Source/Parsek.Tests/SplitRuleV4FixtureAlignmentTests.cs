@@ -96,14 +96,17 @@ namespace Parsek.Tests
             // (8.0 item 2, guards G1 / G3), so no version-4 cut may be placed.
             new Lane { Spec = "B46-minmus-mun-transfer", Host = "minmus-mun-recorded", ExactCount = false,
                 Required = new[] { JudgedToken, OrganizedToken }, Forbidden = new[] { CutPlacedToken } },
-            new Lane { Spec = "B13-mun-landing", Host = "mun-landing-recorded", ExactCount = true,
+            // B13 and KSS-1 hold 15 or 16: a Mun parking stay under the 120 s maneuver gap is one
+            // maneuver with the capture and the descent burn (B13's first version-4 flight,
+            // 2026-12-06_2324, parked 60 s and read 15; the fixture's flight parked 181 s).
+            new Lane { Spec = "B13-mun-landing", Host = "mun-landing-recorded", ExactCount = false,
                 Required = new[] { JudgedToken, OrganizedToken, CutPlacedToken, DescentRowToken } },
             // Exact windows the flip moves (their produced save's version-3 row count equals the
             // window each was re-pinned to after its version-3 flight).
             new Lane { Spec = "B11-mun-orbit", Host = "mun-orbit-recorded-v3", ExactCount = true },
             new Lane { Spec = "CS-5-career-mun-flyby", Host = "cs-career-mun1", ExactCount = true },
             // B13's flight verbatim before its Rewind-to-Launch, so B13's produced save.
-            new Lane { Spec = "KSS-1-mun-lander-ksc-end-spawn", Host = "mun-landing-recorded", ExactCount = true },
+            new Lane { Spec = "KSS-1-mun-lander-ksc-end-spawn", Host = "mun-landing-recorded", ExactCount = false },
             // A career continuation: the template's own trees keep their stamped rows.
             new Lane { Spec = "CS-6-career-mun-orbit", Host = "cs-career-mun2", ExactCount = true },
             new Lane { Spec = "CS-6c-career-mun-science", Host = "cs-career-mun4", ExactCount = true },

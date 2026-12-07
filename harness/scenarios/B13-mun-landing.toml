@@ -560,7 +560,14 @@ allowedAnomalies = []
 # `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`,
 # which reds while this window and that count differ; the same save's version-3 count
 # is 13, the window the 2026-11-22 flight measured. This was `count = { min = 13, max = 13 }`.
-count = { min = 16, max = 16 }
+# FIRST FLIGHT ON THE VERSION-4 BUILD (2026-12-06_2324, 496c94ba8): 15, PARSEK-FAIL against
+# the exact 16, no product fault. That flight held its Mun parking orbit 60 s (mission PARK
+# dwell from 21586.4, descent from 21646.6); the fixture's flight held it about 181 s.
+# Burns under the 120 s maneuver gap are one maneuver (design 3.4, owner plan step 1), so
+# the capture and the descent burn were judged as one (E -> F, rule L4, one cut at the
+# capture's start) and the parking orbit got no row of its own. The window takes both
+# readings: 15 when the Mun parking stay is under 120 s, 16 when it is longer.
+count = { min = 15, max = 16 }
 
 [expectations.logContracts]
 # Every token below is sourced from the ACTUAL emitting ParsekLog call site.
