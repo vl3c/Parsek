@@ -527,7 +527,14 @@ namespace Parsek
                 lastLandedUt: lastLandedUT,
                 currentUt: currentUT,
                 landedSettleThreshold: LandedSettleThreshold,
-                suppressForTimeJumpTransient: suppressLaunchAutoRecordForTimeJump);
+                suppressForTimeJumpTransient: suppressLaunchAutoRecordForTimeJump,
+                postSwitchWatchOwnsActiveVessel: ParsekFlightPostSwitchAutoRecord.PostSwitchWatchOwnsLaunchStart(
+                    watchArmed: postSwitchAutoRecord != null,
+                    watchVesselPid: postSwitchAutoRecord?.VesselPid ?? 0u,
+                    watchTrackedInActiveTree: postSwitchAutoRecord?.TrackedInActiveTree ?? false,
+                    activeVesselPid: data.host?.persistentId ?? 0u,
+                    hasActiveTree: activeTree != null,
+                    activeTreeActiveRecordingId: activeTree?.ActiveRecordingId));
 
             switch (launchDecision)
             {
@@ -558,6 +565,14 @@ namespace Parsek
                     ParsekLog.Verbose("Flight", "OnVesselSituationChange: auto-record disabled in settings");
                     return;
 
+                case AutoRecordLaunchDecision.SkipPostSwitchWatchOwns:
+                    ParsekLog.Verbose("Flight",
+                        $"OnVesselSituationChange: launch auto-record left to the post-switch watch " +
+                        $"({data.from} -> {data.to}) for '{data.host?.vesselName ?? "null"}' " +
+                        $"pid={data.host?.persistentId ?? 0u}: the tree has no active recording, " +
+                        "the watch promotes this member's own recording");
+                    return;
+
                 case AutoRecordLaunchDecision.SkipTimeJumpTransient:
                     ParsekLog.Info("Flight",
                         $"OnVesselSituationChange: suppressing time-jump transient ({data.from} → {data.to}) " +
@@ -568,6 +583,12 @@ namespace Parsek
 
             StartRecording(suppressStartScreenMessage: true,
                 fromPrelaunchTransition: launchDecision == AutoRecordLaunchDecision.StartFromPrelaunch);
+            if (!IsRecording)
+            {
+                ParsekLog.Verbose("Flight",
+                    $"Auto-record not started ({data.from} -> {data.to}): StartRecording declined");
+                return;
+            }
             Log($"Auto-record started ({data.from} → {data.to})");
             ScreenMessage("Recording STARTED (auto)", 2f);
         }
