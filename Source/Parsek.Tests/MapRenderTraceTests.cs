@@ -730,13 +730,13 @@ namespace Parsek.Tests
         public void ReconcilePolylineOverlap_NotOwning_ReturnsEmpty()
         {
             Assert.Equal(string.Empty,
-                MapRenderTrace.ReconcilePolylineOverlap(false, "True", "OBJ"));
+                MapRenderTrace.ReconcilePolylineOverlap(false, "True", "OBJ", null));
         }
 
         [Fact]
         public void ReconcilePolylineOverlap_OwningWithIconShown_Flags()
         {
-            string overlap = MapRenderTrace.ReconcilePolylineOverlap(true, "False", "OBJ");
+            string overlap = MapRenderTrace.ReconcilePolylineOverlap(true, "False", "OBJ", null);
             Assert.Contains("proto-icon-shown-while-polyline-owns", overlap);
             Assert.Contains("drawIcons=OBJ", overlap);
         }
@@ -745,13 +745,13 @@ namespace Parsek.Tests
         public void ReconcilePolylineOverlap_OwningWithIconNone_NoOverlap()
         {
             Assert.Equal(string.Empty,
-                MapRenderTrace.ReconcilePolylineOverlap(true, "False", "NONE"));
+                MapRenderTrace.ReconcilePolylineOverlap(true, "False", "NONE", null));
         }
 
         [Fact]
         public void ReconcilePolylineOverlap_OwningWithLineActive_Flags()
         {
-            string overlap = MapRenderTrace.ReconcilePolylineOverlap(true, "True", "NONE");
+            string overlap = MapRenderTrace.ReconcilePolylineOverlap(true, "True", "NONE", null);
             Assert.Contains("orbit-line-active-while-polyline-owns", overlap);
         }
 
@@ -760,7 +760,160 @@ namespace Parsek.Tests
         {
             // line facet dormant until the OrbitLine reflection is fixed; icon NONE => no overlap.
             Assert.Equal(string.Empty,
-                MapRenderTrace.ReconcilePolylineOverlap(true, "(field-missing)", "NONE"));
+                MapRenderTrace.ReconcilePolylineOverlap(true, "(field-missing)", "NONE", null));
+        }
+
+        // ---- polyline-orbit-overlap x the placement record (map icons step 6) ----
+
+        [Fact]
+        public void ReconcilePolylineOverlap_PlacedIconWhilePolylineOwns_IsTheIntendedState()
+        {
+            // A Placed frame shows the stock icon (OBJ) at the pose the placement pass put on
+            // Parsek's line, line off: not an overlap.
+            Assert.Equal(string.Empty,
+                MapRenderTrace.ReconcilePolylineOverlap(true, "False", "OBJ", GhostIconMode.Placed));
+        }
+
+        [Fact]
+        public void ReconcilePolylineOverlap_ConicIconWhilePolylineOwns_StillFlags()
+        {
+            string overlap = MapRenderTrace.ReconcilePolylineOverlap(
+                true, "False", "OBJ", GhostIconMode.Conic);
+            Assert.Contains("proto-icon-shown-while-polyline-owns", overlap);
+            Assert.Contains("mode=Conic", overlap);
+        }
+
+        [Fact]
+        public void ReconcilePolylineOverlap_NoRecordThisFrame_IconStillFlags()
+        {
+            string overlap = MapRenderTrace.ReconcilePolylineOverlap(true, "False", "OBJ", null);
+            Assert.Contains("proto-icon-shown-while-polyline-owns(drawIcons=OBJ,mode=none)", overlap);
+        }
+
+        [Theory]
+        [InlineData((int)GhostIconMode.Fallback)]
+        [InlineData((int)GhostIconMode.Hidden)]
+        public void ReconcilePolylineOverlap_IconOnAModeThatShowsNone_StillFlags(int mode)
+        {
+            Assert.Contains("proto-icon-shown-while-polyline-owns",
+                MapRenderTrace.ReconcilePolylineOverlap(true, "False", "OBJ", (GhostIconMode)mode));
+        }
+
+        [Fact]
+        public void ReconcilePolylineOverlap_PlacedWithLineActive_FlagsTheLineOnly()
+        {
+            string overlap = MapRenderTrace.ReconcilePolylineOverlap(
+                true, "True", "OBJ", GhostIconMode.Placed);
+            Assert.Contains("orbit-line-active-while-polyline-owns", overlap);
+            Assert.DoesNotContain("proto-icon-shown", overlap);
+        }
+
+        [Fact]
+        public void ReconcilePolylineOverlap_PlacedWithNodesOn_StillFlags()
+        {
+            // A Placed icon is OBJ only: AP / PE nodes would sit on the carrier orbit.
+            string overlap = MapRenderTrace.ReconcilePolylineOverlap(
+                true, "False", "ALL", GhostIconMode.Placed);
+            Assert.Contains("proto-icon-shown-while-polyline-owns(drawIcons=ALL,mode=Placed)", overlap);
+        }
+
+        // ---- the body-orbit truth key x the placement record (map icons step 6) ----
+
+        [Fact]
+        public void BuildBodyOrbitTruthKey_PlacedCarrier_KeysOnTheBodyAlone()
+        {
+            // The Placed writer reseeds the carrier every frame: two frames with different elements
+            // are one key, so the truth line does not emit once per frame.
+            string a = MapRenderTrace.BuildBodyOrbitTruthKey("Kerbin", 700_000.0, 0.10, true);
+            string b = MapRenderTrace.BuildBodyOrbitTruthKey("Kerbin", 690_123.0, 0.97, true);
+            Assert.Equal(a, b);
+            Assert.Equal("Kerbin|" + MapRenderTrace.PlacedCarrierOrbitToken, a);
+            // A body change while Placed, and leaving Placed, are changes.
+            Assert.NotEqual(a, MapRenderTrace.BuildBodyOrbitTruthKey("Mun", 700_000.0, 0.10, true));
+            Assert.NotEqual(a, MapRenderTrace.BuildBodyOrbitTruthKey("Kerbin", 700_000.0, 0.10, false));
+        }
+
+        [Fact]
+        public void BuildBodyOrbitTruthKey_Conic_KeysOnTheElements()
+        {
+            Assert.Equal("Kerbin|700000|0.1000",
+                MapRenderTrace.BuildBodyOrbitTruthKey("Kerbin", 700_000.0, 0.10, false));
+            Assert.NotEqual(
+                MapRenderTrace.BuildBodyOrbitTruthKey("Kerbin", 700_000.0, 0.10, false),
+                MapRenderTrace.BuildBodyOrbitTruthKey("Kerbin", 710_000.0, 0.10, false));
+        }
+
+        // ---- the icon position check x the placement record (map icons step 6) ----
+
+        [Fact]
+        public void ResolveIconPositionCheck_PlacedLoopedGhost_UsesTheRecordPose_NeverTheOrbit()
+        {
+            // A looped Placed ghost: no drive record (the Placed re-apply returns before it), so the
+            // orbit path would evaluate the carrier at currentUT - loopShift. The check must be the
+            // record pose, on a lift frame too.
+            Assert.Equal(MapRenderTrace.IconPositionCheck.PlacedPose,
+                MapRenderTrace.ResolveIconPositionCheck(
+                    placedThisFrame: true, hasOrbit: true, iconSuppressed: false, suppressionLifted: false));
+            Assert.Equal(MapRenderTrace.IconPositionCheck.PlacedPose,
+                MapRenderTrace.ResolveIconPositionCheck(
+                    placedThisFrame: true, hasOrbit: true, iconSuppressed: false, suppressionLifted: true));
+            // ... and the reference UT the orbit path would have used is the shifted clock, which is
+            // what the record pose replaces.
+            Assert.Equal(1000.0 - 600.0,
+                MapRenderTrace.ResolveIconReferenceUT(false, double.NaN, 1000.0, false, 600.0), 9);
+        }
+
+        [Theory]
+        [InlineData(true, false, false, (int)MapRenderTrace.IconPositionCheck.OrbitReference)]
+        [InlineData(false, false, false, (int)MapRenderTrace.IconPositionCheck.None)]
+        [InlineData(true, true, false, (int)MapRenderTrace.IconPositionCheck.None)]
+        [InlineData(true, false, true, (int)MapRenderTrace.IconPositionCheck.None)]
+        public void ResolveIconPositionCheck_NotPlaced_KeepsTheOrbitRule(
+            bool hasOrbit, bool suppressed, bool lifted, int expected)
+        {
+            Assert.Equal((MapRenderTrace.IconPositionCheck)expected,
+                MapRenderTrace.ResolveIconPositionCheck(false, hasOrbit, suppressed, lifted));
+        }
+
+        [Fact]
+        public void IsPlacedIconOffPose_IconAtItsRecordPose_NoAnomaly()
+        {
+            double tol = MapRenderTrace.PlacedIconPoseToleranceMeters(700_000.0);
+            Assert.False(MapRenderTrace.IsPlacedIconOffPose(
+                hasPose: true, misplacedMeters: 0.5, toleranceMeters: tol,
+                currentFrame: 100, floatingOriginShiftFrame: int.MinValue, timeJumpSettling: false));
+        }
+
+        [Fact]
+        public void IsPlacedIconOffPose_IconAwayFromItsRecordPose_Flags()
+        {
+            double tol = MapRenderTrace.PlacedIconPoseToleranceMeters(700_000.0);
+            Assert.True(MapRenderTrace.IsPlacedIconOffPose(
+                hasPose: true, misplacedMeters: 50_000.0, toleranceMeters: tol,
+                currentFrame: 100, floatingOriginShiftFrame: int.MinValue, timeJumpSettling: false));
+        }
+
+        [Fact]
+        public void IsPlacedIconOffPose_SkipsNoPose_Rebase_TimeJump_AndNaN()
+        {
+            Assert.False(MapRenderTrace.IsPlacedIconOffPose(false, 1e9, 10.0, 100, int.MinValue, false));
+            Assert.False(MapRenderTrace.IsPlacedIconOffPose(true, 1e9, 10.0, 100, 100, false));
+            Assert.False(MapRenderTrace.IsPlacedIconOffPose(true, 1e9, 10.0, 100, int.MinValue, true));
+            Assert.False(MapRenderTrace.IsPlacedIconOffPose(true, double.NaN, 10.0, 100, int.MinValue, false));
+            // Outside the rebase window it judges again.
+            Assert.True(MapRenderTrace.IsPlacedIconOffPose(true, 1e9, 10.0, 100, 90, false));
+        }
+
+        [Fact]
+        public void PlacedIconPoseToleranceMeters_FloorNearTheOrigin_RelativeFarAway()
+        {
+            Assert.Equal(MapRenderTrace.PlacedIconPoseFloorMeters,
+                MapRenderTrace.PlacedIconPoseToleranceMeters(1_000.0));
+            // Heliocentric distance: about 4.8 km at 1e10 m, above the float grid there.
+            double far = MapRenderTrace.PlacedIconPoseToleranceMeters(1e10);
+            Assert.InRange(far, 4_000.0, 5_000.0);
+            Assert.Equal(MapRenderTrace.PlacedIconPoseFloorMeters,
+                MapRenderTrace.PlacedIconPoseToleranceMeters(double.NaN));
         }
 
         // ---- IMGUI marker-surface emit ----

@@ -238,6 +238,10 @@ namespace Parsek.Tests
             Assert.True(lift >= 0 && check > lift);
             string gate = src.Substring(lift, check - lift);
             Assert.Contains("if (suppressionLifted", gate);
+            // A Placed lift (map icons step 6) sits at its record pose, never on a seed conic: the
+            // Placed re-apply records no propagate UT, so without this conjunct every Placed lift
+            // with a fresh StockConic seed would be judged against that seed.
+            Assert.Contains("&& !placedThisFrame", gate);
             // Freshness 0: a record of an earlier frame is not a placement on the lift frame.
             Assert.Contains("!GhostMapPresence.TryGetFreshIconDrivePropagateUT(", gate);
             Assert.Contains("pid, frame, 0, out _", gate);

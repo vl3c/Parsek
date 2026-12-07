@@ -16039,13 +16039,20 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1012 -> 1021 when the M-A7 recorder hooks landed above it in the same file;
         # 1021 -> 1079 (2026-08-28) when the line-blink TracedPath-handoff exemption
         # landed above it; 1079 -> 1089 (2026-11-24) when the lift-frame check landed
-        # above it. The raise site itself is unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1089",
+        # above it; 1089 -> 1100 (2026-12-07) when the placement record read of map
+        # icons step 6 landed above it. The raise site itself is unchanged each time.
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1100",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
-        # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1427",
+        # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
+        # (1427 -> 1488 on 2026-12-07, the Placed-pose check landed above it).
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1488",
                       self.raised.get("icon-teleport", []))
+        # A Placed icon away from its placement record's pose (map icons step 6,
+        # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
+        # with a PLACED-OFF-POSE lead.
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1438",
+                      self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities. The raise site itself is unchanged.
         self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:177",
@@ -16089,7 +16096,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:544"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:737"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2506")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2567")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")

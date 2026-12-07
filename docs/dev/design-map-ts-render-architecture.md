@@ -1089,6 +1089,11 @@ or `TracedPathTreatment`.
   inside-atmosphere test when the record has a pose (`GhostIconPlacement.ResolveInsideAtmosphere`),
   else the orbit's own altitude; it no longer reads `staticPressurekPa`, which stock does not
   refresh for an unloaded ghost.
+- The map render tracer reads the record too (`design-map-ts-render-tracer.md` Appendix A,
+  `MapRenderProbe.cs`): `polyline-orbit-overlap` does not raise on a `Placed` icon, and a `Placed`
+  icon's position is checked against the record's pose (`PLACED-OFF-POSE` on `icon-off-orbit`),
+  never against its carrier orbit, and the `body-orbit` truth line keys a `Placed` frame on its
+  body alone, since the carrier's elements change every frame.
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 

@@ -41,10 +41,25 @@ namespace Parsek.Patches
                 return;
             __state = ___target;
             ___target = null;
-            ParsekLog.VerboseRateLimited("GhostIconPlace", "approach-marks-" + pid,
-                "Target approach marks dropped: pid=" + pid + " mode=" + mode
-                + " (the ghost is not on its conic)", 5.0);
+            ParsekLog.VerboseRateLimitedComposed("GhostIconPlace", DropKey,
+                new DropLog { Pid = pid, Mode = mode }, DropFormatter, 5.0);
         }
+
+        // One key for every pid (the targeter has one target), composed once: a steady targeted
+        // ghost off its conic allocates nothing on the frames the rate limit swallows.
+        private static readonly string DropKey = ParsekLog.ComposeKey("GhostIconPlace", "approach-marks");
+
+        private struct DropLog
+        {
+            public uint Pid;
+            public GhostIconMode Mode;
+        }
+
+        // Captures nothing: a rate-limited frame builds no string.
+        private static readonly Func<DropLog, string> DropFormatter = d => string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "Target approach marks dropped: pid={0} mode={1} (the ghost is not on its conic)",
+            d.Pid, d.Mode);
 
         static Exception Finalizer(Exception __exception, ref OrbitDriver ___target, OrbitDriver __state)
         {
