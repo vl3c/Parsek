@@ -579,6 +579,15 @@ reason = "the real lit lamp draws a Waterfall flare and beam the ghost does not 
 todo = "GHOST-WATERFALL-LIGHT-FX-MISSING"
 
 [[accepted]]
+case = "spotlight2--dark--lit--b21217c2"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+kind = "defect"
+reason = "the hidden legacy Illuminator Mk2's real lamp builds no Waterfall flare in the sweep, though its config, model and template match the v2 part that does; the ghost builds it from the config"
+todo = "GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT"
+
+[[accepted]]
 case = "grapplingdevice--basic--deployed--0b9f7e7b"
 profile = "stock-minimal"
 view = "*"
