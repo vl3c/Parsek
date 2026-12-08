@@ -19925,7 +19925,7 @@ class FrameProbeSourceSyncTests(unittest.TestCase):
             pins = [r for r in required if "frameprobe label=%s " % label in r]
             self.assertEqual(1, len(pins), label)
             # No value is pinned: the regex stops after the frame count.
-            self.assertTrue(pins[0].endswith("frames=600 "), pins[0])
+            self.assertTrue(pins[0].endswith("frames=180 "), pins[0])
         self.assertTrue(hlib.validate_spec(spec, load_registry()).ok)
 
 
