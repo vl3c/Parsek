@@ -247,10 +247,10 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   from its own warp-in attitude only; the watch hand-off ease covers the rest.
 - A run whose end frame is off the velocity line by more than about 72 deg (a normal or radial
   burn) coasts engines-behind and turns before the burn (rule 3).
-- A loop cycle with no phasing knob (`bodyFixedShiftSeconds` 0) appears to decode the aligned
+- A loop cycle with no phasing knob (`bodyFixedShiftSeconds` 0) decodes the aligned
   attitude against the conic at the recorded UT while the Recorded frames and the pre-turn
   target are held to the body's current rotation, so the two disagree by the body's extra
-  rotation over the loop offset (inferred from the readings, not yet traced in code). GA-2's host (Minmus, 241.2 deg over 1,077,471 s) reproduces its first
+  rotation over the loop offset (confirmed in the loop placement code 2026-12-08). GA-2's host (Minmus, 241.2 deg over 1,077,471 s) reproduces its first
   flight's 114.4 deg pre-turn to 0.1 deg offline (114.5), and the same turn is the ~170 km
   position jump that makes its warp-out seam a teleport. The roll does not change it (the
   recorded roll there is -1.0 deg); GA-2's pre-turn gate reds until the loop places the conic
