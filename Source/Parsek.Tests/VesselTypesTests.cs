@@ -665,11 +665,14 @@ namespace Parsek.Tests
         }
 
         private List<string> ArmGhost(Recording rec, bool inFlight, RecordingTree universe)
+            => ArmGhost(rec, inFlight ? GameScenes.FLIGHT : GameScenes.SPACECENTER, universe);
+
+        private List<string> ArmGhost(Recording rec, GameScenes scene, RecordingTree universe)
         {
             var locks = new List<string>();
             VesselNameGhostRename.RemoveControlLockForTesting = id => locks.Add(id);
             VesselNameGhostRename.GhostRecordingProviderForTesting = pid => rec;
-            VesselNameGhostRename.InFlightProviderForTesting = () => inFlight;
+            VesselNameGhostRename.SceneProviderForTesting = () => scene;
             VesselNameGhostRename.UniverseProviderForTesting = () => new[] { universe };
             return locks;
         }
@@ -707,13 +710,14 @@ namespace Parsek.Tests
             Assert.Equal(VesselNameGhostRename.OutcomeUnchanged, same);
             Assert.Equal(new[] { "vesselRenameDialog" }, locks.ToArray());
 
-            // Outside FLIGHT (PR 4 owns the Tracking Station): refused, unlocked.
+            // Outside FLIGHT and the Tracking Station: refused, unlocked.
             locks = ArmGhost(a, false, t);
             Assert.False(VesselNameGhostRename.OnGhostRenameAccepted(900u, prefix + "Courier", VesselType.Relay,
                 "Elsewhere", VesselType.Relay, refresh, out string outside));
-            Assert.Equal(VesselNameGhostRename.OutcomeOutsideFlight, outside);
+            Assert.Equal(VesselNameGhostRename.OutcomeWrongScene, outside);
             Assert.Single(locks);
             Assert.Equal("Courier", a.VesselName);
+            Assert.Equal(VesselNameGhostRename.OutcomeWrongScene, VesselNameGhostRename.LastAccept.Outcome);
 
             // No recording: refused, unlocked.
             locks = ArmGhost(null, true, t);
@@ -790,6 +794,54 @@ namespace Parsek.Tests
             Assert.Equal(VesselType.Station, GhostMapPresence.ResolveVesselType(a.VesselSnapshot, "a"));
             Assert.Equal(VesselType.Debris, GhostMapPresence.ResolveVesselType(deb.VesselSnapshot, "d"));
             Assert.Equal(VesselType.Ship, GhostMapPresence.ResolveVesselType(a.VesselSnapshot, null));
+        }
+
+        // catches: the Tracking Station's ghost accept refused as an outside-FLIGHT accept
+        // (ruling 11: the Vessel Info panel there renames the ship too), and any scene other
+        // than FLIGHT or the Tracking Station recording a rename.
+        [Fact]
+        public void GhostAccept_InTheTrackingStation_RenamesTheShip_OtherScenesRefuse()
+        {
+            Assert.True(VesselNameGhostRename.IsGhostRenameScene(GameScenes.FLIGHT));
+            Assert.True(VesselNameGhostRename.IsGhostRenameScene(GameScenes.TRACKSTATION));
+            Assert.False(VesselNameGhostRename.IsGhostRenameScene(GameScenes.SPACECENTER));
+            Assert.False(VesselNameGhostRename.IsGhostRenameScene(GameScenes.EDITOR));
+            Assert.False(VesselNameGhostRename.IsGhostRenameScene(GameScenes.MAINMENU));
+            Assert.False(VesselNameGhostRename.IsGhostRenameScene(GameScenes.LOADING));
+
+            Recording a = Rec("a", "Relay", 0, 10, pid: 1, guid: G1, type: "Relay");
+            RecordingTree t = Tree("T", a);
+            UseUniverse(t);
+            string prefix = GhostMapPresence.GhostVesselNamePrefix;
+
+            List<string> locks = ArmGhost(a, GameScenes.EDITOR, t);
+            Assert.False(VesselNameGhostRename.OnGhostRenameAccepted(900u, prefix + "Relay", VesselType.Relay,
+                "Editor Name", VesselType.Probe, null, out string editor));
+            Assert.Equal(VesselNameGhostRename.OutcomeWrongScene, editor);
+            Assert.Empty(VesselNameStore.Decisions);
+            Assert.Equal(new[] { "vesselRenameDialog" }, locks.ToArray());
+
+            locks = ArmGhost(a, GameScenes.TRACKSTATION, t);
+            Action refresh = () => locks.Add("refresh:" + a.VesselName);
+            GhostRenameDialogSeed seed = VesselNameGhostRename.BuildDialogSeedForGhost(900u, prefix + "Relay", VesselType.Relay);
+            Assert.Equal("Relay", seed.Name);
+            Assert.Equal(VesselType.Relay, seed.Type);
+            Assert.True(VesselNameGhostRename.OnGhostRenameAccepted(900u, prefix + "Relay", VesselType.Relay,
+                prefix + "TS Courier", VesselType.Probe, refresh, out string ts));
+            Assert.Equal(VesselNameGhostRename.OutcomeRecorded, ts);
+            Assert.Equal(new[] { "refresh:TS Courier", "vesselRenameDialog" }, locks.ToArray());
+            VesselNameDecision d = Assert.Single(VesselNameStore.Decisions);
+            Assert.Equal("TS Courier", d.Name);
+            Assert.Equal(VesselNameSource.ParsekRename, d.Source);
+            Assert.Equal(VesselType.Probe, d.TypeRow.Type);
+            Assert.Equal(900u, VesselNameGhostRename.LastAccept.Pid);
+            Assert.Equal("a", VesselNameGhostRename.LastAccept.RecordingId);
+            Assert.Equal(VesselNameGhostRename.OutcomeRecorded, VesselNameGhostRename.LastAccept.Outcome);
+            Assert.Contains(logLines, l => l.Contains("[INFO][VesselNames]") && l.Contains("Ghost rename accept: pid=900")
+                && l.Contains("scene=TRACKSTATION outcome=recorded"));
+
+            VesselNameGhostRename.ClearLastAccept();
+            Assert.Null(VesselNameGhostRename.LastAccept);
         }
 
         // catches: a ghost rename recorded as a stock rename, which the stock revert of the

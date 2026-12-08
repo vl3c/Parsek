@@ -280,7 +280,7 @@ leaks = [
     "Parsek.MissionControlStockUi::SyncGreyedButtons -> game:UnityEngine.Object",
     "Parsek.MissionControlStockUi::SyncGreyedButtons -> game:UnityEngine.UI.Button",
     "Parsek.MissionControlStockUi::TabForDisplayMode -> game:KSP.UI.Screens.MissionControl/DisplayMode",
-    "Parsek.VesselNameGhostRename::ReadInFlightCore -> game:HighLogic",
+    "Parsek.VesselNameGhostRename::ReadSceneCore -> game:HighLogic",
     "Parsek.VesselNameGhostRename::RemoveControlLockCore -> game:InputLockManager",
     "Parsek.VesselNameLiveSync::GatherLiveVesselsCore -> game:FlightGlobals",
     "Parsek.VesselNameLiveSync::GatherLiveVesselsCore -> game:HighLogic",

@@ -4328,6 +4328,15 @@ RENAMEVESSEL_PID_KEY = "pid"
 RENAMEVESSEL_PART_KEY = "part"
 RENAMEVESSEL_PRIORITY_KEY = "priority"
 RENAMEVESSEL_PRIORITY_MAX_DEFAULT = 20
+# The ghost rename: `rec=` (a committed recording id with a ghost map vessel in this scene)
+# renames the ship that ghost replays through stock's own UI and excludes `pid=` and the
+# part-naming pair; `type=` needs `rec=` and names one of the ship types a ghost's rename
+# dialog may show (TestCommandRenameVessel.GhostTypeValues, case-sensitive).
+RENAMEVESSEL_REC_KEY = "rec"
+RENAMEVESSEL_TYPE_KEY = "type"
+RENAMEVESSEL_GHOST_TYPES: Tuple[str, ...] = (
+    "Ship", "Plane", "Lander", "Probe", "Relay", "Rover", "Station", "Base",
+)
 RENAMEVESSEL_REASONS: Tuple[str, ...] = (
     "renamevessel-name-arg-missing", "renamevessel-name-arg-invalid",
     "renamevessel-pid-arg-invalid", "renamevessel-priority-arg-missing",
@@ -4337,6 +4346,10 @@ RENAMEVESSEL_REASONS: Tuple[str, ...] = (
     "renamevessel-vessel-unloaded", "renamevessel-part-not-found",
     "renamevessel-part-ambiguous", "renamevessel-part-naming-unavailable",
     "renamevessel-accept-unavailable",
+    "renamevessel-rec-with-pid", "renamevessel-rec-with-part",
+    "renamevessel-type-without-rec", "renamevessel-type-arg-invalid",
+    "renamevessel-ghost-map-closed", "renamevessel-ghost-not-found",
+    "renamevessel-ghost-panel-unavailable",
 )
 
 
@@ -4345,7 +4358,9 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
     must not be blank (the seam answers REJECTED renamevessel-name-arg-missing /
     -arg-invalid), and an OPTIONAL literal ``pid=`` must be an ASCII decimal in
     1..4294967295 (Recover's grammar); a ``${step.field}`` handle in either is checked by
-    the R10 static tier and resolved at run time."""
+    the R10 static tier and resolved at run time. The ghost rename's ``rec=`` excludes
+    ``pid=`` and the part-naming pair, and ``type=`` needs ``rec=`` and names one of
+    RENAMEVESSEL_GHOST_TYPES."""
     errors: List[str] = []
     raw_name = step_args.get(RENAMEVESSEL_NAME_KEY)
     if raw_name is None or str(raw_name) == "":
@@ -4386,6 +4401,32 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
             "slider); the seam answers REJECTED renamevessel-priority-arg-invalid"
             % (index, RENAMEVESSEL_PRIORITY_KEY, raw_priority,
                RENAMEVESSEL_PRIORITY_MAX_DEFAULT))
+    raw_rec = step_args.get(RENAMEVESSEL_REC_KEY)
+    raw_type = step_args.get(RENAMEVESSEL_TYPE_KEY)
+    has_rec = raw_rec is not None and str(raw_rec) != ""
+    has_type = raw_type is not None and str(raw_type) != ""
+    if has_type and not has_rec:
+        errors.append(
+            "driver.steps[%d].args.%s: given without %s=; the seam answers REJECTED "
+            "renamevessel-type-without-rec"
+            % (index, RENAMEVESSEL_TYPE_KEY, RENAMEVESSEL_REC_KEY))
+    elif has_rec:
+        raw_pid_text = "" if raw_pid is None else str(raw_pid)
+        if raw_pid_text != "":
+            errors.append(
+                "driver.steps[%d].args.%s: excludes %s= (a ghost has no live vessel to "
+                "name); the seam answers REJECTED renamevessel-rec-with-pid"
+                % (index, RENAMEVESSEL_REC_KEY, RENAMEVESSEL_PID_KEY))
+        elif has_part or has_priority:
+            errors.append(
+                "driver.steps[%d].args.%s: excludes the part-naming pair; the seam "
+                "answers REJECTED renamevessel-rec-with-part" % (index, RENAMEVESSEL_REC_KEY))
+        elif has_type and "${" not in str(raw_type) and str(raw_type) not in RENAMEVESSEL_GHOST_TYPES:
+            errors.append(
+                "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive); the seam "
+                "answers REJECTED renamevessel-type-arg-invalid"
+                % (index, RENAMEVESSEL_TYPE_KEY, raw_type,
+                   " or ".join(repr(t) for t in RENAMEVESSEL_GHOST_TYPES)))
     return errors
 
 
@@ -14533,6 +14574,17 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "renamevessel-part-not-found": "driver-arg",
     "renamevessel-part-ambiguous": "driver-arg",
     "renamevessel-part-naming-unavailable": "driver-gate",
+    # The ghost rename (rec=): rec= beside pid= or the part-naming pair, a type= without
+    # rec= and a type outside the ship types are the SPEC's fault; a closed flight map, a
+    # recording with no ghost map vessel in this scene (its ghost not yet created, or past
+    # its window) and a scene without stock's Vessel Info app are live states.
+    "renamevessel-rec-with-pid": "driver-arg",
+    "renamevessel-rec-with-part": "driver-arg",
+    "renamevessel-type-without-rec": "driver-arg",
+    "renamevessel-type-arg-invalid": "driver-arg",
+    "renamevessel-ghost-map-closed": "driver-gate",
+    "renamevessel-ghost-not-found": "driver-gate",
+    "renamevessel-ghost-panel-unavailable": "driver-gate",
     # PartAction: a missing / unknown button, a missing part, a converter filter on a
     # non-converter button, an all= that is not `true` or sits on a one-part button, a
     # malformed pid, a pid naming no live vessel, a ghost, a named part
@@ -15628,7 +15680,9 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "reverttolaunch-target-arg-invalid",
     "renamevessel-name-arg-missing", "renamevessel-pid-arg-invalid",
     "renamevessel-priority-arg-invalid", "renamevessel-priority-arg-missing",
-    "renamevessel-priority-without-part",
+    "renamevessel-priority-without-part", "renamevessel-rec-with-part",
+    "renamevessel-rec-with-pid", "renamevessel-type-arg-invalid",
+    "renamevessel-type-without-rec",
     "route-arg-missing", "run-await-arg-invalid",
     "run-category-arg-missing", "safewritecrash-phase-arg-invalid",
     "safewritecrash-phase-arg-missing", "safewritecrash-recording-arg-missing",

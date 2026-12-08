@@ -26,8 +26,8 @@ namespace Parsek
     /// <summary>
     /// Renaming a ghost renames the ship it replays (design-vessel-and-mission-names.md 7.12,
     /// ruling 11). The entry point is stock's own control: a double click on the name at the
-    /// top of stock's Vessel Info panel for a focused flight-map ghost ProtoVessel
-    /// (<c>KbAppVessel.OnPanelHeaderTap</c> -&gt; <c>Vessel.RenameVessel</c> -&gt;
+    /// top of stock's Vessel Info panel for a ghost ProtoVessel focused in the flight map or the
+    /// Tracking Station (<c>KbAppVessel.OnPanelHeaderTap</c> -&gt; <c>Vessel.RenameVessel</c> -&gt;
     /// <c>VesselRenameDialog.Spawn</c>). <c>VesselRenameDialogGhostSeedPatch</c> opens the dialog
     /// on the ship's bare name and current type; <c>VesselRenameAcceptCapturePatch</c>'s Prefix
     /// skips stock's accept body for a ghost (stock would rename and retype the ghost ProtoVessel
@@ -35,8 +35,13 @@ namespace Parsek
     /// recording, the same path as the Missions tab ship row
     /// (<see cref="VesselNameStore.RecordParsekRename"/>). Because the skipped body is the one
     /// that releases stock's <c>vesselRenameDialog</c> control lock, this path removes it on
-    /// every outcome. Outside FLIGHT a ghost accept is refused (the Tracking Station entry point
-    /// is a later change), still without touching the ghost ProtoVessel.
+    /// every outcome. In the Tracking Station Parsek's ghost selection focuses the planetarium
+    /// camera on the ghost (<c>PlanetariumCamera.SetTarget</c>), which stock's
+    /// <c>KnowledgeBase.OnMapFocusChange</c> turns into the Vessel Info panel for the ghost, so
+    /// the header double-click reaches the same dialog and accept while
+    /// <c>SpaceTracking.SetVessel</c> stays blocked (no selected vessel, so Fly, Recover and
+    /// Delete stay locked when the dialog's lock goes). In any other scene a ghost accept is
+    /// refused, still without touching the ghost ProtoVessel.
     /// </summary>
     internal static class VesselNameGhostRename
     {
@@ -47,7 +52,7 @@ namespace Parsek
 
         internal const string OutcomeRecorded = "recorded";
         internal const string OutcomeNoRecording = "no-recording";
-        internal const string OutcomeOutsideFlight = "refused-outside-flight";
+        internal const string OutcomeWrongScene = "refused-wrong-scene";
         internal const string OutcomeUnchanged = "unchanged";
         internal const string OutcomeThrew = "threw";
 
@@ -57,8 +62,8 @@ namespace Parsek
         /// <summary>Test seam: the recording a ghost map pid replays (production: the ghost map's pid -&gt; id map).</summary>
         internal static Func<uint, Recording> GhostRecordingProviderForTesting;
 
-        /// <summary>Test seam: whether the scene is FLIGHT.</summary>
-        internal static Func<bool> InFlightProviderForTesting;
+        /// <summary>Test seam: the loaded scene (production: <c>HighLogic.LoadedScene</c>).</summary>
+        internal static Func<GameScenes> SceneProviderForTesting;
 
         /// <summary>Test seam: the trees a ghost rename resolves over (production: the live trees).</summary>
         internal static Func<IEnumerable<RecordingTree>> UniverseProviderForTesting;
@@ -138,6 +143,14 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The scenes where a ghost accept records a rename: FLIGHT (the map view's Vessel Info
+        /// panel) and the Tracking Station (the same panel for the ghost Parsek's selection
+        /// focuses). Pure.
+        /// </summary>
+        internal static bool IsGhostRenameScene(GameScenes scene)
+            => scene == GameScenes.FLIGHT || scene == GameScenes.TRACKSTATION;
+
+        /// <summary>
         /// Whether the accept Prefix routes this accept to the ghost path (skipping stock's body):
         /// a ghost map vessel while Parsek is active. Pure.
         /// </summary>
@@ -152,11 +165,11 @@ namespace Parsek
         /// <paramref name="outcome"/> names what happened. Never throws.
         /// </summary>
         internal static bool RouteGhostAccept(
-            Recording rec, string newName, VesselType? newType, bool inFlight,
+            Recording rec, string newName, VesselType? newType, bool renameScene,
             IEnumerable<RecordingTree> universeForTesting, out string outcome)
         {
             if (rec == null) { outcome = OutcomeNoRecording; return false; }
-            if (!inFlight) { outcome = OutcomeOutsideFlight; return false; }
+            if (!renameScene) { outcome = OutcomeWrongScene; return false; }
             string name = StripGhostPrefix(newName);
             try
             {
@@ -181,7 +194,7 @@ namespace Parsek
 
         /// <summary>
         /// The accept Prefix's handler for a ghost map vessel: finds the recording the ghost
-        /// replays, records the rename (FLIGHT only; the type only when the player moved it off
+        /// replays, records the rename (FLIGHT or the Tracking Station; the type only when the player moved it off
         /// the type the dialog opened with, <see cref="DecideAcceptedTypeChoice"/>, so a name-only
         /// rename never records a type), logs one Info line, runs
         /// <paramref name="refreshGhosts"/> after a recorded rename (the Prefix passes the
@@ -201,17 +214,18 @@ namespace Parsek
                 rec = ResolveGhostRecording(ghostPid);
                 bool seeded = TryTakeOpenedSeed(ghostPid, rec?.RecordingId, out GhostRenameDialogSeed opened);
                 VesselType? typeChoice = DecideAcceptedTypeChoice(seeded, opened, ghostProtoType, newType);
-                bool inFlight = ReadInFlight();
+                GameScenes scene = ReadScene();
                 IEnumerable<RecordingTree> universe = UniverseProviderForTesting?.Invoke();
-                bool ok = RouteGhostAccept(rec, newName, typeChoice, inFlight, universe, out outcome);
+                bool ok = RouteGhostAccept(rec, newName, typeChoice, IsGhostRenameScene(scene), universe, out outcome);
                 string line = "Ghost rename accept: pid=" + ghostPid.ToString(CultureInfo.InvariantCulture) +
                     " rec=" + (rec?.RecordingId ?? "<none>") + " ghost='" + (ghostProtoName ?? "") + "' " +
                     ghostProtoType + " -> '" + (StripGhostPrefix(newName) ?? "") + "' " + newType +
                     " opened=" + (seeded ? (opened.TypeKnown ? opened.Type.ToString() : "unknown") : "unseeded:" + ghostProtoType) +
                     " typeChoice=" + (typeChoice.HasValue ? typeChoice.Value.ToString() : "none") +
-                    " outcome=" + outcome + " (stock's accept body skipped on the ghost)";
+                    " scene=" + scene + " outcome=" + outcome + " (stock's accept body skipped on the ghost)";
                 if (outcome == OutcomeUnchanged) ParsekLog.Verbose(Tag, line);
                 else ParsekLog.Info(Tag, line);
+                NoteAccept(ghostPid, rec?.RecordingId, outcome);
                 if (ok && refreshGhosts != null)
                 {
                     try
@@ -230,6 +244,7 @@ namespace Parsek
             {
                 ParsekLog.Warn(Tag, "Ghost rename accept threw: pid=" + ghostPid.ToString(CultureInfo.InvariantCulture) +
                     ": " + ex.GetType().Name + ": " + ex.Message);
+                NoteAccept(ghostPid, rec?.RecordingId, OutcomeThrew);
                 return false;
             }
             finally
@@ -322,22 +337,45 @@ namespace Parsek
             return index >= 0 && index < committed.Count ? committed[index] : null;
         }
 
-        private static bool ReadInFlight()
+        /// <summary>The outcome of the last ghost accept this process handled, for the seam's
+        /// read-back (<c>RenameVessel rec=</c>); null before any.</summary>
+        internal sealed class AcceptRecord
         {
-            Func<bool> provider = InFlightProviderForTesting;
+            internal uint Pid;
+            internal string RecordingId;
+            internal string Outcome;
+        }
+
+        private static AcceptRecord lastAccept;
+
+        /// <summary>The last ghost accept handled (any outcome), or null.</summary>
+        internal static AcceptRecord LastAccept => lastAccept;
+
+        private static void NoteAccept(uint pid, string recordingId, string outcome)
+        {
+            lastAccept = new AcceptRecord { Pid = pid, RecordingId = recordingId, Outcome = outcome };
+        }
+
+        /// <summary>Forgets the last accept (the seam clears it before it presses accept).</summary>
+        internal static void ClearLastAccept() => lastAccept = null;
+
+        private static GameScenes ReadScene()
+        {
+            Func<GameScenes> provider = SceneProviderForTesting;
             if (provider != null) return provider();
             try
             {
-                return ReadInFlightCore();
+                return ReadSceneCore();
             }
             catch (Exception)
             {
-                return false;
+                // Outside the Unity player: no scene a ghost lives in.
+                return GameScenes.LOADING;
             }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool ReadInFlightCore() => HighLogic.LoadedScene == GameScenes.FLIGHT;
+        private static GameScenes ReadSceneCore() => HighLogic.LoadedScene;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void RemoveControlLockCore(string id) => InputLockManager.RemoveControlLock(id);
@@ -346,9 +384,10 @@ namespace Parsek
         {
             RemoveControlLockForTesting = null;
             GhostRecordingProviderForTesting = null;
-            InFlightProviderForTesting = null;
+            SceneProviderForTesting = null;
             UniverseProviderForTesting = null;
             openedDialog = null;
+            lastAccept = null;
         }
     }
 }
