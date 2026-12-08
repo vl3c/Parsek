@@ -267,13 +267,13 @@ namespace Parsek
             state = CreatePendingSpawnState(
                 traj, ctx.currentUT, PendingSpawnLifecycle.StandardEnter, f);
             ghostStates[i] = state;
-            // Chain seam: skip time-slicing the build so gs.ghost is set the same frame the
-            // successor enters range. The mid-chain Watch transfer then succeeds on its first
+            // Chain seam (and seat dismount): skip time-slicing the build so gs.ghost is set the
+            // same frame the successor enters range. The mid-chain Watch transfer then succeeds on its first
             // attempt instead of defer-retrying for 3-5 frames while the launch ghost's
             // terminal frame remains glued to the camera.
             GhostVisualLoadStatus firstSpawnStatus = EnsureGhostVisualsLoaded(
                 i, traj, state, ctx.currentUT, "first spawn",
-                forceImmediateBuild: state.spawnedAtChainSeam,
+                forceImmediateBuild: state.SpawnedAtContinuousSeam,
                 resetCompletedEventDedup: true);
             if (firstSpawnStatus == GhostVisualLoadStatus.Failed)
             {

@@ -205,6 +205,16 @@ namespace Parsek
         /// pose is by construction continuous with the successor's first pose.
         /// </summary>
         public bool isChainSeamSuccessor;
+
+        /// <summary>
+        /// True when this recording is an EVA kerbal whose parent recording ended on his dismount
+        /// from a seat (the parent's ghost keeps him drawn in the seat until its end), his first
+        /// sample follows that end, and this frame is just past that sample with no ghost of his
+        /// yet. The first StandardEnter spawn then builds at once and skips the activation settle,
+        /// as a chain seam does, so the kerbal moves from the seat to his EVA ghost with no blank
+        /// frames.
+        /// </summary>
+        public bool isSeatDismountSuccessor;
     }
 
     /// <summary>
