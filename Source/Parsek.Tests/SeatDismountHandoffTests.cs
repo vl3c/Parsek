@@ -6,8 +6,9 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// A seated kerbal's dismount on replay (todo SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24): the
-    /// parent ghost keeps the kerbal part drawn until its end when the recording ends on the
-    /// dismount, and his EVA ghost then spawns without the activation settle.
+    /// parent ghost keeps the kerbal part drawn until its end when the recording ends at his EVA
+    /// split (never on a crash that throws him), and his EVA ghost then spawns without the
+    /// activation settle.
     /// </summary>
     [Collection("Sequential")]
     public class SeatDismountHandoffTests : IDisposable
@@ -50,36 +51,157 @@ namespace Parsek.Tests
             Assert.Equal(expected, GhostPlaybackLogic.IsKerbalDismountAtRecordingEnd(evt, 44.901272));
         }
 
+        // The parent ending on the kerbal's EVA split (the recorder's shape for a seat dismount):
+        // its child branch point is an EVA with it as the one parent, and the kerbal's EVA
+        // recording is a child of that split.
+        private static RecordingTree EvaSplit(Recording parent, out Recording eva)
+        {
+            eva = Eva();
+            return Tree(parent, eva, BranchPointType.EVA);
+        }
+
         [Fact]
         public void HeldPart_IsTheKerbalDecoupledAtTheEnd_ElseNone()
         {
-            Assert.Equal(KerbalPid, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(SeatParent()));
+            Recording parent = SeatParent();
+            Assert.Equal(KerbalPid, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(parent, EvaSplit(parent, out _)));
             // A dismount the recording went on past (no EVA branch there): hidden at its event.
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(SeatParent(dismountUT: 40.0)));
+            Recording early = SeatParent(dismountUT: 40.0);
+            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(early, EvaSplit(early, out _)));
             // A hatch EVA: the kerbal is no part of the vessel, nothing decouples.
-            var hatch = new Recording { ExplicitStartUT = 0.0, ExplicitEndUT = 50.0 };
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(hatch));
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(null));
+            var hatch = new Recording { RecordingId = "pod", ExplicitStartUT = 0.0, ExplicitEndUT = 50.0 };
+            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(hatch, EvaSplit(hatch, out _)));
+            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(null, null));
             // A stage dropped at the end is not a kerbal.
-            var stage = new Recording { ExplicitStartUT = 0.0, ExplicitEndUT = 50.0 };
+            var stage = new Recording { RecordingId = "pod", ExplicitStartUT = 0.0, ExplicitEndUT = 50.0 };
             stage.PartEvents.Add(Decoupled(49.98, "radialDecoupler", 12u));
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(stage));
+            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(stage, EvaSplit(stage, out _)));
+            // No tree to read the split from: not held.
+            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(SeatParent(), null));
+        }
+
+        // A vehicle with a kerbal in an external seat crashes: the joint break writes a Decoupled
+        // kerbalEVA event on the parent, the parent goes on (breakup-continuous) and ends Destroyed
+        // within the window, and the thrown kerbal is a child of the Breakup branch drawn from the
+        // break. The parent must hide him at the event, not keep him seated beside his own ghost.
+        [Fact]
+        public void Crash_ThrownKerbal_IsNotHeld()
+        {
+            Recording parent = SeatParent(dismountUT: 44.80, endUT: 44.95);
+            parent.TerminalStateValue = TerminalState.Destroyed;
+            Recording thrown = Eva();
+            thrown.ExplicitStartUT = 44.79;
+            RecordingTree tree = Tree(parent, thrown, BranchPointType.Breakup);
+
+            Assert.Equal(GhostPlaybackLogic.HeldDismountDestroyedTerminal,
+                GhostPlaybackLogic.ClassifyHeldDismount(parent, tree, out uint pid, out string evaChild));
+            Assert.Equal(0u, pid);
+            Assert.Null(evaChild);
+            Assert.Null(GhostPlaybackLogic.ResolveSeatDismountParent(thrown, tree));
+
+            var state = new GhostPlaybackState { vesselName = "SEAT1 Seat Pod", recordingId = "pod" };
+            GhostPlaybackLogic.BindHeldDismountKerbalPart(state, parent, tree);
+            Assert.Equal(0u, state.heldDismountKerbalPartPid);
+            Assert.False(GhostPlaybackLogic.IsHeldDismountEvent(state, Decoupled(44.80)));
+            Assert.Contains(logLines, l => l.Contains("[GhostVisual]") && l.Contains("Seat dismount not held")
+                && l.Contains("rec=pod") && l.Contains("reason=destroyed-terminal"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Seat dismount at recording end"));
+        }
+
+        // Each half of the ending check refuses on its own: a Destroyed ending even under an EVA
+        // split, and a Breakup / JointBreak branch even with no terminal state.
+        [Fact]
+        public void DestroyedEnding_IsNotHeld_EvenAtAnEvaSplit()
+        {
+            Recording parent = SeatParent();
+            parent.TerminalStateValue = TerminalState.Destroyed;
+            Assert.Equal(GhostPlaybackLogic.HeldDismountDestroyedTerminal,
+                GhostPlaybackLogic.ClassifyHeldDismount(parent, EvaSplit(parent, out _), out uint pid, out _));
+            Assert.Equal(0u, pid);
+        }
+
+        [Theory]
+        [InlineData(BranchPointType.Breakup)]
+        [InlineData(BranchPointType.JointBreak)]
+        [InlineData(BranchPointType.Undock)]
+        public void NonEvaSplit_IsNotHeld(BranchPointType type)
+        {
+            Recording parent = SeatParent();
+            Recording thrown = Eva();
+            RecordingTree tree = Tree(parent, thrown, type);
+            Assert.Equal(GhostPlaybackLogic.HeldDismountNotEvaSplit,
+                GhostPlaybackLogic.ClassifyHeldDismount(parent, tree, out uint pid, out _));
+            Assert.Equal(0u, pid);
+            Assert.Null(GhostPlaybackLogic.ResolveSeatDismountParent(thrown, tree));
+        }
+
+        [Fact]
+        public void EvaSplit_NotEndingTheRecording_OrWithTwoParents_IsNotHeld()
+        {
+            // The EVA split exists, but the recording does not end at it.
+            Recording parent = SeatParent();
+            RecordingTree tree = EvaSplit(parent, out _);
+            parent.ChildBranchPointId = null;
+            Assert.Equal(GhostPlaybackLogic.HeldDismountNotEvaSplit,
+                GhostPlaybackLogic.ClassifyHeldDismount(parent, tree, out _, out _));
+
+            Recording merged = SeatParent();
+            Assert.Equal(GhostPlaybackLogic.HeldDismountNotEvaSplit,
+                GhostPlaybackLogic.ClassifyHeldDismount(merged, Tree(merged, Eva(), BranchPointType.EVA, 2), out _, out _));
+        }
+
+        [Fact]
+        public void EvaSplit_HoldsOnlyForTheKerbalWhoLeft()
+        {
+            // His EVA snapshot carries the part that left the seat: held, and the child is named.
+            Recording parent = SeatParent();
+            RecordingTree tree = EvaSplit(parent, out Recording eva);
+            eva.GhostVisualSnapshot = KerbalSnapshot(KerbalPid);
+            Assert.Equal(GhostPlaybackLogic.HeldDismountHeld,
+                GhostPlaybackLogic.ClassifyHeldDismount(parent, tree, out uint pid, out string evaChild));
+            Assert.Equal(KerbalPid, pid);
+            Assert.Equal("jeb", evaChild);
+            Assert.Same(parent, GhostPlaybackLogic.ResolveSeatDismountParent(eva, tree));
+
+            // The EVA child is another kerbal (another part): not this dismount.
+            eva.GhostVisualSnapshot = KerbalSnapshot(778u);
+            Assert.Equal(GhostPlaybackLogic.HeldDismountNoEvaChild,
+                GhostPlaybackLogic.ClassifyHeldDismount(parent, tree, out pid, out _));
+            Assert.Equal(0u, pid);
+            Assert.Null(GhostPlaybackLogic.ResolveSeatDismountParent(eva, tree));
+
+            // The split's only child is a vessel, no EVA kerbal.
+            eva.GhostVisualSnapshot = null;
+            eva.EvaCrewName = null;
+            Assert.Equal(GhostPlaybackLogic.HeldDismountNoEvaChild,
+                GhostPlaybackLogic.ClassifyHeldDismount(parent, tree, out _, out _));
+        }
+
+        private static ConfigNode KerbalSnapshot(uint partPid)
+        {
+            var vessel = new ConfigNode("VESSEL");
+            ConfigNode part = vessel.AddNode("PART");
+            part.AddValue("name", "kerbalEVA");
+            part.AddValue("persistentId", partPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return vessel;
         }
 
         [Fact]
         public void Bind_HoldsOnlyThatPartsDecoupled_AndLogs()
         {
             var state = new GhostPlaybackState { vesselName = "SEAT1 Seat Pod", recordingId = "pod" };
-            GhostPlaybackLogic.BindHeldDismountKerbalPart(state, SeatParent());
+            Recording parent = SeatParent();
+            GhostPlaybackLogic.BindHeldDismountKerbalPart(state, parent, EvaSplit(parent, out _));
             Assert.Equal(KerbalPid, state.heldDismountKerbalPartPid);
             Assert.True(GhostPlaybackLogic.IsHeldDismountEvent(state, Decoupled(44.86)));
             Assert.False(GhostPlaybackLogic.IsHeldDismountEvent(state, Decoupled(44.86, "kerbalEVA", 778u)));
             Assert.False(GhostPlaybackLogic.IsHeldDismountEvent(state,
                 new PartEvent { ut = 44.86, eventType = PartEventType.Destroyed, partPersistentId = KerbalPid, partName = "kerbalEVA" }));
             Assert.Contains(logLines, l => l.Contains("[GhostVisual]") && l.Contains("Seat dismount at recording end")
-                && l.Contains("kerbalPartPid=777") && l.Contains("endUT=44.901"));
+                && l.Contains("kerbalPartPid=777") && l.Contains("evaRec=jeb") && l.Contains("endUT=44.901"));
 
-            GhostPlaybackLogic.BindHeldDismountKerbalPart(state, SeatParent(dismountUT: 40.0));
+            Recording early = SeatParent(dismountUT: 40.0);
+            GhostPlaybackLogic.BindHeldDismountKerbalPart(state, early, EvaSplit(early, out _));
             Assert.Equal(0u, state.heldDismountKerbalPartPid);
             Assert.False(GhostPlaybackLogic.IsHeldDismountEvent(state, Decoupled(40.0)));
         }
@@ -114,6 +236,8 @@ namespace Parsek.Tests
             var tree = new RecordingTree { Id = "tree" };
             var bp = new BranchPoint { Id = "bp", UT = parent.EndUT, Type = type };
             for (int i = 0; i < parents; i++) bp.ParentRecordingIds.Add(i == 0 ? parent.RecordingId : "other");
+            bp.ChildRecordingIds.Add(child.RecordingId);
+            parent.ChildBranchPointId = bp.Id;
             tree.BranchPoints.Add(bp);
             tree.Recordings[parent.RecordingId] = parent;
             tree.Recordings[child.RecordingId] = child;
