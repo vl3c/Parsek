@@ -4,7 +4,7 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones. This document specifies the Missions subsystem, which turns a tree of raw recordings into a named, selectable, loopable mission and replays it phase-locked to the live sky.*
 
-**Status:** shipped. Mission abstraction + whole-mission looping (PR #958), launch-window periodicity / phase-locking (PR #963), zero-drift reschedule, mission/group name link (PR #977), interplanetary transfer re-aim (PR #981 / #982), and destination-SOI arrival hold (PR #1024 / #1026 / #1030). The player-facing description (sections 1.2 and 9) is current to the v0.10.5 Missions window redesign (title bar with Log, Interact column, Advanced-only loop grid).
+**Status:** shipped. Mission abstraction + whole-mission looping (PR #958), launch-window periodicity / phase-locking (PR #963), zero-drift reschedule, mission/group name link (PR #977; folders saved by id since PR #3068, section 8), interplanetary transfer re-aim (PR #981 / #982), and destination-SOI arrival hold (PR #1024 / #1026 / #1030). The player-facing description (sections 1.2 and 9) is current to the v0.10.5 Missions window redesign (title bar with Log, Interact column, Advanced-only loop grid).
 
 **Out of scope:** logistics supply runs and supply routes are a DOWNSTREAM CONSUMER of this subsystem, not part of it (see `docs/parsek-logistics-supply-routes-design.md`; logistics depends on Missions, never the reverse). The recording / tree data model itself (forks, merges, branch points, the optimizer) is owned by `docs/parsek-flight-recorder-design.md` and `docs/parsek-recording-finalization-design.md`. Map and Tracking-Station ghost rendering is owned by `docs/parsek-ghost-trajectory-rendering-design.md`.
 
@@ -580,6 +580,7 @@ Re-aim carries its own non-`Mission*` test files (Lambert, window planner, loite
 | Periodicity | Constraint extract + solve, single + joint best-fit, phase-lock, TTL / faithful-period UI, first-play floor, "Warp to..." | Done (PR #963) |
 | Zero-drift reschedule | Non-uniform schedule for drifting multi-constraint configs | Done |
 | Name / group link | Mission name <-> root group sync | Done (PR #977) |
+| Folders by id | Folders saved by id with their recording ids (`FOLDERS`, save format 2); a mission may take a used name and its folder is numbered (section 8) | Done (PR #3068, 2026-12-07; lane MF-1) |
 | Interplanetary re-aim | Per-window Lambert transfer, loiter compression, pad-align, arrival hold | Done (PR #981 / #982, #1024 / #1026 / #1030) |
 | Dock as interval boundary | Isolate a docked stretch for looping | Done (14.2, M-MIS-5 P1) |
 | Cross-tree foreign dock | Loop a shared docked journey from the partner side | Done (14.3, M-MIS-8) |

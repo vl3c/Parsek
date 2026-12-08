@@ -20,6 +20,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID: a revert may keep a stock name or type that a ship split off from the renamed one copied on [FILED 2026-12-08 from the SHIP-TYPE-FOLLOWS-NAME fix review; inferred from code, not reproduced; open; vessel names, low]
+
+`VesselNameStore.UndoEpoch` undoes the rows a later decision carried on (`UndoRowsCarriedOn`) only when the reverted stock decision is no longer current. When that stock decision stays current but one of its guids has since left the identity (for example a later decision now holds the undocked half), and that later decision copied the stock name or type row on, the stock decision is removed and its own legs get their names back, but the later decision keeps the reverted row. Fix: also run the carried-on row walk when the added decision is still current, over the decisions other than it. Needs a unit case: stock rename in a flight, a guid moved to another decision that copies the row, then a revert.
+
+---
+
 ## ~~VN-GHOST-RENAME-TS~~: a ghost could be renamed only in the flight map, and no lane drove the stock dialog on a ghost [FILED 2026-12-08 from owner rules of 2026-12-07 (design-vessel-and-mission-names.md ruling 11: the only way in is stock's own control, a ghost in the Tracking Station stays unflyable); FIXED 2026-12-08, branch `ts-ghost-rename` (1.0.5), PR #3074; xUnit `VesselTypesTests` (TRACKSTATION accept, scene gate), `TestCommandRenameVesselTests` (the `rec=` op); hlib `RenameVesselSourceSyncTests`; lane `VN-16-ghost-rename-ts-and-map` (nightly, never flown); vessel names, Tracking Station, low]
 
 What was missing: the ghost accept (SHIP-TYPE-FOLLOWS-NAME) answered `refused-outside-flight` in the Tracking Station, although stock's Vessel Info panel already showed a selected ghost there, and the seam's `RenameVessel` refused every ghost (`renamevessel-target-is-ghost`), so no lane could open stock's dialog on one.
