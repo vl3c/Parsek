@@ -2381,7 +2381,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | MAP LINES BY SECTION STEP 7 FIX-UP RE-FLO... |
+| V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | SPAWN SEED GUARD 2026-12-08, FLOWN GREEN... |
 | V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | ITERATION 5 (2026-08-14, branch line-blin... |
 | V11-moho-player-loop | operator | moho-orbit-recorded | seam | Moho | - | - | LIVE-PROVEN 2026-08-13 |
 | V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | time-jump | - | CENSUS PAIR ARMED 2026-08-14 (branch line... |

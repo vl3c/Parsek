@@ -1488,12 +1488,17 @@ class HeldAtQuitTests(unittest.TestCase):
         self.assertEqual(sorted(at), at)
         self.assertGreaterEqual(at[0], 0, at)
         self.assertIn('" hs=" + (inGhostStates ? "T" : "F")', entry)
+        entries = guard._method_body(diag, "private string BuildEngineIterEntries(")
+        self.assertIn("inGhostStates: ghostStates.ContainsKey(i)", entries)
+        # The per-frame writer builds its entries only on the frame it emits; both it and the
+        # older string-taking writer must stay a 1 s line on the Engine tag.
         frame = guard._method_body(diag, "private void EmitEngineIterTraceForFrame(")
-        self.assertIn("inGhostStates: ghostStates.ContainsKey(i)", frame)
-        emit = guard._method_body(diag, "internal static void EmitEngineIterTrace(")
-        self.assertIn('"%s"' % ghostlife.ENGINE_SUBSYSTEM_TAG.strip("[]"), emit)
-        self.assertRegex(emit, r"\b1\.0\)", "the census is no longer a 1 s line; "
-                         "ENGINE_CENSUS_MAX_AGE_SECONDS and the docs assume it is")
+        self.assertIn("BuildEngineIterEntries(", frame)
+        for emit in (frame,
+                     guard._method_body(diag, "internal static void EmitEngineIterTrace(")):
+            self.assertIn('"%s"' % ghostlife.ENGINE_SUBSYSTEM_TAG.strip("[]"), emit)
+            self.assertRegex(emit, r"\b1\.0\)", "the census is no longer a 1 s line; "
+                             "ENGINE_CENSUS_MAX_AGE_SECONDS and the docs assume it is")
         engine = read("GhostPlaybackEngine.cs")
         self.assertIn('EngineFrameIterMessagePrefix = "%s"' % ghostlife.ENGINE_CENSUS_TOKEN,
                       engine)
