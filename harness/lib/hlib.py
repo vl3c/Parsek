@@ -1074,6 +1074,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     a quick recovery (onVesselRecovered quick=true) that can run during a live Re-Fly.
     #     OK `pid= guid= vessel= situation= recovered=true quick= ut=`; world-mutating.
     "CleanVessel",
+    # ADDITIVE (72 -> 73 implemented, reserved unchanged at 4), map icons plan step 12:
+    #   FrameProbe label=<l> [frames=<30..3000, default 600>], any scene with a loaded game,
+    #     TWO-PHASE, 300 s: arms the per-frame timers, samples one entry per frame for N
+    #     frames, then logs ONE line `frameprobe label=<l> frames=<N> scene= mapView=
+    #     frameMsAvg= ... gcGen0=` (FRAMEPROBE_LINE_KEYS; a section never entered reads
+    #     `n/a`) and answers OK with the same keys. Non-mutating (NonMutatingVerbs).
+    "FrameProbe",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1494,6 +1501,10 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
     "LeaveTrackingStation": 120.0,
+    # DeferralBudget.FrameProbeSeconds: up to 3000 sampled frames at 10 fps, the floor of a
+    # dense map scene on a slow machine. Unmeasured (never flown). Not a DEFERRED_SEAM_VERB:
+    # it sits under the cap.
+    "FrameProbe": 300.0,
 }
 
 # Per-verb TAIL ROLE: what a seam verb DOES, used to decide whether it may still be
@@ -1791,6 +1802,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # MemoryProbe reads memory, object counts, store sizes and file sizes and logs one line:
     # DumpMapGeometry's row (its collection frees only what nothing references).
     "MemoryProbe": TAIL_ROLE_INERT,
+    # FrameProbe times frames and three Parsek passes it does not drive, and logs one line.
+    "FrameProbe": TAIL_ROLE_INERT,
 }
 
 # ---------------------------------------------------------------------------
@@ -2056,6 +2069,8 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # MemoryProbe is `recording` for DumpMapGeometry's reason: its OK is a statement about
     # instrumentation (a reading was logged), never a kerbal's in-world state.
     "MemoryProbe": POST_MISSION_ROLE_RECORDING,
+    # FrameProbe is `recording` for MemoryProbe's reason: its OK says a reading was logged.
+    "FrameProbe": POST_MISSION_ROLE_RECORDING,
 }
 
 
@@ -6311,6 +6326,55 @@ def validate_memory_probe_step(index: int, step_args: Dict) -> List[str]:
     return errors
 
 
+# FrameProbe: mirrored from TestCommands/TestCommandFrameProbe.cs (FrameProbeSourceSyncTests).
+# The run index's `frame` fact (runindex.py) reads the line.
+FRAMEPROBE_VERB = "FrameProbe"
+FRAMEPROBE_FRAMES_KEY = "frames"
+FRAMEPROBE_MIN_FRAMES = 30
+FRAMEPROBE_MAX_FRAMES = 3000
+FRAMEPROBE_LINE_PREFIX = "frameprobe"
+FRAMEPROBE_REASONS: Tuple[str, ...] = (
+    "label-arg-missing", "label-arg-invalid", "frameprobe-frames-invalid",
+)
+FRAMEPROBE_ERROR_REASONS: Tuple[str, ...] = (
+    "frameprobe-timeout",
+)
+FRAMEPROBE_LINE_KEYS: Tuple[str, ...] = (
+    "label", "frames", "scene", "mapView", "frameMsAvg", "frameMsP50", "frameMsP95",
+    "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax", "presenceMsAvg",
+    "presenceMsMax", "directorMsAvg", "directorMsMax", "placementMsAvg",
+    "placementMsMax", "gcGen0",
+)
+
+
+def validate_frame_probe_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape checks for one ``FrameProbe`` step.
+
+    ``label=`` is REQUIRED, ``MemoryProbe``'s rule (one token of the ``frameprobe`` line).
+    ``frames=`` is optional and a STRING of ASCII digits in [30, 3000] (the seam's parse
+    takes no sign and no other culture; a TOML integer would be sent as its digits, so it
+    is accepted too). No other key."""
+    errors = [e.replace("DumpGuiTree", FRAMEPROBE_VERB)
+              for e in validate_dump_gui_tree_step(index, step_args)]
+    if FRAMEPROBE_FRAMES_KEY in step_args:
+        raw = step_args.get(FRAMEPROBE_FRAMES_KEY)
+        text = str(raw) if isinstance(raw, int) and not isinstance(raw, bool) else raw
+        ok = isinstance(text, str) and text.isascii() and text.isdigit() \
+            and FRAMEPROBE_MIN_FRAMES <= int(text) <= FRAMEPROBE_MAX_FRAMES
+        if not ok:
+            errors.append("driver.steps[%d].args.%s: %r must be an integer in [%d, %d]; the "
+                          "seam answers REJECTED frameprobe-frames-invalid"
+                          % (index, FRAMEPROBE_FRAMES_KEY, raw, FRAMEPROBE_MIN_FRAMES,
+                             FRAMEPROBE_MAX_FRAMES))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CAPTURE_LABEL_KEY, FRAMEPROBE_FRAMES_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored" % (index, FRAMEPROBE_VERB, CAPTURE_LABEL_KEY,
+                                            FRAMEPROBE_FRAMES_KEY, ", ".join(extra)))
+    return errors
+
+
 def validate_map_camera_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape checks for one ``MapCamera`` step, the C# parse order.
 
@@ -9921,6 +9985,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_dump_map_geometry_step(i, step_args))
         elif cmd == MEMORYPROBE_VERB:
             errors.extend(validate_memory_probe_step(i, step_args))
+        elif cmd == FRAMEPROBE_VERB:
+            errors.extend(validate_frame_probe_step(i, step_args))
         elif cmd == MAPCAMERA_VERB:
             errors.extend(validate_map_camera_step(i, step_args))
         elif cmd == PARTPARITY_VERB:
@@ -14790,6 +14856,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # CaptureScreenshot's and stay unmapped like theirs); its ERROR terminals (the unload
     # timed out, the read threw) are post-act and ride driver-verdict-mismatch.
     "memoryprobe-collect-invalid": "driver-arg",
+    # FrameProbe's frames= range is the spec's fault (its label tokens stay unmapped like
+    # MemoryProbe's); its ERROR terminal (the window did not fill in time) is post-act.
+    "frameprobe-frames-invalid": "driver-arg",
     "mapcamera-unknown-body": "driver-arg",
     "mapcamera-pitch-invalid": "driver-arg",
     "mapcamera-pitch-out-of-range": "driver-arg",
@@ -15648,7 +15717,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "motion-arg-invalid", "frames-arg-invalid",
     "kind-arg-invalid", "kind-arg-missing", "kscrecover-pid-arg-invalid",
     "kscrecover-pid-arg-missing", "label-arg-invalid", "label-arg-missing",
-    "memoryprobe-collect-invalid",
+    "memoryprobe-collect-invalid", "frameprobe-frames-invalid",
     "loop-arg-invalid",
     "mapcamera-distance-invalid", "mapcamera-distance-out-of-range",
     "mapcamera-focus-arg-missing", "mapcamera-heading-invalid",

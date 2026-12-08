@@ -62,7 +62,7 @@ performance facts below, each present only when the run logged it.
 
 Performance facts. Only what the mod logs today; each parser is pinned to the C#
 literal by ``test_runindex.HealthFactSourceSyncTests`` (a reworded line reds
-there instead of reading zero). All are on the ``Diagnostics`` tag:
+there instead of reading zero). All but ``frame`` are on the ``Diagnostics`` tag:
 
 - ``load`` ``[count, maxMs, sumMs]``: ``OnLoad: {0}ms ({1} recordings) ...``,
   Source/Parsek/Controllers/ParsekScenario.Diagnostics.cs:218 (written at :241, Verbose).
@@ -81,12 +81,21 @@ there instead of reading zero). All are on the ``Diagnostics`` tag:
 - ``growth`` ``[count, maxPoints, sumEstBytes]``: ``Recording growth rate at stop:
   {0} points, ... est {5} bytes``, Source/Parsek/Recording/FlightRecorder.PointCommit.cs:279
   (Verbose, FlightRecorder.StopAndFinalize.cs:174).
+- ``frame`` ``[count, maxP50Ms, maxP95Ms, maxGhostMapVessels]``: ``frameprobe
+  label=<l> frames=<N> scene= mapView= frameMsAvg= frameMsP50= frameMsP95= ...
+  ghostMapVesselsMax= ...`` on the ``TestCommands`` tag, built from the
+  ``LineKeys`` of Source/Parsek/TestCommands/TestCommandFrameProbe.cs and written
+  by ParsekTestCommandAddon.FrameProbe.cs (Info). Only a lane that runs the
+  automation-only ``FrameProbe`` seam verb logs it (GUI-9, the map icons cost
+  check); its other keys (the timed sections, ``gcGen0``) stay in the line.
 
 NOT logged by the mod (so not measured here): frame time on frames under the
 8 ms playback / 4 ms recording budget (``PlaybackBudgetThresholdMs`` /
 ``RecordingBudgetThresholdMs``, DiagnosticsComputation.cs:705 / :710; only
-exceedances are logged), hence no frame-time percentiles against ghost count;
-per-frame or per-scene managed allocations and GC counts. The on-demand report
+exceedances are logged), hence no frame-time percentiles against ghost count
+outside a ``FrameProbe`` window (the ``frame`` fact above); per-frame or
+per-scene managed allocations and GC counts (a ``FrameProbe`` line carries a
+``gcGen0`` delta for its own window only). The on-demand report
 (``RunDiagnosticsReport``, DiagnosticsComputation.cs:544, written by the
 Settings button and the in-game ``Diagnostics`` tests) holds a 4 s rolling
 playback avg / peak and a ``GC.CollectionCount(0)`` delta, but only for the
@@ -169,6 +178,8 @@ PARSEK_TOKEN = b"[Parsek]["
 PARSEK_LINE_RE = re.compile(rb"\[Parsek\]\[(VERBOSE|INFO|WARN|ERROR)\]\[([^\]\r\n]*)\] ?(.*?)\r?\n?$")
 SUPPRESSED_RE = re.compile(r" \| suppressed=(\d+)$")
 FACT_TAG = "Diagnostics"
+# The seam's tag: the `frame` fact's line is written there (TestCommandFrameProbe).
+SEAM_TAG = "TestCommands"
 OTHER_TAG = "(not-a-tag)"
 
 
@@ -179,8 +190,17 @@ class HealthFact:
 
     def __init__(self, key: str, regex: str, source: str, fragments: Tuple[str, ...],
                  sample_args: Dict[str, str], expected: Tuple[str, ...],
-                 writer: Tuple[str, str]):
+                 writer: Tuple[str, str], tag: str = FACT_TAG,
+                 template: Optional[str] = None,
+                 tag_decl: Optional[Tuple[str, str]] = None):
         self.key = key
+        # The ParsekLog tag the line is written on.
+        self.tag = tag
+        # The rendered line's format (holes {0}...), when the fragments are not the
+        # line itself (a line built from a key table); else the fragments joined.
+        self.template = template if template is not None else "".join(fragments)
+        # (file, literal) declaring the tag, when the writer passes a named constant.
+        self.tag_decl = tag_decl
         # (file, regex) of the ParsekLog call that writes the line on FACT_TAG.
         self.writer = (writer[0], re.compile(writer[1]))
         self.regex = re.compile(regex)
@@ -229,12 +249,38 @@ HEALTH_FACTS: Tuple[HealthFact, ...] = (
                ("512", "33", "43520"),
                ("Source/Parsek/Recording/FlightRecorder.StopAndFinalize.cs",
                 r'ParsekLog\.Verbose\("Diagnostics",\s*FormatGrowthRateAtStop\(')),
+    # The FrameProbe seam verb's line: the prefix and every key are literals of the C#
+    # key table (TestCommandFrameProbe.LineKeys); the template is the line they make.
+    HealthFact("frame",
+               r"^frameprobe label=(\S+) frames=(\d+) scene=\S+ mapView=\S+ frameMsAvg=\S+ "
+               r"frameMsP50=([0-9.]+) frameMsP95=([0-9.]+) frameMsMax=\S+ ghostMapVesselsMax=(-?\d+) ",
+               "Source/Parsek/TestCommands/TestCommandFrameProbe.cs",
+               ("frameprobe", "label", "frames", "scene", "mapView", "frameMsAvg", "frameMsP50",
+                "frameMsP95", "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax",
+                "presenceMsAvg", "presenceMsMax", "directorMsAvg", "directorMsMax",
+                "placementMsAvg", "placementMsMax", "gcGen0"),
+               {"0": "all-on", "1": "600", "2": "FLIGHT", "3": "True", "4": "24.875",
+                "5": "16.500", "6": "33.250", "7": "40.125", "8": "243", "9": "12",
+                "10": "0.500", "11": "0.750", "12": "2.000", "13": "2.500", "14": "n/a",
+                "15": "n/a", "16": "3"},
+               ("all-on", "600", "16.500", "33.250", "243"),
+               ("Source/Parsek/TestCommands/ParsekTestCommandAddon.FrameProbe.cs",
+                r'ParsekLog\.Info\(Tag,\s*TestCommandFrameProbe\.FormatLine\('),
+               tag=SEAM_TAG,
+               template=("frameprobe label={0} frames={1} scene={2} mapView={3} frameMsAvg={4} "
+                         "frameMsP50={5} frameMsP95={6} frameMsMax={7} ghostMapVesselsMax={8} "
+                         "ghostStatesMax={9} presenceMsAvg={10} presenceMsMax={11} "
+                         "directorMsAvg={12} directorMsMax={13} placementMsAvg={14} "
+                         "placementMsMax={15} gcGen0={16}"),
+               tag_decl=("Source/Parsek/TestCommands/ParsekTestCommandAddon.cs",
+                         'private const string Tag = "TestCommands";')),
 )
+FACT_TAGS = frozenset(f.tag for f in HEALTH_FACTS)
 FACTS_BY_KEY = {f.key: f for f in HEALTH_FACTS}
 
 # The one log line each missing measurement would need (report and docs only).
 NOT_LOGGED: Tuple[Tuple[str, str], ...] = (
-    ("frame-time percentiles against ghost count",
+    ("frame-time percentiles against ghost count outside a FrameProbe window",
      "[Parsek][INFO][Diagnostics] Playback frame window: frames=<n> p50=<ms> p90=<ms> p99=<ms> "
      "maxMs=<ms> ghostsP50=<n> ghostsMax=<n> warpMax=<x> (one line per scene, or per 60 s of play)"),
     ("recording frame time on frames under budget",
@@ -305,16 +351,18 @@ class LogScan:
             row[1] += 1
         elif level == "ERROR":
             row[2] += 1
-        if tag == FACT_TAG:
-            self._fact(m.group(3).decode("utf-8", "replace"))
+        if tag in FACT_TAGS:
+            self._fact(tag, m.group(3).decode("utf-8", "replace"))
 
-    def _fact(self, message: str) -> None:
+    def _fact(self, tag: str, message: str) -> None:
         suppressed = 0
         s = SUPPRESSED_RE.search(message)
         if s is not None:
             suppressed = int(s.group(1))
             message = message[:s.start()]
         for fact in HEALTH_FACTS:
+            if fact.tag != tag:
+                continue
             m = fact.regex.match(message)
             if m is None:
                 continue
@@ -352,6 +400,13 @@ class LogScan:
                 acc[0] += 1
                 acc[1] = max(acc[1], int(g[0]))
                 acc[2] += int(g[2])
+            elif fact.key == "frame":
+                if acc is None:
+                    acc = self.facts[fact.key] = [0, 0.0, 0.0, 0]
+                acc[0] += 1
+                acc[1] = max(acc[1], float(g[2]))
+                acc[2] = max(acc[2], float(g[3]))
+                acc[3] = max(acc[3], int(g[4]))
             return
 
     def parsek_lines(self) -> int:
