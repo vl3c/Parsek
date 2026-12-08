@@ -172,6 +172,8 @@ Not released yet.
   a ghost shows it until the pick-up and ends quietly. (SEALED-FATE-RULINGS-2026-11-30)
 - **A stage a later flight docks with or boards no longer vanishes early in its replay** when that
   flight is saved and loaded before its commit. (ABANDONED-STAGE-MERGE-PARTNER-COAST-RELOAD)
+- **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**
+  as its end. (TERMINAL-ORBIT-OLDER-THAN-LAST-BURN)
 
 ## 1.0.4
 
