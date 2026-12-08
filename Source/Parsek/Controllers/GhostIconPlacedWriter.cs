@@ -30,7 +30,7 @@ namespace Parsek
         internal const string Tag = "GhostIconPlace";
 
         /// <summary>The eastward nudge, m/s, added to a degenerate seed velocity.</summary>
-        internal const double SeedNudgeSpeed = 0.5;
+        internal const double SeedNudgeSpeed = GhostIconPlacement.CarrierSeedNudgeSpeed;
 
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
@@ -176,31 +176,7 @@ namespace Parsek
         internal static Vector3d ComputeSeedVelocity(
             Vector3d bodyRelative, Vector3d velocity, Vector3d spinAxis, out bool nudged)
         {
-            nudged = false;
-            if (!IsFinite(velocity))
-                velocity = Vector3d.zero;
-            string degenerate = OrbitReseed.ClassifyDegenerateStateVectorSeed(bodyRelative, velocity);
-            bool radial = degenerate == OrbitReseed.DegenerateSeedVelocityRadial;
-            if (velocity.magnitude >= SeedNudgeSpeed && !radial)
-                return velocity;
-            nudged = true;
-            return velocity + EastUnit(bodyRelative, spinAxis) * SeedNudgeSpeed;
-        }
-
-        /// <summary>PURE: the unit eastward direction at a body-relative position.</summary>
-        internal static Vector3d EastUnit(Vector3d bodyRelative, Vector3d spinAxis)
-        {
-            Vector3d east = Vector3d.Cross(spinAxis, bodyRelative);
-            if (east.magnitude > 1e-9 * (bodyRelative.magnitude + 1.0) && IsFinite(east))
-                return east.normalized;
-            // On the spin axis (or no axis): any direction perpendicular to the position.
-            Vector3d trial = System.Math.Abs(bodyRelative.x) < System.Math.Abs(bodyRelative.z)
-                ? new Vector3d(1, 0, 0)
-                : new Vector3d(0, 0, 1);
-            Vector3d perpendicular = Vector3d.Cross(trial, bodyRelative);
-            if (perpendicular.magnitude > 1e-12)
-                return perpendicular.normalized;
-            return new Vector3d(1, 0, 0);
+            return GhostIconPlacement.ComputeCarrierSeedVelocity(bodyRelative, velocity, spinAxis, out nudged);
         }
 
         /// <summary>

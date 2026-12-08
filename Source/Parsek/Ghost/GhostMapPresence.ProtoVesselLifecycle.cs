@@ -257,6 +257,7 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
+            placedCarrierGhostPids.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
@@ -400,6 +401,9 @@ namespace Parsek
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
             ghostParkingConicLineHoldUntilUT.Clear();
+            placedCarrierGhostPids.Clear();
+            flightPlacedMapVessels.Clear();
+            trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -822,9 +826,12 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
+            placedCarrierGhostPids.Remove(ghostPid);
             vesselPidToRecordingIndex.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByRecordingIndex.Remove(recordingIndex);
+            flightPlacedMapVessels.Remove(recordingIndex);
+            trackingStationPlacedTrajectories.Remove(recordingIndex);
             activeReFlyDeferredStateVectorGhostSessions.Remove(recordingIndex);
             trackingStationStateVectorOrbitTrajectories.Remove(recordingIndex);
             trackingStationStateVectorCachedIndices.Remove(recordingIndex);
@@ -970,6 +977,11 @@ namespace Parsek
                     if (source == TrackingStationGhostSource.StateVectorSoiGap)
                         dispatch.Reason = SoiGapStateVectorFallbackReason;
                     break;
+                case TrackingStationGhostSource.Placed:
+                    dispatch.Body = stateVectorPoint.bodyName;
+                    dispatch.StateVecAlt = stateVectorPoint.altitude;
+                    dispatch.StateVecSpeed = stateVectorPoint.velocity.magnitude;
+                    break;
                 case TrackingStationGhostSource.TerminalOrbit:
                     dispatch.Body = traj?.TerminalOrbitBody;
                     dispatch.TerminalBody = traj?.TerminalOrbitBody;
@@ -1027,6 +1039,10 @@ namespace Parsek
                         stateVectorCreateReason: source == TrackingStationGhostSource.StateVectorSoiGap
                             ? SoiGapStateVectorFallbackReason
                             : null);
+
+                case TrackingStationGhostSource.Placed:
+                    return CreateGhostVesselFromPlacedPoint(
+                        recordingIndex, traj, stateVectorPoint, currentUT, out retryLater);
 
                 default:
                     return null;

@@ -21,7 +21,15 @@ namespace Parsek
             TerminalOrbit = 2,
             StateVector = 3,
             StateVectorSoiGap = 4,
-            EndpointTail = 5
+            EndpointTail = 5,
+
+            /// <summary>
+            /// No conic is the ghost's path here, but the ghost is inside its life (map icons step
+            /// 8): its map vessel carries a finite carrier orbit built from the recorded point, the
+            /// stock line stays hidden and the placement pass writes the stock icon's pose every
+            /// frame. Only callers that opt in (<c>allowPlacedSource</c>) ever see it.
+            /// </summary>
+            Placed = 6
         }
 
         internal static bool IsStateVectorGhostSource(TrackingStationGhostSource source)
@@ -34,14 +42,16 @@ namespace Parsek
         /// Pure: a resolved ghost source the deferred map-create pass is willing to materialize
         /// (everything except <see cref="TrackingStationGhostSource.None"/>): a covering Segment,
         /// either state-vector flavor, the loop-synthesis TerminalOrbit fallback, or the EndpointTail
-        /// consistency fix. Extracted byte-for-byte from the inline create-acceptance check.
+        /// consistency fix, and the whole-life Placed carrier (map icons step 8), which only a
+        /// resolver call that opted in can return.
         /// </summary>
         internal static bool IsMapCreateAcceptedSource(TrackingStationGhostSource source)
         {
             return source == TrackingStationGhostSource.Segment
                 || IsStateVectorGhostSource(source)
                 || source == TrackingStationGhostSource.TerminalOrbit
-                || source == TrackingStationGhostSource.EndpointTail;
+                || source == TrackingStationGhostSource.EndpointTail
+                || source == TrackingStationGhostSource.Placed;
         }
 
         /// <summary>
@@ -132,7 +142,7 @@ namespace Parsek
             return "source-" + FormatTrackingStationGhostSource(source);
         }
 
-        private static string FormatTrackingStationGhostSource(TrackingStationGhostSource source)
+        internal static string FormatTrackingStationGhostSource(TrackingStationGhostSource source)
         {
             switch (source)
             {
@@ -146,6 +156,8 @@ namespace Parsek
                     return "state-vector";
                 case TrackingStationGhostSource.StateVectorSoiGap:
                     return "soi-gap-state-vector";
+                case TrackingStationGhostSource.Placed:
+                    return "placed";
                 default:
                     return "none";
             }
@@ -387,7 +399,7 @@ namespace Parsek
                 srf.Body = resolvedSegment.bodyName;
                 srf.Segment = resolvedSegment;
             }
-            else if (IsStateVectorGhostSource(source))
+            else if (IsStateVectorGhostSource(source) || source == TrackingStationGhostSource.Placed)
             {
                 srf.Body = resolvedStatePoint.bodyName;
                 srf.StateVecAlt = resolvedStatePoint.altitude;
@@ -1097,7 +1109,8 @@ namespace Parsek
             bool acceptTerminalOrbitForLoopSynthesis = false,
             bool loopMemberInWindow = false,
             bool liveLaunchMatchedAnchorOfActiveMember = false,
-            bool transferMemberDescentContinuation = false)
+            bool transferMemberDescentContinuation = false,
+            bool allowPlacedSource = false)
         {
             segment = default(OrbitSegment);
             stateVectorPoint = default(TrajectoryPoint);
@@ -1167,6 +1180,22 @@ namespace Parsek
                 ref skipReason, out segment, out string terminalSourceDetail,
                 loopMemberInWindow: loopMemberInWindow);
             resolvedSegment = segment;
+
+            // Map icons step 8: no conic is the path at this UT, but inside the ghost's life the
+            // map vessel stays, placed on its recorded pose (the reason names why no conic).
+            if (terminalSource == TrackingStationGhostSource.None
+                && allowPlacedSource
+                && TryResolvePlacedPresenceSource(
+                    traj, currentUT, skipReason, ref stateVectorCachedIndex,
+                    out TrajectoryPoint placedPoint, out string placedDetail))
+            {
+                segment = default(OrbitSegment);
+                stateVectorPoint = placedPoint;
+                resolvedSegment = default(OrbitSegment);
+                resolvedStatePoint = placedPoint;
+                return ReturnDecision(TrackingStationGhostSource.Placed, skipReason,
+                    CombineSourceDetails(placedDetail, terminalSourceDetail));
+            }
             return ReturnDecision(terminalSource, skipReason, terminalSourceDetail);
         }
 
@@ -2105,6 +2134,7 @@ namespace Parsek
 
                 case TrackingStationGhostSource.StateVector:
                 case TrackingStationGhostSource.StateVectorSoiGap:
+                case TrackingStationGhostSource.Placed:
                     return WithStructured(string.Format(ic,
                         "stateVectorBody={0} alt={1:F0} speed={2:F1}",
                         stateVectorPoint.bodyName ?? "(null)",
@@ -2232,6 +2262,9 @@ namespace Parsek
                 case TrackingStationGhostSource.StateVectorSoiGap:
                     return BuildStateVectorSourceStructuredDetail("SoiGapStateVector", recId, stateVectorPoint);
 
+                case TrackingStationGhostSource.Placed:
+                    return BuildStateVectorSourceStructuredDetail("Placed", recId, stateVectorPoint);
+
                 default:
                     return string.Format(ic,
                         "sourceKind=None rec={0} body=(none) sourceUT=(none) world=(none)",
@@ -2345,7 +2378,8 @@ namespace Parsek
             string context,
             bool loopMemberInWindow = false,
             bool liveLaunchMatchedAnchorOfActiveMember = false,
-            bool transferMemberDescentContinuation = false)
+            bool transferMemberDescentContinuation = false,
+            bool allowPlacedSource = false)
         {
             // Both create callers (the per-frame lifecycle pass AND the one-shot startup create)
             // now sample at the loop-mapped effUT and pass loopMemberInWindow, so for an in-window
@@ -2373,7 +2407,8 @@ namespace Parsek
                 acceptTerminalOrbitForLoopSynthesis: false,
                 loopMemberInWindow: loopMemberInWindow,
                 liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
-                transferMemberDescentContinuation: transferMemberDescentContinuation);
+                transferMemberDescentContinuation: transferMemberDescentContinuation,
+                allowPlacedSource: allowPlacedSource);
 
             // BUG-B: in the live tracking-station create paths (batch != null), a committed recording
             // that WOULD seed a map icon (source != None) but is purely historical (the player only ever

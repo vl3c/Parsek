@@ -190,7 +190,8 @@ namespace Parsek.Tests
 
             var source = GhostMapPresence.ResolvePendingMapCreateSource(
                 0, pending, rec, 500, RecordingStore.CommittedRecordings, false, false,
-                out OrbitSegment segment, out TrajectoryPoint _);
+                false, "map-presence-pending-create",
+                out OrbitSegment segment, out TrajectoryPoint _, out string _);
 
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Segment, source);
             Assert.Equal(400, segment.startUT);
@@ -207,7 +208,8 @@ namespace Parsek.Tests
 
             var source = GhostMapPresence.ResolvePendingMapCreateSource(
                 0, pending, rec, 50, RecordingStore.CommittedRecordings, false, false,
-                out OrbitSegment _, out TrajectoryPoint _);
+                false, "map-presence-pending-create",
+                out OrbitSegment _, out TrajectoryPoint _, out string _);
 
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, source);
             Assert.True(GhostMapPresence.flightStateVectorCachedIndices.ContainsKey(0));
@@ -222,7 +224,8 @@ namespace Parsek.Tests
 
             var source = GhostMapPresence.ResolvePendingMapCreateSource(
                 7, pending, rec, 500, RecordingStore.CommittedRecordings, false, false,
-                out OrbitSegment _, out TrajectoryPoint _);
+                false, "map-presence-pending-create",
+                out OrbitSegment _, out TrajectoryPoint _, out string _);
 
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Segment, source);
             Assert.Equal(-1, GhostMapPresence.flightStateVectorCachedIndices[7]);
@@ -248,7 +251,8 @@ namespace Parsek.Tests
 
             var source = GhostMapPresence.ResolvePendingMapCreateSource(
                 0, pending, rec, 500, RecordingStore.CommittedRecordings, false, false,
-                out OrbitSegment _, out TrajectoryPoint point);
+                false, "map-presence-pending-create",
+                out OrbitSegment _, out TrajectoryPoint point, out string _);
 
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.StateVector, source);
             Assert.Equal(100, point.ut);
