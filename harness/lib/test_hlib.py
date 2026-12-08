@@ -26789,6 +26789,14 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the
 # predicted split and the two whole-life lines are the shape the cell prints (pids
 # invented). Replace them with the first green flight's lines.
+# PREDICTED later 2026-12-08, NOT YET FLOWN: MapIconGroundEndingsInGameTest (map icons
+# step 9, todo MAP-ICON-GROUND-ENDINGS) moved the category to total=27. The spec pins
+# total=27 literally with the split regexed; S17_EXPECTED_BATCH_LINE below is the step 9
+# prediction (26 / 1 on the landed gloops-airshow host), and the step 8 prediction of
+# 26 / 25 / 1 (never flown green) is kept as S17_PREDICTED_BATCH_LINE_STEP8.
+S17_PREDICTED_BATCH_LINE_STEP8 = (
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=25 failed=0"
+    " skipped=1 category=MapRender scene=FLIGHT")
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
@@ -26799,7 +26807,7 @@ S17_FLOWN_BATCH_LINE_2026_12_08_0454 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=25 passed=24 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_BATCH_LINE = (
-    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=25 failed=0"
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=27 passed=26 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_WHOLE_LIFE_AIR_LINE = (
     "[Parsek][INFO][TestRunner] WholeLifeGhost: step=air pid=3794203343 mode=Placed"
@@ -26994,13 +27002,16 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                 ("BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-step-8 tally, i.e. the whole-life cell removed"),
-                ("BATCH_COMPLETE v1 total=27 passed=26 failed=0 skipped=1 "
-                 "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
-                ("BATCH_COMPLETE v1 total=26 passed=0 failed=0 skipped=26 "
-                 "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
-                ("BATCH_COMPLETE v1 total=26 passed=25 failed=1 skipped=0 "
-                 "category=MapRender scene=FLIGHT", "a failing test"),
                 ("BATCH_COMPLETE v1 total=26 passed=25 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT",
+                 "the pre-step-9 tally, i.e. the ground-ending target cell removed"),
+                ("BATCH_COMPLETE v1 total=28 passed=27 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
+                ("BATCH_COMPLETE v1 total=27 passed=0 failed=0 skipped=27 "
+                 "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
+                ("BATCH_COMPLETE v1 total=27 passed=26 failed=1 skipped=0 "
+                 "category=MapRender scene=FLIGHT", "a failing test"),
+                ("BATCH_COMPLETE v1 total=27 passed=26 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
