@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
+  orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
   a rewind to before it undoes it, as it does a contract completed from the debug menu.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)

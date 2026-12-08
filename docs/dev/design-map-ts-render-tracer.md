@@ -840,6 +840,11 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   `RecordLineIntent`, in `LineBlinkWindowExitExemptionTests`.
 - `RecordLineIntent` + `ReconcileLineState` / `ReconcilePolylineOverlap` reconcile
   intended-vs-actual line/icon state (`decision-vs-truth` / `polyline-orbit-overlap`).
+  `ReconcilePolylineOverlap` takes the ghost's placement record of this frame
+  (`GhostIconPlacement`, map icons step 6; null without one): a `Placed` icon (`drawIcons = OBJ`)
+  while the polyline owns the phase is the intended state and is not an overlap; the stock line
+  active, any icon on a `Conic` / `Fallback` / `Hidden` frame or with no record, and any icon set
+  other than `OBJ` on a `Placed` frame still are (the raise names `mode=`).
 - Every line carries `pid=` + `recId=`. Formatters are SELF-CONTAINED (duplicated from
   `GhostRenderTrace`; do NOT refactor a shared formatter out or touch `GhostRenderTrace.cs`).
 
@@ -864,6 +869,25 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   reference there: stock propagated it, so the icon sits on it exactly. A ghost with no seed is
   stock-placed and is not judged. The line Postfix drives every reveal it makes
   (`EnsurePlacedForReveal`, architecture doc Appendix A), so a raise is a regression of that gate.
+- A `Placed` icon (map icons step 6; architecture doc Appendix A, "One placement record per ghost
+  per frame") is judged against its placement record, never an orbit: its orbit is a carrier the
+  Placed writer seeds from the pose at the live clock (the line is off), and the drive's Placed
+  re-apply returns before it records a propagate UT, so the orbit-reference checks would evaluate
+  the carrier at `currentUT - loopShift` for a looped ghost. The pure selector
+  `MapRenderTrace.ResolveIconPositionCheck` sends a `Placed` record of this frame (suppression-lift
+  frame included) to `PlacedPose` and everything else to the orbit rule as before
+  (`OrbitReference` for a shown, unlifted icon with an orbit). `PlacedPose` skips `icon-off-orbit`,
+  both orbit parity lenses and the seam-endpoint lens, and raises `icon-off-orbit` with a
+  `PLACED-OFF-POSE misplaced=` lead when the icon's world position is off the record body's
+  position plus the record pose by more than `PlacedIconPoseToleranceMeters` (10 m floor, 2^-21 of
+  the world distance; rebase and time-jump settle frames skipped; pure `IsPlacedIconOffPose`). A
+  `Placed` lift is never judged by `CheckUndrivenLift` (no seed places it). The per-frame
+  `icon-teleport` delta still runs on `Placed` frames against the 1000 km floor; its expected
+  motion comes from the carrier, whose velocity is the pose's own finite difference, so only a
+  real jump of the pose raises between two `Placed` frames; a `Placed` -> `Conic` frame is judged
+  against the restored conic as before. The `body-orbit` truth line keys a `Placed` frame on its
+  body alone (`MapRenderTrace.BuildBodyOrbitTruthKey`, `placedCarrier=True` on the line): the
+  writer reseeds the carrier every frame, so keying it on sma / ecc would log one rebind per frame.
 - Also emits the Tier-A `FirstPosition` event per pid and reconciles intended-vs-actual
   line/icon state each `Sample`.
 

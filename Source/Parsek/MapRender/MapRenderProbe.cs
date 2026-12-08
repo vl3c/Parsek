@@ -649,9 +649,13 @@ namespace Parsek
                     drawIcons, lineActive, rendererEnabled, bodyName),
                 recId);
 
-            string bodyOrbitKey = bodyName + "|"
-                + MapRenderTrace.FormatDouble(sma, "F0") + "|"
-                + MapRenderTrace.FormatDouble(ecc, "F4");
+            // This frame's placement record (map icons step 6), read once for every check below. A
+            // Placed ghost's orbit is a carrier the Placed writer reseeds from the pose every frame, so
+            // its sma / ecc move on every frame: the body-orbit truth keys a Placed frame on its body
+            // alone, or it would log one rebind line per frame for as long as the ghost is Placed.
+            bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
+            bool placedThisFrame = hasPlacement && placement.Mode == GhostIconMode.Placed;
+            string bodyOrbitKey = MapRenderTrace.BuildBodyOrbitTruthKey(bodyName, sma, ecc, placedThisFrame);
             // Capture the orbit the icon was on LAST frame BEFORE EmitTruthOnChange overwrites it, so a
             // teleport line below can name BOTH orbits it jumped between (e.g. loiter -> synthesized
             // burn arc). "(first)" on the very first sample for this pid.
@@ -665,10 +669,11 @@ namespace Parsek
                 MapRenderTrace.RenderSurface.ProtoOrbitLine, pidKey, currentUT,
                 "body-orbit",
                 string.Format(ic,
-                    "body={0} sma={1} ecc={2} loopShift={3} from=[{4}] lineActive={5} renderer.enabled={6}",
+                    "body={0} sma={1} ecc={2} loopShift={3} from=[{4}] lineActive={5} renderer.enabled={6} "
+                    + "placedCarrier={7}",
                     bodyName, MapRenderTrace.FormatDouble(sma, "F0"),
                     MapRenderTrace.FormatDouble(ecc, "F4"), MapRenderTrace.FormatDouble(loopShift, "F1"),
-                    fromOrbit, lineActive, rendererEnabled),
+                    fromOrbit, lineActive, rendererEnabled, placedThisFrame),
                 recId);
 
             // --- Tier-C decision-vs-truth reconciliation (proto orbit-line / icon) ---
@@ -699,9 +704,13 @@ namespace Parsek
             // recording's non-orbital leg (the double-draw seam). A higher-level invariant check
             // independent of the patch's intent. The drawIcons facet is live now; the line facet
             // lights up with the OrbitLine-reflection fix.
+            // A Placed icon (map icons step 6) is the stock icon at the pose the placement pass put on
+            // Parsek's line: the intended state while the polyline owns the phase, so the record of THIS
+            // frame rides into the reconcile. The line facet and any other icon still raise.
             bool polylineOwns = GhostMapPresence.IsPolylineOwningGhostPhase(pid);
             string overlap = MapRenderTrace.ReconcilePolylineOverlap(
-                polylineOwns, lineActive, drawIcons);
+                polylineOwns, lineActive, drawIcons,
+                hasPlacement ? placement.Mode : (GhostIconMode?)null);
             if (!string.IsNullOrEmpty(overlap) && PassesPolylineOverlapRateLimit(pid, realtime))
                 // Name the orbit the icon is wrongly shown on (sma/ecc): during a polyline-owned burn the
                 // icon must NOT ride a per-frame synthesized orbit. Rate-limited per pid (the condition is
@@ -1036,7 +1045,9 @@ namespace Parsek
                 // compared with the Director's seed below instead of being skipped.
                 bool iconSuppressedNow = GhostMapPresence.IsIconSuppressed(pid);
                 bool suppressionLifted = suppressedLastSample.Contains(pid) && !iconSuppressedNow;
+                // A Placed lift sits at its record pose (the PlacedPose check below), never on a seed.
                 if (suppressionLifted
+                    && !placedThisFrame
                     && !GhostMapPresence.TryGetFreshIconDrivePropagateUT(
                         pid, frame, 0, out _))
                 {
@@ -1116,6 +1127,17 @@ namespace Parsek
                 // Reads are non-mutating and run at exec-order 10000 (after the renderer). Rate-
                 // limited per pid because the offset is persistent (it would fire every frame).
                 Orbit offOrbit = driver != null ? driver.orbit : null;
+                // A Placed icon (map icons step 6) sits at its placement record's pose and its orbit is a
+                // carrier seeded from that pose at the live clock (never drawn: the line is off), so the
+                // orbit-reference checks below have no reference for it - no drive record, and a looped
+                // ghost's carrier at currentUT - loopShift is nowhere near the pose. It is judged against
+                // the record's pose instead, suppression-lift frame included.
+                MapRenderTrace.IconPositionCheck positionCheck = MapRenderTrace.ResolveIconPositionCheck(
+                    placedThisFrame, offOrbit != null, iconSuppressedNow, suppressionLifted);
+                if (positionCheck == MapRenderTrace.IconPositionCheck.PlacedPose)
+                    CheckPlacedIconPose(
+                        placement, pid, pidKey, recId, frame, currentUT, realtime, worldPos, foShiftFrame,
+                        lineActive, drawIcons);
                 // Skip when the icon is SUPPRESSED / clamped: in those states
                 // (GhostOrbitIconDrivePatch past-window / before-window / off-arc)
                 // the OrbitDriver is parked at a clamped endpoint UT, NOT at effUT,
@@ -1129,7 +1151,7 @@ namespace Parsek
                 // icon un-suppresses: the drive record and the (often just-rebound) orbit can
                 // belong to different sides of the handoff there. A lift frame the drive did not
                 // place is measured against the Director's seed above (CheckUndrivenLift).
-                if (offOrbit != null && !iconSuppressedNow && !suppressionLifted)
+                if (positionCheck == MapRenderTrace.IconPositionCheck.OrbitReference)
                 {
                     // Compare against the UT the icon-drive ACTUALLY propagated the icon to this frame
                     // (recorded by GhostOrbitIconDrivePatch at the SetPosition site), not a clock this
@@ -1387,6 +1409,45 @@ namespace Parsek
             if (double.IsNaN(maxSpeed) || double.IsInfinity(maxSpeed))
                 return 0.0;
             return maxSpeed * deltaUT;
+        }
+
+        /// <summary>
+        /// A <c>Placed</c> icon against its placement record of this frame: the icon's world position
+        /// must be the record body's position plus the record's body-relative pose (the Placed writer
+        /// put it there at LateUpdate -45 and the drive Prefix re-applies it on every tick), within
+        /// <see cref="MapRenderTrace.PlacedIconPoseToleranceMeters"/>. A raise means something moved the
+        /// map vessel after the placement pass; it rides the gated <c>icon-off-orbit</c> reason with a
+        /// <c>PLACED-OFF-POSE</c> lead.
+        /// </summary>
+        private void CheckPlacedIconPose(
+            GhostIconPlacement placement, uint pid, string pidKey, string recId, int frame,
+            double currentUT, double realtime, Vector3d worldPos, int foShiftFrame,
+            string lineActive, string drawIcons)
+        {
+            bool hasPose = placement.HasPose && !ReferenceEquals(placement.Body, null);
+            double misplaced = double.NaN;
+            if (hasPose)
+                misplaced = (worldPos - (placement.Body.position + placement.BodyRelative)).magnitude;
+            double tolerance = MapRenderTrace.PlacedIconPoseToleranceMeters(worldPos.magnitude);
+            bool timeJumpSettling = MapRenderTrace.IsTimeJumpSettleFrame(
+                frame, MapRenderTrace.LastTimeJumpFrame());
+            if (!MapRenderTrace.IsPlacedIconOffPose(
+                    hasPose, misplaced, tolerance, frame, foShiftFrame, timeJumpSettling)
+                || !PassesOffOrbitRateLimit(pid, realtime))
+                return;
+            MapRenderTrace.EmitAnomaly(
+                MapRenderTrace.RenderSurface.ProtoIcon, pidKey, currentUT, placement.UT,
+                "icon-off-orbit",
+                string.Format(ic,
+                    "PLACED-OFF-POSE misplaced={0}m tol={1}m body={2} poseR={3} recordUT={4} branch={5} "
+                    + "pose={6} frame={7} lineActive={8} drawIcons={9}",
+                    MapRenderTrace.FormatDouble(misplaced, "F0"),
+                    MapRenderTrace.FormatDouble(tolerance, "F0"),
+                    placement.Body.bodyName,
+                    MapRenderTrace.FormatDouble(placement.BodyRelative.magnitude, "F0"),
+                    MapRenderTrace.FormatDouble(placement.UT, "F1"),
+                    placement.Branch ?? "-", placement.PoseKind, frame, lineActive, drawIcons),
+                recId);
         }
 
         /// <summary>

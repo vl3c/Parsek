@@ -767,6 +767,7 @@ namespace Parsek
                 ghostMapVesselPids.Remove(ghostPid);
                 ForgetGhostPidLogKeys(ghostPid, reason);
                 ghostsWithSuppressedIcon.Remove(ghostPid);
+                GhostIconPlacement.Forget(ghostPid);
                 ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
                 ghostOrbitBounds.Remove(ghostPid);
                 ghostBodyFrameOrbitBounds.Remove(ghostPid);
