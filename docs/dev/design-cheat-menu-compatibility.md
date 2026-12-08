@@ -111,7 +111,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
 | 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys), `Crew/KerbalsModule.Roster.cs` (`PromoteReachedCommittedHires`: made again, or a same-named applicant given the made stats) |
-| 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
+| 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake`; gravity changed by another path: `GravityHackDetector.CheckBodyGravity` at every recording start (`FlightRecorder.StartRecording`), log only |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
 | 3 (Infinite propellant / electricity) | `Recording/FlightRecorder.cs` (`MarkOpenHarvestWindowIfFreeInputsCheat`), `Logistics/RouteHarvestCapture.cs` (`ShouldMarkFreeInputsCheat`), `Logistics/RouteHarvestAnalysis.cs` (`ComputeHarvestedTotals`, `FreeInputsCheatDetailNote`) |
 | 9 | `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`) |
@@ -135,5 +135,13 @@ live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-c
 - An on-rails coast-to-coast teleport to another body (`CrossBodyHandledBySoi`) spans zero time,
   so it writes no seam; split rules 1 and 2 keep it one row, but rules 3 and 4 read the body change
   as an SOI reach (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
+- Gravity changed by something other than Hack Gravity (a mod writing a body's `GeeASL` or
+  `PhysicsGlobals.GravitationalAcceleration`, or stock's legacy IMGUI debug toolbar, which sets the
+  current body's `GeeASL` to 0.01 but is added to no scene) is not refused, since it may be a
+  mod's own design: each recording start compares every body's `GeeASL` with the planetary
+  system prefab's and the constant with stock's 9.80665, and logs one `[GravityHack]` WRN per
+  distinct change (`Gravity differs from the stock planetary system`). A planet pack that edits
+  the prefab at load reads as unchanged. Stock's physics cfg cannot change gravity: `gravParameter`
+  is recomputed from those two every frame and the constant is never read from a cfg.
 - Inside Regenerate the Cancel backstop skips the funds-reservation check, so a Regenerate whose
   cancel penalties exceed spendable funds is allowed (predates this work).
