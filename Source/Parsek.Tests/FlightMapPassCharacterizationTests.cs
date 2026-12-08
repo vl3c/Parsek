@@ -448,7 +448,7 @@ namespace Parsek.Tests
             };
             yield return new Case
             {
-                Name = "reseed-loop-out-of-window-requeue",
+                Name = "reseed-loop-out-of-window-kept-hidden",
                 Setup = () => { Add(SegmentRecording("r14")); Last(0, "Kerbin", 700000, 0.01); },
                 Units = () => SingleMemberUnit(0),
                 Frames = Frames(Pass.Reseed, 3500),
@@ -653,7 +653,7 @@ namespace Parsek.Tests
                 "Map presence retained because terminal real spawn is pending/deferred",
                 "reason=char-deferred",
                 "Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=Kerbin)",
-                "Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=(none))",
+                "Loop member map vessel kept hidden: #0 pass=flight-orbit-reseed reason=mission-loop-out-of-window",
                 "last=[0:Kerbin/0/0 ]",
                 "to terminal-orbit fallback during sparse gap",
             };

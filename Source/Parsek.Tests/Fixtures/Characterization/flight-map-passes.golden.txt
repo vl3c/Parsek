@@ -266,11 +266,11 @@ log [Parsek][VERBOSE][Policy] Flight gap-points glide skipped (no bracketing poi
 after pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Reseed ut=401
 after pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
-== reseed-loop-out-of-window-requeue
+== reseed-loop-out-of-window-kept-hidden
 seed pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Reseed ut=3500
-log [Parsek][VERBOSE][MapPresence] Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=(none))
-after pending=[0:r14/True/(null) ] last=[] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
+log [Parsek][VERBOSE][GhostMap] Loop member map vessel kept hidden: #0 pass=flight-orbit-reseed reason=mission-loop-out-of-window
+after pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
 == reseed-loop-in-window-reapplies
 seed pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Reseed ut=2500
