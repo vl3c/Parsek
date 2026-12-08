@@ -120,7 +120,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `FinalizeLimbo` | 2 | 2 | 0 | 0 | 0 | 2 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `Flight` | 2 | 2 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `FlightGhostPosition` | 3 | 3 | 0 | 0 | 0 | 3 | GPOS-1-kerbalx-ascent-ghost-position (FLIGHT), wired 2026-11-20 (test-gap Batch 3, todo FLIGHT-GHOST-POSITION-LANES-2026-11-20, branch `test-gaps-b3-ghost-pos`) and LIVE-PROVEN on its first flight `2026-11-20_2302` (`total=3 passed=2 failed=0 skipped=1`, pinned whole), and GPOS-2-eva-chute-relative-ghost-position (FLIGHT), wired 2026-11-21 (branch `test-gaps-gpos2`, never flown, interim pin) as the host for the `relative-anchor` cell GPOS-1 skips (EVA-4's EVA kerbal on its anchor-local Relative section). V23M-mun-landing-player-loop carried the step too until 2026-11-21, when it was dropped by owner ruling (its host's stock wheel NRE storm aborts a three-cell batch). Three FLIGHT cells, one per recorded surface (`absolute`, `parent-anchored`, `relative-anchor`), that resolve each live flight ghost at the UT the engine plays it at and compare its rendered root with the recorded body-fixed place through `RouteGhostPlacement`'s comparator (pure core `FlightGhostPosition`, xUnit `FlightGhostPositionTests`). Its own category so no other pinned `BATCH_COMPLETE` tally moves. Each cell self-skips when it compared nothing, which each driving lane reds by requiring `passed=` of at least 1 and the compared summary of the surface it flies. Bucket **A** on the interim standing | A |
-| `FlightIntegration` | 4 | 4 | 0 | 0 | 0 | 0 | H17 | A |
+| `FlightIntegration` | 5 | 5 | 0 | 0 | 0 | 0 | H17 (pinned whole `total=5 passed=5` since 2026-12-08: the EVA construction pick-up scope cell, todo SEALED-FATE-RULINGS-2026-11-30) | A |
 | `ForwardRender` | 1 | 1 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `FreeTechUnlock` | 1 | 0 | 1 | 0 | 0 | 1 | AH-1-auto-hire-reserved-applicant (MULTI, appended 2026-11-16 by test gap audit B11 and MEASURED the same day: reading run `2026-11-16_2038`, PASS attempt 1, 45 s, `total=1 passed=1 failed=0 skipped=0` - the cell ran and passed - pinned whole. PROMOTED to bucket **A** (A3) by that run, on the promotion rule below). Was NOT DRIVEN (FREE-TECH-NODE-LOST-AFTER-REWIND, 2026-10-28, branch `fix-free-tech-row`). One SPACECENTER cell that calls stock `ResearchAndDevelopment.UnlockProtoTechNode` on a locked tree node with the free-unlock capture's subscribers swapped for a probe (nothing reaches the career's recorder or ledger), asserts one capture, asserts a repeat call on the now-Available node captures nothing, and restores the node's proto entry in a finally. Its own category so no pinned `BATCH_COMPLETE` tally moves. Self-skips without the R&D singleton, the tech tree, or a locked node. | A |
 | `GameActionsHealth` | 4 | 4 | 4 | 4 | 0 | 3 | B10 / L1 | B |
@@ -255,12 +255,14 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-08: **161 categories / 768 declarations**.
-Buckets **A 125 categories (454 declarations)**, **B 32 categories (306 declarations)**,
+Totals, re-derived from the table on 2026-12-08: **161 categories / 769 declarations**.
+Buckets **A 125 categories (455 declarations)**, **B 32 categories (306 declarations)**,
 **C 4 categories (8 declarations)**: later on 2026-12-08 the category `CheatMenuFollowUps` 2 (wired
-into the never-flown `CHEATDB-1-database-reload-ksc-ghosts`, two SPACECENTER cells, todos
-CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED; A 124 -> 125, 452 -> 454;
-160 -> 161 categories, 766 -> 768 declarations). Before it, the far watch's completion belt (todo
+into `CHEATDB-1-database-reload-ksc-ghosts`, live-proven `2026-12-08_2155`, two SPACECENTER cells,
+todos CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED; A 124 -> 125,
+453 -> 455; 160 -> 161 categories, 767 -> 769 declarations). Before it, the EVA construction pick-up
+scope cell (todo SEALED-FATE-RULINGS-2026-11-30) made `FlightIntegration` 5 (lane H17, flown and
+pinned whole; A 452 -> 453), 766 -> 767 declarations. Before it, the far watch's completion belt (todo
 FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE) made `FarWatch` 11 (the mod-like parameter cell, lane
 FW-20 on a predicted pin; A 451 -> 452), 765 -> 766 declarations. Before it, map icons step 10 (todo
 MAP-ICON-LOOP-GROUPS) made `TrackingStation` 13 (the loop ghost row cell, lane H23 on an interim
@@ -998,7 +1000,7 @@ of its cells carry run-time Skip guards that only the fixture rules out.
 | `H13-ksp-api-smoke` | KSP | 6 | The FIXTURE CANARY: `ActiveVesselExists` passing is the one positive proof that the save took the Focusable/FLIGHT route every other spec here infers |
 | `H14-corpus-data-health` | DataHealth | 4 | Body names, OrbitSegment bodies, PartLoader resolution and time ranges across all 272 injected recordings |
 | `H15-corpus-ghost-visuals` | GhostVisuals | 4 | A ghost mesh built from every recording in the corpus, every part name resolved through the live PartLoader |
-| `H17-flight-integration` | FlightIntegration | 4 | Recorded lat/lon/alt vs `GetWorldSurfacePosition`, plus ParsekFlight and Harmony liveness |
+| `H17-flight-integration` | FlightIntegration | 5 | Recorded lat/lon/alt vs `GetWorldSurfacePosition`, plus ParsekFlight and Harmony liveness, and the EVA construction pick-up scope patch and its live evidence read |
 | `H18-pipeline-smoothing` | Pipeline-Smoothing | 4 | The live GameEvents subscription contract - a dropped `GameEvents.X.Add(...)` compiles, unit-tests green, and silently stops recording docks |
 | `H16-corpus-spawn-health` | SpawnHealth | 3 | Stuck `SpawnAbandoned` and out-of-bounds `SpawnDeathCount` across the corpus (one of its three cells is inert here, stated in the spec) |
 | `H19-recording-finalization` | RecordingFinalization | 3 | BackgroundRecorder finalization-cache apply: destroyed-tail trim, stable-cache Orbiting, crash-tail append |

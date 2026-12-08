@@ -8,16 +8,19 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// P14 - the Disassembled terminal state: a vessel whose LAST remaining part is
-    /// pocketed into an inventory during EVA construction.
+    /// P14 - the Disassembled terminal state: a vessel stock removes because a kerbal
+    /// pocketed one of its parts during EVA construction (its last part, or a leaf of a
+    /// multi-part loose vessel, whose other parts stock deletes with it).
     ///
-    /// <para>Headless-proven only. There is no live driver: kRPC exposes no EVA
-    /// construction API, so no harness mission can pick a part up. Every cell here
-    /// drives the pure decision, the guard, the log formatter or a consumer directly;
-    /// the one thing they cannot witness is KSP actually raising
-    /// <c>onVesselWillDestroy</c> from <c>EVAConstructionModeEditor.PickupPart</c>,
-    /// which was established by decompiling KSP 1.12.5 (see
-    /// <see cref="VesselDisassemblyClassifier"/>'s contract comment).</para>
+    /// <para>No lane picks a part up: kRPC exposes no EVA construction API and the
+    /// command seam drives attach / detach only. Every cell here drives the pure
+    /// decision, the scope, the guard, the log formatter or a consumer directly, and the
+    /// scope cells replay <c>EVAConstructionModeEditor.PickupPart</c> in its decompiled
+    /// KSP 1.12.5 order (with <c>BackupPart</c>'s snapshot re-point) over stand-in objects.
+    /// The in-game <c>EvaConstructionPickupScopeInGameTest</c> proves the patch is attached
+    /// and the live evidence read over a real vessel; what neither can witness is stock
+    /// raising <c>onVesselWillDestroy</c> from inside <c>PickupPart</c>, which the IL
+    /// shows (see <see cref="VesselDisassemblyClassifier"/>'s contract comment).</para>
     /// </summary>
     [Collection("Sequential")]
     public class DisassembledTerminalStateTests : IDisposable
@@ -29,6 +32,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            EvaConstructionPickupScope.ResetForTesting();
 
             RecordingStore.SuppressLogging = true;
             KspStatePatcher.SuppressUnityCallsForTesting = true;
@@ -40,6 +44,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            EvaConstructionPickupScope.ResetForTesting();
             RecordingStore.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
             KspStatePatcher.ResetForTesting();
@@ -54,41 +59,60 @@ namespace Parsek.Tests
         // ---------------------------------------------------------------
 
         [Fact]
-        public void ClassifyVesselDeath_AllThreeConjunctsTrue_IsDisassembled()
+        public void ClassifyVesselDeath_AllConjunctsTrue_IsDisassembled()
         {
             Assert.Equal(
                 VesselDeathKind.Disassembled,
                 VesselDisassemblyClassifier.ClassifyVesselDeath(
                     evaConstructionModeOpen: true,
                     partCount: 1,
-                    dyingPartIsCurrentCargoPart: true));
+                    pickedPartIndex: 0,
+                    crewCount: 0));
+        }
+
+        // SEALED-FATE-RULINGS-2026-11-30 (multi-part pick-up): a kerbal holding a part
+        // clicks a childless leaf of a multi-part Debris vessel; the held part drops and
+        // PickupPartInput picks the leaf up in the same frame, and stock's PickupPart
+        // kills the WHOLE vessel. Same witness, any part count: a pocket, not a crash.
+        [Theory]
+        [InlineData(3, 2)]
+        [InlineData(3, 0)]
+        [InlineData(12, 7)]
+        public void ClassifyVesselDeath_MultiPartVessel_PickedLeaf_IsDisassembled(
+            int partCount, int pickedIndex)
+        {
+            Assert.Equal(
+                VesselDeathKind.Disassembled,
+                VesselDisassemblyClassifier.ClassifyVesselDeath(
+                    evaConstructionModeOpen: true,
+                    partCount: partCount,
+                    pickedPartIndex: pickedIndex,
+                    crewCount: 0));
         }
 
         [Theory]
         // Mode closed: a crash that happens to coincide with a held cargo part.
-        [InlineData(false, 1, true)]
-        // Not the last part: a multi-part vessel losing a part is not a vessel ending
-        // (and KSP's own grab handler cannot even reach PickupPart for it).
-        [InlineData(true, 2, true)]
-        [InlineData(true, 0, true)]
-        // No object identity with the held cargo part: an ordinary destruction that
-        // happens while the construction panel is open.
-        [InlineData(true, 1, false)]
-        // Every remaining combination, so the whole 2x3x2 cube is covered.
-        [InlineData(false, 1, false)]
-        [InlineData(false, 2, true)]
-        [InlineData(false, 2, false)]
-        [InlineData(false, 0, true)]
-        [InlineData(false, 0, false)]
-        [InlineData(true, 2, false)]
-        [InlineData(true, 0, false)]
+        [InlineData(false, 1, 0, 0)]
+        [InlineData(false, 3, 1, 0)]
+        // No part of the dying vessel built the held cargo part: an ordinary destruction
+        // (a crash, a collision) while the construction panel is open, one part or many.
+        [InlineData(true, 1, -1, 0)]
+        [InlineData(true, 4, -1, 0)]
+        // An index outside the vessel's parts is no witness.
+        [InlineData(true, 0, 0, 0)]
+        [InlineData(true, 2, 2, 0)]
+        // Crew aboard: stock kills it with the vessel, a loss (the picked part itself is
+        // never crewed, CanPartBeEdited).
+        [InlineData(true, 3, 1, 1)]
+        [InlineData(true, 1, 0, 2)]
+        [InlineData(false, 0, -1, 0)]
         public void ClassifyVesselDeath_AnyConjunctFalse_IsDestroyed(
-            bool modeOpen, int partCount, bool identityMatch)
+            bool modeOpen, int partCount, int pickedIndex, int crewCount)
         {
             Assert.Equal(
                 VesselDeathKind.Destroyed,
                 VesselDisassemblyClassifier.ClassifyVesselDeath(
-                    modeOpen, partCount, identityMatch));
+                    modeOpen, partCount, pickedIndex, crewCount));
         }
 
         [Fact]
@@ -97,17 +121,305 @@ namespace Parsek.Tests
             var evidence = new VesselDeathEvidence
             {
                 EvaConstructionModeOpen = true,
-                PartCount = 1,
-                DyingPartIsCurrentCargoPart = true,
+                PartCount = 3,
+                HasPickedPart = true,
+                PickedPartIndex = 2,
             };
             Assert.Equal(
                 VesselDeathKind.Disassembled,
                 VesselDisassemblyClassifier.ClassifyVesselDeath(evidence));
 
-            evidence.PartCount = 3;
+            evidence.CrewCount = 1;
             Assert.Equal(
                 VesselDeathKind.Destroyed,
                 VesselDisassemblyClassifier.ClassifyVesselDeath(evidence));
+
+            // HasPickedPart false: the index is ignored, even a default 0.
+            evidence.CrewCount = 0;
+            evidence.HasPickedPart = false;
+            evidence.PickedPartIndex = 0;
+            Assert.Equal(
+                VesselDeathKind.Destroyed,
+                VesselDisassemblyClassifier.ClassifyVesselDeath(evidence));
+        }
+
+        [Fact]
+        public void ClassifyVesselDeath_DefaultEvidence_IsDestroyed()
+        {
+            var evidence = new VesselDeathEvidence
+            {
+                EvaConstructionModeOpen = true,
+                PartCount = 2,
+            };
+            Assert.Equal(
+                VesselDeathKind.Destroyed,
+                VesselDisassemblyClassifier.ClassifyVesselDeath(evidence));
+        }
+
+        // ---------------------------------------------------------------
+        // The witness: the PickupPart scope (stand-in objects for Part, Vessel and
+        // ProtoPartSnapshot, so the real stock order can be replayed headlessly).
+        // ---------------------------------------------------------------
+
+        private sealed class FakeSnapshot
+        {
+            public object PartRef;
+        }
+
+        private sealed class FakePart
+        {
+            public FakeSnapshot Snapshot;
+            public uint Pid;
+        }
+
+        private sealed class FakeVessel
+        {
+            public uint Pid;
+            public FakePart[] Parts;
+        }
+
+        /// <summary><c>new ProtoPartSnapshot(part, pv)</c>: the constructor sets
+        /// <c>partRef = part</c> and, last, <c>partRef.protoPartSnapshot = this</c>
+        /// (decompiled 1.12.5).</summary>
+        private static FakeSnapshot NewSnapshotOf(FakePart part)
+        {
+            var snapshot = new FakeSnapshot { PartRef = part };
+            part.Snapshot = snapshot;
+            return snapshot;
+        }
+
+        private static FakeVessel NewLooseVessel(uint pid, int partCount)
+        {
+            var v = new FakeVessel { Pid = pid, Parts = new FakePart[partCount] };
+            for (int i = 0; i < partCount; i++)
+            {
+                v.Parts[i] = new FakePart { Pid = pid * 100u + (uint)i };
+                NewSnapshotOf(v.Parts[i]);
+            }
+            return v;
+        }
+
+        /// <summary>The witness b57b538ee read at the destroy seam: a part of the dying
+        /// vessel whose snapshot's partRef is the held cargo part.</summary>
+        private static int CargoSnapshotWitness(FakeVessel v, object heldCargo)
+        {
+            for (int i = 0; i < v.Parts.Length; i++)
+            {
+                if (ReferenceEquals(v.Parts[i], heldCargo)) continue;
+                if (v.Parts[i].Snapshot != null && ReferenceEquals(v.Parts[i].Snapshot.PartRef, heldCargo))
+                    return i;
+            }
+            return -1;
+        }
+
+        private static int ScopeWitness(FakeVessel dying)
+        {
+            return EvaConstructionPickupScope.ResolvePickedPartIndex(
+                dying, dying.Pid, dying.Parts.Length, i => dying.Parts[i]);
+        }
+
+        /// <summary>
+        /// Replays EVAConstructionModeEditor.PickupPart (KSP 1.12.5 IL) inside the scope the
+        /// Harmony prefix opens and the finalizer closes, and reads both witnesses at the
+        /// moment Die() would fire onVesselWillDestroy.
+        /// </summary>
+        private static void ReplayPickupPart(FakeVessel v, int hoveredIndex,
+            out int cargoWitnessAtDie, out int scopeWitnessAtDie)
+        {
+            FakePart hovered = v.Parts[hoveredIndex];
+            EvaConstructionPickupScope.Open(v, v.Pid, hovered, hovered.Pid, "part");
+            try
+            {
+                // IL_009b-00ad: hoveredPart.protoPartSnapshot = new ProtoPartSnapshot(hoveredPart, pv) = S.
+                FakeSnapshot s = NewSnapshotOf(hovered);
+                // IL_00b2-00c9: CurrentCargoPart = CreatePartFromInventory(S): CreatePart sets
+                // S.partRef = cargo, ConfigurePart sets cargo.protoPartSnapshot = S.
+                var cargo = new FakePart { Pid = 999u };
+                s.PartRef = cargo;
+                cargo.Snapshot = s;
+                // IL_00e8-00ec: BackupPart(hoveredPart, null, true), IL_01e3-01fa:
+                // backedUpPart.protoPartSnapshot = new ProtoPartSnapshot(part, ...) = T,
+                // whose constructor re-points hoveredPart.protoPartSnapshot to T.
+                NewSnapshotOf(hovered);
+                // IL_00f1-00f7: hoveredPart.vessel.Die() -> onVesselWillDestroy, synchronously.
+                cargoWitnessAtDie = CargoSnapshotWitness(v, cargo);
+                scopeWitnessAtDie = ScopeWitness(v);
+            }
+            finally
+            {
+                EvaConstructionPickupScope.Close();
+            }
+        }
+
+        [Theory]
+        [InlineData(1, 0)]
+        [InlineData(4, 3)]
+        [InlineData(4, 1)]
+        public void PickupScope_RealStockOrder_TheCargoSnapshotWitnessIsGone_TheScopeHolds(
+            int partCount, int hoveredIndex)
+        {
+            EvaConstructionPickupScope.ResetForTesting();
+            var v = NewLooseVessel(4211u, partCount);
+
+            int cargoWitness, scopeWitness;
+            ReplayPickupPart(v, hoveredIndex, out cargoWitness, out scopeWitness);
+
+            // BackupPart re-points the picked part at a snapshot of itself before Die():
+            // the old state witness is false for every pick-up, one part or many.
+            Assert.Equal(-1, cargoWitness);
+            Assert.Equal(VesselDeathKind.Destroyed, VesselDisassemblyClassifier.ClassifyVesselDeath(
+                true, partCount, cargoWitness, 0));
+
+            // The scope names the picked part, and the pure decision reads a pocket.
+            Assert.Equal(hoveredIndex, scopeWitness);
+            Assert.Equal(VesselDeathKind.Disassembled, VesselDisassemblyClassifier.ClassifyVesselDeath(
+                true, partCount, scopeWitness, 0));
+
+            Assert.False(EvaConstructionPickupScope.IsOpen);
+            Assert.Contains(logLines, l => l.Contains("[Disassembly]")
+                && l.Contains("Pick-up scope opened: part='part'")
+                && l.Contains("vesselPid=4211"));
+            Assert.Contains(logLines, l => l.Contains("[Disassembly]")
+                && l.Contains("Pick-up scope closed:"));
+        }
+
+        [Fact]
+        public void PickupScope_CrashOutsideTheCall_IsNoWitness()
+        {
+            EvaConstructionPickupScope.ResetForTesting();
+            var crashing = NewLooseVessel(77u, 3);
+            Assert.Equal(-1, ScopeWitness(crashing));
+
+            // A pick-up of this very vessel that has already returned leaves no witness.
+            int cargoWitness, scopeWitness;
+            ReplayPickupPart(crashing, 2, out cargoWitness, out scopeWitness);
+            Assert.Equal(-1, ScopeWitness(crashing));
+        }
+
+        [Fact]
+        public void PickupScope_AnotherVesselDyingInsideTheCall_IsNoWitness()
+        {
+            EvaConstructionPickupScope.ResetForTesting();
+            var picked = NewLooseVessel(10u, 2);
+            var other = NewLooseVessel(20u, 2);
+            EvaConstructionPickupScope.Open(picked, picked.Pid, picked.Parts[1], picked.Parts[1].Pid, "leaf");
+            try
+            {
+                Assert.Equal(-1, ScopeWitness(other));
+                Assert.Contains(logLines, l => l.Contains("[Disassembly]")
+                    && l.Contains("but the dying vessel pid=20") && l.Contains("no witness"));
+                Assert.Equal(1, ScopeWitness(picked));
+            }
+            finally
+            {
+                EvaConstructionPickupScope.Close();
+            }
+        }
+
+        [Fact]
+        public void ResolvePickedPartIndex_EveryConjunct()
+        {
+            var v = NewLooseVessel(5u, 3);
+            object part = v.Parts[2];
+            Func<int, object> partAt = i => v.Parts[i];
+            Assert.Equal(2, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, v, 5u, part, v, 5u, 3, partAt));
+            // Scope closed.
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                false, v, 5u, part, v, 5u, 3, partAt));
+            // Same object, another pid (a re-pidded vessel is not the scope's).
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, v, 5u, part, v, 6u, 3, partAt));
+            // Same pid, another object (a same-craft vessel with the baked pid).
+            var twin = NewLooseVessel(5u, 3);
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, v, 5u, part, twin, 5u, 3, i => twin.Parts[i]));
+            // The scope's part is not among the dying vessel's parts.
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, v, 5u, new object(), v, 5u, 3, partAt));
+            // Null inputs.
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, null, 5u, part, v, 5u, 3, partAt));
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, v, 5u, null, v, 5u, 3, partAt));
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, v, 5u, part, null, 5u, 3, partAt));
+            Assert.Equal(-1, EvaConstructionPickupScope.ResolvePickedPartIndex(
+                true, v, 5u, part, v, 5u, 3, null));
+        }
+
+        [Fact]
+        public void PickupScope_FinalizerClosesTheScopeAndPassesTheExceptionThrough()
+        {
+            EvaConstructionPickupScope.ResetForTesting();
+            var v = NewLooseVessel(31u, 1);
+            var finalizer = typeof(Parsek.Patches.EvaConstructionPickupScopePatch).GetMethod(
+                "Finalizer", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(finalizer);
+
+            EvaConstructionPickupScope.Open(v, v.Pid, v.Parts[0], v.Parts[0].Pid, "p");
+            var thrown = new InvalidOperationException("stock threw");
+            object passed = finalizer.Invoke(null, new object[] { thrown, true });
+            Assert.Same(thrown, passed);
+            Assert.False(EvaConstructionPickupScope.IsOpen);
+
+            // A prefix that opened nothing (__state false) leaves a scope it does not own.
+            EvaConstructionPickupScope.Open(v, v.Pid, v.Parts[0], v.Parts[0].Pid, "p");
+            Assert.Null(finalizer.Invoke(null, new object[] { null, false }));
+            Assert.True(EvaConstructionPickupScope.IsOpen);
+            EvaConstructionPickupScope.ResetForTesting();
+        }
+
+        [Fact]
+        public void PickupScope_PatchTargetsPickupPartWithPrefixAndFinalizer()
+        {
+            var attr = (HarmonyLib.HarmonyPatch)Attribute.GetCustomAttribute(
+                typeof(Parsek.Patches.EvaConstructionPickupScopePatch), typeof(HarmonyLib.HarmonyPatch));
+            Assert.NotNull(attr);
+            Assert.Equal(typeof(EVAConstructionModeEditor), attr.info.declaringType);
+            Assert.Equal("PickupPart", attr.info.methodName);
+            var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            Assert.NotNull(typeof(Parsek.Patches.EvaConstructionPickupScopePatch).GetMethod("Prefix", flags));
+            Assert.NotNull(typeof(Parsek.Patches.EvaConstructionPickupScopePatch).GetMethod("Finalizer", flags));
+            Assert.NotNull(HarmonyLib.AccessTools.Method(typeof(EVAConstructionModeEditor), "PickupPart"));
+        }
+
+        [Fact]
+        public void PickupScope_NestedOpenWarnsAndReplaces()
+        {
+            EvaConstructionPickupScope.ResetForTesting();
+            var a = NewLooseVessel(1u, 1);
+            var b = NewLooseVessel(2u, 1);
+            EvaConstructionPickupScope.Open(a, a.Pid, a.Parts[0], a.Parts[0].Pid, "a");
+            EvaConstructionPickupScope.Open(b, b.Pid, b.Parts[0], b.Parts[0].Pid, "b");
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Pick-up scope opened while one was open"));
+            Assert.Equal(-1, ScopeWitness(a));
+            Assert.Equal(0, ScopeWitness(b));
+            EvaConstructionPickupScope.ResetForTesting();
+        }
+
+        [Fact]
+        public void FormatPickupDeathClassifiedLog_CarriesTheEvidenceAndTheAnswer()
+        {
+            var evidence = new VesselDeathEvidence
+            {
+                EvaConstructionModeOpen = true,
+                PartCount = 3,
+                HasPickedPart = true,
+                PickedPartIndex = 2,
+            };
+            string line = VesselDisassemblyClassifier.FormatPickupDeathClassifiedLog(
+                42u, "Debris", evidence, VesselDeathKind.Disassembled);
+            Assert.Equal(
+                "Pick-up death classified: pid=42 vessel='Debris' parts=3 pickedIndex=2 " +
+                "panelOpen=True crew=0 -> Disassembled", line);
+        }
+
+        [Fact]
+        public void PocketLogReason_NamesAMultiPartRemoval()
+        {
+            Assert.Equal("last-part-stored", VesselDisassemblyClassifier.PocketLogReason(1));
+            Assert.Equal("part-stored-vessel-removed", VesselDisassemblyClassifier.PocketLogReason(3));
         }
 
         [Fact]
@@ -119,7 +431,36 @@ namespace Parsek.Tests
                 VesselDisassemblyClassifier.ClassifyLiveVesselDeath(null, out evidence));
             Assert.False(evidence.EvaConstructionModeOpen);
             Assert.Equal(0, evidence.PartCount);
-            Assert.False(evidence.DyingPartIsCurrentCargoPart);
+            Assert.False(evidence.HasPickedPart);
+        }
+
+        [Fact]
+        public void TheLiveSeams_ReadThePickedPart_NotTheFirstPart()
+        {
+            string terminal = ReadSource("Controllers/ParsekFlight.TerminalEvents.cs");
+            Assert.Contains("VesselDisassemblyClassifier.PocketLogReason(evidence.PartCount)", terminal);
+            string seam = ReadSource("Controllers/ParsekFlightSurfaceCapture.cs");
+            Assert.Contains("v.parts[evidence.PickedPartIndex]", seam);
+            Assert.DoesNotContain("v.parts.Count > 0 ? v.parts[0] : null", seam);
+            // The live read takes its witness from the PickupPart scope, never from the held
+            // cargo part's snapshot (which BackupPart unties before Die()).
+            string classifier = ReadSource("Ghost/VesselDisassemblyClassifier.cs");
+            Assert.Contains("EvaConstructionPickupScope.ResolvePickedPartIndex(", classifier);
+            Assert.DoesNotContain(".CurrentCargoPart", classifier);
+        }
+
+        private static string ReadSource(string fileName)
+        {
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 10 && !string.IsNullOrEmpty(dir); i++)
+            {
+                string candidate = System.IO.Path.Combine(dir, "Source", "Parsek", fileName);
+                if (System.IO.File.Exists(candidate))
+                    return System.IO.File.ReadAllText(candidate);
+                dir = System.IO.Path.GetDirectoryName(dir);
+            }
+            throw new System.IO.FileNotFoundException(fileName + " not found above " +
+                AppDomain.CurrentDomain.BaseDirectory);
         }
 
         // ---------------------------------------------------------------
