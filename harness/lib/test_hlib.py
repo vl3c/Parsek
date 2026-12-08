@@ -5124,9 +5124,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 24 / 1 predicted). It LEFT again on its first green flight, 2026-12-08 `_0454` 24 / 1
     # (after the PARSEK-FAIL `_0320` on the clip prediction, fixed), and RE-ENTERED later
     # on 2026-12-08 (todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS: WholeLifeGhostVesselInGameTest,
-    # `total=26` literal with the split regexed, 25 / 1 predicted), then to `total=27` (map
-    # icons step 9, todo MAP-ICON-GROUND-ENDINGS: MapIconGroundEndingsInGameTest, 26 / 1
-    # predicted on a landed host). It leaves on its next green flight.
+    # `total=26` literal with the split regexed, 25 / 1 predicted). It LEFT again on its first
+    # green flight, 2026-12-08 `_0842` 25 / 1 (after the PARSEK-FAIL `_0738`, fixed), and
+    # RE-ENTERED the same day at `total=27` (map icons step 9, todo MAP-ICON-GROUND-ENDINGS:
+    # MapIconGroundEndingsInGameTest, 26 / 1 predicted on a landed host). It leaves on its
+    # next green flight.
     # H23-tracking-station RE-ENTERED on 2026-12-08 (map icons step 9: the TrackingStation
     # category's twelfth cell, TrackingStationLandedGhostRowClick_OpensPopup, `total=12`
     # literal with the split regexed, expected passed=11 skipped=1). It leaves on its next
@@ -26783,18 +26785,17 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # MAP-ICON-STOCK-LINE-UNDERGROUND) moved the category to total=25; the flight read the
 # predicted split, and the two underground lines below are the ones it printed.
 # That flight's batch line is kept as S17_FLOWN_BATCH_LINE_2026_12_08_0454.
-# PREDICTED later 2026-12-08, NOT YET FLOWN: WholeLifeGhostVesselInGameTest (map icons
-# step 8, todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS) moved the category to total=26. The spec
-# pins total=26 literally with the split regexed (S1.7 is in
-# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the
-# predicted split and the two whole-life lines are the shape the cell prints (pids
-# invented). Replace them with the first green flight's lines.
+# MEASURED 2026-12-08 `_0842` (leased copy, PASS attempt 1, after the `_0738` PARSEK-FAIL was
+# fixed): WholeLifeGhostVesselInGameTest (map icons step 8, todo
+# MAP-ICON-WHOLE-LIFE-GHOST-VESSELS) moved the category to total=26; the flight read the
+# predicted split, and the two whole-life lines below are the ones it printed. That
+# flight's batch line is kept as S17_FLOWN_BATCH_LINE_2026_12_08_0842.
 # PREDICTED later 2026-12-08, NOT YET FLOWN: MapIconGroundEndingsInGameTest (map icons
 # step 9, todo MAP-ICON-GROUND-ENDINGS) moved the category to total=27. The spec pins
-# total=27 literally with the split regexed; S17_EXPECTED_BATCH_LINE below is the step 9
-# prediction (26 / 1 on the landed gloops-airshow host), and the step 8 prediction of
-# 26 / 25 / 1 (never flown green) is kept as S17_PREDICTED_BATCH_LINE_STEP8.
-S17_PREDICTED_BATCH_LINE_STEP8 = (
+# total=27 literally with the split regexed (S1.7 is in
+# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); S17_EXPECTED_BATCH_LINE below is the
+# step 9 prediction (26 / 1 on the landed gloops-airshow host).
+S17_FLOWN_BATCH_LINE_2026_12_08_0842 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=25 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
@@ -26810,10 +26811,10 @@ S17_EXPECTED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=27 passed=26 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_WHOLE_LIFE_AIR_LINE = (
-    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=air pid=3794203343 mode=Placed"
-    " lineRule=carrier carrier=True marksDropped=True situation=FLYING")
+    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=air pid=1199929528 mode=Placed"
+    " lineRule=- carrier=True marksDropped=True situation=FLYING")
 S17_EXPECTED_WHOLE_LIFE_PAD_LINE = (
-    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=pad-to-orbit pid=3794203344"
+    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=pad-to-orbit pid=2584078504"
     " padMode=Placed padSituation=FLYING orbitMode=Conic orbitSituation=ORBITING"
     " sameVessel=True situationEvents=0")
 S17_EXPECTED_UNDERGROUND_CLIPPED_LINE = (
@@ -26954,7 +26955,7 @@ class MapRenderParityScenarioTests(unittest.TestCase):
         self.assertIsNotNone(re.search(air, S17_EXPECTED_WHOLE_LIFE_AIR_LINE))
         self.assertIsNotNone(re.search(pad, S17_EXPECTED_WHOLE_LIFE_PAD_LINE))
         self.assertIsNotNone(re.search(air, S17_EXPECTED_WHOLE_LIFE_AIR_LINE.replace(
-            "lineRule=carrier", "lineRule=-")), "a line branch that never asked is still Placed")
+            "lineRule=-", "lineRule=carrier")), "a carrier line rule is still Placed")
         a = S17_EXPECTED_WHOLE_LIFE_AIR_LINE
         d = S17_EXPECTED_WHOLE_LIFE_PAD_LINE
         for pat, bad, why in (
