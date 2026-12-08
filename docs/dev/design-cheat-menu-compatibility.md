@@ -63,7 +63,9 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
 
 Career and ledger: menu funds / science / reputation +/- (rule 1), console `/funds` `/science`
 `/reputation` and `/b4d455` (rule 1; its tech, facility and progress parts as below), Max tech
-(free tech rows, existing `FreeTechUnlockCapturePatch`), Max facility (free upgrade rows, existing
+(free tech rows, existing `FreeTechUnlockCapturePatch`; stock rewrites every already researched
+node with no part bought, so the same patch puts its bought parts back, todo
+CHEAT-MAX-TECH-PRELEDGER-PARTS), Max facility (free upgrade rows, existing
 facility capture and its committed-rebuild refusal), Max XP (live-only by construction: the
 roster comes from the save), Max progress / early progress (zero-reward milestone rows; stock
 pays nothing), Fix repairable parts (recorded as repair part events), Difficulty toggles (earlier
@@ -89,6 +91,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 |---|---|
 | 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
+| Max tech | `Patches/FreeTechUnlockCapturePatch.cs` (`BuildPrefixState`, `RestorePurchasedParts`) |
 | 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`, `EvaluateRebuildReserve`) |
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
@@ -104,7 +107,8 @@ switch refusal. Every new patch is behind `ParsekGameModeGate`.
 
 xUnit: `CheatCurrencyLedgerTests`, `LiveOnlyIncomeTests`, `CheatKerbalCreationTests`,
 `DebugCheatMenuPatchesTests`, `GravityHackDetectorTests`, `CheatTeleportRecorderTests`,
-`MissionControlCancelBlockTests`, `ClickReservationTests` (the Regenerate reserve), `ParsekGameModeGateTests`. In game: category `CheatMenuBlocks`
+`MissionControlCancelBlockTests`, `ClickReservationTests` (the Regenerate reserve),
+`FreeTechUnlockCaptureTests` (Max tech keeps bought parts), `ParsekGameModeGateTests`. In game: category `CheatMenuBlocks`
 (every patch bound on real KSP, funds / science / reputation cheats each file one live-only row
 and no adjustment, the Hack Gravity widget leaves gravity alone, the Regenerate decision over the
 live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-cheat-menu-blocks`.
