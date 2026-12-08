@@ -136,9 +136,10 @@ required = [
   "evaexit complete kerbal=Valentina Kerman evaPid=[0-9]+ released=true ",
   # ACT 2: the scene-exit commit.
   "exittospacecenter complete scene=SPACECENTER game-loaded=true ",
-  # ACT 3, THE FIX: the flight entry after the launch keeps her EVA vessel (the pid the
-  # EVA printed) as the live continuation of her ended recording.
-  "evaexit complete kerbal=Valentina Kerman evaPid=([0-9]+) [\\s\\S]*MISSIONMARK label=eva19-committed [\\s\\S]*launchfromeditor complete scene=FLIGHT [\\s\\S]*?\\[CrewReservation\\] Kept reserved EVA vessel 'Valentina Kerman' \\(pid=\\1\\) - live continuation of committed recording [0-9a-f]{32} \\(ended UT=[0-9.]+, now UT=[0-9.]+\\)",
+  # ACT 3, THE FIX: the flight entry of the launch keeps her EVA vessel (the pid the
+  # EVA printed) as the live continuation of her ended recording. The crew swap runs
+  # inside the launch, so its line comes before the seam's launchfromeditor reply.
+  "evaexit complete kerbal=Valentina Kerman evaPid=([0-9]+) [\\s\\S]*MISSIONMARK label=eva19-committed [\\s\\S]*?\\[CrewReservation\\] Kept reserved EVA vessel 'Valentina Kerman' \\(pid=\\1\\) - live continuation of committed recording [0-9a-f]{32} \\(ended UT=[0-9.]+, now UT=[0-9.]+\\)[\\s\\S]*?launchfromeditor complete scene=FLIGHT ",
   "MISSIONMARK label=eva19-saved ",
 ]
 forbidden = [

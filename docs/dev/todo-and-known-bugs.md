@@ -32,6 +32,8 @@ Fix: `CrewReservationManager.IsLiveContinuationOfEndedRecording` (pure) keeps an
 
 Not changed, worth a look: `SwapReservedCrewInFlight`'s orphan placement (Pass 2) would still seat a stand-in in the kerbal's empty seat if the player switches to the ship he left while that ship is not adoption-stamped.
 
+Review notes, not changed: (1) the keep reads only the recordings of the EVA vessel's own launch, not whoever else holds the kerbal. If he is recovered from the Tracking Station, flown again in a new launch, and the player then rewinds to a save from before that recovery, the floating vessel is kept while the new flight also claims him. Nothing is duplicated: `VesselSpawner.RemoveDuplicateCrewFromSnapshot` drops him from the new flight's spawn with a Crew dedup Warn, where before the floating vessel was deleted instead. A stricter rule would keep the vessel only when the matching ended recording is the one holding his reservation. (2) A kerbal left suborbital or escaping still gets deleted. The scene-exit finalizer gives his leaf a predicted tail that ends in the future, so a launch before that end removes him as before. This is not a regression.
+
 ---
 
 ## REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE: a milestone's reputation reward under 1.0 logs a false earnings-window mismatch [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`); open; diagnostic Warn only, the reputation pool is right; low]
@@ -41,6 +43,12 @@ Three `Earnings reconciliation (rep): store delta=0.0 vs ledger emitted delta=0.
 Fix: give the window reconcile the same unobservable-leg skip (an emitted reputation leg under the threshold with no store event is expected), with unit cells beside `PostWalkActionReconcilerTests`.
 
 ---
+
+## EVA-HANDOFF-BOUNDARY-JUMP: at an EVA in orbit, the ship's and the kerbal's recordings both jump 76 to 165 m at the moment the focus moves to the kerbal [FILED 2026-12-09 from the owner's Steam sessions of 2026-12-08 and 2026-12-09 (`logs/2026-12-09_0024_steam-transfer-2026-12-09`); open; recording, EVA, low]
+
+What the log shows: every EVA from "Mun 8 - CL" in high Kerbin orbit (three, UT 3207212, 3322169, 3322215) logs a pair of `[Merger] MergeTree: boundary discontinuity` Warns at section[1], 0.04 to 0.06 s after the split: the ship (`prevSrc=Active nextSrc=Background`, Absolute to Absolute, 76 to 110 m, `cause=frame-mismatch`) and the kerbal (`prevSrc=Background nextSrc=Active`, Relative to Absolute, 114 to 165 m, `cause=sample-skip`). The jump is 3.3 to 8.4 times what the velocity explains, with the same ratio on both sides of one EVA, so both recorders read the handoff frame from the same wrong place (a floating-origin or Krakensbane shift at the focus change is the first suspect). A ghost of either recording would hop by that distance at the EVA.
+
+Next: fly an orbital EVA lane, read the last active and first background sample of the ship and the kerbal at the handoff frame against the stock positions, and find which side carries the offset. The other Warns of that session (earnings window reconcile, frame budget, `RouteRunManifest voided`, `ParentAnchoredDebrisTailNormalize`) are filed elsewhere or are real events at their contract level.
 
 ## MAP-ICON-FRAME-COST: the map icons rework adds about 0.07 ms a frame per visible ghost; trim the per-frame work [FILED 2026-12-08 from the MAP-ICON-COST-CHECK reading; first cut 2026-12-08, PR 3091 (xUnit `LogKeyCacheTests`, harness GUI-9 cell), GUI-9 `2026-12-08_2013` PASS with the reading below; open for the leftovers; map view, low]
 
