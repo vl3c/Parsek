@@ -797,6 +797,9 @@ namespace Parsek
             // Stock fades engine smoke by air density every frame and hides it in vacuum
             // (SmokeTrailControl). Last, so it sees every emission write of this frame.
             GhostPlaybackLogic.UpdateEngineSmokeTrailFades(state);
+
+            // A lit lamp's Waterfall beam is drawn by the air it shines through (none in vacuum).
+            GhostPlaybackLogic.UpdateWaterfallLightFxAir(state);
         }
 
         private static GhostRenderTrace.RenderSurface ResolveRenderSurface(

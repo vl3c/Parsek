@@ -865,6 +865,9 @@ animationRestSampleCache = "process: prefab-derived animation rest-state sample 
 nozzleGlowSampleCache = "process: prefab-derived nozzle glow clip sample cache, cleared with ClearAnimateHeatCache"
 colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSPCommunityFixes patches ModuleColorChanger.Update"
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
+waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
+waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 
 [[type]]
 name = "Parsek.CameraDroneIdentity"

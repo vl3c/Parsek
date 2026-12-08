@@ -171,6 +171,9 @@ namespace Parsek
         internal double nozzleGlowStartUT = double.NaN;
         public Dictionary<uint, LightGhostInfo> lightInfos;
         public Dictionary<uint, LightPlaybackState> lightPlaybackStates;
+        // Lamps whose Waterfall light effects read the air (GhostPlaybackLogic.UpdateWaterfallLightFxAir's
+        // work list); 0 on every ghost without one, so the per-frame drive returns at once.
+        internal int waterfallAirLightFxCount;
         public Dictionary<uint, List<ColorChangerGhostInfo>> colorChangerInfos;
         public Dictionary<uint, FairingGhostInfo> fairingInfos;
         // M1 build-time module baselines read from the ghost snapshot, keyed by
@@ -337,6 +340,7 @@ namespace Parsek
             nozzleGlowStartUT = double.NaN;
             lightInfos = null;
             lightPlaybackStates = null;
+            waterfallAirLightFxCount = 0;
             colorChangerInfos = null;
             fairingInfos = null;
             snapshotBaselines = null;

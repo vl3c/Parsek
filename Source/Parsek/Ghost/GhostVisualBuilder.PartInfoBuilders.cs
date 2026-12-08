@@ -945,6 +945,8 @@ namespace Parsek
                 };
                 AttachLightLensAndFlare(info, lightModule, partNode, modelRoot, cloneMap,
                     persistentId, partName);
+                info.waterfallFx = TryBuildWaterfallLightFx(prefab, lightModule, modelRoot,
+                    modelNodeTransform, cloneMap, info, persistentId, partName);
                 ParsekLog.VerboseRateLimited("GhostVisual", "light-values-" + partName,
                     $"  Light '{partName}' pid={persistentId}: {clonedLights.Count} light(s), " +
                     $"{stockDriven} driven as stock ('{lightModule.lightName}') at intensity " +
