@@ -1280,9 +1280,10 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 71 / 4 after Rewatch, an ADDITION by one: Mission Rewatch step 1 (MRW-1).
         # 72 / 4 after CleanVessel, an ADDITION by one: stock's auto-clean of a named unloaded
         # vessel, the recovery that can run during a live Re-Fly.
-        # 73 / 4 after CheatTeleport, an ADDITION by one: a player's Set Orbit teleport
+        # 73 / 4 after FrameProbe, an ADDITION by one: the map icons step 12 cost check.
+        # 74 / 4 after CheatTeleport, an ADDITION by one: a player's Set Orbit teleport
         # through the teleport test mode's confirm dialog (CHEAT-2).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 73)
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 74)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -20023,6 +20024,89 @@ class MemoryProbeSourceSyncTests(unittest.TestCase):
         self.assertTrue(any("silently ignored" in e and "bogus" in e for e in errs), errs)
         errs = hlib.validate_memory_probe_step(3, {"label": "has space"})
         self.assertTrue(any("not filename-safe" in e for e in errs), errs)
+
+
+class FrameProbeSourceSyncTests(unittest.TestCase):
+    """`FrameProbe`. Reads OUTSIDE harness/: the verb, the frames key and range, the
+    REJECTED / ERROR reason arrays, the line prefix and the line's key table of the
+    comment-stripped TestCommands/TestCommandFrameProbe.cs, the dispatcher row and the
+    DeferralBudget row, so hlib's mirror (and the run index's `frame` fact, which reads
+    the line) cannot drift from what the probe logs."""
+
+    def _source(self, name):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# FrameProbe tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_verb_reasons_keys_and_line_mirror_the_c_sharp(self):
+        text = self._source("TestCommandFrameProbe.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.FRAMEPROBE_VERB, text)
+        self.assertIn('internal const string FramesArgKey = "%s";' % hlib.FRAMEPROBE_FRAMES_KEY, text)
+        self.assertIn('internal const int MinFrames = %d;' % hlib.FRAMEPROBE_MIN_FRAMES, text)
+        self.assertIn('internal const int MaxFrames = %d;' % hlib.FRAMEPROBE_MAX_FRAMES, text)
+        self.assertIn('internal const string LinePrefix = "%s";' % hlib.FRAMEPROBE_LINE_PREFIX, text)
+        self.assertEqual(list(hlib.FRAMEPROBE_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.FRAMEPROBE_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        self.assertEqual(list(hlib.FRAMEPROBE_LINE_KEYS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "LineKeys"))
+        m = re.search(r"internal const double BudgetSeconds = ([0-9.]+);", text)
+        self.assertIsNotNone(m, "TestCommandFrameProbe.BudgetSeconds moved")
+        self.assertEqual(float(m.group(1)),
+                         hlib.DISPATCH_DEFERRAL_BUDGET_SECONDS[hlib.FRAMEPROBE_VERB])
+        dispatcher = self._source("TestCommandDispatcher.cs")
+        self.assertIn('["%s"] = VerbSceneRequirement.RequiresGameLoaded,' % hlib.FRAMEPROBE_VERB,
+                      dispatcher)
+        self.assertIn('case "%s":\n                    return FrameProbeSeconds;'
+                      % hlib.FRAMEPROBE_VERB, dispatcher)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.FRAMEPROBE_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(300.0, hlib.dispatch_deferral_budget(verb))
+        self.assertLessEqual(hlib.dispatch_deferral_budget(verb),
+                             hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS)
+        self.assertEqual(hlib.TAIL_ROLE_INERT, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertEqual("driver-arg",
+                         hlib.classify_seam_refusal_subkind("frameprobe-frames-invalid"))
+        self.assertIn("frameprobe-frames-invalid", hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        for reason in hlib.FRAMEPROBE_ERROR_REASONS:
+            self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS)
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_step_validation(self):
+        self.assertEqual([], hlib.validate_frame_probe_step(3, {"label": "all-on"}))
+        self.assertEqual([], hlib.validate_frame_probe_step(3, {"label": "a", "frames": "600"}))
+        self.assertEqual([], hlib.validate_frame_probe_step(3, {"label": "a", "frames": "30"}))
+        self.assertEqual([], hlib.validate_frame_probe_step(3, {"label": "a", "frames": "3000"}))
+        errs = hlib.validate_frame_probe_step(3, {})
+        self.assertEqual(1, len(errs))
+        self.assertIn("FrameProbe REQUIRES it", errs[0])
+        for bad in ("29", "3001", "-600", "+600", "6e2", "600.0", "", "abc", True):
+            errs = hlib.validate_frame_probe_step(3, {"label": "a", "frames": bad})
+            self.assertTrue(any("frameprobe-frames-invalid" in e for e in errs), (bad, errs))
+        errs = hlib.validate_frame_probe_step(3, {"label": "a", "bogus": "1"})
+        self.assertTrue(any("silently ignored" in e and "bogus" in e for e in errs), errs)
+        errs = hlib.validate_frame_probe_step(3, {"label": "has space"})
+        self.assertTrue(any("not filename-safe" in e for e in errs), errs)
+
+    def test_gui9_requires_both_readings_by_label_and_frames_only(self):
+        spec = load_spec("GUI-9-playback-toggle-map-scope.toml")
+        probes = [st for st in spec["driver"]["steps"] if st.get("cmd") == hlib.FRAMEPROBE_VERB]
+        self.assertEqual(["all-on", "all-off"], [st["args"]["label"] for st in probes])
+        required = spec["expectations"]["logContracts"]["required"]
+        for label in ("all-on", "all-off"):
+            pins = [r for r in required if "frameprobe label=%s " % label in r]
+            self.assertEqual(1, len(pins), label)
+            # No value is pinned: the regex stops after the frame count.
+            self.assertTrue(pins[0].endswith("frames=180 "), pins[0])
+        self.assertTrue(hlib.validate_spec(spec, load_registry()).ok)
 
 
 class SoakVerifierWiringTests(unittest.TestCase):

@@ -85,6 +85,7 @@ namespace Parsek.Tests
             public void GoToTrackingStation(ParsedCommand cmd) => Calls.Add("GoToTrackingStation");
             public void LeaveTrackingStation(ParsedCommand cmd) => Calls.Add("LeaveTrackingStation");
             public void MemoryProbe(ParsedCommand cmd) => Calls.Add("MemoryProbe");
+            public void FrameProbe(ParsedCommand cmd) => Calls.Add("FrameProbe");
             public void PlaceBeside(ParsedCommand cmd) => Calls.Add("PlaceBeside");
             public void CleanVessel(ParsedCommand cmd) => Calls.Add("CleanVessel");
             public void CheatTeleport(ParsedCommand cmd) => Calls.Add("CheatTeleport");
@@ -249,6 +250,8 @@ namespace Parsek.Tests
         [InlineData("LeaveTrackingStation", "RequiresGameLoaded")]
         // MemoryProbe: any scene with a loaded game.
         [InlineData("MemoryProbe", "RequiresGameLoaded")]
+        // FrameProbe: any scene with a loaded game (it times whatever scene it lands in).
+        [InlineData("FrameProbe", "RequiresGameLoaded")]
         // PlaceBeside moves the active vessel.
         [InlineData("PlaceBeside", "RequiresFlight")]
         // CleanVessel cleans a FLIGHT vessel through stock's auto-clean.
@@ -341,6 +344,7 @@ namespace Parsek.Tests
             fake.GoToTrackingStation(cmd);
             fake.LeaveTrackingStation(cmd);
             fake.MemoryProbe(cmd);
+            fake.FrameProbe(cmd);
             fake.PlaceBeside(cmd);
             fake.CleanVessel(cmd);
             fake.CheatTeleport(cmd);
