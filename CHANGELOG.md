@@ -83,6 +83,10 @@ Not released yet.
 
 ### Fixed
 
+- **A replayed kerbal leaving a command seat no longer blinks out for a moment** between the seat
+  and his EVA ghost. (SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24)
+- **A re-aimed loop ghost cut at the end of a burn starts with its engine bell still hot.**
+  (GHOST-NOZZLE-GLOW-REAIM-HISTORY)
 - **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
   (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**

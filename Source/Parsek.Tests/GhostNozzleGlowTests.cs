@@ -1315,6 +1315,46 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Nozzle glow history") && l.Contains("rows=1 events=1"));
         }
 
+        // A re-aimed loop member plays through a ReaimedTrajectory window wrapper: the walk reads
+        // the chain rows of the recording the wrapper carries (todo GHOST-NOZZLE-GLOW-REAIM-HISTORY).
+        [Fact]
+        public void ReaimedRowCutAtABurnsEnd_WalksItsRecordingsEarlierRows()
+        {
+            Recording head = Row(100.0, 220.0, Evt(PartEventType.EngineIgnited, 120.0, 1f));
+            Recording tail = Row(220.0, 900.0, Evt(PartEventType.EngineShutdown, 220.0));
+            var reaimed = new Parsek.Reaim.ReaimedTrajectory(tail, new List<OrbitSegment>
+            {
+                new OrbitSegment { startUT = 220.0, endUT = 900.0, bodyName = "Sun" },
+            });
+            NozzleGlowInfo g = Glow(false, BellRate, 1f, 0);
+            g.initialUT = 100.0;
+            var state = new GhostPlaybackState
+            {
+                recordingId = "reaimed-tail",
+                heatInfos = new Dictionary<uint, HeatGhostInfo>
+                {
+                    [Pid] = new HeatGhostInfo { partPersistentId = Pid, nozzleGlows = new List<NozzleGlowInfo> { g } },
+                },
+            };
+            GhostPlaybackLogic.BindNozzleGlows(state, reaimed, r => r == tail ? head : null);
+            Assert.Equal(1.0 - Math.Exp(-2.5), g.writtenLevel, 3);
+            Assert.Contains(logLines, l => l.Contains("Nozzle glow history") && l.Contains("rows=1 events=1"));
+        }
+
+        [Fact]
+        public void HistoryRecording_IsTheRecordingOrTheOneAReaimWindowWraps()
+        {
+            Recording rec = Row(0.0, 10.0);
+            Assert.Same(rec, GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording(rec));
+            var once = new Parsek.Reaim.ReaimedTrajectory(rec, new List<OrbitSegment>());
+            Assert.Same(rec, GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording(once));
+            var twice = new Parsek.Reaim.ReaimedTrajectory(once, new List<OrbitSegment>());
+            Assert.Same(rec, GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording(twice));
+            Assert.Null(GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording(null));
+            Assert.Null(GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording(
+                new Parsek.Reaim.ReaimedTrajectory(null, new List<OrbitSegment>())));
+        }
+
         [Fact]
         public void RowCutLongAfterAWarmStart_IsCold_WithOrWithoutTheEarlierRow()
         {

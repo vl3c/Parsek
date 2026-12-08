@@ -59,6 +59,10 @@ namespace Parsek
         /// The event carries a signal playback deliberately does not replay (the wheel
         /// suspension position legacy recordings still hold); the ghost is left as it was.
         IgnoredRecordedSignal,
+
+        /// The event's visual waits for the ghost's end: a seat dismount the recording ends on
+        /// keeps the kerbal part drawn until the ghost ends, when his EVA ghost takes over.
+        HeldUntilGhostEnd,
     }
 
     /// <summary>
@@ -155,6 +159,7 @@ namespace Parsek
                 case GhostPartEventOutcome.PoseNotSampled: return "pose-not-sampled";
                 case GhostPartEventOutcome.UnhandledEventType: return "unhandled-event-type";
                 case GhostPartEventOutcome.IgnoredRecordedSignal: return "ignored-recorded-signal";
+                case GhostPartEventOutcome.HeldUntilGhostEnd: return "held-until-ghost-end";
                 default: return "unknown";
             }
         }
