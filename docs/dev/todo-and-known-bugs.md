@@ -20,7 +20,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## MAP-ICON-COST-CHECK: measure what the map icons rework costs per frame, old build against today's main, on the 243-recording GUI-9 corpus [FILED 2026-12-08 from step 12 of the map icons plan (`map-icons/plan-current.md`, row 12); PROBE SHIPPED 2026-12-08, branch `icons-step12`; xUnit `TestCommandFrameProbeTests` (new), harness `FrameProbeSourceSyncTests`, `test_runindex` `frame` fact cells; lane GUI-9 re-specified, NOT FLOWN; READING OWED; map view, low]
+## MAP-ICON-FRAME-COST: the map icons rework adds about 0.07 ms a frame per visible ghost; trim the per-frame work [FILED 2026-12-08 from the MAP-ICON-COST-CHECK reading; open; map view, low]
+
+What the player sees: with 243 ghosts in the flight map view at once (the GUI-9 stress corpus), a frame takes about 42 ms against 25 ms before the map icons work (about 24 fps against 40). With a typical handful of ghosts the cost is under 2 ms. With no ghosts it is zero.
+Where it goes (MAP-ICON-COST-CHECK reading): Parsek's own passes add about 4 ms (presence drive 2.5 -> 4.2 ms, Director 0 -> 1.35 ms, placement pass 1.0 ms); about 13 ms is outside them, likely stock handling 243 more map vessels (orbit renderers, map objects, icons) plus about 32 more log lines a frame (GhostMap, MapRender, GhostIconPlace) and more GC.
+Fix candidates (the plan's rule: cut per-frame work, never the icon's per-frame position write): rate-limit or drop the per-frame verbose lines the rework added; find the presence drive's extra 1.7 ms; check whether the Director's 1.35 ms can skip unchanged ghosts. Measure with the FrameProbe pair in GUI-9 before and after.
+
+---
+
+## ~~MAP-ICON-COST-CHECK: measure what the map icons rework costs per frame, old build against today's main, on the 243-recording GUI-9 corpus~~ [FILED 2026-12-08 from step 12 of the map icons plan (`map-icons/plan-current.md`, row 12); DONE 2026-12-08: probe shipped (PR 3079), reading recorded below, follow-up MAP-ICON-FRAME-COST filed; xUnit `TestCommandFrameProbeTests` (new), harness `FrameProbeSourceSyncTests`, `test_runindex` `frame` fact cells; lane GUI-9 LIVE-PROVEN `2026-12-08_1701`; map view, low]
 
 What is needed: step 12 is a cost check. It compares frame time, the ghost map vessel count and the per-frame cost of the map-render Director (and of the passes the plan added around it) between a build before the map icons work and today's main, on one host. The mod logged no per-frame timing: the run index only parsed over-budget lines, and `harness/lib/runindex.py` listed frame-time percentiles against ghost count as not logged.
 
@@ -30,7 +38,13 @@ Lane: GUI-9 runs `FrameProbe label=all-on frames=180` while the map view shows a
 
 First reading 2026-12-08, 600-frame probes, one leased copy, alternating builds (AFTER = this commit on main 3a5f1baba, DLL b0eba18a; BEFORE = it cherry-picked onto 1019aa570, DLL 5c74f1fb), all four PASS: `all-on` frame avg AFTER 41.3 / 37.0 ms (`_1631` / `_1636`), BEFORE 22.3 / 20.6 ms (`_1634` / `_1638`); `all-off` 16.9 ms on all four; ghost map vessels 243 against 0; AFTER passes presence 4.7 + director 1.6 + placement 1.1 ms, BEFORE presence 2.7 + director 0.004 ms; gcGen0 44 against 27. Flawed window: at about 39 ms a frame the AFTER `all-on` window ran past the corpus end (UT 75.16), so its average is diluted, and the review found the restore half then lands after the corpus ends; the probes now run 180 frames (GUI-9 header) and the reading is re-flown.
 
-Owed: re-fly both builds at 180 frames and read the two `all-on` / `all-off` pairs side by side (frame time, ghost map vessels, director cost) and record the reading here. No number is a pass condition.
+Reading 2026-12-08, 180-frame probes, same copy and alternation, all four PASS (AFTER `_1701` / `_1705` at `edbd87435`, BEFORE `_1703` / `_1707` at the cherry-pick `fb37a5d7d`; the restore step lands at UT 64.2 to 65.4, inside the corpus end 75.16):
+- `all-on`, 243 ghosts in the flight map view: frame avg AFTER 42.0 / 42.4 ms (P95 57.9 / 60.6), BEFORE 25.3 / 25.1 ms (P95 38.8 / 37.6): +17 ms a frame, about 0.07 ms per visible ghost. Ghost map vessels 243 against 0.
+- Probed passes, AFTER: presence 4.2, Director 1.35, placement 1.0 ms (6.5 ms); BEFORE: presence 2.5, Director 0.005 ms. +4 ms is Parsek's own passes; about 13 ms is outside them (stock drawing 243 more map vessels is the likely part; not measured).
+- `all-off`: 16.8 ms on all four (the 60 fps cap), so the cost is per visible ghost, not standing.
+- GC gen0 per 180 frames: 14 to 15 against 9.
+- Log volume inside the `all-on` window: AFTER 15857 Parsek lines (88 a frame; GhostMap 4536, MapRender 2164, GhostIconPlace 417), BEFORE 10139 (56 a frame). Verbose logging is on by default for players (`ParsekSettings.verboseLogging = true`), so this volume is a player cost too.
+No number is a pass condition. Follow-up: MAP-ICON-FRAME-COST.
 
 ---
 
