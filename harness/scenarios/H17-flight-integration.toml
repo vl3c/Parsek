@@ -81,7 +81,15 @@ count = { min = 274, max = 274 }
 #  - failed=0 is the ASSERTION. passed=4 follows.
 #  - scene=FLIGHT is INFERRED from the fixture (Focusable route) and is
 #    LOAD-BEARING: at any other scene all 4 scene-skip.
-required  = ["BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=FlightIntegration scene=FLIGHT"]
+#
+# INTERIM SINCE 2026-12-08 (todo SEALED-FATE-RULINGS-2026-11-30, branch
+# `claude/project-thread-8o36ux-eva-multipart-pickup`): a fifth cell,
+# EvaConstructionPickupScopeInGameTest.PickupScope_PatchedAndReadLive (the Harmony scope
+# on EVAConstructionModeEditor.PickupPart is attached, and the live death-evidence read
+# names the picked part only inside it, for its own vessel). total=5 is ATTRIBUTE-EXACT
+# and the split is regexed until its first flight: predicted passed=5 skipped=0, the cell
+# skipping only with no active vessel (the batch flies the fixture's focused vessel).
+required  = ["BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FlightIntegration scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

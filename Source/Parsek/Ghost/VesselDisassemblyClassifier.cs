@@ -24,8 +24,8 @@ namespace Parsek
         public bool EvaConstructionModeOpen;
         public int PartCount;
 
-        /// <summary>True when a part of the dying vessel is the source of the held cargo
-        /// part (see <see cref="VesselDisassemblyClassifier.FindPickedPartIndex"/>).</summary>
+        /// <summary>True when the dying vessel is the one an open EVA construction pick-up
+        /// scope is picking a part off (see <see cref="EvaConstructionPickupScope"/>).</summary>
         public bool HasPickedPart;
 
         /// <summary>Index in the dying vessel's <c>parts</c> of that part; meaningful only
@@ -45,14 +45,10 @@ namespace Parsek
     /// <c>EVAConstructionModeEditor.PickupPart()</c> is gated on the hovered part's
     /// vessel being <c>VesselType.DroppedPart</c> or <c>VesselType.Debris</c> and on
     /// <c>CanPartBeEdited(hoveredPart, false)</c> (a cargo part with no children and no
-    /// crew). It replaces the hovered part's <c>protoPartSnapshot</c> with a fresh
-    /// <c>ProtoPartSnapshot</c>, assigns
-    /// <c>UIPartActionControllerInventory.Instance.CurrentCargoPart =
-    /// CreatePartFromInventory(snapshot)</c> and only THEN calls
-    /// <c>hoveredPart.vessel.Die()</c>, which fires <c>onVesselWillDestroy</c> first and
-    /// then destroys every part's GameObject: no <c>onPartDie</c>, no explosion. So at the
-    /// destroy seam the held cargo part already exists and the picked part's snapshot
-    /// <c>partRef</c> points at it.</para>
+    /// crew). It builds the held cargo part from a fresh snapshot of the hovered part,
+    /// backs the hovered part up, and then calls <c>hoveredPart.vessel.Die()</c>, which
+    /// fires <c>onVesselWillDestroy</c> first and then destroys every part's GameObject:
+    /// no <c>onPartDie</c>, no explosion.</para>
     ///
     /// <para><b>The whole vessel goes, whatever its part count.</b> <c>PickupPart</c>
     /// has no root check, and <c>Die()</c> takes the hovered part's whole vessel. A
@@ -81,18 +77,23 @@ namespace Parsek
     /// would fold Disassembled in with the intact situations and answer
     /// <c>Aboard</c>/<c>Dead</c> - unreachable for this state.</para>
     ///
-    /// <para><b>Why the other candidate witnesses do not work.</b>
-    /// <c>persistentId</c> matching is unusable:
-    /// <c>ProtoPartSnapshot.ConfigurePart</c> re-pids the created cargo part against
-    /// the still-live original, so the two pids differ BY CONSTRUCTION.
-    /// <c>GameEvents.OnEVAConstructionModePartDetached</c> never fires on this path,
-    /// and <c>ConstructionEventType.PartPicked</c> fires AFTER <c>Die()</c>. Object
-    /// identity between a dying part's <c>protoPartSnapshot.partRef</c> and
-    /// <c>CurrentCargoPart</c> is the only synchronous positive, and it needs no
-    /// Harmony patch. A genuine destruction never carries it: a cargo part taken from
-    /// an inventory was built from the inventory's stored snapshot, which belongs to no
-    /// live part, and a part detached from the vessel is the cargo part itself and is
-    /// no longer in the vessel's <c>parts</c> (<c>Part.disconnect</c>).</para>
+    /// <para><b>The witness is the call, not object state.</b> At the destroy seam no
+    /// object state tells the pick-up from a crash. <c>persistentId</c> matching is
+    /// unusable: <c>ProtoPartSnapshot.ConfigurePart</c> re-pids the created cargo part
+    /// against the still-live original, so the two pids differ BY CONSTRUCTION. The
+    /// picked part's <c>protoPartSnapshot.partRef</c> does point at the held cargo part
+    /// for a moment, but <c>BackupPart</c> runs before <c>Die()</c> and builds another
+    /// snapshot of the hovered part, whose constructor points
+    /// <c>hoveredPart.protoPartSnapshot</c> back at a snapshot of the hovered part itself
+    /// (see <see cref="EvaConstructionPickupScope"/>), so that tie is gone when
+    /// <c>onVesselWillDestroy</c> fires, for every pick-up.
+    /// <c>GameEvents.OnEVAConstructionModePartDetached</c> never fires on this path, and
+    /// <c>ConstructionEventType.PartPicked</c> fires AFTER <c>Die()</c>. So a Harmony
+    /// scope around <c>PickupPart</c> records the part and the vessel stock is picking up,
+    /// and the witness is "the dying vessel is that vessel, and the part is one of its
+    /// parts" (<see cref="EvaConstructionPickupScope.ResolvePickedPartIndex(bool, object, uint, object, object, uint, int, Func{int, object})"/>).
+    /// A crash or collision, one part or many, happens outside that call, and another
+    /// vessel dying inside it is not the scope's vessel.</para>
     /// </summary>
     internal static class VesselDisassemblyClassifier
     {
@@ -101,13 +102,13 @@ namespace Parsek
         ///
         /// <list type="bullet">
         ///   <item><description><paramref name="evaConstructionModeOpen"/> - the pickup
-        ///   path only runs while the EVA construction panel is open, so a crash that
-        ///   happens to coincide with a stale cargo reference cannot pass.</description></item>
+        ///   path only runs while the EVA construction panel is open; a second, independent
+        ///   check beside the scope witness.</description></item>
         ///   <item><description><paramref name="pickedPartIndex"/> names a part of the
-        ///   dying vessel (0 &lt;= index &lt; <paramref name="partCount"/>) whose proto
-        ///   snapshot points at the part KSP just handed to the kerbal: the positive
-        ///   evidence that this death IS the pickup. Any part count: stock removes the
-        ///   picked part's whole vessel (see the type comment).</description></item>
+        ///   dying vessel (0 &lt;= index &lt; <paramref name="partCount"/>) that the open
+        ///   <c>PickupPart</c> scope is picking up: the positive evidence that this death IS
+        ///   the pickup. Any part count: stock removes the picked part's whole vessel (see
+        ///   the type comment).</description></item>
         ///   <item><description><paramref name="crewCount"/> == 0 - crew dying with the
         ///   vessel is a loss (see the type comment).</description></item>
         /// </list>
@@ -138,30 +139,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// PURE witness search: the index of the first part (of <paramref name="count"/>)
-        /// whose proto snapshot's <c>partRef</c> is <paramref name="heldCargo"/> while the
-        /// part itself is not, or -1. Only <c>PickupPart</c> builds the held cargo part from
-        /// a live part's own snapshot; a detached part held as cargo is the part itself
-        /// (excluded here, and gone from the vessel anyway). The accessors return the
-        /// part and its snapshot's <c>partRef</c> (null when the part has no snapshot).
-        /// </summary>
-        internal static int FindPickedPartIndex(
-            int count,
-            Func<int, object> partAt,
-            Func<int, object> snapshotPartRefAt,
-            object heldCargo)
-        {
-            if (heldCargo == null || partAt == null || snapshotPartRefAt == null) return -1;
-            for (int i = 0; i < count; i++)
-            {
-                object part = partAt(i);
-                if (part == null || ReferenceEquals(part, heldCargo)) continue;
-                if (ReferenceEquals(snapshotPartRefAt(i), heldCargo)) return i;
-            }
-            return -1;
-        }
-
-        /// <summary>
         /// The <c>reason=</c> token of the in-tree stamp's <c>Recording terminal:</c> line:
         /// <c>last-part-stored</c> when the vessel's one part went into the inventory,
         /// <c>part-stored-vessel-removed</c> when stock removed a multi-part vessel with it.
@@ -172,7 +149,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Live read of the two KSP UI singletons plus the dying vessel's own parts.
+        /// Live read of the EVA construction panel singleton, the dying vessel's own parts
+        /// and the open <see cref="EvaConstructionPickupScope"/>. The witness is read
+        /// whether or not the panel is open (the pure decision still requires it), so the
+        /// in-game cell can prove the live read without an EVA kerbal.
         /// <see cref="MethodImplOptions.NoInlining"/> keeps the static-field touches
         /// out of the caller's JIT unit: mono runs a failing type initializer at JIT
         /// of the CALLING method, so an inlined read would take the headless suite
@@ -197,22 +177,11 @@ namespace Parsek
                 evidence.CrewCount = v.GetCrewCount();
                 evidence.PickedPartIndex = -1;
 
-                if (evidence.EvaConstructionModeOpen && evidence.PartCount > 0)
+                if (evidence.PartCount > 0)
                 {
-                    var inventoryController = UIPartActionControllerInventory.Instance;
-                    Part heldCargo = inventoryController != null
-                        ? inventoryController.CurrentCargoPart
-                        : null;
-                    // Unity's overloaded null test: a destroyed cargo part is no witness.
-                    object cargo = heldCargo != null ? heldCargo : null;
                     var parts = v.parts;
-                    int index = FindPickedPartIndex(
-                        evidence.PartCount,
-                        i => parts[i],
-                        i => parts[i] != null && parts[i].protoPartSnapshot != null
-                            ? parts[i].protoPartSnapshot.partRef
-                            : null,
-                        cargo);
+                    int index = EvaConstructionPickupScope.ResolvePickedPartIndex(
+                        v, v.persistentId, evidence.PartCount, i => parts[i]);
                     evidence.HasPickedPart = index >= 0;
                     evidence.PickedPartIndex = index;
                 }
@@ -234,6 +203,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The Info line of a death inside a <c>PickupPart</c> scope: the evidence and the
+        /// answer, so a reader sees a pick-up that stayed Destroyed (panel closed, crew).
+        /// </summary>
+        internal static string FormatPickupDeathClassifiedLog(
+            uint pid, string vesselName, VesselDeathEvidence evidence, VesselDeathKind kind)
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "Pick-up death classified: pid={0} vessel='{1}' parts={2} pickedIndex={3} " +
+                "panelOpen={4} crew={5} -> {6}",
+                pid,
+                string.IsNullOrEmpty(vesselName) ? "(null)" : vesselName,
+                evidence.PartCount,
+                evidence.HasPickedPart ? evidence.PickedPartIndex : -1,
+                evidence.EvaConstructionModeOpen,
+                evidence.CrewCount,
+                kind);
+        }
+
+        /// <summary>
         /// Live classification: read the evidence, then decide. Fails closed to
         /// <see cref="VesselDeathKind.Destroyed"/> on an unreadable state.
         /// </summary>
@@ -241,7 +230,11 @@ namespace Parsek
         {
             if (!TryReadVesselDeathEvidenceCore(v, out evidence))
                 return VesselDeathKind.Destroyed;
-            return ClassifyVesselDeath(evidence);
+            VesselDeathKind kind = ClassifyVesselDeath(evidence);
+            if (evidence.HasPickedPart)
+                ParsekLog.Info("Disassembly", FormatPickupDeathClassifiedLog(
+                    v.persistentId, v.vesselName, evidence, kind));
+            return kind;
         }
     }
 }

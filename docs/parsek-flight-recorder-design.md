@@ -674,11 +674,16 @@ detach (recorded as above, the vessel lives on), but while the kerbal holds a pa
 returns at once, the hovered part is the one behind the held part, and when the held part cannot
 attach there `DropPartInput` drops it and `PickupPartInput` picks the leaf up in the same frame,
 killing the multi-part vessel. Stock deletes its other parts with it (no explosion, nothing stored),
-so the pocket classifier reads any part count, by the same witness (todo
-SEALED-FATE-RULINGS-2026-11-30): the held cargo part is the one built from a dying part's own
-snapshot. A crash never carries that witness (a cargo part from an inventory comes from the
-inventory's snapshot, a detached part is no longer in the vessel), and a vessel with crew aboard
-stays `Destroyed` (stock kills the crew with it). An in-tree member stamped this way logs
+so the pocket classifier reads any part count (todo SEALED-FATE-RULINGS-2026-11-30). Its witness is
+the call itself: a Harmony prefix and finalizer on `PickupPart` (`EvaConstructionPickupScopePatch`)
+hold the hovered part and its vessel for the duration of the call (`EvaConstructionPickupScope`,
+log `Pick-up scope opened:` / `closed:`), and the death counts as the pick-up when the dying vessel
+is that vessel and the part one of its parts (`Pick-up death classified: ... -> Disassembled`). No
+object state at the destroy seam can serve: `PickupPart` points the hovered part's
+`protoPartSnapshot.partRef` at the new cargo part, but its `BackupPart` then builds another snapshot
+of the hovered part, whose constructor points the part back at a snapshot of itself, all before
+`Die()`. A crash happens outside the call, another vessel dying inside it is not the scope's
+vessel, and a vessel with crew aboard stays `Destroyed` (stock kills the crew with it). An in-tree member stamped this way logs
 `reason=part-stored-vessel-removed` instead of `last-part-stored`.
 When that vessel is not in this tree's `BackgroundMap` (a part an earlier flight left, or one never
 recorded), the pocket seam (`TryStampDisassembledTerminal`) hands it to

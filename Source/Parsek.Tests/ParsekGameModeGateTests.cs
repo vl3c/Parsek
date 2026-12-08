@@ -276,6 +276,7 @@ namespace Parsek.Tests
             "Parsek.Patches.AllowNegativeCurrencyLockDialogPatch.Prefix",
             "Parsek.Patches.AllowNegativeCurrencyLockInteractiblePatch.Postfix",
             "Parsek.Patches.DeployedScienceSubmitScopePatch.Prefix",
+            "Parsek.Patches.EvaConstructionPickupScopePatch.Prefix",
             "Parsek.Patches.CrewDialogAvailItemPatch.Postfix",
             "Parsek.Patches.CrewDialogAvailListPatch.Postfix",
             "Parsek.Patches.CrewDialogDropOnCrewListPatch.Prefix",

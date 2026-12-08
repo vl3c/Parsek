@@ -4273,7 +4273,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H14-corpus-data-health":    ("DataHealth", 4, "FLIGHT"),
         "H15-corpus-ghost-visuals":  ("GhostVisuals", 4, "FLIGHT"),
         "H16-corpus-spawn-health":   ("SpawnHealth", 3, "FLIGHT"),
-        "H17-flight-integration":    ("FlightIntegration", 4, "FLIGHT"),
+        # 2026-12-08: a fifth cell (the EVA construction pick-up scope), interim until flown.
+        "H17-flight-integration":    ("FlightIntegration", 5, "FLIGHT"),
         "H18-pipeline-smoothing":    ("Pipeline-Smoothing", 4, "FLIGHT"),
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
@@ -5146,8 +5147,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # `total=4` literal with the split regexed, predicted passed=3 skipped=1: the new cell
     # needs a ghost map ProtoVessel and the pad batch runs before any ghost is on the map).
     # It LEFT on its first green flight, 2026-12-08 `_0259` 3 / 1.
+    # H17-flight-integration RE-ENTERED on 2026-12-08 (todo SEALED-FATE-RULINGS-2026-11-30: the
+    # FlightIntegration category's fifth cell, EvaConstructionPickupScopeInGameTest, `total=5`
+    # literal with the split regexed, expected passed=5 skipped=0).
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "H17-flight-integration",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.

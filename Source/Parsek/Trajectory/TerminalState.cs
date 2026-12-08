@@ -16,7 +16,9 @@ namespace Parsek
         /// construction: usually its LAST remaining part; when a multi-part loose
         /// vessel's leaf is picked up, stock deletes the other parts with the vessel
         /// (<c>VesselDisassemblyClassifier</c>). KSP destroys the vessel on that path
-        /// exactly as it does for a crash, but the outcome is the opposite: a
+        /// exactly as it does for a crash, so the death is told apart only by a scope
+        /// around stock's <c>PickupPart</c> call (<c>EvaConstructionPickupScope</c>),
+        /// inside which it dies. The outcome is the opposite of a crash: a
         /// deliberate disassembly, not a loss. Per the 2026-09-02 inventory ruling a
         /// vessel whose core is stored in an inventory HAS ENDED ITS MISSION, and
         /// from then on the part is generic cargo.
