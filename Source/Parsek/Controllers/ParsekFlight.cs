@@ -2218,8 +2218,8 @@ namespace Parsek
 
             RecorderStateLog.RecState("OnVesselWillDestroy:entry", CaptureRecorderState());
 
-            // EVA-construction pocket: the LAST part of a DroppedPart/Debris vessel
-            // being stored in an inventory is a deliberate disassembly, not a loss.
+            // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
+            // part was picked up into an inventory is a deliberate disassembly, not a loss.
             // Stamped HERE, before the background recorder's "background_destroy"
             // finalization refresh, because for a loaded vessel that refresh eagerly
             // stamps TerminalState.Destroyed onto a still-unstamped recording

@@ -150,6 +150,8 @@ Not released yet.
   from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
 - **Merging a Re-Fly no longer writes later flights' reputation and firsts into the career**
   before its first save. (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE)
+- **Debris a kerbal picked a part off in EVA construction no longer stays real after a rewind;**
+  a ghost shows it until the pick-up and ends quietly. (SEALED-FATE-RULINGS-2026-11-30)
 - **A stage a later flight docks with or boards no longer vanishes early in its replay** when that
   flight is saved and loaded before its commit. (ABANDONED-STAGE-MERGE-PARTNER-COAST-RELOAD)
 

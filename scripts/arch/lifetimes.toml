@@ -1013,3 +1013,8 @@ name = "Parsek.Patches.GhostOrbitLinePatch"
 reason = "the ghost orbit line Postfix"
 [type.fields]
 passDecisions = "scene: the placement pass's line-branch decision of this frame per ghost, read back by the Postfix of the same frame; cleared by the pass on a scene change"
+
+[[type]]
+name = "Parsek.EvaConstructionPickupScope"
+default = "scoped"
+reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"
