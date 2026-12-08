@@ -538,6 +538,22 @@ namespace Parsek.Tests
             [typeof(DiscardReFlyLoadIntent)] = () => { },
             // Handoff step A takes the captured handoff on every load and drops it on a Cold one.
             [typeof(InSessionStagedStateHandoff)] = () => InSessionStagedStateHandoff.Take(),
+            // ParsekScenario.OnLoad (every load, ahead of the game-mode gate): the off-timeline
+            // step consumes the teleport entry intent, whatever the load is.
+            // The consume reads the realtime clock (the intent's age), so the seam stands in for it.
+            [typeof(CheatTeleportTestMode)] = () =>
+            {
+                CheatTeleportTestMode.RealtimeForTesting = () => 0f;
+                try
+                {
+                    CheatTeleportTestMode.TryConsumeEntryIntent(
+                        "test-cold", GameScenes.SPACECENTER, out CapturedTeleport _, out double _, out string _);
+                }
+                finally
+                {
+                    CheatTeleportTestMode.RealtimeForTesting = null;
+                }
+            },
             // OnLoad clears a leftover recovery request before it classifies.
             [typeof(InFlightRecoveryRequest)] = () => InFlightRecoveryRequest.Clear("OnLoad"),
             // The helper drops a stale revert (RevertDetector.DropForColdLoad); only the
@@ -575,6 +591,7 @@ namespace Parsek.Tests
             InSessionStagedStateHandoff.ResetForTesting();
             InFlightRecoveryRequest.ResetForTesting();
             RevertDetector.ResetForTesting();
+            CheatTeleportTestMode.ResetForTesting();
         }
 
         // A minimal reader of scripts/arch/lifetimes.toml, enough for its [[type]] and

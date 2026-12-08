@@ -1,0 +1,141 @@
+schema = 1
+id = "CHEAT-2-teleport-round-trip"
+tier = "nightly"
+# =====================================================================================
+# CHEAT-2: THE TELEPORT TEST MODE ROUND TRIP, LIVE (owner request 2026-12-08,
+# docs/dev/design-teleport-test-mode.md, todo CHEAT-TELEPORT-TEST-MODE). AUTHORED 2026-12-08
+# in a cloud session, NEVER FLOWN.
+#
+# WHAT IT COVERS, end to end in one flight:
+#   1. a player's Set Orbit teleport in a Parsek game is taken over: the automation verb
+#      `CheatTeleport` opens the teleport test mode's player scope (the one the Set Orbit
+#      button's own scope patch opens) and calls stock's FlightGlobals.SetShipOrbit; the
+#      intercept skips it and opens the confirm dialog; `confirm=1` presses its Teleport
+#      button through the button's own callback;
+#   2. the entry: the return save `Parsek - before teleport` is written, loaded and flown
+#      with StartAndFocusVessel; that reload's OnLoad consumes the entry intent (the Game the
+#      entry loaded, this process, this folder, inside the window), goes inert with the
+#      loaded node held under the off-timeline marker, and records the timeline it left;
+#   3. the replay waits for stock's revert snapshot (FlightDriver.PostInitState) and the
+#      unpack, then teleports the reloaded vessel off the timeline (the seam answers here);
+#   4. the scene change to the Space Center writes persistent.sfs through stock's own save
+#      while Parsek is inert (the marked node, kept verbatim; the load there stays off);
+#   5. the return: a player load of the return save is a Cold load
+#      (`coldReason=off-timeline-return`) that clears the off state, and its OnLoad compares
+#      the committed recording, committed tree and ledger row counts it loaded with the ones
+#      the teleport left (`equal=true`).
+#
+# THE HOST: `ike-orbit-recorded` (V14T's), the smallest committed fixture that holds a
+# committed recording AND ledger rows AND flies a vessel on LoadGame: one committed tree (B23's
+# Duna->Ike hop), four ledger rows, the DD1 probe active and ORBITING Ike. The kill pair after
+# the boot is V14T's: the committed-restore promotion stub is torn down so the return save
+# holds no live recorder and the comparison is about the committed timeline alone.
+#
+# PINS: no batch, so no BATCH_COMPLETE tally (not in INTERIM_PIN_IDS). Every logContract token
+# is taken from its emitting call site in this branch; the counts in the timeline check are
+# regexed (the first flight pins the committed recording count the optimizer leaves).
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - `cheatteleport-not-intercepted` (REJECTED): Parsek was inert at the call or the
+#     intercept did not open the dialog; read the `Player teleport ... runs as stock` line.
+#   - `cheatteleport-refused` (REJECTED): the entry refusal fired; the `Teleport refused at
+#     intercept: reason=` line names it (a restore still running at the boot is the likely one).
+#   - `cheatteleport-entry-failed`: the return save was not written / loaded, or the intent was
+#     dropped (`Teleport entry intent dropped: reason=` names the verdict; the intent has no
+#     time limit, so a drop means the load was not the return save's flight).
+#   - `cheatteleport-replay-failed`: the replay gave up (`Teleport replay given up after`
+#     names ready / vessel / postInit) or stock's SetShipOrbit threw.
+#   - the return LoadGame REJECTED `recording-active`: a recorder survived the off period.
+#   - `equal=false`: the return load read a different timeline than the one the teleport
+#     left; read the `Timeline left by the teleport:` line against the check line.
+#
+# FAST-LANE CHECKLIST: (1) reuse: V14T's boot verbatim; (2) no waits: the seam step itself
+# holds through the entry reload, and every scene change is a two-phase step; (3)-(5) no
+# dwell, burn or coast; (6) retry `once`; (7) recordings 1..1 (V14T's arithmetic: the fixture
+# ships one `.prec`, this lane starts none); (8) nightly: three flight loads and one Space
+# Center load, about 4-6 min expected; (9) flight_efficiency.py after the first green flight.
+#
+# FLY IT: on the PC, with the turn or a copy lease, from this worktree:
+#   python harness/provision/provision.py --profile stock-minimal   (or --lease)
+#   python harness/run.py --id CHEAT-2-teleport-round-trip           (add --lease when leased)
+# =====================================================================================
+description = "Teleport a vessel off the Parsek timeline through the Alt+F12 Set Orbit path and come back: the seam's CheatTeleport opens the teleport test mode's confirm dialog through the player scope and presses Teleport; the return save is written and reloaded inert with its node held under the marker; the replay runs after stock's revert snapshot; the Space Center scene change saves while inert; and a player load of the return save is a Cold off-timeline return whose committed recordings, trees and ledger rows equal the ones the teleport left."
+instanceProfile = "stock-minimal"
+tags = ["CHEAT-2", "cheats", "teleport", "off-timeline", "cold-load", "sandbox", "ike"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/ike-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  # The player's Set Orbit: a 900 km circular equatorial Kerbin orbit (300 km up, clear of the
+  # 70 km atmosphere), confirmed. Answers once the replay ran in the reloaded flight.
+  { cmd = "CheatTeleport", args = { op = "orbit", body = "Kerbin", sma = "900000", confirm = "1" }, expect = "OK", budget = 240 },
+  # Stock's own save on the scene change, with Parsek inert (the marked node goes back).
+  { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
+  # The player's load of the return save: the Cold return to the timeline, back in flight.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "Parsek - before teleport", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["action-blocking"]
+D14 = ["sandbox", "scene-flight", "scene-ksc", "ike"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # 1. the intercept and the press
+  "cheatteleport intercepted: dialog=shown vessel=DD1 Duna Direct Probe op=orbit body=Kerbin bodyIndex=[0-9]+ sma=900000 confirm=1",
+  "\\[CheatTeleport\\] Confirm dialog shown: ",
+  "cheatteleport confirm pressed: button=Teleport outcomeSeq=[0-9]+",
+  "\\[CheatTeleport\\] Confirm dialog confirmed: the entry runs on the next frame",
+  # 2. the entry and the inert reload
+  "\\[CheatTeleport\\] Return save written: save='.+' file='Parsek - before teleport\\.sfs'",
+  "\\[CheatTeleport\\] Teleport entry intent armed: ",
+  "\\[CheatTeleport\\] Teleport entry intent consumed by the entry reload: .* scene=FLIGHT .* returnSaveLoad=True",
+  "\\[OffTimeline\\] Off the Parsek timeline: save='.+' returnSave='Parsek - before teleport' sinceUT=[0-9.]+ reason=teleport entry reload",
+  "\\[OffTimeline\\] Timeline left by the teleport: committedRecordings=[0-9]+ committedTrees=[1-9][0-9]* ledgerActions=[0-9]+",
+  "\\[Scenario\\] OnLoad: off the Parsek timeline - Parsek node kept verbatim for save pass-through",
+  # 3. the replay after stock's revert snapshot
+  "\\[CheatTeleport\\] Teleport replay pending after the entry reload",
+  "\\[CheatTeleport\\] Teleport replay: stock captured the flight's revert snapshot \\(FlightDriver\\.PostInitState\\)",
+  "\\[CheatTeleport\\] Teleport replayed off the timeline: .* vessel='DD1 Duna Direct Probe' body=\\w+ postInit=captured",
+  "cheatteleport complete: outcome=replayed vessel=DD1 Duna Direct Probe",
+  # 5. the Cold return and the equal timeline
+  "\\[OffTimeline\\] Off-timeline state cleared: save='.+' reason=an unmarked save of '.+' was loaded: back on the timeline",
+  "\\[Scenario\\] Off-timeline cold return armed",
+  "Load classified: early=Cold refined=Cold .* coldReason=off-timeline-return ",
+  "\\[OffTimeline\\] Off-timeline return timeline check: committedRecordings before=[0-9]+ after=[0-9]+ committedTrees before=[1-9][0-9]* after=[1-9][0-9]* ledgerActions before=[0-9]+ after=[0-9]+ equal=true loadStatus=completed",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[CheatTeleport\\] Teleport entry intent dropped",
+  "\\[CheatTeleport\\] Teleport refused at ",
+  "\\[CheatTeleport\\] Teleport replay given up",
+  "\\[CheatTeleport\\] Teleport replay failed",
+  "Off-timeline return timeline check: .* equal=(false|unknown)",
+]
+
+[runtime]
+# Three flight loads (boot, entry reload, return) and one Space Center load, each two-phase.
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

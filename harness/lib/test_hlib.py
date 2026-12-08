@@ -1281,7 +1281,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 72 / 4 after CleanVessel, an ADDITION by one: stock's auto-clean of a named unloaded
         # vessel, the recovery that can run during a live Re-Fly.
         # 73 / 4 after FrameProbe, an ADDITION by one: the map icons step 12 cost check.
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 73)
+        # 74 / 4 after CheatTeleport, an ADDITION by one: a player's Set Orbit teleport
+        # through the teleport test mode's confirm dialog (CHEAT-2).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 74)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -4274,7 +4276,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H14-corpus-data-health":    ("DataHealth", 4, "FLIGHT"),
         "H15-corpus-ghost-visuals":  ("GhostVisuals", 4, "FLIGHT"),
         "H16-corpus-spawn-health":   ("SpawnHealth", 3, "FLIGHT"),
-        "H17-flight-integration":    ("FlightIntegration", 4, "FLIGHT"),
+        # 2026-12-08: a fifth cell (the EVA construction pick-up scope), interim until flown.
+        "H17-flight-integration":    ("FlightIntegration", 5, "FLIGHT"),
         "H18-pipeline-smoothing":    ("Pipeline-Smoothing", 4, "FLIGHT"),
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
@@ -11439,6 +11442,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
+        "FW-35-far-watch-ship-removed-as-ksc-debris.toml": "tier=operator by the calibration discipline (authored 2026-12-08, LIVE-PROVEN 2026-12-08 `2026-12-08_1945` on its first flight), NOT debt; todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS (design-far-watch.md 7.6) on FW-27's host `refly-a-recorded`: the seam's op=cleanship removes the packed Jumping Flea through stock's Vessel.Clean (the KSC debris cleanup's removal, no onVesselWillDestroy), the far watch's liveness check aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "FW-33-far-watch-origin-follows-drone.toml": "tier=operator by the calibration discipline, NOT debt; design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK) on FW-10's host `kerbin-splashdown-recorded`: a 35 s far follow of the coast member at 1x reads the drone's render-time distance from the floating origin under 100 m (`origin distance over the watch ... maxOriginDistM=`) with the per-tick re-centre counted (`recentres=`). LIVE-PROVEN 2026-12-03 (run _2159, attempt 1, maxOriginDistM=0.0 over 2132 samples); counter-proof _2209 without the re-centre red (maxOriginDistM=497.4, recentres=0). Owed: the ordinary promotion call.",
         "FW-34-far-watch-origin-steam-mods.toml": "tier=operator by profile, NOT debt: steam-mirror (the owner's Steam install with Scatterer, EVE and the rest) is in no cadence tier; FW-33 on that copy, design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK): the far follow keeps the drone on the floating origin at render time with the modded render stack running, plus three follow screenshots. LIVE-PROVEN 2026-12-04 (run 2026-12-03_2233 _run2, attempt 1, maxOriginDistM=0.0 over 2131 samples, recentres=1808). Owed: the ordinary promotion call.",
@@ -11912,6 +11916,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SOI-1-mun-exit-physics-burn.toml": "tier=operator by the calibration discipline, NOT debt; AUTHORED 2026-11-04, LIVE-PROVEN 2026-11-04_1851 - R3 of the replay-theory audit (an off-rails SOI change splits the open TrackSection), a 1x burn through the Mun SOI exit on `mun-park-kerbalx` with its outcomes pre-registered in the header; its pre-fix negative control flew red 2026-11-04_2231, nothing open",
         "BAY-1-runway-cargo-bays.toml": "calibration-discipline - AUTHORED 2026-09-26 (coverage wave 7, D7 `bays`: the stock Mallard staged in place on the Runway, its three Mk3 cargo bays cycled, committed, Rewound-to-Launch and replayed as a Space Center ghost); operator tier is the calibration discipline for a new lane (reading 1 `2026-09-25_2214` red on the filed deploy-limit gap, reading 2 `_2218` PASS, armed `_2230` PASS, negative controls offline; the stock 44/45/51 deploy limits restored 2026-09-27 with the fix, per-bay limit tokens read PASS on `2026-09-27_1029`), and its status row records what has flown, not a debt",
         "LF-3-predicted-fall-outlasts-loop-period.toml": "tier=operator by the calibration discipline (the recorded span, the fall length and the number of impacts per stage ride the seam's own clock, first run is a calibration reading), NOT debt; todo LOOP-TIMING-READ-THE-PREDICTED-FALL (owner ruling R4c, 2026-11-24): a probe-cored booster dropped 62 km above the pad (`gs1-armed-chute-drop`) and looped at 300 s, above its ~121 s predicted fall (each copy ends at its impact, before the next launch), then at 15 s and 5 s, below it: the cadence reads the recorded span, each copy falls to its explosion, the copies past the 20 cap end quietly; AUTHORED 2026-11-24, never flown (tag `pending-flight`); what is open is the flight, not a human review call",
+        "LF-4-ksc-fall-per-launch.toml": "tier=operator by the calibration discipline (LF-3's host flight, then the same booster watched at the Space Center at 300 s and 15 s, where the copy count and the explosions per stage ride the seam's own clock), NOT debt; todo LOOP-FALL-KSC-TS-SINGLE-COPY: at the Space Center each launch's copy now falls to its own end beside the next launch and a fall ending in the wait explodes; AUTHORED 2026-12-08, LIVE-PROVEN 2026-12-08 (`2026-12-08_2018`, PASS attempt 1); owed: the ordinary promotion call",
         "SPL-1-ghost-splash-mallard.toml": "tier=operator by the calibration discipline (first flight 2026-11-28_1642 red on a Parsek defect, the afloat row's waterline re-splashes, fixed by the re-arm hysteresis; the splash UT rides the PhaseLock anchor WRC-1 measured), NOT debt; part parity P9 Y6 (design-part-ghost-parity.md G.10, todo GHOST-NO-WATER-SPLASH), authored 2026-11-28 on branch `p9-splash` over WRC-1's steps on `air-circuit-recorded`; LIVE-PROVEN 2026-11-28 (run 2026-11-28_1711, PASS, 134 s, second flight); owed: the ordinary promotion call",
         "WRC-1-watch-row-change-overlap-loop.toml": "tier=operator by the calibration discipline (the loop anchor and with it the UT of the watched row change are predicted from the PhaseLock rule, first run is a calibration reading), NOT debt; todo OVERLAP-PRIMARY-HELD-PAST-ITS-RECORDED-END (owner ruling 2026-11-24, branch `loop-own-end`): AIR-1's harvest `air-circuit-recorded` (the Mallard's circuit cut into a 362 s flight row and a 34 s afloat row) looped at 120 s and one launch watched across its row change at 1x, the hand-off landing on the same launch's copy of the next row; AUTHORED 2026-11-26, LIVE-PROVEN 2026-11-26 (run 2026-11-26_2012, PASS attempt 1, 175 s, second flight); owed: the ordinary promotion call",
         "GS-12-kerbalx-loop-cycles.toml": "calibration-discipline - AUTHORED 2026-09-24 (ghost-replay Tier C item 12: GS-4's flight, then the committed mission looped in three stages through the kx machine's loopStages opt-in); operator tier is GS-4's cadence plus the warped loop block, and its status row records what has flown, not a debt",
@@ -19569,6 +19574,88 @@ class CleanVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("silently ignored", errs[0])
 
 
+class CheatTeleportSourceSyncTests(unittest.TestCase):
+    """`CheatTeleport`. Reads OUTSIDE harness/: the verb, the four arg keys, the op and the
+    refusal and error reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandCheatTeleport.cs, and the applier's entry through the teleport test
+    mode's player scope and its press of the dialog's Teleport button, so the pre-launch
+    validator cannot drift from what the seam answers."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# CheatTeleport tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandCheatTeleport.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.CHEATTELEPORT_VERB, text)
+        self.assertIn('internal const string OpKey = "%s";' % hlib.CHEATTELEPORT_OP_KEY, text)
+        self.assertIn('internal const string BodyKey = "%s";' % hlib.CHEATTELEPORT_BODY_KEY, text)
+        self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
+        self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
+        self.assertEqual(("orbit",), hlib.CHEATTELEPORT_OPS)
+        self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
+                          hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY),
+                         hlib.CHEATTELEPORT_ARG_KEYS)
+        self.assertIn('internal const string OrbitOp = "orbit";', text)
+        self.assertIn("internal const double BudgetSeconds = %r;"
+                      % hlib.dispatch_deferral_budget(hlib.CHEATTELEPORT_VERB), text)
+        self.assertEqual(list(hlib.CHEATTELEPORT_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.CHEATTELEPORT_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.CHEATTELEPORT_REASONS:
+            if "-arg-" in reason:
+                self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            else:
+                self.assertEqual("driver-gate", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        for reason in hlib.CHEATTELEPORT_ERROR_REASONS:
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_applier_enters_through_the_player_scope_and_presses_teleport(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.CheatTeleport.cs")
+        self.assertIn("CheatTeleportPlayerScope.Open(TestCommandCheatTeleport.ScopeLabel);", applier)
+        self.assertIn("CheatTeleportPlayerScope.Close();", applier)
+        self.assertIn("FlightGlobals.fetch.SetShipOrbit(", applier)
+        self.assertIn("FindPopupByName(CheatTeleportTestMode.ConfirmDialogName)", applier)
+        self.assertIn("FindButtonByText(popup, CheatTeleportTestMode.ConfirmButton)", applier)
+        self.assertIn("DialogGuiButtonOptionSelectedMethod.Invoke(button, null);", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.CHEATTELEPORT_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(240.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_cheat_teleport_step
+        self.assertEqual([], v(0, {"op": "orbit", "body": "Kerbin", "sma": "900000"}))
+        self.assertEqual([], v(0, {"op": "orbit", "body": "Mun", "sma": 250000.5, "confirm": "1"}))
+        self.assertEqual([], v(0, {"op": "orbit", "body": "Kerbin", "sma": "${s.sma}", "confirm": "0"}))
+        self.assertIn("cheatteleport-op-arg-missing", v(0, {"body": "Kerbin", "sma": "1"})[0])
+        self.assertIn("cheatteleport-op-arg-invalid",
+                      v(0, {"op": "rendezvous", "body": "Kerbin", "sma": "1"})[0])
+        self.assertIn("cheatteleport-body-arg-missing", v(0, {"op": "orbit", "body": " ", "sma": "1"})[0])
+        self.assertIn("cheatteleport-sma-arg-missing", v(0, {"op": "orbit", "body": "Kerbin"})[0])
+        for bad in ("0", "-5", "abc", "nan", "inf"):
+            with self.subTest(sma=bad):
+                self.assertIn("cheatteleport-sma-arg-invalid",
+                              v(0, {"op": "orbit", "body": "Kerbin", "sma": bad})[0])
+        self.assertIn("cheatteleport-confirm-arg-invalid",
+                      v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "confirm": "yes"})[0])
+        errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+
+
 class PlaceBesideSourceSyncTests(unittest.TestCase):
     """`PlaceBeside`. Reads OUTSIDE harness/: the verb, the three arg keys, the distance range
     and the refusal reasons (IN ORDER) of the comment-stripped
@@ -20262,6 +20349,22 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertTrue(any("loseship-arg-unread" in e for e in v(2, {"op": "loseship", "dt": 5})))
         self.assertIn('LoseShipArgUnreadReason = "%s";' % hlib.FARWATCH_LOSESHIP_ARG_UNREAD_REASON, text)
         self.assertIn('case "%s": args.Op = FarWatchOp.LoseShip;' % hlib.FARWATCH_LOSESHIP_OP, text)
+
+    def test_the_cleanship_op(self):
+        # FW-35 (todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS): cleanship removes the running watch's
+        # ship through stock's Vessel.Clean and, like loseship, reads no key but op.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "cleanship"}))
+        self.assertIn("cleanship", hlib.FARWATCH_NO_ARG_OPS)
+        for extra in ({"index": 1}, {"tree": "t"}, {"rec": "r"}, {"mode": "follow"},
+                      {"via": "seam"}):
+            args = dict({"op": "cleanship"}, **extra)
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn("loseship-arg-unread", errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn('case "cleanship": args.Op = FarWatchOp.CleanShip;', text)
+        self.assertIn("args.Op == FarWatchOp.CleanShip)", text)
 
     def test_the_marker_menu_ops(self):
         # The flight map ghost marker menu (todo MAP-MARKER-GHOST-MENU): markermenu takes one

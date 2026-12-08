@@ -187,6 +187,11 @@ initialLoadDone = "process: the cold-branch selector, false until the first cold
 lastOnSaveScene = "process: scene of the last OnSave"
 lastSaveFolder = "process: folder-change detector owned by DetectSaveFolderChange"
 rewatchColdReturnArmed = "load-transition: Mission Rewatch's cold return, armed before its Space Center load and consumed by that load's classification"
+offTimelineColdReturnArmed = "load-transition: the teleport test mode's return to the timeline, armed by the OnLoad that reads an unmarked node in the off save and consumed by that same load's classification"
+offTimelineEntryRecordings = "process: the committed recording count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
+offTimelineEntryTrees = "process: the committed tree count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
+offTimelineEntryLedgerActions = "process: the ledger row count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
+offTimelineReturnCheckPending = "load-transition: armed by the OnLoad that returns to the timeline and consumed by that same load's finally"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -1013,3 +1018,34 @@ name = "Parsek.Patches.GhostOrbitLinePatch"
 reason = "the ghost orbit line Postfix"
 [type.fields]
 passDecisions = "scene: the placement pass's line-branch decision of this frame per ghost, read back by the Postfix of the same frame; cleared by the pass on a scene change"
+
+[[type]]
+name = "Parsek.OffTimelineMode"
+default = "process"
+reason = "the teleport test mode's off-timeline state (design-teleport-test-mode.md 5): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
+
+[[type]]
+name = "Parsek.CheatTeleportTestMode"
+reason = "the teleport test mode's entry and replay (design-teleport-test-mode.md 4)"
+[type.fields]
+pendingConfirm = "scene: the confirmed teleport, run by the next scenario Update of the scene that confirmed it"
+entryIntent = "load-transition: armed before the entry reload's flight start and consumed by the next OnLoad"
+pendingReplay = "scene: set by the entry load and replayed once by that flight's scenario Update; cleared by the main menu and the return"
+pendingReplayWaitedSeconds = "scene: the replay's wait for the reloaded flight, reset with pendingReplay"
+dialogsShown = "process: count of confirm dialogs opened (read by the in-game test)"
+postInitStateAtEntry = "scene: the previous flight's revert snapshot when the entry reload handed over the replay, reset with pendingReplay"
+postInitCaptureLogged = "scene: the replay's once-only line for stock's revert snapshot, reset with pendingReplay"
+outcomeSeq = "process: count of teleport outcomes recorded (the automation seam's CheatTeleport poll reads it)"
+lastOutcome = "process: the last teleport outcome token (the automation seam's CheatTeleport poll reads it)"
+RealtimeForTesting = "test-hook"
+PostInitStateForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.Patches.CheatTeleportPlayerScope"
+default = "scoped"
+reason = "opened by a stock player entry point's Prefix and closed by its Finalizer; the replay bypass is set and cleared in a try/finally"
+
+[[type]]
+name = "Parsek.EvaConstructionPickupScope"
+default = "scoped"
+reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"

@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **Cheat teleports now ask first and take the game off the Parsek timeline;** load the return
+  save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
@@ -84,6 +86,16 @@ Not released yet.
 
 ### Fixed
 
+- **A wrecked building can be upgraded earlier than the timeline** when its later repair was free;
+  the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
+- **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
+  earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
+- **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
+  launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **A far watch from debris parked at KSC now ends when stock clears that debris away,**
+  with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
+- **A modded contract goal can no longer complete on the far-watch camera while you watch;**
+  it can complete once your ship has focus again. (FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE)
 - **A replayed kerbal leaving a command seat no longer blinks out for a moment** between the seat
   and his EVA ghost. (SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24)
 - **A re-aimed loop ghost cut at the end of a burn starts with its engine bell still hot.**
@@ -144,6 +156,8 @@ Not released yet.
   from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
 - **Merging a Re-Fly no longer writes later flights' reputation and firsts into the career**
   before its first save. (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE)
+- **Debris a kerbal picked a part off in EVA construction no longer stays real after a rewind;**
+  a ghost shows it until the pick-up and ends quietly. (SEALED-FATE-RULINGS-2026-11-30)
 - **A stage a later flight docks with or boards no longer vanishes early in its replay** when that
   flight is saved and loaded before its commit. (ABANDONED-STAGE-MERGE-PARTNER-COAST-RELOAD)
 - **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**

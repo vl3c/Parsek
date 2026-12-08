@@ -31,9 +31,11 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
 7. **Rendezvous never parks you beside a ghost or the camera drone.** Real targets work as in
    stock.
 8. **Kill all comets leaves alone any comet a committed future flight grabs.**
-9. **A Set Orbit, Set Position or Rendezvous to another planet is marked in the recording** the
-   way a same-planet teleport already is, so the recording never reads the jump as a transfer
-   and never cuts inside it.
+9. **A player's Set Orbit, Set Position or Rendezvous (and the console `/rendezvous`) asks
+   first and takes the game off the Parsek timeline** (owner request 2026-12-08,
+   `design-teleport-test-mode.md`): nothing after it is recorded, and loading the return save
+   comes back. A teleport another caller makes (a mod, Parsek's own tools) is still marked in
+   the recording, so the recording never reads the jump as a transfer and never cuts inside it.
 10. Every other action of the menu is allowed as stock does it (section 3).
 
 ## 2. Traced scenarios
@@ -77,8 +79,8 @@ Reset weights (allowed; Clear current heals at the next ledger pass), Regenerate
 Flight, recording, ghosts and saves: Pause on unpack (does nothing outside the Unity editor),
 Unbreakable joints / No crash damage / Ignore max temperature / Infinite propellant / Infinite
 electricity (allowed: a ghost replays what was recorded), biomes / part clipping / loose
-attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (seam,
-rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
+attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (player
+presses: the teleport test mode, rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
 (allowed), Kill all comets (rule 8), Object thrower (allowed: not vessels), physics sliders
 (allowed), Database reload (allowed; button disabled in flight and the editor), Missions screens
 (Parsek is off in mission mode), `/switch` (rule 6), `/targetv` (allowed: ghosts are targetable
@@ -96,7 +98,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
-| 9 | `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`) |
+| 9 | `Controllers/CheatTeleportTestMode.cs`, `Patches/CheatTeleportTestModePatches.cs` (player teleports); `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`, other callers) |
 
 Parsek's own automation uses some of the same stock entry points and stays working: the
 `PlaceBeside` verb calls `SetShipOrbitRendezvous` with real targets only (RSQ-5), the part-parity

@@ -6044,6 +6044,8 @@ kerbals 153 m from the pad, so no committed lane exercises the circle with such 
 
 ## ~~CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED: a loose part of another flight picked up in EVA construction dies unrecorded~~ [FILED 2026-10-31 from the EVA-CONSTRUCTION-ON-FOREIGN-VESSEL-UNCLAIMED drop fix, branch `claude/project-thread-ucsdk0`, by code read; not reproduced. FIXED 2026-11-04, branch `fix-construction-pickup`; xUnit only; no lane (needs a new seam op, below); product, low]
 
+**REOPENED AND RE-FIXED 2026-12-08** (branch `claude/project-thread-8o36ux-eva-multipart-pickup`, PR #3082; live todo SEALED-FATE-RULINGS-2026-11-30, the multi-part pick-up bullet). The adoption below was never reached in a game: The pocket classifier's witness, a dying part whose `protoPartSnapshot.partRef` is the held `CurrentCargoPart`, is FALSE at `onVesselWillDestroy` for every pick-up (KSP 1.12.5 IL): `PickupPart` builds the cargo part from a fresh snapshot S of the hovered part, but its `BackupPart(hoveredPart, null, true)` then runs `new ProtoPartSnapshot(part, ...)`, whose constructor points `hoveredPart.protoPartSnapshot` at a snapshot whose `partRef` is the hovered part itself, all before `Die()`. So this fix was inert in a live game (its xUnit cells drove the pure decision with the witness set by hand), and every pick-up still read Destroyed. The witness is now a Harmony scope around `PickupPart` (`EvaConstructionPickupScope`, `EvaConstructionPickupScopePatch`).
+
 **Fix (2026-11-04, branch `fix-construction-pickup`).** The bug is as filed; the sketch was right
 about the adoption but wrong about what holds the old part after a rewind. The member ends
 `Disassembled`, so the chain walker's claim on it is a TERMINATED chain, and a terminated chain

@@ -139,6 +139,12 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.CleanShip)
+            {
+                FarWatchCleanShip(fw);
+                return;
+            }
+
             if (args.Op == FarWatchOp.OrbitContract)
             {
                 FarWatchOrbitContract(fw);
@@ -467,6 +473,34 @@ namespace Parsek.TestCommands
             ship.Die();
             List<KeyValuePair<string, string>> payload = BuildFarWatchPayload(fw);
             ParsekLog.Info(Tag, "farwatch loseship complete " + TestCommandFarWatch.FormatPayload(payload));
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>
+        /// <c>op=cleanship</c>: the player ship removed during a far watch the way stock's KSC
+        /// debris cleanup removes it (todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS): stock's own
+        /// <c>Vessel.Clean</c>, which fires no onVesselWillDestroy, so the far watch's liveness
+        /// check sees the ship gone on its next frame or tick. Answers at once with the status.
+        /// </summary>
+        private void FarWatchCleanShip(FarWatchController fw)
+        {
+            if (!fw.IsRunning)
+            {
+                RejectFarWatch(TestCommandFarWatch.NotRunningReason, "state=" + fw.State);
+                return;
+            }
+            Vessel ship = fw.Ship;
+            if (ship == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoShipReason, "state=" + fw.State);
+                return;
+            }
+            ParsekLog.Info(Tag, "farwatch cleanship removing the player ship the way stock's KSC debris cleanup does pid="
+                + ship.persistentId.ToString(CultureInfo.InvariantCulture)
+                + " loaded=" + ship.loaded + " state=" + fw.State);
+            ship.Clean("far-watch lane FW-35, stock's KSC debris cleanup path");
+            List<KeyValuePair<string, string>> payload = BuildFarWatchPayload(fw);
+            ParsekLog.Info(Tag, "farwatch cleanship complete " + TestCommandFarWatch.FormatPayload(payload));
             SetExecResult("OK", payload, null);
         }
 

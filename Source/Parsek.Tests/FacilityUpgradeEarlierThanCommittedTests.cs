@@ -287,7 +287,7 @@ namespace Parsek.Tests
             Assert.True(owned[1].OwnedNotCounted);
             Assert.Equal("Upgraded to level 2 on D10 on timeline. You can upgrade earlier: "
                 + "the later upgrade is then not charged.",
-                StockUiReservationPredicates.NoteFacilityUpgrade(index, Vab, now,
+                StockUiReservationPredicates.NoteFacilityUpgrade(index, Vab, null, now,
                     ut => "D" + ((long)(ut / 100.0)).ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
             var w = WalkTo(ledger, now);

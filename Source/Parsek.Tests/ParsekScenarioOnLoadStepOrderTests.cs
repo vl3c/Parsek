@@ -630,6 +630,7 @@ namespace Parsek.Tests
             foreach (string seam in SkippedSeams) yield return ResolveSkippedSeam(seam);
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterBackupHold");
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterLoadFaultHold");
+            yield return AccessTools.Method(typeof(ParsekScenario), "ApplyOffTimelineStateOnLoad");
             yield return AccessTools.Method(typeof(PreParsekBackup), nameof(PreParsekBackup.MaybeBackupOnFirstColdContact));
             yield return AccessTools.Method(typeof(ParsekFileCollector), nameof(ParsekFileCollector.RunAtLoad));
             yield return AccessTools.Method(typeof(VesselNameStore), nameof(VesselNameStore.ApplyAll));
