@@ -5129,9 +5129,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # VesselNames category gained GhostRenameAccept_RenamesTheShip_AndReleasesTheDialogLock,
     # `total=4` literal with the split regexed, predicted passed=3 skipped=1: the new cell
     # needs a ghost map ProtoVessel and the pad batch runs before any ghost is on the map).
+    # It LEFT on its first green flight, 2026-12-08 `_0259` 3 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "VN-1-stock-rename-staging-f9",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.

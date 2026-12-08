@@ -187,7 +187,7 @@ required = [
   # which needs a ghost map ProtoVessel of a ship and is predicted to skip on the pad
   # (passed=3 skipped=1). `total=4` literal, the split regexed until a flight reads it.
   # Was pinned WHOLE `total=3 passed=3` off result `2026-10-12_0458`.
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=VesselNames scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=3 failed=0 skipped=1 category=VesselNames scene=FLIGHT",
 
   # (a) The pad rename: the seam's own line, then Parsek's capture of the stock accept
   # (VesselNameLiveSync.OnStockRenameAccepted) and the decision (VesselNameStore).
