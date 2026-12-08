@@ -198,7 +198,9 @@ namespace Parsek
         {
             // Silent on purpose: this is bookkeeping of the log tables themselves, it runs on
             // every ghost removal, and the removal line beside it already names the pid. The
-            // table sizes are observable through the MemoryProbe seam verb.
+            // table sizes are observable through the MemoryProbe seam verb. The per-pid key
+            // caches of the per-frame log lines drop the same pids (not counted here).
+            LogKeyCache<uint>.ForgetAll(ghostPids);
             return ParsekLog.ForgetKeysNamingNumbers(ghostPids);
         }
 
@@ -384,6 +386,7 @@ namespace Parsek
 
             ghostMapVesselPids.Clear();
             ForgetGhostPidLogKeys(removedGhostPids, reason);
+            ClearSourceDecisionLogKeys();
             ghostsWithSuppressedIcon.Clear();
             GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();

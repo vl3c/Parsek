@@ -1271,7 +1271,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # It moved 2567 -> 2688 (and the unaccounted-drawn-recording pointer 544 -> 561)
     # on 2026-12-08: the Placed icon-teleport motion check of map icons step 6b
     # landed above both.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:737"),
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:759"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2688"),
 )
 

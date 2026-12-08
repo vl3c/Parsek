@@ -151,6 +151,83 @@ namespace Parsek.Patches
             directorIconCoMDRefreshCount = 0L;
         }
 
+        // The Prefix below runs per ghost per FixedUpdate. Its keyed log lines cache their composed
+        // keys per pid (dropped with the ghost's other log keys in
+        // GhostMapPresence.ForgetGhostPidLogKeys) and build their text from a state struct only when
+        // the line is written, so a frame that writes nothing formats nothing.
+        internal static readonly LogKeyCache<uint> TracedSuppressLogKeys = new LogKeyCache<uint>(
+            "GhostOrbitIcon", p => "traced-suppress-" + p.ToString(CultureInfo.InvariantCulture));
+        internal static readonly LogKeyCache<uint> IconFlipLogKeys = new LogKeyCache<uint>(
+            "GhostOrbitIcon", p => "icon-flip-" + p.ToString(CultureInfo.InvariantCulture));
+        internal static readonly LogKeyCache<uint> IconDriveLogKeys = new LogKeyCache<uint>(
+            "GhostOrbitIcon", p => "drive-" + p.ToString(CultureInfo.InvariantCulture));
+        internal static readonly LogKeyCache<uint> DirectorDriveLogKeys = new LogKeyCache<uint>(
+            "MapRender", p => "8a-drive-" + p.ToString(CultureInfo.InvariantCulture));
+
+        internal readonly struct PidFrame
+        {
+            internal readonly uint Pid;
+            internal readonly int Frame;
+
+            internal PidFrame(uint pid, int frame)
+            {
+                Pid = pid;
+                Frame = frame;
+            }
+        }
+
+        internal struct IconDriveLine
+        {
+            public uint Pid;
+            public bool Suppressed;
+            public string Reason;
+            public double CurrentUT;
+            public double DriveUT;
+            public double Shift;
+            public double StartUT;
+            public double EndUT;
+            public GameScenes Scene;
+        }
+
+        internal struct DirectorDriveLine
+        {
+            public uint Pid;
+            public bool Fresh;
+            public bool Active;
+            public int Frame;
+            public double LiveDriveUT;
+            public double DriveUT;
+            public double Shift;
+            public double EpochPlusShift;
+            public string SeedBody;
+        }
+
+        internal static readonly Func<PidFrame, string> TracedSuppressFormatter = l => string.Format(
+            CultureInfo.InvariantCulture,
+            "Director TracedPath suppress pid={0} frame={1} (polyline owns the leg, proto icon hidden)",
+            l.Pid, l.Frame);
+
+        internal static readonly Func<IconDriveLine, string> IconFlipFormatter = l => string.Format(
+            CultureInfo.InvariantCulture,
+            "Icon source flip pid={0} suppressed={1} reason={2} liveUT={3:F1} driveUT={4:F1} " +
+            "shift={5:F1} window=[{6:F1},{7:F1}] scene={8}",
+            l.Pid, l.Suppressed, l.Reason, l.CurrentUT, l.DriveUT, l.Shift,
+            l.StartUT, l.EndUT, l.Scene);
+
+        internal static readonly Func<IconDriveLine, string> IconDriveFormatter = l => string.Format(
+            CultureInfo.InvariantCulture,
+            "Icon drive pid={0} reason={1} liveUT={2:F1} effUT/driveUT={3:F1} shift={4:F1} " +
+            "bounds=[{5:F1},{6:F1}] suppressed={7} scene={8}",
+            l.Pid, l.Reason, l.CurrentUT, l.DriveUT, l.Shift,
+            l.StartUT, l.EndUT, l.Suppressed, l.Scene);
+
+        internal static readonly Func<DirectorDriveLine, string> DirectorDriveFormatter = l => string.Format(
+            CultureInfo.InvariantCulture,
+            "8a director-drive pid={0} fresh={1} active={2} curFrame={3} liveDriveUT={4:F1} " +
+            "effDriveUT={5:F1} shift={6:F1} epoch+shift={7:F1} seedBody={8}",
+            l.Pid, l.Fresh, l.Active, l.Frame, l.LiveDriveUT, l.DriveUT, l.Shift,
+            l.EpochPlusShift, l.SeedBody ?? "-");
+
         static bool Prefix(OrbitDriver __instance, bool setPosition, ref double ___updateUT)
         {
             if (__instance == null || __instance.vessel == null) return true;
@@ -181,14 +258,13 @@ namespace Parsek.Patches
             // drawIcons/line.active. Return true so stock keeps the driver's position (harmless - the
             // icon is not drawn). Recomputed per frame, so the icon re-shows cleanly when the next
             // StockConic segment (the hyperbolic) starts.
-            if (Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, Time.frameCount))
+            int frame = Time.frameCount;
+            if (Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, frame))
             {
                 GhostMapPresence.ghostsWithSuppressedIcon.Add(pid);
-                ParsekLog.VerboseRateLimited("GhostOrbitIcon", "traced-suppress-" + pid,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Director TracedPath suppress pid={0} frame={1} (polyline owns the leg, proto icon hidden)",
-                        pid, Time.frameCount),
-                    1.0);
+                if (ParsekLog.IsVerboseEnabled)
+                    ParsekLog.VerboseRateLimitedComposed("GhostOrbitIcon", TracedSuppressLogKeys.Get(pid),
+                        new PidFrame(pid, frame), TracedSuppressFormatter, 1.0);
                 // Bug 3 burn-seam instrumentation: the Director-traced suppress path is THE branch the
                 // headline burn-seam teleport (rec 04177024, pid 413625158) traverses - the captured
                 // KSP.log shows the stale window logging only "Director TracedPath suppress", never the
@@ -367,22 +443,29 @@ namespace Parsek.Patches
             // emits nothing after the first frame; only the flip frames cost a string build. The descent
             // clamp (GhostPlaybackLogic.ResolveTrackingStationSampleUT) should collapse these flips to zero
             // for the clamped transfer member - this line is the proof.
-            ParsekLog.VerboseOnChange("GhostOrbitIcon",
-                "icon-flip-" + pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                decision.Suppressed ? "S" : "V",
-                () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Icon source flip pid={0} suppressed={1} reason={2} liveUT={3:F1} driveUT={4:F1} " +
-                    "shift={5:F1} window=[{6:F1},{7:F1}] scene={8}",
-                    pid, decision.Suppressed, decision.Reason, currentUT, driveUT, shift,
-                    startUT, endUT, HighLogic.LoadedScene));
+            if (ParsekLog.IsVerboseEnabled)
+            {
+                var driveLine = new IconDriveLine
+                {
+                    Pid = pid,
+                    Suppressed = decision.Suppressed,
+                    Reason = decision.Reason,
+                    CurrentUT = currentUT,
+                    DriveUT = driveUT,
+                    Shift = shift,
+                    StartUT = startUT,
+                    EndUT = endUT,
+                    Scene = HighLogic.LoadedScene,
+                };
+                ParsekLog.VerboseOnChangeComposed("GhostOrbitIcon",
+                    IconFlipLogKeys.Get(pid),
+                    decision.Suppressed ? "S" : "V",
+                    driveLine,
+                    IconFlipFormatter);
 
-            ParsekLog.VerboseRateLimited("GhostOrbitIcon", "drive-" + pid,
-                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Icon drive pid={0} reason={1} liveUT={2:F1} effUT/driveUT={3:F1} shift={4:F1} " +
-                    "bounds=[{5:F1},{6:F1}] suppressed={7} scene={8}",
-                    pid, decision.Reason, currentUT, driveUT, shift,
-                    startUT, endUT, decision.Suppressed, HighLogic.LoadedScene),
-                1.0);
+                ParsekLog.VerboseRateLimitedComposed("GhostOrbitIcon", IconDriveLogKeys.Get(pid),
+                    driveLine, IconDriveFormatter, 1.0);
+            }
 
             // Phase 8a director-drive (unconditional since 8e S4 dropped the director-drive gate): the
             // NEW render pipeline owns this StockConic icon by baking the loop shift into the orbit
@@ -422,13 +505,21 @@ namespace Parsek.Patches
                         directorDriveActive = true;
                     }
                 }
-                ParsekLog.VerboseRateLimited("MapRender", "8a-drive-" + pid,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "8a director-drive pid={0} fresh={1} active={2} curFrame={3} liveDriveUT={4:F1} " +
-                        "effDriveUT={5:F1} shift={6:F1} epoch+shift={7:F1} seedBody={8}",
-                        pid, fresh, directorDriveActive, Time.frameCount, liveDriveUT, driveUT, shift,
-                        directorDriveActive ? dirSeg.epoch + shift : double.NaN, dirBody ?? "-"),
-                    1.0);
+                if (ParsekLog.IsVerboseEnabled)
+                    ParsekLog.VerboseRateLimitedComposed("MapRender", DirectorDriveLogKeys.Get(pid),
+                        new DirectorDriveLine
+                        {
+                            Pid = pid,
+                            Fresh = fresh,
+                            Active = directorDriveActive,
+                            Frame = Time.frameCount,
+                            LiveDriveUT = liveDriveUT,
+                            DriveUT = driveUT,
+                            Shift = shift,
+                            EpochPlusShift = directorDriveActive ? dirSeg.epoch + shift : double.NaN,
+                            SeedBody = dirBody,
+                        },
+                        DirectorDriveFormatter, 1.0);
             }
 
             // Replicate stock OrbitDriver.updateFromParameters(bool) verbatim, but propagate at the
@@ -860,28 +951,103 @@ namespace Parsek.Patches
                 vesselPid, reason, lineActive, (int)drawIcons, iconSuppressed,
                 currentUT, startUT, endUT, windowCoverage);
 
-            ParsekLog.VerboseOnChange(Tag,
-                "pid-" + vesselPid.ToString(CultureInfo.InvariantCulture),
-                BuildGhostOrbitLineDecisionStateKey(
-                    lineActive,
-                    drawIcons,
-                    iconSuppressed,
-                    reason,
-                    hasBounds,
-                    startUT,
-                    endUT),
-                FormatGhostOrbitLineDecision(
-                    vesselPid,
-                    reason,
-                    lineActive,
-                    drawIcons,
-                    iconSuppressed,
-                    belowAtmosphere,
-                    hasBounds,
-                    currentUT,
-                    startUT,
-                    endUT));
+            // Per ghost per render frame: the state key is rebuilt only when its inputs change and the
+            // message only when the line is written, so a ghost whose decision holds formats nothing.
+            if (ParsekLog.IsVerboseEnabled)
+            {
+                var decision = new OrbitLineDecisionLine(
+                    vesselPid, reason, lineActive, drawIcons, iconSuppressed,
+                    belowAtmosphere, hasBounds, currentUT, startUT, endUT);
+                ParsekLog.VerboseOnChangeComposed(Tag,
+                    OrbitLineDecisionLogKeys.Get(vesselPid),
+                    OrbitLineDecisionLogKeys.Memo(vesselPid, decision.StateInputs, OrbitLineDecisionStateKeyBuilder),
+                    decision,
+                    OrbitLineDecisionFormatter);
+            }
         }
+
+        // Dropped with the ghost's other log keys in GhostMapPresence.ForgetGhostPidLogKeys.
+        internal static readonly LogKeyCache<uint> OrbitLineDecisionLogKeys = new LogKeyCache<uint>(
+            Tag, p => "pid-" + p.ToString(CultureInfo.InvariantCulture));
+
+        /// <summary>The inputs of <see cref="BuildGhostOrbitLineDecisionStateKey"/>.</summary>
+        internal readonly struct OrbitLineDecisionStateInputs : IEquatable<OrbitLineDecisionStateInputs>
+        {
+            internal readonly bool LineActive;
+            internal readonly OrbitRendererBase.DrawIcons DrawIcons;
+            internal readonly bool IconSuppressed;
+            internal readonly string Reason;
+            internal readonly bool HasBounds;
+            internal readonly double StartUT;
+            internal readonly double EndUT;
+
+            internal OrbitLineDecisionStateInputs(
+                bool lineActive, OrbitRendererBase.DrawIcons drawIcons, bool iconSuppressed,
+                string reason, bool hasBounds, double startUT, double endUT)
+            {
+                LineActive = lineActive;
+                DrawIcons = drawIcons;
+                IconSuppressed = iconSuppressed;
+                Reason = reason;
+                HasBounds = hasBounds;
+                StartUT = startUT;
+                EndUT = endUT;
+            }
+
+            // Bitwise on the bounds, so a NaN matches itself and -0.0 never stands in for 0.0.
+            public bool Equals(OrbitLineDecisionStateInputs other)
+                => LineActive == other.LineActive
+                    && DrawIcons == other.DrawIcons
+                    && IconSuppressed == other.IconSuppressed
+                    && string.Equals(Reason, other.Reason, StringComparison.Ordinal)
+                    && HasBounds == other.HasBounds
+                    && BitConverter.DoubleToInt64Bits(StartUT) == BitConverter.DoubleToInt64Bits(other.StartUT)
+                    && BitConverter.DoubleToInt64Bits(EndUT) == BitConverter.DoubleToInt64Bits(other.EndUT);
+
+            public override bool Equals(object obj)
+                => obj is OrbitLineDecisionStateInputs other && Equals(other);
+
+            public override int GetHashCode()
+                => (Reason?.GetHashCode() ?? 0) ^ StartUT.GetHashCode() ^ (EndUT.GetHashCode() * 31);
+        }
+
+        /// <summary>The inputs of <see cref="FormatGhostOrbitLineDecision"/>.</summary>
+        internal readonly struct OrbitLineDecisionLine
+        {
+            internal readonly uint VesselPid;
+            internal readonly bool BelowAtmosphere;
+            internal readonly double CurrentUT;
+            internal readonly OrbitLineDecisionStateInputs StateInputs;
+
+            internal OrbitLineDecisionLine(
+                uint vesselPid, string reason, bool lineActive, OrbitRendererBase.DrawIcons drawIcons,
+                bool iconSuppressed, bool belowAtmosphere, bool hasBounds, double currentUT,
+                double startUT, double endUT)
+            {
+                VesselPid = vesselPid;
+                BelowAtmosphere = belowAtmosphere;
+                CurrentUT = currentUT;
+                StateInputs = new OrbitLineDecisionStateInputs(
+                    lineActive, drawIcons, iconSuppressed, reason, hasBounds, startUT, endUT);
+            }
+        }
+
+        internal static readonly Func<OrbitLineDecisionStateInputs, string> OrbitLineDecisionStateKeyBuilder =
+            k => BuildGhostOrbitLineDecisionStateKey(
+                k.LineActive, k.DrawIcons, k.IconSuppressed, k.Reason, k.HasBounds, k.StartUT, k.EndUT);
+
+        internal static readonly Func<OrbitLineDecisionLine, string> OrbitLineDecisionFormatter =
+            l => FormatGhostOrbitLineDecision(
+                l.VesselPid,
+                l.StateInputs.Reason,
+                l.StateInputs.LineActive,
+                l.StateInputs.DrawIcons,
+                l.StateInputs.IconSuppressed,
+                l.BelowAtmosphere,
+                l.StateInputs.HasBounds,
+                l.CurrentUT,
+                l.StateInputs.StartUT,
+                l.StateInputs.EndUT);
 
         /// <summary>
         /// Asked before a branch shows the proto icon of a ghost the icon drive places: true when the
