@@ -5127,8 +5127,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # `total=26` literal with the split regexed, 25 / 1 predicted). It LEFT again on its first
     # green flight, 2026-12-08 `_0842` 25 / 1 (after the PARSEK-FAIL `_0738`, fixed), and
     # RE-ENTERED the same day at `total=27` (map icons step 9, todo MAP-ICON-GROUND-ENDINGS:
-    # MapIconGroundEndingsInGameTest, 26 / 1 predicted on a landed host). It leaves on its
-    # next green flight.
+    # MapIconGroundEndingsInGameTest, 26 / 1 predicted on a landed host). It LEFT on its
+    # first green flight, 2026-12-08 `_1236` 26 / 1 (after the PARSEK-FAIL `_1051`, fixed).
     # H23-tracking-station RE-ENTERED on 2026-12-08 (map icons step 9: the TrackingStation
     # category's twelfth cell, TrackingStationLandedGhostRowClick_OpensPopup, `total=12`
     # literal with the split regexed, expected passed=11 skipped=1). It LEFT on its first
@@ -5149,7 +5149,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "H23-tracking-station",
-        "S1.7-maprender-parity",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -26793,11 +26792,10 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # MAP-ICON-WHOLE-LIFE-GHOST-VESSELS) moved the category to total=26; the flight read the
 # predicted split, and the two whole-life lines below are the ones it printed. That
 # flight's batch line is kept as S17_FLOWN_BATCH_LINE_2026_12_08_0842.
-# PREDICTED later 2026-12-08, NOT YET FLOWN: MapIconGroundEndingsInGameTest (map icons
-# step 9, todo MAP-ICON-GROUND-ENDINGS) moved the category to total=27. The spec pins
-# total=27 literally with the split regexed (S1.7 is in
-# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); S17_EXPECTED_BATCH_LINE below is the
-# step 9 prediction (26 / 1 on the landed gloops-airshow host).
+# MEASURED 2026-12-08 `_1236` (leased copy, PASS attempt 1, after the `_1051` PARSEK-FAIL was
+# fixed): MapIconGroundEndingsInGameTest (map icons step 9, todo MAP-ICON-GROUND-ENDINGS)
+# moved the category to total=27; the flight read the predicted split (26 / 1 on the landed
+# gloops-airshow host), so S17_EXPECTED_BATCH_LINE below is that flight's line.
 S17_FLOWN_BATCH_LINE_2026_12_08_0842 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=25 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
@@ -26820,6 +26818,10 @@ S17_EXPECTED_WHOLE_LIFE_PAD_LINE = (
     "[Parsek][INFO][TestRunner] WholeLifeGhost: step=pad-to-orbit pid=2584078504"
     " padMode=Placed padSituation=FLYING orbitMode=Conic orbitSituation=ORBITING"
     " sameVessel=True situationEvents=0")
+# Measured `_1236` (map icons step 9): the ground-ending cell's end-spawn target line.
+S17_EXPECTED_GROUND_ENDING_TARGET_LINE = (
+    "[Parsek][INFO][TestRunner] GroundEndingTarget: ghostPid=1743159034"
+    " spawnedPid=4222299064 source=Placed targetMoved=True")
 S17_EXPECTED_UNDERGROUND_CLIPPED_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=clipped pid=3291762105"
     " mode=Conic branch=director-stockconic-visible lineRule=clipped lineActive=True"
@@ -26903,7 +26905,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_EXPECTED_UNDERGROUND_CLIPPED_LINE,
                          S17_EXPECTED_UNDERGROUND_HELD_LINE,
                          S17_EXPECTED_WHOLE_LIFE_AIR_LINE,
-                         S17_EXPECTED_WHOLE_LIFE_PAD_LINE)) + "\n"
+                         S17_EXPECTED_WHOLE_LIFE_PAD_LINE,
+                         S17_EXPECTED_GROUND_ENDING_TARGET_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
@@ -27015,6 +27018,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
                 ("BATCH_COMPLETE v1 total=27 passed=26 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
+                ("BATCH_COMPLETE v1 total=27 passed=25 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
                 ("BATCH_COMPLETE v1 total=27 passed=26 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
