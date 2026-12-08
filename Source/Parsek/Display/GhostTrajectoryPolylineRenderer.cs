@@ -999,6 +999,7 @@ namespace Parsek.Display
         {
             // Test-only rebuild counter shares the cross-save / test-reset lifecycle of the caches below.
             BuildInvocationCountForTesting = 0;
+            OneSidedLogKeys.Clear();
             // Drop the per-frame ownership publish set first (before the empty-cache early-return), so a
             // cross-save flush / test reset never leaves a stale ownership behind. It is re-cleared
             // every LateUpdate, so this is belt-and-suspenders in normal play and the reset hook in tests.

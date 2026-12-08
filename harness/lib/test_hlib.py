@@ -11441,6 +11441,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
+        "FW-35-far-watch-ship-removed-as-ksc-debris.toml": "tier=operator by the calibration discipline (authored 2026-12-08, LIVE-PROVEN 2026-12-08 `2026-12-08_1945` on its first flight), NOT debt; todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS (design-far-watch.md 7.6) on FW-27's host `refly-a-recorded`: the seam's op=cleanship removes the packed Jumping Flea through stock's Vessel.Clean (the KSC debris cleanup's removal, no onVesselWillDestroy), the far watch's liveness check aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "FW-33-far-watch-origin-follows-drone.toml": "tier=operator by the calibration discipline, NOT debt; design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK) on FW-10's host `kerbin-splashdown-recorded`: a 35 s far follow of the coast member at 1x reads the drone's render-time distance from the floating origin under 100 m (`origin distance over the watch ... maxOriginDistM=`) with the per-tick re-centre counted (`recentres=`). LIVE-PROVEN 2026-12-03 (run _2159, attempt 1, maxOriginDistM=0.0 over 2132 samples); counter-proof _2209 without the re-centre red (maxOriginDistM=497.4, recentres=0). Owed: the ordinary promotion call.",
         "FW-34-far-watch-origin-steam-mods.toml": "tier=operator by profile, NOT debt: steam-mirror (the owner's Steam install with Scatterer, EVE and the rest) is in no cadence tier; FW-33 on that copy, design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK): the far follow keeps the drone on the floating origin at render time with the modded render stack running, plus three follow screenshots. LIVE-PROVEN 2026-12-04 (run 2026-12-03_2233 _run2, attempt 1, maxOriginDistM=0.0 over 2131 samples, recentres=1808). Owed: the ordinary promotion call.",
@@ -16136,7 +16137,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:737"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:757"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2688")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
@@ -20096,16 +20097,19 @@ class FrameProbeSourceSyncTests(unittest.TestCase):
         errs = hlib.validate_frame_probe_step(3, {"label": "has space"})
         self.assertTrue(any("not filename-safe" in e for e in errs), errs)
 
-    def test_gui9_requires_both_readings_by_label_and_frames_only(self):
+    def test_gui9_requires_each_reading_by_label_and_frames_only(self):
         spec = load_spec("GUI-9-playback-toggle-map-scope.toml")
         probes = [st for st in spec["driver"]["steps"] if st.get("cmd") == hlib.FRAMEPROBE_VERB]
-        self.assertEqual(["all-on", "all-off"], [st["args"]["label"] for st in probes])
+        # `settle` spends the map vessel creation burst before the `all-on` reading.
+        self.assertEqual(["settle", "all-on", "all-off"], [st["args"]["label"] for st in probes])
+        frames = {"settle": "120", "all-on": "120", "all-off": "180"}
+        self.assertEqual(frames, {st["args"]["label"]: st["args"]["frames"] for st in probes})
         required = spec["expectations"]["logContracts"]["required"]
-        for label in ("all-on", "all-off"):
+        for label, count in frames.items():
             pins = [r for r in required if "frameprobe label=%s " % label in r]
             self.assertEqual(1, len(pins), label)
             # No value is pinned: the regex stops after the frame count.
-            self.assertTrue(pins[0].endswith("frames=180 "), pins[0])
+            self.assertTrue(pins[0].endswith("frames=%s " % count), pins[0])
         self.assertTrue(hlib.validate_spec(spec, load_registry()).ok)
 
 
@@ -20343,6 +20347,22 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertTrue(any("loseship-arg-unread" in e for e in v(2, {"op": "loseship", "dt": 5})))
         self.assertIn('LoseShipArgUnreadReason = "%s";' % hlib.FARWATCH_LOSESHIP_ARG_UNREAD_REASON, text)
         self.assertIn('case "%s": args.Op = FarWatchOp.LoseShip;' % hlib.FARWATCH_LOSESHIP_OP, text)
+
+    def test_the_cleanship_op(self):
+        # FW-35 (todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS): cleanship removes the running watch's
+        # ship through stock's Vessel.Clean and, like loseship, reads no key but op.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "cleanship"}))
+        self.assertIn("cleanship", hlib.FARWATCH_NO_ARG_OPS)
+        for extra in ({"index": 1}, {"tree": "t"}, {"rec": "r"}, {"mode": "follow"},
+                      {"via": "seam"}):
+            args = dict({"op": "cleanship"}, **extra)
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn("loseship-arg-unread", errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn('case "cleanship": args.Op = FarWatchOp.CleanShip;', text)
+        self.assertIn("args.Op == FarWatchOp.CleanShip)", text)
 
     def test_the_marker_menu_ops(self):
         # The flight map ghost marker menu (todo MAP-MARKER-GHOST-MENU): markermenu takes one

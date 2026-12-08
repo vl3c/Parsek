@@ -412,61 +412,55 @@ namespace Parsek
         /// through such parameters.
         /// </summary>
         private static void EmitSourceResolveLine(
-            IPlaybackTrajectory traj,
-            string recId,
-            int recordingIndex,
-            TrackingStationGhostSource source,
-            string reason,
-            double currentUT,
-            string logOperationName,
-            OrbitSegment resolvedSegment,
-            TrajectoryPoint resolvedStatePoint)
+            (string op, string recId) key,
+            SourceDecisionState decision,
+            SourceDecisionLine line)
         {
-            var srf = NewDecisionFields("source-resolve");
-            srf.RecordingId = recId;
-            // `recordingIndex` is `-1` when the caller did not (or could not)
-            // know the index — that's an explicit "unknown" sentinel rather
-            // than the misleading `idx=0` `NewDecisionFields` would produce.
-            srf.RecordingIndex = recordingIndex;
-            srf.VesselName = traj?.VesselName;
-            srf.Source = source.ToString();
-            srf.Branch = "(n/a)";
-            srf.UT = currentUT;
-            srf.Reason = string.IsNullOrEmpty(reason) ? logOperationName : reason;
-            if (source == TrackingStationGhostSource.Segment
-                || source == TrackingStationGhostSource.EndpointTail)
-            {
-                srf.Body = resolvedSegment.bodyName;
-                srf.Segment = resolvedSegment;
-            }
-            else if (IsStateVectorGhostSource(source) || source == TrackingStationGhostSource.Placed)
-            {
-                srf.Body = resolvedStatePoint.bodyName;
-                srf.StateVecAlt = resolvedStatePoint.altitude;
-                srf.StateVecSpeed = resolvedStatePoint.velocity.magnitude;
-            }
-            else if (source == TrackingStationGhostSource.TerminalOrbit)
-            {
-                srf.Body = traj?.TerminalOrbitBody;
-                srf.TerminalBody = traj?.TerminalOrbitBody;
-                srf.TerminalSma = traj?.TerminalOrbitSemiMajorAxis ?? double.NaN;
-                srf.TerminalEcc = traj?.TerminalOrbitEccentricity ?? double.NaN;
-            }
             // State-change-driven so a stuck (source, reason) decision doesn't
             // re-emit on a wall-clock cadence. Identity scopes the cache per
             // (operation, recording); the state key encodes (source, reason)
             // so any decision flip reopens the gate.
-            ParsekLog.VerboseOnChange(
+            ParsekLog.VerboseOnChangeComposed(
                 Tag,
-                string.Format(ic,
-                    "gm-source-resolve-{0}-{1}",
-                    logOperationName ?? "(none)",
-                    recId),
-                string.Format(ic,
-                    "{0}|{1}",
-                    source,
-                    string.IsNullOrEmpty(reason) ? "none" : reason),
-                BuildGhostMapDecisionLine(srf));
+                SourceResolveIdentities.Get(key),
+                SourceResolveIdentities.Memo(key, decision, SourceResolveStateKeyBuilder),
+                line,
+                SourceResolveFormatter);
+        }
+
+        private static string FormatSourceResolveLine(SourceDecisionLine l)
+        {
+            var srf = NewDecisionFields("source-resolve");
+            srf.RecordingId = l.RecId;
+            // `recordingIndex` is `-1` when the caller did not (or could not)
+            // know the index — that's an explicit "unknown" sentinel rather
+            // than the misleading `idx=0` `NewDecisionFields` would produce.
+            srf.RecordingIndex = l.RecordingIndex;
+            srf.VesselName = l.Traj?.VesselName;
+            srf.Source = l.Source.ToString();
+            srf.Branch = "(n/a)";
+            srf.UT = l.CurrentUT;
+            srf.Reason = string.IsNullOrEmpty(l.Reason) ? l.Operation : l.Reason;
+            if (l.Source == TrackingStationGhostSource.Segment
+                || l.Source == TrackingStationGhostSource.EndpointTail)
+            {
+                srf.Body = l.Segment.bodyName;
+                srf.Segment = l.Segment;
+            }
+            else if (IsStateVectorGhostSource(l.Source) || l.Source == TrackingStationGhostSource.Placed)
+            {
+                srf.Body = l.StatePoint.bodyName;
+                srf.StateVecAlt = l.StatePoint.altitude;
+                srf.StateVecSpeed = l.StatePoint.velocity.magnitude;
+            }
+            else if (l.Source == TrackingStationGhostSource.TerminalOrbit)
+            {
+                srf.Body = l.Traj?.TerminalOrbitBody;
+                srf.TerminalBody = l.Traj?.TerminalOrbitBody;
+                srf.TerminalSma = l.Traj?.TerminalOrbitSemiMajorAxis ?? double.NaN;
+                srf.TerminalEcc = l.Traj?.TerminalOrbitEccentricity ?? double.NaN;
+            }
+            return BuildGhostMapDecisionLine(srf);
         }
 
         internal static bool ShouldOverrideVisibleSegmentWithEndpointTail(
@@ -1183,60 +1177,131 @@ namespace Parsek
             OrbitSegment resolvedSegment,
             TrajectoryPoint resolvedStatePoint)
         {
-            string combinedDetail = CombineSourceDetails(
-                detail,
-                BuildGhostSourceStructuredDetail(
-                    traj,
-                    currentUT,
-                    source,
-                    resolvedSegment,
-                    resolvedStatePoint));
-            if (!string.IsNullOrEmpty(logOperationName))
-            {
-                // Per-frame caller — emit only when the (source, reason) decision
-                // flips for this (operation, recording) pair. A stable
-                // (None, state-vector-threshold) loop in the pending-create queue
-                // would otherwise pour ~one line per recording per second; here
-                // we emit once on entry into the state and again only when the
-                // state actually changes. Suppressed-count is preserved on the
-                // next emission so post-hoc audits can reconstruct the volume.
-                ParsekLog.VerboseOnChange(
-                    Tag,
-                    string.Format(ic,
-                        "map-ghost-source-{0}-{1}",
-                        logOperationName,
-                        recId),
-                    string.Format(ic,
-                        "{0}|{1}",
-                        source,
-                        reason ?? "none"),
-                    string.Format(ic,
-                        "{0}: rec={1} currentUT={2:F1} source={3} reason={4}{5}",
-                        logOperationName,
-                        recId,
-                        currentUT,
-                        source,
-                        reason ?? "(none)",
-                        string.IsNullOrEmpty(combinedDetail) ? string.Empty : " " + combinedDetail));
+            // Per-frame caller (the flight Placed-mode pass re-resolves every Placed ghost every
+            // frame): with no operation, or with verbose off, nothing below is read, so return
+            // before any key or message is built. The identities and state keys are cached per
+            // (operation, recording), and both messages are built only when their decision
+            // changes, so a stable decision allocates nothing.
+            if (string.IsNullOrEmpty(logOperationName) || !ParsekLog.IsVerboseEnabled)
+                return source;
 
-                // Structured-line emission so the post-hoc reader can grep one
-                // canonical shape across every decision in this file. Local
-                // copies of segment / stateVectorPoint are captured into
-                // resolvedSegment / resolvedStatePoint at each ReturnDecision
-                // call site since the C# spec forbids closing over `out`/`ref`
-                // parameters.
-                EmitSourceResolveLine(
-                    traj,
-                    recId,
-                    recordingIndex,
-                    source,
-                    reason,
-                    currentUT,
-                    logOperationName,
-                    resolvedSegment,
-                    resolvedStatePoint);
-            }
+            var key = (logOperationName, recId);
+            var decision = new SourceDecisionState(source, reason);
+            var line = new SourceDecisionLine
+            {
+                Traj = traj,
+                RecId = recId,
+                RecordingIndex = recordingIndex,
+                CurrentUT = currentUT,
+                Operation = logOperationName,
+                Source = source,
+                Reason = reason,
+                Detail = detail,
+                Segment = resolvedSegment,
+                StatePoint = resolvedStatePoint,
+            };
+
+            // Per-frame caller: emit only when the (source, reason) decision
+            // flips for this (operation, recording) pair. A stable
+            // (None, state-vector-threshold) loop in the pending-create queue
+            // would otherwise pour ~one line per recording per second; here
+            // we emit once on entry into the state and again only when the
+            // state actually changes. Suppressed-count is preserved on the
+            // next emission so post-hoc audits can reconstruct the volume.
+            ParsekLog.VerboseOnChangeComposed(
+                Tag,
+                SourceDecisionIdentities.Get(key),
+                SourceDecisionIdentities.Memo(key, decision, SourceDecisionStateKeyBuilder),
+                line,
+                SourceDecisionFormatter);
+
+            // Structured-line emission so the post-hoc reader can grep one
+            // canonical shape across every decision in this file. Local
+            // copies of segment / stateVectorPoint are captured into
+            // resolvedSegment / resolvedStatePoint at each ReturnDecision
+            // call site since the C# spec forbids closing over `out`/`ref`
+            // parameters.
+            EmitSourceResolveLine(key, decision, line);
             return source;
+        }
+
+        /// <summary>The (source, reason) pair a source decision line changes on.</summary>
+        private readonly struct SourceDecisionState : IEquatable<SourceDecisionState>
+        {
+            internal readonly TrackingStationGhostSource Source;
+            internal readonly string Reason;
+
+            internal SourceDecisionState(TrackingStationGhostSource source, string reason)
+            {
+                Source = source;
+                Reason = reason;
+            }
+
+            public bool Equals(SourceDecisionState other)
+                => Source == other.Source && string.Equals(Reason, other.Reason, StringComparison.Ordinal);
+
+            public override bool Equals(object obj) => obj is SourceDecisionState other && Equals(other);
+
+            public override int GetHashCode() => ((int)Source * 397) ^ (Reason?.GetHashCode() ?? 0);
+        }
+
+        /// <summary>The inputs of the two source decision lines, formatted only when one is written.</summary>
+        private struct SourceDecisionLine
+        {
+            public IPlaybackTrajectory Traj;
+            public string RecId;
+            public int RecordingIndex;
+            public double CurrentUT;
+            public string Operation;
+            public TrackingStationGhostSource Source;
+            public string Reason;
+            public string Detail;
+            public OrbitSegment Segment;
+            public TrajectoryPoint StatePoint;
+        }
+
+        // Each entry is a pure function of its (operation, recording id) plus the last
+        // decision's state key; dropped by RemoveAllGhostVessels and ResetForTesting.
+        private static readonly LogKeyCache<(string op, string recId)> SourceDecisionIdentities =
+            new LogKeyCache<(string op, string recId)>(Tag,
+                k => string.Format(ic, "map-ghost-source-{0}-{1}", k.op, k.recId));
+
+        private static readonly LogKeyCache<(string op, string recId)> SourceResolveIdentities =
+            new LogKeyCache<(string op, string recId)>(Tag,
+                k => string.Format(ic, "gm-source-resolve-{0}-{1}", k.op ?? "(none)", k.recId));
+
+        private static readonly Func<SourceDecisionState, string> SourceDecisionStateKeyBuilder =
+            d => string.Format(ic, "{0}|{1}", d.Source, d.Reason ?? "none");
+
+        private static readonly Func<SourceDecisionState, string> SourceResolveStateKeyBuilder =
+            d => string.Format(ic, "{0}|{1}", d.Source, string.IsNullOrEmpty(d.Reason) ? "none" : d.Reason);
+
+        private static readonly Func<SourceDecisionLine, string> SourceDecisionFormatter =
+            FormatSourceDecisionLine;
+
+        private static readonly Func<SourceDecisionLine, string> SourceResolveFormatter =
+            FormatSourceResolveLine;
+
+        private static string FormatSourceDecisionLine(SourceDecisionLine l)
+        {
+            string combinedDetail = CombineSourceDetails(
+                l.Detail,
+                BuildGhostSourceStructuredDetail(l.Traj, l.CurrentUT, l.Source, l.Segment, l.StatePoint));
+            return string.Format(ic,
+                "{0}: rec={1} currentUT={2:F1} source={3} reason={4}{5}",
+                l.Operation,
+                l.RecId,
+                l.CurrentUT,
+                l.Source,
+                l.Reason ?? "(none)",
+                string.IsNullOrEmpty(combinedDetail) ? string.Empty : " " + combinedDetail);
+        }
+
+        /// <summary>Drops the cached source decision identities (with the ghost map vessels).</summary>
+        internal static void ClearSourceDecisionLogKeys()
+        {
+            SourceDecisionIdentities.Clear();
+            SourceResolveIdentities.Clear();
         }
 
         /// <summary>
