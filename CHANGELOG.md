@@ -30,6 +30,8 @@ Not released yet.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
   removes them unless a committed flight carried them.
+- **Mining done with Infinite propellant or electricity on cannot feed a supply route:** stock
+  converters then skip their inputs. (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE)
 - **A debug-menu kerbal a committed flight carried keeps his made stats** after a rewind, even
   when a stock applicant has taken his name. (CHEAT-CREATED-KERBAL-NAME-CLASH)
 - **An alarm's Jump or `/switch` in flight asks Merge / Discard first, whatever the far-switch

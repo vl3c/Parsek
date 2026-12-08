@@ -64,6 +64,15 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
   flight's Jeb2 is the Pilot he was made as. If the player hires that applicant before day 10 the
   hire is a live action by name: the later-captured hire owns the name (`PurchaseStateRule`), the
   day-10 row is "already owned" and charges and makes nothing.
+- **Mining with Infinite propellant on, then a supply route.** Stock's `ResourceConverter`
+  skips its whole input check under Infinite propellant (and the ElectricCharge input under
+  Infinite electricity), so an ISRU makes fuel from no ore. The recorder marks every harvest
+  window open while either cheat is on (`RouteHarvestWindow.FreeInputsCheat`, sparse key
+  `freeInputsCheat`, not hashed), and the route analysis credits none of that window's harvest
+  nor a boundary it bridges (`RouteHarvestAnalysis.ComputeHarvestedTotals`). The gain then has no
+  witnessed source, so the route is refused as cargo gained with no recorded source, the detail
+  saying a harvest made with the cheat on is not counted. The flight, its ghost and its
+  recording are untouched.
 - **Kill all comets at the Space Center.** A committed flight grabs comet C on day 30; it is
   still live in its pre-claim form today. Killing it would destroy C and the day-30 spawn would
   bring it back: a time paradox. Now C is kept (`ClaimedVesselDisposalGate.IsHeldLive`, the GC-2
@@ -84,7 +93,8 @@ Reset weights (allowed; Clear current heals at the next ledger pass), Regenerate
 
 Flight, recording, ghosts and saves: Pause on unpack (does nothing outside the Unity editor),
 Unbreakable joints / No crash damage / Ignore max temperature / Infinite propellant / Infinite
-electricity (allowed: a ghost replays what was recorded), biomes / part clipping / loose
+electricity (allowed: a ghost replays what was recorded; a harvest made with either on is not
+credited to a supply route, section 2), biomes / part clipping / loose
 attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (seam,
 rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
 (allowed), Kill all comets (rule 8), Object thrower (allowed: not vessels), physics sliders
@@ -103,6 +113,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys), `Crew/KerbalsModule.Roster.cs` (`PromoteReachedCommittedHires`: made again, or a same-named applicant given the made stats) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
+| 3 (Infinite propellant / electricity) | `Recording/FlightRecorder.cs` (`MarkOpenHarvestWindowIfFreeInputsCheat`), `Logistics/RouteHarvestCapture.cs` (`ShouldMarkFreeInputsCheat`), `Logistics/RouteHarvestAnalysis.cs` (`ComputeHarvestedTotals`, `FreeInputsCheatDetailNote`) |
 | 9 | `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`) |
 
 Parsek's own automation uses some of the same stock entry points and stays working: the
@@ -126,5 +137,3 @@ live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-c
   as an SOI reach (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
 - Inside Regenerate the Cancel backstop skips the funds-reservation check, so a Regenerate whose
   cancel penalties exceed spendable funds is allowed (predates this work).
-- Infinite propellant / electricity during a flight a supply route is built from may let the
-  route repeat converter output its inputs never paid for (inferred, not traced).

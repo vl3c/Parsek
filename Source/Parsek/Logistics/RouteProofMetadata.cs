@@ -427,6 +427,12 @@ namespace Parsek
         // does not model, or a window recorded before the bound existed): the
         // window's harvest is then credited uncapped. Hash-excluded.
         public Dictionary<string, double> PlausibleRates;
+        // Stock's Infinite propellant or Infinite electricity cheat was on at some
+        // poll of this window (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE): stock's
+        // ResourceConverter then skips its input check and produces from nothing,
+        // so the route analysis credits none of this window's harvest. Sparse codec
+        // key, hash-excluded (set at capture, read only by the analysis).
+        public bool FreeInputsCheat;
 
         internal bool IsOpen => double.IsNaN(EndUT);
 
@@ -449,7 +455,8 @@ namespace Parsek
                 SituationAtOpen = SituationAtOpen,
                 PlausibleRates = PlausibleRates != null
                     ? new Dictionary<string, double>(PlausibleRates)
-                    : null
+                    : null,
+                FreeInputsCheat = FreeInputsCheat
             };
         }
     }
