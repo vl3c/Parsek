@@ -665,22 +665,59 @@ namespace Parsek
         /// Hidden (no line, no icon, no list row, no focus stop), and the lifecycle passes skip its
         /// orbit and state-vector updates until the clock is back in its window, where the ordinary
         /// update re-drives it. The vessel is no longer destroyed and re-created every cycle. The
-        /// reason keeps the loop role (a descent member: the descent revert or finish path), and
-        /// the line keeps the <c>reason=mission-loop-out-of-window</c> text the teardown it
-        /// replaces wrote. Returns the reason.
+        /// line (Verbose, rate-limited per index) keeps the <c>reason=mission-loop-out-of-window</c>
+        /// text the teardown it replaces wrote, with the loop role (<see cref="DescribeKeptHiddenReason"/>).
+        /// Called for every out-of-window member on every lifecycle tick, so a call that does not
+        /// emit allocates nothing: the rate key is cached per index and the message is built only
+        /// when the line is written.
         /// </summary>
-        internal static string KeepMapGhostHiddenOutOfLoopWindow(
+        internal static void KeepMapGhostHiddenOutOfLoopWindow(
             int idx, GhostPlaybackLogic.LoopUnitSet loopUnits, string pass)
         {
-            string reason = "mission-loop-out-of-window"
-                + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits);
-            ParsekLog.VerboseRateLimited(Tag,
-                "loop-kept-hidden-" + idx.ToString(CultureInfo.InvariantCulture),
-                string.Format(CultureInfo.InvariantCulture,
-                    "Loop member map vessel kept hidden: #{0} pass={1} reason={2}",
-                    idx, pass ?? "(none)", reason),
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(Tag,
+                KeptHiddenRateKey(idx),
+                (idx, pass, loopUnits),
+                KeptHiddenFormatter,
                 30.0);
-            return reason;
+        }
+
+        /// <summary>
+        /// PURE: the reason a kept-hidden loop member carries, <c>mission-loop-out-of-window</c>
+        /// plus its loop role (a descent member: the descent revert or finish path).
+        /// </summary>
+        internal static string DescribeKeptHiddenReason(int idx, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            return "mission-loop-out-of-window"
+                + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits);
+        }
+
+        // A value tuple, not a nested struct: a new type naming the loop unit set would join the
+        // architecture knot (scripts/arch) for no gain.
+        private static readonly Func<(int idx, string pass, GhostPlaybackLogic.LoopUnitSet units), string>
+            KeptHiddenFormatter = l => string.Format(
+                CultureInfo.InvariantCulture,
+                "Loop member map vessel kept hidden: #{0} pass={1} reason={2}",
+                l.idx, l.pass ?? "(none)", DescribeKeptHiddenReason(l.idx, l.units));
+
+        // The composed rate key of each index's kept-hidden line, built once per index: a pure
+        // function of the index, so a committed-list shift cannot make an entry wrong.
+        private static readonly List<string> keptHiddenRateKeys = new List<string>();
+
+        private static string KeptHiddenRateKey(int idx)
+        {
+            if (idx < 0)
+                return ParsekLog.ComposeKey(Tag, "loop-kept-hidden-" + idx.ToString(CultureInfo.InvariantCulture));
+            while (keptHiddenRateKeys.Count <= idx)
+                keptHiddenRateKeys.Add(null);
+            string key = keptHiddenRateKeys[idx];
+            if (key == null)
+            {
+                key = ParsekLog.ComposeKey(Tag, "loop-kept-hidden-" + idx.ToString(CultureInfo.InvariantCulture));
+                keptHiddenRateKeys[idx] = key;
+            }
+            return key;
         }
 
         // Pass 2 helper: the gap-points glide. Drives the ghost from the recorded point bracketing

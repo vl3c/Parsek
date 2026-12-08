@@ -56,9 +56,15 @@ namespace Parsek
         private readonly List<GhostIconCarrier.Member> carrierMembers = new List<GhostIconCarrier.Member>();
         private readonly Dictionary<uint, GhostIconGroupVisibility> visibilityByPid =
             new Dictionary<uint, GhostIconGroupVisibility>();
-        private readonly Dictionary<string, uint> carrierByGroup = new Dictionary<string, uint>(StringComparer.Ordinal);
-        private readonly Dictionary<string, uint> lastCarrierByGroup = new Dictionary<string, uint>(StringComparer.Ordinal);
-        private readonly Dictionary<uint, string> groupByPid = new Dictionary<uint, string>();
+        private readonly Dictionary<GhostIconCarrier.GroupKey, uint> carrierByGroup =
+            new Dictionary<GhostIconCarrier.GroupKey, uint>(GhostIconCarrier.GroupKeyComparer.Instance);
+        private readonly Dictionary<GhostIconCarrier.GroupKey, uint> lastCarrierByGroup =
+            new Dictionary<GhostIconCarrier.GroupKey, uint>(GhostIconCarrier.GroupKeyComparer.Instance);
+        private readonly Dictionary<GhostIconCarrier.GroupKey, GhostIconCarrier.GroupTally> carrierTallyScratch =
+            new Dictionary<GhostIconCarrier.GroupKey, GhostIconCarrier.GroupTally>(GhostIconCarrier.GroupKeyComparer.Instance);
+        private readonly List<GhostIconCarrier.GroupKey> goneGroupsScratch = new List<GhostIconCarrier.GroupKey>();
+        private readonly Dictionary<uint, GhostIconCarrier.GroupKey> groupByPid =
+            new Dictionary<uint, GhostIconCarrier.GroupKey>();
         private HashSet<uint> listHiddenThisFrame = new HashSet<uint>();
         private HashSet<uint> listHiddenLastFrame = new HashSet<uint>();
         private HashSet<uint> seenThisFrame = new HashSet<uint>();
@@ -305,7 +311,7 @@ namespace Parsek
         {
             carrierMembers.Clear();
             groupByPid.Clear();
-            bool anyGroup = false;
+            bool anyGroup = false, anyOutOfWindow = false;
             for (int i = 0; i < pidBuffer.Count; i++)
             {
                 if (vesselBuffer[i] == null)
@@ -314,14 +320,29 @@ namespace Parsek
                         pidBuffer[i], ut, loopUnits, out GhostIconCarrier.Member member))
                     continue;
                 carrierMembers.Add(member);
-                if (member.GroupKey != null)
+                if (!member.InWindow)
+                    anyOutOfWindow = true;
+                if (!member.GroupKey.IsNone)
                 {
                     anyGroup = true;
                     groupByPid[member.Pid] = member.GroupKey;
                 }
             }
-            int descentCarrier = anyGroup ? GhostMapPresence.ResolveIconCarrierDescentIndex(ut, loopUnits) : -1;
-            int contested = GhostIconCarrier.Decide(carrierMembers, descentCarrier, visibilityByPid, carrierByGroup);
+
+            int descentCarrier = -1, contested = 0;
+            if (anyGroup || anyOutOfWindow)
+            {
+                descentCarrier = anyGroup ? GhostMapPresence.ResolveIconCarrierDescentIndex(ut, loopUnits) : -1;
+                contested = GhostIconCarrier.Decide(
+                    carrierMembers, descentCarrier, visibilityByPid, carrierByGroup, carrierTallyScratch);
+            }
+            else
+            {
+                // No group and every member in window: every ghost is Shown (the default a
+                // missing entry reads), so the decision has nothing to say.
+                visibilityByPid.Clear();
+                carrierByGroup.Clear();
+            }
 
             foreach (var kv in carrierByGroup)
             {
@@ -336,21 +357,19 @@ namespace Parsek
             }
             if (lastCarrierByGroup.Count > carrierByGroup.Count)
             {
-                List<string> gone = null;
-                foreach (string key in lastCarrierByGroup.Keys)
+                goneGroupsScratch.Clear();
+                foreach (var kv in lastCarrierByGroup)
                 {
-                    if (!carrierByGroup.ContainsKey(key))
-                        (gone ?? (gone = new List<string>())).Add(key);
+                    if (!carrierByGroup.ContainsKey(kv.Key))
+                        goneGroupsScratch.Add(kv.Key);
                 }
-                if (gone != null)
+                for (int i = 0; i < goneGroupsScratch.Count; i++)
                 {
-                    for (int i = 0; i < gone.Count; i++)
-                    {
-                        ParsekLog.Verbose(Tag, string.Format(ic,
-                            "Icon carrier: group={0} has no member in window ut={1:F1}", gone[i], ut));
-                        lastCarrierByGroup.Remove(gone[i]);
-                    }
+                    ParsekLog.Verbose(Tag, string.Format(ic,
+                        "Icon carrier: group={0} has no member in window ut={1:F1}", goneGroupsScratch[i], ut));
+                    lastCarrierByGroup.Remove(goneGroupsScratch[i]);
                 }
+                goneGroupsScratch.Clear();
             }
             return contested;
         }
@@ -396,7 +415,7 @@ namespace Parsek
             if (hidden == null)
                 return;
             Vessel carrier = null;
-            if (groupByPid.TryGetValue(pid, out string group)
+            if (groupByPid.TryGetValue(pid, out GhostIconCarrier.GroupKey group)
                 && carrierByGroup.TryGetValue(group, out uint carrierPid)
                 && carrierPid != pid)
             {
@@ -860,6 +879,8 @@ namespace Parsek
             lastCarrierByGroup.Clear();
             visibilityByPid.Clear();
             carrierByGroup.Clear();
+            carrierTallyScratch.Clear();
+            groupByPid.Clear();
             cachedTrackingStation = null;
             ParsekLog.Verbose(Tag, string.Format(ic,
                 "Icon placement state cleared on scene change {0} -> {1}", from, to));

@@ -25,17 +25,39 @@ namespace Parsek.Tests
             GhostIconPlacement.ResetForTesting();
         }
 
-        private static GhostIconCarrier.Member M(uint pid, int idx, string group, bool inWindow = true)
+        // "chain:<id>" / "descent:<owner>" / null, the spelling GroupKey.ToString writes.
+        private static GhostIconCarrier.GroupKey G(string group)
         {
-            return new GhostIconCarrier.Member { Pid = pid, RecordingIndex = idx, GroupKey = group, InWindow = inWindow };
+            if (group == null)
+                return GhostIconCarrier.GroupKey.None;
+            if (group.StartsWith("chain:", StringComparison.Ordinal))
+                return GhostIconCarrier.GroupKey.Chain(group.Substring("chain:".Length));
+            if (group.StartsWith("descent:", StringComparison.Ordinal))
+                return GhostIconCarrier.GroupKey.Descent(int.Parse(group.Substring("descent:".Length)));
+            throw new ArgumentException("unknown group spelling: " + group);
         }
 
+        private static GhostIconCarrier.Member M(uint pid, int idx, string group, bool inWindow = true)
+        {
+            return new GhostIconCarrier.Member { Pid = pid, RecordingIndex = idx, GroupKey = G(group), InWindow = inWindow };
+        }
+
+        private static Dictionary<GhostIconCarrier.GroupKey, GhostIconCarrier.GroupTally> NewScratch()
+        {
+            return new Dictionary<GhostIconCarrier.GroupKey, GhostIconCarrier.GroupTally>(
+                GhostIconCarrier.GroupKeyComparer.Instance);
+        }
+
+        // The carriers come back spelled as the log lines spell a group.
         private static Dictionary<uint, GhostIconGroupVisibility> Decide(
             List<GhostIconCarrier.Member> members, int descent, out Dictionary<string, uint> carriers, out int contested)
         {
             var result = new Dictionary<uint, GhostIconGroupVisibility>();
+            var byKey = new Dictionary<GhostIconCarrier.GroupKey, uint>(GhostIconCarrier.GroupKeyComparer.Instance);
+            contested = GhostIconCarrier.Decide(members, descent, result, byKey, NewScratch());
             carriers = new Dictionary<string, uint>();
-            contested = GhostIconCarrier.Decide(members, descent, result, carriers);
+            foreach (var kv in byKey)
+                carriers.Add(kv.Key.ToString(), kv.Value);
             return result;
         }
 
@@ -44,12 +66,44 @@ namespace Parsek.Tests
         [Fact]
         public void GroupKey_OnlyALoopReplayGroups()
         {
-            Assert.Null(GhostIconCarrier.ResolveGroupKey(false, "c1", true, 3));
-            Assert.Equal("chain:c1", GhostIconCarrier.ResolveGroupKey(true, "c1", false, 3));
-            Assert.Equal("chain:c1", GhostIconCarrier.ResolveGroupKey(true, "c1", true, 3));
-            Assert.Equal("descent:3", GhostIconCarrier.ResolveGroupKey(true, null, true, 3));
-            Assert.Equal("descent:3", GhostIconCarrier.ResolveGroupKey(true, "", true, 3));
-            Assert.Null(GhostIconCarrier.ResolveGroupKey(true, null, false, 3));
+            Assert.True(GhostIconCarrier.ResolveGroupKey(false, "c1", true, 3).IsNone);
+            Assert.Equal("chain:c1", GhostIconCarrier.ResolveGroupKey(true, "c1", false, 3).ToString());
+            Assert.Equal("chain:c1", GhostIconCarrier.ResolveGroupKey(true, "c1", true, 3).ToString());
+            Assert.Equal("descent:3", GhostIconCarrier.ResolveGroupKey(true, null, true, 3).ToString());
+            Assert.Equal("descent:3", GhostIconCarrier.ResolveGroupKey(true, "", true, 3).ToString());
+            Assert.True(GhostIconCarrier.ResolveGroupKey(true, null, false, 3).IsNone);
+        }
+
+        [Fact]
+        public void GroupKey_EqualityByKindAndValue()
+        {
+            var cmp = GhostIconCarrier.GroupKeyComparer.Instance;
+            // Two distinct string instances of one chain id are one group.
+            string a = new string(new[] { 'k', '1' });
+            string b = new string(new[] { 'k', '1' });
+            Assert.True(cmp.Equals(GhostIconCarrier.GroupKey.Chain(a), GhostIconCarrier.GroupKey.Chain(b)));
+            Assert.Equal(cmp.GetHashCode(GhostIconCarrier.GroupKey.Chain(a)), cmp.GetHashCode(GhostIconCarrier.GroupKey.Chain(b)));
+            Assert.False(cmp.Equals(GhostIconCarrier.GroupKey.Chain("1"), GhostIconCarrier.GroupKey.Descent(1)));
+            Assert.False(cmp.Equals(GhostIconCarrier.GroupKey.Descent(1), GhostIconCarrier.GroupKey.Descent(2)));
+            Assert.False(cmp.Equals(GhostIconCarrier.GroupKey.Chain("a"), GhostIconCarrier.GroupKey.Chain("b")));
+            Assert.True(cmp.Equals(GhostIconCarrier.GroupKey.None, default(GhostIconCarrier.GroupKey)));
+        }
+
+        [Fact]
+        public void Decide_ReusedScratchDoesNotCarryAnEarlierCallsGroups()
+        {
+            var scratch = NewScratch();
+            var result = new Dictionary<uint, GhostIconGroupVisibility>();
+            var carriers = new Dictionary<GhostIconCarrier.GroupKey, uint>(GhostIconCarrier.GroupKeyComparer.Instance);
+            var first = new List<GhostIconCarrier.Member> { M(10, 4, "chain:k"), M(11, 5, "chain:k") };
+            Assert.Equal(1, GhostIconCarrier.Decide(first, -1, result, carriers, scratch));
+
+            var second = new List<GhostIconCarrier.Member> { M(20, 1, "chain:k") };
+            Assert.Equal(0, GhostIconCarrier.Decide(second, -1, result, carriers, scratch));
+            Assert.Single(result);
+            Assert.Equal(GhostIconGroupVisibility.Shown, result[20]);
+            Assert.Single(carriers);
+            Assert.Equal(20u, carriers[G("chain:k")]);
         }
 
         // ---- the carrier decision ----
@@ -178,16 +232,17 @@ namespace Parsek.Tests
                 var shownPerGroup = new Dictionary<string, int>();
                 foreach (var m in members)
                 {
-                    if (m.GroupKey == null)
+                    if (m.GroupKey.IsNone)
                     {
                         Assert.Equal(m.InWindow ? GhostIconGroupVisibility.Shown : GhostIconGroupVisibility.LoopHidden, v[m.Pid]);
                         continue;
                     }
                     if (v[m.Pid] == GhostIconGroupVisibility.Shown)
                     {
-                        shownPerGroup.TryGetValue(m.GroupKey, out int c);
-                        shownPerGroup[m.GroupKey] = c + 1;
-                        Assert.Equal(carriers[m.GroupKey], m.Pid);
+                        string key = m.GroupKey.ToString();
+                        shownPerGroup.TryGetValue(key, out int c);
+                        shownPerGroup[key] = c + 1;
+                        Assert.Equal(carriers[key], m.Pid);
                     }
                 }
                 foreach (var kv in shownPerGroup)
@@ -200,11 +255,18 @@ namespace Parsek.Tests
         public void Decide_ClearsItsOutputsAndRejectsANullResult()
         {
             var result = new Dictionary<uint, GhostIconGroupVisibility> { { 99u, GhostIconGroupVisibility.LoopHidden } };
-            var carriers = new Dictionary<string, uint> { { "chain:old", 99u } };
-            Assert.Equal(0, GhostIconCarrier.Decide(null, -1, result, carriers));
+            var carriers = new Dictionary<GhostIconCarrier.GroupKey, uint>(GhostIconCarrier.GroupKeyComparer.Instance)
+            {
+                { G("chain:old"), 99u },
+            };
+            var scratch = NewScratch();
+            scratch[G("chain:old")] = new GhostIconCarrier.GroupTally { Carrier = 0, InWindowCount = 3 };
+            Assert.Equal(0, GhostIconCarrier.Decide(null, -1, result, carriers, scratch));
             Assert.Empty(result);
             Assert.Empty(carriers);
-            Assert.Throws<ArgumentNullException>(() => GhostIconCarrier.Decide(null, -1, null, null));
+            Assert.Empty(scratch);
+            Assert.Throws<ArgumentNullException>(() => GhostIconCarrier.Decide(null, -1, null, null, NewScratch()));
+            Assert.Throws<ArgumentNullException>(() => GhostIconCarrier.Decide(null, -1, result, null, null));
         }
 
         // ---- the list filter ----

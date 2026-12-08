@@ -1257,8 +1257,10 @@ or `TracedPathTreatment`.
   recording-index ghost through `GhostMapPresence.TryDescribeIconCarrierMember` (in window or not,
   over `ResolveTrackingStationSampleUT`, and its group key) and hands the set to the pure
   `GhostIconCarrier.Decide`. A group is a loop replay's chain (`chain:<id>`) or, for a loop unit
-  with a descent trigger, the unit's descent members (`descent:<owner>`; `ResolveGroupKey`); a
-  non-looped ghost and an ungrouped loop member are their own group. The carrier is the in-window
+  with a descent trigger, the unit's descent members (`descent:<owner>`; `ResolveGroupKey`, a
+  `GroupKey` value spelled that way only in the log lines, so the per-frame decision builds no
+  string; `Decide` works in a tally dictionary the pass owns and clears, and the pass skips it when
+  no member is grouped or out of its window); a non-looped ghost and an ungrouped loop member are their own group. The carrier is the in-window
   descent carrier (`ResolveIconCarrierDescentIndex`, the flight engine's own
   `ResolveFlightDescentIconCarrier`) when it is in the group, else the highest in-window index.
   Every other member gets a visibility: `LoopHidden` out of its window, `CarrierHidden` in its
@@ -1267,7 +1269,8 @@ or `TracedPathTreatment`.
   (`IsListHidden(pid)`). Overlap cycles are not grouped: each cycle is its own copy.
 - A loop member outside its window keeps its map vessel. Flight passes 2 and 3 and the placed-mode
   pass call `KeepMapGhostHiddenOutOfLoopWindow` (VerboseRateLimited `Loop member map vessel kept
-  hidden:`) where they used to tear the vessel down and requeue it every cycle; the Tracking Station
+  hidden:`, its rate key cached per index and its text built only when written, so the per-tick
+  call allocates nothing) where they used to tear the vessel down and requeue it every cycle; the Tracking Station
   refresh does the same for a `mission-loop-out-of-window` reason (`IsLoopOutOfWindowReason`). The
   vessel keeps its pid, so a target or a row selection is not lost by a cycle. A member out of its
   window at scene load is still not created until its window opens.

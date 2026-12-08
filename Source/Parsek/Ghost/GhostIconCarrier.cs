@@ -35,6 +35,97 @@ namespace Parsek
     /// </summary>
     internal static class GhostIconCarrier
     {
+        /// <summary>What a group key groups by.</summary>
+        internal enum GroupKind : byte
+        {
+            /// <summary>Not in a group: the member keeps its own icon.</summary>
+            None = 0,
+
+            /// <summary>A looped recording chain (<see cref="GroupKey.ChainId"/>).</summary>
+            Chain = 1,
+
+            /// <summary>A mission loop unit's descent set (<see cref="GroupKey.UnitOwnerIndex"/>).</summary>
+            Descent = 2,
+        }
+
+        /// <summary>
+        /// The replayed vessel a member shares its icon with. A value, so the per-frame carrier
+        /// decision builds no string to key its groups by (the chain id is the recording's own
+        /// string); <see cref="ToString"/> spells it <c>chain:&lt;id&gt;</c> /
+        /// <c>descent:&lt;owner&gt;</c> for the log lines that name a group.
+        /// </summary>
+        internal readonly struct GroupKey : IEquatable<GroupKey>
+        {
+            public readonly GroupKind Kind;
+            public readonly string ChainId;
+            public readonly int UnitOwnerIndex;
+
+            private GroupKey(GroupKind kind, string chainId, int unitOwnerIndex)
+            {
+                Kind = kind;
+                ChainId = chainId;
+                UnitOwnerIndex = unitOwnerIndex;
+            }
+
+            /// <summary>The key of a member in no group.</summary>
+            public static readonly GroupKey None = default(GroupKey);
+
+            public static GroupKey Chain(string chainId) => new GroupKey(GroupKind.Chain, chainId, -1);
+
+            public static GroupKey Descent(int unitOwnerIndex) => new GroupKey(GroupKind.Descent, null, unitOwnerIndex);
+
+            public bool IsNone => Kind == GroupKind.None;
+
+            public bool Equals(GroupKey other)
+            {
+                if (Kind != other.Kind)
+                    return false;
+                switch (Kind)
+                {
+                    case GroupKind.Chain: return string.Equals(ChainId, other.ChainId, StringComparison.Ordinal);
+                    case GroupKind.Descent: return UnitOwnerIndex == other.UnitOwnerIndex;
+                    default: return true;
+                }
+            }
+
+            public override bool Equals(object obj) => obj is GroupKey other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                switch (Kind)
+                {
+                    case GroupKind.Chain: return StringComparer.Ordinal.GetHashCode(ChainId ?? string.Empty) * 31 + 1;
+                    case GroupKind.Descent: return UnitOwnerIndex * 31 + 2;
+                    default: return 0;
+                }
+            }
+
+            public static bool operator ==(GroupKey a, GroupKey b) => a.Equals(b);
+
+            public static bool operator !=(GroupKey a, GroupKey b) => !a.Equals(b);
+
+            public override string ToString()
+            {
+                switch (Kind)
+                {
+                    case GroupKind.Chain: return "chain:" + ChainId;
+                    case GroupKind.Descent:
+                        return "descent:" + UnitOwnerIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    default: return "-";
+                }
+            }
+        }
+
+        /// <summary>The comparer the carrier decision's group dictionaries use (no boxing).</summary>
+        internal sealed class GroupKeyComparer : IEqualityComparer<GroupKey>
+        {
+            public static readonly GroupKeyComparer Instance = new GroupKeyComparer();
+
+            public bool Equals(GroupKey x, GroupKey y) => x.Equals(y);
+
+            public int GetHashCode(GroupKey key) => key.GetHashCode();
+        }
+
         /// <summary>One ghost map vessel as the carrier decision sees it.</summary>
         internal struct Member
         {
@@ -44,29 +135,41 @@ namespace Parsek
             public int RecordingIndex;
 
             /// <summary>The replayed vessel the member belongs to (<see cref="ResolveGroupKey"/>),
-            /// null when it is its own group.</summary>
-            public string GroupKey;
+            /// <see cref="GroupKey.None"/> when it is its own group.</summary>
+            public GroupKey GroupKey;
 
             /// <summary>False when the loop clock hides the member this frame.</summary>
             public bool InWindow;
         }
 
         /// <summary>
+        /// The per-group tally <see cref="Decide"/> keeps while it walks the members: the index
+        /// (into the member list) of the group's carrier so far and its in-window member count.
+        /// The caller owns the dictionary so a per-frame decision allocates nothing.
+        /// </summary>
+        internal struct GroupTally
+        {
+            public int Carrier;
+            public int InWindowCount;
+        }
+
+        /// <summary>
         /// PURE: the group a recording's map vessel shares its icon with. Only a loop replay
         /// groups (a non-looped chain already keeps one map vessel, re-pointed at each seam, map
         /// icons step 9): its chain when it has one, else, for a descent-set member of a mission
-        /// loop unit, that unit's descent set. Null for every other recording.
+        /// loop unit, that unit's descent set. <see cref="GroupKey.None"/> for every other
+        /// recording.
         /// </summary>
-        internal static string ResolveGroupKey(
+        internal static GroupKey ResolveGroupKey(
             bool loopReplay, string chainId, bool descentSetMember, int unitOwnerIndex)
         {
             if (!loopReplay)
-                return null;
+                return GroupKey.None;
             if (!string.IsNullOrEmpty(chainId))
-                return "chain:" + chainId;
+                return GroupKey.Chain(chainId);
             if (descentSetMember)
-                return "descent:" + unitOwnerIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return null;
+                return GroupKey.Descent(unitOwnerIndex);
+            return GroupKey.None;
         }
 
         /// <summary>
@@ -77,34 +180,45 @@ namespace Parsek
         /// the one with the highest committed index, and the others are
         /// <see cref="GhostIconGroupVisibility.CarrierHidden"/>. The carrier pid of every group with
         /// an in-window member goes to <paramref name="carrierByGroup"/> (cleared first, may be
-        /// null). Returns the number of groups that had more than one in-window member.
+        /// null). <paramref name="tallyScratch"/> is the caller's working dictionary (cleared
+        /// first; build it with <see cref="GroupKeyComparer.Instance"/>), so a per-frame call
+        /// allocates nothing once the dictionaries have grown. Returns the number of groups that
+        /// had more than one in-window member.
         /// </summary>
         internal static int Decide(
             IList<Member> members,
             int descentCarrierIndex,
             Dictionary<uint, GhostIconGroupVisibility> result,
-            Dictionary<string, uint> carrierByGroup)
+            Dictionary<GroupKey, uint> carrierByGroup,
+            Dictionary<GroupKey, GroupTally> tallyScratch)
         {
             if (result == null)
                 throw new ArgumentNullException(nameof(result));
+            if (tallyScratch == null)
+                throw new ArgumentNullException(nameof(tallyScratch));
             result.Clear();
             carrierByGroup?.Clear();
+            tallyScratch.Clear();
             if (members == null)
                 return 0;
 
-            // Pass 1: the carrier per group (index into members).
-            var carrier = new Dictionary<string, int>(StringComparer.Ordinal);
-            var inWindowCount = new Dictionary<string, int>(StringComparer.Ordinal);
+            // Pass 1: the carrier per group (index into members) and its in-window count.
             for (int i = 0; i < members.Count; i++)
             {
                 Member m = members[i];
-                if (!m.InWindow || m.GroupKey == null)
+                if (!m.InWindow || m.GroupKey.IsNone)
                     continue;
-                inWindowCount.TryGetValue(m.GroupKey, out int n);
-                inWindowCount[m.GroupKey] = n + 1;
-                if (!carrier.TryGetValue(m.GroupKey, out int best)
-                    || IsBetterCarrier(m, members[best], descentCarrierIndex))
-                    carrier[m.GroupKey] = i;
+                if (tallyScratch.TryGetValue(m.GroupKey, out GroupTally tally))
+                {
+                    tally.InWindowCount++;
+                    if (IsBetterCarrier(m, members[tally.Carrier], descentCarrierIndex))
+                        tally.Carrier = i;
+                }
+                else
+                {
+                    tally = new GroupTally { Carrier = i, InWindowCount = 1 };
+                }
+                tallyScratch[m.GroupKey] = tally;
             }
 
             // Pass 2: every member's visibility.
@@ -114,7 +228,7 @@ namespace Parsek
                 GhostIconGroupVisibility visibility;
                 if (!m.InWindow)
                     visibility = GhostIconGroupVisibility.LoopHidden;
-                else if (m.GroupKey == null || carrier[m.GroupKey] == i)
+                else if (m.GroupKey.IsNone || tallyScratch[m.GroupKey].Carrier == i)
                     visibility = GhostIconGroupVisibility.Shown;
                 else
                     visibility = GhostIconGroupVisibility.CarrierHidden;
@@ -122,10 +236,10 @@ namespace Parsek
             }
 
             int contested = 0;
-            foreach (var kv in carrier)
+            foreach (var kv in tallyScratch)
             {
-                carrierByGroup?.Add(kv.Key, members[kv.Value].Pid);
-                if (inWindowCount[kv.Key] > 1)
+                carrierByGroup?.Add(kv.Key, members[kv.Value.Carrier].Pid);
+                if (kv.Value.InWindowCount > 1)
                     contested++;
             }
             return contested;

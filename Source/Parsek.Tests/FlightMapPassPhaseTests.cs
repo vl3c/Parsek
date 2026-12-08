@@ -291,13 +291,14 @@ namespace Parsek.Tests
         // ------------------------------------------------ KeepMapGhostHiddenOutOfLoopWindow
 
         // Map icons step 10: a loop member outside its window keeps its map vessel. The helper
-        // removes nothing and queues nothing; it names the reason and logs the kept line, whose
-        // text carries the `reason=mission-loop-out-of-window` the old teardown line wrote.
+        // removes nothing and queues nothing; it logs the kept line, whose text carries the
+        // `reason=mission-loop-out-of-window` the old teardown line wrote.
         [UnityEntryFact]
-        public void KeepHidden_ReturnsTheLoopReasonAndLogsTheKeptLine()
+        public void KeepHidden_LogsTheKeptLineWithTheLoopReason()
         {
-            string reason = GhostMapPresence.KeepMapGhostHiddenOutOfLoopWindow(
+            GhostMapPresence.KeepMapGhostHiddenOutOfLoopWindow(
                 4, GhostPlaybackLogic.LoopUnitSet.Empty, "flight-orbit-reseed");
+            string reason = GhostMapPresence.DescribeKeptHiddenReason(4, GhostPlaybackLogic.LoopUnitSet.Empty);
 
             Assert.Equal("mission-loop-out-of-window", reason);
             Assert.True(GhostMapPresence.IsLoopOutOfWindowReason(reason));
