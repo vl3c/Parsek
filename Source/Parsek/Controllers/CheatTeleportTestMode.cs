@@ -148,8 +148,6 @@ namespace Parsek
         NotFlight,
         /// <summary>The loaded game is not the one the entry read from the return save.</summary>
         NotTheReturnSaveLoad,
-        /// <summary>The load came later than <see cref="CheatTeleportTestMode.EntryIntentTtlSeconds"/> after the arm.</summary>
-        Expired,
     }
 
     /// <summary>
@@ -170,12 +168,6 @@ namespace Parsek
         internal const double ReplayUnpackWaitSeconds = 10.0;
         /// <summary>Seconds the replay waits for a flight with an active vessel before giving up.</summary>
         internal const double ReplayGiveUpSeconds = 60.0;
-        /// <summary>
-        /// Real seconds between the entry intent's arm and the entry reload's OnLoad: a flight
-        /// scene load from a large or modded save takes tens of seconds; the loaded-game identity
-        /// check already names the load, so the window only bounds a load that never came.
-        /// </summary>
-        internal const double EntryIntentTtlSeconds = 60.0;
 
         /// <summary>Outcome tokens (<see cref="LastOutcome"/>): the replay ran off the timeline.</summary>
         internal const string OutcomeReplayed = "replayed";
@@ -318,12 +310,12 @@ namespace Parsek
         /// <summary>
         /// Pure: whether this load is the entry reload the intent was armed for: the same
         /// process, the same save folder, a FLIGHT load of the game the entry read from the
-        /// return save, within <see cref="EntryIntentTtlSeconds"/> real seconds of the arm.
+        /// return save. No time limit: the loaded-game identity names the one load, however long
+        /// a large or modded save takes to reach it, and every other load drops the intent.
         /// </summary>
         internal static TeleportEntryIntentVerdict EvaluateEntryIntent(
-            Guid armedProcess, string armedFolder, float armedRealtime,
-            Guid currentProcess, string currentFolder, GameScenes scene, bool loadIsTheReturnSave,
-            float nowRealtime)
+            Guid armedProcess, string armedFolder,
+            Guid currentProcess, string currentFolder, GameScenes scene, bool loadIsTheReturnSave)
         {
             if (armedProcess != currentProcess)
                 return TeleportEntryIntentVerdict.StaleCrossRun;
@@ -334,10 +326,6 @@ namespace Parsek
                 return TeleportEntryIntentVerdict.NotFlight;
             if (!loadIsTheReturnSave)
                 return TeleportEntryIntentVerdict.NotTheReturnSaveLoad;
-            // A negative elapsed time (a clock that went back) reads as fresh.
-            double elapsed = (double)nowRealtime - (double)armedRealtime;
-            if (elapsed > EntryIntentTtlSeconds)
-                return TeleportEntryIntentVerdict.Expired;
             return TeleportEntryIntentVerdict.Consume;
         }
 
@@ -364,8 +352,7 @@ namespace Parsek
             ParsekLog.Info(Tag, "Teleport entry intent armed: save='" + (saveFolder ?? "") + "' returnSave='"
                 + entryIntent.ReturnSave + "' game=" + (loadedGame != null) + " sinceUT="
                 + OffTimelineMode.FormatUt(sinceUT) + " realtime=" + entryIntent.ArmedRealtime.ToString("F2", ic)
-                + " frame=" + entryIntent.ArmedFrame.ToString(ic) + " ttl="
-                + EntryIntentTtlSeconds.ToString("F0", ic) + "s "
+                + " frame=" + entryIntent.ArmedFrame.ToString(ic) + " "
                 + (teleport != null ? teleport.Describe() : "teleport=null"));
         }
 
@@ -377,6 +364,18 @@ namespace Parsek
         internal static bool TryConsumeEntryIntent(string saveFolder, GameScenes scene,
             out CapturedTeleport teleport, out double sinceUT)
         {
+            return TryConsumeEntryIntent(saveFolder, scene, out teleport, out sinceUT, out _);
+        }
+
+        /// <summary>
+        /// As above; <paramref name="failureNotice"/> is the entry-failure message for the player
+        /// when an armed intent was dropped (the teleport never runs now), else null. The caller
+        /// posts it: this runs inside a scenario OnLoad, under the loading screen.
+        /// </summary>
+        internal static bool TryConsumeEntryIntent(string saveFolder, GameScenes scene,
+            out CapturedTeleport teleport, out double sinceUT, out string failureNotice)
+        {
+            failureNotice = null;
             teleport = null;
             sinceUT = double.NaN;
             EntryIntent intent = entryIntent;
@@ -387,8 +386,8 @@ namespace Parsek
             bool returnSaveLoad = intent.LoadedGame != null && ReferenceEquals(currentGame, intent.LoadedGame);
             float now = RealNow();
             TeleportEntryIntentVerdict verdict = EvaluateEntryIntent(
-                intent.ProcessSessionId, intent.SaveFolder, intent.ArmedRealtime,
-                ParsekProcess.ProcessSessionId, saveFolder, scene, returnSaveLoad, now);
+                intent.ProcessSessionId, intent.SaveFolder,
+                ParsekProcess.ProcessSessionId, saveFolder, scene, returnSaveLoad);
             var ic = CultureInfo.InvariantCulture;
             string detail = "save='" + (saveFolder ?? "") + "' scene=" + scene
                 + " intentSave='" + (intent.SaveFolder ?? "") + "' returnSave='" + (intent.ReturnSave ?? "")
@@ -400,6 +399,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag, "Teleport entry intent dropped: reason=" + verdict
                     + " (this load is not the entry reload) " + detail);
                 RecordOutcome(OutcomeIntentDroppedPrefix + verdict);
+                failureNotice = ReturnSaveNotLoadedMessage;
                 return false;
             }
             teleport = intent.Teleport;
@@ -419,12 +419,18 @@ namespace Parsek
             return Time.realtimeSinceStartup;
         }
 
-        // Logged only: a headless host has no frame counter.
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        // Logged only: a headless host has no frame counter. The Unity read sits in its own
+        // NoInlining core: the Windows .NET test host throws on JIT of any method that names it.
         private static int FrameNow()
         {
             if (RealtimeForTesting != null)
                 return 0;
+            return ReadFrameCountCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int ReadFrameCountCore()
+        {
             return Time.frameCount;
         }
 
@@ -533,6 +539,11 @@ namespace Parsek
         {
             ParsekLog.ScreenMessage(message, 5f);
         }
+
+        /// <summary>The entry-failure message when the return save never became the flight the teleport replays in.</summary>
+        internal static readonly string ReturnSaveNotLoadedMessage =
+            "Teleport cancelled: Parsek could not load the return save '" + OffTimelineMode.ReturnSaveName + "'.";
+
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ShowConfirmDialog(CapturedTeleport teleport)
@@ -644,8 +655,7 @@ namespace Parsek
                     + " (game=" + (reload != null) + " activeIdx=" + activeIdx + " vessels=" + vesselCount
                     + "); the game stays on the timeline");
                 RecordOutcome(OutcomeEntryFailedPrefix + "return-save-not-loaded");
-                PostRefusalMessage("Teleport cancelled: Parsek could not load the return save '"
-                    + OffTimelineMode.ReturnSaveName + "'.");
+                PostRefusalMessage(ReturnSaveNotLoadedMessage);
                 return;
             }
 
@@ -662,6 +672,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag, "Entry reload threw " + ex.GetType().Name + ": " + ex.Message
                     + "; intent dropped");
                 RecordOutcome(OutcomeEntryFailedPrefix + "reload-threw");
+                PostRefusalMessage(ReturnSaveNotLoadedMessage);
             }
         }
 

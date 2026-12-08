@@ -195,6 +195,41 @@ namespace Parsek
                 + "); nothing loaded");
         }
 
+        /// <summary>Where an instance's own last OnLoad put the game (<see cref="DecideOnSaveRoute"/>).</summary>
+        internal enum TimelineAtLoad
+        {
+            /// <summary>No OnLoad ran on this instance.</summary>
+            NotLoaded,
+            /// <summary>The load ran Parsek: the game is on the timeline.</summary>
+            OnTimeline,
+            /// <summary>The load went inert off the timeline and stashed the marked node.</summary>
+            OffTimeline,
+            /// <summary>The load went inert for another reason (a mission game, a hold).</summary>
+            OtherInert,
+        }
+
+        /// <summary>Which OnSave body runs (<see cref="DecideOnSaveRoute"/>).</summary>
+        internal enum OnSaveRoute
+        {
+            /// <summary>The full on-timeline save from memory.</summary>
+            Normal,
+            /// <summary>The inert pass-through (<see cref="WriteInertGameModeNode"/>).</summary>
+            InertPassthrough,
+        }
+
+        /// <summary>
+        /// Pure: which OnSave body runs. The live gate decides, except that an instance whose own
+        /// load went off the timeline stays on the pass-through even after the global off state
+        /// was cleared under it (the main-menu transition clears it while the instance still
+        /// lives): its memory holds the timeline, the game it saves is the test world.
+        /// </summary>
+        internal static OnSaveRoute DecideOnSaveRoute(bool gateInert, TimelineAtLoad timelineAtLoad)
+        {
+            if (gateInert || timelineAtLoad == TimelineAtLoad.OffTimeline)
+                return OnSaveRoute.InertPassthrough;
+            return OnSaveRoute.Normal;
+        }
+
         /// <summary>What an inert OnSave writes (<see cref="DecideInertSaveWrite"/>).</summary>
         internal enum InertSaveWrite
         {
@@ -212,15 +247,17 @@ namespace Parsek
         /// Pure: what an inert OnSave writes. An active game (career, sandbox, science) is inert
         /// only while a hold or the off-timeline mode keeps it so; its node then must never be
         /// written empty by accident, so a missing stash Warns, and off the timeline the marker
-        /// keys are still written so the save stays marked (design-teleport-test-mode.md).
+        /// keys are still written so the save stays marked (design-teleport-test-mode.md), except
+        /// by an instance whose own load ran on the timeline: it never writes a marked node.
         /// </summary>
-        internal static InertSaveWrite DecideInertSaveWrite(bool hasStash, bool activeGameMode, bool offTimeline)
+        internal static InertSaveWrite DecideInertSaveWrite(bool hasStash, bool activeGameMode, bool offTimeline,
+            bool loadedOnTimeline)
         {
             if (hasStash)
                 return InertSaveWrite.CopyStash;
             if (!activeGameMode)
                 return InertSaveWrite.NothingInertMode;
-            return offTimeline ? InertSaveWrite.MarkerOnly : InertSaveWrite.NothingWarn;
+            return offTimeline && !loadedOnTimeline ? InertSaveWrite.MarkerOnly : InertSaveWrite.NothingWarn;
         }
 
         /// <summary>Inert-game-mode OnSave body.</summary>
@@ -231,7 +268,8 @@ namespace Parsek
                 string offFolder;
                 bool offTimeline = ParsekGameModeGate.IsOffTimelineForCurrentSave(out offFolder);
                 InertSaveWrite write = DecideInertSaveWrite(
-                    false, ParsekGameModeGate.IsCurrentGameActiveMode, offTimeline);
+                    false, ParsekGameModeGate.IsCurrentGameActiveMode, offTimeline,
+                    timelineAtLoad == TimelineAtLoad.OnTimeline);
                 if (write == InertSaveWrite.MarkerOnly)
                 {
                     int markers = CopyInertPassthroughNode(
@@ -248,7 +286,8 @@ namespace Parsek
                 {
                     ParsekLog.Warn("Scenario",
                         "OnSave: " + (inertPassthroughReason ?? "inert") + " in an active game with no loaded "
-                        + "Parsek node kept - wrote nothing (never an empty Parsek state)");
+                        + "Parsek node kept - wrote nothing (never an empty Parsek state)"
+                        + (offTimeline ? "; this instance loaded on the timeline, so no off-timeline marker" : ""));
                     return;
                 }
             }

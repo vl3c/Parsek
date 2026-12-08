@@ -530,8 +530,13 @@ namespace Parsek
             // S9 game-mode gate: an inert game writes back exactly what it loaded (no
             // recordings, sidecars, ledger or settings writes), so a mission or scenario
             // save round-trips any Parsek node it carries unchanged.
-            if (ParsekGameModeGate.CheckInert("ParsekScenario.OnSave"))
+            bool gateInert = ParsekGameModeGate.CheckInert("ParsekScenario.OnSave");
+            if (DecideOnSaveRoute(gateInert, timelineAtLoad) == OnSaveRoute.InertPassthrough)
             {
+                if (!gateInert)
+                    ParsekLog.Info("Scenario",
+                        "OnSave: this instance loaded off the Parsek timeline and the off state was cleared since"
+                        + " (main menu): writing the marked node it loaded, never the timeline in memory");
                 try
                 {
                     WriteInertGameModeNode(node);
@@ -814,6 +819,12 @@ namespace Parsek
         // whatever Parsek data the save carried; it writes this copy back instead.
         private ConfigNode inertGameModePassthroughNode;
         private string inertPassthroughReason = "inert game mode";
+        // Where this instance's own last OnLoad put the game: on the timeline, or off it
+        // (teleport test mode). OnSave reads it beside the live gate, so an instance that
+        // loaded off the timeline keeps writing its marked node after the main-menu
+        // transition clears the global off state, and one that loaded on the timeline never
+        // writes a marked node (design-teleport-test-mode.md 6).
+        private TimelineAtLoad timelineAtLoad = TimelineAtLoad.NotLoaded;
 
         /// <summary>
         /// The load-time half of the pre-Parsek backup hold. While the hold names this save,
@@ -1093,6 +1104,7 @@ namespace Parsek
             // settings, no stores, no subscriptions, no sidecar reads.
             if (keepBackupHold || ParsekGameModeGate.CheckInert("ParsekScenario.OnLoad"))
             {
+                timelineAtLoad = offTimeline ? TimelineAtLoad.OffTimeline : TimelineAtLoad.OtherInert;
                 if (offTimeline)
                     StashInertGameModeNode(offTimelineNode, OffTimelineMode.InertPassthroughReason);
                 else
@@ -1106,6 +1118,7 @@ namespace Parsek
                 return;
             }
             inertGameModePassthroughNode = null;
+            timelineAtLoad = TimelineAtLoad.OnTimeline;
             // An in-flight recovery request is consumed by the scene-exit finalize that
             // precedes this load; any leftover belongs to no live flight.
             InFlightRecoveryRequest.Clear("OnLoad");

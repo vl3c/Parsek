@@ -169,6 +169,7 @@ namespace Parsek.Tests
         {
             using (var fixture = new OffTimelineFixture(this))
             {
+                fixture.WriteReturnSaveFile();
                 ConfigNode marked = MarkedSaveNode();
                 ConfigNode written = null;
                 var scenario = new Scenario
@@ -184,7 +185,7 @@ namespace Parsek.Tests
                 Assert.Contains("call ParsekScenario.StashInertGameModeNode", rows);
                 Assert.True(OffTimelineMode.IsActiveFor(fixture.SaveFolder));
                 Assert.Equal(1, rows.Count(r => r == NoticeSeamRow));
-                Assert.Equal(new[] { OffTimelineMode.FormatOffSaveNotice(OffTimelineMode.ReturnSaveName) },
+                Assert.Equal(new[] { OffTimelineMode.FormatOffSaveNotice(OffTimelineMode.ReturnSaveName, true) },
                     fixture.Notices);
                 ConfigNode expected = fixture.NewSaveTarget();
                 ParsekScenario.CopyInertPassthroughNode(marked, expected);
@@ -201,6 +202,137 @@ namespace Parsek.Tests
                 Assert.DoesNotContain(NoticeSeamRow, again);
                 Assert.Single(fixture.Notices);
                 Assert.True(OffTimelineMode.IsActiveFor(fixture.SaveFolder));
+            }
+        }
+
+        // catches: a dropped entry intent (this load is not the return save's flight) leaving the
+        // player with no word that the teleport they confirmed never ran.
+        [Fact]
+        public void ADroppedEntryIntent_LoadsAsUsual_AndTellsThePlayerTheTeleportDidNotRun()
+        {
+            using (var fixture = new OffTimelineFixture(this))
+            {
+                var teleport = CapturedTeleport.ForSetOrbit("Set Orbit button", 1, 0.1, 700000, 5, 10, 0.5, 20, 0);
+                var scenario = new Scenario
+                {
+                    Kind = "Cold", Scene = GameScenes.FLIGHT, LastOnSaveScene = GameScenes.FLIGHT,
+                    PrimeWithColdLoad = false,
+                    Arm = () =>
+                    {
+                        // Armed for one game; the load runs under another.
+                        Game armedFor = (Game)FormatterServices.GetUninitializedObject(typeof(Game));
+                        CheatTeleportTestMode.ArmEntryIntent(fixture.SaveFolder, OffTimelineMode.ReturnSaveName,
+                            armedFor, teleport, 777.25);
+                        HighLogic.CurrentGame = (Game)FormatterServices.GetUninitializedObject(typeof(Game));
+                    },
+                    SaveNode = () => UnmarkedSaveNode(),
+                };
+
+                List<string> rows = RunScenario(scenario);
+
+                Assert.Equal("classified early=Cold refined=Cold", rows[0]);
+                Assert.False(OffTimelineMode.IsAnyActive);
+                Assert.False(CheatTeleportTestMode.HasEntryIntent);
+                Assert.False(CheatTeleportTestMode.HasPendingReplay);
+                Assert.Contains(logLines, l => l.Contains("[WARN][CheatTeleport]")
+                    && l.Contains("Teleport entry intent dropped: reason=NotTheReturnSaveLoad "));
+                Assert.Equal(1, rows.Count(r => r == NoticeSeamRow));
+                Assert.Equal(new[] { CheatTeleportTestMode.ReturnSaveNotLoadedMessage }, fixture.Notices);
+            }
+        }
+
+        // catches: a marked-save notice that sends the player to a return save that is no longer
+        // in the save folder (deleted, renamed, or a copied folder).
+        [Fact]
+        public void AMarkedSave_WhoseReturnSaveIsGone_PointsAtAnySaveFromBeforeTheTeleport()
+        {
+            using (var fixture = new OffTimelineFixture(this))
+            {
+                var scenario = new Scenario
+                {
+                    Kind = "Marked", Scene = GameScenes.SPACECENTER, PrimeWithColdLoad = false,
+                    SaveNode = () => MarkedSaveNode(),
+                };
+
+                List<string> rows = RunScenario(scenario);
+
+                Assert.Equal(1, rows.Count(r => r == NoticeSeamRow));
+                string notice = Assert.Single(fixture.Notices);
+                Assert.Equal(OffTimelineMode.FormatOffSaveNotice(OffTimelineMode.ReturnSaveName, false), notice);
+                Assert.Contains("Load any save from before the teleport", notice);
+                Assert.DoesNotContain(OffTimelineMode.ReturnSaveName, notice);
+                Assert.Contains(logLines, l => l.Contains("[INFO][OffTimeline]")
+                    && l.Contains("Marked save names a return save that is not in the save folder"));
+                Assert.True(OffTimelineMode.IsActiveFor(fixture.SaveFolder));
+            }
+        }
+
+        // catches: an instance that loaded off the timeline running the full on-timeline save
+        // (memory's timeline, unmarked, over the test world) once the main-menu transition
+        // cleared the global off state while the instance still lives.
+        [Fact]
+        public void AnOffTimelineInstance_AfterTheMainMenuClear_StillWritesItsMarkedNode()
+        {
+            using (var fixture = new OffTimelineFixture(this))
+            {
+                ConfigNode marked = MarkedSaveNode();
+                ConfigNode written = null;
+                bool offAfterMenu = true;
+                var scenario = new Scenario
+                {
+                    Kind = "Marked", Scene = GameScenes.SPACECENTER, PrimeWithColdLoad = false,
+                    AfterLoad = () =>
+                    {
+                        typeof(ParsekScenario)
+                            .GetMethod("OnMainMenuTransition", BindingFlags.NonPublic | BindingFlags.Instance)
+                            .Invoke(ParsekScenario.Instance, new object[] { GameScenes.MAINMENU });
+                        offAfterMenu = OffTimelineMode.IsAnyActive;
+                        written = fixture.SaveNow();
+                    },
+                    SaveNode = () => marked.CreateCopy(),
+                };
+
+                List<string> rows = RunScenario(scenario);
+
+                Assert.Contains("call ParsekScenario.StashInertGameModeNode", rows);
+                Assert.False(offAfterMenu);
+                ConfigNode expected = fixture.NewSaveTarget();
+                ParsekScenario.CopyInertPassthroughNode(marked, expected);
+                Assert.Equal(expected.ToString(), written.ToString());
+                Assert.True(OffTimelineMode.IsMarked(written));
+                Assert.Contains(logLines, l => l.Contains("[INFO][Scenario]")
+                    && l.Contains("OnSave: this instance loaded off the Parsek timeline and the off state was cleared since"));
+            }
+        }
+
+        // catches (the mirror): an instance whose own load ran Parsek on the timeline writing an
+        // off-timeline marker because the global state reads off under it.
+        [Fact]
+        public void AnOnTimelineInstance_NeverWritesAMarkedNode_EvenWhenTheGateReadsOff()
+        {
+            using (var fixture = new OffTimelineFixture(this))
+            {
+                ConfigNode written = null;
+                var scenario = new Scenario
+                {
+                    Kind = "Cold", Scene = GameScenes.SPACECENTER, PrimeWithColdLoad = false,
+                    AfterLoad = () =>
+                    {
+                        OffTimelineMode.Enter(fixture.SaveFolder, OffTimelineMode.ReturnSaveName, 9.0, "test");
+                        written = fixture.SaveNow();
+                    },
+                    SaveNode = () => UnmarkedSaveNode(),
+                };
+
+                List<string> rows = RunScenario(scenario);
+
+                Assert.Equal("classified early=Cold refined=Cold", rows[0]);
+                Assert.NotNull(written);
+                Assert.False(OffTimelineMode.IsMarked(written));
+                Assert.Null(written.GetValue(OffTimelineMode.MarkerKey));
+                Assert.Empty(written.GetNodes(OffTimelineMode.HeldNodeName));
+                Assert.Contains(logLines, l => l.Contains("[WARN][Scenario]")
+                    && l.Contains("this instance loaded on the timeline, so no off-timeline marker"));
             }
         }
 
@@ -343,6 +475,12 @@ namespace Parsek.Tests
             {
                 StepRecorder.QueueNoticeSeam(notice);
                 NoticeSink?.Add(notice);
+            }
+
+            /// <summary>Puts the return save file in the save folder, as the entry writes it.</summary>
+            internal void WriteReturnSaveFile()
+            {
+                File.WriteAllText(Path.Combine(saveRoot, OffTimelineMode.ReturnSaveName + ".sfs"), "GAME\n{\n}\n");
             }
 
             internal ConfigNode NewSaveTarget()

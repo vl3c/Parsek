@@ -5,6 +5,7 @@ A:offTimeline
 C:ApplyOffTimelineStateOnLoad
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnLoad"
+A:timelineAtLoad
 C:StashInertGameModeNode
 C:StashInertGameModeNode
 C:HeldSaveInertReason
@@ -17,6 +18,7 @@ S:"inert-game-mode"
 C:RescueAcceptDeferrals.Clear
 S:"inert-game-mode"
 A:inertGameModePassthroughNode
+A:timelineAtLoad
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad

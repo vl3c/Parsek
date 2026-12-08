@@ -188,8 +188,12 @@ namespace Parsek
         }
 
         /// <summary>The one notice a load of a marked save posts.</summary>
-        internal static string FormatOffSaveNotice(string returnSave)
+        internal static string FormatOffSaveNotice(string returnSave, bool returnSaveExists)
         {
+            // A notice must never send the player to a file that is gone.
+            if (!returnSaveExists)
+                return "Parsek is off in this save (it was made after a cheat teleport). Load any save"
+                    + " from before the teleport to return to your timeline.";
             return "Parsek is off in this save (it was made after a cheat teleport). Load '"
                 + (string.IsNullOrEmpty(returnSave) ? ReturnSaveName : returnSave)
                 + "' or an older save to return to your timeline.";

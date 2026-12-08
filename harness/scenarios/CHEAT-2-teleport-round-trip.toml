@@ -41,8 +41,8 @@ tier = "nightly"
 #   - `cheatteleport-refused` (REJECTED): the entry refusal fired; the `Teleport refused at
 #     intercept: reason=` line names it (a restore still running at the boot is the likely one).
 #   - `cheatteleport-entry-failed`: the return save was not written / loaded, or the intent was
-#     dropped (`Teleport entry intent dropped: reason=` names the verdict; Expired means the
-#     flight load took more than 60 s of real time).
+#     dropped (`Teleport entry intent dropped: reason=` names the verdict; the intent has no
+#     time limit, so a drop means the load was not the return save's flight).
 #   - `cheatteleport-replay-failed`: the replay gave up (`Teleport replay given up after`
 #     names ready / vessel / postInit) or stock's SetShipOrbit threw.
 #   - the return LoadGame REJECTED `recording-active`: a recorder survived the off period.

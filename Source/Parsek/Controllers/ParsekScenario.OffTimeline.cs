@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -75,7 +76,11 @@ namespace Parsek
             string folder = HighLogic.SaveFolder;
             GameScenes scene = HighLogic.LoadedScene;
             bool entry = CheatTeleportTestMode.TryConsumeEntryIntent(
-                folder, scene, out CapturedTeleport teleport, out double sinceUT);
+                folder, scene, out CapturedTeleport teleport, out double sinceUT, out string entryFailureNotice);
+            // A dropped intent: the teleport never runs now, so the player hears it once the
+            // scene settles (an OnLoad message can land under the loading screen).
+            if (entryFailureNotice != null)
+                ParsekHarmony.QueueNoticeForSettledScene(entryFailureNotice);
             // Only an active game (career, sandbox, science) has a timeline to leave; a mission
             // or scenario game is inert on its own and keeps its node verbatim.
             if (!ParsekGameModeGate.IsCurrentGameActiveMode)
@@ -114,7 +119,7 @@ namespace Parsek
                     stashNode = node;
                     // Posted once the scene settles (an OnLoad message can land under the loading screen).
                     ParsekHarmony.QueueNoticeForSettledScene(OffTimelineMode.FormatOffSaveNotice(
-                        OffTimelineMode.ActiveReturnSave));
+                        OffTimelineMode.ActiveReturnSave, ReturnSaveFileExists(OffTimelineMode.ActiveReturnSave)));
                     RegisterMainMenuHook();
                     return true;
                 }
@@ -139,6 +144,33 @@ namespace Parsek
                     return false;
                 default:
                     return false;
+            }
+        }
+
+        /// <summary>
+        /// Whether the return save a marked node names is still a file in this save folder (the
+        /// player may have deleted, renamed or never kept it). A path that cannot be resolved
+        /// reads as present, so the notice keeps the name the marker carries.
+        /// </summary>
+        private static bool ReturnSaveFileExists(string returnSave)
+        {
+            string name = string.IsNullOrEmpty(returnSave) ? OffTimelineMode.ReturnSaveName : returnSave;
+            try
+            {
+                string path = RecordingPaths.ResolveSaveScopedPath(name + ".sfs");
+                if (string.IsNullOrEmpty(path))
+                    return true;
+                bool exists = File.Exists(path);
+                if (!exists)
+                    ParsekLog.Info(OffTimelineMode.Tag, "Marked save names a return save that is not in the save folder: '"
+                        + name + ".sfs'; the notice points at any save from before the teleport");
+                return exists;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(OffTimelineMode.Tag, "Return save lookup threw " + ex.GetType().Name + ": " + ex.Message
+                    + "; the notice keeps the name '" + name + "'");
+                return true;
             }
         }
 

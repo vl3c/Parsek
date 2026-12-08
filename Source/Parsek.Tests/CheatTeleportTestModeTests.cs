@@ -330,16 +330,48 @@ namespace Parsek.Tests
         // ------------------------------------------------------------ inert OnSave guard
 
         [Theory]
-        [InlineData(true, true, true, "CopyStash")]
-        [InlineData(true, false, false, "CopyStash")]
-        [InlineData(false, false, false, "NothingInertMode")]
-        [InlineData(false, false, true, "NothingInertMode")]
-        [InlineData(false, true, true, "MarkerOnly")]
-        [InlineData(false, true, false, "NothingWarn")]
-        public void DecideInertSaveWrite_Table(bool stash, bool active, bool off, string expectedName)
+        [InlineData(true, true, true, false, "CopyStash")]
+        [InlineData(true, false, false, false, "CopyStash")]
+        [InlineData(true, true, true, true, "CopyStash")]
+        [InlineData(false, false, false, false, "NothingInertMode")]
+        [InlineData(false, false, true, false, "NothingInertMode")]
+        [InlineData(false, true, true, false, "MarkerOnly")]
+        [InlineData(false, true, false, false, "NothingWarn")]
+        // The mirror of the off-timeline latch: an instance that loaded on the timeline never
+        // writes a marked node, whatever the live state reads.
+        [InlineData(false, true, true, true, "NothingWarn")]
+        public void DecideInertSaveWrite_Table(bool stash, bool active, bool off, bool loadedOn, string expectedName)
         {
             var expected = (ParsekScenario.InertSaveWrite)Enum.Parse(typeof(ParsekScenario.InertSaveWrite), expectedName);
-            Assert.Equal(expected, ParsekScenario.DecideInertSaveWrite(stash, active, off));
+            Assert.Equal(expected, ParsekScenario.DecideInertSaveWrite(stash, active, off, loadedOn));
+        }
+
+        // catches: OnSave deciding from the global off switch alone, so an instance that loaded
+        // off the timeline runs the full on-timeline save once the main menu cleared the switch.
+        [Theory]
+        [InlineData(false, "NotLoaded", "Normal")]
+        [InlineData(false, "OnTimeline", "Normal")]
+        [InlineData(false, "OtherInert", "Normal")]
+        [InlineData(false, "OffTimeline", "InertPassthrough")]
+        [InlineData(true, "NotLoaded", "InertPassthrough")]
+        [InlineData(true, "OnTimeline", "InertPassthrough")]
+        [InlineData(true, "OtherInert", "InertPassthrough")]
+        [InlineData(true, "OffTimeline", "InertPassthrough")]
+        public void DecideOnSaveRoute_Table(bool gateInert, string atLoad, string expectedName)
+        {
+            var timeline = (ParsekScenario.TimelineAtLoad)Enum.Parse(typeof(ParsekScenario.TimelineAtLoad), atLoad);
+            var expected = (ParsekScenario.OnSaveRoute)Enum.Parse(typeof(ParsekScenario.OnSaveRoute), expectedName);
+            Assert.Equal(expected, ParsekScenario.DecideOnSaveRoute(gateInert, timeline));
+        }
+
+        [Fact]
+        public void FormatOffSaveNotice_NamesTheReturnSaveOnlyWhileItExists()
+        {
+            Assert.Contains("Load 'Parsek - before teleport' or an older save",
+                OffTimelineMode.FormatOffSaveNotice(null, true));
+            string gone = OffTimelineMode.FormatOffSaveNotice("Parsek - before teleport", false);
+            Assert.DoesNotContain("Parsek - before teleport", gone);
+            Assert.Contains("Load any save from before the teleport to return to your timeline.", gone);
         }
 
         private static ConfigNode FreshSaveNode()
@@ -520,8 +552,7 @@ namespace Parsek.Tests
         [InlineData("scene", "NotFlight")]
         [InlineData("folder", "OtherSaveFolder")]
         [InlineData("game", "NotTheReturnSaveLoad")]
-        [InlineData("late", "Expired")]
-        public void EntryIntent_AnyOtherLoad_DropsItWithItsReason(string what, string expected)
+        public void EntryIntent_AnyOtherLoad_DropsItWithItsReason_AndTellsThePlayer(string what, string expected)
         {
             float now = 100f;
             CheatTeleportTestMode.RealtimeForTesting = () => now;
@@ -538,9 +569,9 @@ namespace Parsek.Tests
                     case "scene": scene = GameScenes.SPACECENTER; break;
                     case "folder": folder = "career_b"; break;
                     case "game": CurrentGameToken(); break;
-                    case "late": now = 100f + (float)CheatTeleportTestMode.EntryIntentTtlSeconds + 1f; break;
                 }
-                Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent(folder, scene, out CapturedTeleport got, out _));
+                Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent(folder, scene, out CapturedTeleport got, out _,
+                    out string notice));
                 Assert.Null(got);
                 Assert.False(CheatTeleportTestMode.HasEntryIntent);
                 Assert.Contains(logLines, l => l.Contains("[WARN][CheatTeleport]")
@@ -548,6 +579,8 @@ namespace Parsek.Tests
                 // The seam's CheatTeleport step reads the drop as an entry failure.
                 Assert.Equal(CheatTeleportTestMode.OutcomeIntentDroppedPrefix + expected,
                     CheatTeleportTestMode.LastOutcome);
+                // The teleport never runs now: the caller posts the entry-failure message.
+                Assert.Equal(CheatTeleportTestMode.ReturnSaveNotLoadedMessage, notice);
             }
             finally
             {
@@ -561,21 +594,45 @@ namespace Parsek.Tests
         public void EvaluateEntryIntent_Table()
         {
             Guid run = Guid.NewGuid();
-            Func<Guid, string, GameScenes, bool, float, TeleportEntryIntentVerdict> eval =
-                (process, folder, scene, returnLoad, now) => CheatTeleportTestMode.EvaluateEntryIntent(
-                    run, "career_a", 10f, process, folder, scene, returnLoad, now);
-            Assert.Equal(TeleportEntryIntentVerdict.Consume, eval(run, "career_a", GameScenes.FLIGHT, true, 10f));
-            Assert.Equal(TeleportEntryIntentVerdict.Consume, eval(run, "career_a", GameScenes.FLIGHT, true, 70f));
-            // A clock that went back reads as fresh.
-            Assert.Equal(TeleportEntryIntentVerdict.Consume, eval(run, "career_a", GameScenes.FLIGHT, true, 5f));
-            Assert.Equal(TeleportEntryIntentVerdict.Expired, eval(run, "career_a", GameScenes.FLIGHT, true, 70.5f));
-            Assert.Equal(TeleportEntryIntentVerdict.StaleCrossRun, eval(Guid.NewGuid(), "career_a", GameScenes.FLIGHT, true, 10f));
-            Assert.Equal(TeleportEntryIntentVerdict.OtherSaveFolder, eval(run, "career_b", GameScenes.FLIGHT, true, 10f));
-            Assert.Equal(TeleportEntryIntentVerdict.OtherSaveFolder, eval(run, null, GameScenes.FLIGHT, true, 10f));
-            Assert.Equal(TeleportEntryIntentVerdict.NotFlight, eval(run, "career_a", GameScenes.SPACECENTER, true, 10f));
-            Assert.Equal(TeleportEntryIntentVerdict.NotTheReturnSaveLoad, eval(run, "career_a", GameScenes.FLIGHT, false, 10f));
+            Func<Guid, string, GameScenes, bool, TeleportEntryIntentVerdict> eval =
+                (process, folder, scene, returnLoad) => CheatTeleportTestMode.EvaluateEntryIntent(
+                    run, "career_a", process, folder, scene, returnLoad);
+            Assert.Equal(TeleportEntryIntentVerdict.Consume, eval(run, "career_a", GameScenes.FLIGHT, true));
+            Assert.Equal(TeleportEntryIntentVerdict.StaleCrossRun, eval(Guid.NewGuid(), "career_a", GameScenes.FLIGHT, true));
+            Assert.Equal(TeleportEntryIntentVerdict.OtherSaveFolder, eval(run, "career_b", GameScenes.FLIGHT, true));
+            Assert.Equal(TeleportEntryIntentVerdict.OtherSaveFolder, eval(run, null, GameScenes.FLIGHT, true));
+            Assert.Equal(TeleportEntryIntentVerdict.NotFlight, eval(run, "career_a", GameScenes.SPACECENTER, true));
+            Assert.Equal(TeleportEntryIntentVerdict.NotTheReturnSaveLoad, eval(run, "career_a", GameScenes.FLIGHT, false));
             // The process check comes first: a cross-run intent never reads as anything else.
-            Assert.Equal(TeleportEntryIntentVerdict.StaleCrossRun, eval(Guid.NewGuid(), "career_b", GameScenes.SPACECENTER, false, 99f));
+            Assert.Equal(TeleportEntryIntentVerdict.StaleCrossRun, eval(Guid.NewGuid(), "career_b", GameScenes.SPACECENTER, false));
+        }
+
+        // catches: a slow flight load (a large or modded save) dropping the teleport on a clock,
+        // when the loaded-game identity already names the one load it belongs to.
+        [Fact]
+        public void EntryIntent_ASlowEntryReload_IsStillConsumed()
+        {
+            float now = 100f;
+            CheatTeleportTestMode.RealtimeForTesting = () => now;
+            HighLogic priorFetch = HighLogic.fetch;
+            try
+            {
+                var teleport = CapturedTeleport.ForSetOrbit("Set Orbit button", 1, 0.1, 700000, 5, 10, 0.5, 20, 0);
+                Game reload = CurrentGameToken();
+                CheatTeleportTestMode.ArmEntryIntent("career_a", OffTimelineMode.ReturnSaveName, reload, teleport, 900.0);
+                now = 100f + 600f;
+                Assert.True(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT,
+                    out CapturedTeleport got, out _, out string notice));
+                Assert.Same(teleport, got);
+                Assert.Null(notice);
+                Assert.DoesNotContain(logLines, l => l.Contains("Teleport entry intent dropped"));
+            }
+            finally
+            {
+                if (HighLogic.fetch != null)
+                    HighLogic.CurrentGame = null;
+                HighLogic.fetch = priorFetch;
+            }
         }
 
         [Fact]

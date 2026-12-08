@@ -27,7 +27,8 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
    cheats included (Hack Gravity works there).
 4. **Every save made off the timeline stays off.** Loading one keeps Parsek off and says once:
    "Parsek is off in this save (it was made after a cheat teleport). Load 'Parsek - before
-   teleport' or an older save to return to your timeline."
+   teleport' or an older save to return to your timeline." When that file is no longer in the
+   save folder, it says to load any save from before the teleport instead.
 5. **Loading the return save, or any save from before the teleport, puts you back on the
    timeline exactly as that save was.** Nothing from the test session comes along: not its
    money, milestones, contracts, kerbals or vessels. The flight you were in resumes from the
@@ -80,9 +81,14 @@ SCENARIO
 ```
 
 The held child keeps the timeline's node in every test-world save, so `ParsekFileCollector`
-(which finds `RECORDING` nodes at any depth) still counts the recordings as referenced. A build
-before this feature reads the node as an empty Parsek game and never as the timeline.
+(which finds `RECORDING` nodes at any depth) still counts the recordings as referenced.
 Additive keys and child: no format bump (`design-save-format-policy.md`).
+
+An older build (1.0.3, 1.0.4) loading a marked save does not see an empty game: the marked node
+has no `GAME_STATE` child, so it reads the timeline's game-state files from
+`saves/<save>/Parsek/GameState/` and patches the test-world career with them, then saves an
+unmarked node without the held child. The timeline itself survives in the return save, which
+carries its own `GAME_STATE` node. That downgrade is not supported and nothing is added for it.
 
 ## 4. How it works
 
@@ -101,22 +107,30 @@ Additive keys and child: no format bump (`design-save-format-policy.md`).
   it runs on the scenario module's next `Update`, the frame after the dialog callback, as
   `RewindInvoker` and Mission Rewatch run their loads.
 - **The entry intent is stamped** with `ParsekProcess.ProcessSessionId`, the save folder, the
-  return save's name, the arm frame and real time, and the `Game` the entry's `LoadGame` returned.
+  return save's name, the arm frame and real time (logged only), and the `Game` the entry's
+  `LoadGame` returned.
   Stock's `FlightDriver.StartAndFocusVessel(Game)` runs `Game.Load` on that object, which sets
   `HighLogic.CurrentGame` before the scenario modules load, so the entry reload's OnLoad sees it as
   the current game and no other load does. The next OnLoad consumes the intent only for that load
   (pure `CheatTeleportTestMode.EvaluateEntryIntent`: this process, this folder, FLIGHT, the return
-  save's game, within 60 s of real time); any other load drops it with a Warn naming the verdict
-  (`StaleCrossRun`, `OtherSaveFolder`, `NotFlight`, `NotTheReturnSaveLoad`, `Expired`), so a
-  stale intent never takes a later load off the timeline.
+  save's game; no time limit, so a slow flight load of a large or modded save still consumes it);
+  any other load drops it with a Warn naming the verdict (`StaleCrossRun`, `OtherSaveFolder`,
+  `NotFlight`, `NotTheReturnSaveLoad`), so a stale intent never takes a later load off the
+  timeline. A dropped intent, or a reload that threw, posts the entry-failure message (queued for
+  the settled scene when it happens inside OnLoad), so the player knows the teleport did not run.
 - **OnLoad:** ahead of the game-mode gate, a node carrying `offTimeline`, or the armed entry
   intent, sets the off-timeline state for that save folder and stashes the marked node (for the
   intent: the loaded node nested under `OFF_TIMELINE_HELD` plus the marker keys), then takes the
   existing inert branch. `ParsekGameModeGate` reads the state as a third inert reason (its own log
   line), so every gated entry point, `ParsekFlight.Start`, the UI and the patches go quiet.
-- **OnSave:** the existing inert pass-through writes the stashed node. Guard: inert in an active
-  game mode with no stash logs a Warn and never writes an empty node; off the timeline it writes
-  the marker keys alone, so the save still reads as off.
+- **OnSave:** the existing inert pass-through writes the stashed node. OnSave decides from the live
+  gate AND from what its own instance loaded (`DecideOnSaveRoute`): an instance whose OnLoad went
+  off the timeline keeps writing its marked node after the main-menu transition clears the global
+  state while it still lives (its memory holds the timeline, the game it saves is the test world),
+  and an instance whose OnLoad ran on the timeline never writes a marked node. Guard: inert in an
+  active game mode with no stash logs a Warn and never writes an empty node; off the timeline it
+  writes the marker keys alone, so the save still reads as off, unless that instance loaded on the
+  timeline (then nothing, with the Warn).
 - **Teleport replay:** at flight ready after the entry load, the captured call runs once under a
   bypass flag (Set Orbit and Set Position also reset the terrain shader offset as stock does).
   It first waits for stock's revert snapshot: `FlightDriver.PostInit` captures
@@ -160,6 +174,15 @@ Additive keys and child: no format bump (`design-save-format-policy.md`).
 - Entry with an open Merge / Discard question would auto-commit the tree in the return save's
   OnSave (`SafetyNetAutoCommitPending`): refused.
 
+Second pass (save safety, 2026-12-08): the main-menu transition clears the off state while the
+inert instance lives, and OnSave read only the gate, so a save in that window (another mod's) would
+write the timeline unmarked over the test world: OnSave now reads what its instance loaded. The 60 s
+real-time window on the entry intent dropped a slow load silently: removed, and a drop now tells
+the player. The marked-save notice could name a deleted return save: it checks the file. The
+section 3 claim about older builds was wrong and is corrected there. Revert to VAB from a pad
+vessel after the teleport is a Cold load from stock's in-memory pre-launch snapshot, whose node no
+file may still hold: left as is (todo entry).
+
 ## 6. Where the code is
 
 - `LogIO/OffTimelineMode.cs`: the state (keyed by save folder), the marker node, the pure load
@@ -178,6 +201,10 @@ Additive keys and child: no format bump (`design-save-format-policy.md`).
 ## 7. Proof
 
 Owner calls left as built:
+
+- Loading a marked save left from a test session after the return takes Parsek off again: that
+  is the player's choice of save, as loading any older save is, so the only help is the notice,
+  which names the return save only while it is still in the save folder.
 
 - The difficulty settings `CanQuickSave` / `CanQuickLoad` are not consulted. The return save and
   its load are Parsek's own, and the player's way back is the return save; whether a game that
@@ -203,7 +230,11 @@ revert snapshot (`DecideReplayStep`, `IsPostInitCaptured`), and real headless On
 (`ParsekScenarioOnLoadStepOrderTests.OffTimeline.cs`): the return load of an unmarked node is a
 full Cold load that leaves the mode and runs the timeline check; the entry reload goes inert, holds
 the loaded node under the marker and pends the replay; a marked save with no state goes inert,
-keeps its node and announces once per load event; a marked or unmarked save of another folder.
+keeps its node and announces once per load event; a marked or unmarked save of another folder; a
+marked save whose return save is gone points at any save from before the teleport; an instance
+that loaded off the timeline still writes its marked node after the main-menu clear, and one that
+loaded on the timeline never writes a marker (`DecideOnSaveRoute`, `DecideInertSaveWrite`); a slow
+entry reload still consumes the intent, and a dropped intent posts the entry-failure message.
 Lane `CHEAT-2-teleport-round-trip` (nightly, stock-minimal, `ike-orbit-recorded`), through the
 automation-only seam verb `CheatTeleport op=orbit body= sma= confirm=1` (it opens the player scope
 and calls stock's `SetShipOrbit`, so the dialog opens as for the button, and presses Teleport):
