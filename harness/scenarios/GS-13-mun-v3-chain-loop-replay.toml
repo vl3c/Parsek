@@ -195,7 +195,7 @@ required  = [
   # window keeps its map vessel, Hidden on purpose: the lifecycle's kept line and the
   # placement pass's Hidden record, and never the teardown the kept line replaces
   # (forbidden below).
-  "Icon carrier: group=chain:[0-9a-f]+ carrier=pid [0-9]+ #[0-9]+ previous=[0-9]+ ",
+  "Icon carrier: group=chain:[0-9a-f-]+ carrier=pid [0-9]+ #[0-9]+ previous=[0-9]+ ",
   "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
   "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
 ]

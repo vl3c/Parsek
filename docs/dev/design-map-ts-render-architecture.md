@@ -1249,6 +1249,46 @@ or `TracedPathTreatment`.
   spawned (`ShouldRestoreFlightSpawnHandoff`), restores them on the spawned vessel
   (`RestoreFlightSpawnHandoffState`, reason `end-spawn`).
 
+### Loop groups: one icon per replayed vessel (map icons step 10, 2026-12-08)
+
+- One icon per replayed vessel (todo MAP-ICON-LOOP-GROUPS). The placement pass
+  (`GhostIconPlacementPass.DecideCarriers`, before any placement of the frame) describes every
+  recording-index ghost through `GhostMapPresence.TryDescribeIconCarrierMember` (in window or not,
+  over `ResolveTrackingStationSampleUT`, and its group key) and hands the set to the pure
+  `GhostIconCarrier.Decide`. A group is a loop replay's chain (`chain:<id>`) or, for a loop unit
+  with a descent trigger, the unit's descent members (`descent:<owner>`; `ResolveGroupKey`); a
+  non-looped ghost and an ungrouped loop member are their own group. The carrier is the in-window
+  descent carrier (`ResolveIconCarrierDescentIndex`, the flight engine's own
+  `ResolveFlightDescentIconCarrier`) when it is in the group, else the highest in-window index.
+  Every other member gets a visibility: `LoopHidden` out of its window, `CarrierHidden` in its
+  window but not the carrier. A list-hidden member is placed `Hidden` (`BuildHiddenRecord`, branch
+  `loop-hidden` / `carrier-hidden`), and its visibility rides on the `GhostIconPlacement` record
+  (`IsListHidden(pid)`). Overlap cycles are not grouped: each cycle is its own copy.
+- A loop member outside its window keeps its map vessel. Flight passes 2 and 3 and the placed-mode
+  pass call `KeepMapGhostHiddenOutOfLoopWindow` (VerboseRateLimited `Loop member map vessel kept
+  hidden:`) where they used to tear the vessel down and requeue it every cycle; the Tracking Station
+  refresh does the same for a `mission-loop-out-of-window` reason (`IsLoopOutOfWindowReason`). The
+  vessel keeps its pid, so a target or a row selection is not lost by a cycle. A member out of its
+  window at scene load is still not created until its window opens.
+- A list-hidden ghost leaves the stock lists. `Patches/GhostListHiddenPatch.cs`: a Prefix on
+  `SpaceTracking.ConstructUIList` removes it from `trackedVessels` (the field only that method reads),
+  and a Postfix on `MapViewFiltering.CountVessels` takes it out of its filter bucket
+  (`ResolveFilterBucket` mirrors stock's switch, `SubtractHidden` floors at 0). When the list-hidden
+  set changes, the pass rebuilds the Tracking Station list and calls `MapViewFiltering.RefreshCounts`
+  (`RefreshStockLists`). The map focus cycle needs no change: `PlanetariumCamera.targets` never
+  holds a ghost map vessel.
+- Hand-off. A pid entering list-hidden is checked for the nav target and the map camera focus
+  (`HandOffFocusFromListHiddenGhost`, pure `DecideHiddenHandoff`): with a carrier in the group the
+  target and focus move to the carrier (`icon-carrier-handoff`), otherwise the target is cleared and
+  the camera retargets as for a dying ghost. The Tracking Station selected row is not moved.
+- Log lines: `Icon carrier: group= carrier=pid previous= descentCarrier=` (Verbose, on a change),
+  `Icon carrier: group= has no member in window`, `List-hidden ghosts changed: scene= entered=
+  left= now=`, `Hidden ghost handoff:` (Info), `Tracking Station list built: vessels= rows=
+  ghostsHidden=`, `Map filter counts: N list-hidden ghost(s) taken out`, and the pass summary's
+  `loopHidden= carrierHidden= contestedGroups=`. Gates: `GhostIconCarrierTests`,
+  `FlightMapPassPhaseTests`, the in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow`
+  (H23), and the GS-13 / V23M `Icon carrier:` and kept-hidden requirements.
+
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 
 A recording whose per-recording playback tick box (Recordings tab, column 0) is UNTICKED has

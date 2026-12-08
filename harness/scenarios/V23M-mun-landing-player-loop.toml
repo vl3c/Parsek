@@ -561,7 +561,7 @@ required  = [
   # (forbidden below). PREDICTED, not measured: the 2026-08-24 ledger above saw no map
   # protos on this lane; the whole-life map vessels (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
   # came later, and this lane's next flight is the first reading of these three lines.
-  "Icon carrier: group=(?:chain|descent):[0-9a-zA-Z]+ carrier=pid [0-9]+ #[0-9]+ ",
+  "Icon carrier: group=(?:chain|descent):[0-9a-zA-Z-]+ carrier=pid [0-9]+ #[0-9]+ ",
   "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
   "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
 ]
