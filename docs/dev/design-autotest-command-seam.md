@@ -796,6 +796,13 @@ the updates below record how each verb arrived.
 > while a Re-Fly session is live, so a lane can recover a stage during a Re-Fly (todo
 > ABANDONED-STAGE-REFLY-RECOVERY-LANE). Full contract below (`#### CleanVessel`).
 
+> Update (FrameProbe, 2026-12-08): one ADDITIVE verb, `FrameProbe label= [frames=]`, taking
+> the table to **73 implemented / 4 reserved**. N frames of frame time, the ghost map vessel
+> count, the engine ghost states and the per-frame cost of the map presence drive, the
+> map-render Director and the icon placement pass, logged as one `frameprobe` line (map icons
+> plan step 12, the cost check; lane GUI-9, todo MAP-ICON-COST-CHECK). Full contract below
+> (`#### FrameProbe`).
+
 > Update (PlaceBeside, 2026-11-30): one ADDITIVE verb, `PlaceBeside targetPid= | crew=
 > distance=`, taking the table to **70 implemented / 4 reserved**. The active vessel put in
 > orbit a few metres from another vessel through stock's own Rendezvous cheat, so a rescue
@@ -4934,6 +4941,52 @@ mirrors the reasons (`MEMORYPROBE_REASONS` / `MEMORYPROBE_ERROR_REASONS`) and
 `TestCommandMemoryProbe`; applier `ParsekTestCommandAddon.MemoryProbe.cs`; xUnit
 `TestCommandMemoryProbeTests`. The judge over the lines is the harness's `soak` row
 (`harness/README.md` -> "The soak row"); lane `RFF-8-c1-soak-ten-cycles`.
+
+#### FrameProbe (additive; per-frame cost of three map passes over N frames)
+
+**Why.** Map icons plan step 12 compares frame time, the ghost map vessel count and the
+map-render Director's per-frame cost between an old build and today's main on the
+243-recording GUI-9 corpus. The mod logged no per-frame timing: only over-budget frames
+(`harness/lib/runindex.py`, "NOT logged").
+
+**Grammar.** `cmd=FrameProbe label=<label> [frames=<N>]`. `label` is REQUIRED, MemoryProbe's
+rule (`label-arg-missing`, `label-arg-invalid`). `frames` is optional, ASCII digits in
+[30, 3000], default 600 (`frameprobe-frames-invalid`). No other arg.
+
+**Behavior.** Dispatcher class `RequiresGameLoaded`, its own 300 s budget
+(`DeferralBudget.FrameProbeSeconds`: 3000 frames at 10 fps), NOT `DEFERRED_SEAM_VERBS`. The
+applier arms `FrameCostProbe` (`Source/Parsek/Diagnostics/FrameCostProbe.cs`), records the
+`GC.CollectionCount(0)` start and logs `frameprobe armed label= frames= frame=`. Each polled
+frame after that adds one sample: `Time.unscaledDeltaTime` in ms,
+`GhostMapPresence.RegisteredGhostMapVesselCount`, the engine ghost state count (MemoryProbe's
+`ReadGhostStateCount`: FLIGHT engine, Space Center playback, else `-1`) and the frame's timed
+sections, which `FrameCostProbe.TakeFrame` copies and zeroes. Three sections are timed, each
+by a two-line `Begin` / `End` pair around one call: `presence`
+(`MapViewScene.DriveMapPresence` in `ParsekFlightPlaybackHost`), `director`
+(`ShadowRenderDriver.RunFrame`, FLIGHT in `ParsekFlightPlaybackHost` and the Tracking Station
+in `ParsekTrackingStation`) and `placement` (`GhostIconPlacementPass.RunPass`). Unarmed,
+`Begin` is one static bool read and `End` returns on `t0 == 0`; nothing allocates armed or
+not (the sample arrays are sized at arm). A frame the seam does not poll (a scene settle)
+folds its sections into the next sample. When the window is full the pure half summarizes
+(nearest-rank P50 / P95) and the applier logs one Info line on the TestCommands tag,
+invariant culture, ms with 3 decimals:
+`frameprobe label=<l> frames=<N> scene=<scene> mapView=<True|False> frameMsAvg= frameMsP50=
+frameMsP95= frameMsMax= ghostMapVesselsMax= ghostStatesMax= presenceMsAvg= presenceMsMax=
+directorMsAvg= directorMsMax= placementMsAvg= placementMsMax= gcGen0=`
+(`TestCommandFrameProbe.LineKeys`). A section average and maximum are over the frames that
+entered it; a section never entered prints `n/a`, so a build without the placement pass reads
+`placementMsAvg=n/a`. `gcGen0` is the generation-0 collection delta over the window. OK
+payload: the same keys and values. ERROR `frameprobe-timeout` when the budget expires before
+the window fills (a full window on the expiry frame is still OK). The disarm also runs from the
+addon's two-phase clear, so a completion that throws never leaves the timers armed.
+
+**Roles.** NON-mutating (`NonMutatingVerbs`), tail role `inert`, post-mission role
+`recording`; the frames refusal maps to `driver-arg`. hlib mirrors the verb, the frames key and
+range, the reasons and the line keys (`FrameProbeSourceSyncTests`); the run index reads the line
+as its `frame` fact. Pure half `TestCommandFrameProbe` (with `FrameProbeSamples`); applier
+`ParsekTestCommandAddon.FrameProbe.cs`; xUnit `TestCommandFrameProbeTests`. Lane
+`GUI-9-playback-toggle-map-scope` (`all-on` and `all-off`, required by label and frame count
+only).
 
 #### ReFlyRevert (additive; the Esc menu's Revert during a Re-Fly)
 

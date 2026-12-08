@@ -346,6 +346,8 @@ namespace Parsek.TestCommands
         void LeaveTrackingStation(ParsedCommand cmd);
         // ----- MemoryProbe (one memory / object / store / save-footprint reading; read-only) -----
         void MemoryProbe(ParsedCommand cmd);
+        // ----- FrameProbe (N frames of frame time and three timed Parsek passes; read-only) -----
+        void FrameProbe(ParsedCommand cmd);
         // ----- PlaceBeside (the active vessel put in orbit beside another, stock's Rendezvous cheat) -----
         void PlaceBeside(ParsedCommand cmd);
         // ----- CleanVessel (stock's auto-clean of a named unloaded vessel in FLIGHT: a recovery) -----
@@ -827,6 +829,10 @@ namespace Parsek.TestCommands
                 // its game (the stores it counts belong to the loaded save); any settled
                 // scene with a game measures. Default 60 s budget (the asset unload).
                 ["MemoryProbe"] = VerbSceneRequirement.RequiresGameLoaded,
+                // FrameProbe: RequiresGameLoaded for MemoryProbe's reason; it times whatever
+                // settled scene it lands in (FLIGHT map view in GUI-9). Its own budget (300 s:
+                // up to 3000 frames on a slow, dense scene).
+                ["FrameProbe"] = VerbSceneRequirement.RequiresGameLoaded,
                 // PlaceBeside: RequiresFlight, it moves the active vessel.
                 ["PlaceBeside"] = VerbSceneRequirement.RequiresFlight,
                 // CleanVessel: RequiresFlight, stock's auto-clean runs on a FLIGHT vessel; the
@@ -1513,6 +1519,13 @@ namespace Parsek.TestCommands
         /// single-phase, so for it the budget only bounds the not-in-flight DEFER.</summary>
         internal const double SimulateStockSwitchClickSeconds = 300.0;
 
+        /// <summary>FrameProbe: arm, then sample one entry per frame for up to 3000 frames
+        /// (<see cref="TestCommandFrameProbe.MaxFrames"/>). 300 s covers the largest window at
+        /// 10 fps, the floor of a dense 243-ghost map scene on a slow machine
+        /// (<see cref="TestCommandFrameProbe.BudgetSeconds"/>), unmeasured: the verb has not
+        /// flown yet.</summary>
+        internal const double FrameProbeSeconds = TestCommandFrameProbe.BudgetSeconds;
+
         /// <summary>
         /// The deferral budget (seconds) for <paramref name="verb"/>. For RunTests the
         /// scenario's declared runtime budget is authoritative when supplied via
@@ -1585,6 +1598,8 @@ namespace Parsek.TestCommands
                     return PartParitySweepSeconds;
                 case "SimulateStockSwitchClick":
                     return SimulateStockSwitchClickSeconds;
+                case "FrameProbe":
+                    return FrameProbeSeconds;
                 // KscAction rides the default 60 s (career-ready / SPACECENTER wait; the
                 // action itself is immediate). EnterWatchMode rides
                 // it as well, deliberately: it IS two-phase, but its completion is a

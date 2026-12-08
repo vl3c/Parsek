@@ -2580,9 +2580,18 @@ worktree (named like the run id or `<YYYY-MM-DD_HHMM>[_label]`) stores no
 worktree. Such rows link to each other (`link_attempts` keys on the missing
 worktree too) and never to a row that has one.
 
-Health facts are only what the mod logs. NOT logged, so not measured: frame
-time on frames under the 8 ms playback / 4 ms recording budget (no frame-time
-percentiles against ghost count) and per-frame allocations or GC counts.
+Health facts are only what the mod logs. The `frame` fact is the one that reads
+the seam's TestCommands tag rather than Diagnostics: a lane's `FrameProbe
+label=<l> frames=<N>` steps (automation only, map icons plan step 12; lane GUI-9
+runs `all-on` and `all-off`) each log one `frameprobe label= frames= scene=
+mapView= frameMsAvg= frameMsP50= frameMsP95= ... ghostMapVesselsMax= ...
+presenceMsAvg= ... directorMsAvg= ... placementMsAvg= ... gcGen0=` line (a section
+never entered reads `n/a`), and the row keeps `[count, maxP50Ms, maxP95Ms,
+maxGhostMapVessels]`; the per-label readings stay in the line, and a spec
+requires such a line by label and frame count only, never by value. NOT logged,
+so not measured: frame time on frames under the 8 ms playback / 4 ms recording
+budget outside a `FrameProbe` window (no frame-time percentiles against ghost
+count) and per-frame allocations or GC counts.
 `runindex.NOT_LOGGED` names the one log line each would need. Each fact parser
 is pinned to its C# literal and writer call by
 `test_runindex.HealthFactSourceSyncTests`, so a reworded line reds there instead
