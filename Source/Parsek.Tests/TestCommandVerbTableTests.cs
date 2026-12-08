@@ -64,6 +64,7 @@ namespace Parsek.Tests
         [InlineData("MemoryProbe")]
         [InlineData("PlaceBeside")]
         [InlineData("CleanVessel")]
+        [InlineData("CheatTeleport")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -253,7 +254,9 @@ namespace Parsek.Tests
             // Rewatch is ADDITIVE (70 -> 71; reserved unchanged at 4): Mission Rewatch step 1.
             // CleanVessel is ADDITIVE (71 -> 72; reserved unchanged at 4): stock's auto-clean
             // of a named unloaded vessel, the recovery that can run during a live Re-Fly.
-            Assert.Equal(72, TestCommandVerbs.ImplementedVerbNames.Count);
+            // CheatTeleport is ADDITIVE (72 -> 73; reserved unchanged at 4): a player Set Orbit
+            // teleport through the teleport test mode's dialog (design-teleport-test-mode.md).
+            Assert.Equal(73, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

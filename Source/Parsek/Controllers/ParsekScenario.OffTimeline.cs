@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -6,6 +7,61 @@ namespace Parsek
     // The teleport test mode's off-timeline load step (design-teleport-test-mode.md 5).
     public partial class ParsekScenario
     {
+        // The timeline in memory when the teleport entry reload went off it (the return save
+        // was written from it a moment before), and whether the Cold return load compares its
+        // own load against it. Process lifetime: the stores survive the off-timeline period
+        // untouched, so the return load's counts must equal these.
+        private static int offTimelineEntryRecordings = -1;
+        private static int offTimelineEntryTrees = -1;
+        private static int offTimelineEntryLedgerActions = -1;
+        private static bool offTimelineReturnCheckPending;
+
+        /// <summary>
+        /// Pure: the line the Cold return load logs, comparing the timeline it loaded from the
+        /// return save with the one in memory when the teleport left it. A count of -1 was not
+        /// read; with no entry counts (a marked save loaded later) <c>equal=unknown</c>.
+        /// </summary>
+        internal static string FormatOffTimelineReturnCheck(int recordingsBefore, int treesBefore,
+            int ledgerBefore, int recordingsAfter, int treesAfter, int ledgerAfter, out bool? equal)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            if (recordingsBefore < 0 || treesBefore < 0 || ledgerBefore < 0)
+                equal = null;
+            else
+                equal = recordingsBefore == recordingsAfter && treesBefore == treesAfter && ledgerBefore == ledgerAfter;
+            return "Off-timeline return timeline check: committedRecordings before="
+                + recordingsBefore.ToString(ic) + " after=" + recordingsAfter.ToString(ic)
+                + " committedTrees before=" + treesBefore.ToString(ic) + " after=" + treesAfter.ToString(ic)
+                + " ledgerActions before=" + ledgerBefore.ToString(ic) + " after=" + ledgerAfter.ToString(ic)
+                + " equal=" + (equal == null ? "unknown" : (equal.Value ? "true" : "false"));
+        }
+
+        private static void ResetOffTimelineReturnCheck()
+        {
+            offTimelineEntryRecordings = -1;
+            offTimelineEntryTrees = -1;
+            offTimelineEntryLedgerActions = -1;
+            offTimelineReturnCheckPending = false;
+        }
+
+        internal static void ResetOffTimelineReturnCheckForTesting() => ResetOffTimelineReturnCheck();
+
+        // Run from OnLoad's finally: once, by the Cold load an off-timeline return armed.
+        private static void LogOffTimelineReturnCheckIfPending(string loadStatus)
+        {
+            if (!offTimelineReturnCheckPending)
+                return;
+            offTimelineReturnCheckPending = false;
+            string line = FormatOffTimelineReturnCheck(offTimelineEntryRecordings, offTimelineEntryTrees,
+                offTimelineEntryLedgerActions, SafeCommittedRecordingCount(), SafeCommittedTreeCount(),
+                SafeLedgerActionCount(), out bool? equal) + " loadStatus=" + (loadStatus ?? "?");
+            ResetOffTimelineReturnCheck();
+            if (equal == false)
+                ParsekLog.Warn(OffTimelineMode.Tag, line);
+            else
+                ParsekLog.Info(OffTimelineMode.Tag, line);
+        }
+
         /// <summary>
         /// Run by every OnLoad ahead of the game-mode gate (not under the backup hold). Consumes
         /// the teleport entry intent and applies <see cref="OffTimelineMode.DecideLoad"/>: true
@@ -39,6 +95,14 @@ namespace Parsek
                     string returnSave = OffTimelineMode.ReturnSaveName;
                     stashNode = marked ? node : OffTimelineMode.BuildMarkedNode(node, returnSave, sinceUT);
                     OffTimelineMode.Enter(folder, returnSave, sinceUT, "teleport entry reload");
+                    offTimelineEntryRecordings = SafeCommittedRecordingCount();
+                    offTimelineEntryTrees = SafeCommittedTreeCount();
+                    offTimelineEntryLedgerActions = SafeLedgerActionCount();
+                    ParsekLog.Info(OffTimelineMode.Tag, "Timeline left by the teleport: committedRecordings="
+                        + offTimelineEntryRecordings.ToString(CultureInfo.InvariantCulture)
+                        + " committedTrees=" + offTimelineEntryTrees.ToString(CultureInfo.InvariantCulture)
+                        + " ledgerActions=" + offTimelineEntryLedgerActions.ToString(CultureInfo.InvariantCulture)
+                        + " (the return save holds the same)");
                     CheatTeleportTestMode.SetPendingReplay(teleport);
                     RegisterMainMenuHook();
                     return true;
@@ -64,11 +128,13 @@ namespace Parsek
                     OffTimelineMode.Clear("an unmarked save of '" + folder + "' was loaded: back on the timeline");
                     CheatTeleportTestMode.ClearPending("off-timeline-return");
                     ArmColdReturnForOffTimelineExit();
+                    offTimelineReturnCheckPending = true;
                     // OnAwake skipped its gravity restore while the save was still off.
                     GravityHackDetector.RestoreActiveHack("ParsekScenario.OnLoad(off-timeline-return)");
                     return false;
                 case OffTimelineLoadDecision.ClearOtherFolder:
                     OffTimelineMode.Clear("a load in save '" + (folder ?? "") + "'");
+                    ResetOffTimelineReturnCheck();
                     CheatTeleportTestMode.ClearPending("other-save-folder");
                     return false;
                 default:

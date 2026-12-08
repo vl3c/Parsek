@@ -473,27 +473,109 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------ entry intent and replay
 
-        [Fact]
-        public void EntryIntent_ConsumedOnlyByTheMatchingFlightLoad_AndOnlyOnce()
+        // A Game the test can hand out as the loaded-game token: never loaded, never read.
+        // HighLogic.CurrentGame reads and writes HighLogic.fetch, which is null headless.
+        private static Game CurrentGameToken()
         {
-            var teleport = CapturedTeleport.ForSetOrbit("Set Orbit button", 1, 0.1, 700000, 5, 10, 0.5, 20, 0);
-            CheatTeleportTestMode.ArmEntryIntent("career_a", teleport, 900.0);
-            Assert.True(CheatTeleportTestMode.HasEntryIntent);
-            Assert.True(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT,
-                out CapturedTeleport got, out double since));
-            Assert.Same(teleport, got);
-            Assert.Equal(900.0, since);
-            Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT, out _, out _));
+            if (HighLogic.fetch == null)
+                HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
+            Game token = (Game)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Game));
+            HighLogic.CurrentGame = token;
+            return token;
+        }
 
-            CheatTeleportTestMode.ArmEntryIntent("career_a", teleport, 900.0);
-            Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.SPACECENTER, out _, out _));
-            Assert.False(CheatTeleportTestMode.HasEntryIntent);
-            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("[CheatTeleport]")
-                && l.Contains("Teleport entry intent dropped"));
+        [Fact]
+        public void EntryIntent_ConsumedByTheReturnSaveFlightLoad_OnceAndOnlyThen()
+        {
+            float now = 100f;
+            CheatTeleportTestMode.RealtimeForTesting = () => now;
+            HighLogic priorFetch = HighLogic.fetch;
+            try
+            {
+                var teleport = CapturedTeleport.ForSetOrbit("Set Orbit button", 1, 0.1, 700000, 5, 10, 0.5, 20, 0);
+                Game reload = CurrentGameToken();
+                CheatTeleportTestMode.ArmEntryIntent("career_a", OffTimelineMode.ReturnSaveName, reload, teleport, 900.0);
+                now = 112f;
+                Assert.True(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT,
+                    out CapturedTeleport got, out double since));
+                Assert.Same(teleport, got);
+                Assert.Equal(900.0, since);
+                Assert.Contains(logLines, l => l.Contains("[INFO][CheatTeleport]")
+                    && l.Contains("Teleport entry intent consumed by the entry reload: save='career_a' scene=FLIGHT")
+                    && l.Contains("returnSaveLoad=True elapsed=12.00s"));
+                // Once only.
+                Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT, out _, out _));
+            }
+            finally
+            {
+                if (HighLogic.fetch != null)
+                    HighLogic.CurrentGame = null;
+                HighLogic.fetch = priorFetch;
+            }
+        }
 
-            CheatTeleportTestMode.ArmEntryIntent("career_a", teleport, 900.0);
-            Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent("career_b", GameScenes.FLIGHT, out _, out _));
-            Assert.Contains(logLines, l => l.Contains("[CheatTeleport]") && l.Contains("Teleport entry intent armed: save='career_a'"));
+        // catches: an intent whose entry LoadScene never ran replaying the teleport on a later
+        // FLIGHT load of that folder (another save, a quickload, a load minutes later).
+        [Theory]
+        [InlineData("scene", "NotFlight")]
+        [InlineData("folder", "OtherSaveFolder")]
+        [InlineData("game", "NotTheReturnSaveLoad")]
+        [InlineData("late", "Expired")]
+        public void EntryIntent_AnyOtherLoad_DropsItWithItsReason(string what, string expected)
+        {
+            float now = 100f;
+            CheatTeleportTestMode.RealtimeForTesting = () => now;
+            HighLogic priorFetch = HighLogic.fetch;
+            try
+            {
+                var teleport = CapturedTeleport.ForSetOrbit("Set Orbit button", 1, 0.1, 700000, 5, 10, 0.5, 20, 0);
+                Game reload = CurrentGameToken();
+                CheatTeleportTestMode.ArmEntryIntent("career_a", OffTimelineMode.ReturnSaveName, reload, teleport, 900.0);
+                string folder = "career_a";
+                GameScenes scene = GameScenes.FLIGHT;
+                switch (what)
+                {
+                    case "scene": scene = GameScenes.SPACECENTER; break;
+                    case "folder": folder = "career_b"; break;
+                    case "game": CurrentGameToken(); break;
+                    case "late": now = 100f + (float)CheatTeleportTestMode.EntryIntentTtlSeconds + 1f; break;
+                }
+                Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent(folder, scene, out CapturedTeleport got, out _));
+                Assert.Null(got);
+                Assert.False(CheatTeleportTestMode.HasEntryIntent);
+                Assert.Contains(logLines, l => l.Contains("[WARN][CheatTeleport]")
+                    && l.Contains("Teleport entry intent dropped: reason=" + expected + " "));
+                // The seam's CheatTeleport step reads the drop as an entry failure.
+                Assert.Equal(CheatTeleportTestMode.OutcomeIntentDroppedPrefix + expected,
+                    CheatTeleportTestMode.LastOutcome);
+            }
+            finally
+            {
+                if (HighLogic.fetch != null)
+                    HighLogic.CurrentGame = null;
+                HighLogic.fetch = priorFetch;
+            }
+        }
+
+        [Fact]
+        public void EvaluateEntryIntent_Table()
+        {
+            Guid run = Guid.NewGuid();
+            Func<Guid, string, GameScenes, bool, float, TeleportEntryIntentVerdict> eval =
+                (process, folder, scene, returnLoad, now) => CheatTeleportTestMode.EvaluateEntryIntent(
+                    run, "career_a", 10f, process, folder, scene, returnLoad, now);
+            Assert.Equal(TeleportEntryIntentVerdict.Consume, eval(run, "career_a", GameScenes.FLIGHT, true, 10f));
+            Assert.Equal(TeleportEntryIntentVerdict.Consume, eval(run, "career_a", GameScenes.FLIGHT, true, 70f));
+            // A clock that went back reads as fresh.
+            Assert.Equal(TeleportEntryIntentVerdict.Consume, eval(run, "career_a", GameScenes.FLIGHT, true, 5f));
+            Assert.Equal(TeleportEntryIntentVerdict.Expired, eval(run, "career_a", GameScenes.FLIGHT, true, 70.5f));
+            Assert.Equal(TeleportEntryIntentVerdict.StaleCrossRun, eval(Guid.NewGuid(), "career_a", GameScenes.FLIGHT, true, 10f));
+            Assert.Equal(TeleportEntryIntentVerdict.OtherSaveFolder, eval(run, "career_b", GameScenes.FLIGHT, true, 10f));
+            Assert.Equal(TeleportEntryIntentVerdict.OtherSaveFolder, eval(run, null, GameScenes.FLIGHT, true, 10f));
+            Assert.Equal(TeleportEntryIntentVerdict.NotFlight, eval(run, "career_a", GameScenes.SPACECENTER, true, 10f));
+            Assert.Equal(TeleportEntryIntentVerdict.NotTheReturnSaveLoad, eval(run, "career_a", GameScenes.FLIGHT, false, 10f));
+            // The process check comes first: a cross-run intent never reads as anything else.
+            Assert.Equal(TeleportEntryIntentVerdict.StaleCrossRun, eval(Guid.NewGuid(), "career_b", GameScenes.SPACECENTER, false, 99f));
         }
 
         [Fact]
@@ -511,18 +593,46 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(true, true, true, false, 0.0, "Run")]
-        [InlineData(true, true, true, true, 0.0, "Wait")]
-        [InlineData(true, true, true, true, 10.0, "Run")]
-        [InlineData(true, false, false, false, 5.0, "Wait")]
-        [InlineData(false, false, false, false, 59.0, "Wait")]
-        [InlineData(false, false, false, false, 60.0, "GiveUp")]
-        [InlineData(true, true, false, false, 60.0, "GiveUp")]
-        public void DecideReplayStep_Table(bool flight, bool ready, bool vessel, bool packed, double waited,
-            string expectedName)
+        [InlineData(true, true, true, true, false, 0.0, "Run")]
+        [InlineData(true, true, true, true, true, 0.0, "Wait")]
+        [InlineData(true, true, true, true, true, 10.0, "Run")]
+        [InlineData(true, false, false, false, false, 5.0, "Wait")]
+        [InlineData(false, false, false, false, false, 59.0, "Wait")]
+        [InlineData(false, false, false, false, false, 60.0, "GiveUp")]
+        [InlineData(true, true, false, true, false, 60.0, "GiveUp")]
+        // catches: a replay before stock's PostInit captured the revert snapshot, so Revert to
+        // Launch of a pad vessel lands in the teleported spot; the unpack fallback does not
+        // bypass it either.
+        [InlineData(true, true, true, false, false, 0.0, "Wait")]
+        [InlineData(true, true, true, false, true, 30.0, "Wait")]
+        [InlineData(true, true, true, false, false, 60.0, "GiveUp")]
+        public void DecideReplayStep_Table(bool flight, bool ready, bool vessel, bool postInit, bool packed,
+            double waited, string expectedName)
         {
             var expected = (TeleportReplayStep)Enum.Parse(typeof(TeleportReplayStep), expectedName);
-            Assert.Equal(expected, CheatTeleportTestMode.DecideReplayStep(flight, ready, vessel, packed, waited));
+            Assert.Equal(expected, CheatTeleportTestMode.DecideReplayStep(flight, ready, vessel, postInit, packed, waited));
+        }
+
+        [Fact]
+        public void PostInitCaptured_OnlyANewSnapshotCounts()
+        {
+            object last = new object();
+            Assert.False(CheatTeleportTestMode.IsPostInitCaptured(null, null));
+            Assert.False(CheatTeleportTestMode.IsPostInitCaptured(null, last));
+            Assert.False(CheatTeleportTestMode.IsPostInitCaptured(last, last));
+            Assert.True(CheatTeleportTestMode.IsPostInitCaptured(new object(), last));
+            Assert.True(CheatTeleportTestMode.IsPostInitCaptured(new object(), null));
+        }
+
+        [Fact]
+        public void SetPendingReplay_RemembersTheLastFlightsSnapshotAndSaysWhatItWaitsFor()
+        {
+            object last = new object();
+            CheatTeleportTestMode.PostInitStateForTesting = () => last;
+            CheatTeleportTestMode.SetPendingReplay(CapturedTeleport.ForSetOrbit("Set Orbit button", 1, 0.1, 700000, 5, 10, 0.5, 20, 0));
+            Assert.True(CheatTeleportTestMode.HasPendingReplay);
+            Assert.Contains(logLines, l => l.Contains("[INFO][CheatTeleport]")
+                && l.Contains("Teleport replay pending after the entry reload (waits for stock's revert snapshot, then the unpack): previousPostInit=True"));
         }
 
         [Fact]

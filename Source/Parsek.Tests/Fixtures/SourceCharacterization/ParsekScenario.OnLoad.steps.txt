@@ -163,6 +163,7 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=completed
 
 ## PlainRewind
@@ -257,6 +258,7 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned
 
 ## ReFlyStart
@@ -415,6 +417,7 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 
 ## DiscardReFly
@@ -578,6 +581,7 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 
 ## StockRevert
@@ -753,6 +757,7 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-revert
 
 ## QuickloadFlight
@@ -912,6 +917,7 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 
 ## InSessionOther
@@ -1069,5 +1075,6 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 

@@ -350,6 +350,8 @@ namespace Parsek.TestCommands
         void PlaceBeside(ParsedCommand cmd);
         // ----- CleanVessel (stock's auto-clean of a named unloaded vessel in FLIGHT: a recovery) -----
         void CleanVessel(ParsedCommand cmd);
+        // ----- CheatTeleport (a player Set Orbit teleport through the teleport test mode's dialog) -----
+        void CheatTeleport(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -832,6 +834,8 @@ namespace Parsek.TestCommands
                 // CleanVessel: RequiresFlight, stock's auto-clean runs on a FLIGHT vessel; the
                 // default 60 s budget (the clean is synchronous, the completion a few frames).
                 ["CleanVessel"] = VerbSceneRequirement.RequiresFlight,
+                // CheatTeleport: RequiresFlight, the Set Orbit page teleports the active vessel.
+                ["CheatTeleport"] = VerbSceneRequirement.RequiresFlight,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -1121,6 +1125,9 @@ namespace Parsek.TestCommands
                 // CleanVessel recovers a vessel: never over a LoadGame's scene change or a
                 // re-fly merge journal mid-finalize (a live Re-Fly session itself is fine).
                 case "CleanVessel":
+                // CheatTeleport writes a save and reloads the flight: never over a LoadGame's
+                // scene change or a re-fly merge journal mid-finalize.
+                case "CheatTeleport":
                 // The Tracking Station route changes scene through stock's own save + load:
                 // never over a LoadGame's scene change or a re-fly merge journal mid-finalize.
                 case "GoToTrackingStation":
@@ -1382,6 +1389,11 @@ namespace Parsek.TestCommands
         /// unmeasured: the verb has not flown yet.</summary>
         internal const double RewatchSeconds = TestCommandRewatch.BudgetSeconds;
 
+        /// <summary>CheatTeleport (confirm=1): the return save's write, the entry reload's flight
+        /// start, stock's PostInit and the unpack wait (<see cref="TestCommandCheatTeleport.BudgetSeconds"/>),
+        /// unmeasured: the verb has not flown yet.</summary>
+        internal const double CheatTeleportSeconds = TestCommandCheatTeleport.BudgetSeconds;
+
         /// <summary>EvaGroundScience (coverage wave 10): not-eva defer + the place gate
         /// (kerbal landed and standing) + the preview build + the confirm presses and
         /// face-away re-turns + the ground vessel load, or the pick-up's retract animation +
@@ -1550,6 +1562,8 @@ namespace Parsek.TestCommands
                     return FarWatchSeconds;
                 case "Rewatch":
                     return RewatchSeconds;
+                case "CheatTeleport":
+                    return CheatTeleportSeconds;
                 case "EvaGroundScience":
                     return EvaGroundScienceSeconds;
                 case "ExitToSpaceCenter":

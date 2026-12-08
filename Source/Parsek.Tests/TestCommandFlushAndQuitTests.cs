@@ -95,6 +95,8 @@ namespace Parsek.Tests
         [InlineData("PlaceBeside", true)]
         // CleanVessel recovers a vessel.
         [InlineData("CleanVessel", true)]
+        // CheatTeleport writes the return save, reloads the flight and teleports the vessel.
+        [InlineData("CheatTeleport", true)]
         // PartParitySweep spawns and removes vessels.
         [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)

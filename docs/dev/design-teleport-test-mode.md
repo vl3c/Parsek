@@ -97,7 +97,18 @@ Additive keys and child: no format bump (`design-save-format-policy.md`).
   (a full on-timeline OnSave; a failure refuses the teleport and stays on the timeline) -> arm the
   entry intent (save folder, captured arguments, target vessel by `Vessel.id`) -> load the return
   save and start the flight on its active vessel (stock's quickload shape; the call site is
-  registered in `LoadReconcilePolicy.KnownLoadInitiators`).
+  registered in `LoadReconcilePolicy.KnownLoadInitiators`). The confirm only queues the entry;
+  it runs on the scenario module's next `Update`, the frame after the dialog callback, as
+  `RewindInvoker` and Mission Rewatch run their loads.
+- **The entry intent is stamped** with `ParsekProcess.ProcessSessionId`, the save folder, the
+  return save's name, the arm frame and real time, and the `Game` the entry's `LoadGame` returned.
+  Stock's `FlightDriver.StartAndFocusVessel(Game)` runs `Game.Load` on that object, which sets
+  `HighLogic.CurrentGame` before the scenario modules load, so the entry reload's OnLoad sees it as
+  the current game and no other load does. The next OnLoad consumes the intent only for that load
+  (pure `CheatTeleportTestMode.EvaluateEntryIntent`: this process, this folder, FLIGHT, the return
+  save's game, within 60 s of real time); any other load drops it with a Warn naming the verdict
+  (`StaleCrossRun`, `OtherSaveFolder`, `NotFlight`, `NotTheReturnSaveLoad`, `Expired`), so a
+  stale intent never takes a later load off the timeline.
 - **OnLoad:** ahead of the game-mode gate, a node carrying `offTimeline`, or the armed entry
   intent, sets the off-timeline state for that save folder and stashes the marked node (for the
   intent: the loaded node nested under `OFF_TIMELINE_HELD` plus the marker keys), then takes the
@@ -108,12 +119,24 @@ Additive keys and child: no format bump (`design-save-format-policy.md`).
   the marker keys alone, so the save still reads as off.
 - **Teleport replay:** at flight ready after the entry load, the captured call runs once under a
   bypass flag (Set Orbit and Set Position also reset the terrain shader offset as stock does).
-  It waits for the reloaded vessel to unpack (at most 10 s, then runs anyway) and gives up after
-  60 s without a flight. One message says it ran or why not (a Rendezvous target no longer in
+  It first waits for stock's revert snapshot: `FlightDriver.PostInit` captures
+  `FlightDriver.PostInitState` a few frames after the flight starts, and a replay before it would
+  make Revert to Launch return to the teleported spot. The replay remembers the snapshot the
+  entry OnLoad saw (the previous flight's) and runs only once stock replaced it, logging the
+  capture once. Then it waits for the reloaded vessel to unpack (at most 10 s, then runs anyway)
+  and gives up after 60 s without a started flight. One message says it ran or why not (a Rendezvous target no longer in
   the save); the player can click again (no dialog off the timeline).
 - **Exit:** an OnLoad of an unmarked node in an off-timeline save folder clears the state, arms a
   Cold return (as Mission Rewatch's `ArmColdReturnForRewatch`, cold reason `off-timeline-return`),
-  re-runs the Hack Gravity restore, and loads Cold. The state is keyed by save folder and cleared
+  re-runs the Hack Gravity restore, and loads Cold. The entry OnLoad records the committed
+  recording, tree and ledger row counts still in memory (the timeline the return save was written
+  from); the Cold return's OnLoad logs `Off-timeline return timeline check: ... equal=` against
+  what it loaded (a Warn when they differ; `unknown` for a marked save loaded later, with no entry
+  counts).
+- **Messages:** the refusal messages, the entry-failure messages and the marked-save load notice
+  (at most once per load event that puts a save off the timeline: an OnLoad of a marked node in a
+  folder already off stays quiet) are covered by the owner request that approved the dialog; the
+  replay outcome is an event message. The state is keyed by save folder and cleared
   at the main menu, so it never leaks into another save.
 - **Files:** nothing under `saves/<save>/Parsek/` is written while off (every writer hangs off a
   gated entry point after the inert load).
@@ -154,6 +177,19 @@ Additive keys and child: no format bump (`design-save-format-policy.md`).
 
 ## 7. Proof
 
+Owner calls left as built:
+
+- The difficulty settings `CanQuickSave` / `CanQuickLoad` are not consulted. The return save and
+  its load are Parsek's own, and the player's way back is the return save; whether a game that
+  disables quicksave and quickload may still teleport this way is an owner call. Stock's F5 rule
+  (`QuickSaveLoad.QuickSaveClearToSave`) is consulted.
+- `ExecuteEntry` runs from the scenario module's `Update` (the `RewindInvoker` / Mission Rewatch
+  precedent: a confirm queues, the next frame loads). A next-frame coroutine on a non-scenario host
+  was not simple: the one such host, `WarpToTimeConsumer.RunNextFrame`, runs its action at once
+  when its instance is missing, which would run the save and the reload inside the dialog
+  callback, and a second host would add a second entry path and a facts-reader edge.
+
+
 xUnit: the entry refusal table, marker round trip (OnSave off = stash; null stash writes nothing
 and warns), the off-to-on Cold classification, `ParsekGameModeGate` third reason and folder
 keying, the collector counting a nested node, the exit gravity restore, the hook scope (a direct
@@ -162,4 +198,16 @@ call opens no dialog). In game (`CheatMenuBlocks`): the hooks are bound; a direc
 teleport, earn money and a milestone, visit the Space Center, load the return save, ledger and
 recordings equal the pre-teleport state, sidecars unchanged). Built: the xUnit cells
 (`CheatTeleportTestModeTests`) and the two in-game cells (`CheatTeleportTestModeInGameTests`,
-CHEAT-1 pins them). The round-trip lane is not written yet.
+CHEAT-1 pins them), the stale-intent table (`EvaluateEntryIntent`), the replay's wait for stock's
+revert snapshot (`DecideReplayStep`, `IsPostInitCaptured`), and real headless OnLoad cells
+(`ParsekScenarioOnLoadStepOrderTests.OffTimeline.cs`): the return load of an unmarked node is a
+full Cold load that leaves the mode and runs the timeline check; the entry reload goes inert, holds
+the loaded node under the marker and pends the replay; a marked save with no state goes inert,
+keeps its node and announces once per load event; a marked or unmarked save of another folder.
+Lane `CHEAT-2-teleport-round-trip` (nightly, stock-minimal, `ike-orbit-recorded`), through the
+automation-only seam verb `CheatTeleport op=orbit body= sma= confirm=1` (it opens the player scope
+and calls stock's `SetShipOrbit`, so the dialog opens as for the button, and presses Teleport):
+teleport, the Space Center while inert, load the return save, `equal=true`. Not flown yet. The
+lane does not earn money or a milestone off the timeline: no seam verb runs a stock action while
+Parsek is inert that the return could be shown to drop, so "the off-timeline gains are gone" has
+xUnit proof only.

@@ -845,3 +845,4 @@ C:SafeCommittedRecordingCount
 C:WriteLoadTiming
 C:ParsekLog.Verbose
 C:ctx.FormatPhaseTrace
+C:LogOffTimelineReturnCheckIfPending

@@ -1181,6 +1181,7 @@ namespace Parsek
                 ctx.LoadedRecordingCount = SafeCommittedRecordingCount();
                 WriteLoadTiming(sw, ctx.LoadedRecordingCount, ctx.Phase, ctx.Status);
                 ParsekLog.Verbose(LoadReconcilePolicy.LogTag, ctx.FormatPhaseTrace());
+                LogOffTimelineReturnCheckIfPending(ctx.Status);
             }
         }
 

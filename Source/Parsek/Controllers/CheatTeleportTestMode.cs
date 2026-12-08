@@ -133,6 +133,26 @@ namespace Parsek
     }
 
     /// <summary>
+    /// What an OnLoad does with an armed entry intent (<see cref="CheatTeleportTestMode.EvaluateEntryIntent"/>).
+    /// Every value but <see cref="Consume"/> drops the intent with a logged reason.
+    /// </summary>
+    internal enum TeleportEntryIntentVerdict
+    {
+        /// <summary>This load is the entry reload: consume the intent and go off the timeline.</summary>
+        Consume = 0,
+        /// <summary>Armed in another process (cannot happen for a static, checked anyway).</summary>
+        StaleCrossRun,
+        /// <summary>The load is in another save folder.</summary>
+        OtherSaveFolder,
+        /// <summary>The load does not land in FLIGHT.</summary>
+        NotFlight,
+        /// <summary>The loaded game is not the one the entry read from the return save.</summary>
+        NotTheReturnSaveLoad,
+        /// <summary>The load came later than <see cref="CheatTeleportTestMode.EntryIntentTtlSeconds"/> after the arm.</summary>
+        Expired,
+    }
+
+    /// <summary>
     /// The teleport test mode (design-teleport-test-mode.md, owner request 2026-12-08): a player
     /// teleport from the stock cheat menu in a Parsek game opens a confirm dialog; Teleport
     /// writes the return save, reloads it into flight with Parsek off (<see cref="OffTimelineMode"/>,
@@ -150,24 +170,72 @@ namespace Parsek
         internal const double ReplayUnpackWaitSeconds = 10.0;
         /// <summary>Seconds the replay waits for a flight with an active vessel before giving up.</summary>
         internal const double ReplayGiveUpSeconds = 60.0;
+        /// <summary>
+        /// Real seconds between the entry intent's arm and the entry reload's OnLoad: a flight
+        /// scene load from a large or modded save takes tens of seconds; the loaded-game identity
+        /// check already names the load, so the window only bounds a load that never came.
+        /// </summary>
+        internal const double EntryIntentTtlSeconds = 60.0;
+
+        /// <summary>Outcome tokens (<see cref="LastOutcome"/>): the replay ran off the timeline.</summary>
+        internal const string OutcomeReplayed = "replayed";
+        internal const string OutcomeRefusedPrefix = "refused:";
+        internal const string OutcomeEntryFailedPrefix = "entry-failed:";
+        internal const string OutcomeIntentDroppedPrefix = "intent-dropped:";
+        internal const string OutcomeReplayFailedPrefix = "replay-failed:";
+        internal const string OutcomeReplayGaveUp = "replay-gave-up";
 
         private sealed class EntryIntent
         {
             public string SaveFolder;
+            public string ReturnSave;
             public CapturedTeleport Teleport;
             public double SinceUT;
+            public Guid ProcessSessionId;
+            public float ArmedRealtime;
+            public int ArmedFrame;
+            // The Game the entry's LoadGame read from the return save. Stock's
+            // FlightDriver.StartAndFocusVessel(Game) runs Game.Load on that very object, which
+            // sets HighLogic.CurrentGame before the scenario modules load, so the entry reload's
+            // OnLoad sees it as the current game and no other load does.
+            public object LoadedGame;
         }
 
         private static CapturedTeleport pendingConfirm;
         private static EntryIntent entryIntent;
         private static CapturedTeleport pendingReplay;
         private static double pendingReplayWaitedSeconds;
+        // FlightDriver.PostInitState when the entry reload's OnLoad handed over the replay: the
+        // previous flight's revert snapshot. The replay waits until stock replaces it.
+        private static object postInitStateAtEntry;
+        private static bool postInitCaptureLogged;
         private static int dialogsShown;
+        // The last outcome of a confirmed or refused teleport, and a count that moves with each
+        // one: the automation seam's CheatTeleport step polls them (process lifetime).
+        private static int outcomeSeq;
+        private static string lastOutcome;
+
+        /// <summary>Test seam for the real-time clock (null in game).</summary>
+        internal static Func<float> RealtimeForTesting;
+        /// <summary>Test seam for <c>FlightDriver.PostInitState</c> (null in game).</summary>
+        internal static Func<object> PostInitStateForTesting;
 
         /// <summary>Confirm dialogs opened this process (the in-game test reads it).</summary>
         internal static int DialogsShown => dialogsShown;
         internal static bool HasPendingReplay => pendingReplay != null;
         internal static bool HasEntryIntent => entryIntent != null;
+        /// <summary>Moves by one with every recorded outcome.</summary>
+        internal static int OutcomeSeq => outcomeSeq;
+        /// <summary>The last outcome token, or null before the first.</summary>
+        internal static string LastOutcome => lastOutcome;
+
+        internal static void RecordOutcome(string outcome)
+        {
+            outcomeSeq++;
+            lastOutcome = outcome;
+            ParsekLog.Verbose(Tag, "Teleport outcome recorded: seq="
+                + outcomeSeq.ToString(CultureInfo.InvariantCulture) + " outcome=" + (outcome ?? "null"));
+        }
 
         // ------------------------------------------------------------ pure
 
@@ -216,11 +284,18 @@ namespace Parsek
                 + " Loading that save, or any save from before now, takes you back to your timeline.";
         }
 
-        /// <summary>Pure: what the replay does this frame.</summary>
+        /// <summary>
+        /// Pure: what the replay does this frame. It runs only once stock's flight start captured
+        /// its revert snapshot (<c>FlightDriver.PostInit</c> sets <c>PostInitState</c> right
+        /// before <c>onFlightReady</c>), so Revert to Launch of a pad vessel returns to the pad,
+        /// never to the teleported spot; then it waits for the vessel to unpack (at most
+        /// <see cref="ReplayUnpackWaitSeconds"/> in all).
+        /// </summary>
         internal static TeleportReplayStep DecideReplayStep(
-            bool sceneIsFlight, bool flightReady, bool hasActiveVessel, bool vesselPacked, double waitedSeconds)
+            bool sceneIsFlight, bool flightReady, bool hasActiveVessel, bool postInitCaptured,
+            bool vesselPacked, double waitedSeconds)
         {
-            if (sceneIsFlight && flightReady && hasActiveVessel
+            if (sceneIsFlight && flightReady && hasActiveVessel && postInitCaptured
                 && (!vesselPacked || waitedSeconds >= ReplayUnpackWaitSeconds))
                 return TeleportReplayStep.Run;
             if (waitedSeconds >= ReplayGiveUpSeconds)
@@ -240,17 +315,64 @@ namespace Parsek
 
         // ------------------------------------------------------------ entry intent
 
-        /// <summary>Arms the entry intent the next OnLoad consumes (before the reload starts).</summary>
-        internal static void ArmEntryIntent(string saveFolder, CapturedTeleport teleport, double sinceUT)
+        /// <summary>
+        /// Pure: whether this load is the entry reload the intent was armed for: the same
+        /// process, the same save folder, a FLIGHT load of the game the entry read from the
+        /// return save, within <see cref="EntryIntentTtlSeconds"/> real seconds of the arm.
+        /// </summary>
+        internal static TeleportEntryIntentVerdict EvaluateEntryIntent(
+            Guid armedProcess, string armedFolder, float armedRealtime,
+            Guid currentProcess, string currentFolder, GameScenes scene, bool loadIsTheReturnSave,
+            float nowRealtime)
         {
-            entryIntent = new EntryIntent { SaveFolder = saveFolder, Teleport = teleport, SinceUT = sinceUT };
-            ParsekLog.Info(Tag, "Teleport entry intent armed: save='" + (saveFolder ?? "") + "' sinceUT="
-                + OffTimelineMode.FormatUt(sinceUT) + " " + (teleport != null ? teleport.Describe() : "teleport=null"));
+            if (armedProcess != currentProcess)
+                return TeleportEntryIntentVerdict.StaleCrossRun;
+            if (string.IsNullOrEmpty(currentFolder)
+                || !string.Equals(armedFolder, currentFolder, StringComparison.Ordinal))
+                return TeleportEntryIntentVerdict.OtherSaveFolder;
+            if (scene != GameScenes.FLIGHT)
+                return TeleportEntryIntentVerdict.NotFlight;
+            if (!loadIsTheReturnSave)
+                return TeleportEntryIntentVerdict.NotTheReturnSaveLoad;
+            // A negative elapsed time (a clock that went back) reads as fresh.
+            double elapsed = (double)nowRealtime - (double)armedRealtime;
+            if (elapsed > EntryIntentTtlSeconds)
+                return TeleportEntryIntentVerdict.Expired;
+            return TeleportEntryIntentVerdict.Consume;
         }
 
         /// <summary>
-        /// Consumed by every OnLoad: true only when the armed intent names
-        /// <paramref name="saveFolder"/> and the load lands in FLIGHT.
+        /// Arms the entry intent the next OnLoad consumes (before the reload starts), stamped
+        /// with the process, the save folder, the return save, the game the entry read from it
+        /// and the real time and frame of the arm.
+        /// </summary>
+        internal static void ArmEntryIntent(string saveFolder, string returnSave, object loadedGame,
+            CapturedTeleport teleport, double sinceUT)
+        {
+            entryIntent = new EntryIntent
+            {
+                SaveFolder = saveFolder,
+                ReturnSave = string.IsNullOrEmpty(returnSave) ? OffTimelineMode.ReturnSaveName : returnSave,
+                LoadedGame = loadedGame,
+                Teleport = teleport,
+                SinceUT = sinceUT,
+                ProcessSessionId = ParsekProcess.ProcessSessionId,
+                ArmedRealtime = RealNow(),
+                ArmedFrame = FrameNow(),
+            };
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(Tag, "Teleport entry intent armed: save='" + (saveFolder ?? "") + "' returnSave='"
+                + entryIntent.ReturnSave + "' game=" + (loadedGame != null) + " sinceUT="
+                + OffTimelineMode.FormatUt(sinceUT) + " realtime=" + entryIntent.ArmedRealtime.ToString("F2", ic)
+                + " frame=" + entryIntent.ArmedFrame.ToString(ic) + " ttl="
+                + EntryIntentTtlSeconds.ToString("F0", ic) + "s "
+                + (teleport != null ? teleport.Describe() : "teleport=null"));
+        }
+
+        /// <summary>
+        /// Consumed by every OnLoad: true only when the armed intent passes
+        /// <see cref="EvaluateEntryIntent"/> for this load; any other verdict drops it with a
+        /// line naming why.
         /// </summary>
         internal static bool TryConsumeEntryIntent(string saveFolder, GameScenes scene,
             out CapturedTeleport teleport, out double sinceUT)
@@ -261,19 +383,66 @@ namespace Parsek
             entryIntent = null;
             if (intent == null)
                 return false;
-            bool matches = scene == GameScenes.FLIGHT
-                && !string.IsNullOrEmpty(saveFolder)
-                && string.Equals(intent.SaveFolder, saveFolder, StringComparison.Ordinal);
-            if (!matches)
+            object currentGame = ReadCurrentGameCore();
+            bool returnSaveLoad = intent.LoadedGame != null && ReferenceEquals(currentGame, intent.LoadedGame);
+            float now = RealNow();
+            TeleportEntryIntentVerdict verdict = EvaluateEntryIntent(
+                intent.ProcessSessionId, intent.SaveFolder, intent.ArmedRealtime,
+                ParsekProcess.ProcessSessionId, saveFolder, scene, returnSaveLoad, now);
+            var ic = CultureInfo.InvariantCulture;
+            string detail = "save='" + (saveFolder ?? "") + "' scene=" + scene
+                + " intentSave='" + (intent.SaveFolder ?? "") + "' returnSave='" + (intent.ReturnSave ?? "")
+                + "' returnSaveLoad=" + returnSaveLoad
+                + " elapsed=" + ((double)now - intent.ArmedRealtime).ToString("F2", ic) + "s"
+                + " frames=" + (FrameNow() - intent.ArmedFrame).ToString(ic);
+            if (verdict != TeleportEntryIntentVerdict.Consume)
             {
-                ParsekLog.Warn(Tag, "Teleport entry intent dropped: this load is not the entry reload (save='"
-                    + (saveFolder ?? "") + "' scene=" + scene + ", intent save='" + (intent.SaveFolder ?? "") + "')");
+                ParsekLog.Warn(Tag, "Teleport entry intent dropped: reason=" + verdict
+                    + " (this load is not the entry reload) " + detail);
+                RecordOutcome(OutcomeIntentDroppedPrefix + verdict);
                 return false;
             }
             teleport = intent.Teleport;
             sinceUT = intent.SinceUT;
-            ParsekLog.Info(Tag, "Teleport entry intent consumed by the entry reload: save='" + saveFolder + "'");
+            ParsekLog.Info(Tag, "Teleport entry intent consumed by the entry reload: " + detail);
             return true;
+        }
+
+        private static float RealNow()
+        {
+            return RealtimeForTesting != null ? RealtimeForTesting() : ReadRealtimeCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadRealtimeCore()
+        {
+            return Time.realtimeSinceStartup;
+        }
+
+        // Logged only: a headless host has no frame counter.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int FrameNow()
+        {
+            if (RealtimeForTesting != null)
+                return 0;
+            return Time.frameCount;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static object ReadCurrentGameCore()
+        {
+            return HighLogic.CurrentGame;
+        }
+
+        private static object ReadPostInitState()
+        {
+            return PostInitStateForTesting != null ? PostInitStateForTesting() : ReadPostInitStateCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static object ReadPostInitStateCore()
+        {
+            return FlightDriver.PostInitState;
         }
 
         /// <summary>The entry load hands the captured teleport to the flight's replay.</summary>
@@ -281,8 +450,20 @@ namespace Parsek
         {
             pendingReplay = teleport;
             pendingReplayWaitedSeconds = 0.0;
-            ParsekLog.Info(Tag, "Teleport replay pending after the entry reload: "
+            // The entry reload's OnLoad runs inside FlightDriver.Start, before its PostInit
+            // coroutine captures this flight's revert snapshot: the one held now is the last
+            // flight's.
+            postInitStateAtEntry = ReadPostInitState();
+            postInitCaptureLogged = false;
+            ParsekLog.Info(Tag, "Teleport replay pending after the entry reload (waits for stock's revert"
+                + " snapshot, then the unpack): previousPostInit=" + (postInitStateAtEntry != null) + " "
                 + (teleport != null ? teleport.Describe() : "teleport=null"));
+        }
+
+        /// <summary>Pure: stock captured this flight's revert snapshot since the entry load.</summary>
+        internal static bool IsPostInitCaptured(object postInitNow, object postInitAtEntry)
+        {
+            return postInitNow != null && !ReferenceEquals(postInitNow, postInitAtEntry);
         }
 
         /// <summary>Clears every pending piece (main menu, tests).</summary>
@@ -293,6 +474,8 @@ namespace Parsek
             entryIntent = null;
             pendingReplay = null;
             pendingReplayWaitedSeconds = 0.0;
+            postInitStateAtEntry = null;
+            postInitCaptureLogged = false;
             if (any)
                 ParsekLog.Info(Tag, "Teleport test mode pending state cleared: reason=" + (reason ?? "?"));
         }
@@ -303,7 +486,13 @@ namespace Parsek
             entryIntent = null;
             pendingReplay = null;
             pendingReplayWaitedSeconds = 0.0;
+            postInitStateAtEntry = null;
+            postInitCaptureLogged = false;
             dialogsShown = 0;
+            outcomeSeq = 0;
+            lastOutcome = null;
+            RealtimeForTesting = null;
+            PostInitStateForTesting = null;
         }
 
         // ------------------------------------------------------------ live
@@ -335,6 +524,7 @@ namespace Parsek
         private static void Refuse(TeleportEntryRefusal refusal, string stage)
         {
             ParsekLog.Info(Tag, "Teleport refused at " + stage + ": reason=" + refusal);
+            RecordOutcome(OutcomeRefusedPrefix + refusal);
             PostRefusalMessage(RefusalMessage(refusal));
         }
 
@@ -404,6 +594,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(folder))
             {
                 ParsekLog.Warn(Tag, "Teleport entry stopped: no save folder");
+                RecordOutcome(OutcomeEntryFailedPrefix + "no-save-folder");
                 PostRefusalMessage("Teleport cancelled: the game has no save folder.");
                 return;
             }
@@ -426,6 +617,7 @@ namespace Parsek
             {
                 ParsekLog.Warn(Tag, "Teleport entry stopped: the return save '" + OffTimelineMode.ReturnSaveName
                     + "' was not written; the game stays on the timeline");
+                RecordOutcome(OutcomeEntryFailedPrefix + "return-save-not-written");
                 PostRefusalMessage("Teleport cancelled: Parsek could not write the return save '"
                     + OffTimelineMode.ReturnSaveName + "'.");
                 return;
@@ -451,12 +643,13 @@ namespace Parsek
                 ParsekLog.Warn(Tag, "Teleport entry stopped: the return save did not load into a flight"
                     + " (game=" + (reload != null) + " activeIdx=" + activeIdx + " vessels=" + vesselCount
                     + "); the game stays on the timeline");
+                RecordOutcome(OutcomeEntryFailedPrefix + "return-save-not-loaded");
                 PostRefusalMessage("Teleport cancelled: Parsek could not load the return save '"
                     + OffTimelineMode.ReturnSaveName + "'.");
                 return;
             }
 
-            ArmEntryIntent(folder, teleport, ut);
+            ArmEntryIntent(folder, OffTimelineMode.ReturnSaveName, reload, teleport, ut);
             ParsekLog.Info(Tag, "Entry reload started: StartAndFocusVessel activeIdx=" + activeIdx
                 + " vessels=" + vesselCount);
             try
@@ -468,6 +661,7 @@ namespace Parsek
                 entryIntent = null;
                 ParsekLog.Warn(Tag, "Entry reload threw " + ex.GetType().Name + ": " + ex.Message
                     + "; intent dropped");
+                RecordOutcome(OutcomeEntryFailedPrefix + "reload-threw");
             }
         }
 
@@ -494,10 +688,24 @@ namespace Parsek
             bool sceneIsFlight = HighLogic.LoadedSceneIsFlight;
             bool ready = sceneIsFlight && FlightGlobals.ready;
             Vessel active = sceneIsFlight ? FlightGlobals.ActiveVessel : null;
-            TeleportReplayStep step = DecideReplayStep(sceneIsFlight, ready, active != null,
-                active != null && active.packed, pendingReplayWaitedSeconds);
+            bool postInit = sceneIsFlight && IsPostInitCaptured(ReadPostInitState(), postInitStateAtEntry);
+            if (postInit && !postInitCaptureLogged)
+            {
+                postInitCaptureLogged = true;
+                ParsekLog.Info(Tag, "Teleport replay: stock captured the flight's revert snapshot"
+                    + " (FlightDriver.PostInitState) after "
+                    + pendingReplayWaitedSeconds.ToString("F1", CultureInfo.InvariantCulture) + " s; Revert to"
+                    + " Launch returns to the reloaded spot");
+            }
+            bool packed = active != null && active.packed;
+            TeleportReplayStep step = DecideReplayStep(sceneIsFlight, ready, active != null, postInit,
+                packed, pendingReplayWaitedSeconds);
             if (step == TeleportReplayStep.Wait)
             {
+                ParsekLog.VerboseRateLimited(Tag, "replay-wait", "Teleport replay waiting: flight=" + sceneIsFlight
+                    + " ready=" + ready + " vessel=" + (active != null) + " postInit=" + postInit
+                    + " packed=" + packed + " waited="
+                    + pendingReplayWaitedSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s", 2.0);
                 pendingReplayWaitedSeconds += Time.unscaledDeltaTime;
                 return;
             }
@@ -507,7 +715,9 @@ namespace Parsek
             {
                 ParsekLog.Warn(Tag, "Teleport replay given up after "
                     + pendingReplayWaitedSeconds.ToString("F1", CultureInfo.InvariantCulture)
-                    + " s: no flight with an active vessel (scene=" + HighLogic.LoadedScene + ")");
+                    + " s: no started flight with an active vessel (scene=" + HighLogic.LoadedScene
+                    + " ready=" + ready + " vessel=" + (active != null) + " postInit=" + postInit + ")");
+                RecordOutcome(OutcomeReplayGaveUp);
                 PostReplayOutcome(FormatReplayOutcome(false, "the flight did not start"));
                 return;
             }
@@ -515,12 +725,16 @@ namespace Parsek
             if (failure == null)
             {
                 ParsekLog.Info(Tag, "Teleport replayed off the timeline: " + teleport.Describe()
-                    + " vessel='" + active.vesselName + "' body=" + (active.mainBody != null ? active.mainBody.name : "?"));
+                    + " vessel='" + active.vesselName + "' body=" + (active.mainBody != null ? active.mainBody.name : "?")
+                    + " postInit=captured packed=" + packed + " waited="
+                    + pendingReplayWaitedSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s");
+                RecordOutcome(OutcomeReplayed);
                 PostReplayOutcome(FormatReplayOutcome(true, null));
             }
             else
             {
                 ParsekLog.Warn(Tag, "Teleport replay failed: " + failure + " " + teleport.Describe());
+                RecordOutcome(OutcomeReplayFailedPrefix + failure);
                 PostReplayOutcome(FormatReplayOutcome(false, failure));
             }
         }
