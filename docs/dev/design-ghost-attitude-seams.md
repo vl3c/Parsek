@@ -257,4 +257,6 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   and the body-fixed frames in one frame. Filed as todo LOOP-BODY-FIXED-PHASE-MISMATCH (a loop
   placement question older than this feature). GA-2 cannot fly the plain replay on its host,
   which has no launch save and a clock past the burn; its cycle 3 (Minmus's extra turn 3.7 deg)
-  is the cheapest near-clean alternative.
+  is the cheapest near-clean alternative. Fixed 2026-12-08 by timing (option C): the loop
+  locks Minmus's turn, so GA-2's first relaunch is that cycle 3; the residue the Loose band
+  admits there (3.7 deg, about 6.4 km) still skips the warp-out seam as a teleport.

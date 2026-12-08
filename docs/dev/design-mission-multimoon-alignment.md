@@ -203,6 +203,12 @@ relative leg anchored to the live moon while the approach flew to the recorded o
   into it; a non-locked moon landing is a second period the scan accepts or declines with
   amber, D4). A target landing with alignment on keeps the shipped rotation hold: the
   on-camera landing wins, and for Duna the rotation equals Ike's period anyway.
+  A DestRotation that comes only from an off-rails burn or coast in space (no landing;
+  `DestRotationFromExoBodyFixed`, todo LOOP-BODY-FIXED-PHASE-MISMATCH) is not a landing:
+  the lone moon still takes the configuration hold, and every exo-only rotation (target or
+  moon) stays out of the D4 participant scan (`CollectConfigParticipants`), because the
+  all-or-nothing scan would otherwise decline every moon tour that burned at a moon
+  without warp. The launch-side schedule still locks those rotations (Loose, droppable).
 - **Rigid destination timeline.** The entry-referenced hold is valid only while the
   recorded in-SOI timeline is rigid, which a destination parking-loiter cut breaks (the L8
   guard in D6). `MissionLoopUnitBuilder.ComputeArrivalHoldKeepingMoonLoiterWhole` tries

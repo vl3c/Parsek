@@ -242,9 +242,12 @@ namespace Parsek.Reaim
         /// moon's orbital phase"): without it an orbit-only or moon-landing arrival takes no hold
         /// and the moon-relative replay detaches from the target-relative approach. A landing on
         /// the target with the rotation hold in force keeps the shipped rotation hold (and, for
-        /// a tidally locked moon such as Ike, aligns the moon for free). The builder reads the
-        /// same predicate to keep the destination timeline rigid (no post-entry loiter cut).
-        /// Pure.
+        /// a tidally locked moon such as Ike, aligns the moon for free). A target rotation that
+        /// comes from an off-rails exo section only (a capture burn flown without time warp, no
+        /// landing; <see cref="DestinationConstraintExtractor.DestinationConstraintSet.DestRotationFromExoBodyFixed"/>)
+        /// is not a landing: the lone moon keeps the configuration hold, which leaves that rotation
+        /// out of its scan (<see cref="CollectConfigParticipants"/>). The builder reads the same
+        /// predicate to keep the destination timeline rigid (no post-entry loiter cut). Pure.
         /// </summary>
         internal static bool UsesMoonConfigurationHold(
             DestinationConstraintExtractor.DestinationConstraintSet destSet,
@@ -255,7 +258,8 @@ namespace Parsek.Reaim
             if (destSet.ConstrainedMoonCount >= 2)
                 return true;
             return destSet.ConstrainedMoonCount == 1
-                && (!destSet.HasLandingRotation || mode == TransitedBodyRotationMode.Drop);
+                && (!destSet.HasLandingRotation || mode == TransitedBodyRotationMode.Drop
+                    || destSet.DestRotationFromExoBodyFixed);
         }
 
         /// <summary>
@@ -648,7 +652,12 @@ namespace Parsek.Reaim
 
         // Appends the valid configuration participants from one source list: Drop removes
         // TRANSITED rotations (MissionPeriodicity.IsTransitedBodyRotation, the SolveArrivalWindow
-        // filter semantics); degenerate periods are skipped.
+        // filter semantics); degenerate periods are skipped. A rotation that comes from an off-rails
+        // exo section only (PhaseConstraint.FromExoBodyFixed: a capture burn at the planet or a
+        // moon, no landing) is left out: the configuration scan is all-or-nothing (design D4), and
+        // such a period (Jool's 36,000 s turn, a non-locked moon's spin) made every fixture moon
+        // tour that aligned before decline to faithful, so the moons keep their alignment and the
+        // burn keeps the residue it had (todo LOOP-BODY-FIXED-PHASE-MISMATCH, known limit).
         private static void CollectConfigParticipants(
             IReadOnlyList<PhaseConstraint> source, TransitedBodyRotationMode mode,
             string launchBodyName, List<PhaseConstraint> into)
@@ -659,6 +668,8 @@ namespace Parsek.Reaim
                 PhaseConstraint c = source[i];
                 double p = c.PeriodSeconds;
                 if (double.IsNaN(p) || double.IsInfinity(p) || p <= 0.0)
+                    continue;
+                if (c.Kind == ConstraintKind.Rotation && c.FromExoBodyFixed)
                     continue;
                 if (mode == TransitedBodyRotationMode.Drop
                     && MissionPeriodicity.IsTransitedBodyRotation(c, launchBodyName))

@@ -161,9 +161,7 @@ namespace Parsek.Reaim
                     skippedDegenerate++;
                     continue;
                 }
-                bool transitedRotation = c.Kind == ConstraintKind.Rotation
-                    && !string.IsNullOrEmpty(launchBodyName)
-                    && c.BodyName != launchBodyName;
+                bool transitedRotation = MissionPeriodicity.IsTransitedBodyRotation(c, launchBodyName);
                 if (mode == TransitedBodyRotationMode.Drop && transitedRotation)
                 {
                     droppedRotation++;

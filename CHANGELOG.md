@@ -81,6 +81,8 @@ Not released yet.
 
 ### Fixed
 
+- **A looped mission relaunches only when a world it burned at without warp has turned back,**
+  so the burn meets its orbit. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.

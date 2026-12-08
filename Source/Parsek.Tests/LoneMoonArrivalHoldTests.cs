@@ -200,6 +200,85 @@ namespace Parsek.Tests
             Assert.Equal(IkeOrbit, r.AlignPeriodSeconds, 3); // T_rot(Duna), the shipped model
         }
 
+        // === A capture burn at the planet, flown without time warp (todo
+        //     LOOP-BODY-FIXED-PHASE-MISMATCH) =================================================
+
+        private static PhaseConstraint ExoRotation(string body, double period)
+        {
+            PhaseConstraint c = Rotation(body, period);
+            c.FromExoBodyFixed = true;
+            return c;
+        }
+
+        [Fact]
+        public void ExoBodyFixedPlanetRotation_IsADestRotationButNotALanding()
+        {
+            var set = DestinationConstraintExtractor.ExtractDestinationConstraints(
+                new List<PhaseConstraint> { Rotation("Kerbin", 21549.4), Orbital("Duna"),
+                    ExoRotation("Duna", IkeOrbit), Orbital("Ike", IkeOrbit) },
+                "Duna", new DunaFake());
+            Assert.True(set.HasLandingRotation);
+            Assert.True(set.DestRotationFromExoBodyFixed);
+            Assert.Contains(set.Constraints, c => c.Kind == ConstraintKind.Rotation && c.BodyName == "Duna");
+            // The lone moon keeps the configuration hold (the rotation joins it), under every mode.
+            Assert.True(ArrivalHoldPlanner.UsesMoonConfigurationHold(set, TransitedBodyRotationMode.Loose));
+            Assert.True(ArrivalHoldPlanner.UsesMoonConfigurationHold(set, TransitedBodyRotationMode.Tight));
+            Assert.True(ArrivalHoldPlanner.UsesMoonConfigurationHold(set, TransitedBodyRotationMode.Drop));
+
+            // A landing rotation is not marked and keeps the shipped rotation hold.
+            var landing = DestinationConstraintExtractor.ExtractDestinationConstraints(
+                new List<PhaseConstraint> { Rotation("Kerbin", 21549.4), Orbital("Duna"),
+                    Rotation("Duna", IkeOrbit), Orbital("Ike", IkeOrbit) },
+                "Duna", new DunaFake());
+            Assert.False(landing.DestRotationFromExoBodyFixed);
+            Assert.False(ArrivalHoldPlanner.UsesMoonConfigurationHold(landing, TransitedBodyRotationMode.Loose));
+        }
+
+        [Fact]
+        public void ExoBodyFixedRotations_LoneMoon_ConfigHoldLeavesThemOutAndStillAlignsTheMoon()
+        {
+            // The configuration scan is all-or-nothing (design D4): a capture burn's spin on the
+            // planet or on a non-locked moon would decline a moon hold that aligns today, so those
+            // rotations stay out and the moon keeps its hold. Slowmoon's spin is incommensurate
+            // with its orbit; as a landing rotation it declines the hold
+            // (NonLockedMoonLanding_DeclinesWithAmber_NeverSilent), as an exo one it does not.
+            var trip = new List<PhaseConstraint>
+            {
+                Orbital("Duna"),
+                ExoRotation("Duna", IkeOrbit),
+                Orbital("Slowmoon", 388587.8),
+                ExoRotation("Slowmoon", 28255.0),
+            };
+            var r = Compute(trip, mode: TransitedBodyRotationMode.Tight, loopSlackSeconds: 1.0e6);
+            Assert.True(r.Applied);
+            Assert.True(r.IsConfigHold);
+            Assert.Null(r.AmberReason);
+            Assert.Equal(388587.8, r.AlignPeriodSeconds, 3);
+            Assert.Contains(logLines, l => l.Contains("[ReaimArrival]")
+                && l.Contains("config-hold engage dest=Duna") && l.Contains("participants=Slowmoon ")
+                && !l.Contains("rot:"));
+        }
+
+        [Fact]
+        public void ExoBodyFixedPlanetRotation_NoMoon_TakesTheRotationHold()
+        {
+            // An orbit-only arrival whose capture burn was flown off rails: the planet's turn is
+            // aligned by the shipped single-period rotation hold (before the fix: no hold).
+            var r = Compute(new List<PhaseConstraint>
+            {
+                Rotation("Kerbin", 21549.4), Orbital("Duna"), ExoRotation("Duna", IkeOrbit),
+            });
+            Assert.True(r.Applied);
+            Assert.False(r.IsConfigHold);
+            Assert.Equal(IkeOrbit, r.AlignPeriodSeconds, 3);
+
+            var off = Compute(new List<PhaseConstraint>
+            {
+                Rotation("Kerbin", 21549.4), Orbital("Duna"), ExoRotation("Duna", IkeOrbit),
+            }, mode: TransitedBodyRotationMode.Drop);
+            Assert.False(off.Applied);
+        }
+
         // === Honest declines ==================================================================
 
         [Fact]

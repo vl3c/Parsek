@@ -8,7 +8,13 @@ id = "GA-2-watch-capture-burn"
 # GHOST-ATTITUDE-FOLLOW-RECORDING, design `docs/dev/design-ghost-attitude-seams.md`
 # section 5). FLOWN ONCE, PASS: `2026-12-05_0206` on a DLL from 9cd3fc4b5 (readings below).
 # SPEC CHANGED AFTER IT (2026-12-05, the recorded roll and the seam-skip line): the pre-turn
-# jump and the warp-out seam are now gated; owes a re-flight on a DLL carrying that change.
+# jump and the warp-out seam are now gated; flown green on cycle 3 as `2026-12-05_0304`.
+# SPEC CHANGED 2026-12-08 (todo LOOP-BODY-FIXED-PHASE-MISMATCH, branch
+# `claude/project-thread-2fu5z7-loop-bodyfixed-phase`): the loop now locks Minmus's turn
+# (the off-rails line-up, warp-out and burn are body-fixed segments handing off to the
+# on-rails Minmus conic), so the FIRST relaunch is the old cycle 3. The step UTs did not
+# move (they already flew cycle 3); only the clock pin moved, and the new lock is gated.
+# Owes a re-flight on a DLL carrying that change.
 #
 # WHY. The 1.0.4 play test (owner, 2026-12-04): a ghost set up for a braking burn coasted
 # engines-behind (the aligned attitude always put the nose along the velocity) and turned
@@ -96,18 +102,33 @@ id = "GA-2-watch-capture-burn"
 #     `Attitude seam: ... from=Aligned to=Recorded` line is expected for the watched rec;
 #     one with jumpDeg 20 or more is forbidden (the pre-change build read ~180 here).
 #
-# THE CLOCK (V7M, measured to the digit on every flight since 2026-08-08):
-#   relaunchUt = 1,077,505.6991544911, ut0 = 34.44, so loop UT = recorded UT + 1,077,471.259.
-#   (cycle-1 values below; the steps fly cycle 3 = each value + 2,154,942.518:
-#   3509348.5 / 3509393.5 / seam 3509414.9 / 3509443.5)
+# THE CLOCK. Before 2026-12-08 (V7M, measured to the digit on every flight since
+#   2026-08-08): relaunchUt = 1,077,505.6991544911, ut0 = 34.44, so loop UT = recorded UT +
+#   1,077,471.259, and the steps flew cycle 3 = each cycle-1 value below + 2,154,942.518:
+#   3509348.5 / 3509393.5 / seam 3509414.9 / 3509443.5. From 2026-12-08 the Minmus lock
+#   (Loose band 5 deg = 561 s of Minmus spin) refuses the 50-day window (241.2 deg off) and
+#   the 100-day one (122.5 deg off); the first window is 150 Kerbin sidereal days,
+#   relaunchUt = 3,232,448.2174634738 (V7M's measured cycle-3 relaunch, reproduced by the
+#   production builder over this fixture to the third decimal), 3.7 deg (415 s) off, inside
+#   the band. Loop UT = recorded UT + 3,232,413.777, so the step UTs above stand.
+#   The cycle-1 derivation, kept for the arithmetic:
 #   1354406 = rec 276934.74  AP-1's / V7M's cycle-1 epoch; EnterWatchMode measured OK there
 #                            (phaseDist 144.4 km, inside the 200 km near watch);
 #   1354451 = rec 276979.74  end of the 10x leg, 21.4 s of game time before the run end
 #                            (above the 15 s a 10x pre-turn would start at);
 #   1354472.4 = rec 277001.13 the warp-out seam; the burn is loop 1354478.4 - 1354496.1;
 #   1354501 = rec 277029.74  end of the 1x leg, 4.9 s after the burn.
-# The required `relaunchUt=1077505.699` pin makes a moved clock red on its own line
-# instead of reading as a missing attitude line.
+# The required `relaunchUt=3232448.217` pin makes a moved clock red on its own line
+# instead of reading as a missing attitude line, and the `Rotation(Minmus) exo-body-fixed`
+# pin names the lock that moved it.
+#
+# WHY THE WARP-OUT SEAM IS NOT GATED AS AN EASE (2026-12-08). The fix is timing only, so the
+# residue is whatever the Loose band admits: 3.7 deg of Minmus turn at this window, about
+# 2 x 98.5 km x sin(1.85 deg) = 6.4 km at the warp-out radius (the 0304 flight read
+# posJumpM=6341 and a teleport skip). The seam eases only under its 1000 m teleport bound,
+# which at 98.5 km needs a residue under about 0.58 deg: no Loose window guarantees it, so a
+# "no reason=teleport" gate would be a bet on a lucky window, not a fact. The seam stays
+# gated as "eased or skipped as a teleport, jumpDeg under 20", and the pre-turn under 30.
 #
 # WHAT IS GATED: the loop clock; the watch on the member; the member's aligned axis
 # (controllable, engines or command); its coast line for the capture run reading
@@ -140,7 +161,7 @@ id = "GA-2-watch-capture-burn"
 #     flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "LIVE-PROVEN 2026-12-05_0304 PASS attempt 1 on loop cycle 3 (tip 403c1895c): pre-turn jumpDeg 8.2, warp-out jumpDeg 0.0 (skipped as a teleport, posJumpM 6341, the loop frame residue of todo LOOP-BODY-FIXED-PHASE-MISMATCH); the first flight 2026-12-05_0206 on cycle 1 read 114.4 before the roll fix. AP-1's Minmus loop subject (minmus-orbit-recorded, loop cycle 3, where Minmus is within about 4 deg of its recorded turn): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
+description = "SPEC CHANGED 2026-12-08: the loop locks Minmus's turn, so the first relaunch is the old cycle 3 (relaunchUt 3232448.217, step UTs unchanged); re-flight owed. LIVE-PROVEN 2026-12-05_0304 PASS attempt 1 on loop cycle 3 (tip 403c1895c): pre-turn jumpDeg 8.2, warp-out jumpDeg 0.0 (skipped as a teleport, posJumpM 6341, the loop frame residue of todo LOOP-BODY-FIXED-PHASE-MISMATCH); the first flight 2026-12-05_0206 on cycle 1 read 114.4 before the roll fix. AP-1's Minmus loop subject (minmus-orbit-recorded, loop cycle 3, where Minmus is within about 4 deg of its recorded turn): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
 instanceProfile = "stock-minimal"
 tags = ["GA-2", "watch-mode", "ghost-attitude", "loop-playback", "minmus", "moon",
         "orbital-checkpoint", "capture-burn", "flown"]
@@ -191,7 +212,10 @@ count = { min = 9, max = 9 }
 required = [
   "missionconfig applied:",
   # The loop clock every UT above is derived from.
-  "startloopplayback initiated: mission='[^'\\r\\n]*' tree=aa435745816e46b381cadb4fdcef7038 relaunchUt=1077505\\.699",
+  "startloopplayback initiated: mission='[^'\\r\\n]*' tree=aa435745816e46b381cadb4fdcef7038 relaunchUt=3232448\\.217",
+  # The lock that moved the clock (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the off-rails Minmus
+  # sections hand off to the on-rails Minmus conic, so Minmus's turn is locked.
+  "ExtractConstraints: tree=aa435745816e46b381cadb4fdcef7038 members=[0-9]+ launchBody=Kerbin [^\\r\\n]*Rotation\\(Minmus\\) exo-body-fixed P=40400 off=",
   "enterwatchmode complete: index=[0-9]+ recId=[0-9a-f]{32}",
   # The watched member is controllable: its aligned axis comes from its engines or its
   # command part (written once per ghost build, before or after the watch starts).

@@ -72,6 +72,15 @@ namespace Parsek
         /// same-parent check).</summary>
         public uint AnchorVesselPid;
 
+        /// <summary>Rotation constraints only: true when the lock comes from an off-rails
+        /// (Absolute-frame) ExoBallistic / ExoPropulsive section of the body, because the
+        /// included set holds no surface / atmospheric / Approach segment of it. Such a section
+        /// (a burn or coast flown in space without time warp) is stored against the ground
+        /// below it, so its hand-off to an inertial orbit of the same body needs the body's
+        /// turn exactly as a landing does. False for a landing's or an ascent's lock. Runtime
+        /// only, never persisted.</summary>
+        public bool FromExoBodyFixed;
+
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
@@ -80,7 +89,7 @@ namespace Parsek
                        $"P={PeriodSeconds.ToString("R", ic)} off={PhaseOffsetSeconds.ToString("R", ic)}";
             string rel = Kind == ConstraintKind.Orbital
                 ? (RelativeToParent ? " cross-parent" : " same-parent")
-                : "";
+                : (Kind == ConstraintKind.Rotation && FromExoBodyFixed ? " exo-body-fixed" : "");
             return $"{Kind}({BodyName ?? "?"}){rel} P={PeriodSeconds.ToString("R", ic)} " +
                    $"off={PhaseOffsetSeconds.ToString("R", ic)}";
         }
@@ -377,18 +386,29 @@ namespace Parsek
         ///    the earlier one names it (surface wins a tie; see <see cref="ResolveLaunchBody"/>).
         ///    A surface launch starts with its ascent, so it is unchanged; a mission that starts in
         ///    orbit keeps that orbit's body even when it later dips into a low (Approach) pass over
-        ///    another body, whether or not it went on rails first. The off-rails Exo sections feed
-        ///    ONLY this comparison, never the SOI rules (rule 4) or the rotation hand-off (rule 2).
-        /// 2. a surface/atmospheric segment on body B emits Rotation(B) ONLY when the included set
-        ///    ALSO contains an inertial-orbit segment of B (the ascent->orbit / orbit->descent
-        ///    hand-off). The phase offset = segment start UT - UT0. The rotation phase only matters
-        ///    to line a surface segment's hand-off up to an inertial orbit of the same body; a pure
-        ///    surface/atmospheric arc renders at its correct ground location at any universe time
-        ///    (it rotates with B) and imposes NO phase constraint. Only ONE Rotation(B) per body is
-        ///    emitted (the earliest surface start): rotation inheritance is a property of the
-        ///    included SET (multiple same-body surface legs collapse to that body's single rotation
-        ///    lock); a SECOND distinct surface body or a second incompatible same-body offset is what
-        ///    makes the config over-constrained (Phase 2).
+        ///    another body, whether or not it went on rails first. The off-rails Exo sections never
+        ///    feed the SOI rules (rule 4); they count for the rotation hand-off (rule 2) as
+        ///    body-fixed segments.
+        /// 2. a body-fixed segment on body B emits Rotation(B) ONLY when the included set ALSO
+        ///    contains an inertial-orbit segment of B (the ascent->orbit / orbit->descent / burn ->
+        ///    coast hand-off). A body-fixed segment is a surface / atmospheric / Approach section,
+        ///    or an off-rails (Absolute-frame) ExoBallistic / ExoPropulsive section: a burn or
+        ///    coast flown in space without time warp is stored as lat/lon/alt against the ground
+        ///    below it and replayed with the body's current turn, while the on-rails conic it hands
+        ///    off to replays where it was in space (todo LOOP-BODY-FIXED-PHASE-MISMATCH). Relative
+        ///    sections (anchor-local) and OrbitalCheckpoint sections (inertial) are not body-fixed.
+        ///    The phase offset = the reference start UT - UT0, where the reference is the earliest
+        ///    surface-class start of B when there is one (a landing or an ascent keeps its own
+        ///    reference, so the deorbit alignment and the pre-landing trim read the same UT as
+        ///    before), else the earliest off-rails Exo start of B (the constraint is then marked
+        ///    <see cref="PhaseConstraint.FromExoBodyFixed"/>, and the alignment knob governs it on
+        ///    every body, see <see cref="IsTransitedBodyRotation"/>). The rotation phase only matters to
+        ///    line a body-fixed segment's hand-off up to an inertial orbit of the same body; a pure
+        ///    body-fixed arc renders consistently at any universe time (it rotates with B) and
+        ///    imposes NO phase constraint. Only ONE Rotation(B) per body is emitted: rotation
+        ///    inheritance is a property of the included SET (multiple same-body legs collapse to
+        ///    that body's single rotation lock); a SECOND distinct surface body or a second
+        ///    incompatible same-body offset is what makes the config over-constrained (Phase 2).
         /// 3. an inertial orbit segment contributes NO new constraint of its own (it only enables
         ///    rule 2's Rotation(B) hand-off when an included surface segment of B exists; a bare
         ///    inertial orbit with no surface segment of B, and a bare surface arc with no inertial
@@ -459,10 +479,12 @@ namespace Parsek
             string earliestOrbitBody = null;
 
             // The earliest off-rails (physics-frame Absolute) ExoBallistic / ExoPropulsive section:
-            // an orbit start that never went on rails before the first surface-class section. It
-            // feeds the launch-body comparison only (rule 1), never the per-body SOI dictionaries.
+            // an orbit start that never went on rails before the first surface-class section. The
+            // global feeds the launch-body comparison (rule 1); the per-body starts feed the
+            // rotation hand-off (rule 2) as body-fixed segments; neither feeds the SOI rules.
             double earliestExoStartGlobal = double.PositiveInfinity;
             string earliestExoBody = null;
+            var earliestExoStartByBody = new Dictionary<string, double>();
 
             var vesselAnchors = new Dictionary<string, VesselAnchorInfo>();
 
@@ -494,9 +516,10 @@ namespace Parsek
                     rec, win, earliestOrbitStartByBody,
                     ref earliestOrbitStartGlobal, ref earliestOrbitBody);
 
-                // Off-rails Exo sections within the trimmed window -> the launch-body comparison.
+                // Off-rails Exo sections within the trimmed window -> the launch-body comparison
+                // and the per-body body-fixed starts of the rotation hand-off.
                 ScanOffRailsExoSectionsWithinWindow(
-                    rec, win, ref earliestExoStartGlobal, ref earliestExoBody);
+                    rec, win, earliestExoStartByBody, ref earliestExoStartGlobal, ref earliestExoBody);
             }
 
             // Launch body: the body of the EARLIEST included segment, surface or orbit (rule 1).
@@ -525,18 +548,31 @@ namespace Parsek
                     $"{exoClause})");
             }
 
-            // 3. Rotation constraints: ONE per surface body (earliest start), launch body first,
-            //    emitted in recorded-UT (offset) order. A Rotation(B) constraint is emitted ONLY
-            //    when the INCLUDED set has BOTH a surface/atmospheric segment of B AND an
-            //    inertial-orbit segment of B (the ascent->orbit / orbit->descent hand-off). The
-            //    rotation phase only matters to line that hand-off up over the launch/landing site:
-            //    a surface arc is recorded surface-relative and renders at its correct ground
-            //    location at ANY universe time (it rotates with B), so a surface-only /
-            //    atmospheric-only config of B imposes NO phase constraint (design "What determines
-            //    P" rule 1/2 + the "no-inertial-arc -> MinCycleDuration" edge case). Note that the
-            //    launch body's own orbit segments are kept in earliestOrbitStartByBody (rule 4 only
-            //    skips them as SOI ENTRIES), so the hand-off check sees them here.
-            var rotationBodiesSorted = new List<KeyValuePair<string, double>>(earliestSurfaceStartByBody);
+            // 3. Rotation constraints: ONE per body-fixed body, emitted in reference-UT (offset)
+            //    order. A Rotation(B) constraint is emitted ONLY when the INCLUDED set has BOTH a
+            //    body-fixed segment of B AND an inertial-orbit segment of B (the ascent->orbit /
+            //    orbit->descent / burn->coast hand-off). The rotation phase only matters to line that
+            //    hand-off up: a body-fixed arc is recorded surface-relative and renders at its correct
+            //    ground location at ANY universe time (it rotates with B), so a body-fixed-only config
+            //    of B imposes NO phase constraint (design "What determines P" rule 1/2 + the
+            //    "no-inertial-arc -> MinCycleDuration" edge case). A body-fixed segment is a surface /
+            //    atmospheric / Approach section or an off-rails Absolute Exo section (a burn or coast
+            //    flown without time warp is stored against the ground below it, todo
+            //    LOOP-BODY-FIXED-PHASE-MISMATCH). The reference is the earliest surface-class start
+            //    when B has one (a landing keeps its own reference), else the earliest off-rails Exo
+            //    start. Note that the launch body's own orbit segments are kept in
+            //    earliestOrbitStartByBody (rule 4 only skips them as SOI ENTRIES), so the hand-off
+            //    check sees them here.
+            var rotationReferenceByBody = new Dictionary<string, double>(earliestSurfaceStartByBody);
+            var exoOnlyRotationBodies = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var exo in earliestExoStartByBody)
+            {
+                if (rotationReferenceByBody.ContainsKey(exo.Key))
+                    continue;
+                rotationReferenceByBody[exo.Key] = exo.Value;
+                exoOnlyRotationBodies.Add(exo.Key);
+            }
+            var rotationBodiesSorted = new List<KeyValuePair<string, double>>(rotationReferenceByBody);
             rotationBodiesSorted.Sort((a, b) =>
             {
                 int cmp = a.Value.CompareTo(b.Value);
@@ -545,8 +581,8 @@ namespace Parsek
             foreach (var rb in rotationBodiesSorted)
             {
                 // Hand-off gate: require an inertial-orbit segment of the SAME body B in the
-                // included set. No orbit of B -> a pure surface/atmospheric arc -> no rotation
-                // constraint (faithful at any time).
+                // included set. No orbit of B -> a pure body-fixed arc -> no rotation constraint
+                // (faithful at any time).
                 if (!earliestOrbitStartByBody.ContainsKey(rb.Key))
                     continue;
                 double rotPeriod = bodyInfo.RotationPeriod(rb.Key);
@@ -557,14 +593,25 @@ namespace Parsek
                     continue;
                 if (rotPeriod < 0.0)
                     rotPeriod = -rotPeriod;
+                bool fromExo = exoOnlyRotationBodies.Contains(rb.Key);
                 result.Constraints.Add(new PhaseConstraint
                 {
                     Kind = ConstraintKind.Rotation,
                     BodyName = rb.Key,
                     PeriodSeconds = rotPeriod,
                     PhaseOffsetSeconds = rb.Value - ut0,
-                    RelativeToParent = false
+                    RelativeToParent = false,
+                    FromExoBodyFixed = fromExo
                 });
+                if (fromExo && !SuppressLogging)
+                {
+                    var ic = CultureInfo.InvariantCulture;
+                    ParsekLog.Verbose("MissionPeriodicity",
+                        $"ExtractConstraints: Rotation({rb.Key}) from an off-rails exo section " +
+                        $"off={(rb.Value - ut0).ToString("R", ic)} handing off to an inertial orbit " +
+                        $"of {rb.Key} (no surface segment of {rb.Key}; a burn or coast flown " +
+                        "without time warp is stored against the ground below it)");
+                }
             }
 
             // 4. Orbital constraints: every included orbit body OTHER than the launch body is an
@@ -1367,8 +1414,8 @@ namespace Parsek
 
         /// <summary>
         /// The tolerance (seconds) the SCHEDULE uses for a constraint, applying the
-        /// <see cref="TransitedBodyRotationMode"/>: a TRANSITED (non-launch) body's Rotation constraint
-        /// (e.g. a Mun landing) gets the LOOSE tolerance (<see cref="TransitedBodyLooseRotationDegrees"/>)
+        /// <see cref="TransitedBodyRotationMode"/>: a TRANSITED Rotation constraint
+        /// (<see cref="IsTransitedBodyRotation"/>: a Mun landing, or any exo-only lock) gets the LOOSE tolerance (<see cref="TransitedBodyLooseRotationDegrees"/>)
         /// under <see cref="TransitedBodyRotationMode.Loose"/>; everything else (the launch-body
         /// rotation = the pad, all Orbital constraints, and every constraint under
         /// <see cref="TransitedBodyRotationMode.Tight"/>) uses the normal physics tolerance
@@ -1381,9 +1428,7 @@ namespace Parsek
             PhaseConstraint c, IBodyInfo bodyInfo, string launchBodyName, TransitedBodyRotationMode mode)
         {
             if (mode == TransitedBodyRotationMode.Loose
-                && c.Kind == ConstraintKind.Rotation
-                && !string.IsNullOrEmpty(launchBodyName)
-                && c.BodyName != launchBodyName)
+                && IsTransitedBodyRotation(c, launchBodyName))
             {
                 double p = c.PeriodSeconds;
                 if (!double.IsNaN(p) && !double.IsInfinity(p) && p > 0.0)
@@ -1394,15 +1439,20 @@ namespace Parsek
 
         /// <summary>
         /// True when <paramref name="c"/> is a TRANSITED-body surface rotation constraint (a Rotation
-        /// constraint on a body that is NOT the launch body, e.g. a Mun landing). Such constraints are
-        /// what <see cref="TransitedBodyRotationMode"/> governs (dropped under Drop, loosened under
+        /// constraint on a body that is NOT the launch body, e.g. a Mun landing), or a Rotation
+        /// constraint locked only by an off-rails exo section (<see cref="PhaseConstraint.FromExoBodyFixed"/>)
+        /// on any body, the launch body included. Such constraints are what
+        /// <see cref="TransitedBodyRotationMode"/> governs (dropped under Drop, loosened under
         /// Loose). A null/empty launch body treats nothing as transited.
         /// </summary>
         internal static bool IsTransitedBodyRotation(PhaseConstraint c, string launchBodyName)
         {
-            return c.Kind == ConstraintKind.Rotation
-                && !string.IsNullOrEmpty(launchBodyName)
-                && c.BodyName != launchBodyName;
+            if (c.Kind != ConstraintKind.Rotation || string.IsNullOrEmpty(launchBodyName))
+                return false;
+            // A rotation locked only by an off-rails burn or coast in space is a seam between a
+            // body-fixed stretch and its conic, never a pad, so the knob governs it on every
+            // body, the launch body included (an orbit-rooted mission has no pad to keep tight).
+            return c.BodyName != launchBodyName || c.FromExoBodyFixed;
         }
 
         /// <summary>
@@ -1829,16 +1879,19 @@ namespace Parsek
 
         /// <summary>
         /// Scans a recording's physics-frame (Absolute) ExoBallistic / ExoPropulsive TrackSections
-        /// that intersect the trimmed window, keeping the single earliest start UT and its body.
-        /// An off-rails coast or burn in orbit writes no OrbitSegment until the vessel goes on
-        /// rails, so without this a mission that starts in orbit and never warps before its first
-        /// Approach would have no orbit side in the launch-body comparison. Relative sections are
-        /// anchor-local (a docking approach) and OrbitalCheckpoint sections are already read
-        /// through their checkpoints, so both are skipped. Feeds rule 1 only.
+        /// that intersect the trimmed window, recording the earliest start UT per body and the
+        /// single earliest start UT with its body. An off-rails coast or burn in orbit writes no
+        /// OrbitSegment until the vessel goes on rails, so without the global a mission that
+        /// starts in orbit and never warps before its first Approach would have no orbit side in
+        /// the launch-body comparison (rule 1). The per-body starts are the body-fixed side of the
+        /// rotation hand-off (rule 2): such a section is stored as lat/lon/alt against the body.
+        /// Relative sections are anchor-local (a docking approach) and OrbitalCheckpoint sections
+        /// are inertial and already read through their checkpoints, so both are skipped.
         /// </summary>
         private static void ScanOffRailsExoSectionsWithinWindow(
             Recording rec,
             GhostPlaybackLogic.LoopUnit.MemberWindow win,
+            Dictionary<string, double> earliestExoStartByBody,
             ref double earliestExoStartGlobal,
             ref string earliestExoBody)
         {
@@ -1856,13 +1909,16 @@ namespace Parsek
                 double segEnd = Math.Min(sec.endUT, win.EndUT);
                 if (segEnd <= segStart)
                     continue;
-                if (segStart >= earliestExoStartGlobal)
-                    continue;
                 string body = ResolveSectionBody(rec, sec);
                 if (string.IsNullOrEmpty(body))
                     continue;
-                earliestExoStartGlobal = segStart;
-                earliestExoBody = body;
+                if (!earliestExoStartByBody.TryGetValue(body, out double existing) || segStart < existing)
+                    earliestExoStartByBody[body] = segStart;
+                if (segStart < earliestExoStartGlobal)
+                {
+                    earliestExoStartGlobal = segStart;
+                    earliestExoBody = body;
+                }
             }
         }
 

@@ -145,9 +145,13 @@ namespace Parsek.Reaim
             // ALSO excluded (M-MIS-6: it is Supported now, but a rotation-only trim would misalign
             // the moon configuration; the config hold owns it, and its L8 guard ambers destination
             // cuts) - the same outcome the pre-M-MIS-6 Unsupported flag produced here.
+            // A lone moon whose target rotation comes from an off-rails exo section only (no
+            // landing) takes the moon configuration hold with the rotation folded in, so the trim
+            // stays out of it the same way.
             if (!destSet.Supported || destSet.HasStation || !destSet.HasLandingRotation
                 || destSet.ConstrainedMoonCount >= 2
-                || mode == TransitedBodyRotationMode.Drop)
+                || mode == TransitedBodyRotationMode.Drop
+                || ArrivalHoldPlanner.UsesMoonConfigurationHold(destSet, mode))
                 return Fail("not-a-trimmable-landing");
             if (double.IsNaN(rotationPeriod) || double.IsInfinity(rotationPeriod) || rotationPeriod <= 0.0)
                 return Fail("degenerate-rotation-period");

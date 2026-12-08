@@ -50,7 +50,7 @@ namespace Parsek.Tests
         private const double MinmusOrbit = 1077311.0;     // around Kerbin
         private const double DunaOrbit = 17315400.0;      // around the Sun
 
-        private sealed class FakeBodyInfo : IBodyInfo
+        internal sealed class FakeBodyInfo : IBodyInfo
         {
             public readonly Dictionary<string, double> Rotation = new Dictionary<string, double>();
             public readonly Dictionary<string, double> Orbit = new Dictionary<string, double>();
@@ -92,7 +92,7 @@ namespace Parsek.Tests
         }
 
         // A stock-like Sun/Kerbin/Mun/Minmus/Duna fake.
-        private static FakeBodyInfo StockFake()
+        internal static FakeBodyInfo StockFake()
         {
             var f = new FakeBodyInfo();
             // Rotation periods.
@@ -248,7 +248,7 @@ namespace Parsek.Tests
             return (view, compRoots);
         }
 
-        private static ConstraintExtraction Extract(RecordingTree tree, IBodyInfo bodyInfo,
+        internal static ConstraintExtraction Extract(RecordingTree tree, IBodyInfo bodyInfo,
             HashSet<string> excluded = null, List<Recording> extraCommitted = null)
         {
             var committed = new List<Recording>(tree.Recordings.Values);
@@ -727,11 +727,15 @@ namespace Parsek.Tests
             // Rule 2 still emits Rotation(Tylo): the Approach arc is body-fixed and Tylo has an
             // inertial orbit segment in the set, so its hand-off needs Tylo's spin; Tylo is tidally
             // locked, so that rotation shares Orbital(Tylo)'s period and costs no extra window.
+            // Rule 2 also emits Rotation(Vall) (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the 2.6 s
+            // off-rails coast at the start is stored against Vall and hands off to the on-rails
+            // Vall conic; Vall is tidally locked too, so it shares Orbital(Vall)'s period.
             var ex = Extract(VallTyloFixtureTree(), VallTyloFake());
 
             Assert.Equal("Vall", ex.LaunchBodyName);
             Assert.Equal(Support.Supported, ex.Support);
             Assert.Equal(
+                "Rotation(Vall) exo-body-fixed P=105962.08889392365 off=0; " +
                 "Rotation(Tylo) P=211926.35802123015 off=281895.72370359674; " +
                 "Orbital(Tylo) same-parent P=211926.35802123015 off=261721.52454873547; " +
                 "Orbital(Vall) same-parent P=105962.08889392365 off=10191.436996493489",
@@ -746,7 +750,8 @@ namespace Parsek.Tests
                     "(first orbit Vall off=2.6199999414384365, first surface Tylo off=281895.72370359674)"));
             Assert.Contains(logLines, l => l.Contains("[MissionPeriodicity]")
                 && l.Contains("ExtractConstraints: tree=t members=3 launchBody=Vall ut0=28896849.902240183 " +
-                    "support=Supported constraints=3 [Rotation(Tylo) P=211926.35802123015 off=281895.72370359674; " +
+                    "support=Supported constraints=4 [Rotation(Vall) exo-body-fixed P=105962.08889392365 off=0; " +
+                    "Rotation(Tylo) P=211926.35802123015 off=281895.72370359674; " +
                     "Orbital(Tylo) same-parent P=211926.35802123015 off=261721.52454873547; " +
                     "Orbital(Vall) same-parent P=105962.08889392365 off=10191.436996493489]"));
             Assert.DoesNotContain(logLines, l => l.Contains("launchMoon=Tylo"));
@@ -893,6 +898,201 @@ namespace Parsek.Tests
                 && l.Contains("ExtractConstraints: launch body Vall from the earliest segment " +
                     "(first orbit Jool off=2000, first surface <none>, first off-rails coast Vall off=0)"));
             Assert.Contains(logLines, l => l.Contains("moon-rooted frame launchMoon=Vall planet=Jool"));
+        }
+
+        // === Body-fixed exo sections in the rotation hand-off (todo
+        //     LOOP-BODY-FIXED-PHASE-MISMATCH) ===
+        //
+        // An off-rails (Absolute) ExoBallistic / ExoPropulsive section is stored as lat/lon/alt
+        // against the body and replayed with its current turn, while the on-rails conic it hands
+        // off to replays where it was in space. So it counts as a body-fixed segment for rule 2:
+        // with an inertial orbit of the same body in the set, the body's rotation is locked.
+
+        // GA-2's host shape (minmus-orbit-recorded, B12): a Kerbin pad ascent, a Kerbin orbit,
+        // the off-rails node line-up at Minmus, the on-rails Minmus approach, the 1x warp-out and
+        // the capture burn, at the fixture's real UTs.
+        private const double Ga2Ut0 = 34.44;
+        private const double Ga2LineUpStart = 276404.2;
+        private const double Ga2CheckpointStart = 276411.27;
+        private const double Ga2WarpOut = 277001.13;
+        private const double Ga2BurnStart = 277007.09;
+        private const double Ga2BurnEnd = 277024.79;
+
+        internal static RecordingTree Ga2LikeTree(ReferenceFrame minmusFrame = ReferenceFrame.Absolute,
+            bool withMinmusApproach = false)
+        {
+            var ascent = SurfaceLeg("s", Ga2Ut0, 212.2, "Kerbin");
+            ascent.ChainId = "C"; ascent.ChainIndex = 0;
+            var main = OrbitLeg("o", 212.2, 270000.0, "Kerbin");
+            main.ChainId = "C"; main.ChainIndex = 1;
+            var lineUp = AbsoluteSection(SegmentEnvironment.ExoBallistic, Ga2LineUpStart, Ga2CheckpointStart, "Minmus");
+            lineUp.referenceFrame = minmusFrame;
+            main.TrackSections.Add(lineUp);
+            WithSoiEntry(main, Ga2CheckpointStart, Ga2WarpOut, "Minmus", checkpointOnly: true);
+            var warpOut = AbsoluteSection(SegmentEnvironment.ExoBallistic, Ga2WarpOut, Ga2BurnStart, "Minmus");
+            warpOut.referenceFrame = minmusFrame;
+            main.TrackSections.Add(warpOut);
+            var burn = AbsoluteSection(SegmentEnvironment.ExoPropulsive, Ga2BurnStart, Ga2BurnEnd, "Minmus");
+            burn.referenceFrame = minmusFrame;
+            main.TrackSections.Add(burn);
+            if (withMinmusApproach)
+                main.TrackSections.Add(AbsoluteSection(SegmentEnvironment.Approach, Ga2BurnEnd, Ga2BurnEnd + 300.0, "Minmus"));
+            main.ExplicitEndUT = withMinmusApproach ? Ga2BurnEnd + 300.0 : Ga2BurnEnd;
+            return TreeOf("t", ascent, main);
+        }
+
+        [Fact]
+        public void Extract_OffRailsBurnAtMinmusHandingOffToItsConic_LocksMinmusRotation()
+        {
+            // The confirmed defect: an orbit-only Minmus arrival emitted no Rotation(Minmus), so
+            // a loop offset that is not whole Minmus days put the warp-out and the capture burn
+            // off the conic (GA-2 cycle 1: 241.2 deg). The off-rails Minmus sections are now
+            // body-fixed segments, referenced at the earliest of them (the node line-up).
+            var ex = Extract(Ga2LikeTree(), StockFake());
+
+            Assert.Equal("Kerbin", ex.LaunchBodyName);
+            Assert.Equal(Support.Supported, ex.Support);
+            Assert.Equal(3, ex.Constraints.Count);
+            PhaseConstraint kerbin = ex.Constraints.Single(c => c.Kind == ConstraintKind.Rotation && c.BodyName == "Kerbin");
+            Assert.False(kerbin.FromExoBodyFixed);
+            Assert.Equal(0.0, kerbin.PhaseOffsetSeconds);
+            PhaseConstraint minmusRot = ex.Constraints.Single(c => c.Kind == ConstraintKind.Rotation && c.BodyName == "Minmus");
+            Assert.True(minmusRot.FromExoBodyFixed);
+            Assert.Equal(40400.0, minmusRot.PeriodSeconds);
+            Assert.Equal(Ga2LineUpStart - Ga2Ut0, minmusRot.PhaseOffsetSeconds, 6);
+            Assert.Contains(" exo-body-fixed P=40400 ", minmusRot.ToString());
+            Assert.Single(ex.Constraints, c => c.Kind == ConstraintKind.Orbital && c.BodyName == "Minmus");
+            Assert.True(MissionPeriodicity.IsTransitedBodyRotation(minmusRot, ex.LaunchBodyName));
+
+            Assert.Contains(logLines, l => l.Contains("[MissionPeriodicity]")
+                && l.Contains("ExtractConstraints: Rotation(Minmus) from an off-rails exo section off=276369.76")
+                && l.Contains("no surface segment of Minmus"));
+            Assert.Contains(logLines, l => l.Contains("[MissionPeriodicity]")
+                && l.Contains("ExtractConstraints: tree=t members=2 launchBody=Kerbin")
+                && l.Contains("constraints=3")
+                && l.Contains("Rotation(Minmus) exo-body-fixed P=40400 off=276369.76"));
+        }
+
+        [Fact]
+        public void Extract_RelativeFrameSectionsAtMinmus_DoNotLockItsRotation()
+        {
+            // Anchor-local Relative sections are not body-fixed: no Rotation(Minmus).
+            var ex = Extract(Ga2LikeTree(ReferenceFrame.Relative), StockFake());
+
+            Assert.DoesNotContain(ex.Constraints, c => c.Kind == ConstraintKind.Rotation && c.BodyName == "Minmus");
+            Assert.Equal(2, ex.Constraints.Count);
+            Assert.DoesNotContain(logLines, l => l.Contains("from an off-rails exo section"));
+        }
+
+        [Fact]
+        public void Extract_OffRailsSectionWithNoConicOfItsBody_ImposesNothing()
+        {
+            // The hand-off gate is unchanged: an off-rails coast at Minmus with no inertial
+            // Minmus orbit in the set is body-fixed end to end and free at any time.
+            var ascent = SurfaceLeg("s", 1000, 1100, "Kerbin");
+            ascent.ChainId = "C"; ascent.ChainIndex = 0;
+            var orbit = OrbitLeg("o", 1100, 5000, "Kerbin");
+            orbit.ChainId = "C"; orbit.ChainIndex = 1;
+            orbit.TrackSections.Add(AbsoluteSection(SegmentEnvironment.ExoBallistic, 5000, 6000, "Minmus"));
+
+            var ex = Extract(TreeOf("t", ascent, orbit), StockFake());
+
+            Assert.Single(ex.Constraints);
+            Assert.Equal("Kerbin", ex.Constraints[0].BodyName);
+            Assert.False(ex.Constraints[0].FromExoBodyFixed);
+        }
+
+        [Fact]
+        public void Extract_LandingWithAnEarlierCaptureBurn_KeepsTheSurfaceReference()
+        {
+            // A body with both a surface-class segment and an earlier off-rails burn keeps the
+            // surface start as its rotation reference (and is not marked exo): the deorbit
+            // alignment and the pre-landing trim read the same UT as before.
+            var ex = Extract(Ga2LikeTree(withMinmusApproach: true), StockFake());
+
+            PhaseConstraint minmusRot = ex.Constraints.Single(c => c.Kind == ConstraintKind.Rotation && c.BodyName == "Minmus");
+            Assert.False(minmusRot.FromExoBodyFixed);
+            Assert.Equal(Ga2BurnEnd - Ga2Ut0, minmusRot.PhaseOffsetSeconds, 6);
+            Assert.DoesNotContain(logLines, l => l.Contains("from an off-rails exo section"));
+        }
+
+        [Fact]
+        public void Extract_OrbitStartOffRailsThenOnRails_LocksTheLaunchBodyRotation()
+        {
+            // The launch side: a mission that starts off rails in Kerbin orbit and then warps
+            // hands a body-fixed stretch to a Kerbin conic, so Kerbin's turn is locked. It is a
+            // seam, not a pad, so the alignment knob governs it like a transited body's (Loose,
+            // dropped under Drop). A bare on-rails orbit still imposes nothing
+            // (Extract_SingleBodyOrbit_NoSurface_EmptyConstraintSet).
+            var start = ChainLeg("r", 0, 1000, 1100, "Kerbin");
+            start.TrackSections.Add(AbsoluteSection(SegmentEnvironment.ExoBallistic, 1000, 1100, "Kerbin"));
+            var orbit = OrbitLeg("o", 1100, 5000, "Kerbin");
+            orbit.ChainId = "C"; orbit.ChainIndex = 1;
+
+            var ex = Extract(TreeOf("t", start, orbit), StockFake());
+
+            Assert.Equal("Kerbin", ex.LaunchBodyName);
+            PhaseConstraint rot = Assert.Single(ex.Constraints);
+            Assert.Equal(ConstraintKind.Rotation, rot.Kind);
+            Assert.Equal("Kerbin", rot.BodyName);
+            Assert.True(rot.FromExoBodyFixed);
+            Assert.Equal(0.0, rot.PhaseOffsetSeconds);
+            Assert.True(MissionPeriodicity.IsTransitedBodyRotation(rot, ex.LaunchBodyName));
+        }
+
+        [Fact]
+        public void ExoOnlyLaunchBodyRotation_IsKnobGoverned_ThePadIsNot()
+        {
+            var pad = new PhaseConstraint
+            {
+                Kind = ConstraintKind.Rotation, BodyName = "Kerbin", PeriodSeconds = KerbinRotation,
+            };
+            var exo = pad;
+            exo.FromExoBodyFixed = true;
+            var fake = StockFake();
+
+            Assert.False(MissionPeriodicity.IsTransitedBodyRotation(pad, "Kerbin"));
+            Assert.True(MissionPeriodicity.IsTransitedBodyRotation(exo, "Kerbin"));
+            Assert.False(MissionPeriodicity.IsTransitedBodyRotation(exo, null));
+            // Loose widens only the knob-governed one to 5 deg of spin; Tight keeps both tight.
+            double padTol = MissionPeriodicity.ScheduleToleranceSecondsFor(
+                pad, fake, "Kerbin", TransitedBodyRotationMode.Loose);
+            double exoTol = MissionPeriodicity.ScheduleToleranceSecondsFor(
+                exo, fake, "Kerbin", TransitedBodyRotationMode.Loose);
+            Assert.Equal(KerbinRotation * 5.0 / 360.0, exoTol, 6);
+            Assert.True(padTol < exoTol / 10.0, "pad " + padTol + " exo " + exoTol);
+            Assert.Equal(padTol, MissionPeriodicity.ScheduleToleranceSecondsFor(
+                exo, fake, "Kerbin", TransitedBodyRotationMode.Tight), 9);
+        }
+
+        [Theory]
+        [InlineData("Loose", 150)]
+        [InlineData("Drop", 50)]
+        public void Build_Ga2LikeMinmusLoop_RelaunchesOnlyWhereMinmusHasTurnedWhole(
+            string modeName, int expectedKerbinDays)
+        {
+            var mode = (TransitedBodyRotationMode)Enum.Parse(typeof(TransitedBodyRotationMode), modeName);
+            // GA-2's loop: pad-aligned, Minmus intercept within its SOI band. Before the fix the
+            // first window was 50 Kerbin days (Minmus 241.2 deg off its recorded turn). With the
+            // exo lock and the shipped Loose band (5 deg = 561 s of Minmus spin) the first window
+            // is 150 days, where Minmus is 3.7 deg (415 s) off; Drop removes the transited lock
+            // and the 50-day window comes back.
+            var tree = Ga2LikeTree();
+            var committed = new List<Recording>(tree.Recordings.Values);
+            var fake = StockFake();
+
+            var set = MissionLoopUnitBuilder.Build(
+                new[] { LoopMissionFor("t", Ga2BurnEnd + 100.0) }, new[] { tree }, committed, 30.0, fake, mode);
+
+            Assert.True(set.TryGetUnitForMember(0, out var unit));
+            Assert.NotNull(unit.RelaunchSchedule);
+            double first = unit.RelaunchSchedule.FirstLaunchUT;
+            Assert.Equal(Ga2Ut0 + expectedKerbinDays * KerbinRotation, first, 3);
+            if (mode == TransitedBodyRotationMode.Loose)
+            {
+                double minmusResidual = MissionPeriodicity.CircularPhaseError(first - Ga2Ut0, 40400.0);
+                Assert.InRange(minmusResidual, 413.0, 416.0);
+            }
         }
 
         [Theory]

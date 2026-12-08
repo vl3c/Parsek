@@ -539,8 +539,19 @@ but anchored to the recorded DESTINATION configuration rather than to the launch
 - **`DestRotation(dest)`**, emitted only when the recorded in-SOI arcs include BOTH a
   destination surface/atmospheric segment AND a destination inertial-orbit segment (the
   arrival-orbit-to-descent hand-off). This is the exact pair rule the launch side uses
-  (rules 1 + 2 above). A LANDING fires it; an orbit-only flyby does NOT (orbit-only
-  arrivals render correctly at any rotation phase). Period `T_rot(dest)`.
+  (rules 1 + 2 above). A LANDING fires it. An arrival flown in space without time warp
+  fires it too: an off-rails (Absolute-frame) `ExoBallistic` / `ExoPropulsive` section is
+  a body-fixed segment (rule 1 below), so a capture burn or a 1x coast handing off to the
+  on-rails conic of the destination locks its turn (`DestinationConstraintSet
+  .DestRotationFromExoBodyFixed`, todo LOOP-BODY-FIXED-PHASE-MISMATCH). Only an arrival
+  that is on rails (or Relative-frame) throughout imposes nothing: an inertial orbit
+  renders correctly at any rotation phase. Period `T_rot(dest)`. An exo-only DestRotation
+  is not a landing: it does not keep a lone moon out of the moon configuration hold
+  (`ArrivalHoldPlanner.UsesMoonConfigurationHold`), it does not join that hold's
+  all-or-nothing participant scan (`CollectConfigParticipants`; D4 would otherwise decline
+  every moon tour that burns at a moon without warp), and it is not a trimmable landing for
+  the P4 loiter trim. With no moon it takes the ordinary rotation hold (Loose, dropped under
+  Drop).
 - **`MoonConfig(m)`**, one per inner moon `m` whose phase is visible in the recorded
   in-SOI window. Kind Orbital, period `T_orb(m about dest)`.
 
@@ -1033,8 +1044,8 @@ them).
 
 Each INCLUDED segment contributes only the phase constraint its own frame imposes:
 
-1. **Surface / atmospheric segment on a rotating body B** (launch ascent, landing,
-   surface ops) -> constrains **B's rotation phase** (repeating every
+1. **Body-fixed segment on a rotating body B** (launch ascent, landing, surface ops,
+   and an off-rails burn or coast in space) -> constrains **B's rotation phase** (repeating every
    `B.rotationPeriod`, Kerbin sidereal day ~21,549 s) ONLY when the INCLUDED set ALSO
    contains an inertial-orbit segment of the SAME body B (the ascent->orbit /
    orbit->descent hand-off). The rotation phase matters solely to line that hand-off
@@ -1043,6 +1054,28 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    a **surface-only / atmospheric-only config of B imposes NO phase constraint** (this
    is the "no-inertial-arc -> MinCycleDuration" edge case). The rotation constraint
    requires the surface<->inertial-orbit hand-off, not a bare surface segment.
+   **What counts as body-fixed.** A surface / atmospheric / Approach section, and an
+   off-rails (Absolute-frame) `ExoBallistic` / `ExoPropulsive` section. For the player: a
+   burn flown in space without time warp is stored against the ground below it, so its
+   body's turn is locked like a landing's. The recorder writes such a section as
+   lat/lon/alt and the positioner replays it with the body's CURRENT turn, while the
+   on-rails conic it hands off to (an `OrbitSegment`, or an `OrbitalCheckpoint`
+   section's checkpoints) replays where it was in space at the recorded instant; unless B
+   has turned whole days over the replay offset the two stretches sit apart (lane GA-2:
+   241 deg, about 170 km, at the Minmus warp-out before the fix; todo
+   LOOP-BODY-FIXED-PHASE-MISMATCH). The loop never moves or turns the recorded path to
+   close that; it locks B's rotation so the TIMING does. Relative-frame sections
+   (anchor-local) and `OrbitalCheckpoint` sections (inertial) are NOT body-fixed. The lock's
+   reference is B's earliest surface-class start when B has one (a landing keeps its own
+   reference, so the deorbit alignment and the P4 trim are unchanged), else B's earliest
+   off-rails Exo start; such a lock is marked `exo-body-fixed` in the `ExtractConstraints`
+   line. The lock goes through the existing knobs: it is a seam, never a pad, so on every
+   body, the launch body of a mission that starts in orbit included, it is governed like a
+   transited rotation (`IsTransitedBodyRotation`: Loose 5 deg, dropped under Drop; only a
+   real pad keeps the tight 0.25 deg). On the launch side it joins the relaunch schedule
+   of a Supported (same-parent or moon-rooted) mission, as a transited landing does; a
+   cross-parent mission keeps its synodic cadence and meets the lock only through the
+   arrival hold (DestRotation below). A lock nothing fits leaves the amber residual.
    This holds for the LIVE-anchor rule 5 as well, and it is enforced there rather
    than assumed, by a PHYSICAL test rather than a situation list:
    `IBodyInfo.TryGetVesselOrbit` rejects any anchor whose orbit INTERSECTS the surface
@@ -1062,8 +1095,8 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
 2. **Inertial orbit segment around body B** -> by itself imposes **no** phase
    constraint (B is always there; an inertial orbit is faithful at any UT). Its only
    role is to ENABLE rule 1's `Rotation(B)` hand-off: the rotation lock is emitted iff
-   the INCLUDED set has BOTH a surface/atmospheric segment of B AND an inertial-orbit
-   segment of B. "Adjacent" is NOT list-adjacency or UT-adjacency: the hand-off is a
+   the INCLUDED set has BOTH a body-fixed segment of B (rule 1's list, off-rails
+   Absolute Exo sections included) AND an inertial-orbit segment of B. "Adjacent" is NOT list-adjacency or UT-adjacency: the hand-off is a
    property of the included set (does any included surface segment of B AND any
    included inertial orbit of B exist?), so trimming away EITHER side removes the
    constraint (the surviving bare arc/orbit is free). The orbit alone contributes no
@@ -1109,8 +1142,8 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    earliest included `OrbitSegment` and the earliest off-rails (Absolute)
    `ExoBallistic` / `ExoPropulsive` section, a tie keeping the `OrbitSegment`; an
    off-rails coast writes no `OrbitSegment` until the vessel goes on rails, and it
-   feeds only this comparison, never the SOI rules or the rotation hand-off (todo
-   MISSION-LOOP-LAUNCH-BODY-PHYSICS-COAST-UNCOUNTED). A surface launch begins with its
+   feeds this comparison and the rotation hand-off (rule 1, as a body-fixed segment),
+   never the SOI rules (todo MISSION-LOOP-LAUNCH-BODY-PHYSICS-COAST-UNCOUNTED). A surface launch begins with its
    ascent, so it names the pad's body; a mission that starts in orbit keeps that
    orbit's body even when it later makes a low Approach pass over another body (todo
    MISSION-LOOP-LAUNCH-BODY-PREFERS-LATER-APPROACH: before the fix any surface-class

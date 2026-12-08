@@ -62,6 +62,14 @@ namespace Parsek.Reaim
             /// <summary>True when a DestRotation (target-body landing rotation) was found.</summary>
             public bool HasLandingRotation;
 
+            /// <summary>True when the DestRotation comes from an off-rails exo section of the
+            /// target (a capture burn or coast flown without time warp) and the target has no
+            /// surface segment in the set (<see cref="PhaseConstraint.FromExoBodyFixed"/>): it
+            /// still needs the target's turn, but it is not a landing, so a lone constrained moon
+            /// keeps the configuration hold (ArrivalHoldPlanner.UsesMoonConfigurationHold), whose
+            /// all-or-nothing scan leaves such a rotation out.</summary>
+            public bool DestRotationFromExoBodyFixed;
+
             /// <summary>Distinct moons of the target whose SOI the recorded arc enters.</summary>
             public int ConstrainedMoonCount;
 
@@ -263,6 +271,7 @@ namespace Parsek.Reaim
             List<PhaseConstraint> moonConfigs = collected.MoonConfigs;
 
             result.HasLandingRotation = destRotation != null;
+            result.DestRotationFromExoBodyFixed = destRotation != null && destRotation.Value.FromExoBodyFixed;
             result.ConstrainedMoonCount = moonConfigs.Count;
             // Station fields populated BEFORE any early return so a station-bearing Jool-class
             // destination still carries them (the arrival amber reads them off the failed set).

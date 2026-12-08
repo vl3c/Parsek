@@ -4,11 +4,11 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Characterization of todo LOOP-BODY-FIXED-PHASE-MISMATCH (CONFIRMED 2026-12-08, fix
-    /// awaiting an owner decision). These cells pin TODAY's behaviour, not the wanted one.
+    /// Todo LOOP-BODY-FIXED-PHASE-MISMATCH (FIXED 2026-12-08). The placement arithmetic below is
+    /// unchanged and still true; the fix is in the loop's TIMING, never its placement.
     ///
     /// A looped replay hands the positioner the recorded UT (the loop UT). Two placements of
-    /// one recording then disagree:
+    /// one recording disagree unless the body has turned whole days over the replay offset:
     /// - an orbit segment or an OrbitalCheckpoint section is placed by
     ///   <c>orbit.getPositionAtUT(loopUT)</c> (ParsekFlightGhostPositioner.Orbit.cs
     ///   PositionGhostFromOrbit, reached from .Checkpoint.cs and .Loop.cs PositionLoopGhost):
@@ -23,9 +23,12 @@ namespace Parsek.Tests
     ///   to a ground-ending predicted tail (GhostPlaybackLogic.ResolveTailPlanetTurnSeconds).
     ///
     /// So the body-fixed stretch is turned against the conic by the body's rotation over the
-    /// replay offset (currentUT - loopUT). A pad-aligned loop makes that offset whole launch-body
-    /// days, so the launch body shows nothing; a second body (Minmus in lane GA-2) does.
-    /// When the owner picks the fix, these cells flip to the wanted placement.
+    /// replay offset (currentUT - loopUT). Before the fix an off-rails (Absolute) Exo section
+    /// was not a body-fixed segment for the rotation hand-off, so an orbit-only Minmus arrival
+    /// locked no Minmus rotation and GA-2's first window sat 241 deg off. The fix
+    /// (MissionPeriodicity.ExtractConstraints rule 2) counts it, so Rotation(Minmus) joins the
+    /// schedule and the loop relaunches only where Minmus has turned (close to) whole days:
+    /// GA-2's first window is now the old cycle 3, 3.7 deg off, inside the Loose band.
     /// </summary>
     [Collection("Sequential")]
     public class LoopBodyFixedPhaseCharacterizationTests : IDisposable
@@ -149,6 +152,50 @@ namespace Parsek.Tests
             double mismatch = MismatchDeg(minmus, RecordedWarpOutUT,
                 RecordedWarpOutUT + offset, bodyFixedShiftSeconds: 0.0);
             Assert.InRange(mismatch, expectedDeg - 0.1, expectedDeg + 0.1);
+        }
+
+        // The fixed schedule (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the builder over GA-2's
+        // fixture now picks 3232448.217, the old cycle-3 relaunch (MissionPeriodicityTests
+        // Build_Ga2LikeMinmusLoop_RelaunchesOnlyWhereMinmusHasTurnedWhole pins the schedule).
+        private const double FixedRelaunchUT = 3232448.217;
+        private const double Ga2Ut0 = 34.44;
+        private const double LooseBandDegrees = 5.0;
+
+        [Fact]
+        public void FixedSchedule_FirstWindowIsTheOldCycle3()
+        {
+            Assert.Equal(3.0 * LoopOffsetSeconds, FixedRelaunchUT - Ga2Ut0, 3);
+        }
+
+        [Fact]
+        public void FixedSchedule_WarpOutSitsOnTheConicWithinTheLooseBand()
+        {
+            CelestialBody minmus = FakeBody();
+            double offset = FixedRelaunchUT - Ga2Ut0;
+            double mismatch = MismatchDeg(minmus, RecordedWarpOutUT,
+                RecordedWarpOutUT + offset, bodyFixedShiftSeconds: 0.0);
+            double fromZero = Math.Min(mismatch, 360.0 - mismatch);
+            Assert.True(fromZero < LooseBandDegrees, "Minmus mismatch " + fromZero + " deg");
+            Assert.InRange(fromZero, 3.6, 3.8);
+            // The remaining gap at the warp-out radius (about 6.4 km): the lane's attitude seam
+            // still reads it as a teleport above its 1000 m bound, so a no-teleport gate needs a
+            // band under about 0.58 deg there.
+            double chordMeters = 2.0 * WarpOutRadiusMeters
+                * Math.Sin(fromZero * Math.PI / 360.0);
+            Assert.InRange(chordMeters, 6200.0, 6500.0);
+        }
+
+        [Fact]
+        public void FixedSchedule_MinmusRotationIsLockedFromTheOffRailsSections()
+        {
+            // The constraint the fix adds, from a GA-2-shaped tree: a Kerbin pad ascent, a Kerbin
+            // orbit, an off-rails Minmus line-up, an on-rails Minmus checkpoint, and the 1x
+            // warp-out with the capture burn.
+            var ex = MissionPeriodicityTests.Extract(MissionPeriodicityTests.Ga2LikeTree(),
+                MissionPeriodicityTests.StockFake());
+            Assert.Contains(ex.Constraints, c => c.Kind == ConstraintKind.Rotation
+                && c.BodyName == "Minmus" && c.FromExoBodyFixed
+                && c.PeriodSeconds == MinmusSiderealSeconds);
         }
 
         [Fact]
