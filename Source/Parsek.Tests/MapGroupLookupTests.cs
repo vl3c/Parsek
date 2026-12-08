@@ -1128,10 +1128,10 @@ namespace Parsek.Tests
             int cls = maskedPatch.IndexOf("internal static class GhostOrbitArcPatch", StringComparison.Ordinal);
             if (cls < 0) { bad.Add("GhostOrbitArcPatch not found"); return; }
             string arc = SourceScanText.BraceMatchedBlock(maskedPatch, maskedPatch.IndexOf('{', cls));
-            if (Count(arc, "Driver." + ArcAnswer + "(recordingId, Time.frameCount)") != 1 || Count(arc, ArcAnswer + "(") != 1)
+            if (Count(arc, "Driver." + ArcAnswer + "(p.RecordingId, frame)") != 1 || Count(arc, ArcAnswer + "(") != 1)
                 bad.Add("the arc Prefix must read this frame's stored run answer once (" + ArcAnswer + ")");
             if (Count(arc, "MapLineGroups." + ArcPlan + "(") != 1
-                || Count(arc, ArcFacts + "(pid), answer, currentUT,\n                startUT, endUT, orbit.period, hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);") != 1)
+                || Count(arc, ArcFacts + "(pid), p.Answer, currentUT,\n                startUT, endUT, orbit.period, p.Hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);") != 1)
                 bad.Add("the arc Prefix must decide its line once (" + ArcPlan + "), on the stored answer, the vessel's fallback facts, the bounds and the live orbit's shape");
             foreach (string n in new[] { "ArcFallbackReason(", "ResolveGhostArcClip(", "ResolveArcClip(", "IsStayConic(", "StockLinePid" })
                 if (Count(arc, n) != 0) bad.Add("the arc Prefix decides outside " + ArcPlan + ": " + n);
@@ -1224,21 +1224,34 @@ namespace Parsek.Tests
 
         // The arc Prefix after its plan (3.3, step 6 fix-up): what it samples, logs and taps is the
         // plan's window, never the bounds again; and its log lines build nothing on a frame that
-        // prints nothing (composed keys built once per pid, formatters run only on a print).
+        // prints nothing (composed keys built once per pid, formatters run only on a print). Since
+        // map icons step 7 the plan is PlanArcClip (logs nothing, also asked by the placement pass
+        // through PredictClipThisFrame) and the Prefix draws from it.
         private static void CheckArcPrefixReadsThePlan(string arc, string patch, List<string> bad)
         {
             int pre = arc.IndexOf("static bool Prefix(OrbitRendererBase __instance)", StringComparison.Ordinal);
             if (pre < 0) { bad.Add("arc Prefix not found"); return; }
             string prefix = SourceScanText.BraceMatchedBlock(arc, arc.IndexOf('{', pre));
-            int planAt = prefix.IndexOf("MapLineGroups." + ArcPlan + "(", StringComparison.Ordinal);
+            int planCallAt = prefix.IndexOf("ArcClipPlan clip = PlanArcClip(pid, orbit, currentUT, frame);", StringComparison.Ordinal);
+            int planDef = arc.IndexOf("internal static ArcClipPlan PlanArcClip(", StringComparison.Ordinal);
+            if (planCallAt < 0 || planDef < 0) { bad.Add("arc Prefix lost its plan"); return; }
+            string planBody = SourceScanText.BraceMatchedBlock(arc, arc.IndexOf('{', planDef));
+            int planAt = planBody.IndexOf("MapLineGroups." + ArcPlan + "(", StringComparison.Ordinal);
             if (planAt < 0) { bad.Add("arc Prefix lost its plan"); return; }
-            string afterPlan = prefix.Substring(prefix.IndexOf(';', planAt) + 1);
-            if (Words(afterPlan, "startUT") != 0 || Words(afterPlan, "endUT") != 0)
+            string planAfter = planBody.Substring(planBody.IndexOf(';', planAt) + 1);
+            string afterPlan = prefix.Substring(planCallAt);
+            if (Words(afterPlan, "startUT") != 0 || Words(afterPlan, "endUT") != 0
+                || Words(planAfter, "startUT") != 0 || Words(planAfter, "endUT") != 0)
                 bad.Add("the arc Prefix reads the bounds after its plan (startUT / endUT)");
-            if (Count(afterPlan, "if (plan.Draw != MapLineGroups.MapArcDraw.Sample)") != 1)
+            if (Count(planAfter, "if (p.Plan.Draw != MapLineGroups.MapArcDraw.Sample)") != 1
+                || Count(afterPlan, "if (clip.Outcome != ArcClipOutcome.Sample)") != 1)
                 bad.Add("the arc Prefix must leave every stock draw to stock, on the plan");
-            if (Count(afterPlan, "arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);") != 1
-                || Count(afterPlan, "arcDirectorDrive ? plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(plan.ToUT, arcShift);") != 1
+            if (Count(planBody, "ParsekLog.") != 0)
+                bad.Add("the arc plan (PlanArcClip) must log nothing: the placement pass asks it every frame");
+            if (Count(planAfter, "arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);") != 1
+                || Count(planAfter, "arcDirectorDrive ? p.Plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.ToUT, arcShift);") != 1
+                || Count(afterPlan, "double startUTRaw = clip.FromRaw;") != 1
+                || Count(afterPlan, "double endUTRaw = clip.ToRaw;") != 1
                 || Count(afterPlan, "OrbitArcSampler.SampleSegmentArc(orbit, startUTRaw, endUTRaw, orbitPoints);") != 1)
                 bad.Add("the arc Prefix must sample the plan's window");
             if (Count(afterPlan, "StartUT = plan.FromUT, EndUT = plan.ToUT };") != 1 || Count(arc, "drawnArcClips[") != 1)
@@ -1821,7 +1834,7 @@ namespace Parsek.Tests
 
             // 29b. (reviewer mA, Prefix side) the bounds sampled instead of the plan's window.
             AssertReds(real, ArcPatchFile, patch.Replace(
-                "arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);",
+                "arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);",
                 "arcDirectorDrive ? startUT : GhostMapPresence.MapLiveUTToEffUT(startUT, arcShift);"),
                 "reads the bounds after its plan");
 
@@ -1834,8 +1847,15 @@ namespace Parsek.Tests
                 "FromHead = true, ToGroup = plan.ToGroup,"), "the Arc clip line must print the plan's sampled window");
 
             // 29e. A stock draw of the plan other than its stay or full period sampled anyway.
-            AssertReds(real, ArcPatchFile, patch.Replace("if (plan.Draw != MapLineGroups.MapArcDraw.Sample)",
-                "if (plan.Draw == MapLineGroups.MapArcDraw.StockFullPeriod)"), "must leave every stock draw to stock");
+            AssertReds(real, ArcPatchFile, patch.Replace("if (p.Plan.Draw != MapLineGroups.MapArcDraw.Sample)",
+                "if (p.Plan.Draw == MapLineGroups.MapArcDraw.StockFullPeriod)"), "must leave every stock draw to stock");
+            AssertReds(real, ArcPatchFile, patch.Replace("if (clip.Outcome != ArcClipOutcome.Sample)",
+                "if (clip.Outcome == ArcClipOutcome.Stock && false)"), "must leave every stock draw to stock");
+
+            // 29e'. (map icons step 7) the plan, which the placement pass asks every frame, logging.
+            AssertReds(real, ArcPatchFile, patch.Replace("p.RecordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);",
+                "p.RecordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);\n            if (ParsekLog.IsVerboseEnabled) LogNoBounds(pid);"),
+                "the arc plan (PlanArcClip) must log nothing");
 
             // 29f. (fix-up item 3) the stay decision not stored, so the Prefix cannot follow it.
             AssertReds(real, RendererMain, r.Replace("StockLinePid = stayRead.StockLinePid,", "StockLinePid = 0u,"),
@@ -1844,8 +1864,8 @@ namespace Parsek.Tests
             // 29k. (step 6 flight, FRM-2 period=78508.2) the stay conic's shape not stored, or the
             // Prefix comparing the stay with itself instead of the live orbit it hands to stock.
             AssertReds(real, RendererMain, r.Replace("StaySma = stayRead.StaySma,", "StaySma = double.NaN,"), "stockLinePid");
-            AssertReds(real, ArcPatchFile, patch.Replace("hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);",
-                "hyperbolic, answer.StaySma, answer.StayEcc);"), "the live orbit's shape");
+            AssertReds(real, ArcPatchFile, patch.Replace("p.Hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);",
+                "p.Hyperbolic, p.Answer.StaySma, p.Answer.StayEcc);"), "the live orbit's shape");
             AssertReds(real, RendererMain, r.Replace("boundsStart, boundsEnd, stayBodyFacts, out double staySma, out double stayEcc,",
                 "boundsStart, boundsEnd, stayBodyFacts, out _, out double stayEcc,"), "expected one definition and one call");
 

@@ -54,6 +54,29 @@ namespace Parsek
     }
 
     /// <summary>
+    /// What the stock line rule (map icons plan step 7) found for a ghost whose line branch draws
+    /// the conic: the stock line of a ghost map vessel is shown only when the conic's low point is
+    /// above the surface or the arc clip is computed this frame, so a conic that dips under the
+    /// ground is never drawn whole through the planet.
+    /// </summary>
+    internal enum GhostStockLineRule
+    {
+        /// <summary>The line branch does not draw the conic, so the rule was not asked.</summary>
+        NotAsked = 0,
+
+        /// <summary>The conic's low point is above the surface: the line may show whole.</summary>
+        AboveSurface = 1,
+
+        /// <summary>The low point is under the ground, and the arc clip draws only the recorded
+        /// window this frame.</summary>
+        Clipped = 2,
+
+        /// <summary>The low point is under the ground and no clip is computed this frame: the
+        /// stock line is held off (the frame is not Conic).</summary>
+        HeldUnderground = 3,
+    }
+
+    /// <summary>
     /// One ghost map vessel's placement on one frame, and the per-scene store of the latest one
     /// per ghost. The placement pass writes it through <see cref="Record"/>; the line Postfix,
     /// the icon drive, the plain markers, the approach-mark and zoom-fade patches and the
@@ -70,6 +93,9 @@ namespace Parsek
 
         /// <summary>The line classifier's branch the mode came from.</summary>
         public string Branch;
+
+        /// <summary>The stock line rule's answer for a conic branch (step 7).</summary>
+        public GhostStockLineRule LineRule;
 
         public GhostIconPoseKind PoseKind;
 
@@ -175,6 +201,7 @@ namespace Parsek
         {
             return previous.Mode != current.Mode
                 || previous.PoseKind != current.PoseKind
+                || previous.LineRule != current.LineRule
                 || !string.Equals(previous.Branch, current.Branch, System.StringComparison.Ordinal);
         }
 
@@ -242,6 +269,81 @@ namespace Parsek
                     return GhostIconMode.Hidden;
                 default:
                     return GhostIconMode.Fallback;
+            }
+        }
+
+        /// <summary>
+        /// PURE: is a conic's low point above the surface? The periapsis radius
+        /// <c>sma * (1 - ecc)</c> (valid for a hyperbola too, where sma and 1 - ecc are both
+        /// negative) against the body's radius, the rule the polyline's below-surface test reads.
+        /// A non-finite shape or radius is not above: nothing proves it.
+        /// </summary>
+        internal static bool IsLowPointAboveSurface(double semiMajorAxis, double eccentricity, double bodyRadius)
+        {
+            double periapsis = semiMajorAxis * (1.0 - eccentricity);
+            if (double.IsNaN(periapsis) || double.IsInfinity(periapsis)
+                || double.IsNaN(bodyRadius) || double.IsInfinity(bodyRadius))
+                return false;
+            return periapsis > bodyRadius;
+        }
+
+        /// <summary>
+        /// PURE: the stock line rule (step 7) for one ghost on one frame. Not asked when the line
+        /// branch does not draw the conic; otherwise the line may show when the low point is
+        /// above the surface, or when the arc clip is computed this frame (the line then draws
+        /// only the recorded window); else it is held off.
+        /// </summary>
+        internal static GhostStockLineRule ResolveLineRule(
+            bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame)
+        {
+            if (!conicBranch)
+                return GhostStockLineRule.NotAsked;
+            if (lowPointAboveSurface)
+                return GhostStockLineRule.AboveSurface;
+            return clipThisFrame ? GhostStockLineRule.Clipped : GhostStockLineRule.HeldUnderground;
+        }
+
+        /// <summary>
+        /// PURE: does the line branch still draw the conic once the stock line rule is applied?
+        /// A held line turns the frame into one that takes a pose, like any other frame off the
+        /// conic.
+        /// </summary>
+        internal static bool IsConicAfterLineRule(bool conicBranch, GhostStockLineRule rule)
+        {
+            return conicBranch && rule != GhostStockLineRule.HeldUnderground;
+        }
+
+        /// <summary>
+        /// PURE: is the stock line of a ghost with a map vessel shown this frame, as its
+        /// placement record says? Exactly on a Conic frame. Without a record this frame (the pass
+        /// did not see the ghost) the line Postfix decides from the branch, and the answer stays
+        /// "shown", today's reading.
+        /// </summary>
+        internal static bool IsStockLineShownByPlacement(bool hasPlacementThisFrame, GhostIconMode mode)
+        {
+            return !hasPlacementThisFrame || mode == GhostIconMode.Conic;
+        }
+
+        /// <summary>
+        /// PURE: the line Postfix's last check of the rule, at the point of truth: a shown line
+        /// whose conic dips under the ground stays shown only when the arc clip ran this frame.
+        /// The placement pass predicts the same answer, so this holds a line off only when the
+        /// prediction and stock disagree.
+        /// </summary>
+        internal static bool ShouldHoldLineAtDraw(bool lineActive, bool lowPointAboveSurface, bool clippedThisFrame)
+        {
+            return lineActive && !lowPointAboveSurface && !clippedThisFrame;
+        }
+
+        /// <summary>The lower-case tokens the placement log writes for <see cref="GhostStockLineRule"/>.</summary>
+        internal static string LineRuleToken(GhostStockLineRule rule)
+        {
+            switch (rule)
+            {
+                case GhostStockLineRule.AboveSurface: return "above";
+                case GhostStockLineRule.Clipped: return "clipped";
+                case GhostStockLineRule.HeldUnderground: return "held-underground";
+                default: return "-";
             }
         }
 

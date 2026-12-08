@@ -5119,7 +5119,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # `_1834` 22 / 1, and RE-ENTERED the same day (todo MAP-ICON-ONE-PLACEMENT-RECORD: the
     # category gained IconPlacementHandoffInGameTest, `total=24` literal with the split
     # regexed, 23 / 1 predicted). It LEFT again on its first green flight, 2026-12-07
-    # `_2314` 23 / 1.
+    # `_2314` 23 / 1, and RE-ENTERED on 2026-12-08 (todo MAP-ICON-STOCK-LINE-UNDERGROUND:
+    # IconPlacementUndergroundLineInGameTest, `total=25` literal with the split regexed,
+    # 24 / 1 predicted). It leaves on its next green flight.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -5127,6 +5129,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # its first green flight, 2026-12-07 `_2231` 6 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "S1.7-maprender-parity",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -26715,12 +26718,30 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # (map icons step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24;
 # the first green flight read the predicted split, and the four handoff lines below are
 # the ones it printed.
+# That flight's batch line is kept as S17_FLOWN_BATCH_LINE_2026_12_07_2314.
+# PREDICTED 2026-12-08, NOT YET FLOWN: IconPlacementUndergroundLineInGameTest (map icons
+# step 7, todo MAP-ICON-STOCK-LINE-UNDERGROUND) moved the category to total=25. The spec
+# pins total=25 literally with the split regexed (S1.7 is in
+# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the
+# predicted split and the two underground lines are the shape the cell prints (pids
+# invented). Replace them with the first green flight's lines.
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
-S17_EXPECTED_BATCH_LINE = (
+S17_FLOWN_BATCH_LINE_2026_12_07_2314 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=24 passed=23 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_BATCH_LINE = (
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=25 passed=24 failed=0"
+    " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_UNDERGROUND_CLIPPED_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=clipped pid=3794203341"
+    " mode=Conic branch=director-stockconic-visible lineRule=clipped lineActive=True"
+    " drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False forwardArcKey=False")
+S17_EXPECTED_UNDERGROUND_HELD_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=held pid=3794203342"
+    " mode=Fallback branch=terminal-visible lineRule=held-underground lineActive=False"
+    " drawMode=OFF drawIcons=NONE marker=True forwardArcKey=True")
 S17_EXPECTED_HANDOFF_PLACED_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=line pid=3303111989 mode=Placed"
     " lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
@@ -26792,7 +26813,9 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_EXPECTED_HANDOFF_PLACED_LINE,
                          S17_EXPECTED_HANDOFF_CONIC_LINE,
                          S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE,
-                         S17_EXPECTED_HANDOFF_TERMINAL_LINE)) + "\n"
+                         S17_EXPECTED_HANDOFF_TERMINAL_LINE,
+                         S17_EXPECTED_UNDERGROUND_CLIPPED_LINE,
+                         S17_EXPECTED_UNDERGROUND_HELD_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
@@ -26813,6 +26836,34 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                  "a pose from an orbit tail is not the recorded pose")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
+    def test_the_underground_line_arms_red_when_a_step_draws_wrong(self):
+        clipped = next(p for p in self.required if "step=clipped" in p)
+        held = next(p for p in self.required if "step=held" in p)
+        self.assertIsNotNone(re.search(clipped, S17_EXPECTED_UNDERGROUND_CLIPPED_LINE))
+        self.assertIsNotNone(re.search(held, S17_EXPECTED_UNDERGROUND_HELD_LINE))
+        c = S17_EXPECTED_UNDERGROUND_CLIPPED_LINE
+        h = S17_EXPECTED_UNDERGROUND_HELD_LINE
+        for pat, bad, why in (
+                (clipped, c.replace("lineRule=clipped", "lineRule=held-underground"),
+                 "a driven conic whose clip ran must not be held"),
+                (clipped, c.replace("forwardArcKey=False", "forwardArcKey=True"),
+                 "the forward pass drawing over a shown stock line"),
+                (held, h.replace("lineRule=held-underground", "lineRule=above"),
+                 "an underground conic read as above the surface"),
+                (held, h.replace("lineActive=False drawMode=OFF",
+                                 "lineActive=True drawMode=REDRAW_AND_RECALCULATE"),
+                 "the stock line drawn through the planet (the step-6 shape)"),
+                (held, h.replace("forwardArcKey=True", "forwardArcKey=False"),
+                 "a hidden stock line with the forward pass not drawing the arc"),
+                (held, h.replace("mode=Fallback", "mode=Conic"),
+                 "a held line on a Conic frame")):
+            self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
+        backstop = next(p for p in self.forbidden if "Stock line held at draw" in p)
+        self.assertIsNotNone(re.search(backstop,
+            "[Parsek][WARN][GhostOrbitLine] Stock line held at draw: pid=1 branch=terminal-visible"
+            " placement=False drawMode=REDRAW_AND_RECALCULATE periapsisAlt=-300000"
+            " reason=underground-no-clip"))
+
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
         self.assertIsNotNone(re.search(pat, S17_MEASURED_BATCH_LINE))
@@ -26828,15 +26879,16 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                 ("BATCH_COMPLETE v1 total=21 passed=20 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-2026-11-24 tally, i.e. the icon reveal cell removed"),
-                ("BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 "
-                 "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
-                ("BATCH_COMPLETE v1 total=24 passed=0 failed=0 skipped=24 "
-                 "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
-                ("BATCH_COMPLETE v1 total=24 passed=22 failed=0 skipped=2 "
-                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
-                ("BATCH_COMPLETE v1 total=24 passed=23 failed=1 skipped=0 "
-                 "category=MapRender scene=FLIGHT", "a failing test"),
                 ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT",
+                 "the pre-step-7 tally, i.e. the underground line cell removed"),
+                ("BATCH_COMPLETE v1 total=26 passed=25 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
+                ("BATCH_COMPLETE v1 total=25 passed=0 failed=0 skipped=25 "
+                 "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
+                ("BATCH_COMPLETE v1 total=25 passed=24 failed=1 skipped=0 "
+                 "category=MapRender scene=FLIGHT", "a failing test"),
+                ("BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 

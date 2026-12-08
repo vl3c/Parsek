@@ -109,6 +109,29 @@ namespace Parsek
             PoseResolution pose,
             bool writerAccepted)
         {
+            return BuildRecord(pid, frame, ut, branch, conicBranch, conicIconShown, terminalBranch, pose,
+                writerAccepted,
+                conicBranch ? GhostStockLineRule.AboveSurface : GhostStockLineRule.NotAsked);
+        }
+
+        /// <summary>
+        /// PURE: <see cref="BuildRecord(uint, int, double, string, bool, bool, bool, PoseResolution, bool)"/>
+        /// under the stock line rule's answer (step 7): a held line turns a conic branch into a frame
+        /// off the conic, which takes its pose like any other.
+        /// </summary>
+        internal static GhostIconPlacement BuildRecord(
+            uint pid,
+            int frame,
+            double ut,
+            string branch,
+            bool conicBranch,
+            bool conicIconShown,
+            bool terminalBranch,
+            PoseResolution pose,
+            bool writerAccepted,
+            GhostStockLineRule lineRule)
+        {
+            conicBranch = GhostIconPlacement.IsConicAfterLineRule(conicBranch, lineRule);
             GhostIconMode mode = GhostIconPlacement.ResolveMode(
                 conicBranch, conicIconShown, terminalBranch, pose.Kind, writerAccepted);
             bool hasPose = (mode == GhostIconMode.Placed || mode == GhostIconMode.Fallback)
@@ -122,6 +145,7 @@ namespace Parsek
                 Shown = mode == GhostIconMode.Placed
                     || (mode == GhostIconMode.Conic && conicIconShown),
                 Branch = branch,
+                LineRule = lineRule,
                 PoseKind = pose.Kind,
                 HasPose = hasPose,
                 Body = hasPose ? pose.Body : null,
@@ -302,16 +326,18 @@ namespace Parsek
             }
 
             bool conicShown = d.Icons != OrbitRendererBase.DrawIcons.NONE;
+            GhostStockLineRule lineRule = ResolveLineRule(renderer, pid, d.LineActive, frame, ut);
+            bool conicBranch = GhostIconPlacement.IsConicAfterLineRule(d.LineActive, lineRule);
             PoseResolution pose = default(PoseResolution);
-            if (GhostIconPlacement.NeedsPose(d.LineActive, conicShown, d.Terminal))
+            if (GhostIconPlacement.NeedsPose(conicBranch, conicShown, d.Terminal))
                 pose = ResolvePose(v, pid, frame, ut, loopUnits, flight);
 
             GhostIconMode intended = GhostIconPlacement.ResolveMode(
-                d.LineActive, conicShown, d.Terminal, pose.Kind, writerAccepted: true);
+                conicBranch, conicShown, d.Terminal, pose.Kind, writerAccepted: true);
             bool accepted = intended == GhostIconMode.Placed
                 && GhostIconPlacedWriter.TryWrite(v, pid, pose.Body, pose.BodyRelative, ut);
             GhostIconPlacement record = BuildRecord(
-                pid, frame, ut, d.Reason, d.LineActive, conicShown, d.Terminal, pose, accepted);
+                pid, frame, ut, d.Reason, d.LineActive, conicShown, d.Terminal, pose, accepted, lineRule);
             if (record.Mode != GhostIconMode.Placed)
                 GhostIconPlacedWriter.ReleaseIfHeld(v, pid);
             if (record.Mode == GhostIconMode.Conic && d.RevealPending)
@@ -322,6 +348,40 @@ namespace Parsek
             if (!hadPrevious || GhostIconPlacement.IsLoggedChange(previous, record))
                 LogModeChange(record, hadPrevious, previous.Mode);
             return record.Mode;
+        }
+
+        /// <summary>
+        /// The stock line rule (map icons plan step 7) for a ghost whose line branch draws the
+        /// conic: the low point of the conic the line would draw against its body's radius, and,
+        /// only when it is under the ground, whether the arc clip will run when stock draws this
+        /// frame (<see cref="GhostOrbitArcPatch.PredictClipThisFrame"/>, in the draw mode the
+        /// renderer will have once a Conic frame restores it). A conic above the ground costs one
+        /// multiply.
+        /// </summary>
+        private GhostStockLineRule ResolveLineRule(
+            OrbitRendererBase renderer, uint pid, bool conicBranch, int frame, double ut)
+        {
+            if (!conicBranch)
+                return GhostStockLineRule.NotAsked;
+            Orbit orbit = renderer.driver?.orbit;
+            CelestialBody body = orbit?.referenceBody;
+            bool above = orbit != null && body != null
+                && GhostIconPlacement.IsLowPointAboveSurface(orbit.semiMajorAxis, orbit.eccentricity, body.Radius);
+            bool clip = !above && orbit != null
+                && GhostOrbitArcPatch.PredictClipThisFrame(pid, orbit, ut, frame, DrawModeAtStock(renderer, pid),
+                    lineFadedOut: StockLineOpacity.TryRead(renderer, out float opacity) && opacity <= 0f);
+            return GhostIconPlacement.ResolveLineRule(true, above, clip);
+        }
+
+        // The draw mode stock will read on a Conic frame: the renderer's own, or, when a frame off
+        // the conic turned it OFF, the one ApplyToRenderer restores.
+        private OrbitRendererBase.DrawMode DrawModeAtStock(OrbitRendererBase renderer, uint pid)
+        {
+            if (renderer.drawMode != OrbitRendererBase.DrawMode.OFF)
+                return renderer.drawMode;
+            return savedDrawModes.TryGetValue(pid, out OrbitRendererBase.DrawMode saved)
+                ? saved
+                : OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE;
         }
 
         // The drive of a ghost back on its conic, as the classifier's own reveal runs it: the drive
@@ -519,6 +579,7 @@ namespace Parsek
             GhostIconPlacement.Clear();
             GhostIconPlacedWriter.Clear();
             GhostOrbitLinePatch.ClearPassDecisions();
+            GhostOrbitArcPatch.ClearClipStamps();
             savedDrawModes.Clear();
             cachedIndices.Clear();
             seenThisFrame.Clear();
@@ -535,10 +596,11 @@ namespace Parsek
             if (!ParsekLog.IsVerboseEnabled)
                 return;
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8}",
+                "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8} lineRule={9}",
                 record.Pid, record.Mode, record.Branch ?? "-", record.PoseKind, record.Shown,
                 record.HasPose && record.Body != null ? record.Body.name : "-",
-                record.Altitude, record.UT, hadPrevious ? previous.ToString() : "-"));
+                record.Altitude, record.UT, hadPrevious ? previous.ToString() : "-",
+                GhostIconPlacement.LineRuleToken(record.LineRule)));
         }
     }
 }

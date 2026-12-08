@@ -1870,6 +1870,113 @@ namespace Parsek.Tests
             Assert.False(GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(0u, null));
         }
 
+        /// <summary>
+        /// Map icons step 7: the current-arc key reads "the stock line is not shown this frame".
+        /// No map vessel: shown never, but drawn only when no vessel can come (the ending gate).
+        /// A map vessel: drawn exactly on a frame its stock line is not shown, whatever the ending.
+        /// </summary>
+        [Theory]
+        [InlineData(0u, TerminalState.Destroyed, true, true)]
+        [InlineData(0u, TerminalState.Destroyed, false, true)]
+        [InlineData(0u, TerminalState.Orbiting, false, false)]
+        [InlineData(0u, TerminalState.SubOrbital, true, false)]
+        [InlineData(4242u, TerminalState.SubOrbital, true, false)]
+        [InlineData(4242u, TerminalState.SubOrbital, false, true)]
+        [InlineData(4242u, TerminalState.Orbiting, false, true)]
+        [InlineData(4242u, TerminalState.Destroyed, true, false)]
+        public void ShouldForwardDrawCurrentArc_ExactlyWhenTheStockLineIsNotShown(
+            uint ghostPid, TerminalState terminal, bool stockLineShown, bool expected)
+        {
+            Assert.Equal(expected,
+                GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(ghostPid, terminal, stockLineShown));
+        }
+
+        /// <summary>
+        /// The draw pass reads the key from this frame's placement record: a ghost held off its
+        /// conic (the stock line rule's underground hold, or any frame off the conic) draws its
+        /// current arc; a Conic frame, or a ghost the pass did not see this frame, leaves it to stock.
+        /// </summary>
+        [Fact]
+        public void ShouldForwardDrawCurrentArc_ReadsThisFramesPlacementRecord()
+        {
+            const uint pid = 91_007u;
+            GhostIconPlacement.ResetForTesting();
+            try
+            {
+                Assert.False(DrawKeyFromRecord(pid, 12));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 12, Mode = GhostIconMode.Placed,
+                    LineRule = GhostStockLineRule.HeldUnderground,
+                });
+                Assert.True(DrawKeyFromRecord(pid, 12));
+                // A record of another frame is not this frame's.
+                Assert.False(DrawKeyFromRecord(pid, 13));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 13, Mode = GhostIconMode.Conic, LineRule = GhostStockLineRule.Clipped,
+                });
+                Assert.False(DrawKeyFromRecord(pid, 13));
+            }
+            finally
+            {
+                GhostIconPlacement.ResetForTesting();
+            }
+        }
+
+        private static bool DrawKeyFromRecord(uint pid, int frame)
+        {
+            bool has = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement p);
+            return GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(pid, null,
+                GhostIconPlacement.IsStockLineShownByPlacement(has, p.Mode));
+        }
+
+        [Theory]
+        [InlineData(100.0, 200.0, 100.0, true)]
+        [InlineData(100.0, 200.0, 150.0, true)]
+        [InlineData(100.0, 200.0, 200.0, false)]
+        [InlineData(100.0, 200.0, 99.9, false)]
+        public void IsHeadOnArc_IsTheSelectionsHalfOpenCurrentTest(
+            double start, double end, double head, bool expected)
+        {
+            Assert.Equal(expected, GhostTrajectoryPolylineRenderer.IsHeadOnArc(start, end, head));
+            // The selection excludes exactly that arc when the current arc is not included.
+            var segs = new List<OrbitSegment> { CleanDunaSegment(start, end) };
+            var picked = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, forwardWindowStartUT: 0.0, forwardStopUT: 400.0, headUT: head,
+                surface: DunaSurface(), includeCurrentArc: false);
+            Assert.Equal(!expected, picked.Count == 1);
+        }
+
+        /// <summary>
+        /// The run-arc site selects a map vessel's current arc and tags it for the draw pass, which
+        /// reads this frame's placement record through the same key; the stay test's no-vessel read
+        /// is unchanged.
+        /// </summary>
+        [Fact]
+        public void RunArcs_TagTheCurrentArcForTheDrawPass()
+        {
+            string src = File.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
+                "GhostTrajectoryPolylineRenderer.cs"));
+            Assert.Contains("uint currentArcPid = includeCurrentArc ? 0u : memberPid;", src);
+            Assert.Contains("includeCurrentArc || currentArcPid != 0u,", src);
+            Assert.Contains("currentArcPid = IsHeadOnArc(fset.arcs[a].startUT, fset.arcs[a].endUT, headUT)", src);
+            Assert.Contains("if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,", src);
+            Assert.Contains("GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)", src);
+        }
+
+        private static string RepoRootForGates()
+        {
+            string dir = AppContext.BaseDirectory;
+            for (int i = 0; i < 10 && !string.IsNullOrEmpty(dir); i++)
+            {
+                if (Directory.Exists(Path.Combine(dir, "scripts")) && Directory.Exists(Path.Combine(dir, "Source")))
+                    return dir;
+                dir = Path.GetDirectoryName(dir);
+            }
+            throw new InvalidOperationException("repo root not found from " + AppContext.BaseDirectory);
+        }
+
         // A below-surface descent segment is NOT selected as a forward ARC (it draws as a forward LEG B').
         [Fact]
         public void SelectForwardArcSegmentIndices_BelowSurfaceSegment_ExcludedFromArcs()
