@@ -84,6 +84,10 @@ Not released yet.
 
 ### Fixed
 
+- **A far watch from debris parked at KSC now ends when stock clears that debris away,**
+  with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
+- **A modded contract goal can no longer complete on the far-watch camera while you watch;**
+  it can complete once your ship has focus again. (FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE)
 - **A replayed kerbal leaving a command seat no longer blinks out for a moment** between the seat
   and his EVA ghost. (SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24)
 - **A re-aimed loop ghost cut at the end of a burn starts with its engine bell still hot.**

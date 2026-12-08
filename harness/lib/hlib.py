@@ -5266,7 +5266,7 @@ FARWATCH_PRESS_KEY = "press"
 FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt", "button", "press")
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
                                  "markermenu", "markerwatch", "loseship",
-                                 "orbitcontract", "pausemenu")
+                                 "orbitcontract", "pausemenu", "cleanship")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5279,10 +5279,12 @@ FARWATCH_MAX_DT_SECONDS = 21600.0
 # markerwatch names no target (the seam would refuse marker-arg-unread).
 FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch")
 FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
-# op=loseship destroys the running watch's own ship and reads no other key; op=orbitcontract
-# (FW-28) accepts a stock orbit contract on the drone's orbit and reads no other key either.
+# op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
+# (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
+# no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
+# and reads no other key either.
 FARWATCH_LOSESHIP_OP = "loseship"
-FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract")
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
 # op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
 # press=true, presses it; it reads no other key, and no other op reads button or press.
@@ -5299,7 +5301,7 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     timeline / missions (every via but seam needs follow, which is the default mode, and
     missions needs a tree); for op=start and op=markermenu exactly one of index (a
     non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch read no mode,
-    via or dt, and markerwatch no target; loseship reads no key but op; no other key."""
+    via or dt, and markerwatch no target; loseship and cleanship read no key but op; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
