@@ -34,8 +34,8 @@ namespace Parsek.TestCommands
     /// write ops default, and the asymmetry is the point: these commits are not "write a
     /// name". A group rename of a tree root runs
     /// <c>MissionGroupLink.RenameMissionGroup</c>, which renames the root group plus its
-    /// auto <c>/ Debris</c> and <c>/ Crew</c> subgroups plus <c>Mission.Name</c> atomically
-    /// and rejects BOTH halves on a collision; a mission-title rename does the same; a
+    /// auto <c>/ Debris</c> and <c>/ Crew</c> subgroups plus <c>Mission.Name</c>, numbering the
+    /// folder "Name #N" when another folder holds the name; a mission-title rename does the same; a
     /// recording rename silently DROPS if the id has left the committed list. A census wants
     /// the mid-edit PICTURE, and a lane that only wanted the picture must not be able to
     /// rename the fixture's history by omission.</para>

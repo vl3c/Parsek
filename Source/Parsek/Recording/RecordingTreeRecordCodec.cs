@@ -416,10 +416,9 @@ namespace Parsek
 
         private static void SaveUiGroupingTags(ConfigNode recNode, Recording rec)
         {
-            // UI grouping tags (multi-group membership)
-            if (rec.RecordingGroups != null)
-                for (int g = 0; g < rec.RecordingGroups.Count; g++)
-                    recNode.AddValue("recordingGroup", rec.RecordingGroups[g]);
+            // Folder membership is not written here: the scenario's FOLDERS node lists each
+            // folder's recording ids (GroupHierarchyStore.SaveInto), so a folder rename never
+            // edits a recording entry. The legacy standalone-adoption marker stays as written.
             if (!string.IsNullOrEmpty(rec.AutoAssignedStandaloneGroupName))
                 recNode.AddValue("autoAssignedStandaloneGroup", rec.AutoAssignedStandaloneGroupName);
         }
@@ -1015,7 +1014,8 @@ namespace Parsek
             rec.LastAppliedResourceIndex = ParseIntOr(recNode, "lastResIdx", rec.LastAppliedResourceIndex);
             // pointCount is informational — Points list is loaded from sidecar file
 
-            // UI grouping tags (multi-group membership, backward compat with single value)
+            // Folder tags of the older save shape (a save the 1->2 upgrade did not reach); the
+            // current shape keeps membership in FOLDERS, applied by RecordingGroupStore.ApplyFolderMembershipFromSave.
             string[] recGroups = recNode.GetValues("recordingGroup");
             if (recGroups != null && recGroups.Length > 0)
             {

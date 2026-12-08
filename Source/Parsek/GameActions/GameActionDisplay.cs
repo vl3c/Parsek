@@ -185,10 +185,10 @@ namespace Parsek
                     return "Recovered: " + (action.KerbalName ?? "unknown");
 
                 case GameActionType.VesselRecovered:
-                    return "Vessel recovered: " + (action.RecoveredVesselName ?? "unknown");
+                    return "Vessel recovered: " + ResolveRecoveredVesselDisplayName(action);
 
                 case GameActionType.VesselTerminated:
-                    return "Vessel terminated: " + (action.RecoveredVesselName ?? "unknown");
+                    return "Vessel terminated: " + ResolveRecoveredVesselDisplayName(action);
 
                 case GameActionType.MilestoneKindAchieved:
                     return "Milestone " + (action.MilestoneKind ?? "unknown") + ": " +
@@ -594,6 +594,27 @@ namespace Parsek
             if (!string.IsNullOrEmpty(action.RecordingId)) return false;
             if (string.IsNullOrEmpty(action.DedupKey)) return false;
             return action.DedupKey.StartsWith(LedgerOrchestrator.RolloutDedupPrefix, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The vessel name a <see cref="GameActionType.VesselRecovered"/> /
+        /// <see cref="GameActionType.VesselTerminated"/> row shows: the ship's CURRENT display
+        /// name, read through the row's <see cref="GameAction.RecordingId"/> (the owning
+        /// committed recording's <see cref="Recording.VesselName"/>, which the vessel-name apply
+        /// pass keeps equal to the player's name decision), else the stored
+        /// <see cref="GameAction.RecoveredVesselName"/>, else <c>"unknown"</c>. The stored value
+        /// is never rewritten (design-vessel-and-mission-names.md 7.11), so a cache that bakes
+        /// this text keys on <see cref="DisplayNames.Version"/>.
+        /// </summary>
+        internal static string ResolveRecoveredVesselDisplayName(GameAction action)
+        {
+            if (action == null) return "unknown";
+            Recording owner = string.IsNullOrEmpty(action.RecordingId)
+                ? null
+                : RecordingStore.FindRecordingById(action.RecordingId);
+            if (owner != null && !string.IsNullOrEmpty(owner.VesselName))
+                return owner.VesselName;
+            return action.RecoveredVesselName ?? "unknown";
         }
 
         /// <summary>

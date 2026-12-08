@@ -120,7 +120,7 @@ namespace Parsek
                     "OnLoad threw (" + where + ") before every save-scoped store loaded: holding the save, "
                     + "every later save writes back the Parsek node this load was handed, verbatim, "
                     + "until a load from the main menu loads it cleanly");
-                if (EnterLoadFaultHold(ctx.ColdLoadNodeCopy ?? ctx.Node, HighLogic.SaveFolder, ctx.Phase))
+                if (EnterLoadFaultHold(ctx.ColdLoadNodeCopy ?? ctx.OriginalNode, HighLogic.SaveFolder, ctx.Phase))
                     ctx.Status = "exception-held";
             }
             catch (Exception ex)

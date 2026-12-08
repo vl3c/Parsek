@@ -1197,7 +1197,9 @@ namespace Parsek
         /// <summary>
         /// Display name of the recovered vessel on a <see cref="GameActionType.VesselRecovered"/>
         /// row, or of the terminated vessel on a <see cref="GameActionType.VesselTerminated"/>
-        /// row. Null on every other action type.
+        /// row, as it was at the event; never rewritten (the career log shows the current name,
+        /// <see cref="GameActionDisplay.ResolveRecoveredVesselDisplayName"/>). Null on every other
+        /// action type.
         /// </summary>
         public string RecoveredVesselName;
 

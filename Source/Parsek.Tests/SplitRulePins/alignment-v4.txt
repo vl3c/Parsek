@@ -9,6 +9,12 @@ line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 sp
   edge 23009.3 Descent > SurfaceStay row
   off-edge 4897.3
   off-edge 22843.0
+# Source/Parsek.Tests/Fixtures/FormatGolden/v2 edges=2 on-row=1
+line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 span=[100.0,420.0]
+  edge 140.0 Ascent > Circularization row
+  edge 176.5 Circularization > Orbit miss
+  off-edge 160.0
+line b20f0000000000000000000000000002/b20f0000000000000000000000000021 rows=1 span=[500.0,560.0]
 ## lane hosts forced to version 4
 # harness/fixtures/saves/bdock-recorded edges=9 on-row=5
 line 788554a928324f148dd313dd26322638/a32f62f52dc84d6a94daf93460ec6548 rows=2 span=[26.0,387.0]

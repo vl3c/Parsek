@@ -1224,9 +1224,19 @@ namespace Parsek
             RecorderStateLog.RecState("OnLoad:settings-applied", CaptureScenarioRecorderState());
 
             // The save-wide format stamp: log what wrote this save (pre-1.0, current, newer).
-            // Each store's own reader decides what it keeps; this read changes nothing.
+            // An older 1.0+ stamp is brought to the current shape on a COPY here, the one place
+            // every load kind passes (cold, plain rewind, in-session, a rewind point's or a
+            // staging quicksave's node), and every reader below reads that copy; the node KSP
+            // handed in stays as written (a held cold load writes it back). Each store's own
+            // reader decides what it keeps of a pre-1.0 or newer node.
             ctx.Phase = "save-format";
-            SaveFormat.ClassifyLoadedScenarioNode(node, scenarioNodePopulated);
+            SaveFormatClass saveFormatClass = SaveFormat.ClassifyLoadedScenarioNode(node, scenarioNodePopulated);
+            ConfigNode upgradedNode = SaveFormat.UpgradeScenarioNodeForLoad(node, saveFormatClass);
+            if (!object.ReferenceEquals(upgradedNode, node))
+            {
+                ctx.UseUpgradedNode(upgradedNode);
+                node = upgradedNode;
+            }
 
             var recordings = RecordingStore.CommittedRecordings;
             ctx.Recordings = recordings;
@@ -1308,7 +1318,7 @@ namespace Parsek
                 ctx.Phase = "save-scoped-reset";
                 // The node as handed to this load, before any store reads it: what a held save
                 // writes back if the load throws before its last store loads.
-                ctx.ColdLoadNodeCopy = node?.CreateCopy();
+                ctx.ColdLoadNodeCopy = ctx.OriginalNode?.CreateCopy();
                 ResetSaveScopedSessionState(coldReason);
             }
 
@@ -1399,6 +1409,8 @@ namespace Parsek
                     // Owner ruling 2026-11-06: never change a save Parsek could not back
                     // up. Everything above only read the (footprint-free) node into empty
                     // stores; nothing below runs, and the save's node goes back out empty.
+                    // A footprint-free node carries no save-format stamp, so the save-format
+                    // phase left it as loaded.
                     EnterBackupHold(node, HighLogic.SaveFolder);
                     ctx.Status = "backup-hold";
                     ctx.StoppedInPrologue = true;
@@ -2338,6 +2350,9 @@ namespace Parsek
             bool coldPendingTreeRestoredFromSave = TryRestorePendingTreeNode(
                 node, coldActiveTreeRestoredFromSave);
             OnLoadPhaseLogColdPendingTreeRestore(coldPendingTreeRestoredFromSave);
+            // The save's folder membership now lives on the loaded recordings; what stays
+            // retained is the membership of recordings this build did not load (written back).
+            HandFolderMembershipToLoadedRecordings();
             // The trees restored from the save carry recorded names too.
             ctx.Phase = "vessel-names-restored-tree-apply";
             VesselNameStore.ApplyNamesForLoad("onload:restored-trees:cold");
@@ -2599,6 +2614,7 @@ namespace Parsek
             internal OnLoadContext(ConfigNode node, Stopwatch stopwatch)
             {
                 Node = node;
+                OriginalNode = node;
                 this.stopwatch = stopwatch;
                 // The automation seam's one-shot load fault (LoadGame loadFault=<phase>) belongs
                 // to this load: taken here whether or not the load reaches its phase.
@@ -2615,7 +2631,16 @@ namespace Parsek
             internal const string InjectedLoadFaultMessagePrefix =
                 "load fault injected by the automation seam (LoadGame loadFault=";
 
-            internal ConfigNode Node { get; }
+            // The node every reader reads: the one KSP handed in, or its upgraded copy.
+            internal ConfigNode Node { get; private set; }
+            // The node KSP handed in, as written.
+            internal ConfigNode OriginalNode { get; }
+
+            internal void UseUpgradedNode(ConfigNode upgraded)
+            {
+                if (upgraded != null)
+                    Node = upgraded;
+            }
             internal IReadOnlyList<Recording> Recordings;
             internal bool Classified { get; private set; }
             internal EarlyLoadKind EarlyLoadKind { get; private set; }

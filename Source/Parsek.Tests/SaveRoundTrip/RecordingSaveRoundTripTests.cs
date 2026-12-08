@@ -37,6 +37,8 @@ namespace Parsek.Tests.SaveRoundTrip
             .NotPersisted(TrajectorySidecar,
                 "Points", "OrbitSegments", "PartEvents", "FlagEvents", "SegmentEvents", "TrackSections")
             .NotPersisted(SnapshotSidecar, "VesselSnapshot", "GhostVisualSnapshot")
+            .NotPersisted("folder membership lives in the save-wide FOLDERS node, by recording id "
+                          + "(FolderMembershipTests round-trips it)", "RecordingGroups")
             .NotPersisted("index into the committed list, recomputed by every RecordingOptimizer pass",
                 "LoopSyncParentIdx")
             .NotPersisted("dirty flag for the next OnSave sidecar write", "FilesDirty")

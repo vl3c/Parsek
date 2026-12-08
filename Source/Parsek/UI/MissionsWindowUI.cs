@@ -593,8 +593,8 @@ namespace Parsek
         // Same three-write arming contract as the recordings window's two editors (row
         // key, draft, focus sentinel), and the same reason the commit is a separate call:
         // committing a MAIN mission's title runs MissionGroupLink.RenameMissionGroup, which
-        // renames the root group plus its auto subgroups plus Mission.Name atomically and
-        // rejects both halves on a collision. The census wants the mid-edit layout.
+        // renames the root group plus its auto subgroups plus Mission.Name, numbering the
+        // folder "Name #N" when another folder holds the name. The census wants the mid-edit layout.
 
         /// <summary>Arms the mission-title rename editor on a Mission id with a draft.
         /// False when no mission carries that id.</summary>
