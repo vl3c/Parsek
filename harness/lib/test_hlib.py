@@ -5121,7 +5121,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # regexed, 23 / 1 predicted). It LEFT again on its first green flight, 2026-12-07
     # `_2314` 23 / 1, and RE-ENTERED on 2026-12-08 (todo MAP-ICON-STOCK-LINE-UNDERGROUND:
     # IconPlacementUndergroundLineInGameTest, `total=25` literal with the split regexed,
-    # 24 / 1 predicted). It leaves on its next green flight.
+    # 24 / 1 predicted). It LEFT again on its first green flight, 2026-12-08 `_0454` 24 / 1
+    # (after the PARSEK-FAIL `_0320` on the clip prediction, fixed).
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -5129,7 +5130,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # its first green flight, 2026-12-07 `_2231` 6 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "S1.7-maprender-parity",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -26719,12 +26719,10 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # the first green flight read the predicted split, and the four handoff lines below are
 # the ones it printed.
 # That flight's batch line is kept as S17_FLOWN_BATCH_LINE_2026_12_07_2314.
-# PREDICTED 2026-12-08, NOT YET FLOWN: IconPlacementUndergroundLineInGameTest (map icons
-# step 7, todo MAP-ICON-STOCK-LINE-UNDERGROUND) moved the category to total=25. The spec
-# pins total=25 literally with the split regexed (S1.7 is in
-# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the
-# predicted split and the two underground lines are the shape the cell prints (pids
-# invented). Replace them with the first green flight's lines.
+# MEASURED 2026-12-08 `_0454` (leased copy, PASS attempt 1, after the `_0320` PARSEK-FAIL
+# was fixed): IconPlacementUndergroundLineInGameTest (map icons step 7, todo
+# MAP-ICON-STOCK-LINE-UNDERGROUND) moved the category to total=25; the flight read the
+# predicted split, and the two underground lines below are the ones it printed.
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
@@ -26735,11 +26733,11 @@ S17_EXPECTED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=25 passed=24 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_UNDERGROUND_CLIPPED_LINE = (
-    "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=clipped pid=3794203341"
+    "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=clipped pid=3291762105"
     " mode=Conic branch=director-stockconic-visible lineRule=clipped lineActive=True"
     " drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False forwardArcKey=False")
 S17_EXPECTED_UNDERGROUND_HELD_LINE = (
-    "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=held pid=3794203342"
+    "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=held pid=317625776"
     " mode=Fallback branch=terminal-visible lineRule=held-underground lineActive=False"
     " drawMode=OFF drawIcons=NONE marker=True forwardArcKey=True")
 S17_EXPECTED_HANDOFF_PLACED_LINE = (
@@ -26888,6 +26886,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
                 ("BATCH_COMPLETE v1 total=25 passed=24 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
+                ("BATCH_COMPLETE v1 total=25 passed=23 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
                 ("BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
