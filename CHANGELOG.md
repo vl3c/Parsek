@@ -30,6 +30,8 @@ Not released yet.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
   removes them unless a committed flight carried them.
+- **An alarm's Jump or `/switch` in flight asks Merge / Discard first, whatever the far-switch
+  option;** `/switch` waits until the flight has loaded. (CHEAT-CONSOLE-SWITCH-EDGES)
 - **Renaming a ghost in map view renames its ship, and a ship's type can be chosen like its name.**
   Stock's rename dialog sets both. (SHIP-TYPE-FOLLOWS-NAME)
 - **A ghost can be renamed in the Tracking Station too,** by double-clicking its name in the

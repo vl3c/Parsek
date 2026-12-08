@@ -25,7 +25,9 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    screen message says so; gravity that was already hacked when the game loads is put back.
 6. **`/switch <name>` follows the same rules as every other way to change vessel:** it never
    opens a ghost or the camera drone, never opens a vessel a committed future flight claims,
-   opens the vessel you named, and in flight asks Merge / Discard first when you are recording.
+   opens the vessel you named, and in flight asks Merge / Discard first when you are recording,
+   whatever the far-switch option says (the alarm Jump the same). In the moments while a flight
+   loads or switches, `/switch` says to try again instead of reloading the flight.
 7. **Rendezvous never parks you beside a ghost or the camera drone.** Real targets work as in
    stock.
 8. **Kill all comets leaves alone any comet a committed future flight grabs.**
@@ -114,8 +116,5 @@ live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-c
   as an SOI reach (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
 - Inside Regenerate the Cancel backstop skips the funds-reservation check, so a Regenerate whose
   cancel penalties exceed spendable funds is allowed (predates this work).
-- `/switch` in flight with stock's `CanSwitchVesselsFar = false`, or in the frames before
-  `FlightGlobals.ready`, can reach stock's forced switch without the Merge / Discard question, as
-  the alarm Jump can.
 - Infinite propellant / electricity during a flight a supply route is built from may let the
   route repeat converter output its inputs never paid for (inferred, not traced).

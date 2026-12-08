@@ -66,6 +66,73 @@ namespace Parsek.Tests
             Assert.Equal(expected, ConsoleSwitchCommandPatch.Route(found, d, flightBranch).ToString());
         }
 
+        // catches: CHEAT-CONSOLE-SWITCH-EDGES edge 2 - in FLIGHT before FlightGlobals.ready
+        // stock takes its save-and-reload branch, which skips the Merge / Discard question; the
+        // route must refuse it there and keep the save-and-index preparation outside FLIGHT.
+        [Theory]
+        [InlineData(true, "LeaveToStock", false, true, "RefuseFlightNotReady")]
+        [InlineData(true, "LeaveToStock", false, false, "NonFlightPrepare")]
+        [InlineData(true, "LeaveToStock", true, true, "FlightGates")]
+        [InlineData(true, "RefuseGhost", false, true, "Refuse")]
+        [InlineData(false, "LeaveToStock", false, true, "LeaveToStock")]
+        public void ConsoleSwitch_Route_FlightBeforeReady(
+            bool found, string decision, bool flightBranch, bool flightScene, string expected)
+        {
+            var d = (AlarmJumpSwitchPatch.JumpDecision)Enum.Parse(
+                typeof(AlarmJumpSwitchPatch.JumpDecision), decision);
+            Assert.Equal(expected, ConsoleSwitchCommandPatch.Route(found, d, flightBranch, flightScene).ToString());
+        }
+
+        [Fact]
+        public void ConsoleSwitch_NotReadyLine_NamesTheVessel()
+        {
+            string line = ConsoleSwitchCommandPatch.FormatConsoleNotReady("Mun Base");
+            Assert.StartsWith("Parsek: cannot switch to \"Mun Base\" yet:", line);
+        }
+
+        // catches: the Prefix computing the scene but not passing it, so the not-ready route
+        // never fires live (the 3-argument call reads flightScene=false).
+        [Fact]
+        public void ConsoleSwitch_Prefix_PassesTheFlightSceneAndHandlesNotReady()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Patches", "DebugCheatMenuPatches.cs"));
+            string prefix = FarWatchSource.Body(src, "static bool Prefix(string arg, out Guid __state)");
+            Assert.Contains("Route(true, decision, stockFlightBranch, flightScene)", prefix);
+            int notReady = prefix.IndexOf("case ConsoleSwitchRoute.RefuseFlightNotReady:", StringComparison.Ordinal);
+            Assert.True(notReady >= 0, "the Prefix must handle RefuseFlightNotReady");
+            int ret = prefix.IndexOf("return false;", notReady, StringComparison.Ordinal);
+            int next = prefix.IndexOf("case ConsoleSwitchRoute.FlightGates:", notReady, StringComparison.Ordinal);
+            Assert.True(ret > notReady && ret < next, "the not-ready route must not run stock");
+        }
+
+        // catches: CHEAT-CONSOLE-SWITCH-EDGES edge 1 - the Switch-To gates standing aside on
+        // CanSwitchVesselsFar=false for the alarm Jump and the console /switch, whose stock
+        // code switches anyway (SetActiveVessel / ForceSetActiveVessel, no rule read).
+        [Fact]
+        public void FarSwitchRule_IsReadOnlyByTheMapSwitchTo()
+        {
+            Assert.True(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(ReFlySwitchGate.PathMapSwitchTo));
+            Assert.False(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(ReFlySwitchGate.PathAlarmJump));
+            Assert.False(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(ReFlySwitchGate.PathConsoleSwitch));
+            Assert.False(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(null));
+        }
+
+        // catches: the rule read moved out from under the path check (or the early return left
+        // ungated), which lets a forced switch skip the pre-switch Merge / Discard decision.
+        [Fact]
+        public void PrepareOwnedVesselSwitch_ReadsTheFarRuleOnlyForThePathThatHasIt()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Patches", "MapFocusObjectOnSelectPatch.cs"));
+            string prep = FarWatchSource.Body(src, "internal static bool PrepareOwnedVesselSwitch(");
+            int gate = prep.IndexOf("if (StockReadsFarSwitchRule(reFlyPath))", StringComparison.Ordinal);
+            int read = prep.IndexOf(".CanSwitchVesselsFar", StringComparison.Ordinal);
+            int dialog = prep.IndexOf("TryTakePreSwitch(", StringComparison.Ordinal);
+            Assert.True(gate >= 0 && read > gate && dialog > read,
+                "gate=" + gate + " read=" + read + " dialog=" + dialog);
+            Assert.Equal(prep.IndexOf(".CanSwitchVesselsFar", StringComparison.Ordinal),
+                prep.LastIndexOf(".CanSwitchVesselsFar", StringComparison.Ordinal));
+        }
+
         [Fact]
         public void ConsoleSwitch_FindFirstNameMatch_IsStocksOrdinalFirstMatch()
         {

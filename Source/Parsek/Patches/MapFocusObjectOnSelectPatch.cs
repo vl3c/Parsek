@@ -214,29 +214,35 @@ namespace Parsek.Patches
             if (ReFlySwitchGate.IsRefused(vessel.persistentId, reFlyPath))
                 return false;
 
-            // Stock will refuse the switch if CanSwitchVesselsFar is off (the
-            // OwnedVessel branch is gated on it). Do not arm.
-            bool canSwitchVesselsFar = true;
-            try
+            // Stock's map Switch To refuses the switch when CanSwitchVesselsFar is off (the
+            // OwnedVessel branch is gated on it): do not arm, stock posts its own refusal.
+            // The alarm Jump and the console /switch never read the rule (they call
+            // SetActiveVessel / ForceSetActiveVessel directly), so for them the gates below
+            // always run (todo CHEAT-CONSOLE-SWITCH-EDGES).
+            if (StockReadsFarSwitchRule(reFlyPath))
             {
-                if (HighLogic.CurrentGame != null
-                    && HighLogic.CurrentGame.Parameters != null
-                    && HighLogic.CurrentGame.Parameters.Flight != null)
+                bool canSwitchVesselsFar = true;
+                try
                 {
-                    canSwitchVesselsFar = HighLogic.CurrentGame.Parameters.Flight.CanSwitchVesselsFar;
+                    if (HighLogic.CurrentGame != null
+                        && HighLogic.CurrentGame.Parameters != null
+                        && HighLogic.CurrentGame.Parameters.Flight != null)
+                    {
+                        canSwitchVesselsFar = HighLogic.CurrentGame.Parameters.Flight.CanSwitchVesselsFar;
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn("SwitchIntentPatch",
-                    $"{label} intent not armed: CanSwitchVesselsFar read failed: {ex.GetType().Name}: {ex.Message}");
-                return true;
-            }
-            if (!canSwitchVesselsFar)
-            {
-                ParsekLog.Verbose("SwitchIntentPatch",
-                    $"{label} intent not armed: CanSwitchVesselsFar=false targetPid={vessel.persistentId}");
-                return true;
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("SwitchIntentPatch",
+                        $"{label} intent not armed: CanSwitchVesselsFar read failed: {ex.GetType().Name}: {ex.Message}");
+                    return true;
+                }
+                if (!ReplayMaySwitch(true, canSwitchVesselsFar))
+                {
+                    ParsekLog.Verbose("SwitchIntentPatch",
+                        $"{label} intent not armed: CanSwitchVesselsFar=false targetPid={vessel.persistentId}");
+                    return true;
+                }
             }
 
             var scenario = ParsekScenario.Instance;
@@ -327,6 +333,18 @@ namespace Parsek.Patches
         internal static bool ReplayMaySwitch(bool stockFarSwitchRule, bool canSwitchVesselsFar)
         {
             return canSwitchVesselsFar || !stockFarSwitchRule;
+        }
+
+        /// <summary>
+        /// Pure: whether the stock control behind a switch path reads the game's
+        /// CanSwitchVesselsFar rule. Only the map's Switch To does (FocusObject.OnSelect);
+        /// the alarm Jump (AlarmClockMessageDialog.OnJump: SetActiveVessel) and the console
+        /// /switch (ConsoleCommands.OnSwitchCommand: ForceSetActiveVessel) switch with the
+        /// rule off too, so the Switch-To gates must not stand aside for them on it.
+        /// </summary>
+        internal static bool StockReadsFarSwitchRule(string reFlyPath)
+        {
+            return string.Equals(reFlyPath, ReFlySwitchGate.PathMapSwitchTo, StringComparison.Ordinal);
         }
 
         /// <summary>The game's CanSwitchVesselsFar rule; true when it cannot be read (stock's default).</summary>

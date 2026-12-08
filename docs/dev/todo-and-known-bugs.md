@@ -140,9 +140,13 @@ Max tech books free tech rows through `FreeTechUnlockCapturePatch`. Parts bought
 
 ---
 
-## CHEAT-CONSOLE-SWITCH-EDGES: console /switch in flight can skip the Merge / Discard question in two edge states [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY review; open; recordings, low]
+## ~~CHEAT-CONSOLE-SWITCH-EDGES~~: console /switch in flight can skip the Merge / Discard question in two edge states [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY review; FIXED 2026-12-08, branch `cheat-leftovers` (1.0.5); xUnit `DebugCheatMenuPatchesTests` (`FarSwitchRule_IsReadOnlyByTheMapSwitchTo`, `PrepareOwnedVesselSwitch_ReadsTheFarRuleOnlyForThePathThatHasIt`, `ConsoleSwitch_Route_FlightBeforeReady`, `ConsoleSwitch_Prefix_PassesTheFlightSceneAndHandlesNotReady`, `ConsoleSwitch_NotReadyLine_NamesTheVessel`); recordings, low]
 
 With stock's `CanSwitchVesselsFar = false`, or in the frames before `FlightGlobals.ready`, `ConsoleSwitchCommandPatch` can let stock's forced switch run without `PrepareOwnedVesselSwitch`, as the alarm Jump can (GC-13). The ghost, drone, Re-Fly and claim refusals still hold. Fix with the alarm Jump's, if one is made.
+
+Confirmed by decompile (KSP 1.12.5). Edge 1, both controls: `MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch` returned "run stock" before the pre-switch Merge / Discard decision whenever the game's `CanSwitchVesselsFar` was off, a rule only the map's `FocusObject.OnSelect` reads; `AlarmClockMessageDialog.OnJump` calls `FlightGlobals.SetActiveVessel` and `ConsoleCommands.OnSwitchCommand` calls `ForceSetActiveVessel`, neither reads it (and `setActiveVessel` itself has no such check), so both switched with a live recording and no question. Edge 2, the console only: `OnSwitchCommand` takes its FLIGHT branch only when `FlightGlobals.fetch` is set and `ready`; otherwise it runs `GamePersistence.SaveGame` + `FlightDriver.StartAndFocusVessel` even in FLIGHT (a FLIGHT -> FLIGHT reload, the Case B shape), and the patch routed that to the non-FLIGHT preparation, which arms no intent in FLIGHT and asks nothing. `ready` drops to false at every `setActiveVessel` and comes back on the next `FlightGlobals.FixedUpdate`, and stays false through a flight scene load. The alarm Jump has no edge 2 (`OnJump` switches with `SetActiveVessel` in FLIGHT whatever `ready` is).
+
+Fix: one shared decision, `MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(reFlyPath)` (true only for `mapSwitchTo`), gates the `CanSwitchVesselsFar` read in `PrepareOwnedVesselSwitch`, so the alarm Jump and the console /switch always reach the pre-switch decision and the intent arm. `ConsoleSwitchCommandPatch.Route` gains `RefuseFlightNotReady`: in FLIGHT without stock's FLIGHT branch the switch is refused, with one console line ("cannot switch ... yet: the flight is still loading or switching") and an Info `[CheatMenu] Console /switch refused: FLIGHT not ready`.
 
 ---
 
