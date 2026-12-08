@@ -7,6 +7,16 @@ using HarmonyLib;
 
 namespace Parsek.Patches
 {
+    /// <summary>The completion belt's answer for one <c>ContractParameter.SetComplete</c> call.</summary>
+    internal enum FarWatchCompletionVerdict
+    {
+        AllowNoDrone,
+        AllowAlreadyComplete,
+        AllowStockWithoutActiveVessel,
+        RefuseStockPolled,
+        RefuseUnknownClass,
+    }
+
     /// <summary>
     /// Pure decisions of the far-watch career fences (docs/dev/design-far-watch.md 10.1 /
     /// 10.2): every stock condition that reads the flown ship is fenced both ways while the
@@ -40,6 +50,60 @@ namespace Parsek.Patches
             "FinePrint.Contracts.Parameters.VesselSystemsParameter",
         };
 
+        /// <summary>
+        /// The completion belt's allowlist (design-far-watch.md 10.1, todo
+        /// FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE): the 31 stock parameter classes that are not
+        /// polled and whose completion never reads the active vessel (decompiled KSP 1.12.5). With
+        /// <see cref="PolledParameterTypeNames"/> they classify all 49 stock subclasses of
+        /// <c>Contracts.ContractParameter</c>. Matched by exact full name, so a mod subclass of one of
+        /// them is an unknown class.
+        /// </summary>
+        internal static readonly string[] CompletionWithoutActiveVesselTypeNames =
+        {
+            // Judged on an event's own vessel; the drone's events are fenced (10.1).
+            "Contracts.Parameters.ReachDestination",
+            "Contracts.Parameters.ReachSituation",
+            "Contracts.Parameters.ReachFlightEnvelope",
+            "FinePrint.Contracts.Parameters.VesselDestinationParameter",
+            // Fired by Owned-gated progress nodes; the drone is unowned (discovery None).
+            "Contracts.Parameters.EnterOrbit",
+            "Contracts.Parameters.EnterSOI",
+            "Contracts.Parameters.LandOnBody",
+            // A kerbal's own act (flag, board, EVA build or repair, g-force, flight log); the drone has no crew.
+            "Contracts.Parameters.PlantFlag",
+            "Contracts.Parameters.AcquireCrew",
+            "FinePrint.Contracts.Parameters.ConstructionParameter",
+            "FinePrint.Contracts.Parameters.RepairPartParameter",
+            "FinePrint.Contracts.Parameters.KerbalGeeAdventureParameter",
+            "FinePrint.Contracts.Parameters.KerbalDestinationParameter",
+            // A docking, recovery or science event of its own vessel; the drone docks, recovers and
+            // carries nothing (its reset scan is fenced with ResetContracts).
+            "Contracts.Parameters.AcquirePart",
+            "Contracts.Parameters.RecoverKerbal",
+            "Contracts.Parameters.RecoverPart",
+            "Contracts.Parameters.CollectScience",
+            "Expansions.Serenity.Contracts.CollectDeployedScience",
+            "Expansions.Serenity.Contracts.CollectROCScienceArm",
+            "Expansions.Serenity.Contracts.CollectROCScienceRetrieval",
+            "FinePrint.Contracts.Parameters.CometScienceParameter",
+            "FinePrint.Contracts.Parameters.KerbalTourParameter",
+            "FinePrint.Contracts.Parameters.ResourceExtractionParameter",
+            // Its own stored rover vessel; the abstract waypoint base completes nothing itself.
+            "FinePrint.Contracts.Parameters.RoverWayPointParameter",
+            "FinePrint.Utilities.WaypointParameter",
+            // No vessel: composites of already judged children, a death (fails only), detections,
+            // a progress node (fenced in 10.2).
+            "Contracts.Parameters.OR",
+            "Contracts.Parameters.XOR",
+            "Contracts.Parameters.KerbalDeaths",
+            "FinePrint.Contracts.Parameters.CometDetectionParameter",
+            "FinePrint.Contracts.Parameters.ProgressTrackingParameter",
+            "SentinelMission.SentinelParameter",
+        };
+
+        /// <summary>Stock subclasses of <c>Contracts.ContractParameter</c> in KSP 1.12.5 (decompiled).</summary>
+        internal const int StockParameterClassCount = 49;
+
         /// <summary>Patch points: 18 polls, 4 event handlers, the experiment judge, the reset.</summary>
         internal const int ContractPatchPointCount = 24;
 
@@ -52,6 +116,76 @@ namespace Parsek.Patches
                 return false;
             return Array.IndexOf(PolledParameterTypeNames, fullName) >= 0;
         }
+
+        internal static bool IsCompletionWithoutActiveVesselTypeName(string fullName)
+        {
+            if (string.IsNullOrEmpty(fullName))
+                return false;
+            return Array.IndexOf(CompletionWithoutActiveVesselTypeNames, fullName) >= 0;
+        }
+
+        /// <summary>
+        /// The completion belt (todo FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE): while the drone is
+        /// the active vessel, a parameter may complete only when its class is on the stock
+        /// allowlist. A polled stock class completing then means its fence did not hold; any other
+        /// class (a mod's, or a mod subclass of a stock one) may be judging the drone. A parameter
+        /// already Complete is left to stock, whose SetComplete returns at once.
+        /// </summary>
+        internal static FarWatchCompletionVerdict DecideParameterCompletion(
+            string parameterTypeFullName, bool droneActive, bool alreadyComplete)
+        {
+            if (!droneActive)
+                return FarWatchCompletionVerdict.AllowNoDrone;
+            if (alreadyComplete)
+                return FarWatchCompletionVerdict.AllowAlreadyComplete;
+            if (IsCompletionWithoutActiveVesselTypeName(parameterTypeFullName))
+                return FarWatchCompletionVerdict.AllowStockWithoutActiveVessel;
+            if (IsPolledParameterTypeName(parameterTypeFullName))
+                return FarWatchCompletionVerdict.RefuseStockPolled;
+            return FarWatchCompletionVerdict.RefuseUnknownClass;
+        }
+
+        internal static bool IsRefused(FarWatchCompletionVerdict verdict)
+        {
+            return verdict == FarWatchCompletionVerdict.RefuseStockPolled
+                || verdict == FarWatchCompletionVerdict.RefuseUnknownClass;
+        }
+
+        internal static string FormatCompletionRefused(string parameterTypeFullName, FarWatchCompletionVerdict verdict,
+            uint dronePid)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "contract parameter completion refused class={0} verdict={1} dronePid={2}: the far-watch camera drone is the active vessel; left incomplete, not failed, and unpaid, so it can complete once the ship has focus again",
+                string.IsNullOrEmpty(parameterTypeFullName) ? "?" : parameterTypeFullName, verdict, dronePid);
+        }
+
+        internal static string FormatCompletionAllowed(string parameterTypeFullName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "contract parameter completion allowed during the far watch class={0} (a stock class judged without the active vessel)",
+                string.IsNullOrEmpty(parameterTypeFullName) ? "?" : parameterTypeFullName);
+        }
+
+        /// <summary>
+        /// A refused stock polled class is a fence that did not hold (Warn); an unknown class is
+        /// the belt's designed catch (Info). Rate-limited per class: a mod polling every frame
+        /// would otherwise repeat the line each frame.
+        /// </summary>
+        internal static void LogCompletionRefused(string parameterTypeFullName, FarWatchCompletionVerdict verdict,
+            uint dronePid)
+        {
+            string line = FormatCompletionRefused(parameterTypeFullName, verdict, dronePid);
+            string key = "completion-refused-" + (parameterTypeFullName ?? "?");
+            if (verdict == FarWatchCompletionVerdict.RefuseStockPolled)
+                ParsekLog.WarnRateLimited(Tag, key, line, 5.0);
+            else
+                ParsekLog.InfoRateLimited(Tag, key, line, 5.0);
+        }
+
+        /// <summary>Whether the completion belt's target resolved, for the in-game FarWatch category.</summary>
+        internal static bool CompletionBeltResolved { get; private set; }
+
+        internal static void NoteCompletionBeltResolved(bool resolved) => CompletionBeltResolved = resolved;
 
         /// <summary>A polled class reads only the active vessel: fence while the drone is it.</summary>
         internal static bool ShouldFencePoll(bool droneActive)
@@ -189,6 +323,50 @@ namespace Parsek.Patches
             string site = (__originalMethod != null && __originalMethod.DeclaringType != null
                 ? __originalMethod.DeclaringType.Name : "?") + ".OnUpdate";
             FarWatchFencePolicy.LogFenced(site, null, droneActive);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The completion belt (design-far-watch.md 10.1, todo
+    /// FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE): a prefix on the protected
+    /// <c>ContractParameter.SetComplete()</c>, the one method every parameter (stock or mod)
+    /// completes through. While the camera drone is the active vessel it refuses the call unless
+    /// the class is on the stock allowlist <see cref="FarWatchFencePolicy.CompletionWithoutActiveVesselTypeNames"/>.
+    /// A refused call runs none of stock's body: the state stays as it was (never Failed), the
+    /// reward is not paid and its fields keep their full value, and the parent is not told, so a
+    /// condition that still holds completes once the ship has focus again. SetComplete holds a
+    /// try / catch, so the Mono JIT does not inline it into its callers and the patch sees every call.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class FarWatchParameterCompletionBeltPatch
+    {
+        static MethodBase TargetMethod()
+        {
+            MethodBase m = AccessTools.DeclaredMethod(typeof(ContractParameter), "SetComplete", Type.EmptyTypes);
+            FarWatchFencePolicy.NoteCompletionBeltResolved(m != null);
+            if (m == null)
+                ParsekLog.Warn(FarWatchFencePolicy.Tag,
+                    "completion belt target missing ContractParameter.SetComplete - a mod contract goal can complete on the far-watch drone");
+            else
+                ParsekLog.Info(FarWatchFencePolicy.Tag, "completion belt target resolved ContractParameter.SetComplete");
+            return m;
+        }
+
+        static bool Prefix(ContractParameter __instance)
+        {
+            if (ParsekGameModeGate.CheckInert("FarWatchParameterCompletionBeltPatch.Prefix")) return true; // S9 game-mode gate
+            if (__instance == null || !CameraDroneIdentity.Exists)
+                return true;
+            string typeName = __instance.GetType().FullName;
+            FarWatchCompletionVerdict verdict = FarWatchFencePolicy.DecideParameterCompletion(
+                typeName, CameraDrone.IsActive(), __instance.State == ParameterState.Complete);
+            if (verdict == FarWatchCompletionVerdict.AllowStockWithoutActiveVessel)
+                ParsekLog.VerboseRateLimited(FarWatchFencePolicy.Tag, "completion-allowed-" + typeName,
+                    FarWatchFencePolicy.FormatCompletionAllowed(typeName), 5.0);
+            if (!FarWatchFencePolicy.IsRefused(verdict))
+                return true;
+            FarWatchFencePolicy.LogCompletionRefused(typeName, verdict, CameraDroneIdentity.DronePid);
             return false;
         }
     }

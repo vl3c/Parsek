@@ -12,7 +12,9 @@ namespace Parsek.InGameTests
     /// the real R&amp;D state correctly. This test calls the stock method on a locked node with
     /// the capture's subscribers swapped for a probe (so nothing reaches the career's recorder
     /// or ledger), asserts one capture for the node, asserts a second call on the now-Available
-    /// node captures nothing, and restores the node's proto entry in a finally.
+    /// node captures nothing and keeps a part bought in between (stock writes a new node with
+    /// no parts bought; todo CHEAT-MAX-TECH-PRELEDGER-PARTS), and restores the node's proto
+    /// entry in a finally.
     /// </summary>
     public class FreeTechUnlockCaptureInGameTest
     {
@@ -21,7 +23,7 @@ namespace Parsek.InGameTests
         [InGameTest(Category = "FreeTechUnlock", Scene = GameScenes.SPACECENTER,
             Description = "Stock UnlockProtoTechNode on a locked node is captured once by the Parsek "
                 + "patch (probe subscriber, career untouched); a repeat call on the Available node "
-                + "captures nothing; the node is restored afterwards.")]
+                + "captures nothing and keeps a part bought in between; the node is restored afterwards.")]
         public void UnlockProtoTechNode_LockedNode_IsCapturedOnce()
         {
             var rnd = ResearchAndDevelopment.Instance;
@@ -63,6 +65,7 @@ namespace Parsek.InGameTests
             int eventsBefore = GameStateStore.Events.Count;
             int rowsBefore = Ledger.Actions.Count;
             var captures = new List<FreeTechUnlock>();
+            string keptPart = null;
 
             try
             {
@@ -77,9 +80,27 @@ namespace Parsek.InGameTests
                         $"the patch must capture the free unlock of '{techId}' exactly once");
                     InGameAssert.AreEqual(techId, captures[0].TechId, "captured tech id");
 
+                    // Stock writes a new node on the repeat (entry purchase required: no parts
+                    // bought); the patch must carry over a part bought in between.
+                    AvailablePart bought = FindUnboughtPartOfTech(techId, after);
+                    if (bought != null)
+                    {
+                        if (after.partsPurchased == null)
+                            after.partsPurchased = new List<AvailablePart>();
+                        after.partsPurchased.Add(bought);
+                    }
+
                     rnd.UnlockProtoTechNode(target);
                     InGameAssert.AreEqual(1, captures.Count,
                         "a repeat unlock of an Available node must not be captured again");
+                    if (bought != null)
+                    {
+                        var repeat = rnd.GetTechState(techId);
+                        InGameAssert.IsTrue(repeat != null && repeat.partsPurchased != null
+                            && repeat.partsPurchased.Contains(bought),
+                            $"a repeat unlock of '{techId}' must keep its purchased part '{bought.name}'");
+                    }
+                    keptPart = bought != null ? bought.name : "(none: no unbought part of the node)";
                 }
 
                 InGameAssert.AreEqual(eventsBefore, GameStateStore.Events.Count,
@@ -89,7 +110,8 @@ namespace Parsek.InGameTests
 
                 ParsekLog.Info(Tag,
                     $"UnlockProtoTechNode_LockedNode_IsCapturedOnce: tech='{techId}' captured once, " +
-                    $"parts={(captures[0].PartNames != null ? captures[0].PartNames.Count : 0)}, repeat skipped");
+                    $"parts={(captures[0].PartNames != null ? captures[0].PartNames.Count : 0)}, repeat skipped, " +
+                    $"purchased part kept={keptPart}");
             }
             finally
             {
@@ -100,6 +122,20 @@ namespace Parsek.InGameTests
                 ParsekLog.Verbose(Tag,
                     $"restored proto entry for '{techId}' (hadEntry={hadEntry})");
             }
+        }
+
+        private static AvailablePart FindUnboughtPartOfTech(string techId, ProtoTechNode node)
+        {
+            List<AvailablePart> parts = PartLoader.LoadedPartsList;
+            if (parts == null) return null;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                AvailablePart p = parts[i];
+                if (p == null || !string.Equals(p.TechRequired, techId, StringComparison.Ordinal)) continue;
+                if (node != null && KspStatePatcher.ContainsPurchasedPart(node.partsPurchased, p)) continue;
+                return p;
+            }
+            return null;
         }
     }
 }

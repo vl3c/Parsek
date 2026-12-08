@@ -552,7 +552,7 @@ namespace Parsek.InGameTests
         // ------------------------------------------------------------------------------
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
-            Description = "Regenerate contracts reads the live committed-future index: the RebuildContracts prefix and finalizer are bound, the live Active contracts and the live index give the blocker set, and the Regenerate decision agrees with it (allowed and logged when no Active contract has a later committed result). Stock's RebuildContracts itself is not called: it would replace the offered contracts of the test career.")]
+            Description = "Regenerate contracts reads the live committed-future index: the RebuildContracts prefix and finalizer are bound, the live Active contracts and the live index give the blocker set, the click reservation judges their summed cancel penalties, and the Regenerate decision agrees with both (allowed and logged when neither refuses). Stock's RebuildContracts itself is not called: it would replace the offered contracts of the test career.")]
         public void RegenerateContractsDecisionReadsTheLiveIndex()
         {
             Contracts.ContractSystem system = Contracts.ContractSystem.Instance;
@@ -572,7 +572,8 @@ namespace Parsek.InGameTests
                 Contracts.Contract c = system.Contracts[i];
                 if (c == null || c.ContractState != Contracts.Contract.State.Active) continue;
                 string key = c.ContractGuid.ToString();
-                active.Add(new ContractSystemRebuildContractsScopePatch.ActiveContract(key, c.Title ?? key));
+                active.Add(new ContractSystemRebuildContractsScopePatch.ActiveContract(key, c.Title ?? key,
+                    ClickReservationGate.MoneyOf(c)));
             }
             CommittedFutureIndex index = CommittedFutureIndexCache.Current;
             double now = CommittedFutureIndexCache.CurrentUT();
@@ -582,6 +583,15 @@ namespace Parsek.InGameTests
                 // The refusal path shows the blocked dialog; the blocker set is the decision.
                 ParsekLog.Info(Tag, $"Regenerate contracts would be refused: active={active.Count.ToString(IC)} " +
                     $"blockers={blockers.Count.ToString(IC)} (dialog path not driven)");
+                return;
+            }
+            ContractClickEffect summed;
+            ContractClickRefusal reserve = ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                ClickReservationGate.Current(), active, now, ClickReservationGate.RepLossDeclined(), out summed);
+            if (reserve.Refused)
+            {
+                ParsekLog.Info(Tag, $"Regenerate contracts would be refused: active={active.Count.ToString(IC)} " +
+                    $"reservePool={reserve.Pool} shortfall={reserve.Shortfall.ToString("R", IC)} (dialog path not driven)");
                 return;
             }
 
