@@ -164,6 +164,10 @@ namespace Parsek
             // (windows are independent witnesses; a BG-voided manifest just
             // degrades the leg to legacy analysis regardless).
             InitializeHarvestWindowAtStart(v);
+            // CHEAT-PHYSICS-GRAVITY-UNDETECTED: Hack Gravity is refused, but a mod or debug
+            // tool can still change a body's gravity; say so once, since this recording's
+            // orbits will replay at stock gravity.
+            GravityHackDetector.CheckBodyGravity(isPromotion ? "recording-start-promotion" : "recording-start");
             ArmReFlyPostLoadSettleIfNeeded(v, isPromotion);
 
             // Check if vessel is already on rails (e.g. started recording during time warp)

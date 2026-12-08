@@ -181,6 +181,32 @@ namespace Parsek
             return anyConverterActive && !windowOpen;
         }
 
+        /// <summary>
+        /// Whether an open harvest window must be marked as produced under stock's
+        /// Infinite propellant or Infinite electricity cheat
+        /// (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE). Decompiled KSP 1.12.5:
+        /// <c>ResourceConverter.ProcessRecipe</c> (every <c>BaseConverter</c>'s, drills
+        /// included) skips its whole input-availability check under
+        /// <c>CheatOptions.InfinitePropellant</c> and skips ElectricCharge under
+        /// <c>InfiniteElectricity</c>, so a converter or drill produces at full rate
+        /// from inputs that are not there; a route must not repeat that output. The
+        /// mark is sticky: once set it stays for the window.
+        /// </summary>
+        internal static bool ShouldMarkFreeInputsCheat(
+            bool windowOpen, bool alreadyMarked, bool infinitePropellant, bool infiniteElectricity)
+        {
+            return windowOpen && !alreadyMarked && (infinitePropellant || infiniteElectricity);
+        }
+
+        /// <summary>Stable token naming which input cheat(s) are on, for the log.</summary>
+        internal static string FormatFreeInputsCheats(bool infinitePropellant, bool infiniteElectricity)
+        {
+            if (infinitePropellant && infiniteElectricity) return "InfinitePropellant+InfiniteElectricity";
+            if (infinitePropellant) return "InfinitePropellant";
+            if (infiniteElectricity) return "InfiniteElectricity";
+            return "none";
+        }
+
         internal static RouteHarvestWindow OpenWindow(
             double ut,
             Dictionary<string, ResourceAmount> startTransportResources,

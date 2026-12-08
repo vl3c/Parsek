@@ -42,6 +42,13 @@ namespace Parsek.Logistics
         public double RejectHarvested;
         /// <summary>Formatted reject detail, e.g. "Ore: 120.0 gained, 100.0 harvested".</summary>
         public string RejectDetail;
+        /// <summary>
+        /// In-span harvest windows and bridged boundaries left uncredited because
+        /// stock's Infinite propellant or Infinite electricity cheat was on
+        /// (<see cref="RouteHarvestWindow.FreeInputsCheat"/>, todo
+        /// CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE).
+        /// </summary>
+        public int FreeInputsCheatSkipped;
         /// <summary>Witnessed harvested totals per routable resource within the checked span.</summary>
         public Dictionary<string, double> HarvestedManifest;
         /// <summary>
@@ -220,14 +227,21 @@ namespace Parsek.Logistics
                 lineage, anchorIdx, arrivalIdx, anchorLeg.StartUT, dockUT,
                 out RouteHarvestWindow firstWindow,
                 out Dictionary<string, double> plausible,
-                out Dictionary<string, double> edgeSlack);
+                out Dictionary<string, double> edgeSlack,
+                out int freeInputsCheatSkipped);
+            if (freeInputsCheatSkipped > 0)
+                Diag(logMode, "harvest-free-inputs-cheat",
+                    $"RouteAnalysis harvest: {freeInputsCheatSkipped.ToString(IC)} harvest window(s) or " +
+                    $"boundary(ies) not credited source={source.RecordingId ?? "<none>"}: produced with " +
+                    "Infinite propellant or Infinite electricity on (stock converters skip their inputs)");
 
             Dictionary<string, double> gains =
                 ComputeFullRunGains(anchorLeg.RouteRunManifest, window);
 
             HarvestGainCheckResult result = EvaluateGainVerdict(
                 source, logMode, lineage, anchorLeg, harvested, gains, firstWindow,
-                loadedManifest, edgeSlack);
+                loadedManifest, edgeSlack, freeInputsCheatSkipped);
+            result.FreeInputsCheatSkipped = freeInputsCheatSkipped;
             result.PlausibleHarvestedManifest = plausible;
             result.HarvestEdgeSlack = edgeSlack;
             result.HarvestCaps = ComputeHarvestCaps(harvested, plausible);
@@ -492,7 +506,8 @@ namespace Parsek.Logistics
             Dictionary<string, double> gains,
             RouteHarvestWindow firstWindow,
             Dictionary<string, double> loadedManifest,
-            Dictionary<string, double> edgeSlack)
+            Dictionary<string, double> edgeSlack,
+            int freeInputsCheatSkipped)
         {
             // M3 composition (plan D3 / item 7): the covered totals are the
             // witnessed HARVEST plus the window's pickup LOAD term. A pickup
@@ -556,7 +571,7 @@ namespace Parsek.Logistics
                         RejectResource = name,
                         RejectGained = gained,
                         RejectHarvested = harvestedAmount,
-                        RejectDetail = FormatGainDetail(name, gained, harvestedAmount),
+                        RejectDetail = FormatGainDetail(name, gained, harvestedAmount, freeInputsCheatSkipped),
                         HarvestedManifest = harvested,
                         AnchorLeg = anchorLeg,
                         FirstHarvestWindow = firstWindow
@@ -604,6 +619,22 @@ namespace Parsek.Logistics
         {
             return string.Format(IC, "{0}: {1:F1} gained, {2:F1} harvested",
                 string.IsNullOrEmpty(name) ? "unknown" : name, gained, harvested);
+        }
+
+        /// <summary>The cheat note appended to a reject detail when a harvest was left uncredited.</summary>
+        internal const string FreeInputsCheatDetailNote =
+            "; harvest made with Infinite propellant or electricity on is not counted";
+
+        /// <summary>
+        /// <see cref="FormatGainDetail(string, double, double)"/>, plus
+        /// <see cref="FreeInputsCheatDetailNote"/> when <paramref name="freeInputsCheatSkipped"/>
+        /// windows or boundaries were left uncredited, so the reject says why the harvest
+        /// reads short.
+        /// </summary>
+        internal static string FormatGainDetail(string name, double gained, double harvested, int freeInputsCheatSkipped)
+        {
+            string detail = FormatGainDetail(name, gained, harvested);
+            return freeInputsCheatSkipped > 0 ? detail + FreeInputsCheatDetailNote : detail;
         }
 
         /// <summary>
@@ -1037,6 +1068,30 @@ namespace Parsek.Logistics
             out Dictionary<string, double> plausible,
             out Dictionary<string, double> edgeSlack)
         {
+            return ComputeHarvestedTotals(lineage, anchorIdx, arrivalIdx, anchorStartUT, dockUT,
+                out firstWindow, out plausible, out edgeSlack, out _);
+        }
+
+        /// <summary>
+        /// The totals above, leaving out every in-span window marked
+        /// <see cref="RouteHarvestWindow.FreeInputsCheat"/> and every bridged boundary
+        /// whose qualifying window is so marked (stock's converters produced there from
+        /// inputs that were not drained, todo CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE):
+        /// no harvest, plausible or edge-slack credit, and such a window is never the
+        /// first window. <paramref name="freeInputsCheatSkipped"/> counts them.
+        /// </summary>
+        internal static Dictionary<string, double> ComputeHarvestedTotals(
+            List<LineageLeg> lineage,
+            int anchorIdx,
+            int arrivalIdx,
+            double anchorStartUT,
+            double dockUT,
+            out RouteHarvestWindow firstWindow,
+            out Dictionary<string, double> plausible,
+            out Dictionary<string, double> edgeSlack,
+            out int freeInputsCheatSkipped)
+        {
+            freeInputsCheatSkipped = 0;
             var harvested = new Dictionary<string, double>(StringComparer.Ordinal);
             plausible = new Dictionary<string, double>(StringComparer.Ordinal);
             edgeSlack = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -1064,6 +1119,11 @@ namespace Parsek.Logistics
                         continue;
                     if (hw.StartUT < anchorStartUT || hw.StartUT > dockUT)
                         continue;
+                    if (hw.FreeInputsCheat)
+                    {
+                        freeInputsCheatSkipped++;
+                        continue;
+                    }
 
                     if (firstWindow == null || hw.StartUT < firstWindow.StartUT)
                         firstWindow = hw;
@@ -1110,6 +1170,14 @@ namespace Parsek.Logistics
                 if (!WindowOpenAtBoundary(legN, legN1))
                     continue;
 
+                // (d) the boundary's qualifying window was not produced under the
+                // free-inputs cheat.
+                if (BoundaryWindowFreeInputsCheat(legN, legN1))
+                {
+                    freeInputsCheatSkipped++;
+                    continue;
+                }
+
                 // Positive deltas, routable names only (admission direction:
                 // an undefined-name boundary delta must NOT count as
                 // harvested).
@@ -1145,6 +1213,17 @@ namespace Parsek.Logistics
 
             RouteHarvestWindow first = FirstWindowByStartUT(legN1?.RouteHarvestWindows);
             return first != null && first.OpenedAtRecordingStart;
+        }
+
+        // Bridge condition (d): either qualifying boundary window (leg N's last, closed
+        // at the stop; leg N+1's first, opened at the start) carries the free-inputs mark.
+        private static bool BoundaryWindowFreeInputsCheat(Recording legN, Recording legN1)
+        {
+            RouteHarvestWindow last = LastWindowByStartUT(legN?.RouteHarvestWindows);
+            if (last != null && last.ClosedAtRecordingStop && last.FreeInputsCheat)
+                return true;
+            RouteHarvestWindow first = FirstWindowByStartUT(legN1?.RouteHarvestWindows);
+            return first != null && first.OpenedAtRecordingStart && first.FreeInputsCheat;
         }
 
         // The rate bound of the window(s) that made the D5 bridge legal: the

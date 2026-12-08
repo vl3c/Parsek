@@ -245,6 +245,8 @@ namespace Parsek
                 node.AddValue("openedAtRecordingStart", window.OpenedAtRecordingStart.ToString());
             if (window.ClosedAtRecordingStop)
                 node.AddValue("closedAtRecordingStop", window.ClosedAtRecordingStop.ToString());
+            if (window.FreeInputsCheat)
+                node.AddValue("freeInputsCheat", window.FreeInputsCheat.ToString());
 
             SerializeResourceManifest(node, "START_TRANSPORT_RESOURCES", window.StartTransportResources);
             SerializeResourceManifest(node, "END_TRANSPORT_RESOURCES", window.EndTransportResources);
@@ -313,6 +315,10 @@ namespace Parsek
             string closedAtStopStr = node.GetValue("closedAtRecordingStop");
             if (closedAtStopStr != null && bool.TryParse(closedAtStopStr, out bool closedAtStop))
                 window.ClosedAtRecordingStop = closedAtStop;
+
+            string freeInputsCheatStr = node.GetValue("freeInputsCheat");
+            if (freeInputsCheatStr != null && bool.TryParse(freeInputsCheatStr, out bool freeInputsCheat))
+                window.FreeInputsCheat = freeInputsCheat;
 
             window.StartTransportResources = DeserializeResourceManifest(node, "START_TRANSPORT_RESOURCES");
             window.EndTransportResources = DeserializeResourceManifest(node, "END_TRANSPORT_RESOURCES");

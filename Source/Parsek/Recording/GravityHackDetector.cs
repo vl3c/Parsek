@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -174,9 +175,186 @@ namespace Parsek
                 setHack.Invoke(w, new object[] { hack });
         }
 
+        // ------------------------------------------------------------------
+        // Gravity changed by another path (todo CHEAT-PHYSICS-GRAVITY-UNDETECTED)
+        // ------------------------------------------------------------------
+
+        /// <summary>The stock surface-gravity constant (<c>PhysicsGlobals.GravitationalAcceleration</c>'s initializer).</summary>
+        internal const double StockGravitationalAcceleration = 9.80665;
+
+        /// <summary>Relative difference below which a body's gravity reads as unchanged.</summary>
+        internal const double GravityRelativeEpsilon = 1e-6;
+
+        /// <summary>Seconds between two warnings of the same change (WarnRateLimited key).</summary>
+        internal const double GravityChangedWarnIntervalSeconds = 3600.0;
+
+        /// <summary>One body's surface gravity in g: live, and as the planetary system prefab built it.</summary>
+        internal struct BodyGravity
+        {
+            public string Name;
+            public double LiveGeeASL;
+            public double PrefabGeeASL;
+
+            public BodyGravity(string name, double live, double prefab)
+            {
+                Name = name;
+                LiveGeeASL = live;
+                PrefabGeeASL = prefab;
+            }
+        }
+
+        /// <summary>Test seam: replaces the live read (bodies, live and stock G constant).</summary>
+        internal static Func<GravityReading> BodyGravityReaderForTesting;
+
+        /// <summary>What the live read found.</summary>
+        internal sealed class GravityReading
+        {
+            public List<BodyGravity> Bodies = new List<BodyGravity>();
+            public double GravitationalAcceleration = StockGravitationalAcceleration;
+        }
+
+        /// <summary>
+        /// Pure: the gravity changes a recording would carry, one "Name xFactor" entry per
+        /// body whose live <c>GeeASL</c> differs from its prefab value (relative
+        /// <see cref="GravityRelativeEpsilon"/>), plus "g0 xFactor" when the global
+        /// constant moved. Stock recomputes every body's <c>gravParameter</c> from
+        /// <c>GeeASL</c> and <c>PhysicsGlobals.GravitationalAcceleration</c> in
+        /// <c>CelestialBody.CBUpdate</c> every frame (decompiled KSP 1.12.5), so those two
+        /// are the only places a change can persist; a mod that edits the prefab at load
+        /// (a planet pack) changes both sides and reads as unchanged. A body with no
+        /// usable prefab value is counted in <paramref name="unmatched"/> and skipped.
+        /// </summary>
+        internal static List<string> FindGravityChanges(
+            IList<BodyGravity> bodies, double gravitationalAcceleration, out int unmatched)
+        {
+            var changes = new List<string>();
+            unmatched = 0;
+            if (bodies != null)
+            {
+                for (int i = 0; i < bodies.Count; i++)
+                {
+                    BodyGravity b = bodies[i];
+                    if (!IsUsableGravity(b.PrefabGeeASL) || !IsFinite(b.LiveGeeASL))
+                    {
+                        unmatched++;
+                        continue;
+                    }
+                    double factor = b.LiveGeeASL / b.PrefabGeeASL;
+                    if (Math.Abs(factor - 1.0) > GravityRelativeEpsilon)
+                        changes.Add(FormatChange(b.Name, factor));
+                }
+            }
+            if (IsFinite(gravitationalAcceleration))
+            {
+                double g0Factor = gravitationalAcceleration / StockGravitationalAcceleration;
+                if (Math.Abs(g0Factor - 1.0) > GravityRelativeEpsilon)
+                    changes.Add(FormatChange("g0", g0Factor));
+            }
+            return changes;
+        }
+
+        internal static string FormatGravityChangedLine(string site, List<string> changes)
+        {
+            return "Gravity differs from the stock planetary system at " + (site ?? "?") + ": "
+                + string.Join(", ", changes ?? new List<string>())
+                + " - changed by a mod or debug tool, not the Hack Gravity cheat (refused);"
+                + " orbits recorded now store elements, not mu, and will replay at stock gravity";
+        }
+
+        /// <summary>
+        /// Compares every body's surface gravity with the planetary system prefab and the
+        /// global constant with stock's, and warns (rate-limited per distinct change) when
+        /// they differ. Logs only: the change may be a mod's own, so nothing is put back.
+        /// Called at every recording start. Returns the number of changes found.
+        /// </summary>
+        internal static int CheckBodyGravity(string site)
+        {
+            GravityReading reading;
+            try
+            {
+                reading = BodyGravityReaderForTesting != null
+                    ? BodyGravityReaderForTesting()
+                    : ReadBodyGravityCore();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose(Tag, "Gravity check at " + (site ?? "?") + " skipped: "
+                    + ex.GetType().Name + " (no planetary system to read)");
+                return 0;
+            }
+            if (reading == null)
+            {
+                ParsekLog.Verbose(Tag, "Gravity check at " + (site ?? "?") + " skipped: no planetary system to read");
+                return 0;
+            }
+            List<string> changes = FindGravityChanges(reading.Bodies, reading.GravitationalAcceleration, out int unmatched);
+            if (changes.Count == 0)
+            {
+                ParsekLog.Verbose(Tag, "Gravity check at " + (site ?? "?") + ": "
+                    + reading.Bodies.Count.ToString(CultureInfo.InvariantCulture) + " bodies match the prefab"
+                    + " unmatched=" + unmatched.ToString(CultureInfo.InvariantCulture));
+                return 0;
+            }
+            ParsekLog.WarnRateLimited(Tag, "gravity-changed|" + string.Join(",", changes),
+                FormatGravityChangedLine(site, changes), GravityChangedWarnIntervalSeconds);
+            return changes.Count;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static GravityReading ReadBodyGravityCore()
+        {
+            PSystemManager manager = PSystemManager.Instance;
+            PSystemBody root = manager != null && manager.systemPrefab != null ? manager.systemPrefab.rootBody : null;
+            if (root == null || FlightGlobals.Bodies == null)
+                return null;
+            var prefab = new Dictionary<string, double>(StringComparer.Ordinal);
+            var stack = new Stack<PSystemBody>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                PSystemBody node = stack.Pop();
+                if (node == null)
+                    continue;
+                if (node.celestialBody != null && !string.IsNullOrEmpty(node.celestialBody.bodyName))
+                    prefab[node.celestialBody.bodyName] = node.celestialBody.GeeASL;
+                if (node.children != null)
+                    for (int i = 0; i < node.children.Count; i++)
+                        stack.Push(node.children[i]);
+            }
+            var reading = new GravityReading { GravitationalAcceleration = PhysicsGlobals.GravitationalAcceleration };
+            for (int i = 0; i < FlightGlobals.Bodies.Count; i++)
+            {
+                CelestialBody body = FlightGlobals.Bodies[i];
+                if (body == null)
+                    continue;
+                double prefabGee;
+                if (!prefab.TryGetValue(body.bodyName ?? "", out prefabGee))
+                    prefabGee = double.NaN;
+                reading.Bodies.Add(new BodyGravity(body.bodyName, body.GeeASL, prefabGee));
+            }
+            return reading;
+        }
+
+        private static bool IsFinite(double v)
+        {
+            return !double.IsNaN(v) && !double.IsInfinity(v);
+        }
+
+        private static bool IsUsableGravity(double v)
+        {
+            return IsFinite(v) && v > 0.0;
+        }
+
+        private static string FormatChange(string name, double factor)
+        {
+            return (string.IsNullOrEmpty(name) ? "?" : name) + " x"
+                + factor.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+
         internal static void ResetForTesting()
         {
             RestoreOverrideForTesting = null;
+            BodyGravityReaderForTesting = null;
         }
     }
 }

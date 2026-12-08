@@ -201,5 +201,75 @@ namespace Parsek.Tests
             MethodInfo prefix = patch.GetMethod("Prefix", BindingFlags.Static | BindingFlags.NonPublic);
             return (bool)prefix.Invoke(null, new[] { instance, value });
         }
-    }
+    
+        // ---------------------------------------------------------------- other paths
+        // (todo CHEAT-PHYSICS-GRAVITY-UNDETECTED)
+
+        [Fact]
+        public void FindGravityChanges_NamesEveryChangedBodyAndTheConstant()
+        {
+            var bodies = new List<GravityHackDetector.BodyGravity>
+            {
+                new GravityHackDetector.BodyGravity("Kerbin", 1.0, 1.0),
+                new GravityHackDetector.BodyGravity("Mun", 0.083, 0.166),
+                new GravityHackDetector.BodyGravity("Minmus", 0.05 * (1 + 1e-9), 0.05),
+                new GravityHackDetector.BodyGravity("Ghost", 0.5, double.NaN),
+                new GravityHackDetector.BodyGravity("Zero", 0.5, 0.0),
+            };
+
+            List<string> changes = GravityHackDetector.FindGravityChanges(bodies, 9.80665 * 2, out int unmatched);
+
+            Assert.Equal(new[] { "Mun x0.5", "g0 x2" }, changes.ToArray());
+            Assert.Equal(2, unmatched);
+            Assert.Empty(GravityHackDetector.FindGravityChanges(null,
+                GravityHackDetector.StockGravitationalAcceleration, out _));
+        }
+
+        [Fact]
+        public void CheckBodyGravity_ChangedBody_WarnsOncePerChange_AndPutsNothingBack()
+        {
+            var reading = new GravityHackDetector.GravityReading();
+            reading.Bodies.Add(new GravityHackDetector.BodyGravity("Kerbin", 0.5, 1.0));
+            GravityHackDetector.BodyGravityReaderForTesting = () => reading;
+
+            Assert.Equal(1, GravityHackDetector.CheckBodyGravity("recording-start"));
+            Assert.Equal(1, GravityHackDetector.CheckBodyGravity("recording-start"));
+
+            var warns = logLines.FindAll(l => l.Contains("[WARN][GravityHack]")
+                && l.Contains("Gravity differs from the stock planetary system at recording-start: Kerbin x0.5"));
+            Assert.Single(warns);
+            Assert.Equal(0.5, reading.Bodies[0].LiveGeeASL);
+            Assert.Empty(screenMessages);
+        }
+
+        [Fact]
+        public void CheckBodyGravity_StockGravity_VerboseOnly()
+        {
+            var reading = new GravityHackDetector.GravityReading();
+            reading.Bodies.Add(new GravityHackDetector.BodyGravity("Kerbin", 1.0, 1.0));
+            GravityHackDetector.BodyGravityReaderForTesting = () => reading;
+            ParsekLog.VerboseOverrideForTesting = true;
+
+            Assert.Equal(0, GravityHackDetector.CheckBodyGravity("recording-start"));
+
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l => l.Contains("[GravityHack]") && l.Contains("1 bodies match the prefab"));
+        }
+
+        [Fact]
+        public void CheckBodyGravity_HeadlessRead_SkipsQuietly()
+        {
+            Assert.Equal(0, GravityHackDetector.CheckBodyGravity("recording-start"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+        }
+
+        [Fact]
+        public void StartRecording_ChecksBodyGravity()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Recording", "FlightRecorder.StartRecording.cs"));
+            string start = FarWatchSource.Body(src, "public void StartRecording(bool isPromotion = false");
+            // An unconditional statement of its own, not behind a guard.
+            Assert.Matches(@"[;{}]\s*GravityHackDetector\.CheckBodyGravity\(", start);
+        }
+}
 }

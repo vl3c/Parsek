@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Parsek;
 using Parsek.Logistics;
@@ -406,6 +407,84 @@ namespace Parsek.Tests
             Assert.Single(clone.ActiveConverters);
             Assert.Equal(window.WindowId, clone.WindowId);
             Assert.True(clone.ClosedAtRecordingStop);
+        }
+
+        // ---------- Free-inputs cheat mark (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE) ----------
+
+        [Theory]
+        [InlineData(true, false, true, false, true)]
+        [InlineData(true, false, false, true, true)]
+        [InlineData(true, false, true, true, true)]
+        [InlineData(true, false, false, false, false)]
+        [InlineData(false, false, true, true, false)]
+        [InlineData(true, true, true, true, false)]
+        public void ShouldMarkFreeInputsCheat_Matrix(
+            bool windowOpen, bool alreadyMarked, bool infProp, bool infElec, bool expected)
+        {
+            Assert.Equal(expected,
+                RouteHarvestCapture.ShouldMarkFreeInputsCheat(windowOpen, alreadyMarked, infProp, infElec));
+        }
+
+        [Fact]
+        public void FreeInputsCheat_SurvivesDeepCloneAndTheCodec_AndIsSparse()
+        {
+            RouteHarvestWindow window = OpenTestWindow();
+            RouteHarvestCapture.CloseWindow(window, 2000.0, Res(("Ore", 120.0)), atRecordingStop: false);
+            window.FreeInputsCheat = true;
+            Assert.True(window.DeepClone().FreeInputsCheat);
+
+            var rec = new Recording { RecordingId = "cheat", RouteHarvestWindows = new List<RouteHarvestWindow> { window } };
+            var node = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(node, rec);
+            var restored = new Recording();
+            RouteProofCodec.DeserializeRouteProofMetadata(node, restored);
+            Assert.True(restored.RouteHarvestWindows[0].FreeInputsCheat);
+
+            // An honest window writes no key, so every older proof stays byte-identical.
+            window.FreeInputsCheat = false;
+            var plain = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(plain, rec);
+            Assert.DoesNotContain("freeInputsCheat", plain.ToString());
+            var restoredPlain = new Recording();
+            RouteProofCodec.DeserializeRouteProofMetadata(plain, restoredPlain);
+            Assert.False(restoredPlain.RouteHarvestWindows[0].FreeInputsCheat);
+        }
+
+        [Fact]
+        public void FreeInputsCheat_RecorderMarksTheOpenWindowAtEveryWindowEvent()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Recording", "FlightRecorder.cs"));
+            string mark = "MarkOpenHarvestWindowIfFreeInputsCheat(";
+            // Before the packed gate, so a cheat switched on during warp still marks the
+            // window the unpack catch-up lands in.
+            string poll = FarWatchSource.Body(src, "private void PollHarvestActivity(Vessel v)");
+            int markAt = poll.IndexOf(mark, StringComparison.Ordinal);
+            int packedAt = poll.IndexOf("ShouldRunHarvestPoll", StringComparison.Ordinal);
+            Assert.True(markAt >= 0 && markAt < packedAt, "poll marks before the packed gate");
+            foreach (string sig in new[]
+            {
+                "private void OpenHarvestWindow(",
+                "private void CloseHarvestWindow(",
+                "private void HandleHarvestRailsEntry(",
+                "private void CloseHarvestWindowsAtStopAndForward(",
+            })
+                Assert.Contains(mark, FarWatchSource.Body(src, sig));
+            string marker = FarWatchSource.Body(src, "private void MarkOpenHarvestWindowIfFreeInputsCheat(");
+            Assert.Contains("RouteHarvestCapture.ShouldMarkFreeInputsCheat(", marker);
+            string reader = FarWatchSource.Body(src, "private static void ReadFreeInputsCheats(");
+            Assert.Contains("CheatOptions.InfinitePropellant", reader);
+            Assert.Contains("CheatOptions.InfiniteElectricity", reader);
+        }
+
+        [Fact]
+        public void FreeInputsCheat_IsNotHashed()
+        {
+            RouteHarvestWindow window = OpenTestWindow();
+            RouteHarvestCapture.CloseWindow(window, 2000.0, Res(("Ore", 120.0)), atRecordingStop: false);
+            var rec = new Recording { RecordingId = "h", RouteHarvestWindows = new List<RouteHarvestWindow> { window } };
+            string before = RouteProofHasher.ComputeRouteProofHashFromRecording(rec);
+            window.FreeInputsCheat = true;
+            Assert.Equal(before, RouteProofHasher.ComputeRouteProofHashFromRecording(rec));
         }
 
         // ---------- Plausibility bound (HARVEST-ROUTE-PLAUSIBILITY-CAP) ----------

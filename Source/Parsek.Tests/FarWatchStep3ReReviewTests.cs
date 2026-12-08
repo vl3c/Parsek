@@ -44,7 +44,9 @@ namespace Parsek.Tests
             Assert.Contains("return;", refused);
             Assert.Contains("\"#autoLOC_465647\"", FarWatchSource.Body(map, "private static void PostStockFarSwitchRefusal("));
             string defer = FarWatchSource.Body(map, "private static bool TryDeferSwitchUntilFarWatchEnds(");
-            Assert.Contains("bool stockFarSwitchRule = reFlyPath == ReFlySwitchGate.PathMapSwitchTo;", defer);
+            string prep = FarWatchSource.Body(map, "internal static bool PrepareOwnedVesselSwitch(");
+            Assert.Contains("bool readsFarSwitchRule = stockFarSwitchRule ?? StockReadsFarSwitchRule(reFlyPath);", prep);
+            Assert.Contains("TryDeferSwitchUntilFarWatchEnds(vessel, reFlyPath, label, readsFarSwitchRule)", prep);
             Assert.Contains("ReplayOwnedVesselSwitch(target, reFlyPath, label, stockFarSwitchRule)", defer);
             string drone = FarWatchSource.Strip(FarWatchSource.Read("Patches", "CameraDronePatches.cs"));
             Assert.Contains("stockFarSwitchRule: false", drone);
