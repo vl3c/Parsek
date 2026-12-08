@@ -19,6 +19,7 @@ namespace Parsek
             converterLoopSampleCache.Clear();
             animationRestSampleCache.Clear();
             nozzleGlowSampleCache.Clear();
+            waterfallLightFxPlanCache.Clear();
         }
 
         private static bool TryGetAnimateHeatAnimation(
@@ -295,6 +296,8 @@ namespace Parsek
                 MeshFilter mf = meshFilters[m];
                 if (mf == null || mf.sharedMesh == null) continue;
                 if (filterActiveInHierarchy && !mf.gameObject.activeInHierarchy) continue;
+                // A lamp's Waterfall flare and beam are light, not hull: no sheath over them.
+                if (IsUnderWaterfallFx(mf.transform, null)) continue;
                 MeshRenderer mr = mf.GetComponent<MeshRenderer>();
                 if (mr == null) continue;
                 shellMeshes.Add(new FireShellMesh { mesh = mf.sharedMesh, transform = mf.transform, renderer = mr });
@@ -666,8 +669,11 @@ namespace Parsek
                 uint partPid = 0;
                 bool foundPart = false;
                 Transform current = renderer.transform;
+                bool waterfallFx = false;
                 while (current != null && current != ghostRoot.transform)
                 {
+                    // A lamp's Waterfall flare and beam keep their own additive material.
+                    if (IsWaterfallFxObjectName(current.name)) { waterfallFx = true; break; }
                     if (current.name.StartsWith("ghost_part_"))
                     {
                         string pidStr = current.name.Substring("ghost_part_".Length);
@@ -681,6 +687,7 @@ namespace Parsek
                     }
                     current = current.parent;
                 }
+                if (waterfallFx) continue;
 
                 // Skip renderers on parts managed by HeatGhostInfo
                 if (foundPart && heatPartIds.Contains(partPid))
@@ -858,6 +865,8 @@ namespace Parsek
                 // Skip particle system renderers — their bounds encompass all active
                 // particles which can span hundreds of meters (engine plumes, RCS jets)
                 if (renderers[i] is ParticleSystemRenderer) continue;
+                // A lamp's Waterfall beam is light, not hull.
+                if (IsUnderWaterfallFx(renderers[i].transform, ghostRoot.transform)) continue;
                 Bounds b = renderers[i].bounds;
                 if (b.size.sqrMagnitude < 0.0001f) continue;
 

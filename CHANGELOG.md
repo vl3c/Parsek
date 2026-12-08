@@ -33,6 +33,12 @@ Not released yet.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
   removes them unless a committed flight carried them.
+- **Mining done with Infinite propellant or electricity on cannot feed a supply route:** stock
+  converters then skip their inputs. (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE)
+- **A debug-menu kerbal a committed flight carried keeps his made stats** after a rewind, even
+  when a stock applicant has taken his name. (CHEAT-CREATED-KERBAL-NAME-CLASH)
+- **An alarm's Jump or `/switch` in flight asks Merge / Discard first, whatever the far-switch
+  option;** `/switch` waits until the flight has loaded. (CHEAT-CONSOLE-SWITCH-EDGES)
 - **Renaming a ghost in map view renames its ship, and a ship's type can be chosen like its name.**
   Stock's rename dialog sets both. (SHIP-TYPE-FOLLOWS-NAME)
 - **A ghost can be renamed in the Tracking Station too,** by double-clicking its name in the
@@ -47,6 +53,8 @@ Not released yet.
   under, and Parsek shows the new name over it. (RECORDINGS-IMMUTABLE-NAMES)
 - **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**
   Their Recordings rows line up with the Profile's sections. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
+- **Mission Profile says "Mun free return" only for a trip that comes back to Kerbin,** and a
+  probe's first section starts at its separation. (PROFILE-STEP2-REVIEW-LEFTOVERS)
 - **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
   sized to the gap they close. (MAP-SEAM-BRIDGE-SMOOTH-CURVES)
 - **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.
@@ -86,6 +94,10 @@ Not released yet.
 
 ### Fixed
 
+- **An open-top fairing's ghost panels no longer show a light line along one panel edge.**
+  (GHOST-FAIRING-OPEN-TOP-SEAM)
+- **With a Waterfall light pack, a lit lamp's ghost shows the lamp's flare and beam.**
+  (GHOST-WATERFALL-LIGHT-FX-MISSING)
 - **A wrecked building can be upgraded earlier than the timeline** when its later repair was free;
   the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
 - **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade

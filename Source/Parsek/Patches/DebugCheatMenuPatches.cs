@@ -50,7 +50,9 @@ namespace Parsek.Patches
     /// (<see cref="MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch"/>: the far-watch
     /// hand-back, the pre-switch Merge / Discard decision and the intent arm); outside FLIGHT
     /// the ghosts leave the live list before stock's save and <c>IndexOf</c>, and the scene's
-    /// Fly intent is armed (<see cref="AlarmJumpSwitchPatch.PrepareNonFlightSwitch"/>).
+    /// Fly intent is armed (<see cref="AlarmJumpSwitchPatch.PrepareNonFlightSwitch"/>); in
+    /// FLIGHT before <c>FlightGlobals.ready</c> stock would take the save-and-reload branch,
+    /// which skips the recording decision, so the switch is refused until the flight is ready.
     /// A refusal prints one line to the console, in stock's format, and to the Parsek log; a
     /// name stock does not find is left to stock's own message.
     /// </summary>
@@ -70,19 +72,30 @@ namespace Parsek.Patches
             FlightGates,
             /// <summary>Stock's save-and-index branch: the ghost strip and the Fly intent first.</summary>
             NonFlightPrepare,
+            /// <summary>
+            /// In FLIGHT before <c>FlightGlobals.ready</c> (or with no <c>FlightGlobals</c>):
+            /// stock would save and reload FLIGHT focused on the target
+            /// (<c>StartAndFocusVessel</c>), a reload that skips the Merge / Discard question a
+            /// live recording gets, so the switch is refused until the flight is ready
+            /// (todo CHEAT-CONSOLE-SWITCH-EDGES).
+            /// </summary>
+            RefuseFlightNotReady,
         }
 
         /// <summary>
         /// Pure: the route of one <c>/switch</c>. <paramref name="stockFlightBranch"/> is the
         /// condition stock's own branch reads (FLIGHT, <c>FlightGlobals.fetch</c> set and
-        /// <c>FlightGlobals.ready</c>).
+        /// <c>FlightGlobals.ready</c>); <paramref name="flightScene"/> is the loaded scene being
+        /// FLIGHT, so FLIGHT without stock's branch is the not-ready refusal.
         /// </summary>
         internal static ConsoleSwitchRoute Route(
-            bool targetFound, AlarmJumpSwitchPatch.JumpDecision decision, bool stockFlightBranch)
+            bool targetFound, AlarmJumpSwitchPatch.JumpDecision decision, bool stockFlightBranch,
+            bool flightScene = false)
         {
             if (!targetFound) return ConsoleSwitchRoute.LeaveToStock;
             if (decision != AlarmJumpSwitchPatch.JumpDecision.LeaveToStock) return ConsoleSwitchRoute.Refuse;
-            return stockFlightBranch ? ConsoleSwitchRoute.FlightGates : ConsoleSwitchRoute.NonFlightPrepare;
+            if (stockFlightBranch) return ConsoleSwitchRoute.FlightGates;
+            return flightScene ? ConsoleSwitchRoute.RefuseFlightNotReady : ConsoleSwitchRoute.NonFlightPrepare;
         }
 
         /// <summary>
@@ -122,6 +135,13 @@ namespace Parsek.Patches
             return "Parsek: cannot switch to \"" + (arg ?? string.Empty) + "\": " + why + ".";
         }
 
+        /// <summary>Pure: the console line for a switch refused before the flight is ready.</summary>
+        internal static string FormatConsoleNotReady(string arg)
+        {
+            return "Parsek: cannot switch to \"" + (arg ?? string.Empty)
+                + "\" yet: the flight is still loading or switching. Try again in a moment.";
+        }
+
         /// <summary>Pure: the console line when the FLIGHT gates took the switch over.</summary>
         internal static string FormatConsoleHandoff(string arg)
         {
@@ -148,6 +168,7 @@ namespace Parsek.Patches
                 return true;
             }
             bool stockFlightBranch = IsStockFlightBranchCore();
+            bool flightScene = HighLogic.LoadedSceneIsFlight;
             if (target == null)
             {
                 ParsekLog.Verbose(DebugCheatMenu.Tag,
@@ -159,7 +180,7 @@ namespace Parsek.Patches
             AlarmJumpSwitchPatch.JumpDecision decision = AlarmJumpSwitchPatch.DecideLive(
                 pid, true, ClaimedVesselDisposalGate.LiveGuidOf(target), stockFlightBranch, true,
                 ReFlySwitchGate.PathConsoleSwitch, Label, out GhostChain claiming);
-            ConsoleSwitchRoute route = Route(true, decision, stockFlightBranch);
+            ConsoleSwitchRoute route = Route(true, decision, stockFlightBranch, flightScene);
             switch (route)
             {
                 case ConsoleSwitchRoute.Refuse:
@@ -171,6 +192,12 @@ namespace Parsek.Patches
                             $"{Label} refused: decision={decision} targetPid={pid} name='{target.vesselName}' " +
                             $"scene={HighLogic.LoadedScene}");
                     DebugCheatMenu.WriteConsoleLine(FormatConsoleRefusal(arg, decision));
+                    return false;
+                case ConsoleSwitchRoute.RefuseFlightNotReady:
+                    ParsekLog.Info(DebugCheatMenu.Tag,
+                        $"{Label} refused: FLIGHT not ready (stock would save and reload FLIGHT without " +
+                        $"the recording decision) targetPid={pid} name='{target.vesselName}'");
+                    DebugCheatMenu.WriteConsoleLine(FormatConsoleNotReady(arg));
                     return false;
                 case ConsoleSwitchRoute.FlightGates:
                 {

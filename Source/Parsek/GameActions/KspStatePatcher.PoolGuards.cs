@@ -263,8 +263,11 @@ namespace Parsek
         internal sealed class ClockCrossing
         {
             internal int CrossedRows;
-            /// <summary>Kerbals named by the reached committed-future KerbalHire rows.</summary>
-            internal readonly List<string> CrossedHireKerbals = new List<string>();
+            /// <summary>The reached committed-future KerbalHire rows the walk charges (a row
+            /// it already owns makes nobody), in walk order. The row, not only its name, travels
+            /// to the hire pass: a debug-menu creation row is told from a plain hire of the
+            /// same name by the row itself.</summary>
+            internal readonly List<GameAction> CrossedHireRows = new List<GameAction>();
             /// <summary>Set by the funds patch when it reached its write decision, so the
             /// reached rows' funds effect is in the live pool. A skipped funds patch leaves it
             /// false.</summary>

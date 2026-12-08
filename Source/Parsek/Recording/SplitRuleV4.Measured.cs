@@ -895,7 +895,11 @@ namespace Parsek
 
         /// <summary>The two-axis facts of a measured orbit (frozen copy of
         /// MissionPhaseAnalyzer.FromMeasured): every threshold read with the radius margin, a
-        /// reading inside the margin leaves that axis unknown.</summary>
+        /// reading inside the margin leaves that axis unknown. The live reading deliberately
+        /// moved on on 2026-12-08 (todo PROFILE-STEP3-REVIEW-LEFTOVERS items 1 and 2: UnderFloor
+        /// inside the surface margin on an air body, the near-parabolic energy band) and
+        /// version 4 keeps this old one; SplitRuleV4FactLayerPinTests pins both
+        /// divergences.</summary>
         internal static MeasuredFact ReadMeasured(MeasuredCopy.Elements m, Body f)
         {
             var o = new MeasuredFact

@@ -251,17 +251,110 @@ namespace Parsek.Tests
             Assert.Equal(ProfilePeriapsis.SubSurface, sub.Periapsis);
             Assert.Equal(ProfileOrbitKind.Falling, sub.Kind);
 
+            // Inside the surface margin on an air body: under the floor either way, so falling
+            // with the depth unknown (step 3 review item 1), never a definite in-air reading.
             ProfileOrbit inside = MissionPhaseAnalyzer.FromMeasured(Elements(BelowEdge(r) + Nudge, 900000), Kerbin, "Kerbin");
             Assert.True(BelowEdge(r) + Nudge < r);
-            Assert.Equal(ProfilePeriapsis.Unknown, inside.Periapsis);
-            Assert.Equal(ProfileOrbitKind.Unknown, inside.Kind);
+            Assert.Equal(ProfilePeriapsis.UnderFloor, inside.Periapsis);
+            Assert.Equal(ProfileOrbitKind.Falling, inside.Kind);
 
             ProfileOrbit insideAbove = MissionPhaseAnalyzer.FromMeasured(Elements(AboveEdge(r) - Nudge, 900000), Kerbin, "Kerbin");
             Assert.True(AboveEdge(r) - Nudge > r);
-            Assert.Equal(ProfilePeriapsis.Unknown, insideAbove.Periapsis);
+            Assert.Equal(ProfilePeriapsis.UnderFloor, insideAbove.Periapsis);
 
             ProfileOrbit inAir = MissionPhaseAnalyzer.FromMeasured(Elements(AboveEdge(r) + Nudge, 900000), Kerbin, "Kerbin");
             Assert.Equal(ProfilePeriapsis.InAir, inAir.Periapsis);
+        }
+
+        // catches (todo PROFILE-STEP3-REVIEW-LEFTOVERS item 1): a measured periapsis inside the
+        // surface margin on a body with air read Unknown although both readings it lies between
+        // (under the surface, in the air) are a fall. It reads UnderFloor: the kind is Falling,
+        // and no rule that reads an in-air periapsis (the aerobraking pass, the periapsis
+        // lowering, the dip that opens an orbit) takes it. On an airless body the surface is
+        // the floor, so inside its margin the periapsis stays unknown (clear or under).
+        [Fact]
+        public void FromMeasured_PeriapsisInsideTheSurfaceMargin_AirBodyFallingDepthUnknown_AirlessUnknown()
+        {
+            double r = Kerbin.Radius;
+            ProfileOrbit kerbin = MissionPhaseAnalyzer.FromMeasured(Elements(r + 1000, 800000), Kerbin, "Kerbin");
+            Assert.Equal(ProfilePeriapsis.UnderFloor, kerbin.Periapsis);
+            Assert.Equal(ProfileOrbitEnergy.Bound, kerbin.Energy);
+            Assert.Equal(ProfileOrbitKind.Falling, kerbin.Kind);
+            Assert.NotEqual(ProfilePeriapsis.InAir, kerbin.Periapsis);
+
+            ProfileOrbit mun = MissionPhaseAnalyzer.FromMeasured(Elements(Mun.Radius + 1000, 300000), Mun, "Mun");
+            Assert.Equal(ProfilePeriapsis.Unknown, mun.Periapsis);
+            Assert.Equal(ProfileOrbitKind.Unknown, mun.Kind);
+        }
+
+        // Measured elements from a periapsis radius and a semi-major axis (negative when open).
+        private static MeasuredOrbit.Elements ElementsA(double peRadius, double sma)
+        {
+            bool closed = sma > 0;
+            return new MeasuredOrbit.Elements
+            {
+                PeriapsisRadius = peRadius,
+                ApoapsisRadius = closed ? 2 * sma - peRadius : double.PositiveInfinity,
+                SemiMajorAxis = sma,
+                Eccentricity = 1 - peRadius / sma,
+                Closed = closed,
+                InclinationDeg = 1.0,
+            };
+        }
+
+        // catches (todo PROFILE-STEP3-REVIEW-LEFTOVERS item 2): a measured orbit read open or
+        // closed by the sign of 1 / a alone. Near a parabola that sign is noise: the 2 km radius
+        // floor moves 1 / a by 2 * 2000 / rp^2 (vis-viva at the periapsis), and a solve inside
+        // that band read Escaping (open) or Bound (closed) on the noise. Inside the band the
+        // energy is Escaping only when even the closed end of the band puts the apoapsis past
+        // the SOI, else unknown; outside the band the sign stands.
+        [Fact]
+        public void FromMeasured_NearParabolic_EnergyFromTheBandNotTheSign()
+        {
+            var sun = RecordingOptimizer.StockBodyFacts("Sun");
+            double rp = 13.6e9;
+            double band = 2 * MeasuredOrbit.MarginFloorMeters / (rp * rp);
+            Assert.InRange(1e-17, 0, band);
+
+            Assert.Equal(ProfileOrbitEnergy.Unknown, MissionPhaseAnalyzer.FromMeasured(ElementsA(rp, -1e17), sun, "Sun").Energy);
+            Assert.Equal(ProfileOrbitEnergy.Unknown, MissionPhaseAnalyzer.FromMeasured(ElementsA(rp, 1e17), sun, "Sun").Energy);
+            Assert.Equal(ProfileOrbitEnergy.Escaping, MissionPhaseAnalyzer.FromMeasured(ElementsA(rp, -1e15), sun, "Sun").Energy);
+            Assert.Equal(ProfileOrbitEnergy.Bound, MissionPhaseAnalyzer.FromMeasured(ElementsA(rp, 1e12), sun, "Sun").Energy);
+
+            // A finite SOI: inside the band the closed end still reaches far past Kerbin's SOI,
+            // so the near-parabolic solve stays Escaping either side of the sign.
+            double krp = Kerbin.Radius + 100000;
+            Assert.InRange(1e-9, 0, 2 * MeasuredOrbit.MarginFloorMeters / (krp * krp));
+            Assert.Equal(ProfileOrbitEnergy.Escaping, MissionPhaseAnalyzer.FromMeasured(ElementsA(krp, -1e9), Kerbin, "Kerbin").Energy);
+            Assert.Equal(ProfileOrbitEnergy.Escaping, MissionPhaseAnalyzer.FromMeasured(ElementsA(krp, 1e9), Kerbin, "Kerbin").Energy);
+        }
+
+        // A stored low Kerbin orbit, one burn, then a coast measured from its points near the
+        // apoapsis of a 100 km x 1 km orbit (the low point inside the surface margin), and the
+        // recording stops in space.
+        private static Recording MeasuredDeorbitStopsInSpace(string id)
+        {
+            OrbitSegment fall = Conic("Kerbin", 1000, 100000, 20, meanAnomaly: Math.PI - 0.54);
+            return new ProfilePiece(id)
+                .Cp(-400, 0, "Kerbin", 700000, 0.001)
+                .Sec(SegmentEnvironment.ExoPropulsive, 0, 20, alt0: 100000, alt1: 100000).Engine(0, 20)
+                .Points(SegmentEnvironment.ExoBallistic, Sampled(fall, 20, 320, 10.0))
+                .Ends(TerminalState.SubOrbital).Build();
+        }
+
+        // catches (step 3 review item 1, whole line): a deorbit read from the flight path came
+        // out as a plain Burn because the measured low point inside the surface margin left the
+        // orbit after it unknown. It is the deorbit, and the Deorbit phase opens at its start.
+        [Fact]
+        public void MeasuredFallWithTheLowPointInsideTheSurfaceMargin_IsTheDeorbit()
+        {
+            PhasePlan plan = Analyze(MeasuredDeorbitStopsInSpace("mfall"));
+            Assert.Equal(1, plan.Measured);
+            ProfileEvent burn = Burns(plan).Single();
+            Assert.True(burn.BurnKind == ProfileBurnKind.Deorbit, MissionPhaseAnalyzerTests.Trace(plan));
+            Assert.Equal(ProfilePeriapsis.UnderFloor, burn.After.Periapsis);
+            Assert.Equal("Orbit,Deorbit", Kinds(plan));
+            Assert.Empty(MissionProfileBuilder.AllEvents(plan.Phases).Where(e => e.BurnKind == ProfileBurnKind.PeriapsisLowering));
         }
 
         // catches: the apoapsis read exactly against the SOI radius, and an open measured
@@ -292,7 +385,7 @@ namespace Parsek.Tests
         public void FromMeasured_EscapingWithPeriapsisInsideTheMargin_KindUnknown()
         {
             double r = Kerbin.Radius, floor = Kerbin.Radius + Kerbin.AtmosphereDepth;
-            ProfileOrbit inside = MissionPhaseAnalyzer.FromMeasured(Elements(BelowEdge(r) + Nudge, 0, closed: false), Kerbin, "Kerbin");
+            ProfileOrbit inside = MissionPhaseAnalyzer.FromMeasured(Elements(AboveEdge(floor) - Nudge, 0, closed: false), Kerbin, "Kerbin");
             Assert.Equal(ProfileOrbitEnergy.Escaping, inside.Energy);
             Assert.Equal(ProfilePeriapsis.Unknown, inside.Periapsis);
             Assert.Equal(ProfileOrbitKind.Unknown, inside.Kind);
@@ -390,6 +483,43 @@ namespace Parsek.Tests
             Assert.Equal(1, longTail.Measured);
             Assert.Equal(1, longFlown.Measured);
             Assert.Equal(ProfileBurnKind.Deorbit, BurnKind(longTail));
+            Assert.NotEqual(ProfileBurnKind.Deorbit, BurnKind(longFlown));
+        }
+
+        // BurnCoastGround with the coast's own orbit STORED (an on-rails checkpoint over the
+        // flown span) or HELD (a flown section at one altitude, no usable measured pair), then
+        // `predicted` seconds of predicted coast and a predicted entry, Destroyed.
+        private static Recording StoredOrHeldCoastThenPredicted(string id, bool stored, double flown, double predicted)
+        {
+            double end = 20 + flown + predicted;
+            var p = new ProfilePiece(id)
+                .Cp(-400, 0, "Kerbin", 700000, 0.001)
+                .Sec(SegmentEnvironment.ExoPropulsive, 0, 20, alt0: 100000, alt1: 100000).Engine(0, 20);
+            p = stored
+                ? p.Cp(20, 20 + flown, "Kerbin", 700000, 0.001)
+                : p.Sec(SegmentEnvironment.ExoBallistic, 20, 20 + flown, alt0: 100000, alt1: 100000);
+            return p.Points(SegmentEnvironment.ExoBallistic, Path(20 + flown, end, 60, t => Point(t, 0, 0, 100000)),
+                    source: TrackSectionSource.Predicted)
+                .Points(SegmentEnvironment.Atmospheric, Path(end, end + 300, 30, t => Point(t, 0, 0, 70000 - (t - end) * 200)),
+                    source: TrackSectionSource.Predicted)
+                .Ends(TerminalState.Destroyed).Build();
+        }
+
+        // catches (todo PROFILE-STEP2-REVIEW-LEFTOVERS item 2): a coast whose orbit is stored or
+        // held counting its predicted span in Revolutions (4.8.3 (ii) and (iv)): half a
+        // revolution flown and three predicted did not go around, so the ground beats the
+        // periapsis and the burn is the deorbit; three flown did go around.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void StoredAndHeldRevolutions_CountFlownTimeOnly(bool stored)
+        {
+            double p = Period(700000);
+            PhasePlan longTail = Analyze(StoredOrHeldCoastThenPredicted("tail" + stored, stored, 0.5 * p, 3 * p));
+            PhasePlan longFlown = Analyze(StoredOrHeldCoastThenPredicted("flown" + stored, stored, 3 * p, 120));
+            Assert.False(double.IsNaN(longTail.PredictedFromUT));
+            Assert.Equal(0, longTail.Measured);
+            Assert.True(BurnKind(longTail) == ProfileBurnKind.Deorbit, MissionPhaseAnalyzerTests.Trace(longTail));
             Assert.NotEqual(ProfileBurnKind.Deorbit, BurnKind(longFlown));
         }
 
@@ -693,6 +823,31 @@ namespace Parsek.Tests
         {
             OrbitSegment lko = Conic("Kerbin", 100000, 120000, 0);
             AssertRefused(Analyze(OneCoast("short", Sampled(lko, 0, 60, 5.0))), MeasuredOrbit.RefuseSpanTooShort);
+        }
+
+        // catches (todo PROFILE-STEP3-REVIEW-LEFTOVERS item 4): a separation or dock event's
+        // impulse (a decoupler's ejection force, a port's push, the mass a dock joins) moves
+        // the vessel off the coast's conic as a short engine pulse does, but only engine and
+        // RCS events kept usable points away. A point inside the clearance of a decouple,
+        // undock or dock event is dropped too: here the point at 70 s goes, and the pair
+        // falls short of the baseline.
+        [Theory]
+        [InlineData(PartEventType.Decoupled)]
+        [InlineData(PartEventType.Undocked)]
+        [InlineData(PartEventType.Docked)]
+        public void SeparationAndDockEvents_KeepUsablePointsAway(PartEventType type)
+        {
+            OrbitSegment lko = Conic("Kerbin", 100000, 120000, 0);
+            Recording clean = new ProfilePiece("sep-clean").StartsOn("Kerbin")
+                .Points(SegmentEnvironment.ExoBallistic, Sampled(lko, 0, 80, 10.0))
+                .Ends(TerminalState.Orbiting).Build();
+            Assert.Equal(1, Analyze(clean).Measured);
+
+            Recording kicked = new ProfilePiece("sep-" + type).StartsOn("Kerbin")
+                .Points(SegmentEnvironment.ExoBallistic, Sampled(lko, 0, 80, 10.0))
+                .Decouple(70.5, type)
+                .Ends(TerminalState.Orbiting).Build();
+            AssertRefused(Analyze(kicked), MeasuredOrbit.RefuseSpanTooShort);
         }
 
         [Fact]

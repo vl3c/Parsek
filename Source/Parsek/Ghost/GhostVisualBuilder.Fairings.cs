@@ -504,6 +504,7 @@ namespace Parsek
             GameObject container = null;
             try
             {
+                MaterialPropertyBlock partBlock = BuildStockPartRimBlock();
                 List<ProceduralFairings.FairingPanel> panels =
                     ProceduralFairings.FairingPanel.SetupPanelArray(
                         nSegments, panelMat, coneMat, xSections, host, host.capRadius);
@@ -530,6 +531,9 @@ namespace Parsek
                         mr.sharedMaterial = panel.isCap ? coneMat : panelMat;
                         if (instance != null && instance != panelMat && instance != coneMat)
                             UnityEngine.Object.Destroy(instance);
+                        // The live panels draw with the part's property block (rim lighting
+                        // off); without it the ghost falls back to the material's rim values.
+                        mr.SetPropertyBlock(partBlock);
                     }
                     if (panel.isCap) capPanels++;
                     if (panel.mesh != null) createdMeshes.Add(panel.mesh);
@@ -541,7 +545,7 @@ namespace Parsek
                     $"panels={panels.Count} capPanels={capPanels} nArcs={nArcs.ToString("R", CultureInfo.InvariantCulture)} " +
                     $"sections={sections.Count} topR={sections[sections.Count - 1].r.ToString("R", CultureInfo.InvariantCulture)} " +
                     $"capRadius={host.capRadius.ToString("R", CultureInfo.InvariantCulture)} " +
-                    $"variant='{variantName ?? "(base)"}'", 60.0);
+                    $"variant='{variantName ?? "(base)"}' partBlock=stock-rim", 60.0);
                 return container;
             }
             catch (System.Exception ex)
@@ -554,6 +558,36 @@ namespace Parsek
                     $"{ex.GetType().Name}: {ex.Message}");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// The rim values stock puts in a part's property block (decompiled KSP 1.12.5
+        /// <c>Part.CreateRendererLists</c>, every non-EVA part): <c>_RimFalloff</c> 2 and
+        /// <c>_RimColor</c> transparent black, which <c>Part.Highlight</c> applies to the
+        /// part's model renderers, the fairing panels included. A renderer with no block reads
+        /// the material's own rim values, which on the fairing flight material brighten the
+        /// panel edges seen at a grazing angle (todo GHOST-FAIRING-OPEN-TOP-SEAM).
+        /// </summary>
+        internal const float StockPartRimFalloff = 2f;
+
+        /// <summary>The <c>_RimColor</c> of stock's part property block (<c>Part.defaultHighlightNone</c>).</summary>
+        internal static Color StockPartRimColor => new Color(0f, 0f, 0f, 0f);
+
+        internal const string StockPartRimFalloffProperty = "_RimFalloff";
+        internal const string StockPartRimColorProperty = "_RimColor";
+
+        /// <summary>
+        /// One block with stock's part rim values, built once per fairing shell and applied to
+        /// each panel at build (SetPropertyBlock copies it); nothing reapplies it per frame.
+        /// The block leaves every other property to the material, as stock's does until a
+        /// highlight or the thermal glow writes it.
+        /// </summary>
+        private static MaterialPropertyBlock BuildStockPartRimBlock()
+        {
+            var block = new MaterialPropertyBlock();
+            block.SetFloat(StockPartRimFalloffProperty, StockPartRimFalloff);
+            block.SetColor(StockPartRimColorProperty, StockPartRimColor);
+            return block;
         }
 
         private static void DestroyMeshes(List<Mesh> meshes)

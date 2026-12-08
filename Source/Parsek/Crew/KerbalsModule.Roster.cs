@@ -399,17 +399,27 @@ namespace Parsek
         /// Applicant is left alone. A kerbal missing from the roster whose row says the debug
         /// menu made him (<see cref="CheatKerbalCreation"/>; the load predates him) is made
         /// again as made through <paramref name="createMade"/>, when given and it knows him.
+        /// An Applicant promoted where the reached row is a debug-menu creation row is a stock
+        /// applicant that drew the made kerbal's name after a load dropped him (both come from
+        /// <c>CrewGenerator.GetRandomName</c>, and stock avoids only names on the roster now):
+        /// <paramref name="restoreMadeStats"/> gives him the stats the debug menu made him with
+        /// (null: the reached row is not a creation row; true: given; false: failed), so the
+        /// committed flight's kerbal arrives exactly as made (todo
+        /// CHEAT-CREATED-KERBAL-NAME-CLASH). Both delegates judge the row the clock reached
+        /// (<see cref="ReachedCreationRow"/>), never any creation row of that name: a plain
+        /// hire of a same-named applicant stays the hire the player made.
         /// Returns the number promoted or made.
         /// </summary>
         internal static int PromoteReachedCommittedHires(
             IList<string> kerbalNames,
             Func<string, ProtoCrewMember.KerbalType?> readType,
             Func<string, bool> promote,
-            Func<string, bool?> createMade = null)
+            Func<string, bool?> createMade = null,
+            Func<string, bool?> restoreMadeStats = null)
         {
             if (kerbalNames == null || kerbalNames.Count == 0 || readType == null || promote == null)
                 return 0;
-            int promoted = 0, notApplicant = 0, missing = 0, failed = 0, made = 0;
+            int promoted = 0, notApplicant = 0, missing = 0, failed = 0, made = 0, restored = 0;
             for (int i = 0; i < kerbalNames.Count; i++)
             {
                 string name = kerbalNames[i];
@@ -451,6 +461,19 @@ namespace Parsek
                     ParsekLog.Info(Tag,
                         $"Committed hire applied: '{name}' Applicant -> Crew as the clock reached its row " +
                         "(no stock hire event: the ledger row carries the cost)");
+                    bool? statsGiven = restoreMadeStats != null ? restoreMadeStats(name) : null;
+                    if (statsGiven == true)
+                    {
+                        restored++;
+                        ParsekLog.Info(Tag,
+                            $"Committed hire applied: '{name}' was a stock applicant under the name of a kerbal " +
+                            "the debug menu made; given the stats he was made with");
+                    }
+                    else if (statsGiven == false)
+                    {
+                        ParsekLog.Warn(Tag,
+                            $"Committed hire reached: giving '{name}' the stats the debug menu made him with failed");
+                    }
                 }
                 else
                 {
@@ -464,20 +487,62 @@ namespace Parsek
                 $"notApplicant={notApplicant.ToString(CultureInfo.InvariantCulture)} " +
                 $"missing={missing.ToString(CultureInfo.InvariantCulture)} " +
                 $"failed={failed.ToString(CultureInfo.InvariantCulture)} " +
-                $"made={made.ToString(CultureInfo.InvariantCulture)}");
+                $"made={made.ToString(CultureInfo.InvariantCulture)} " +
+                $"madeStatsRestored={restored.ToString(CultureInfo.InvariantCulture)}");
             return promoted + made;
         }
 
-        /// <summary>Live wrapper over the pure core, on the game's roster. A missing kerbal
-        /// whose creation row is in <paramref name="actions"/> is made again as made.</summary>
+        /// <summary>
+        /// Pure: the kerbal names of the reached hire rows, in order, without repeats.
+        /// </summary>
+        internal static List<string> ReachedHireNames(IList<GameAction> reachedRows)
+        {
+            var names = new List<string>();
+            if (reachedRows == null) return names;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < reachedRows.Count; i++)
+            {
+                GameAction row = reachedRows[i];
+                if (row != null && !string.IsNullOrEmpty(row.KerbalName) && seen.Add(row.KerbalName))
+                    names.Add(row.KerbalName);
+            }
+            return names;
+        }
+
+        /// <summary>
+        /// Pure: the debug-menu creation row the clock reached for <paramref name="name"/>:
+        /// the first reached hire row of that name when it carries the made stats, else null.
+        /// A plain hire reached under the name (the player hired a same-named stock applicant)
+        /// is not a creation row, whatever creation rows of the name the ledger holds
+        /// elsewhere, so it neither makes the kerbal as made nor gives him the made stats.
+        /// </summary>
+        internal static GameAction ReachedCreationRow(IList<GameAction> reachedRows, string name)
+        {
+            if (reachedRows == null || string.IsNullOrEmpty(name)) return null;
+            for (int i = 0; i < reachedRows.Count; i++)
+            {
+                GameAction row = reachedRows[i];
+                if (row == null || row.Type != GameActionType.KerbalHire
+                    || !string.Equals(row.KerbalName, name, StringComparison.Ordinal))
+                    continue;
+                return row.CarriesCreatedKerbalStats ? row : null;
+            }
+            return null;
+        }
+
+        /// <summary>Live wrapper over the pure core, on the game's roster, for the hire rows
+        /// the clock reached. A missing kerbal whose reached row is his debug-menu creation
+        /// row is made again as made, and an applicant promoted at such a row is given the
+        /// made stats (<see cref="ReachedCreationRow"/>).</summary>
         internal static int PromoteReachedCommittedHires(
-            KerbalRoster roster, IList<string> kerbalNames, IList<GameAction> actions = null)
+            KerbalRoster roster, IList<GameAction> reachedRows)
         {
             if (roster == null)
             {
                 ParsekLog.Verbose(Tag, "PromoteReachedCommittedHires: no roster - skipping");
                 return 0;
             }
+            List<string> kerbalNames = ReachedHireNames(reachedRows);
             using (SuppressionGuard.Crew())
             {
                 return PromoteReachedCommittedHires(
@@ -500,9 +565,7 @@ namespace Parsek
                     },
                     name =>
                     {
-                        GameAction creation = CheatKerbalCreation.FindCreationRow(
-                            actions as IReadOnlyList<GameAction>
-                                ?? (actions != null ? new List<GameAction>(actions) : null), name);
+                        GameAction creation = ReachedCreationRow(reachedRows, name);
                         if (creation == null) return null;
                         // As the spawn path creates a missing crew member, with his own stats.
                         ProtoCrewMember pcm = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
@@ -511,6 +574,17 @@ namespace Parsek
                         CheatKerbalCreation.ApplyStats(pcm, creation);
                         pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
                         return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    },
+                    name =>
+                    {
+                        GameAction creation = ReachedCreationRow(reachedRows, name);
+                        if (creation == null) return null;
+                        ProtoCrewMember pcm = null;
+                        try { pcm = roster[name]; }
+                        catch { pcm = null; }
+                        if (pcm == null) return false;
+                        CheatKerbalCreation.ApplyStats(pcm, creation);
+                        return true;
                     });
             }
         }

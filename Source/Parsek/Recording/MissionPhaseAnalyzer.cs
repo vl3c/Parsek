@@ -109,7 +109,8 @@ namespace Parsek
                 // A measured periapsis inside its margin outranks nothing: the kind is unknown.
                 if (Tier == ProfileEvidenceTier.Measured && Periapsis == ProfilePeriapsis.Unknown)
                     return ProfileOrbitKind.Unknown;
-                if (Periapsis == ProfilePeriapsis.InAir || Periapsis == ProfilePeriapsis.SubSurface)
+                if (Periapsis == ProfilePeriapsis.InAir || Periapsis == ProfilePeriapsis.SubSurface
+                    || Periapsis == ProfilePeriapsis.UnderFloor)
                     return ProfileOrbitKind.Falling;
                 if (Energy == ProfileOrbitEnergy.Escaping) return ProfileOrbitKind.Leaving;
                 if (Energy == ProfileOrbitEnergy.Bound && Periapsis == ProfilePeriapsis.Clear)
