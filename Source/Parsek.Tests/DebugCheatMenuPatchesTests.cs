@@ -124,13 +124,29 @@ namespace Parsek.Tests
         {
             string src = FarWatchSource.Strip(FarWatchSource.Read("Patches", "MapFocusObjectOnSelectPatch.cs"));
             string prep = FarWatchSource.Body(src, "internal static bool PrepareOwnedVesselSwitch(");
-            int gate = prep.IndexOf("if (StockReadsFarSwitchRule(reFlyPath))", StringComparison.Ordinal);
+            int derive = prep.IndexOf("bool readsFarSwitchRule = stockFarSwitchRule ?? StockReadsFarSwitchRule(reFlyPath);",
+                StringComparison.Ordinal);
+            int gate = prep.IndexOf("if (readsFarSwitchRule)", StringComparison.Ordinal);
+            Assert.True(derive >= 0 && gate > derive, "derive=" + derive + " gate=" + gate);
             int read = prep.IndexOf(".CanSwitchVesselsFar", StringComparison.Ordinal);
             int dialog = prep.IndexOf("TryTakePreSwitch(", StringComparison.Ordinal);
             Assert.True(gate >= 0 && read > gate && dialog > read,
                 "gate=" + gate + " read=" + read + " dialog=" + dialog);
             Assert.Equal(prep.IndexOf(".CanSwitchVesselsFar", StringComparison.Ordinal),
                 prep.LastIndexOf(".CanSwitchVesselsFar", StringComparison.Ordinal));
+        }
+
+        // catches: an outside switch the far-watch token refused (console /switch, any
+        // ForceSetActiveVessel) replaying on the map path, whose derived far-switch rule let the
+        // gates stand aside on CanSwitchVesselsFar=false and skip the Merge / Discard decision.
+        [Fact]
+        public void Replay_PassesItsOwnFarRuleToTheGates()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Patches", "MapFocusObjectOnSelectPatch.cs"));
+            string replay = FarWatchSource.Body(src, "internal static void ReplayOwnedVesselSwitch(");
+            Assert.Contains("out intentId, stockFarSwitchRule)", replay);
+            string drone = FarWatchSource.Strip(FarWatchSource.Read("Patches", "CameraDronePatches.cs"));
+            Assert.Contains("ReFlySwitchGate.PathMapSwitchTo, \"Switch\", stockFarSwitchRule: false", drone);
         }
 
         [Fact]

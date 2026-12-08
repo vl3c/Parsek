@@ -63,7 +63,10 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
   row's stats (`KerbalsModule.PromoteReachedCommittedHires`, `restoreMadeStats`), so the day-12
   flight's Jeb2 is the Pilot he was made as. If the player hires that applicant before day 10 the
   hire is a live action by name: the later-captured hire owns the name (`PurchaseStateRule`), the
-  day-10 row is "already owned" and charges and makes nothing.
+  day-10 row is "already owned" and charges and makes nothing. The made stats go only to the row
+  the clock reached when that row is the creation row (`KerbalsModule.ReachedCreationRow`; the
+  crossing hands the reached rows, not their names, to the hire pass), so a load of a day-6 save
+  that crosses the player's day-7 hire keeps his Engineer, never the made Pilot.
 - **Mining with Infinite propellant on, then a supply route.** Stock's `ResourceConverter`
   skips its whole input check under Infinite propellant (and the ElectricCharge input under
   Infinite electricity), so an ISRU makes fuel from no ore. The recorder marks every harvest

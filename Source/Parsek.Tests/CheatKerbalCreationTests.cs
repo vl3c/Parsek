@@ -265,10 +265,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ReachedHire_LiveWrapper_GivesAPromotedApplicantTheCreationRowsStats()
+        public void ReachedHire_LiveWrapper_JudgesTheReachedRow_NotAnyCreationRowOfTheName()
         {
             string src = FarWatchSource.Strip(FarWatchSource.Read("Crew", "KerbalsModule.Roster.cs"));
-            string wrapper = FarWatchSource.Body(src, "KerbalRoster roster, IList<string> kerbalNames");
+            string wrapper = FarWatchSource.Body(src, "KerbalRoster roster, IList<GameAction> reachedRows");
             int applyCount = 0, at = 0;
             while ((at = wrapper.IndexOf("CheatKerbalCreation.ApplyStats(pcm, creation)", at, StringComparison.Ordinal)) >= 0)
             {
@@ -277,7 +277,91 @@ namespace Parsek.Tests
             }
             // Once for the kerbal made again, once for the applicant promoted under his name.
             Assert.Equal(2, applyCount);
-            Assert.Contains("CarriesCreatedKerbalStats", wrapper);
+            int lookups = 0;
+            at = 0;
+            while ((at = wrapper.IndexOf("ReachedCreationRow(reachedRows, name)", at, StringComparison.Ordinal)) >= 0)
+            {
+                lookups++;
+                at++;
+            }
+            Assert.Equal(2, lookups);
+            // A by-name lookup over the whole ledger would hand a plain hire the made stats.
+            Assert.DoesNotContain("FindCreationRow", wrapper);
+        }
+
+        // catches: CHEAT-CREATED-KERBAL-NAME-CLASH review - the made stats given by name. The
+        // debug menu makes 'Jebediah2' on day 10 (creation row); the player rewinds to day 5 and
+        // hires a stock applicant of that name on day 7 (a plain hire captured later, so the walk
+        // owns the creation row); a load of a day-6 save then crosses day 7. The crossing
+        // reaches the player's own hire, which must stay his engineer, not the made pilot.
+        [Fact]
+        public void ReachedPlainHire_OfAMadeKerbalsName_IsNotGivenTheMadeStats()
+        {
+            const string name = "Jebediah2 Kerman";
+            const double day = 86400.0;
+            GameAction creation = CheatKerbalCreation.BuildRow(name, "Pilot", "Male", 3, 0.5f, 0.1f, false, true, 10 * day);
+            creation.CaptureSequence = 10;
+            var playerHire = new GameAction
+            {
+                UT = 7 * day, Type = GameActionType.KerbalHire, KerbalName = name,
+                KerbalRole = "Engineer", HireCost = 62113f, CaptureSequence = 20,
+            };
+            var actions = new List<GameAction> { playerHire, creation };
+            Assert.Contains(creation, PurchaseStateRule.CollectAlreadyOwned(actions));
+            // The defect's lookup: the latest creation row of the name, whatever the clock reached.
+            Assert.Same(creation, CheatKerbalCreation.FindCreationRow(actions, name));
+
+            // Day 6 -> day 7.5: the crossing reaches the player's hire only.
+            List<GameAction> crossed;
+            LedgerOrchestrator.SplitCrossedCommittedFutureRows(actions,
+                new HashSet<string> { playerHire.ActionId, creation.ActionId }, 7.5 * day, out crossed);
+            int owned;
+            var crossing = new KspStatePatcher.ClockCrossing { CrossedRows = crossed.Count, FundsApplied = true };
+            crossing.CrossedHireRows.AddRange(LedgerOrchestrator.CollectChargedHireRows(crossed, actions, out owned));
+            List<GameAction> reached = LedgerOrchestrator.ResolveCommittedHiresToMake(crossing, null, null);
+            Assert.Equal(new[] { playerHire }, reached);
+            Assert.Null(KerbalsModule.ReachedCreationRow(reached, name));
+
+            var restored = new List<string>();
+            int count = KerbalsModule.PromoteReachedCommittedHires(
+                KerbalsModule.ReachedHireNames(reached),
+                n => ProtoCrewMember.KerbalType.Applicant,
+                n => true,
+                n => KerbalsModule.ReachedCreationRow(reached, n) != null ? true : (bool?)null,
+                n =>
+                {
+                    if (KerbalsModule.ReachedCreationRow(reached, n) == null) return null;
+                    restored.Add(n);
+                    return true;
+                });
+            Assert.Equal(1, count);
+            Assert.Empty(restored);
+            Assert.Contains(logLines, l => l.Contains("PromoteReachedCommittedHires: rows=1 promoted=1")
+                && l.Contains("madeStatsRestored=0"));
+
+            // The clock later reaches day 10: the walk owns the creation row, so nothing is made.
+            LedgerOrchestrator.SplitCrossedCommittedFutureRows(actions,
+                new HashSet<string> { creation.ActionId }, 11 * day, out crossed);
+            Assert.Equal(new[] { creation }, crossed);
+            Assert.Empty(LedgerOrchestrator.CollectChargedHireRows(crossed, actions, out owned));
+            Assert.Equal(1, owned);
+        }
+
+        [Fact]
+        public void ReachedCreationRow_IsTheFirstReachedRowOfTheName_OnlyWhenItCarriesTheStats()
+        {
+            GameAction made = Made("Clash Kerman", 300);
+            var plain = new GameAction { UT = 200, Type = GameActionType.KerbalHire, KerbalName = "Clash Kerman", HireCost = 1f };
+            var other = new GameAction { UT = 100, Type = GameActionType.KerbalHire, KerbalName = "Other Kerman", HireCost = 1f };
+
+            Assert.Same(made, KerbalsModule.ReachedCreationRow(new[] { other, made }, "Clash Kerman"));
+            // A plain hire of the name reached first is the hire the clock made.
+            Assert.Null(KerbalsModule.ReachedCreationRow(new[] { plain, made }, "Clash Kerman"));
+            Assert.Null(KerbalsModule.ReachedCreationRow(new[] { other }, "Clash Kerman"));
+            Assert.Null(KerbalsModule.ReachedCreationRow(null, "Clash Kerman"));
+            Assert.Null(KerbalsModule.ReachedCreationRow(new[] { made }, null));
+            Assert.Equal(new[] { "Other Kerman", "Clash Kerman" },
+                KerbalsModule.ReachedHireNames(new[] { other, null, plain, made }).ToArray());
         }
 
         // ---------------------------------------------------------------- the patch
