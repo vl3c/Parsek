@@ -134,6 +134,10 @@ namespace Parsek
         // this frame. Reset each frame; surfaced via PlaybackBudgetPhases.spawnMaxMicroseconds
         // so the breakdown WARN reveals whether one ghost alone is blowing the budget.
         private long frameMaxSpawnTicks;
+        // GC.CollectionCount(0) when this frame's timed span started (todo
+        // PLAYBACK-ZERO-GHOST-SPIKES-1207): the budget line reports how many collections ran
+        // inside the span, so a spike that is a garbage collection reads as one.
+        private int frameGcCollectionCountAtStart;
 
         // Bug #450: per-sub-phase tick accumulators captured while processing the single
         // spawn that is the new heaviest of this frame. Latched inside the finally block of
@@ -960,8 +964,7 @@ namespace Parsek
             // Post-loop: batch summary
             GhostPlaybackFrameCounters frameCounters = BuildCurrentFrameCounters();
             if (ShouldEmitFrameSummary(frameCounters))
-                ParsekLog.VerboseRateLimited("Engine", "frame-summary",
-                    BuildFrameSummaryMessage(frameCounters));
+                EmitFrameSummary(frameCounters);
 
             // Bug #414: capture elapsed time at loop end so the "main loop" phase (pure
             // dispatch cost, excluding spawn/destroy which already accumulate into their
@@ -985,6 +988,7 @@ namespace Parsek
             observabilityStopwatch.Stop();
 
             updateStopwatch.Stop();
+            int gcCollectionsDuringFrame = GC.CollectionCount(0) - frameGcCollectionCountAtStart;
             long totalMicroseconds = updateStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
             spawnMicroseconds = spawnStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
             long destroyMicroseconds = destroyStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
@@ -997,7 +1001,7 @@ namespace Parsek
             DiagnosticsState.playbackBudget.ghostObservability = ghostObservability;
 
             DiagnosticsState.playbackFrameHistory.Append(
-                Time.realtimeSinceStartup, totalMicroseconds);
+                ReadRealtimeSinceStartup(), totalMicroseconds);
 
             // Bug #414: build the one-shot per-phase breakdown struct. Cheap — a handful of
             // tick-to-microsecond divisions even on healthy frames. DiagnosticsComputation
@@ -1031,12 +1035,33 @@ namespace Parsek
                 heaviestReentryTicks: frameHeaviestSpawnReentryTicks,
                 heaviestOtherTicks: frameHeaviestSpawnOtherTicks,
                 heaviestBuildType: frameHeaviestSpawnBuildType);
+            phases.gcCollectionsDuringFrame = gcCollectionsDuringFrame;
 
             // Budget threshold warning (8ms = half of 16.6ms frame budget at 60fps).
             // WithBreakdown variant: also emits a one-shot WARN with phase breakdown the
             // first time a spike is seen, to localize the responsible sub-phase (bug #414).
             DiagnosticsComputation.CheckPlaybackBudgetThresholdWithBreakdown(
                 totalMicroseconds, ghostsProcessed, ctx.warpRate, phases);
+        }
+
+        /// <summary>
+        /// Test seam for the frame-history clock: when set, <see cref="CompletePlaybackFrame"/>
+        /// reads it instead of Unity's <c>Time.realtimeSinceStartup</c>, so a headless test can run
+        /// the whole frame tail (budget bookkeeping included).
+        /// </summary>
+        internal static Func<float> RealtimeSinceStartupOverrideForTesting;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadRealtimeSinceStartup()
+        {
+            Func<float> overrideClock = RealtimeSinceStartupOverrideForTesting;
+            return overrideClock != null ? overrideClock() : ReadUnityRealtimeSinceStartupCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadUnityRealtimeSinceStartupCore()
+        {
+            return Time.realtimeSinceStartup;
         }
 
         /// <summary>
@@ -1248,6 +1273,7 @@ namespace Parsek
             frameHeaviestSpawnBuildType = HeaviestSpawnBuildType.None;
 
             // Diagnostics: start total frame timing
+            frameGcCollectionCountAtStart = GC.CollectionCount(0);
             updateStopwatch.Restart();
             // Reset spawn timer to zero — Start()/Stop() pairs inside SpawnGhost
             // accumulate across multiple spawns per frame (Start resumes, not resets)

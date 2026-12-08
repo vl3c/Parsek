@@ -233,7 +233,9 @@ namespace Parsek
         /// later decision carried on (a type-only choice keeps the name row it replaced, a
         /// name-only choice the type row; <see cref="UndoRowsCarriedOn"/>), keeping the rows the
         /// later decision set; with no such row it stays. Otherwise the added decision is removed and the
-        /// decision it replaced comes back exactly as it was (coverage sets included); a guid
+        /// decision it replaced comes back exactly as it was (coverage sets included), and a row of it
+        /// another decision carried on (one that took a guid the identity no longer has, a ship that
+        /// split off) is undone the same way; a guid
         /// another current decision holds now stays with that one. The legs the removed decision
         /// had renamed get their own captured name back, then the apply pass over
         /// <paramref name="res"/> (null: no recordings to touch) re-applies what is current.
@@ -272,6 +274,10 @@ namespace Parsek
                     continue;
                 }
 
+                // A decision that took a guid off the added one (the ship split off it) may
+                // carry one of its rows on; that row goes with the added decision.
+                int carried = UndoRowsCarriedOn(e, legRestores, added);
+                result.RowsUndone += carried;
                 RemoveDecision(added);
                 // Every covered leg goes back to the name it was recorded with (the leg's own
                 // RecordedVesselName; the decision's captured entry for a leg that has none).
@@ -357,18 +363,21 @@ namespace Parsek
         /// <see cref="VesselTypeRow.OriginSeq"/> equal to its seq): each goes back to the row the
         /// entry replaced (<see cref="UndoEntry.ReplacedCopy"/>; none: the row is dropped). The
         /// rows the later decision set itself stay (a Parsek choice survives the revert, ruling 5).
+        /// <paramref name="skip"/> (the entry's own decision, when it is still current) is not walked.
         /// A decision left with neither a name row nor a type row is removed. A dropped or replaced
         /// name row's covered legs are queued in <paramref name="legRestores"/> to get their own
         /// recorded name back. Returns the rows undone.
         /// </summary>
         private static int UndoRowsCarriedOn(
-            UndoEntry e, List<KeyValuePair<string, KeyValuePair<string, string>>> legRestores)
+            UndoEntry e, List<KeyValuePair<string, KeyValuePair<string, string>>> legRestores,
+            VesselNameDecision skip = null)
         {
             int rows = 0;
             VesselNameDecision before = e.ReplacedCopy;
             var current = new List<VesselNameDecision>(decisions);
             foreach (VesselNameDecision d in current)
             {
+                if (ReferenceEquals(d, skip)) continue;
                 bool nameRow = d.NameChosen && d.NameRowSeq == e.AddedSeq;
                 bool typeRow = d.TypeRow != null && d.TypeRow.OriginSeq == e.AddedSeq;
                 if (!nameRow && !typeRow) continue;
