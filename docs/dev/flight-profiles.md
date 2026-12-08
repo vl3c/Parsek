@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 171 |
 | seam-only lanes | 623 |
-| LIVE-PROVEN date in status row | 676 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 677 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -174,7 +174,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | TP | 9 | - | - | 9 | - | - | 9 |
 | TSS | 3 | - | - | 3 | - | - | 3 |
 | UIS | 1 | - | 1 | - | - | - | 1 |
-| V | 67 | - | 7 | 60 | - | 6 | 34 |
+| V | 67 | - | 7 | 60 | - | 6 | 35 |
 | VB | 1 | - | 1 | - | - | - | 1 |
 | VN | 16 | - | 16 | - | - | 6 | 16 |
 | W | 1 | - | - | 1 | - | - | - |
@@ -400,7 +400,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
 | Kerbin | 520 | 139 | 451 | RF 30, RW 27, V 26, FW 25, B 24, QL 23, GUI 19, EVA 18 +113 |
-| Mun | 83 | 15 | 72 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +20 |
+| Mun | 83 | 15 | 73 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +20 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -1416,7 +1416,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | GS-10-kerbalx-debris-ttl | operator | gs1-two-stage-pad | kx_rewind_watch | - | - | - | LIVE-PROVEN 2026-09-23 |
 | GS-11-kerbalx-debris-promotion | operator | gs1-two-stage-pad | kx_rewind_watch | - | - | - | LIVE-PROVEN 2026-09-23 |
 | GS-12-kerbalx-loop-cycles | operator | gs1-two-stage-pad | kx_rewind_watch | Kerbin | - | - | LIVE-PROVEN 2026-09-24 |
-| GS-13-mun-v3-chain-loop-replay | nightly | mun-orbit-recorded-v3 | seam | Kerbin, Mun | warp | - | LIVE-PROVEN 2026-11-22 |
+| GS-13-mun-v3-chain-loop-replay | nightly | mun-orbit-recorded-v3 | seam | Kerbin, Mun | warp | - | LIVE-PROVEN 2026-12-08 |
 | GS-2-orbital-probe-deploy | operator | gs2-orbital-stack | gs2_orbital_probe_deploy | Kerbin | scene-change | - | 2026-09-27 (arming batch 2, branch arm-ba... |
 | GS-3-switch-nudge-deployed | operator | gs2-orbital-stack | gs2_orbital_probe_deploy | Kerbin | scene-change, vessel-switch | - | RE-CUT AND RE-FLOWN 2026-10-24 (branch cl... |
 | GS-6-part-event-applier-sweep | nightly | gs1-two-stage-pad | kx_rewind_watch | Kerbin | - | - | LIVE-PROVEN 2026-09-02 |
@@ -1480,7 +1480,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | H20-eva-spawn-position | nightly | gloops-airshow | seam | Kerbin | - | EvaSpawnPosition | LIVE-PROVEN 2026-07-27 |
 | H21-scene-exit-merge-isolated | nightly | b2-lko-craft | seam | Kerbin | - | SceneExitMerge | LIVE-PROVEN 2026-07-27 |
 | H22-ui-complexity-mode | daily | gloops-airshow | seam | - | - | UiComplexityMode | LIVE-PROVEN 2026-08-01 |
-| H23-tracking-station | daily | gloops-airshow | seam | - | - | TrackingStation | LIVE-PROVEN 2026-07-30 |
+| H23-tracking-station | daily | gloops-airshow | seam | - | - | TrackingStation | LIVE-PROVEN 2026-12-08 |
 | H24-ksp-api-sanity | nightly | gloops-airshow | seam | - | - | KspApiSanity | LIVE-PROVEN 2026-08-04 |
 | H25-serialization | nightly | gloops-airshow | seam | - | - | Serialization | LIVE-PROVEN 2026-08-04 |
 | H26-log-contracts | nightly | career-pad-craft | seam | - | - | LogContracts | LIVE-PROVEN 2026-08-04 |
@@ -2407,7 +2407,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V22K-kerbin-splashdown-ksc-arrival | operator | kerbin-splashdown-recorded | seam | Kerbin | reload, save, warp, time-jump, scene-change | - | SPEC CHANGED 2026-10-07, RE-FLOWN PASS 20... |
 | V22M-kerbin-splashdown-player-loop | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-07-20 |
 | V22T-kerbin-splashdown-ts-arrival | operator | kerbin-splashdown-recorded | seam | Kerbin | reload, save, warp, time-jump, scene-change | - | SPEC CHANGED 2026-11-16, RE-FLOWN PASS 20... |
-| V23M-mun-landing-player-loop | operator | mun-landing-recorded | seam | Mun | warp, time-jump | - | FLOWN WITH THE STEP 2026-11-20: 2026-11-2... |
+| V23M-mun-landing-player-loop | operator | mun-landing-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-12-08 |
 | V23T-mun-landing-ts-arrival | operator | mun-landing-recorded | seam | Mun | reload, save, warp, time-jump, scene-change | - | SPEC CHANGED 2026-10-07, RE-FLOWN PASS 20... |
 | V24W-duna-one-warp-stair | operator | duna-one-recorded | m3_loop_arrival_dwell | Kerbin, Duna | - | - | DISCIPLINE-COMPLETE 2026-08-25 ACROSS SIX... |
 | V25M-duna-park-player-loop | nightly | duna-park-recorded | seam | Kerbin, Duna, Sun | time-jump | - | RE-FLOWN 2026-11-12 on the REAIM-PARKING-... |

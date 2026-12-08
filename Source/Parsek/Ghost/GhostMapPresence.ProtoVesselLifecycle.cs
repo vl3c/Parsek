@@ -405,6 +405,7 @@ namespace Parsek
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
             flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
@@ -834,6 +835,7 @@ namespace Parsek
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByRecordingIndex.Remove(recordingIndex);
             flightPlacedMapVessels.Remove(recordingIndex);
+            flightLoopKeptMapVessels.Remove(recordingIndex);
             trackingStationPlacedTrajectories.Remove(recordingIndex);
             activeReFlyDeferredStateVectorGhostSessions.Remove(recordingIndex);
             trackingStationStateVectorOrbitTrajectories.Remove(recordingIndex);

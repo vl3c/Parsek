@@ -1244,6 +1244,54 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Map icons step 10: the icon-carrier view of one ghost map vessel
+        /// (<see cref="GhostIconCarrier.Member"/>): its committed index, the replayed vessel it
+        /// shares its icon with (a looped recording's chain, or a mission loop unit's descent set)
+        /// and whether the loop clock has it in its window at <paramref name="ut"/>
+        /// (<see cref="GhostPlaybackLogic.ResolveTrackingStationSampleUT"/>, the clock the
+        /// lifecycle and the markers read). Only a recording-index ghost answers: an overlap
+        /// instance (its own replayed copy) or a chain ghost returns false and keeps its own icon.
+        /// The same physical-identity read as <see cref="TryGetCommittedTrajectoryForPid"/>.
+        /// </summary>
+        internal static bool TryDescribeIconCarrierMember(
+            uint pid, double ut, GhostPlaybackLogic.LoopUnitSet units, out GhostIconCarrier.Member member)
+        {
+            member = new GhostIconCarrier.Member { Pid = pid, RecordingIndex = -1, InWindow = true };
+            int idx = FindRecordingIndexByVesselPid(pid);
+            if (idx < 0
+                || !vesselsByRecordingIndex.TryGetValue(idx, out Vessel vessel)
+                || ReferenceEquals(vessel, null)
+                || vessel.persistentId != pid)
+                return false;
+            var committed = RecordingStore.CommittedRecordings;
+            if (committed == null || idx >= committed.Count || committed[idx] == null)
+                return false;
+            Recording rec = committed[idx];
+            member.RecordingIndex = idx;
+            GhostPlaybackLogic.LoopUnit unit = default(GhostPlaybackLogic.LoopUnit);
+            bool unitMember = units != null && units.TryGetUnitForMember(idx, out unit);
+            GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                idx, rec.StartUT, rec.EndUT, ut, units, out bool loopHidden);
+            member.InWindow = !loopHidden;
+            member.GroupKey = GhostIconCarrier.ResolveGroupKey(
+                unitMember || rec.LoopPlayback,
+                rec.ChainId,
+                unitMember && unit.HasDescentTrigger && unit.IsDescentMember(idx),
+                unitMember ? unit.OwnerIndex : -1);
+            return true;
+        }
+
+        /// <summary>
+        /// Map icons step 10: the committed index that carries a mission loop unit's descent icon
+        /// this frame (<see cref="GhostPlaybackLogic.ResolveFlightDescentIconCarrier"/>, the rule the
+        /// plain markers read), or -1.
+        /// </summary>
+        internal static int ResolveIconCarrierDescentIndex(double ut, GhostPlaybackLogic.LoopUnitSet units)
+        {
+            return GhostPlaybackLogic.ResolveFlightDescentIconCarrier(RecordingStore.CommittedRecordings, ut, units);
+        }
+
+        /// <summary>
         /// Find the stable recording ID captured when a recording-index ghost was created.
         /// Returns null if the vessel is not a recording-index ghost or the source
         /// trajectory did not expose a recording ID.
@@ -1447,6 +1495,7 @@ namespace Parsek
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
             flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
@@ -1753,6 +1802,7 @@ namespace Parsek
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
             flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
@@ -1800,6 +1850,15 @@ namespace Parsek
         /// Prevents duplicate orbit lines during fast time warp across chain boundaries.
         /// </summary>
         internal static readonly Dictionary<string, int> flightChainMapOwner = new Dictionary<string, int>();
+
+        /// <summary>
+        /// Map icons step 10: the committed indices whose flight map vessel was kept across their
+        /// loop unit member's ghost destroy (a window exit or a cycle rebuild), so no engine ghost
+        /// backs them until the member's next window. Released by the ghost create of that window,
+        /// by a chain re-point that moves the vessel on, or by the kept-vessel sweep when the keep
+        /// no longer holds.
+        /// </summary>
+        internal static readonly HashSet<int> flightLoopKeptMapVessels = new HashSet<int>();
 
         /// <summary>
         /// State-vector orbit tracking: recording indices with physics-only suborbital
@@ -1885,6 +1944,7 @@ namespace Parsek
                 IndexShift.DictAfterInsert(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterInsert(flightStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterInsert(flightStateVectorCachedIndices, pivot);
+                IndexShift.SetAfterInsert(flightLoopKeptMapVessels, pivot);
             }
             else
             {
@@ -1900,6 +1960,7 @@ namespace Parsek
                 IndexShift.DictAfterDelete(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterDelete(flightStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterDelete(flightStateVectorCachedIndices, pivot);
+                IndexShift.SetAfterDelete(flightLoopKeptMapVessels, pivot);
             }
 
             // Overlap instances key on (recIdx, cycle); rebuild the tuple keys.

@@ -4278,7 +4278,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
         "H22-ui-complexity-mode":    ("UiComplexityMode", 4, "FLIGHT"),
-        "H23-tracking-station":      ("TrackingStation", 12, "TRACKSTATION"),
+        "H23-tracking-station":      ("TrackingStation", 13, "TRACKSTATION"),
         "H24-ksp-api-sanity":        ("KspApiSanity", 5, "FLIGHT"),
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
@@ -5132,7 +5132,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # H23-tracking-station RE-ENTERED on 2026-12-08 (map icons step 9: the TrackingStation
     # category's twelfth cell, TrackingStationLandedGhostRowClick_OpensPopup, `total=12`
     # literal with the split regexed, expected passed=11 skipped=1). It LEFT on its first
-    # green flight, 2026-12-08 `_1053` 11 / 1.
+    # green flight, 2026-12-08 `_1053` 11 / 1, and RE-ENTERED the same day at `total=13`
+    # (map icons step 10, todo MAP-ICON-LOOP-GROUPS: the thirteenth cell,
+    # TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow, expected passed=12
+    # skipped=1). It LEFT on its first green flight, 2026-12-08 `_1453` 12 / 1.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).

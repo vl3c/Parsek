@@ -179,20 +179,28 @@ namespace Parsek.Tests
         // ---------- chain re-point ------------------------------------------------
 
         [Theory]
-        // hasPrev, prevIsNew, prevHasVessel, newHasVessel, loop, accepted, expected
-        [InlineData(true, false, true, false, false, true, "Repoint")]
-        [InlineData(true, false, true, false, true, true, "RemoveAndCreate")]
-        [InlineData(true, false, true, false, false, false, "RemoveAndCreate")]
-        [InlineData(false, false, false, false, false, true, "Create")]
-        [InlineData(true, true, true, false, false, true, "Create")]
-        [InlineData(true, false, false, false, false, true, "Create")]
-        [InlineData(true, false, true, true, false, true, "None")]
+        // hasPrev, prevIsNew, prevHasVessel, newHasVessel, accepted, loop, ownerInWindow, newLater, expected
+        [InlineData(true, false, true, false, true, false, false, true, "Repoint")]
+        [InlineData(true, false, true, false, false, false, false, true, "RemoveAndCreate")]
+        [InlineData(false, false, false, false, true, false, false, true, "Create")]
+        [InlineData(true, true, true, false, true, false, false, true, "Create")]
+        [InlineData(true, false, false, false, true, false, false, true, "Create")]
+        [InlineData(true, false, true, true, true, false, false, true, "None")]
+        // Map icons step 10: a loop replay re-points too (it used to remove and re-create).
+        [InlineData(true, false, true, false, true, true, false, true, "Repoint")]   // owner kept out of window
+        [InlineData(true, false, true, false, true, true, false, false, "Repoint")]  // next cycle's first piece
+        [InlineData(true, false, true, false, true, true, true, true, "Repoint")]    // a later piece while the owner flies
+        [InlineData(true, false, true, false, true, true, true, false, "Wait")]      // an earlier piece while the owner flies
+        [InlineData(true, false, true, false, false, true, false, true, "RemoveAndCreate")]
+        [InlineData(true, false, true, true, true, true, true, false, "None")]
+        // The owner-in-window input means nothing off the loop path.
+        [InlineData(true, false, true, false, true, false, true, false, "Repoint")]
         public void DecideChainRepoint_TruthTable(
-            bool hasPrev, bool prevIsNew, bool prevHasVessel, bool newHasVessel, bool loop, bool accepted,
-            string expected)
+            bool hasPrev, bool prevIsNew, bool prevHasVessel, bool newHasVessel, bool accepted,
+            bool loop, bool ownerInWindow, bool newLater, string expected)
         {
             Assert.Equal(expected, GhostMapPresence.DecideChainRepoint(
-                hasPrev, prevIsNew, prevHasVessel, newHasVessel, loop, accepted).ToString());
+                hasPrev, prevIsNew, prevHasVessel, newHasVessel, accepted, loop, ownerInWindow, newLater).ToString());
         }
 
         // ---------- end-spawn hand-off --------------------------------------------

@@ -48,6 +48,25 @@ namespace Parsek
         private readonly Dictionary<uint, OrbitRendererBase.DrawMode> savedDrawModes =
             new Dictionary<uint, OrbitRendererBase.DrawMode>();
         private readonly List<uint> pidBuffer = new List<uint>();
+        private readonly List<Vessel> vesselBuffer = new List<Vessel>();
+
+        // Map icons step 10: the frame's icon-carrier decision and the list-hidden set it gives,
+        // kept across frames so a ghost entering it hands its target and camera off once and a
+        // change rebuilds stock's lists once.
+        private readonly List<GhostIconCarrier.Member> carrierMembers = new List<GhostIconCarrier.Member>();
+        private readonly Dictionary<uint, GhostIconGroupVisibility> visibilityByPid =
+            new Dictionary<uint, GhostIconGroupVisibility>();
+        private readonly Dictionary<GhostIconCarrier.GroupKey, uint> carrierByGroup =
+            new Dictionary<GhostIconCarrier.GroupKey, uint>(GhostIconCarrier.GroupKeyComparer.Instance);
+        private readonly Dictionary<GhostIconCarrier.GroupKey, uint> lastCarrierByGroup =
+            new Dictionary<GhostIconCarrier.GroupKey, uint>(GhostIconCarrier.GroupKeyComparer.Instance);
+        private readonly Dictionary<GhostIconCarrier.GroupKey, GhostIconCarrier.GroupTally> carrierTallyScratch =
+            new Dictionary<GhostIconCarrier.GroupKey, GhostIconCarrier.GroupTally>(GhostIconCarrier.GroupKeyComparer.Instance);
+        private readonly List<GhostIconCarrier.GroupKey> goneGroupsScratch = new List<GhostIconCarrier.GroupKey>();
+        private readonly Dictionary<uint, GhostIconCarrier.GroupKey> groupByPid =
+            new Dictionary<uint, GhostIconCarrier.GroupKey>();
+        private HashSet<uint> listHiddenThisFrame = new HashSet<uint>();
+        private HashSet<uint> listHiddenLastFrame = new HashSet<uint>();
         private HashSet<uint> seenThisFrame = new HashSet<uint>();
         private HashSet<uint> seenLastFrame = new HashSet<uint>();
         private GameScenes lastScene = GameScenes.LOADING;
@@ -212,30 +231,58 @@ namespace Parsek
 
             int conic = 0, placed = 0, fallback = 0, hidden = 0, skipped = 0;
             seenThisFrame.Clear();
+            vesselBuffer.Clear();
             for (int i = 0; i < pidBuffer.Count; i++)
             {
                 uint pid = pidBuffer[i];
                 if (!FlightGlobals.FindVessel(pid, out Vessel v) || v == null || v.orbitRenderer == null)
                 {
                     skipped++;
+                    vesselBuffer.Add(null);
                     continue;
                 }
+                vesselBuffer.Add(v);
+            }
+
+            int contested = DecideCarriers(ut, loopUnits);
+
+            int loopHidden = 0, carrierHidden = 0;
+            listHiddenThisFrame.Clear();
+            for (int i = 0; i < pidBuffer.Count; i++)
+            {
+                Vessel v = vesselBuffer[i];
+                if (v == null)
+                    continue;
+                uint pid = pidBuffer[i];
                 seenThisFrame.Add(pid);
-                switch (PlaceOneGuarded(v, pid, frame, ut, loopUnits, flight))
+                if (!visibilityByPid.TryGetValue(pid, out GhostIconGroupVisibility visibility))
+                    visibility = GhostIconGroupVisibility.Shown;
+                GhostIconMode mode = PlaceOneGuarded(v, pid, frame, ut, loopUnits, flight, visibility);
+                switch (mode)
                 {
                     case GhostIconMode.Conic: conic++; break;
                     case GhostIconMode.Placed: placed++; break;
                     case GhostIconMode.Fallback: fallback++; break;
                     default: hidden++; break;
                 }
+                if (mode == GhostIconMode.Hidden && GhostIconCarrier.IsListHidden(visibility))
+                {
+                    listHiddenThisFrame.Add(pid);
+                    if (visibility == GhostIconGroupVisibility.LoopHidden)
+                        loopHidden++;
+                    else
+                        carrierHidden++;
+                }
             }
             ForgetVanished();
+            ApplyListHiddenChanges(scene);
 
             ParsekLog.VerboseRateLimitedComposed(Tag, SummaryKey,
                 new PassSummary
                 {
                     Scene = scene, Ghosts = pidBuffer.Count, ConicCount = conic, PlacedCount = placed,
                     FallbackCount = fallback, HiddenCount = hidden, Skipped = skipped,
+                    LoopHiddenCount = loopHidden, CarrierHiddenCount = carrierHidden, Contested = contested,
                 },
                 SummaryFormatter, 5.0);
         }
@@ -244,13 +291,164 @@ namespace Parsek
         {
             public GameScenes Scene;
             public int Ghosts, ConicCount, PlacedCount, FallbackCount, HiddenCount, Skipped;
+            public int LoopHiddenCount, CarrierHiddenCount, Contested;
         }
 
         private static readonly string SummaryKey = ParsekLog.ComposeKey(Tag, "pass-summary");
 
         private static readonly Func<PassSummary, string> SummaryFormatter = p => string.Format(ic,
-            "Icon placement pass: scene={0} ghosts={1} conic={2} placed={3} fallback={4} hidden={5} skipped={6}",
-            p.Scene, p.Ghosts, p.ConicCount, p.PlacedCount, p.FallbackCount, p.HiddenCount, p.Skipped);
+            "Icon placement pass: scene={0} ghosts={1} conic={2} placed={3} fallback={4} hidden={5} skipped={6} loopHidden={7} carrierHidden={8} contestedGroups={9}",
+            p.Scene, p.Ghosts, p.ConicCount, p.PlacedCount, p.FallbackCount, p.HiddenCount, p.Skipped,
+            p.LoopHiddenCount, p.CarrierHiddenCount, p.Contested);
+
+        /// <summary>
+        /// Map icons step 10: the icon-carrier decision for every ghost the pass sees this frame
+        /// (<see cref="GhostIconCarrier.Decide"/>), into <see cref="visibilityByPid"/>. A carrier
+        /// change is logged once per group. Returns the number of groups with more than one member
+        /// in window (each of which still shows one icon).
+        /// </summary>
+        private int DecideCarriers(double ut, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            carrierMembers.Clear();
+            groupByPid.Clear();
+            bool anyGroup = false, anyOutOfWindow = false;
+            for (int i = 0; i < pidBuffer.Count; i++)
+            {
+                if (vesselBuffer[i] == null)
+                    continue;
+                if (!GhostMapPresence.TryDescribeIconCarrierMember(
+                        pidBuffer[i], ut, loopUnits, out GhostIconCarrier.Member member))
+                    continue;
+                carrierMembers.Add(member);
+                if (!member.InWindow)
+                    anyOutOfWindow = true;
+                if (!member.GroupKey.IsNone)
+                {
+                    anyGroup = true;
+                    groupByPid[member.Pid] = member.GroupKey;
+                }
+            }
+
+            int descentCarrier = -1, contested = 0;
+            if (anyGroup || anyOutOfWindow)
+            {
+                descentCarrier = anyGroup ? GhostMapPresence.ResolveIconCarrierDescentIndex(ut, loopUnits) : -1;
+                contested = GhostIconCarrier.Decide(
+                    carrierMembers, descentCarrier, visibilityByPid, carrierByGroup, carrierTallyScratch);
+            }
+            else
+            {
+                // No group and every member in window: every ghost is Shown (the default a
+                // missing entry reads), so the decision has nothing to say.
+                visibilityByPid.Clear();
+                carrierByGroup.Clear();
+            }
+
+            foreach (var kv in carrierByGroup)
+            {
+                if (lastCarrierByGroup.TryGetValue(kv.Key, out uint previous) && previous == kv.Value)
+                    continue;
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "Icon carrier: group={0} carrier=pid {1} #{2} previous={3} descentCarrier=#{4} ut={5:F1}",
+                    kv.Key, kv.Value, GhostMapPresence.FindRecordingIndexByVesselPid(kv.Value),
+                    lastCarrierByGroup.ContainsKey(kv.Key) ? previous.ToString(ic) : "-",
+                    descentCarrier, ut));
+                lastCarrierByGroup[kv.Key] = kv.Value;
+            }
+            if (lastCarrierByGroup.Count > carrierByGroup.Count)
+            {
+                goneGroupsScratch.Clear();
+                foreach (var kv in lastCarrierByGroup)
+                {
+                    if (!carrierByGroup.ContainsKey(kv.Key))
+                        goneGroupsScratch.Add(kv.Key);
+                }
+                for (int i = 0; i < goneGroupsScratch.Count; i++)
+                {
+                    ParsekLog.Verbose(Tag, string.Format(ic,
+                        "Icon carrier: group={0} has no member in window ut={1:F1}", goneGroupsScratch[i], ut));
+                    lastCarrierByGroup.Remove(goneGroupsScratch[i]);
+                }
+                goneGroupsScratch.Clear();
+            }
+            return contested;
+        }
+
+        /// <summary>
+        /// Map icons step 10: acts on the change of the list-hidden set since the last frame. A
+        /// ghost entering it hands the navigation target and the map camera off
+        /// (<see cref="GhostMapPresence.HandOffFocusFromListHiddenGhost"/>: to its group's carrier,
+        /// else cleared); any change rebuilds the Tracking Station list and recounts the map filter
+        /// buttons, whose patches drop the list-hidden ghosts.
+        /// </summary>
+        private void ApplyListHiddenChanges(GameScenes scene)
+        {
+            int entered = 0, left = 0;
+            foreach (uint pid in listHiddenThisFrame)
+            {
+                if (listHiddenLastFrame.Contains(pid))
+                    continue;
+                entered++;
+                HandOffFromHidden(pid);
+            }
+            foreach (uint pid in listHiddenLastFrame)
+            {
+                if (!listHiddenThisFrame.Contains(pid))
+                    left++;
+            }
+            HashSet<uint> swap = listHiddenLastFrame;
+            listHiddenLastFrame = listHiddenThisFrame;
+            listHiddenThisFrame = swap;
+            if (entered == 0 && left == 0)
+                return;
+
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "List-hidden ghosts changed: scene={0} entered={1} left={2} now={3}",
+                scene, entered, left, listHiddenLastFrame.Count));
+            RefreshStockLists(scene == GameScenes.TRACKSTATION);
+        }
+
+        private void HandOffFromHidden(uint pid)
+        {
+            int idx = pidBuffer.IndexOf(pid);
+            Vessel hidden = idx >= 0 ? vesselBuffer[idx] : null;
+            if (hidden == null)
+                return;
+            Vessel carrier = null;
+            if (groupByPid.TryGetValue(pid, out GhostIconCarrier.GroupKey group)
+                && carrierByGroup.TryGetValue(group, out uint carrierPid)
+                && carrierPid != pid)
+            {
+                int carrierIdx = pidBuffer.IndexOf(carrierPid);
+                carrier = carrierIdx >= 0 ? vesselBuffer[carrierIdx] : null;
+            }
+            GhostMapPresence.HandOffFocusFromListHiddenGhost(hidden, carrier,
+                visibilityByPid.TryGetValue(pid, out GhostIconGroupVisibility v)
+                    && v == GhostIconGroupVisibility.CarrierHidden
+                    ? "icon-carrier-hidden"
+                    : "icon-loop-hidden");
+        }
+
+        // Rebuilds the Tracking Station list (its ConstructUIList Prefix drops the list-hidden
+        // ghosts) and recounts the map filter buttons (the CountVessels Postfix does the same).
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RefreshStockLists(bool trackingStation)
+        {
+            if (trackingStation)
+                GhostMapPresence.TryRefreshLiveTrackingStationVesselList("icon-list-hidden-changed");
+            MapViewFiltering filtering = MapViewFiltering.Instance;
+            if (filtering == null)
+                return;
+            try
+            {
+                HarmonyLib.AccessTools.Method(typeof(MapViewFiltering), "RefreshCounts")?.Invoke(filtering, null);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "filter-refresh-error",
+                    "Map filter count refresh failed: " + ex.GetType().Name + ": " + ex.Message, 30.0);
+            }
+        }
 
         /// <summary>
         /// One ghost, its failure contained: a ghost whose placement throws gets no record this frame
@@ -258,10 +456,13 @@ namespace Parsek
         /// conic back, so one bad ghost never stalls the others or keeps a carrier orbit.
         /// </summary>
         private GhostIconMode PlaceOneGuarded(
-            Vessel v, uint pid, int frame, double ut, GhostPlaybackLogic.LoopUnitSet loopUnits, bool flight)
+            Vessel v, uint pid, int frame, double ut, GhostPlaybackLogic.LoopUnitSet loopUnits, bool flight,
+            GhostIconGroupVisibility visibility)
         {
             try
             {
+                if (visibility != GhostIconGroupVisibility.Shown)
+                    return PlaceHidden(v, v.orbitRenderer, pid, frame, ut, visibility);
                 return PlaceOne(v, v.orbitRenderer, pid, frame, ut, loopUnits, flight);
             }
             catch (Exception ex)
@@ -296,6 +497,60 @@ namespace Parsek
             mode = instance.PlaceOne(v, v.orbitRenderer, v.persistentId, Time.frameCount, ut,
                 ResolveLoopUnitsFlight(), flight: true);
             return true;
+        }
+
+        /// <summary>
+        /// PURE: the record of a ghost kept Hidden on purpose (map icons step 10): mode Hidden,
+        /// no pose, the branch naming the reason (<c>loop-hidden</c> or <c>carrier-hidden</c>), the
+        /// pose kind "before start" for a member outside its loop window.
+        /// </summary>
+        internal static GhostIconPlacement BuildHiddenRecord(
+            uint pid, int frame, double ut, GhostIconGroupVisibility visibility)
+        {
+            return new GhostIconPlacement
+            {
+                Pid = pid,
+                Frame = frame,
+                Mode = GhostIconMode.Hidden,
+                Shown = false,
+                Branch = visibility == GhostIconGroupVisibility.CarrierHidden
+                    ? HiddenBranchCarrier
+                    : HiddenBranchLoop,
+                LineRule = GhostStockLineRule.NotAsked,
+                PoseKind = visibility == GhostIconGroupVisibility.LoopHidden
+                    ? GhostIconPoseKind.BeforeStart
+                    : GhostIconPoseKind.None,
+                HasPose = false,
+                Body = null,
+                BodyRelative = Vector3d.zero,
+                Altitude = double.NaN,
+                UT = ut,
+                SampleUT = double.NaN,
+                Visibility = visibility,
+            };
+        }
+
+        internal const string HiddenBranchLoop = "loop-hidden";
+        internal const string HiddenBranchCarrier = "carrier-hidden";
+
+        /// <summary>
+        /// A ghost kept Hidden on purpose this frame (map icons step 10): it stays a map vessel
+        /// (no teardown, no rebuild next cycle) with its line and icon off and no plain marker. The
+        /// line classifier does not run: when the ghost is shown again its previous mode is not
+        /// Conic, so <see cref="PlaceOne"/> marks it suppressed and the reveal drives it on its
+        /// conic before stock shows it.
+        /// </summary>
+        private GhostIconMode PlaceHidden(
+            Vessel v, OrbitRendererBase renderer, uint pid, int frame, double ut, GhostIconGroupVisibility visibility)
+        {
+            bool hadPrevious = GhostIconPlacement.TryGetLatest(pid, out GhostIconPlacement previous);
+            GhostIconPlacedWriter.ReleaseIfHeld(v, pid);
+            GhostIconPlacement record = BuildHiddenRecord(pid, frame, ut, visibility);
+            ApplyToRenderer(renderer, pid, GhostIconMode.Hidden, OrbitRendererBase.DrawIcons.NONE);
+            GhostIconPlacement.Record(record);
+            if (!hadPrevious || GhostIconPlacement.IsLoggedChange(previous, record))
+                LogModeChange(record, hadPrevious, previous.Mode);
+            return GhostIconMode.Hidden;
         }
 
         private GhostIconMode PlaceOne(
@@ -619,6 +874,13 @@ namespace Parsek
             cachedIndices.Clear();
             seenThisFrame.Clear();
             seenLastFrame.Clear();
+            listHiddenThisFrame.Clear();
+            listHiddenLastFrame.Clear();
+            lastCarrierByGroup.Clear();
+            visibilityByPid.Clear();
+            carrierByGroup.Clear();
+            carrierTallyScratch.Clear();
+            groupByPid.Clear();
             cachedTrackingStation = null;
             ParsekLog.Verbose(Tag, string.Format(ic,
                 "Icon placement state cleared on scene change {0} -> {1}", from, to));
@@ -631,11 +893,11 @@ namespace Parsek
             if (!ParsekLog.IsVerboseEnabled)
                 return;
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8} lineRule={9}",
+                "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8} lineRule={9} visibility={10}",
                 record.Pid, record.Mode, record.Branch ?? "-", record.PoseKind, record.Shown,
                 record.HasPose && record.Body != null ? record.Body.name : "-",
                 record.Altitude, record.UT, hadPrevious ? previous.ToString() : "-",
-                GhostIconPlacement.LineRuleToken(record.LineRule)));
+                GhostIconPlacement.LineRuleToken(record.LineRule), record.Visibility));
         }
     }
 }

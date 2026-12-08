@@ -2478,7 +2478,9 @@ namespace Parsek
             // Map-presence teardown (Phase 8d.2): the five per-index presence dict removals, the
             // committed vesselPid lookup + terminal-retention log-key drop, and the combined
             // recording-index + chain ghost ProtoVessel removal moved VERBATIM into GhostMapPresence.
-            GhostMapPresence.HandleFlightGhostDestroyedMapPresence(evt.Index);
+            // A loop unit member's window exit keeps its map vessel (map icons step 10).
+            GhostMapPresence.HandleFlightGhostDestroyedMapPresence(
+                evt.Index, evt.LoopHide, engine.CurrentLoopUnits);
         }
 
         private void HandleLoopRestarted(LoopRestartedEvent evt)

@@ -729,8 +729,8 @@ namespace Parsek.Reaim
                     // before reaching Done - the icon left the descent clip and re-circled the loiter conic. A
                     // SMALL frameStep means the revert happened across an ordinary frame (a genuine mid-clip
                     // cancel - the bug), while a LARGE frameStep means warp jumped the head back out of the
-                    // window. The descent ghost is torn down right after this; grep [GhostMap] for a
-                    // 'mission-loop-out-of-window' destroy at this liveUT to see the matching ghost teardown.
+                    // window. The descent member's map vessel is kept hidden right after this; grep [GhostMap]
+                    // for 'Loop member map vessel kept hidden' with 'mission-loop-out-of-window' near this liveUT.
                     ParsekLog.Warn("ReaimDescent",
                         $"DESCENT REVERTED cycle={cycle.ToString(ic)} member={member.ToString(ic)}: phase={phase} " +
                         $"after the descent had RENDERED this cycle - the icon left the descent clip and fell back to the " +
@@ -738,7 +738,7 @@ namespace Parsek.Reaim
                         $"(window=[{triggerUT.ToString("R", ic)},{winEnd.ToString("R", ic)}] clip={clip.ToString("F0", ic)}s). " +
                         $"prevFrameUT={(havePrev ? prevUT.ToString("R", ic) : "n/a")} frameStep={(double.IsNaN(frameStep) ? "n/a" : frameStep.ToString("F0", ic) + "s")} " +
                         $"cause={(!double.IsNaN(frameStep) && frameStep > clip ? "warp-jumped-head-out-of-window" : "mid-clip-cancel (head fell back across an ordinary frame - the descent/loiter render bug)")}. " +
-                        "The descent ghost is torn down this frame; see the matching [GhostMap] mission-loop-out-of-window destroy.");
+                        "The descent member's map vessel is kept hidden from here; see the matching [GhostMap] 'Loop member map vessel kept hidden' line (reason=mission-loop-out-of-window).");
                     break;
                 case DescentTrigger.DescentRenderEvent.Skipped:
                     // frameStep = currentUT - the previous frame this trace saw. If frameStep > the clip, the

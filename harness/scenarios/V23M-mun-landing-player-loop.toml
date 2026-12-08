@@ -553,9 +553,30 @@ required  = [
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "phase=MeshSpawned .*reason=ghost-created",
   "phase=MeshDestroyed .*reason=chain-loop unit",
+  # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), PREDICTED, NOT YET FLOWN on the fix: one
+  # map vessel per replayed vessel for the whole loop. `2026-12-08_1328` (PARSEK-FAIL)
+  # measured the old shape: the chain's carrier went `pid A #1` -> `pid B #2 previous=A`
+  # (a `chain-segment-replaced` destroy at the cut), `has no member in window` at the cycle
+  # end (#2's vessel destroyed `ghost-destroyed`), then `pid C #1 previous=-` and `pid D #2`
+  # next cycle, so no member ever sat out of its window with a vessel. Now the cut re-points
+  # the chain's vessel in place (`loop=True`), the last piece's window exit keeps it (the
+  # destroy's kept line and the lifecycle's kept-hidden line, `pass=flight-ghost-destroyed`)
+  # and the placement pass records it Hidden (`loop-hidden`) through the pause, and the next
+  # cycle's first piece re-points it back: one pid, so the carrier line never names a
+  # previous pid (forbidden below).
+  "Icon carrier: group=chain:[0-9a-zA-Z-]+ carrier=pid [0-9]+ #[0-9]+ previous=- ",
+  "Chain map vessel re-pointed: pid=[0-9]+ #[0-9]+ [^\\r\\n]* -> #[0-9]+ [^\\r\\n]* chain=[0-9a-zA-Z-]+ [^\\r\\n]*loop=True ",
+  "Loop member map vessel kept at ghost destroy: #[0-9]+ [^\\r\\n]*hide=OutOfWindow mapHidden=True ",
+  "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
+  "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  "destroy: [^\\r\\n]*reason=mission-loop-out-of-window",
+  # Map icons step 10 (PREDICTED): no cut and no cycle end removes the chain's map vessel,
+  # and its carrier never changes pid (`_1328` printed both).
+  "destroy: [^\\r\\n]*reason=chain-segment-replaced",
+  "Icon carrier: group=chain:[^\\r\\n]* previous=[0-9]+ ",
   "\\[ReaimDiag\\]",
   "ENGAGED re-aim",
   "FORCED FAITHFUL",

@@ -605,7 +605,8 @@ namespace Parsek
         /// removes it from ghostStates and loopPhaseOffsets.
         /// </summary>
         internal void DestroyGhost(int index, IPlaybackTrajectory traj = null,
-            TrajectoryPlaybackFlags flags = default, string reason = null)
+            TrajectoryPlaybackFlags flags = default, string reason = null,
+            LoopGhostHide loopHide = LoopGhostHide.None)
         {
             frameDestroyCount++;
 
@@ -628,7 +629,7 @@ namespace Parsek
             // Fire before destroy so subscribers can read state
             OnGhostDestroyed?.Invoke(new GhostLifecycleEvent
             {
-                Index = index, Trajectory = traj, State = state, Flags = flags
+                Index = index, Trajectory = traj, State = state, Flags = flags, LoopHide = loopHide
             });
 
             DestroyGhostResourcesWithMetrics(state);

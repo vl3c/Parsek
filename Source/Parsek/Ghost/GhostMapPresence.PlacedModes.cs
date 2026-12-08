@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -132,7 +133,7 @@ namespace Parsek
                 return;
             var committed = RecordingStore.CommittedRecordings;
             var keys = new List<int>(flightPlacedMapVessels.Keys);
-            int kept = 0, toConic = 0, toStateVector = 0, removed = 0, dropped = 0;
+            int kept = 0, toConic = 0, toStateVector = 0, removed = 0, dropped = 0, loopHidden = 0;
             for (int k = 0; k < keys.Count; k++)
             {
                 int idx = keys[k];
@@ -154,11 +155,9 @@ namespace Parsek
                     out bool renderHidden, out double loopEpochShiftSeconds);
                 if (renderHidden)
                 {
-                    RemoveGhostVesselForRecording(idx,
-                        "mission-loop-out-of-window"
-                        + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits));
-                    flightPendingMapVessels[idx] = new PendingMapVessel(traj, false, null);
-                    removed++;
+                    // Map icons step 10: kept, hidden by the placement pass, re-driven in window.
+                    KeepMapGhostHiddenOutOfLoopWindow(idx, loopUnits, "flight-placed");
+                    loopHidden++;
                     continue;
                 }
 
@@ -186,8 +185,8 @@ namespace Parsek
 
             ParsekLog.VerboseRateLimited("Policy", "flight-placed-mode-pass",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Flight placed-mode pass: placed={0} kept={1} toConic={2} toStateVector={3} removed={4} dropped={5} ut={6:F1}",
-                    keys.Count, kept, toConic, toStateVector, removed, dropped, currentUT),
+                    "Flight placed-mode pass: placed={0} kept={1} toConic={2} toStateVector={3} removed={4} dropped={5} loopHidden={6} ut={7:F1}",
+                    keys.Count, kept, toConic, toStateVector, removed, dropped, loopHidden, currentUT),
                 5.0);
         }
 
@@ -303,81 +302,154 @@ namespace Parsek
 
         // ---------------------------------------------------------------- chain re-point
 
-        /// <summary>What happens to a chain's map vessel when a later member of the chain is to
-        /// get one (map icons step 9).</summary>
+        /// <summary>What happens to a chain's map vessel when another member of the chain is to
+        /// get one (map icons step 9; loop replays since step 10).</summary>
         internal enum ChainRepointDecision
         {
-            /// <summary>No earlier member owns a vessel: the new member gets its own.</summary>
+            /// <summary>No other member owns a vessel: the new member gets its own.</summary>
             Create = 0,
 
-            /// <summary>The earlier member's vessel moves to the new member in place: the same
-            /// vessel, pid, target and focus, with the new member's name, type and mode.</summary>
+            /// <summary>The owner's vessel moves to the new member in place: the same vessel, pid,
+            /// target and focus, with the new member's name, type and mode.</summary>
             Repoint = 1,
 
-            /// <summary>The earlier member's vessel is removed and the new member gets its own (a
-            /// loop replay, whose members rebuild at every window, or a create the new member's
-            /// source does not accept).</summary>
+            /// <summary>The owner's vessel is removed and the new member gets its own (a create
+            /// the new member's source does not accept).</summary>
             RemoveAndCreate = 2,
 
             /// <summary>The new member already has its vessel: nothing moves.</summary>
             None = 3,
+
+            /// <summary>A loop replay whose vessel is on a later member of the chain still in its
+            /// loop window: nothing moves and nothing is built; the new member asks again on a later
+            /// tick, once that window ended (the icon stays on the later member, the carrier rule's
+            /// highest in-window index).</summary>
+            Wait = 4,
         }
 
         /// <summary>
-        /// PURE: the chain handoff of one map vessel (map icons step 9, audit A F11). A flight
-        /// stored in pieces is one vessel to the player, so where the earlier member owns a live
-        /// map vessel and the later member's source is one a create would accept, the vessel is
-        /// re-pointed (no remove and re-create, so the icon, target and camera focus survive). A
-        /// loop replay keeps the remove and re-create.
+        /// PURE: the chain handoff of one map vessel (map icons step 9, audit A F11; step 10 for a
+        /// loop replay). A flight stored in pieces is one vessel to the player, so where another
+        /// member owns a live map vessel and the new member's source is one a create would accept,
+        /// the vessel is re-pointed (no remove and re-create, so the icon, target and camera focus
+        /// survive). In a loop replay the owner may still be in its window: a later new member
+        /// takes the vessel over, an earlier one waits until the owner's window ends (a cycle that
+        /// starts before the last one's tail ended).
         /// </summary>
         internal static ChainRepointDecision DecideChainRepoint(
             bool hasPreviousOwner, bool previousOwnerIsNewIndex, bool previousOwnerHasVessel,
-            bool newIndexHasVessel, bool loopReplay, bool sourceAccepted)
+            bool newIndexHasVessel, bool sourceAccepted,
+            bool loopReplay, bool previousOwnerInLoopWindow, bool newIndexIsLaterInChain)
         {
             if (newIndexHasVessel)
                 return ChainRepointDecision.None;
             if (!hasPreviousOwner || previousOwnerIsNewIndex || !previousOwnerHasVessel)
                 return ChainRepointDecision.Create;
-            if (loopReplay || !sourceAccepted)
+            if (!sourceAccepted)
                 return ChainRepointDecision.RemoveAndCreate;
+            if (loopReplay && previousOwnerInLoopWindow && !newIndexIsLaterInChain)
+                return ChainRepointDecision.Wait;
             return ChainRepointDecision.Repoint;
         }
 
         /// <summary>
-        /// Flight: hand the chain's live map vessel from its earlier member to
-        /// <paramref name="newIndex"/> in place, in the mode the new member's
-        /// <paramref name="source"/> asks for (map icons step 9; replaces the remove and re-create of
-        /// <c>chain-segment-replaced</c>). The vessel's ids and index keys move to the new member,
-        /// its orbit or Placed mode is switched the way the Placed mode pass switches it, and the
-        /// ghost protos' names and types are re-read once, since the recording behind the vessel
-        /// changed. True when the vessel moved (the caller creates nothing).
+        /// A committed index that replays on a loop clock: a mission loop unit member, or a
+        /// recording with its own loop toggle.
         /// </summary>
-        internal static bool TryRepointChainMapVessel(
+        internal static bool IsLoopReplayIndex(int idx, Recording rec, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            return (loopUnits != null && loopUnits.TryGetUnitForMember(idx, out _))
+                || (rec != null && rec.LoopPlayback);
+        }
+
+        /// <summary>
+        /// The loop inputs of <see cref="DecideChainRepoint"/> for the chain owner
+        /// <paramref name="ownerIndex"/> and the new member <paramref name="newIndex"/>: whether
+        /// either replays on a loop clock, whether the owner is inside its loop window at
+        /// <paramref name="currentUT"/> (the placement pass's own clock), and whether the new member
+        /// comes later in the chain.
+        /// </summary>
+        internal static void ResolveChainRepointLoopInputs(
+            int newIndex, Recording newRec, int ownerIndex, Recording ownerRec, double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits,
+            out bool loopReplay, out bool ownerInLoopWindow, out bool newIsLater)
+        {
+            bool ownerLoop = ownerRec != null && IsLoopReplayIndex(ownerIndex, ownerRec, loopUnits);
+            loopReplay = ownerLoop || IsLoopReplayIndex(newIndex, newRec, loopUnits);
+            ownerInLoopWindow = false;
+            if (ownerLoop)
+            {
+                GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    ownerIndex, ownerRec.StartUT, ownerRec.EndUT, currentUT, loopUnits, out bool ownerHidden);
+                ownerInLoopWindow = !ownerHidden;
+            }
+            newIsLater = ownerRec != null && newRec != null && newRec.ChainIndex > ownerRec.ChainIndex;
+        }
+
+        // The Wait line's composed rate key: one shared key, a per-frame aggregate line.
+        private static readonly string ChainRepointWaitRateKey =
+            ParsekLog.ComposeKey("Policy", "chain-repoint-wait");
+
+        private static readonly Func<(int newIndex, int owner, string chainId), string> ChainRepointWaitFormatter =
+            w => string.Format(CultureInfo.InvariantCulture,
+                "Chain map vessel re-point waits: #{0} for #{1} still in its loop window chain={2}",
+                w.newIndex, w.owner, w.chainId ?? "(null)");
+
+        /// <summary>
+        /// Flight: hand the chain's live map vessel from its owner to <paramref name="newIndex"/>
+        /// in place, in the mode the new member's <paramref name="source"/> asks for (map icons
+        /// step 9; replaces the remove and re-create of <c>chain-segment-replaced</c>; a loop
+        /// replay too since step 10, its vessel then seeded on the new member's loop epoch shift
+        /// <paramref name="loopEpochShiftSeconds"/>, which only the loop-aware per-frame create
+        /// resolves). The vessel's ids and index keys move to the new member, its orbit or Placed
+        /// mode is switched the way the Placed mode pass switches it, and the ghost protos' names
+        /// and types are re-read once, since the recording behind the vessel changed. Returns
+        /// <see cref="ChainRepointDecision.Repoint"/> when the vessel moved and
+        /// <see cref="ChainRepointDecision.Wait"/> when the new member must stay pending (the
+        /// caller creates nothing for either).
+        /// </summary>
+        internal static ChainRepointDecision TryRepointChainMapVessel(
             int newIndex, PendingMapVessel pending, IPlaybackTrajectory traj,
             TrackingStationGhostSource source, OrbitSegment segment, TrajectoryPoint point,
-            double effUT, double loopEpochShiftSeconds)
+            double effUT, double loopEpochShiftSeconds, double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
             var committed = RecordingStore.CommittedRecordings;
             if (traj == null || committed == null || newIndex < 0 || newIndex >= committed.Count)
-                return false;
-            string chainId = committed[newIndex]?.ChainId;
+                return ChainRepointDecision.Create;
+            Recording newRec = committed[newIndex];
+            string chainId = newRec?.ChainId;
             if (string.IsNullOrEmpty(chainId))
-                return false;
+                return ChainRepointDecision.Create;
             bool hasOwner = flightChainMapOwner.TryGetValue(chainId, out int oldIndex);
             Vessel vessel = null;
             bool oldHasVessel = hasOwner && oldIndex != newIndex
                 && vesselsByRecordingIndex.TryGetValue(oldIndex, out vessel) && vessel != null;
+            Recording ownerRec = oldHasVessel && oldIndex >= 0 && oldIndex < committed.Count
+                ? committed[oldIndex]
+                : null;
+            ResolveChainRepointLoopInputs(
+                newIndex, newRec, oldIndex, ownerRec, currentUT, loopUnits,
+                out bool loopReplay, out bool ownerInLoopWindow, out bool newIsLater);
             ChainRepointDecision decision = DecideChainRepoint(
                 hasOwner, hasOwner && oldIndex == newIndex, oldHasVessel,
-                vesselsByRecordingIndex.ContainsKey(newIndex), loopEpochShiftSeconds != 0.0,
-                IsMapCreateAcceptedSource(source));
+                vesselsByRecordingIndex.ContainsKey(newIndex), IsMapCreateAcceptedSource(source),
+                loopReplay, ownerInLoopWindow, newIsLater);
+            if (decision == ChainRepointDecision.Wait)
+            {
+                if (ParsekLog.IsVerboseEnabled)
+                    ParsekLog.VerboseRateLimitedComposed("Policy", ChainRepointWaitRateKey,
+                        (newIndex, oldIndex, chainId), ChainRepointWaitFormatter, 5.0);
+                return decision;
+            }
             if (decision != ChainRepointDecision.Repoint)
-                return false;
+                return decision;
 
             uint pid = vessel.persistentId;
             string fromId = committed[oldIndex]?.RecordingId;
             vesselsByRecordingIndex.Remove(oldIndex);
             flightPlacedMapVessels.Remove(oldIndex);
+            flightLoopKeptMapVessels.Remove(oldIndex);
             flightStateVectorOrbitTrajectories.Remove(oldIndex);
             flightLastMapOrbitByIndex.Remove(oldIndex);
             flightSoiGapStateVectorExpectedBodies.Remove(oldIndex);
@@ -430,10 +502,11 @@ namespace Parsek
 
             RefreshGhostProtoNamesAndTypes("chain-repoint");
             ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
-                "Chain map vessel re-pointed: pid={0} #{1} {2} -> #{3} {4} chain={5} source={6} mode={7} effUT={8:F1}",
+                "Chain map vessel re-pointed: pid={0} #{1} {2} -> #{3} {4} chain={5} source={6} mode={7} effUT={8:F1} " +
+                "loop={9} ownerInWindow={10} loopShift={11:F1}",
                 pid, oldIndex, fromId ?? "(null)", newIndex, traj.RecordingId ?? "(null)", chainId,
-                source, mode, effUT));
-            return true;
+                source, mode, effUT, loopReplay, ownerInLoopWindow, loopEpochShiftSeconds));
+            return ChainRepointDecision.Repoint;
         }
 
         // ---------------------------------------------------------------- tracking station
@@ -649,48 +722,76 @@ namespace Parsek
         /// Tracking Station (map icons step 9): hand the live map vessel of an earlier member of
         /// <paramref name="rec"/>'s chain, held in <paramref name="deferred"/>, to
         /// <paramref name="newIndex"/> in place, in the mode the create loop's
-        /// <paramref name="source"/> asks for, instead of removing it and building another. The
-        /// vessel object, its pid, the Tracking Station row selection, the map focus and the
-        /// target survive; its name and type are re-read once. True when the create loop builds
-        /// nothing for <paramref name="newIndex"/>.
+        /// <paramref name="source"/> asks for, instead of removing it and building another. In a
+        /// loop replay (map icons step 10) the vessel is the one another member of the chain keeps
+        /// (<see cref="FindTrackingStationLoopChainOwner"/>): kept Hidden outside its window, or a
+        /// member still in its window, which a later member takes over and an earlier one waits
+        /// for. The vessel object, its pid, the Tracking Station row selection, the map focus and
+        /// the target survive; its name and type are re-read once. Returns
+        /// <see cref="ChainRepointDecision.Repoint"/> when the vessel moved and
+        /// <see cref="ChainRepointDecision.Wait"/> when the new member waits; the create loop builds
+        /// nothing for <paramref name="newIndex"/> on either.
         /// </summary>
-        internal static bool TryRepointTrackingStationChainGhost(
+        internal static ChainRepointDecision TryRepointTrackingStationChainGhost(
             int newIndex, Recording rec, TrackingStationGhostSource source, OrbitSegment segment,
             TrajectoryPoint point, double effUT, double currentUT,
             GhostPlaybackLogic.LoopUnitSet loopUnits, List<(int idx, string reason)> deferred)
         {
-            if (deferred == null || deferred.Count == 0 || rec == null
-                || string.IsNullOrEmpty(rec.ChainId) || rec.ChainBranch != 0)
-                return false;
+            if (rec == null || string.IsNullOrEmpty(rec.ChainId) || rec.ChainBranch != 0)
+                return ChainRepointDecision.Create;
             var committed = RecordingStore.CommittedRecordings;
             if (committed == null)
-                return false;
+                return ChainRepointDecision.Create;
             int slot = -1;
-            for (int k = 0; k < deferred.Count; k++)
+            if (deferred != null)
             {
-                int candidate = deferred[k].idx;
-                if (candidate == newIndex || candidate < 0 || candidate >= committed.Count)
-                    continue;
-                Recording earlier = committed[candidate];
-                if (earlier != null && earlier.ChainIndex < rec.ChainIndex
-                    && string.Equals(earlier.ChainId, rec.ChainId, System.StringComparison.Ordinal))
+                for (int k = 0; k < deferred.Count; k++)
                 {
-                    slot = k;
-                    break;
+                    int candidate = deferred[k].idx;
+                    if (candidate == newIndex || candidate < 0 || candidate >= committed.Count)
+                        continue;
+                    Recording earlier = committed[candidate];
+                    if (earlier != null && earlier.ChainIndex < rec.ChainIndex
+                        && string.Equals(earlier.ChainId, rec.ChainId, System.StringComparison.Ordinal))
+                    {
+                        slot = k;
+                        break;
+                    }
                 }
             }
             int oldIndex = slot >= 0 ? deferred[slot].idx : -1;
+            if (oldIndex < 0 && IsLoopReplayIndex(newIndex, rec, loopUnits))
+                oldIndex = FindTrackingStationLoopChainOwner(newIndex, rec, committed, currentUT, loopUnits);
             Vessel vessel = null;
-            bool oldHasVessel = slot >= 0
+            bool oldHasVessel = oldIndex >= 0
                 && vesselsByRecordingIndex.TryGetValue(oldIndex, out vessel) && vessel != null;
+            Recording ownerRec = oldHasVessel ? committed[oldIndex] : null;
+            ResolveChainRepointLoopInputs(
+                newIndex, rec, oldIndex, ownerRec, currentUT, loopUnits,
+                out bool loopReplay, out bool ownerInLoopWindow, out bool newIsLater);
             ChainRepointDecision decision = DecideChainRepoint(
-                slot >= 0, false, oldHasVessel, vesselsByRecordingIndex.ContainsKey(newIndex),
-                effUT != currentUT, IsMapCreateAcceptedSource(source));
+                oldIndex >= 0, false, oldHasVessel, vesselsByRecordingIndex.ContainsKey(newIndex),
+                IsMapCreateAcceptedSource(source), loopReplay, ownerInLoopWindow, newIsLater);
+            if (decision == ChainRepointDecision.Wait)
+            {
+                if (ParsekLog.IsVerboseEnabled)
+                    ParsekLog.VerboseRateLimitedComposed("Policy", ChainRepointWaitRateKey,
+                        (newIndex, oldIndex, rec.ChainId), ChainRepointWaitFormatter, 5.0);
+                return decision;
+            }
             if (decision != ChainRepointDecision.Repoint)
-                return false;
+                return decision;
 
-            string fromReason = deferred[slot].reason;
-            deferred.RemoveAt(slot);
+            string fromReason;
+            if (slot >= 0)
+            {
+                fromReason = deferred[slot].reason;
+                deferred.RemoveAt(slot);
+            }
+            else
+            {
+                fromReason = ownerInLoopWindow ? "loop-in-window" : "loop-out-of-window";
+            }
             uint pid = vessel.persistentId;
             string fromId = committed[oldIndex]?.RecordingId;
             vesselsByRecordingIndex.Remove(oldIndex);
@@ -717,7 +818,7 @@ namespace Parsek
                             // No seed for the terminal orbit: the vessel goes and the create
                             // loop builds the new member's own.
                             RemoveGhostVesselForRecording(newIndex, "chain-repoint-seed-failed");
-                            return false;
+                            return ChainRepointDecision.RemoveAndCreate;
                         }
                     }
                     else
@@ -727,7 +828,7 @@ namespace Parsek
                             source == TrackingStationGhostSource.EndpointTail
                                 ? TrackingStationGhostSource.EndpointTail
                                 : TrackingStationGhostSource.Segment,
-                            loopEpochShiftSeconds: 0.0,
+                            loopEpochShiftSeconds: currentUT - effUT,
                             effectiveOrbitSegments: source == TrackingStationGhostSource.Segment
                                 ? ResolveEffectiveMapOrbitSegments(newIndex, rec, currentUT, loopUnits)
                                 : null);
@@ -741,7 +842,7 @@ namespace Parsek
                             allowOrbitalCheckpointStateVector:
                                 source == TrackingStationGhostSource.StateVectorSoiGap,
                             stateVectorUpdateReason: "chain-repoint",
-                            loopEpochShiftSeconds: 0.0))
+                            loopEpochShiftSeconds: currentUT - effUT))
                     {
                         // An active Re-Fly holds the new member: the vessel goes, the member waits.
                         RemoveGhostVesselForRecording(newIndex, TrackingStationGhostSkipActiveReFlyRelativeUpdate);
@@ -757,10 +858,43 @@ namespace Parsek
             lifecycleUpdatedThisTick++;
             RefreshGhostProtoNamesAndTypes("chain-repoint");
             ParsekLog.Info(Tag, string.Format(ic,
-                "Chain map vessel re-pointed (tracking station): pid={0} #{1} {2} -> #{3} {4} chain={5} source={6} mode={7} from={8} effUT={9:F1}",
+                "Chain map vessel re-pointed (tracking station): pid={0} #{1} {2} -> #{3} {4} chain={5} source={6} mode={7} from={8} effUT={9:F1} " +
+                "loop={10} loopShift={11:F1}",
                 pid, oldIndex, fromId ?? "(null)", newIndex, rec.RecordingId ?? "(null)", rec.ChainId,
-                source, mode, fromReason ?? "(none)", effUT));
-            return true;
+                source, mode, fromReason ?? "(none)", effUT, loopReplay, currentUT - effUT));
+            return ChainRepointDecision.Repoint;
+        }
+
+        /// <summary>
+        /// Tracking Station, map icons step 10: the committed index of another member of
+        /// <paramref name="rec"/>'s chain (branch 0) that holds a map vessel in a loop replay, or -1.
+        /// A member outside its loop window (kept Hidden) is preferred over one still in it. Walks
+        /// the live map vessels only (a handful), without allocating.
+        /// </summary>
+        internal static int FindTrackingStationLoopChainOwner(
+            int newIndex, Recording rec, IReadOnlyList<Recording> committed, double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.ChainId) || committed == null)
+                return -1;
+            int inWindowOwner = -1;
+            foreach (var kv in vesselsByRecordingIndex)
+            {
+                int j = kv.Key;
+                if (j == newIndex || kv.Value == null || j < 0 || j >= committed.Count)
+                    continue;
+                Recording other = committed[j];
+                if (other == null || other.ChainBranch != 0
+                    || !string.Equals(other.ChainId, rec.ChainId, System.StringComparison.Ordinal))
+                    continue;
+                GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    j, other.StartUT, other.EndUT, currentUT, loopUnits, out bool hidden);
+                if (hidden)
+                    return j;
+                if (inWindowOwner < 0)
+                    inWindowOwner = j;
+            }
+            return inWindowOwner;
         }
 
         /// <summary>

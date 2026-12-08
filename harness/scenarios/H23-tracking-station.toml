@@ -103,12 +103,23 @@ count = { min = 0, max = 0 }
 # so the split is pinned whole again. Its log line
 #   TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=N name='Ghost: ...' situation=... rowFrames=N
 # is required.
+#
+# Since 2026-12-08 (map icons step 10, todo MAP-ICON-LOOP-GROUPS): a thirteenth cell,
+# TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow (a Recordings-tab loop of an
+# 8 s orbit run has its row while it replays, then, on the Tracking Station's own 1x
+# clock, keeps its map vessel but loses its row in the pause between runs). Its first
+# flight, 2026-12-08 `_1453` (leased copy, PASS attempt 1), logged
+#   BATCH_COMPLETE v1 total=13 passed=12 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
+# so the split is pinned whole again. Its log line
+#   TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid=N rowsInWindow=1 rowsOutside=0 kept=True waitFrames=N
+# is required.
 required  = [
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "TrackingStationSceneEntry_HostIsActive: vessels=\\d+ ghostPids=\\d+",
-  "BATCH_COMPLETE v1 total=12 passed=11 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
+  "BATCH_COMPLETE v1 total=13 passed=12 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
   "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=[1-9][0-9]* name='Ghost: ",
+  "TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid=[1-9][0-9]* rowsInWindow=1 rowsOutside=0 kept=True ",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 

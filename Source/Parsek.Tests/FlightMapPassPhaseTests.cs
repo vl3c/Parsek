@@ -288,37 +288,45 @@ namespace Parsek.Tests
             Assert.Equal(1_000_000.0, rideAlongShift, 6);
         }
 
-        // ------------------------------------------------ TearDownFlightMapGhostOutOfLoopWindow
+        // ------------------------------------------------ KeepMapGhostHiddenOutOfLoopWindow
 
+        // Map icons step 10: a loop member outside its window keeps its map vessel. The helper
+        // removes nothing and queues nothing; it logs the kept line, whose text carries the
+        // `reason=mission-loop-out-of-window` the old teardown line wrote.
         [UnityEntryFact]
-        public void TearDown_AllocatesBothListsAndQueuesNullBody()
+        public void KeepHidden_LogsTheKeptLineWithTheLoopReason()
         {
-            List<int> remove = null;
-            List<(int idx, string expectedBody)> requeue = null;
+            GhostMapPresence.KeepMapGhostHiddenOutOfLoopWindow(
+                4, GhostPlaybackLogic.LoopUnitSet.Empty, "flight-orbit-reseed");
+            string reason = GhostMapPresence.DescribeKeptHiddenReason(4, GhostPlaybackLogic.LoopUnitSet.Empty);
 
-            GhostMapPresence.TearDownFlightMapGhostOutOfLoopWindow(
-                4, GhostPlaybackLogic.LoopUnitSet.Empty, ref remove, ref requeue);
-
-            Assert.Equal(new[] { 4 }, remove);
-            Assert.Single(requeue);
-            Assert.Equal(4, requeue[0].idx);
-            Assert.Null(requeue[0].expectedBody);
+            Assert.Equal("mission-loop-out-of-window", reason);
+            Assert.True(GhostMapPresence.IsLoopOutOfWindowReason(reason));
+            Assert.Contains(logLines, l => l.Contains("Loop member map vessel kept hidden: #4")
+                && l.Contains("pass=flight-orbit-reseed")
+                && l.Contains("reason=mission-loop-out-of-window"));
+            Assert.DoesNotContain(logLines, l => l.Contains("destroy") && l.Contains("#4"));
         }
 
         [UnityEntryFact]
-        public void TearDown_AppendsToExistingLists()
+        public void KeepHidden_IsRateLimitedPerIndex()
         {
-            var remove = new List<int> { 1 };
-            var requeue = new List<(int idx, string expectedBody)> { (1, "Mun") };
-            List<int> removeBefore = remove;
+            GhostMapPresence.KeepMapGhostHiddenOutOfLoopWindow(2, GhostPlaybackLogic.LoopUnitSet.Empty, "a");
+            GhostMapPresence.KeepMapGhostHiddenOutOfLoopWindow(2, GhostPlaybackLogic.LoopUnitSet.Empty, "a");
+            GhostMapPresence.KeepMapGhostHiddenOutOfLoopWindow(3, GhostPlaybackLogic.LoopUnitSet.Empty, "a");
 
-            GhostMapPresence.TearDownFlightMapGhostOutOfLoopWindow(
-                2, GhostPlaybackLogic.LoopUnitSet.Empty, ref remove, ref requeue);
+            Assert.Single(logLines, l => l.Contains("kept hidden: #2"));
+            Assert.Single(logLines, l => l.Contains("kept hidden: #3"));
+        }
 
-            Assert.Same(removeBefore, remove);
-            Assert.Equal(new[] { 1, 2 }, remove);
-            Assert.Equal(2, requeue.Count);
-            Assert.Equal((2, (string)null), requeue[1]);
+        [Fact]
+        public void LoopOutOfWindowReason_MatchesWithAndWithoutTheRoleSuffix()
+        {
+            Assert.True(GhostMapPresence.IsLoopOutOfWindowReason("mission-loop-out-of-window"));
+            Assert.True(GhostMapPresence.IsLoopOutOfWindowReason("mission-loop-out-of-window role=descent"));
+            Assert.False(GhostMapPresence.IsLoopOutOfWindowReason("overlap-handoff-to-per-instance"));
+            Assert.False(GhostMapPresence.IsLoopOutOfWindowReason("tracking-station-index-stale"));
+            Assert.False(GhostMapPresence.IsLoopOutOfWindowReason(null));
         }
 
         // ------------------------------------------------ TryDriveFlightMapGapFromPoints
