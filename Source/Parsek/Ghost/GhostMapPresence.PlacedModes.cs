@@ -581,6 +581,189 @@ namespace Parsek
         }
 
         /// <summary>
+        /// PURE (map icons step 9): does the Tracking Station hold a chain member's removal until
+        /// the create loop of the same tick ran, so a later member of its chain can take the
+        /// vessel in place? Only for a branch-0 chain member past its own end, outside a loop
+        /// replay, with a later member of the chain that has no vessel yet. A member whose life
+        /// goes on (a mode rebuild of its own) is removed at once, as before.
+        /// </summary>
+        internal static bool ShouldDeferTrackingStationChainRemoval(
+            Recording rec, double effUT, bool loopReplay, bool laterUntrackedMemberExists)
+        {
+            return rec != null
+                && !string.IsNullOrEmpty(rec.ChainId)
+                && rec.ChainBranch == 0
+                && !loopReplay
+                && !double.IsNaN(effUT)
+                && effUT >= rec.EndUT
+                && laterUntrackedMemberExists;
+        }
+
+        /// <summary>
+        /// Tracking Station: the removals of this tick's refresh that wait for the create loop
+        /// (<see cref="ShouldDeferTrackingStationChainRemoval"/>), taken out of
+        /// <paramref name="toRemove"/>. Null when none waits.
+        /// </summary>
+        internal static List<(int idx, string reason)> TakeDeferredTrackingStationChainRemovals(
+            List<(int idx, string reason)> toRemove, IReadOnlyList<Recording> committed,
+            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (toRemove == null || committed == null)
+                return null;
+            List<(int idx, string reason)> deferred = null;
+            for (int i = toRemove.Count - 1; i >= 0; i--)
+            {
+                int idx = toRemove[i].idx;
+                if (idx < 0 || idx >= committed.Count || toRemove[i].reason == PlacedToTerminalOrbitReason)
+                    continue;
+                Recording rec = committed[idx];
+                if (rec == null || string.IsNullOrEmpty(rec.ChainId))
+                    continue;
+                double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    idx, rec.StartUT, rec.EndUT, currentUT, loopUnits, out bool renderHidden);
+                bool loopReplay = renderHidden || effUT != currentUT || rec.LoopPlayback;
+                if (!ShouldDeferTrackingStationChainRemoval(
+                        rec, effUT, loopReplay, HasLaterUntrackedChainMember(rec, committed)))
+                    continue;
+                if (deferred == null) deferred = new List<(int idx, string reason)>();
+                deferred.Add(toRemove[i]);
+                toRemove.RemoveAt(i);
+            }
+            return deferred;
+        }
+
+        private static bool HasLaterUntrackedChainMember(Recording rec, IReadOnlyList<Recording> committed)
+        {
+            for (int j = 0; j < committed.Count; j++)
+            {
+                Recording other = committed[j];
+                if (other != null && other.ChainBranch == 0 && other.ChainIndex > rec.ChainIndex
+                    && string.Equals(other.ChainId, rec.ChainId, System.StringComparison.Ordinal)
+                    && !vesselsByRecordingIndex.ContainsKey(j))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Tracking Station (map icons step 9): hand the live map vessel of an earlier member of
+        /// <paramref name="rec"/>'s chain, held in <paramref name="deferred"/>, to
+        /// <paramref name="newIndex"/> in place, in the mode the create loop's
+        /// <paramref name="source"/> asks for, instead of removing it and building another. The
+        /// vessel object, its pid, the Tracking Station row selection, the map focus and the
+        /// target survive; its name and type are re-read once. True when the create loop builds
+        /// nothing for <paramref name="newIndex"/>.
+        /// </summary>
+        internal static bool TryRepointTrackingStationChainGhost(
+            int newIndex, Recording rec, TrackingStationGhostSource source, OrbitSegment segment,
+            TrajectoryPoint point, double effUT, double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, List<(int idx, string reason)> deferred)
+        {
+            if (deferred == null || deferred.Count == 0 || rec == null
+                || string.IsNullOrEmpty(rec.ChainId) || rec.ChainBranch != 0)
+                return false;
+            var committed = RecordingStore.CommittedRecordings;
+            if (committed == null)
+                return false;
+            int slot = -1;
+            for (int k = 0; k < deferred.Count; k++)
+            {
+                int candidate = deferred[k].idx;
+                if (candidate == newIndex || candidate < 0 || candidate >= committed.Count)
+                    continue;
+                Recording earlier = committed[candidate];
+                if (earlier != null && earlier.ChainIndex < rec.ChainIndex
+                    && string.Equals(earlier.ChainId, rec.ChainId, System.StringComparison.Ordinal))
+                {
+                    slot = k;
+                    break;
+                }
+            }
+            int oldIndex = slot >= 0 ? deferred[slot].idx : -1;
+            Vessel vessel = null;
+            bool oldHasVessel = slot >= 0
+                && vesselsByRecordingIndex.TryGetValue(oldIndex, out vessel) && vessel != null;
+            ChainRepointDecision decision = DecideChainRepoint(
+                slot >= 0, false, oldHasVessel, vesselsByRecordingIndex.ContainsKey(newIndex),
+                effUT != currentUT, IsMapCreateAcceptedSource(source));
+            if (decision != ChainRepointDecision.Repoint)
+                return false;
+
+            string fromReason = deferred[slot].reason;
+            deferred.RemoveAt(slot);
+            uint pid = vessel.persistentId;
+            string fromId = committed[oldIndex]?.RecordingId;
+            vesselsByRecordingIndex.Remove(oldIndex);
+            trackingStationPlacedTrajectories.Remove(oldIndex);
+            trackingStationStateVectorOrbitTrajectories.Remove(oldIndex);
+            trackingStationStateVectorCachedIndices.Remove(oldIndex);
+            lastKnownByRecordingIndex.Remove(oldIndex);
+            placedFinalPoseHoldPids.Remove(pid);
+            TrackRecordingGhostVessel(newIndex, rec, vessel);
+
+            string mode;
+            switch (DecidePlacedModeOutcome(source))
+            {
+                case PlacedModeOutcome.KeptPlaced:
+                    trackingStationPlacedTrajectories[newIndex] = rec;
+                    MarkGhostVesselPlaced(newIndex, "chain-repoint", effUT);
+                    mode = "placed";
+                    break;
+                case PlacedModeOutcome.ToConic:
+                    if (source == TrackingStationGhostSource.TerminalOrbit)
+                    {
+                        if (!TryApplyTerminalOrbitInPlace(newIndex, rec, effUT))
+                        {
+                            // No seed for the terminal orbit: the vessel goes and the create
+                            // loop builds the new member's own.
+                            RemoveGhostVesselForRecording(newIndex, "chain-repoint-seed-failed");
+                            return false;
+                        }
+                    }
+                    else
+                    {
+                        UpdateGhostOrbitForRecording(
+                            newIndex, segment,
+                            source == TrackingStationGhostSource.EndpointTail
+                                ? TrackingStationGhostSource.EndpointTail
+                                : TrackingStationGhostSource.Segment,
+                            loopEpochShiftSeconds: 0.0,
+                            effectiveOrbitSegments: source == TrackingStationGhostSource.Segment
+                                ? ResolveEffectiveMapOrbitSegments(newIndex, rec, currentUT, loopUnits)
+                                : null);
+                    }
+                    ClearGhostVesselPlaced(newIndex, source, effUT);
+                    mode = "conic";
+                    break;
+                default:
+                    if (UpdateGhostOrbitFromStateVectors(
+                            newIndex, rec, point, effUT,
+                            allowOrbitalCheckpointStateVector:
+                                source == TrackingStationGhostSource.StateVectorSoiGap,
+                            stateVectorUpdateReason: "chain-repoint",
+                            loopEpochShiftSeconds: 0.0))
+                    {
+                        // An active Re-Fly holds the new member: the vessel goes, the member waits.
+                        RemoveGhostVesselForRecording(newIndex, TrackingStationGhostSkipActiveReFlyRelativeUpdate);
+                        mode = "refly-held";
+                        break;
+                    }
+                    trackingStationStateVectorOrbitTrajectories[newIndex] = rec;
+                    ClearGhostVesselPlaced(newIndex, source, effUT);
+                    mode = "state-vector";
+                    break;
+            }
+
+            lifecycleUpdatedThisTick++;
+            RefreshGhostProtoNamesAndTypes("chain-repoint");
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Chain map vessel re-pointed (tracking station): pid={0} #{1} {2} -> #{3} {4} chain={5} source={6} mode={7} from={8} effUT={9:F1}",
+                pid, oldIndex, fromId ?? "(null)", newIndex, rec.RecordingId ?? "(null)", rec.ChainId,
+                source, mode, fromReason ?? "(none)", effUT));
+            return true;
+        }
+
+        /// <summary>
         /// Puts a live map vessel on its recording's terminal orbit in place (map icons step 9), the
         /// orbit and the no-bounds state the terminal-orbit create path builds
         /// (<see cref="TryResolveGhostProtoOrbitSeed(IPlaybackTrajectory, out double, out double, out double, out double, out double, out double, out double, out string)"/>,

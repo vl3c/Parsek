@@ -193,7 +193,10 @@ namespace Parsek
             if (hasCommittedRecordings)
                 GhostPlaybackLogic.InvalidateVesselCache();
 
-            RefreshTrackingStationGhosts(committed, suppressed, currentUT, loopUnits);
+            // Map icons step 9: a chain member past its end keeps its vessel until the create
+            // loop below ran, so a later member of its chain can take it over in place.
+            List<(int idx, string reason)> deferredChainRemovals =
+                RefreshTrackingStationGhosts(committed, suppressed, currentUT, loopUnits);
 
             // Per-instance overlap sweep (slice i): SOLE create/destroy authority for overlap
             // recordings in the Tracking Station. The schedule resolves through the same pure
@@ -206,6 +209,7 @@ namespace Parsek
 
             if (!hasCommittedRecordings)
             {
+                ApplyTrackingStationGhostRemovals(deferredChainRemovals, currentUT);
                 RefreshTrackingStationVesselListAfterLifecycleMutation(
                     createdBefore,
                     destroyedBefore,
@@ -220,6 +224,7 @@ namespace Parsek
             int lifecycleCreated = 0;
             int alreadyTracked = 0;
             int loopMemberHidden = 0; // Phase F: members outside their loop window this cycle (skip create)
+            int chainRepointed = 0;   // map icons step 9: later chain members that took a vessel over
             for (int i = 0; i < committed.Count; i++)
             {
                 // Skip recordings that already have a ghost
@@ -304,6 +309,13 @@ namespace Parsek
                 // (up to LifecycleCheckIntervalSec later) refreshes them, producing an
                 // orbit-line blackout at TS entry for any loop-shifted member.
                 double tsLoopEpochShift = currentUT - effUT;
+                if (TryRepointTrackingStationChainGhost(
+                        i, rec, source, segment, stateVectorPoint, effUT, currentUT, loopUnits,
+                        deferredChainRemovals))
+                {
+                    chainRepointed++;
+                    continue;
+                }
                 Vessel v = CreateGhostVesselFromSource(
                     i,
                     rec,
@@ -331,6 +343,14 @@ namespace Parsek
                             "Deferred ghost creation for #{0} \"{1}\" — UT {2:F1} entered visible orbit range source={3}",
                             i, rec.VesselName ?? "(null)", effUT, FormatTrackingStationGhostSource(source)));
                 }
+            }
+
+            // The deferred chain removals no later member took over go now.
+            ApplyTrackingStationGhostRemovals(deferredChainRemovals, currentUT);
+            if (chainRepointed > 0)
+            {
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "Tracking-station chain re-points this tick: {0} UT {1:F1}", chainRepointed, currentUT));
             }
 
             sourceBatch.Log(
@@ -398,14 +418,14 @@ namespace Parsek
                 || destroyedAfter - destroyedBefore > 0;
         }
 
-        private static void RefreshTrackingStationGhosts(
+        private static List<(int idx, string reason)> RefreshTrackingStationGhosts(
             IReadOnlyList<Recording> committed,
             HashSet<string> suppressed,
             double currentUT,
             GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
             if (vesselsByRecordingIndex.Count == 0)
-                return;
+                return null;
             if (loopUnits == null)
                 loopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
@@ -441,7 +461,10 @@ namespace Parsek
                 }
             }
 
+            List<(int idx, string reason)> deferred =
+                TakeDeferredTrackingStationChainRemovals(toRemove, committed, currentUT, loopUnits);
             ApplyTrackingStationGhostRemovals(toRemove, currentUT);
+            return deferred;
         }
 
         /// <summary>

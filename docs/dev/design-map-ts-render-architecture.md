@@ -1230,7 +1230,15 @@ or `TracedPathTreatment`.
   member past its own end whose later member took the vessel over
   (`TryDecideSuccessorTookOverPastEnd`) resolves `None` with `chain-continued` instead of borrowing
   the later member's coast; the direct wrapper keeps the old answer for the pure cells. The
-  Tracking Station has no re-point. The split-vs-unsplit parity table (`ChainSplitParityTests`)
+  Tracking Station re-points too: the refresh holds the removal of a branch-0 chain member past
+  its own end while a later member of its chain has no vessel
+  (`ShouldDeferTrackingStationChainRemoval`, `TakeDeferredTrackingStationChainRemovals`; never for
+  a loop replay or `placed-to-terminal-orbit`), the create loop of the same tick hands that vessel
+  to the later member in place when its source is one a create accepts
+  (`TryRepointTrackingStationChainGhost`, the same `DecideChainRepoint` and mode switch, Info
+  `Chain map vessel re-pointed (tracking station):`), and a held removal no member took over is
+  applied after the loop with its own reason. The same Vessel keeps its pid, row selection, map
+  focus and target. The split-vs-unsplit parity table (`ChainSplitParityTests`)
   pins equal icon count and position for a crash, a landing, an orbit and a transfer.
 - The Tracking Station `Placed -> terminal orbit` hand-off switches in place
   (`TryApplyTerminalOrbitInPlace`: the seed orbit applied to the same vessel, its conic bounds

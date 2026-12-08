@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.Serialization;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Map icons step 9 (todo MAP-ICON-GROUND-ENDINGS): the Tracking Station chain re-point. A
+    /// flight stored in two chain pieces keeps ONE map vessel across the seam in the Tracking
+    /// Station too: the earlier member's removal waits for the create loop of the same tick, and
+    /// the later member takes that vessel over in place (same Vessel, same pid, so the row
+    /// selection, the map focus and the target survive) instead of a remove and a new build.
+    /// </summary>
+    [Collection("Sequential")]
+    public class TrackingStationChainRepointTests : IDisposable
+    {
+        private readonly List<string> logLines = new List<string>();
+
+        public TrackingStationChainRepointTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            RecordingStore.ResetForTesting();
+            GhostPlaybackLogic.ResetForTesting();
+            GhostMapPresence.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            GhostMapPresence.ResetForTesting();
+            GhostPlaybackLogic.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static Vessel MakeVessel(uint pid)
+        {
+            var v = (Vessel)FormatterServices.GetUninitializedObject(typeof(Vessel));
+            // Unity's == reads an object with no native pointer as null.
+            FieldInfo cachedPtr = typeof(UnityEngine.Object).GetField(
+                "m_CachedPtr", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(cachedPtr);
+            cachedPtr.SetValue(v, new IntPtr(1));
+            v.persistentId = pid;
+            v.vesselName = "Ghost: Kerbal X";
+            v.vesselType = VesselType.Ship;
+            return v;
+        }
+
+        private static Recording Member(string id, int chainIndex, double startUT, double endUT)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id,
+                VesselName = "Kerbal X",
+                ChainId = "chain-a",
+                ChainIndex = chainIndex,
+                ChainBranch = 0,
+                TerminalStateValue = chainIndex == 0 ? (TerminalState?)null : TerminalState.Destroyed,
+            };
+            rec.Points.Add(new TrajectoryPoint { ut = startUT, bodyName = "Kerbin", altitude = 1000.0 });
+            rec.Points.Add(new TrajectoryPoint { ut = endUT, bodyName = "Kerbin", altitude = 2000.0 });
+            return rec;
+        }
+
+        // HEAD [100, 200] and TIP [200, 300] of one chain, the HEAD's vessel live.
+        private (Recording head, Recording tip, Vessel vessel) SplitFlight()
+        {
+            Recording head = Member("head", 0, 100.0, 200.0);
+            Recording tip = Member("tip", 1, 200.0, 300.0);
+            RecordingStore.AddCommittedInternal(head);
+            RecordingStore.AddCommittedInternal(tip);
+            Vessel vessel = MakeVessel(4242u);
+            GhostMapPresence.TrackRecordingGhostVesselForTesting(0, vessel);
+            return (head, tip, vessel);
+        }
+
+        [Theory]
+        // chain, branch, loop, effUT, laterUntracked, expected
+        [InlineData(true, 0, false, 250.0, true, true)]
+        [InlineData(true, 0, false, 200.0, true, true)]    // at its end: the life is over
+        [InlineData(true, 0, false, 150.0, true, false)]   // inside its life: removed at once
+        [InlineData(true, 0, true, 250.0, true, false)]    // a loop replay rebuilds per window
+        [InlineData(true, 0, false, 250.0, false, false)]  // no later member waiting for a vessel
+        [InlineData(true, 1, false, 250.0, true, false)]   // a side branch is not the vessel's line
+        [InlineData(false, 0, false, 250.0, true, false)]  // not a chain member
+        public void ShouldDeferTrackingStationChainRemoval_TruthTable(
+            bool chain, int branch, bool loop, double effUT, bool laterUntracked, bool expected)
+        {
+            Recording rec = Member("head", 0, 100.0, 200.0);
+            rec.ChainBranch = branch;
+            if (!chain) rec.ChainId = null;
+            Assert.Equal(expected, GhostMapPresence.ShouldDeferTrackingStationChainRemoval(
+                rec, effUT, loop, laterUntracked));
+        }
+
+        [Fact]
+        public void TakeDeferred_HoldsThePastEndHeadOnly()
+        {
+            SplitFlight();
+            var toRemove = new List<(int idx, string reason)> { (0, "chain-continued") };
+
+            List<(int idx, string reason)> deferred = GhostMapPresence.TakeDeferredTrackingStationChainRemovals(
+                toRemove, RecordingStore.CommittedRecordings, 250.0, GhostPlaybackLogic.LoopUnitSet.Empty);
+
+            Assert.Empty(toRemove);
+            Assert.NotNull(deferred);
+            Assert.Single(deferred);
+            Assert.Equal(0, deferred[0].idx);
+            Assert.Equal("chain-continued", deferred[0].reason);
+        }
+
+        [Fact]
+        public void TakeDeferred_InsideTheLifeOrToItsOwnTerminalOrbit_RemovedAtOnce()
+        {
+            SplitFlight();
+            var inside = new List<(int idx, string reason)> { (0, "some-rebuild") };
+            Assert.Null(GhostMapPresence.TakeDeferredTrackingStationChainRemovals(
+                inside, RecordingStore.CommittedRecordings, 150.0, GhostPlaybackLogic.LoopUnitSet.Empty));
+            Assert.Single(inside);
+
+            // The member's own create loop rebuilds it on its terminal orbit this tick: holding it
+            // would keep its index tracked and skip that rebuild.
+            var toOrbit = new List<(int idx, string reason)> { (0, GhostMapPresence.PlacedToTerminalOrbitReason) };
+            Assert.Null(GhostMapPresence.TakeDeferredTrackingStationChainRemovals(
+                toOrbit, RecordingStore.CommittedRecordings, 250.0, GhostPlaybackLogic.LoopUnitSet.Empty));
+            Assert.Single(toOrbit);
+        }
+
+        [Fact]
+        public void TakeDeferred_LaterMemberAlreadyHasAVessel_RemovedAtOnce()
+        {
+            SplitFlight();
+            GhostMapPresence.TrackRecordingGhostVesselForTesting(1, MakeVessel(5151u));
+            var toRemove = new List<(int idx, string reason)> { (0, "chain-continued") };
+            Assert.Null(GhostMapPresence.TakeDeferredTrackingStationChainRemovals(
+                toRemove, RecordingStore.CommittedRecordings, 250.0, GhostPlaybackLogic.LoopUnitSet.Empty));
+            Assert.Single(toRemove);
+        }
+
+        [Fact]
+        public void Repoint_PlacedTip_TakesTheHeadVesselInPlace()
+        {
+            var (_, tip, vessel) = SplitFlight();
+            var deferred = new List<(int idx, string reason)> { (0, "chain-continued") };
+
+            bool repointed = GhostMapPresence.TryRepointTrackingStationChainGhost(
+                1, tip, GhostMapPresence.TrackingStationGhostSource.Placed, default(OrbitSegment),
+                tip.Points[0], 250.0, 250.0, GhostPlaybackLogic.LoopUnitSet.Empty, deferred);
+
+            Assert.True(repointed);
+            Assert.Empty(deferred);
+            // The same vessel and pid, now keyed by the TIP; the HEAD has none.
+            Assert.Equal(4242u, GhostMapPresence.GetGhostVesselPidForRecording(1));
+            Assert.Equal(0u, GhostMapPresence.GetGhostVesselPidForRecording(0));
+            Assert.True(GhostMapPresence.trackingStationPlacedTrajectories.ContainsKey(1));
+            Assert.Equal(1, GhostMapPresence.FindRecordingIndexByVesselPid(4242u));
+            Assert.Equal("Ghost: Kerbal X", vessel.vesselName);
+            Assert.Contains(logLines, l => l.Contains("Chain map vessel re-pointed (tracking station): pid=4242 #0 head -> #1 tip")
+                && l.Contains("source=Placed mode=placed from=chain-continued"));
+        }
+
+        [Fact]
+        public void Repoint_Declined_LoopOrNoSourceOrNoEarlierMember()
+        {
+            var (_, tip, _) = SplitFlight();
+            var deferred = new List<(int idx, string reason)> { (0, "chain-continued") };
+
+            // A loop replay (effUT != live UT) keeps the remove and create.
+            Assert.False(GhostMapPresence.TryRepointTrackingStationChainGhost(
+                1, tip, GhostMapPresence.TrackingStationGhostSource.Placed, default(OrbitSegment),
+                tip.Points[0], 250.0, 9250.0, GhostPlaybackLogic.LoopUnitSet.Empty, deferred));
+            // A source a create would not accept moves nothing.
+            Assert.False(GhostMapPresence.TryRepointTrackingStationChainGhost(
+                1, tip, GhostMapPresence.TrackingStationGhostSource.None, default(OrbitSegment),
+                tip.Points[0], 250.0, 250.0, GhostPlaybackLogic.LoopUnitSet.Empty, deferred));
+            Assert.Single(deferred);
+            Assert.Equal(4242u, GhostMapPresence.GetGhostVesselPidForRecording(0));
+
+            // Mirror direction: an EARLIER member never takes a LATER member's vessel.
+            Recording head = RecordingStore.CommittedRecordings[0];
+            var laterHeld = new List<(int idx, string reason)> { (1, "chain-continued") };
+            Assert.False(GhostMapPresence.TryRepointTrackingStationChainGhost(
+                0, head, GhostMapPresence.TrackingStationGhostSource.Placed, default(OrbitSegment),
+                head.Points[0], 150.0, 150.0, GhostPlaybackLogic.LoopUnitSet.Empty, laterHeld));
+            Assert.Single(laterHeld);
+        }
+    }
+}

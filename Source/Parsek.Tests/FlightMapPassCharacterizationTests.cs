@@ -273,6 +273,19 @@ namespace Parsek.Tests
                 Setup = () => { var r = LandedSegmentRecording("c6"); Add(r); Pending(0, r); },
                 Frames = Frames(Pass.Create, 700, 950),
             };
+            // Map icons step 9: a landing now resolves Placed past its segments (the case above);
+            // the presence gate's refusal stays covered by an ending it still refuses.
+            yield return new Case
+            {
+                Name = "create-recovered-past-segments",
+                Setup = () =>
+                {
+                    var r = LandedSegmentRecording("c6r");
+                    r.TerminalStateValue = TerminalState.Recovered;
+                    Add(r); Pending(0, r);
+                },
+                Frames = Frames(Pass.Create, 700, 950),
+            };
             yield return new Case
             {
                 Name = "create-several-pending",

@@ -44,11 +44,17 @@ log [Parsek][VERBOSE][GhostMap] ResolveMapPresenceGhostSource: loop member rec=a
 log [Parsek][VERBOSE][GhostMap] char-loop-alongside-real-then-segment: rec=alongside currentUT=500.0 source=Segment reason=(none) segmentBody=Kerbin segmentUT=400.0-600.0 sourceKind=Segment rec=alongside body=Kerbin sourceUT=400.0-600.0 epoch=400.0 sma=694160 ecc=0.050000 world=(unresolved)
 log [Parsek][VERBOSE][GhostMap] source-resolve: rec=alongside idx=3 vessel="Char alongside" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=694160 ecc=0.0500 inc=0.3000 mna=0.0000 epoch=400.0 ut=500.0 scene=LOADING reason=char-loop-alongside-real-then-segment
 == terminal-landed
-source=None skipReason=terminal-Landed cachedIndex=-1
+source=Segment skipReason=(null) cachedIndex=-1
+segment=Kerbin 400 600 sma=694160 ecc=0.05 inc=0.3 lan=0 argPe=0 mEp=0 epoch=400 predicted=False
+point=(null) 0 lat=0 lon=0 alt=0 speed=0
+log [Parsek][VERBOSE][GhostMap] char-terminal-landed: rec=landed currentUT=500.0 source=Segment reason=(none) segmentBody=Kerbin segmentUT=400.0-600.0 sourceKind=Segment rec=landed body=Kerbin sourceUT=400.0-600.0 epoch=400.0 sma=694160 ecc=0.050000 world=(unresolved)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=landed idx=3 vessel="Char landed" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=694160 ecc=0.0500 inc=0.3000 mna=0.0000 epoch=400.0 ut=500.0 scene=LOADING reason=char-terminal-landed
+== terminal-recovered
+source=None skipReason=terminal-Recovered cachedIndex=-1
 segment=(null) 0 0 sma=0 ecc=0 inc=0 lan=0 argPe=0 mEp=0 epoch=0 predicted=False
 point=(null) 0 lat=0 lon=0 alt=0 speed=0
-log [Parsek][VERBOSE][GhostMap] char-terminal-landed: rec=landed currentUT=500.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=landed body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=landed idx=3 vessel="Char landed" source=None branch=(n/a) body=(none) ut=500.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] char-terminal-recovered: rec=recovered currentUT=500.0 source=None reason=terminal-Recovered terminal=Recovered sourceKind=None rec=recovered body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=recovered idx=3 vessel="Char recovered" source=None branch=(n/a) body=(none) ut=500.0 scene=LOADING reason=terminal-Recovered
 == transfer-descent-continuation
 source=None skipReason=transfer-member-descent-continuation cachedIndex=-1
 segment=(null) 0 0 sma=0 ecc=0 inc=0 lan=0 argPe=0 mEp=0 epoch=0 predicted=False
