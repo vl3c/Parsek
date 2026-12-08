@@ -553,9 +553,21 @@ required  = [
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "phase=MeshSpawned .*reason=ghost-created",
   "phase=MeshDestroyed .*reason=chain-loop unit",
+  # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), NOT YET FLOWN: one icon per replayed
+  # vessel. The placement pass runs in FLIGHT with the map closed too, so the loop's
+  # members are grouped (their chain, or the descent set) and the group names one
+  # carrier; a member outside its window keeps its map vessel, Hidden on purpose (the
+  # lifecycle's kept line, the pass's Hidden record), and is never torn down for it
+  # (forbidden below). PREDICTED, not measured: the 2026-08-24 ledger above saw no map
+  # protos on this lane; the whole-life map vessels (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
+  # came later, and this lane's next flight is the first reading of these three lines.
+  "Icon carrier: group=(?:chain|descent):[0-9a-zA-Z]+ carrier=pid [0-9]+ #[0-9]+ ",
+  "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
+  "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  "destroy: [^\\r\\n]*reason=mission-loop-out-of-window",
   "\\[ReaimDiag\\]",
   "ENGAGED re-aim",
   "FORCED FAITHFUL",

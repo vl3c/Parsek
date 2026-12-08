@@ -188,9 +188,20 @@ required  = [
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
   "seam-endpoint phase-lock allowance: pid=\\d+ fromBody=Kerbin toBody=Mun ratio=1\\.05\\d\\d tol=1\\.4[89]\\d\\d tolSource=phase-lock phaseResidual=217\\d\\.\\ds",
   "exitmapview ok mapOpen=false",
+  # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), NOT YET FLOWN: one icon per replayed
+  # vessel. The five chain pieces are one group (`chain:<ChainId>`); its carrier moves
+  # from one piece's map vessel to the next across a cut (the `previous=<pid>` line, a
+  # hand-off between two members, at least once in four cuts). A piece outside its
+  # window keeps its map vessel, Hidden on purpose: the lifecycle's kept line and the
+  # placement pass's Hidden record, and never the teardown the kept line replaces
+  # (forbidden below).
+  "Icon carrier: group=chain:[0-9a-f]+ carrier=pid [0-9]+ #[0-9]+ previous=[0-9]+ ",
+  "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
+  "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  "destroy: [^\\r\\n]*reason=mission-loop-out-of-window",
   "icon-jump",
   "line-blink",
   "overlaps=yes",

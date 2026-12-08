@@ -6305,6 +6305,114 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 10: a looped ghost has its Tracking Station row while its loop replays and none in the pause between runs; its map vessel is kept Hidden through the pause, not torn down")]
+        public IEnumerator TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope(
+                "loop-row", BuildSyntheticTrackingStationShortLoopRecording))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                // The loop must cross its window on the game's own clock: the placement pass, which
+                // decides the list-hidden state, reads the live UT, so the lifecycle does too here.
+                GhostMapPresence.CurrentUTNow = () => Planetarium.GetUniversalTime();
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                double windowEndUT = scope.Recording.EndUT;
+                double liveUT = Planetarium.GetUniversalTime();
+                if (liveUT >= windowEndUT)
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the live clock {0:F1} already passed the first run's end {1:F1} before the ghost was built",
+                        liveUT, windowEndUT));
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0,
+                    "a looped recording inside its window must have a Tracking Station ghost");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "the looped ghost PID should resolve to a live Vessel");
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                yield return null;
+                InGameAssert.IsFalse(GhostIconPlacement.IsListHidden(ghostPid),
+                    "a looped ghost inside its window must not be list-hidden");
+                int rowsInWindow = FindTrackingStationRow(tracking, ghost) != null ? 1 : 0;
+                InGameAssert.AreEqual(1, rowsInWindow,
+                    "a looped ghost inside its window should have exactly one Tracking Station row");
+
+                // Wait for the run to end (the pause lasts LoopIntervalSeconds); the Tracking
+                // Station clock runs at 1x.
+                int waitFrames = 0;
+                while (Planetarium.GetUniversalTime() < windowEndUT + 1.0 && waitFrames < LoopRowWaitFrames)
+                {
+                    waitFrames++;
+                    yield return null;
+                }
+                if (Planetarium.GetUniversalTime() < windowEndUT + 1.0)
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station clock did not reach the pause within {0} frames (UT {1:F1}, end {2:F1})",
+                        LoopRowWaitFrames, Planetarium.GetUniversalTime(), windowEndUT));
+                yield return null;
+                yield return null;
+
+                uint keptPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.AreEqual(ghostPid, keptPid,
+                    "the looped ghost's map vessel must be kept through the pause, not torn down or rebuilt");
+                InGameAssert.IsTrue(GhostIconPlacement.IsListHidden(ghostPid),
+                    "a looped ghost in the pause between runs must be list-hidden");
+                InGameAssert.IsTrue(GhostIconPlacement.TryGetLatest(ghostPid, out GhostIconPlacement placement)
+                        && placement.Mode == GhostIconMode.Hidden,
+                    "a looped ghost in the pause between runs must be Hidden");
+                int rowsOutside = FindTrackingStationRow(tracking, ghost) != null ? 1 : 0;
+                InGameAssert.AreEqual(0, rowsOutside,
+                    "a looped ghost in the pause between runs must have no Tracking Station row");
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS loop ghost row across its window");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid={0} rowsInWindow={1} rowsOutside={2} kept={3} waitFrames={4}",
+                        ghostPid, rowsInWindow, rowsOutside, keptPid == ghostPid, waitFrames));
+            }
+        }
+
+        // Frames the loop-row test waits for an 8 s run to end at 1x (about 30 s at 30 fps).
+        private const int LoopRowWaitFrames = 900;
+
+        // A Recordings-tab loop of a short orbit: an 8 s run from the live UT, repeated every
+        // 600 s, so the run ends a few seconds into the test and the pause outlasts it.
+        private static Recording BuildSyntheticTrackingStationShortLoopRecording(double currentUT, string label)
+        {
+            Recording rec = BuildSyntheticTrackingStationOrbitRecording(currentUT, label);
+            double endUT = currentUT + 8.0;
+            rec.ExplicitEndUT = endUT;
+            if (rec.Points.Count > 1)
+            {
+                TrajectoryPoint last = rec.Points[rec.Points.Count - 1];
+                last.ut = endUT;
+                rec.Points[rec.Points.Count - 1] = last;
+            }
+            for (int i = 0; i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment seg = rec.OrbitSegments[i];
+                seg.endUT = endUT;
+                rec.OrbitSegments[i] = seg;
+            }
+            rec.LoopPlayback = true;
+            rec.LoopTimeUnit = LoopTimeUnit.Sec;
+            rec.LoopIntervalSeconds = 600.0;
+            rec.MarkFilesDirty();
+            return rec;
+        }
+
         // A landing: three samples down onto the ground west of the KSC, then a surface hold to
         // its end. The window starts AT the live UT (the BUG-B historical guard, see
         // BuildSyntheticTrackingStationOrbitRecording).
