@@ -619,9 +619,9 @@ namespace Parsek
                 ParsekLog.Info(Tag, "Stock rename captured: source=" + source + " pid=" +
                     pid.ToString(CultureInfo.InvariantCulture) + " guid=" + guid + " '" + (oldName ?? "") +
                     "' -> '" + d.Name + "' seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) +
+                    " namingPart=" + naming + " currentLeg=" + (recordingLegId ?? "<none>") +
                     " type=" + (oldType.HasValue ? oldType.Value.ToString() : "?") + "->" + newType +
-                    " chosenType=" + (d.TypeRow != null ? d.TypeRow.Type.ToString() : "none") +
-                    " namingPart=" + naming + " currentLeg=" + (recordingLegId ?? "<none>"));
+                    " chosenType=" + (d.TypeRow != null ? d.TypeRow.Type.ToString() : "none"));
                 RunLiveWritePass(res, "stock-rename", VesselNameLiveScope.Auto, headless: false);
             }
             catch (Exception ex)
