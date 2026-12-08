@@ -123,7 +123,7 @@ namespace Parsek
             return pt;
         }
 
-        private static void SerializeOrbitSegment(
+        internal static void SerializeOrbitSegment(
             ConfigNode parent,
             OrbitSegment seg,
             CultureInfo ic)
@@ -155,7 +155,7 @@ namespace Parsek
             }
         }
 
-        private static OrbitSegment DeserializeOrbitSegment(ConfigNode segNode, NumberStyles ns, CultureInfo ic)
+        internal static OrbitSegment DeserializeOrbitSegment(ConfigNode segNode, NumberStyles ns, CultureInfo ic)
         {
             var seg = new OrbitSegment();
 
