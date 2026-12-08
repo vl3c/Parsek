@@ -744,6 +744,7 @@ namespace Parsek
             warpModeLogKey = null;
             followVelocitySourceKey = null;
             shipLostScreenPending = false;
+            ResetShipLiveness();
             drone = null;
             destroyingDrone = false;
             switchedOut = false;
@@ -830,6 +831,7 @@ namespace Parsek
                 return;
             }
             framesInState++;
+            CheckShipLiveness();
             CheckCamera();
             if (shipLastPlacePending)
                 UpdateShipLastPlace();
@@ -984,7 +986,10 @@ namespace Parsek
             }
             if (ship == null)
             {
-                TryFallBackToSpawnedVessel("ship-gone");
+                // The liveness check routes a vanished ship before this; a ship reference lost
+                // any other way must not leave the hand-back waiting forever.
+                if (!TryFallBackToSpawnedVessel("ship-gone"))
+                    HandleShipLost();
                 return;
             }
             if (!ship.loaded)
@@ -1106,6 +1111,7 @@ namespace Parsek
                 return;
             }
             winTicks++;
+            CheckShipLiveness();
             OrbitPhysicsManager.HoldVesselUnpack(2);
             winHoldRenewals++;
             TrackShipLoadForReleaseTrace();
@@ -2083,6 +2089,16 @@ namespace Parsek
                 state, v.persistentId));
             CaptureShipLastPlace(v);
             ship = null;
+            HandleShipLost();
+        }
+
+        /// <summary>
+        /// The ship is gone (its destroy callback, or the liveness check for a ship stock removed
+        /// with no destroy event): abort, and with the drone still active show stock's screen.
+        /// The caller has captured the last place and dropped the ship reference.
+        /// </summary>
+        private void HandleShipLost()
+        {
             // From here no save may look for the ship: the strip removes the drone with no ship
             // repair and never refuses the save (stock's flight-ended screen saves on its exits).
             CameraDroneIdentity.MarkShipLost();

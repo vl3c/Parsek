@@ -1039,5 +1039,104 @@ namespace Parsek.Tests
             Assert.Equal("Total: 120,000\nReserved: 100,000", without);
             Assert.Equal(without, CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0", 0, 0));
         }
+
+        // ------------------------------------------------------------------ Regenerate contracts
+
+        /// <summary>Advance 15k, no fail penalty, accepted at 0, deadline 4000: a cancel at
+        /// UT 1000 (t = 0.25) charges 11,250 funds and releases nothing.</summary>
+        private static ContractSystemRebuildContractsScopePatch.ActiveContract AdvanceOnly(string key) =>
+            new ContractSystemRebuildContractsScopePatch.ActiveContract(key, "Contract " + key,
+                new ContractMoney { FundsAdvance = 15000, FundsFailure = 0, DateAccepted = 0, DateDeadline = 4000 });
+
+        [Fact]
+        public void RebuildReserve_JudgesTheSummedCancelPenaltiesOfEveryActiveContract()
+        {
+            ContractClickEffect summed;
+            var one = ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                Snap(20000, true), new[] { AdvanceOnly("a") }, Now, 1.0, out summed);
+            Assert.False(one.Refused);
+            Assert.Equal(-11250.0, summed.FundsDelta, 6);
+
+            var both = ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                Snap(20000, true), new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed);
+            Assert.True(both.Refused);
+            Assert.Equal(StockPool.Funds, both.Pool);
+            Assert.Equal(2500.0, both.Shortfall, 6); // 20k - 2 x 11,250
+            Assert.Equal(-22500.0, summed.FundsDelta, 6);
+
+            // Inert without a committed cost ahead, or with nothing to cancel.
+            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                Snap(20000, false), new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed).Refused);
+            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                ClickReservationSnapshot.Inert(Now), new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed).Refused);
+            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                Snap(20000, true), null, Now, 1.0, out summed).Refused);
+            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                null, new[] { AdvanceOnly("a") }, Now, 1.0, out summed).Refused);
+        }
+
+        [Fact]
+        public void RebuildReserve_ACountedContractReleasesItsOwnReserve()
+        {
+            // Spendable -30k with "big"'s 50k fail penalty counted. Cancelling a and b alone
+            // digs 22,500 deeper; with big cancelled too its 50k reserve is released (its own
+            // cancel charges 20k at t = 0.25), so the pool ends better than it started.
+            var big = new ContractSystemRebuildContractsScopePatch.ActiveContract("big", "Big",
+                new ContractMoney { FundsAdvance = 10000, FundsFailure = 50000, DateAccepted = 0, DateDeadline = 4000 });
+            var snap = Snap(-30000, true);
+            snap.CountedContractKeys.Add("big");
+            ContractClickEffect summed;
+
+            Assert.True(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                snap, new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed).Refused);
+            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
+                snap, new[] { AdvanceOnly("a"), AdvanceOnly("b"), big }, Now, 1.0, out summed).Refused);
+            Assert.Equal(-42500.0, summed.FundsDelta, 6);
+            Assert.Equal(-50000.0, summed.FundsAddedReserve, 6);
+        }
+
+        [Fact]
+        public void Rebuild_IsRefused_WhenTheSummedCancelPenaltiesSpendReservedFunds()
+        {
+            // L1.2: 20k spendable before a committed 100k upgrade. Each contract's own Cancel
+            // fits (11,250), so the Cancel button allows either one, but Regenerate cancels both.
+            L12Ledger();
+            open.Add(new OpenContractPenalty { Key = "a", Funds = 0 });
+            open.Add(new OpenContractPenalty { Key = "b", Funds = 0 });
+            var a = AdvanceOnly("a");
+            var b = AdvanceOnly("b");
+            var snap = ClickReservationGate.Current();
+            Assert.True(ContractCancelPatch.ShouldAllowCancel("a", "Contract a", Input(snap, a.Money)));
+            Assert.True(ContractCancelPatch.ShouldAllowCancel("b", "Contract b", Input(snap, b.Money)));
+            Assert.Equal(0, dialogCount);
+
+            bool allowed = ContractSystemRebuildContractsScopePatch.ShouldAllowRebuildContracts(new[] { a, b });
+
+            Assert.False(allowed);
+            Assert.False(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
+            Assert.Equal(1, dialogCount);
+            Assert.Equal("Cannot regenerate contracts", dialogAction);
+            Assert.Equal("Reserved for later costs and contract penalties, blocked by timeline. Short by 2,500 funds.",
+                dialogReason);
+            Assert.Equal("", dialogDetail);
+            Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
+                && l.Contains("blocking ContractSystem.RebuildContracts - the summed cancel penalties of 2 Active contract(s)")
+                && l.Contains("pool=Funds shortfall=2500") && l.Contains("fundsDelta=-22500"));
+        }
+
+        [Fact]
+        public void Rebuild_IsAllowed_WhenTheSummedCancelPenaltiesFitTheReservation()
+        {
+            L12Ledger();
+            open.Add(new OpenContractPenalty { Key = "a", Funds = 0 });
+
+            bool allowed = ContractSystemRebuildContractsScopePatch.ShouldAllowRebuildContracts(new[] { AdvanceOnly("a") });
+
+            Assert.True(allowed);
+            Assert.Equal(0, dialogCount);
+            Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
+                && l.Contains("allowing ContractSystem.RebuildContracts - no Active contract has a committed resolution")
+                && l.Contains("their summed penalties fit the reservation (fundsDelta=-11250"));
+        }
     }
 }

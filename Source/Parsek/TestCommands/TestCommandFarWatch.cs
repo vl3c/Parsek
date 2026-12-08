@@ -38,6 +38,14 @@ namespace Parsek.TestCommands
         /// <c>onOptionSelected</c> when asked.
         /// </summary>
         PauseMenu,
+        /// <summary>
+        /// The player ship removed while a far watch runs the way stock's KSC debris cleanup
+        /// removes it (todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS): stock's own
+        /// <c>Vessel.Clean</c> (<c>ProtoVessel.Clean</c>: onVesselRecovered, the proto vessel
+        /// dropped, the vessel DestroyImmediate'd, no onVesselWillDestroy), so the watch's
+        /// per-frame liveness check is what sees it.
+        /// </summary>
+        CleanShip,
     }
 
     /// <summary>What a pending <c>op=markermenu</c> does on this poll.</summary>
@@ -109,6 +117,9 @@ namespace Parsek.TestCommands
     /// must run; it reads no other key) destroys the player ship through stock's
     /// <c>Vessel.Die</c>, so the far watch's own loss path runs (design 7.6: the abort, the
     /// drone left active, stock's flight-ended screen); it answers at once with the status.
+    /// <c>op=cleanship</c> (the same rules) removes it through stock's <c>Vessel.Clean</c>, the
+    /// KSC debris cleanup's own removal, which fires no onVesselWillDestroy, so the far watch's
+    /// per-frame liveness check sees it the next frame (todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS).
     /// FLIGHT, TWO-PHASE for start, stop, markermenu, autosave and orbitcontract
     /// stop (120 s): start answers OK once the watch reaches Following, stop once it is back
     /// to Idle, orbitcontract once stock has re-derived the drone's situation where it is
@@ -221,7 +232,7 @@ namespace Parsek.TestCommands
         internal const double AutosaveBudgetSeconds = 60.0;
 
         internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt", "button", "press" };
-        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship", "orbitcontract", "pausemenu" };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship", "orbitcontract", "pausemenu", "cleanship" };
         /// <summary>The pause-menu buttons <c>op=pausemenu</c> names, in <c>FarWatchPauseMenuButtons.LabelKeys</c> order.</summary>
         internal static readonly string[] PauseMenuButtonValues = { "revert", "load", "save", "spacecenter", "tracking", "quit", "mainmenu" };
         internal static readonly string[] ModeValues = { "follow", "hold" };
@@ -290,6 +301,7 @@ namespace Parsek.TestCommands
                 case "loseship": args.Op = FarWatchOp.LoseShip; break;
                 case "orbitcontract": args.Op = FarWatchOp.OrbitContract; break;
                 case "pausemenu": args.Op = FarWatchOp.PauseMenu; break;
+                case "cleanship": args.Op = FarWatchOp.CleanShip; break;
                 default: return OpInvalidReason;
             }
             if (args.Op == FarWatchOp.PauseMenu)
@@ -297,7 +309,7 @@ namespace Parsek.TestCommands
             // Only the pause-menu op reads a button or press.
             if (!string.IsNullOrEmpty(button) || !string.IsNullOrEmpty(press))
                 return PauseMenuArgUnreadReason;
-            if (args.Op == FarWatchOp.LoseShip || args.Op == FarWatchOp.OrbitContract)
+            if (args.Op == FarWatchOp.LoseShip || args.Op == FarWatchOp.OrbitContract || args.Op == FarWatchOp.CleanShip)
             {
                 // It acts on the running watch's own ship: nothing else to read.
                 return string.IsNullOrEmpty(index) && string.IsNullOrEmpty(tree) && string.IsNullOrEmpty(mode)

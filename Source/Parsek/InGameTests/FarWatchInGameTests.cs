@@ -377,6 +377,47 @@ namespace Parsek.InGameTests
                 missing.Add(site + "(no " + patchClass + " prefix)");
         }
 
+        /// <summary>A parameter class no list names, as a mod's would be.</summary>
+        private sealed class ModLikeBeltProbeParameter : Contracts.ContractParameter
+        {
+            internal void TryComplete() { SetComplete(); }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "While the drone holds focus a parameter of a class off the stock allowlist (a mod's) cannot complete: SetComplete is refused, the state stays Incomplete and the belt logs the class")]
+        public IEnumerator ModParameterCannotCompleteOnTheDrone()
+        {
+            FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
+            int idx = fx.FindAnyGhost();
+            if (idx < 0)
+                InGameAssert.Skip("needs a live ghost (any committed recording with a ghost slot)");
+            MethodBase target = AccessTools.DeclaredMethod(typeof(Contracts.ContractParameter), "SetComplete", Type.EmptyTypes);
+            var missing = new List<string>();
+            int patched = 0;
+            CheckFence(target, "ContractParameter.SetComplete", "FarWatchParameterCompletionBeltPatch", missing, ref patched);
+            InGameAssert.AreEqual(0, missing.Count, "the completion belt is not on SetComplete: " + string.Join(", ", missing.ToArray()));
+            InGameAssert.IsTrue(FarWatchFencePolicy.CompletionBeltResolved, "the completion belt did not resolve at load");
+            try
+            {
+                yield return fx.Start(idx, follow: false);
+                yield return fx.WaitFollowing();
+                InGameAssert.IsTrue(CameraDrone.IsActive(), "the drone must be the active vessel while Following");
+                var probe = new ModLikeBeltProbeParameter();
+                InGameAssert.AreEqual(Contracts.ParameterState.Incomplete, probe.State, "a new parameter starts Incomplete");
+                probe.TryComplete();
+                ParsekLog.Info(FarWatchInGameFixture.Tag,
+                    "ModParameterCannotCompleteOnTheDrone class=" + probe.GetType().FullName + " stateAfter=" + probe.State
+                    + " dronePid=" + CameraDroneIdentity.DronePid);
+                InGameAssert.AreEqual(Contracts.ParameterState.Incomplete, probe.State,
+                    "a mod-like parameter completed while the drone holds focus");
+                yield return fx.Stop();
+            }
+            finally
+            {
+                fx.EndNow("completion-belt");
+            }
+        }
+
         // ------------------------------------------------------------------ camera
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
