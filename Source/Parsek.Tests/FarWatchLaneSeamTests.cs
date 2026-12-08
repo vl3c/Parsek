@@ -153,6 +153,36 @@ namespace Parsek.Tests
                 TestCommandFarWatch.TryParseArgs("loseship", index, tree, mode, via, rec, dt, out TestCommandFarWatch.Args _));
         }
 
+        // FW-35: cleanship removes the running watch's own ship through stock's Vessel.Clean
+        // (the KSC debris cleanup's removal) and, like loseship, reads no other key.
+        [Fact]
+        public void Parse_CleanShip_ReadsNoOtherKey()
+        {
+            Assert.Null(TestCommandFarWatch.TryParseArgs("cleanship", null, null, null, null, null, null, out TestCommandFarWatch.Args a));
+            Assert.Equal("CleanShip", a.Op.ToString());
+            Assert.Contains("cleanship", TestCommandFarWatch.OpValues);
+            Assert.Equal(TestCommandFarWatch.LoseShipArgUnreadReason,
+                TestCommandFarWatch.TryParseArgs("cleanship", "1", null, null, null, null, null, out TestCommandFarWatch.Args _));
+            Assert.Equal(TestCommandFarWatch.LoseShipArgUnreadReason,
+                TestCommandFarWatch.TryParseArgs("cleanship", null, null, null, null, null, "5", out TestCommandFarWatch.Args _));
+        }
+
+        // catches: the op calling Die (which fires onVesselWillDestroy) instead of stock's Clean,
+        // which would prove the old destroy path, not the liveness check.
+        [Fact]
+        public void CleanShip_TheApplierUsesStocksClean()
+        {
+            string path = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.FarWatch.cs");
+            string src = System.IO.File.ReadAllText(path);
+            int start = src.IndexOf("private void FarWatchCleanShip(FarWatchController fw)", System.StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            int end = src.IndexOf("private void ", start + 10, System.StringComparison.Ordinal);
+            string body = src.Substring(start, end - start);
+            Assert.Contains("ship.Clean(", body);
+            Assert.DoesNotContain(".Die()", body);
+        }
+
         [Fact]
         public void ButtonPressDuringFarWatch_TheApplierReadsTheDecisionBeforeTheRunningRefusal()
         {
