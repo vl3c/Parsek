@@ -59,6 +59,8 @@ namespace Parsek.Tests
         [InlineData("FreeTechUnlockCapturePatch", "science and milestone rewards")]
         [InlineData("AutomationFocusLockSuppressionPatch", "automated testing")]
         [InlineData("EvaMoveInputPatch", "automated testing")]
+        [InlineData("VesselRenameDialogGhostSeedPatch", "vessel names")]
+        [InlineData("VesselRenameDialogGhostStartPatch", "vessel names")]
         [InlineData("PhysicsFramePatch", "flight recording")]
         [InlineData("FlagPickUpCapturePatch", "flight recording")]
         [InlineData("HackGravityPatch", "the Hack Gravity cheat block")]

@@ -127,7 +127,7 @@ namespace Parsek
             for (int hop = 0; hop < 32 && current != null && seen.Add(current); hop++)
             {
                 VesselNameDecision d = FindByGuid(current);
-                if (d != null && !string.IsNullOrEmpty(d.Name)) return d.Name;
+                if (d != null && d.NameChosen && !string.IsNullOrEmpty(d.Name)) return d.Name;
                 if (!links.TryGetValue(current, out VesselIdentityLink link)) return null;
                 current = NormalizeKnownGuid(link.ToGuid);
             }

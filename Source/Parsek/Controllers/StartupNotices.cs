@@ -52,7 +52,7 @@ namespace Parsek
             (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
-            (new[] { "VesselRenameAccept", "PartVesselNamingAccept" }, "vessel names"),
+            (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),
             (new[] { "ResourceScan" }, "resource scan recording"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),

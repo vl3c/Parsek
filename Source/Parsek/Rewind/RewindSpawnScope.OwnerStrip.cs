@@ -147,7 +147,7 @@ namespace Parsek
         /// </summary>
         internal static void AddOwnerAliasNames(RewindOwnerStrip strip, Recording owner, VesselNameDecision decision)
         {
-            if (!string.IsNullOrEmpty(decision.Name)) strip.OwnerAliasNames.Add(decision.Name);
+            if (decision.NameChosen && !string.IsNullOrEmpty(decision.Name)) strip.OwnerAliasNames.Add(decision.Name);
             string captured = owner.RecordingId != null
                 && decision.CapturedNames.TryGetValue(owner.RecordingId, out string c)
                 ? c : owner.RecordedName;
