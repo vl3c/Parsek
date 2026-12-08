@@ -18487,6 +18487,10 @@ class RenameVesselSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string PartKey = "%s";' % hlib.RENAMEVESSEL_PART_KEY, text)
         self.assertIn('internal const string PriorityKey = "%s";' % hlib.RENAMEVESSEL_PRIORITY_KEY,
                       text)
+        self.assertIn('internal const string RecKey = "%s";' % hlib.RENAMEVESSEL_REC_KEY, text)
+        self.assertIn('internal const string TypeKey = "%s";' % hlib.RENAMEVESSEL_TYPE_KEY, text)
+        self.assertEqual(list(hlib.RENAMEVESSEL_GHOST_TYPES),
+                         StockScreenSourceSyncTests._cs_string_array(text, "GhostTypeValues"))
         self.assertEqual(list(hlib.RENAMEVESSEL_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
         for reason in hlib.RENAMEVESSEL_REASONS:
@@ -18507,6 +18511,21 @@ class RenameVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("GameSettings.VESSEL_NAMING_PRIORTY_LEVEL_MAX", applier)
         self.assertIn('AccessTools.Method(typeof(Part), "onVesselNamingAccept",', patch)
         self.assertIn('new[] { typeof(string), typeof(VesselType), typeof(int) })', patch)
+
+    def test_the_ghost_applier_drives_stock_s_own_rename_ui(self):
+        # The ghost rename goes through the player's route: the Vessel Info header's
+        # double-click, the dialog's own controls and its Accept button; it never calls the
+        # ghost accept itself, and the payload's accept outcome is the ghost route's own.
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.RenameGhost.cs")
+        self.assertIn("app.OnPanelHeaderTap(new PointerEventData(EventSystem.current) { clickCount = 2 })",
+                      applier)
+        self.assertIn("acceptButton.onClick.Invoke()", applier)
+        self.assertIn("VesselRenameAcceptCapturePatch.ResolveTargetMethodForTesting()", applier)
+        self.assertIn("VesselNameGhostRename.LastAccept", applier)
+        self.assertNotIn("OnGhostRenameAccepted", applier)
+        self.assertNotIn("RecordParsekRename", applier)
+        dispatcher = self._source("TestCommands", "ParsekTestCommandAddon.RenameVessel.cs")
+        self.assertIn("RenameGhostImpl(name, recId, ghostType)", dispatcher)
 
     def test_the_verb_is_registered_on_every_axis(self):
         verb = hlib.RENAMEVESSEL_VERB
@@ -18535,8 +18554,18 @@ class RenameVesselSourceSyncTests(unittest.TestCase):
         self.assertEqual("driver-arg",
                          hlib.classify_seam_refusal_subkind("renamevessel-part-ambiguous"))
         # A target lookup reads live state a load race could change.
-        for reason in ("renamevessel-vessel-not-found", "renamevessel-no-active-vessel"):
+        for reason in ("renamevessel-vessel-not-found", "renamevessel-no-active-vessel",
+                       "renamevessel-ghost-not-found", "renamevessel-ghost-map-closed",
+                       "renamevessel-ghost-panel-unavailable"):
             self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        # The ghost rename's spec-text refusals are deterministic; its live states are gates.
+        for reason in ("renamevessel-rec-with-pid", "renamevessel-rec-with-part",
+                       "renamevessel-type-without-rec", "renamevessel-type-arg-invalid"):
+            self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(reason))
+        for reason in ("renamevessel-ghost-map-closed", "renamevessel-ghost-not-found",
+                       "renamevessel-ghost-panel-unavailable"):
+            self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(reason))
 
     def test_the_step_validator(self):
         v = hlib.validate_rename_vessel_step
@@ -18564,6 +18593,21 @@ class RenameVesselSourceSyncTests(unittest.TestCase):
             with self.subTest(priority=bad):
                 self.assertIn("renamevessel-priority-arg-invalid",
                               v(0, {"name": "X", "part": "p", "priority": bad})[0])
+        # The ghost rename: rec= alone or with a ship type; type= needs rec=, and rec=
+        # excludes pid= and the part-naming pair.
+        self.assertEqual([], v(0, {"name": "X", "rec": "cn-relay-a"}))
+        for t in hlib.RENAMEVESSEL_GHOST_TYPES:
+            with self.subTest(type=t):
+                self.assertEqual([], v(0, {"name": "X", "rec": "cn-relay-a", "type": t}))
+        self.assertEqual([], v(0, {"name": "X", "rec": "r", "type": "${h.type}"}))
+        self.assertIn("renamevessel-type-without-rec", v(0, {"name": "X", "type": "Probe"})[0])
+        self.assertIn("renamevessel-rec-with-pid", v(0, {"name": "X", "rec": "r", "pid": "7"})[0])
+        self.assertIn("renamevessel-rec-with-part",
+                      v(0, {"name": "X", "rec": "r", "part": "p", "priority": "5"})[0])
+        for bad in ("probe", "Debris", "SpaceObject", "Flag", "EVA", "Unknown"):
+            with self.subTest(type=bad):
+                self.assertIn("renamevessel-type-arg-invalid",
+                              v(0, {"name": "X", "rec": "r", "type": bad})[0])
 
     def test_validate_spec_runs_the_step_validator(self):
         spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))

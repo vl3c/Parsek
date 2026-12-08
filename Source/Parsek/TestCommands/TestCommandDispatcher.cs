@@ -760,8 +760,9 @@ namespace Parsek.TestCommands
                 // stock rename dialog it stands in for is reached from a live vessel's PAW /
                 // map header in FLIGHT and from the vessel info header in the Tracking
                 // Station, and the verb resolves its target among FlightGlobals.Vessels, which
-                // both scenes fill. Rides the default budget (the wait is only the
-                // scene-arrival defer; the accept is synchronous).
+                // both scenes fill. Rides the default budget (the scene-arrival defer, and
+                // for a ghost's rename, rec=, the wait for stock's dialog to build its
+                // controls; a live vessel's accept is synchronous).
                 ["RenameVessel"] = VerbSceneRequirement.RequiresVesselScene,
                 // ReadVesselResources. RequiresVesselListScene: a read of the live vessel list,
                 // which FLIGHT, the Space Center and the Tracking Station all hold.

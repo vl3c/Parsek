@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-08 (todo VN-GHOST-RENAME-TS, vessel names ruling 11): none. A ghost
+selected in the Tracking Station can be renamed through stock's own control (the Vessel Info
+panel's name double-click and stock's rename dialog), as in the flight map since 2026-12-07; the
+ghost's Fly / Recover / Delete stay locked. No new window, dialog, overlay, message or control.
+
 SURFACE CHANGE 2026-12-05 (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER): one message text joins, no
 producer: `Parsek could not finish loading this save, so Parsek is switched off for it and keeps
 its saved data unchanged. Load the save again from the main menu to retry.`, queued once when a
