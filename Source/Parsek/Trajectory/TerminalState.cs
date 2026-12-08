@@ -12,8 +12,10 @@ namespace Parsek
         Boarded    = 7,
 
         /// <summary>
-        /// The vessel ended because its LAST remaining part was pocketed into an
-        /// inventory during EVA construction. KSP destroys the vessel on that path
+        /// The vessel ended because a kerbal pocketed one of its parts during EVA
+        /// construction: usually its LAST remaining part; when a multi-part loose
+        /// vessel's leaf is picked up, stock deletes the other parts with the vessel
+        /// (<c>VesselDisassemblyClassifier</c>). KSP destroys the vessel on that path
         /// exactly as it does for a crash, but the outcome is the opposite: a
         /// deliberate disassembly, not a loss. Per the 2026-09-02 inventory ruling a
         /// vessel whose core is stored in an inventory HAS ENDED ITS MISSION, and

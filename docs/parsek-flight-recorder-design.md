@@ -667,10 +667,19 @@ construction mode ends `Disassembled` through the existing pocket seam (its vess
 
 **A foreign loose part picked up in construction mode (2026-11-04, todo
 CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED).** `EVAConstructionModeEditor.PickupPart` takes
-the last part of a `DroppedPart` / `Debris` vessel into the kerbal's hand and calls `vessel.Die()`.
-It never kills a multi-part vessel: the same click runs `DetachInput` first, which takes any
-non-root part (a leaf of a multi-part loose vessel included) as a detach, so `PickupPart` only
-sees a childless root, the vessel's one part (decompiled KSP 1.12.5; a detach is recorded as above).
+a childless part of a `DroppedPart` / `Debris` vessel into the kerbal's hand and calls `vessel.Die()`
+on its whole vessel. Usually that part is the vessel's only one, but not always (decompiled KSP
+1.12.5): with empty hands the same click runs `DetachInput` first, which takes a non-root leaf as a
+detach (recorded as above, the vessel lives on), but while the kerbal holds a part `DetachInput`
+returns at once, the hovered part is the one behind the held part, and when the held part cannot
+attach there `DropPartInput` drops it and `PickupPartInput` picks the leaf up in the same frame,
+killing the multi-part vessel. Stock deletes its other parts with it (no explosion, nothing stored),
+so the pocket classifier reads any part count, by the same witness (todo
+SEALED-FATE-RULINGS-2026-11-30): the held cargo part is the one built from a dying part's own
+snapshot. A crash never carries that witness (a cargo part from an inventory comes from the
+inventory's snapshot, a detached part is no longer in the vessel), and a vessel with crew aboard
+stays `Destroyed` (stock kills the crew with it). An in-tree member stamped this way logs
+`reason=part-stored-vessel-removed` instead of `last-part-stored`.
 When that vessel is not in this tree's `BackgroundMap` (a part an earlier flight left, or one never
 recorded), the pocket seam (`TryStampDisassembledTerminal`) hands it to
 `TryAdoptForeignConstructionPickup`: when the pocket classifier reads the death as the pick-up and
