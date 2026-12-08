@@ -1144,6 +1144,13 @@ namespace Parsek.TestCommands
                 TryCompleteCleanVessel(now);
                 return;
             }
+            // CheatTeleport, in the .CheatTeleport.cs partial: confirm=1 answers once the
+            // teleport test mode recorded the replay (or why it did not run).
+            if (completionVerb == TestCommandCheatTeleport.Verb)
+            {
+                TryCompleteCheatTeleport(now);
+                return;
+            }
             // ReFlyRevert, in the .ReFlyRevert.cs partial: the Esc menu's Revert during a
             // live Re-Fly, answered on the chosen button's outcome.
             if (completionVerb == TestCommandReFlyRevert.Verb)
@@ -1901,6 +1908,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.PlaceBeside(ParsedCommand cmd) => PlaceBesideImpl(cmd);
         // CleanVessel: body + two-phase completion in ParsekTestCommandAddon.CleanVessel.cs.
         void ITestCommandExecutor.CleanVessel(ParsedCommand cmd) => CleanVesselImpl(cmd);
+        // CheatTeleport: body + two-phase completion in ParsekTestCommandAddon.CheatTeleport.cs.
+        void ITestCommandExecutor.CheatTeleport(ParsedCommand cmd) => CheatTeleportImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -1991,6 +2000,7 @@ namespace Parsek.TestCommands
                 case "FrameProbe": exec.FrameProbe(cmd); break;
                 case "PlaceBeside": exec.PlaceBeside(cmd); break;
                 case "CleanVessel": exec.CleanVessel(cmd); break;
+                case "CheatTeleport": exec.CheatTeleport(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;

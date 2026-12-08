@@ -65,6 +65,7 @@ namespace Parsek.Tests
         [InlineData("FrameProbe")]
         [InlineData("PlaceBeside")]
         [InlineData("CleanVessel")]
+        [InlineData("CheatTeleport")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -256,7 +257,9 @@ namespace Parsek.Tests
             // of a named unloaded vessel, the recovery that can run during a live Re-Fly.
             // FrameProbe is ADDITIVE (72 -> 73; reserved unchanged at 4): the map icons step 12
             // cost check (frame time and three timed Parsek passes).
-            Assert.Equal(73, TestCommandVerbs.ImplementedVerbNames.Count);
+            // CheatTeleport is ADDITIVE (73 -> 74; reserved unchanged at 4): a player Set Orbit
+            // teleport through the teleport test mode's dialog (design-teleport-test-mode.md).
+            Assert.Equal(74, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

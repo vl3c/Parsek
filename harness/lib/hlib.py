@@ -1081,6 +1081,14 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     frameMsAvg= ... gcGen0=` (FRAMEPROBE_LINE_KEYS; a section never entered reads
     #     `n/a`) and answers OK with the same keys. Non-mutating (NonMutatingVerbs).
     "FrameProbe",
+    # ADDITIVE (73 -> 74 implemented, reserved unchanged at 4), todo CHEAT-TELEPORT-TEST-MODE:
+    #   CheatTeleport op=orbit body=<name> sma=<m> [confirm=0|1], FLIGHT: a player's Set Orbit
+    #     teleport through the teleport test mode's player scope and intercept, so its confirm
+    #     dialog opens as for the Alt+F12 button. confirm=0 answers OK `dialog=shown
+    #     confirmed=false` at once; confirm=1 presses Teleport and is TWO-PHASE, 240 s: OK
+    #     `confirmed=true outcome=replayed vessel= ut=` once the replay ran off the timeline.
+    #     World-mutating (it writes the return save and reloads the flight).
+    "CheatTeleport",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1499,6 +1507,9 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.RewatchSeconds: the return point, the rewind's load and the flight start
     # (op=start), or the restore and the cold return load (op=stop). Unmeasured (never flown).
     "Rewatch": 240.0,
+    # DeferralBudget.CheatTeleportSeconds: the return save's write, the entry reload's flight
+    # start, stock's PostInit and the unpack wait (confirm=1). Unmeasured (never flown).
+    "CheatTeleport": 240.0,
     # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
@@ -1758,6 +1769,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "PlaceBeside": TAIL_ROLE_WORLD_MUTATING,
     # CleanVessel takes a vessel out of the world through stock's auto-clean (a recovery).
     "CleanVessel": TAIL_ROLE_WORLD_MUTATING,
+    # CheatTeleport writes the return save, reloads the flight off the timeline and moves the
+    # active vessel into a new orbit.
+    "CheatTeleport": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2022,6 +2036,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CleanVessel is `recording` for KscMarkerRecover's reason: its OK is "stock fired
     # onVesselRecovered for that launch", and the claims are about what Parsek did with it.
     "CleanVessel": POST_MISSION_ROLE_RECORDING,
+    # CheatTeleport is `recording`: its OK is "the teleport test mode replayed the teleport
+    # off the timeline", a Parsek claim, never a mission outcome.
+    "CheatTeleport": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -6119,6 +6136,74 @@ CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
+# (CheatTeleportSourceSyncTests). `op=orbit`, `body=` and `sma=` REQUIRED; `confirm=` 0 or 1.
+CHEATTELEPORT_VERB = "CheatTeleport"
+CHEATTELEPORT_OP_KEY = "op"
+CHEATTELEPORT_BODY_KEY = "body"
+CHEATTELEPORT_SMA_KEY = "sma"
+CHEATTELEPORT_CONFIRM_KEY = "confirm"
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit",)
+CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
+CHEATTELEPORT_REASONS: Tuple[str, ...] = (
+    "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
+    "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
+    "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
+    "cheatteleport-sma-below-surface", "cheatteleport-refused",
+    "cheatteleport-not-intercepted",
+)
+CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
+    "cheatteleport-dialog-missing", "cheatteleport-entry-refused",
+    "cheatteleport-entry-failed", "cheatteleport-replay-failed",
+    "cheatteleport-returned-to-menu", "cheatteleport-timeout",
+)
+
+
+def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit``, a non-blank
+    ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present, and
+    no other key."""
+    errors: List[str] = []
+    op = step_args.get(CHEATTELEPORT_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-op-arg-missing" % (index, CHEATTELEPORT_OP_KEY, CHEATTELEPORT_VERB))
+    elif str(op) not in CHEATTELEPORT_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "cheatteleport-op-arg-invalid"
+                      % (index, CHEATTELEPORT_OP_KEY, op, ", ".join(CHEATTELEPORT_OPS)))
+    body = step_args.get(CHEATTELEPORT_BODY_KEY)
+    if body is None or str(body).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-body-arg-missing"
+                      % (index, CHEATTELEPORT_BODY_KEY, CHEATTELEPORT_VERB))
+    sma = step_args.get(CHEATTELEPORT_SMA_KEY)
+    if sma is None or str(sma) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-sma-arg-missing"
+                      % (index, CHEATTELEPORT_SMA_KEY, CHEATTELEPORT_VERB))
+    elif "${" not in str(sma):
+        try:
+            value = float(str(sma))
+        except ValueError:
+            value = float("nan")
+        if not (value == value and value not in (float("inf"),) and value > 0.0):
+            errors.append("driver.steps[%d].args.%s: %r is not a positive number of metres; "
+                          "the seam answers REJECTED cheatteleport-sma-arg-invalid"
+                          % (index, CHEATTELEPORT_SMA_KEY, sma))
+    confirm = step_args.get(CHEATTELEPORT_CONFIRM_KEY)
+    if confirm is not None and str(confirm) not in ("0", "1"):
+        errors.append("driver.steps[%d].args.%s: %r is not 0 or 1; the seam answers REJECTED "
+                      "cheatteleport-confirm-arg-invalid" % (index, CHEATTELEPORT_CONFIRM_KEY, confirm))
+    known = CHEATTELEPORT_ARG_KEYS
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, CHEATTELEPORT_VERB, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
 def _is_cs_guid_literal(text: str) -> bool:
     """True when ``Guid.TryParse`` reads ``text`` as a non-empty guid in the N / D / B / P
     formats (the seam's parse; no surrounding blanks)."""
@@ -9952,6 +10037,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # Rewatch reads its own `op=` / `tree=`; validate_rewatch_step checks them.
             if cmd == REWATCH_VERB and arg_key in REWATCH_ARG_KEYS:
                 continue
+            # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
+            if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -10027,6 +10115,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_place_beside_step(i, step_args))
         elif cmd == CLEANVESSEL_VERB:
             errors.extend(validate_clean_vessel_step(i, step_args))
+        elif cmd == CHEATTELEPORT_VERB:
+            errors.extend(validate_cheat_teleport_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -14818,6 +14908,20 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cleanvessel-target-is-active": "driver-gate",
     "cleanvessel-target-loaded": "driver-gate",
     "cleanvessel-not-home-world": "driver-gate",
+    # CheatTeleport: a malformed arg is the SPEC's fault; no active vessel, an unknown body,
+    # an orbit under the surface, a refusal at the intercept or an inert game is a live state
+    # the teleport would not act in (CheatTeleportSourceSyncTests).
+    "cheatteleport-op-arg-missing": "driver-arg",
+    "cheatteleport-op-arg-invalid": "driver-arg",
+    "cheatteleport-body-arg-missing": "driver-arg",
+    "cheatteleport-sma-arg-missing": "driver-arg",
+    "cheatteleport-sma-arg-invalid": "driver-arg",
+    "cheatteleport-confirm-arg-invalid": "driver-arg",
+    "cheatteleport-no-active-vessel": "driver-gate",
+    "cheatteleport-body-not-found": "driver-gate",
+    "cheatteleport-sma-below-surface": "driver-gate",
+    "cheatteleport-refused": "driver-gate",
+    "cheatteleport-not-intercepted": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -15704,6 +15808,9 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "placebeside-distance-arg-invalid",
     "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
     "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
+    "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
+    "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
+    "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",

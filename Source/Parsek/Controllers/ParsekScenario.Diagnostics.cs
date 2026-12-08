@@ -186,6 +186,12 @@ namespace Parsek
             catch { return -1; }
         }
 
+        private static int SafeLedgerActionCount()
+        {
+            try { return Ledger.Actions?.Count ?? 0; }
+            catch { return -1; }
+        }
+
         private static int SafeCommittedTreeCount()
         {
             try { return RecordingStore.CommittedTrees?.Count ?? 0; }

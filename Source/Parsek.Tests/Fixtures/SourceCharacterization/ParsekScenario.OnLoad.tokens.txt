@@ -1,7 +1,12 @@
 A:keepBackupHold
 C:ShouldKeepBackupHold
+A:offTimelineNode
+A:offTimeline
+C:ApplyOffTimelineStateOnLoad
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnLoad"
+A:timelineAtLoad
+C:StashInertGameModeNode
 C:StashInertGameModeNode
 C:HeldSaveInertReason
 S:"inert game mode"
@@ -13,6 +18,7 @@ S:"inert-game-mode"
 C:RescueAcceptDeferrals.Clear
 S:"inert-game-mode"
 A:inertGameModePassthroughNode
+A:timelineAtLoad
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad
@@ -103,6 +109,8 @@ A:earlyLoadKind
 C:LoadReconcilePolicy.ClassifyEarly
 A:classifyRewatchReturn
 C:ConsumeRewatchColdReturn
+A:classifyOffTimelineReturn
+C:ConsumeOffTimelineColdReturn
 A:coldReason
 C:LoadReconcilePolicy.ResolveColdReason
 A:classification
@@ -839,3 +847,4 @@ C:SafeCommittedRecordingCount
 C:WriteLoadTiming
 C:ParsekLog.Verbose
 C:ctx.FormatPhaseTrace
+C:LogOffTimelineReturnCheckIfPending

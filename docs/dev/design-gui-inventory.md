@@ -3,6 +3,18 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-08 (owner request 2026-12-08, `docs/dev/design-teleport-test-mode.md`,
+todo CHEAT-TELEPORT-TEST-MODE): the teleport test mode confirm (`ParsekCheatTeleportConfirm`,
+"Teleport and leave the Parsek timeline?", `Teleport` / `Cancel`) is ADDED, opened by a player's
+Set Orbit, Set Position or Rendezvous in the stock Alt+F12 cheat menu, or the console's
+`/rendezvous`, in a Parsek game (`CheatTeleportTestMode.ShowConfirmDialog`). So the dialog
+population is **23** (was 22), from 21 production spawn sites for 22 production dialogs. It is
+the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent. Two screen
+message producers join (3.14, **99**, was 97): the teleport refusal (one line per refused
+teleport, also the return save's write or load failing) and the teleport outcome after the
+entry reload (it ran, or why not), both in `CheatTeleportTestMode`. The note a load of a save
+made off the timeline posts goes through the existing settled-scene notice site, no producer.
+
 SURFACE CHANGE 2026-12-08 (todo VN-GHOST-RENAME-TS, vessel names ruling 11): none. A ghost
 selected in the Tracking Station can be renamed through stock's own control (the Vessel Info
 panel's name double-click and stock's rename dialog), as in the flight map since 2026-12-07; the
@@ -1583,6 +1595,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Warp to Launch` | `ParsekMissionWarpToWindowConfirm` | `MissionsWindowUI.ShowMissionWarpToWindowConfirmation` | an enabled mission `Warp to...` | 2: `Warp`, `Cancel` |
 | `Confirm: Rewatch Mission` (owner ruling 2026-12-01) | `ParsekMissionRewatchConfirm` | `MissionsWindowUI.ShowMissionRewatchConfirmation` | an enabled mission `Rewatch` at the Space Center (never the seam's `Rewatch op=start`, which presses past it) | 2: `Rewatch` (reads the entry gate again, then queues the start), `Cancel` |
 | `Confirm: Leave Rewatch` (owner request 2026-12-03) | `ParsekRewatchLeaveConfirm` | `FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation` | the pause menu's Space Center, Tracking Station, Main Menu or scenario Quit in a rewatch visit | 2: `Leave` (reads the visit again, then starts the leave the button used to start at once), `Cancel` |
+| `Teleport and leave the Parsek timeline?` (owner request 2026-12-08) | `ParsekCheatTeleportConfirm` | `CheatTeleportTestMode.ShowConfirmDialog` | a player's Set Orbit, Set Position or Rendezvous in the Alt+F12 cheat menu, or the console `/rendezvous`, in a Parsek game on the timeline (`docs/dev/design-teleport-test-mode.md`) | 2: `Teleport` (reads the refusal gates again, writes the return save, reloads it off the timeline, replays the teleport), `Cancel` |
 | `Confirm: Delete Route` | `ParsekLogisticsDeleteRouteConfirm` | `LogisticsWindowUI` | Delete on an Active or Paused route | 2: `Delete`, `Cancel` |
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
 | `Create Supply Route?` | `ParsekLogisticsCreateRouteConfirm` | `LogisticsWindowUI` | `Create Route` on a candidate row | 3: `Create Paused`, `Create and Activate`, `Cancel` |
@@ -1650,7 +1663,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (97 producers)
+### 3.14 Screen messages (99 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1680,7 +1693,10 @@ CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY): the claimed-vessel leave's message, q
 posted by the Space Center (`ClaimedPlayerVesselLeave.TickPendingNotice`), one per leave. One has joined (97,
 2026-12-07, owner ruling, `docs/dev/design-cheat-menu-compatibility.md`): `Hack Gravity is not
 available in a Parsek game: gravity stays normal` (`Patches/HackGravityPatch.cs`), one per refused
-toggle or slider move of the stock cheat.
+toggle or slider move of the stock cheat. Two have joined (99, 2026-12-08, owner request,
+`docs/dev/design-teleport-test-mode.md`): the teleport refusal (`Teleport is not available ...`,
+or the return save failing) and the teleport outcome after the entry reload (`Teleported. Parsek
+is off ...` or why it did not run), both in `CheatTeleportTestMode`, one per event.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1697,6 +1713,7 @@ toggle or slider move of the stock cheat.
 | Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
+| Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | |
