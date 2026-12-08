@@ -2375,6 +2375,21 @@ namespace Parsek
                 transferMemberDescentContinuation: transferMemberDescentContinuation,
                 allowPlacedSource: allowPlacedSource);
 
+            // Map icons step 9, one map vessel per chain: past its own end a chain member whose
+            // later member took the vessel over resolves nothing, even where it would borrow that
+            // member's coast; the later member's own vessel shows the ship. The refresh removal
+            // reads the same rule (GetTrackingStationGhostRemovalReason), so a create here no
+            // longer churns against it.
+            if (source != TrackingStationGhostSource.None
+                && !loopMemberInWindow
+                && TryDecideSuccessorTookOverPastEnd(rec, currentUT, out string tookOverReason, out _))
+            {
+                source = TrackingStationGhostSource.None;
+                segment = default(OrbitSegment);
+                stateVectorPoint = default(TrajectoryPoint);
+                skipReason = tookOverReason;
+            }
+
             // BUG-B: in the live tracking-station create paths (batch != null), a committed recording
             // that WOULD seed a map icon (source != None) but is purely historical (the player only ever
             // progressed past it in normal forward time and never rewound to replay it) is suppressed so

@@ -327,7 +327,12 @@ namespace Parsek
                         if (flightPendingMapVessels.TryGetValue(idx, out var pending))
                         {
                             IPlaybackTrajectory traj = pending.Trajectory;
-                            // Per-chain dedup before deferred creation
+                            // One map vessel per chain (map icons step 9): re-point the earlier
+                            // member's live vessel in place, else remove it before the create.
+                            if (TryRepointChainMapVessel(
+                                    idx, pending, traj, toCreate[i].source, toCreate[i].segment,
+                                    toCreate[i].point, toCreate[i].effUT, currentUT - toCreate[i].effUT))
+                                continue;
                             RemovePreviousChainMapVessel(idx);
                             // Create at the loop-mapped effUT so the source/segment/point match the
                             // looped phase (effUT == currentUT off the loop path). Pass the live-frame
@@ -1338,11 +1343,6 @@ namespace Parsek
                 }
             }
 
-            // Per-chain dedup: if another segment from the same chain already has a ghost
-            // map vessel, remove it before creating the new one. Prevents duplicate orbit
-            // lines during fast time warp across chain boundaries.
-            RemovePreviousChainMapVessel(evt.Index);
-
             // Check whether the ghost starts in a map-visible source. Otherwise,
             // defer — the per-frame shared resolver will create it when it enters
             // an orbital segment or state-vector fallback range.
@@ -1389,6 +1389,20 @@ namespace Parsek
                 loopUnits, out bool initialRenderHidden, out double initialLoopShift);
             bool deferForLoopAware =
                 ParsekPlaybackPolicy.ShouldDeferLoopShiftedMapPresence(initialLoopShift, initialRenderHidden);
+
+            // One map vessel per chain (map icons step 9): when an earlier member of the chain owns
+            // a live map vessel and this member resolves a source now, the vessel is re-pointed to
+            // this member in place (icon, target and focus survive). Otherwise the earlier
+            // member's vessel is removed (a loop replay, or this member has no source yet and goes
+            // pending; the pending create re-points then if the vessel is still alive).
+            bool repointed = source != TrackingStationGhostSource.None && !deferForLoopAware
+                && TryRepointChainMapVessel(
+                    evt.Index, new PendingMapVessel(evt.Trajectory, false, null), evt.Trajectory,
+                    source, segment, stateVectorPoint, startUT, initialLoopShift);
+            if (repointed)
+                return;
+            if (source != TrackingStationGhostSource.None && !deferForLoopAware)
+                RemovePreviousChainMapVessel(evt.Index);
 
             if (source != TrackingStationGhostSource.None && !deferForLoopAware)
             {

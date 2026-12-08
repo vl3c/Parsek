@@ -301,6 +301,141 @@ namespace Parsek
             }
         }
 
+        // ---------------------------------------------------------------- chain re-point
+
+        /// <summary>What happens to a chain's map vessel when a later member of the chain is to
+        /// get one (map icons step 9).</summary>
+        internal enum ChainRepointDecision
+        {
+            /// <summary>No earlier member owns a vessel: the new member gets its own.</summary>
+            Create = 0,
+
+            /// <summary>The earlier member's vessel moves to the new member in place: the same
+            /// vessel, pid, target and focus, with the new member's name, type and mode.</summary>
+            Repoint = 1,
+
+            /// <summary>The earlier member's vessel is removed and the new member gets its own (a
+            /// loop replay, whose members rebuild at every window, or a create the new member's
+            /// source does not accept).</summary>
+            RemoveAndCreate = 2,
+
+            /// <summary>The new member already has its vessel: nothing moves.</summary>
+            None = 3,
+        }
+
+        /// <summary>
+        /// PURE: the chain handoff of one map vessel (map icons step 9, audit A F11). A flight
+        /// stored in pieces is one vessel to the player, so where the earlier member owns a live
+        /// map vessel and the later member's source is one a create would accept, the vessel is
+        /// re-pointed (no remove and re-create, so the icon, target and camera focus survive). A
+        /// loop replay keeps the remove and re-create.
+        /// </summary>
+        internal static ChainRepointDecision DecideChainRepoint(
+            bool hasPreviousOwner, bool previousOwnerIsNewIndex, bool previousOwnerHasVessel,
+            bool newIndexHasVessel, bool loopReplay, bool sourceAccepted)
+        {
+            if (newIndexHasVessel)
+                return ChainRepointDecision.None;
+            if (!hasPreviousOwner || previousOwnerIsNewIndex || !previousOwnerHasVessel)
+                return ChainRepointDecision.Create;
+            if (loopReplay || !sourceAccepted)
+                return ChainRepointDecision.RemoveAndCreate;
+            return ChainRepointDecision.Repoint;
+        }
+
+        /// <summary>
+        /// Flight: hand the chain's live map vessel from its earlier member to
+        /// <paramref name="newIndex"/> in place, in the mode the new member's
+        /// <paramref name="source"/> asks for (map icons step 9; replaces the remove and re-create of
+        /// <c>chain-segment-replaced</c>). The vessel's ids and index keys move to the new member,
+        /// its orbit or Placed mode is switched the way the Placed mode pass switches it, and the
+        /// ghost protos' names and types are re-read once, since the recording behind the vessel
+        /// changed. True when the vessel moved (the caller creates nothing).
+        /// </summary>
+        internal static bool TryRepointChainMapVessel(
+            int newIndex, PendingMapVessel pending, IPlaybackTrajectory traj,
+            TrackingStationGhostSource source, OrbitSegment segment, TrajectoryPoint point,
+            double effUT, double loopEpochShiftSeconds)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            if (traj == null || committed == null || newIndex < 0 || newIndex >= committed.Count)
+                return false;
+            string chainId = committed[newIndex]?.ChainId;
+            if (string.IsNullOrEmpty(chainId))
+                return false;
+            bool hasOwner = flightChainMapOwner.TryGetValue(chainId, out int oldIndex);
+            Vessel vessel = null;
+            bool oldHasVessel = hasOwner && oldIndex != newIndex
+                && vesselsByRecordingIndex.TryGetValue(oldIndex, out vessel) && vessel != null;
+            ChainRepointDecision decision = DecideChainRepoint(
+                hasOwner, hasOwner && oldIndex == newIndex, oldHasVessel,
+                vesselsByRecordingIndex.ContainsKey(newIndex), loopEpochShiftSeconds != 0.0,
+                IsMapCreateAcceptedSource(source));
+            if (decision != ChainRepointDecision.Repoint)
+                return false;
+
+            uint pid = vessel.persistentId;
+            string fromId = committed[oldIndex]?.RecordingId;
+            vesselsByRecordingIndex.Remove(oldIndex);
+            flightPlacedMapVessels.Remove(oldIndex);
+            flightStateVectorOrbitTrajectories.Remove(oldIndex);
+            flightLastMapOrbitByIndex.Remove(oldIndex);
+            flightSoiGapStateVectorExpectedBodies.Remove(oldIndex);
+            placedFinalPoseHoldPids.Remove(pid);
+            TrackRecordingGhostVessel(newIndex, traj, vessel);
+            flightChainMapOwner[chainId] = newIndex;
+            flightPendingMapVessels.Remove(newIndex);
+
+            string mode;
+            switch (DecidePlacedModeOutcome(source))
+            {
+                case PlacedModeOutcome.KeptPlaced:
+                    flightPlacedMapVessels[newIndex] = pending;
+                    MarkGhostVesselPlaced(newIndex, "chain-repoint", effUT);
+                    mode = "placed";
+                    break;
+                case PlacedModeOutcome.ToConic:
+                    UpdateGhostOrbitForRecording(
+                        newIndex, segment,
+                        source == TrackingStationGhostSource.EndpointTail
+                            ? TrackingStationGhostSource.EndpointTail
+                            : TrackingStationGhostSource.Segment,
+                        loopEpochShiftSeconds: loopEpochShiftSeconds);
+                    if (TryGetMapOrbitKey(source, segment, out var orbitKey))
+                        flightLastMapOrbitByIndex[newIndex] = orbitKey;
+                    ClearGhostVesselPlaced(newIndex, source, effUT);
+                    mode = "conic";
+                    break;
+                default:
+                    bool soiGap = source == TrackingStationGhostSource.StateVectorSoiGap;
+                    if (UpdateGhostOrbitFromStateVectors(
+                            newIndex, traj, point, effUT,
+                            allowOrbitalCheckpointStateVector: soiGap,
+                            stateVectorUpdateReason: "chain-repoint",
+                            loopEpochShiftSeconds: loopEpochShiftSeconds))
+                    {
+                        // An active Re-Fly holds the new member: the vessel goes, the member waits.
+                        RemoveGhostVesselForRecording(newIndex, TrackingStationGhostSkipActiveReFlyRelativeUpdate);
+                        flightPendingMapVessels[newIndex] = pending;
+                        mode = "refly-held";
+                        break;
+                    }
+                    flightStateVectorOrbitTrajectories[newIndex] = traj;
+                    if (soiGap)
+                        flightSoiGapStateVectorExpectedBodies[newIndex] = pending.ExpectedSoiGapBody;
+                    ClearGhostVesselPlaced(newIndex, source, effUT);
+                    mode = "state-vector";
+                    break;
+            }
+
+            RefreshGhostProtoNamesAndTypes("chain-repoint");
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Chain map vessel re-pointed: pid={0} #{1} {2} -> #{3} {4} chain={5} source={6} mode={7} effUT={8:F1}",
+                pid, oldIndex, fromId ?? "(null)", newIndex, traj.RecordingId ?? "(null)", chainId,
+                source, mode, effUT));
+            return true;
+        }
+
         // ---------------------------------------------------------------- tracking station
 
         /// <summary>
@@ -402,9 +537,17 @@ namespace Parsek
 
                 case PlacedModeOutcome.ToConic:
                     // The Tracking Station drives a terminal-orbit vessel with no stored bounds
-                    // (its create path); hand it to the create loop of this same tick.
+                    // (its create path). Map icons step 9: the terminal orbit goes onto the same
+                    // vessel in place, so its pid, row selection and target survive; only when
+                    // no seed resolves is it handed to the create loop of this same tick.
                     if (source == TrackingStationGhostSource.TerminalOrbit)
-                        return PlacedToTerminalOrbitReason;
+                    {
+                        if (!TryApplyTerminalOrbitInPlace(idx, rec, effUT))
+                            return PlacedToTerminalOrbitReason;
+                        trackingStationPlacedTrajectories.Remove(idx);
+                        ClearGhostVesselPlaced(idx, source, effUT);
+                        return null;
+                    }
                     UpdateGhostOrbitForRecording(
                         idx, segment,
                         source == TrackingStationGhostSource.EndpointTail
@@ -434,6 +577,47 @@ namespace Parsek
                 default:
                     return string.IsNullOrEmpty(skipReason) ? "placed-life-ended" : skipReason;
             }
+        }
+
+        /// <summary>
+        /// Puts a live map vessel on its recording's terminal orbit in place (map icons step 9), the
+        /// orbit and the no-bounds state the terminal-orbit create path builds
+        /// (<see cref="TryResolveGhostProtoOrbitSeed(IPlaybackTrajectory, out double, out double, out double, out double, out double, out double, out double, out string)"/>,
+        /// no stored arc bounds, so the line branch is the terminal one). False when no seed
+        /// resolves or the vessel is missing; the caller then rebuilds it.
+        /// </summary>
+        internal static bool TryApplyTerminalOrbitInPlace(int idx, IPlaybackTrajectory traj, double ut)
+        {
+            if (traj == null || !vesselsByRecordingIndex.TryGetValue(idx, out Vessel vessel) || vessel == null)
+                return false;
+            if (!TryResolveGhostProtoOrbitSeed(
+                    traj, out double inc, out double ecc, out double sma, out double lan,
+                    out double argPe, out double mEp, out double epoch, out string bodyName)
+                || FindBodyByName(bodyName) == null)
+                return false;
+            var seed = new OrbitSegment
+            {
+                startUT = ut,
+                endUT = ut,
+                inclination = inc,
+                eccentricity = ecc,
+                semiMajorAxis = sma,
+                longitudeOfAscendingNode = lan,
+                argumentOfPeriapsis = argPe,
+                meanAnomalyAtEpoch = mEp,
+                epoch = epoch,
+                bodyName = bodyName,
+            };
+            ApplyOrbitToVessel(vessel, seed, string.Format(ic, "recording #{0} (terminal orbit in place)", idx));
+            uint pid = vessel.persistentId;
+            ghostOrbitBounds.Remove(pid);
+            ghostBodyFrameOrbitBounds.Remove(pid);
+            ghostOrbitLoopShiftedPids.Remove(pid);
+            lifecycleUpdatedThisTick++;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Map ghost mode switch: idx={0} pid={1} placed -> terminal orbit in place body={2} sma={3:F0} ut={4:F1}",
+                idx, pid, bodyName, sma, ut));
+            return true;
         }
     }
 }
