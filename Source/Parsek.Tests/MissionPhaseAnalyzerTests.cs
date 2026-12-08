@@ -117,6 +117,12 @@ namespace Parsek.Tests
             return this;
         }
 
+        internal ProfilePiece Decouple(double ut, PartEventType type = PartEventType.Decoupled)
+        {
+            b.AddPartEvent(ut, 901, (int)type, "decoupler1-2");
+            return this;
+        }
+
         internal ProfilePiece Dv(double ut, DeltaVTrigger trigger, double vacuum)
         {
             b.AddDeltaVSnapshot(ut, trigger, vacuum);
@@ -245,6 +251,25 @@ namespace Parsek.Tests
                 .Cp(300, 2000, "Kerbin", LkoSma, LkoEcc);
 
         // ------------------------------------------------------------------ launch / ascent
+
+        // catches (todo PROFILE-STEP2-REVIEW-LEFTOVERS, "also seen"): a decoupled child line
+        // starts at its separation UT, about half a second before the background recorder's
+        // first sample and section; the first phase started at the first section, so the line's
+        // first half second belonged to no phase, while the last phase already reached the
+        // line's end. The first phase now reaches back to the line's start.
+        [Fact]
+        public void FirstPhase_StartsAtTheLineStart_BeforeTheFirstSection()
+        {
+            Recording r = new ProfilePiece("child")
+                .Cp(10.52, 2000, "Kerbin", LkoSma, LkoEcc)
+                .Ends(TerminalState.Orbiting, "Kerbin", LkoSma, LkoEcc, 2000).Build();
+            r.ExplicitStartUT = 10.0;
+            PhasePlan plan = Analyze(r);
+            Assert.Equal(10.0, plan.StartUT, 6);
+            Assert.True(plan.Phases.Count > 0, Trace(plan));
+            Assert.Equal(plan.StartUT, plan.Phases[0].StartUT, 6);
+            Assert.Equal(plan.EndUT, plan.Phases[plan.Phases.Count - 1].EndUT, 6);
+        }
 
         // catches: a launch to orbit read as anything but Prelaunch -> Ascent -> Circularization
         // -> Orbit, with the circularization burn timed by its engine.

@@ -44,6 +44,8 @@ Not released yet.
   under, and Parsek shows the new name over it. (RECORDINGS-IMMUTABLE-NAMES)
 - **New flights also split at every maneuver that changes the orbit; older flights keep theirs.**
   Their Recordings rows line up with the Profile's sections. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
+- **Mission Profile says "Mun free return" only for a trip that comes back to Kerbin,** and a
+  probe's first section starts at its separation. (PROFILE-STEP2-REVIEW-LEFTOVERS)
 - **The short map lines that join a ghost's path to its orbits now curve smoothly into both,**
   sized to the gap they close. (MAP-SEAM-BRIDGE-SMOOTH-CURVES)
 - **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.

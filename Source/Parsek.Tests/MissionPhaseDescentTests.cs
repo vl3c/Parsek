@@ -95,6 +95,24 @@ namespace Parsek.Tests
             Assert.Equal("Deorbit burn", ProfileLabels.BurnLabel(SpaceBurns(plan)[0].BurnKind, 1));
         }
 
+        // catches (todo PROFILE-STEP2-REVIEW-LEFTOVERS item 3): rule (iv) reading the ground
+        // only from a touchdown or a Destroyed ending, while (iii) also reads a line that stops
+        // inside the fall's floor run as ending on the ground. The same low point 300 m over
+        // the reference radius, the recording stopping in the low band (SubOrbital): (iv)
+        // agrees with (iii), the coast is a fall and the burn the deorbit.
+        [Fact]
+        public void GroundBeatsPeriapsis_RecordingStopsInTheLowBand_DeorbitBurn()
+        {
+            ProfilePiece p = Fire(MunOrbit("pe300stop"), 1000, 10, "Mun", 30000).Cp(1010, 1500, "Mun", 216000, 0.0727)
+                .Sec(SegmentEnvironment.ExoBallistic, 1500, 1800, "Mun", 30000, 25000)
+                .Sec(SegmentEnvironment.Approach, 1800, 1900, "Mun", 25000, 2000);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.SubOrbital).Build());
+            Assert.True(SpaceBurnKinds(plan) == "Deorbit", Trace(plan));
+            Assert.Equal("Orbit,Descent", Kinds(plan));
+            Assert.Equal(999, plan.Phases[1].StartUT, 3);
+            Assert.Equal(1900, plan.Phases[1].EndUT, 3);
+        }
+
         // catches (4.8.4): a burn in space after the deorbit, still on the fall, left unnamed
         // (`Burn`) instead of a `Landing burn` inside the Descent.
         [Fact]

@@ -314,21 +314,29 @@ namespace Parsek
 
         // ------------------------------------------------------------------ totality
 
-        // Every section is claimed exactly once: phases tile the line from its first section
-        // with no gap and no overlap. A leading stretch no rule claimed becomes "In space"
-        // with the reason, so the totality holds by construction and the tests can assert it.
+        // Every section is claimed exactly once: phases tile the line from its start with no gap
+        // and no overlap. A leading stretch no rule claimed becomes "In space" with the reason,
+        // so the totality holds by construction and the tests can assert it. The line's start
+        // before its first section (a decoupled child line starts at the separation, about half
+        // a second before the background recorder's first sample) belongs to the first phase,
+        // as the line's end after its last section belongs to the last.
         private static void CheckTotality(Ctx ctx)
         {
             List<ProfilePhase> phases = ctx.Plan.Phases;
             phases.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
-            if (ctx.Line.ExcludedSpans.Count > 0 || phases.Count == 0) return;
+            if (phases.Count == 0) return;
             double first = ctx.Secs[0].Start;
-            if (phases[0].StartUT > first + 1e-6)
+            bool excluded = ctx.Line.ExcludedSpans.Count > 0;
+            if (!excluded && phases[0].StartUT > first + 1e-6)
                 phases.Insert(0, new ProfilePhase
                 {
                     Kind = ProfilePhaseKind.Unclassified, StartUT = first, EndUT = phases[0].StartUT,
                     Body = ctx.Secs[0].Body, UnclassifiedReason = ReasonNoRuleClaimedIt,
                 });
+            ProfilePhase head = phases[0];
+            if (!head.Clipped && Math.Abs(head.StartUT - first) <= 1e-6 && ctx.Plan.StartUT < head.StartUT)
+                head.StartUT = ctx.Plan.StartUT;
+            if (excluded) return;
             if (!PhasesTile(ctx.Plan, out string problem)) ctx.Plan.TilingProblem = problem;
         }
 

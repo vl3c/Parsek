@@ -441,11 +441,15 @@ namespace Parsek
         }
 
         // The partner's own line before the dock, for the rendezvous walk (design 4.5): every
-        // controlled recording of the partner vessel (its pid, its launch guid not conclusively
-        // another launch) that starts before the dock, in this tree and the other committed
-        // trees. The partner is the co-parent of a two-parent dock, else the branch point's
-        // claimed target. Null when neither is known.
-        private static List<Recording> PartnerPieces(MissionProfileRequest req, BranchPoint bp, string viewer,
+        // controlled recording of the partner vessel that starts before the dock and that the
+        // effective state still shows (a superseded recording is not the partner's line), in
+        // this tree and the other committed trees. In this tree the partner is its pid with a
+        // launch guid not conclusively another launch; in another tree a pid match is a
+        // same-craft launch as often as the partner (the pid is baked into the craft file), so
+        // only a guid that positively names the partner's identity counts there, and a partner
+        // of unknown guid reads its own tree only. The partner is the co-parent of a two-parent
+        // dock, else the branch point's claimed target. Null when neither is known.
+        internal static List<Recording> PartnerPieces(MissionProfileRequest req, BranchPoint bp, string viewer,
             HashSet<string> pieceIds)
         {
             uint pid = 0;
@@ -468,25 +472,33 @@ namespace Parsek
             if (pid == 0) return null;
             var pieces = new List<Recording>();
             var seenTrees = new HashSet<string>(StringComparer.Ordinal);
-            AddPartnerPieces(req.Tree, pid, guid, bp.UT, pieceIds, pieces);
+            AddPartnerPieces(req, req.Tree, true, pid, guid, bp.UT, pieceIds, pieces);
             if (req.Tree.Id != null) seenTrees.Add(req.Tree.Id);
             if (req.CommittedTrees != null)
                 foreach (RecordingTree t in req.CommittedTrees)
                     if (t != null && (t.Id == null || seenTrees.Add(t.Id)))
-                        AddPartnerPieces(t, pid, guid, bp.UT, null, pieces);
+                        AddPartnerPieces(req, t, false, pid, guid, bp.UT, null, pieces);
             pieces.Sort((x, y) => x.StartUT.CompareTo(y.StartUT));
             return pieces.Count == 0 ? null : pieces;
         }
 
-        private static void AddPartnerPieces(RecordingTree tree, uint pid, string guid, double dockUT,
-            HashSet<string> ownPieceIds, List<Recording> into)
+        private static void AddPartnerPieces(MissionProfileRequest req, RecordingTree tree, bool ownTree, uint pid,
+            string guid, double dockUT, HashSet<string> ownPieceIds, List<Recording> into)
         {
             if (tree?.Recordings == null) return;
             foreach (Recording r in tree.Recordings.Values)
             {
                 if (r == null || r.IsDebris || r.VesselPersistentId != pid || r.StartUT >= dockUT) continue;
                 if (ownPieceIds != null && ownPieceIds.Contains(r.RecordingId)) continue;
-                if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(r.RecordedVesselGuid, guid)) continue;
+                bool visible = ownTree && req.EffectiveRecordingIds != null
+                    ? req.EffectiveRecordingIds.Contains(r.RecordingId)
+                    : EffectiveState.IsVisible(r, req.SupersedeRelations);
+                if (!visible) continue;
+                if (ownTree)
+                {
+                    if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(r.RecordedVesselGuid, guid)) continue;
+                }
+                else if (!VesselLaunchIdentity.GuidsPositivelySameIdentity(r.RecordedVesselGuid, guid)) continue;
                 into.Add(r);
             }
         }
