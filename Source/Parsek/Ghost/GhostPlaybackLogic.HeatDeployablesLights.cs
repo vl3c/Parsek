@@ -1052,6 +1052,8 @@ namespace Parsek
             // The last fade frame wrote the settled colours; until then the settled writer must write.
             info.lensFlareWritten = frame.lensFraction >= 1f;
             info.lensFlareWrittenOn = on;
+            // Waterfall's LightController reads the fading intensity, so its flare fades with it.
+            ApplyWaterfallLightFx(info);
         }
 
         // The Unity writes, kept out of the methods a headless test drives with no components.
@@ -1139,6 +1141,7 @@ namespace Parsek
             }
             info.level = target;
             WriteLightLensAndFlare(info, on);
+            ApplyWaterfallLightFx(info);
         }
 
         /// <summary>

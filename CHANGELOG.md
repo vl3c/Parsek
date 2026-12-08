@@ -81,6 +81,8 @@ Not released yet.
 
 ### Fixed
 
+- **With a Waterfall light pack, a lit lamp's ghost shows the lamp's flare and beam.**
+  (GHOST-WATERFALL-LIGHT-FX-MISSING)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.
