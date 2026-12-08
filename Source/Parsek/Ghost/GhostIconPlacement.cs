@@ -74,6 +74,11 @@ namespace Parsek
         /// <summary>The low point is under the ground and no clip is computed this frame: the
         /// stock line is held off (the frame is not Conic).</summary>
         HeldUnderground = 3,
+
+        /// <summary>The ghost's map vessel carries a carrier orbit (map icons step 8: a whole-life
+        /// ghost with no conic for this phase), never its path: the stock line is never shown
+        /// and the frame is not Conic.</summary>
+        Carrier = 4,
     }
 
     /// <summary>
@@ -296,8 +301,22 @@ namespace Parsek
         internal static GhostStockLineRule ResolveLineRule(
             bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame)
         {
+            return ResolveLineRule(conicBranch, lowPointAboveSurface, clipThisFrame, carrierOrbit: false);
+        }
+
+        /// <summary>
+        /// PURE: <see cref="ResolveLineRule(bool, bool, bool)"/> for a ghost whose map vessel may
+        /// carry a carrier orbit (map icons step 8). A conic branch over a carrier orbit is
+        /// <see cref="GhostStockLineRule.Carrier"/>, whatever the shape of the carrier: it is never
+        /// the path, so its line never shows.
+        /// </summary>
+        internal static GhostStockLineRule ResolveLineRule(
+            bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame, bool carrierOrbit)
+        {
             if (!conicBranch)
                 return GhostStockLineRule.NotAsked;
+            if (carrierOrbit)
+                return GhostStockLineRule.Carrier;
             if (lowPointAboveSurface)
                 return GhostStockLineRule.AboveSurface;
             return clipThisFrame ? GhostStockLineRule.Clipped : GhostStockLineRule.HeldUnderground;
@@ -310,7 +329,9 @@ namespace Parsek
         /// </summary>
         internal static bool IsConicAfterLineRule(bool conicBranch, GhostStockLineRule rule)
         {
-            return conicBranch && rule != GhostStockLineRule.HeldUnderground;
+            return conicBranch
+                && rule != GhostStockLineRule.HeldUnderground
+                && rule != GhostStockLineRule.Carrier;
         }
 
         /// <summary>
@@ -343,6 +364,7 @@ namespace Parsek
                 case GhostStockLineRule.AboveSurface: return "above";
                 case GhostStockLineRule.Clipped: return "clipped";
                 case GhostStockLineRule.HeldUnderground: return "held-underground";
+                case GhostStockLineRule.Carrier: return "carrier";
                 default: return "-";
             }
         }
@@ -376,6 +398,56 @@ namespace Parsek
                 || double.IsInfinity(placementAltitude))
                 return orbitInside;
             return placementBodyHasAtmosphere && placementAltitude < placementAtmosphereDepth;
+        }
+
+        /// <summary>The eastward nudge, m/s, added to a degenerate carrier seed velocity.</summary>
+        internal const double CarrierSeedNudgeSpeed = 0.5;
+
+        /// <summary>
+        /// PURE: the seed velocity a carrier orbit (a Placed ghost's orbit, never its path) is
+        /// built from. A velocity under <see cref="CarrierSeedNudgeSpeed"/> or a purely radial one
+        /// (<see cref="OrbitReseed.ClassifyDegenerateStateVectorSeed"/>) gets a
+        /// <see cref="CarrierSeedNudgeSpeed"/> eastward nudge: east is the body's spin axis crossed
+        /// with the position, or any direction perpendicular to the position on the spin axis
+        /// itself. Any other velocity goes in unchanged. Both vectors are body-relative in one
+        /// frame. The Placed writer reseeds with it every frame; the whole-life create (map icons
+        /// step 8) seeds the first carrier with it.
+        /// </summary>
+        internal static Vector3d ComputeCarrierSeedVelocity(
+            Vector3d bodyRelative, Vector3d velocity, Vector3d spinAxis, out bool nudged)
+        {
+            nudged = false;
+            if (!IsFiniteVector(velocity))
+                velocity = Vector3d.zero;
+            string degenerate = OrbitReseed.ClassifyDegenerateStateVectorSeed(bodyRelative, velocity);
+            bool radial = degenerate == OrbitReseed.DegenerateSeedVelocityRadial;
+            if (velocity.magnitude >= CarrierSeedNudgeSpeed && !radial)
+                return velocity;
+            nudged = true;
+            return velocity + EastUnit(bodyRelative, spinAxis) * CarrierSeedNudgeSpeed;
+        }
+
+        /// <summary>PURE: the unit eastward direction at a body-relative position.</summary>
+        internal static Vector3d EastUnit(Vector3d bodyRelative, Vector3d spinAxis)
+        {
+            Vector3d east = Vector3d.Cross(spinAxis, bodyRelative);
+            if (east.magnitude > 1e-9 * (bodyRelative.magnitude + 1.0) && IsFiniteVector(east))
+                return east.normalized;
+            // On the spin axis (or no axis): any direction perpendicular to the position.
+            Vector3d trial = System.Math.Abs(bodyRelative.x) < System.Math.Abs(bodyRelative.z)
+                ? new Vector3d(1, 0, 0)
+                : new Vector3d(0, 0, 1);
+            Vector3d perpendicular = Vector3d.Cross(trial, bodyRelative);
+            if (perpendicular.magnitude > 1e-12)
+                return perpendicular.normalized;
+            return new Vector3d(1, 0, 0);
+        }
+
+        private static bool IsFiniteVector(Vector3d v)
+        {
+            return !double.IsNaN(v.x) && !double.IsInfinity(v.x)
+                && !double.IsNaN(v.y) && !double.IsInfinity(v.y)
+                && !double.IsNaN(v.z) && !double.IsInfinity(v.z);
         }
     }
 }

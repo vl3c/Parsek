@@ -19,6 +19,8 @@ Not released yet.
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **A ghost's orbit line no longer cuts through a planet on the map.**
   (MAP-ICON-STOCK-LINE-UNDERGROUND)
+- **A ghost shows the stock map icon from the pad to orbit,** with no swap at the atmosphere edge,
+  and its target no longer drops between orbits. (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
 - **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
   a rewind to before it undoes it, as it does a contract completed from the debug menu.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)

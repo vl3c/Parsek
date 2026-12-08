@@ -1116,7 +1116,7 @@ or `TracedPathTreatment`.
   (`REDRAW_AND_RECALCULATE`) and a line opacity above 0 (`StockLineOpacity`, a field ref to the
   protected `lineOpacity`): stock's `DrawOrbit` runs `UpdateSpline` only then.
 - The record carries the rule (`LineRule`: `NotAsked`, `AboveSurface`, `Clipped`,
-  `HeldUnderground`). A conic branch with `HeldUnderground` is not a conic for the mode rule
+  `HeldUnderground`, and `Carrier` from step 8). A conic branch with `HeldUnderground` is not a conic for the mode rule
   (`IsConicAfterLineRule`), so the frame takes the pose rule of any frame off the conic
   (`ResolveMode`): `Placed` on a recorded or tail pose (the stock icon at that pose), `Hidden`
   before the recording or outside a loop window, else `Fallback` (no stock icon; the plain
@@ -1137,6 +1137,62 @@ or `TracedPathTreatment`.
   the draw at `onPreCull` reads this frame's record (`IsStockLineShownByPlacement`: no record or
   `Conic` means shown) and skips the arc when stock shows the line. A ghost with no map vessel
   (pid 0) keeps the terminal-eligibility key. The stay test's `NoMapVesselEver` read is unchanged.
+
+### Whole-life ghost map vessels (map icons step 8, 2026-12-08)
+
+- The `Placed` source (`TrackingStationGhostSource.Placed`, todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS):
+  when every conic source of `ResolveMapPresenceGhostSource` declines, a caller that opts in
+  (`allowPlacedSource`: the flight pending create, the flight ghost-created handler, the flight
+  Placed mode pass and both Tracking Station lifecycle resolves) gets `Placed` instead of `None`
+  when the ghost is inside its life and the decline reason is not a presence refusal
+  (`DecidePlacedPresence`, `Ghost/GhostMapPresence.PlacedSource.cs`). Every other caller (overlap
+  instances, high warp, the startup create, the pure predicates) resolves byte-identically.
+- The one life rule (`IsInsideGhostLife`): from `PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`
+  on, inside the points or on the orbit tail (`GhostPlaybackLogic.IsInsidePointsOrTail`), the plain
+  marker's own time gate. Presence refusals that hold inside the life
+  (`IsPresenceRefusalReason`): before activation, chain continued, terminal spawn superseded, body-fixed
+  primary unavailable (debris), and the two active Re-Fly holds. The gates before the conic phases
+  (debris, playback toggle, suppressed, materialized, live anchor double, the terminal gate,
+  the transfer member descent continuation) still return `None`; the terminal gate goes in step 9.
+- The create (`CreateGhostVesselFromPlacedPoint`) builds the map vessel on a carrier orbit seeded
+  from the recorded point at the head (the last point on the orbit tail), through the same
+  suppression gates and world resolution as the state-vector create, with the Placed writer's
+  0.5 m/s east nudge for a still or radial velocity (`GhostIconPlacement.ComputeCarrierSeedVelocity`,
+  shared with `GhostIconPlacedWriter`), so a ghost on the pad gets a finite orbit. Its pid joins
+  `placedCarrierGhostPids`. The line rule of a carrier pid is `Carrier` (`ResolveLineRule`'s fourth
+  input; `IsConicAfterLineRule` false), so a conic branch over a carrier is never `Conic`: the
+  frame takes its pose (`Placed`, else `Fallback`). The line Postfix keeps a carrier pid's line and
+  icon off when the pass has no record for it this frame (`ResolveRendererState`'s `carrierOrbit`).
+- Mode switches instead of removals (audit A F7, `Ghost/GhostMapPresence.PlacedModes.cs`): the
+  removals R1 (flight no covering segment: `gap-between-orbit-segments`, `left-orbit-segments`), R2
+  (flight `below-state-vector-threshold`) and R4 to R7 (Tracking Station `tracking-station-expired`,
+  `tracking-station-state-vector-expired`, `below-state-vector-threshold`,
+  `gap-between-orbit-segments`; `IsWithinLifeChurnRemovalReason`) re-resolve with `Placed` allowed
+  and, on `Placed`, keep the vessel (`MarkGhostVesselPlaced`: pid into the carrier set, stale conic
+  bounds dropped, one Info `Map ghost mode switch: ... conic -> placed` line). Flight keeps Placed
+  vessels in `flightPlacedMapVessels`; the always-run `RunFlightMapPlacedModePass` re-resolves each
+  every frame and applies the conic (Segment, TerminalOrbit, EndpointTail through
+  `UpdateGhostOrbitForRecording`, with the re-aim covering segment) or the state-vector orbit in
+  place (`ClearGhostVesselPlaced`, `placed -> conic`), or removes it when the life ended (re-queued
+  only for an active Re-Fly hold). The Tracking Station keeps them in
+  `trackingStationPlacedTrajectories`; `RefreshTrackingStationGhost` routes a Placed index to
+  `RefreshTrackingStationPlacedGhost`, which hands a terminal-orbit head to the create loop of the
+  same tick (`placed-to-terminal-orbit`), since that scene drives a terminal-orbit vessel with no
+  stored bounds. `continuation-taken-over`, the loop window teardown and the chain re-point
+  (`chain-segment-replaced`, R3 / R8, step 9) still remove.
+- The vessel, its pid, name and type never change across a switch, so nothing keyed on them needs
+  a refresh; the target, focus and the Tracking Station row survive a gap or a threshold crossing.
+  The name / type refresh of PR 3072 (`RefreshGhostProtoNamesAndTypes`) belongs with the step 9
+  chain re-point, the first switch that changes the recording behind a vessel.
+- A Placed ghost has a ghost pid, so it joins the Director's population (`ShadowRenderDriver.RunFrame`
+  walks `GhostMapSceneBase.GhostPids`, which is `ghostMapVesselPids`): an ascent or an orbit-transfer
+  burn that used to be a pid-0, proto-less recording drawn by the Driver walk now has its
+  non-orbital leg drawn through the owned TracedPath path (`TracedPathTreatment.TryDrawOwnedLeg`).
+  The legs drawn must be the same; the readings owed are AIR-1 and V22M with `line-blink` 0.
+- The stores (`placedCarrierGhostPids`, `flightPlacedMapVessels`, `trackingStationPlacedTrajectories`)
+  are cleared with each ghost map vessel, by `RemoveAllGhostVessels`, `ResetForTesting` and
+  `ResetBetweenTestRuns`, and the two index-keyed ones shift with the committed list
+  (`ShiftIndexKeyedPresence`).
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 

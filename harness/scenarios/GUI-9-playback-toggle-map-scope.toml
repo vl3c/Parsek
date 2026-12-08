@@ -235,9 +235,13 @@ required = [
   # the GATED form of that reading, and the held window above is what puts it inside the
   # hidden view rather than beside it.
   "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Map marker summary: view=map .* drawn=0 .* playbackDisabled=[1-9][0-9]*",
-  # --- and markers DO draw on this host when nothing is hidden (the baseline and the
+  # --- and ghosts DO show on this host when nothing is hidden (the baseline and the
   # restored frames), so `drawn=0` above is a suppression and not a dead map pass.
-  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Map marker summary: view=map .* drawn=[1-9][0-9]* ",
+  # RE-PINNED 2026-12-08 (map icons step 8, todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS), NOT
+  # YET FLOWN: an ascent or aircraft ghost now keeps a map vessel whose STOCK icon shows
+  # (counted `nativeIcon=`), where it used to draw the plain marker (`drawn=`), so either
+  # count being non-zero is the "ghosts show" reading. A superset of the old pattern.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Map marker summary: view=map .*(drawn=[1-9][0-9]* |nativeIcon=[1-9][0-9]* )",
   # --- every dump, each pinning the arm-time funnel reading for its own frame.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-visible-baseline .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-one-hidden .*patched=17/17",

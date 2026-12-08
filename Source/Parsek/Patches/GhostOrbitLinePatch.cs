@@ -1023,15 +1023,24 @@ namespace Parsek.Patches
         /// the line is on exactly on a Conic frame (the line is hidden with the line flag, never with
         /// its opacity) and the icon is the branch's conic icon on a Conic frame, OBJ on a Placed
         /// frame and none otherwise. Without one, the branch decides as before.
+        /// A Placed carrier orbit (map icons step 8) is never the ghost's path: with no placement
+        /// this frame (the pass did not see it) its line and icon stay off.
         /// </summary>
         internal static void ResolveRendererState(
             bool hasPlacement,
+            bool carrierOrbit,
             GhostIconMode mode,
             bool branchLineActive,
             OrbitRendererBase.DrawIcons branchIcons,
             out bool lineActive,
             out OrbitRendererBase.DrawIcons icons)
         {
+            if (!hasPlacement && carrierOrbit)
+            {
+                lineActive = false;
+                icons = OrbitRendererBase.DrawIcons.NONE;
+                return;
+            }
             if (!hasPlacement)
             {
                 lineActive = branchLineActive;
@@ -1079,7 +1088,8 @@ namespace Parsek.Patches
                 d = ClassifyLineBranch(__instance, pid, currentUT, frame);
 
             bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
-            ResolveRendererState(hasPlacement, placement.Mode, d.LineActive, d.Icons,
+            ResolveRendererState(hasPlacement, GhostMapPresence.IsPlacedCarrierGhostPid(pid),
+                placement.Mode, d.LineActive, d.Icons,
                 out bool lineActive, out OrbitRendererBase.DrawIcons icons);
             if (lineActive)
                 lineActive = !HoldLineAtDraw(__instance, pid, frame, d.Reason, hasPlacement);

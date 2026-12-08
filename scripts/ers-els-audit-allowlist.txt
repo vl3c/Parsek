@@ -151,6 +151,10 @@ Source/Parsek/Ghost/GhostMapPresence.ReFlySuppression.cs
 Source/Parsek/Ghost/GhostMapPresence.SourceResolution.cs
 Source/Parsek/Ghost/GhostMapPresence.StateVectors.cs
 Source/Parsek/Ghost/GhostMapPresence.TrackingStationLifecycle.cs
+# Map icons step 8 partials (whole-life map vessels): the same committed-index-keyed
+# presence stores as the lifecycles they extend; same exemption.
+Source/Parsek/Ghost/GhostMapPresence.PlacedModes.cs
+Source/Parsek/Ghost/GhostMapPresence.PlacedSource.cs
 Source/Parsek/Controllers/WatchModeController.cs
 Source/Parsek/Controllers/ParsekFlight.cs
 # The ParsekFlight partials below hold members moved verbatim out of ParsekFlight.cs

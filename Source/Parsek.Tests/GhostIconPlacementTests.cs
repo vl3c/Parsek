@@ -87,7 +87,7 @@ namespace Parsek.Tests
                     branch + " pose=" + poses[i] + " expected " + expected[i] + " got " + mode);
 
                 // The renderer follows the mode: the line exactly on Conic.
-                GhostOrbitLinePatch.ResolveRendererState(true, mode, lineActive,
+                GhostOrbitLinePatch.ResolveRendererState(true, false, mode, lineActive,
                     iconShown ? OrbitRendererBase.DrawIcons.OBJ : OrbitRendererBase.DrawIcons.NONE,
                     out bool line, out OrbitRendererBase.DrawIcons icons);
                 Assert.Equal(mode == GhostIconMode.Conic, line);
@@ -137,7 +137,7 @@ namespace Parsek.Tests
         [Fact]
         public void NoPlacement_TheBranchDrawsAsBefore()
         {
-            GhostOrbitLinePatch.ResolveRendererState(false, GhostIconMode.Hidden, true,
+            GhostOrbitLinePatch.ResolveRendererState(false, false, GhostIconMode.Hidden, true,
                 OrbitRendererBase.DrawIcons.ALL, out bool line, out OrbitRendererBase.DrawIcons icons);
             Assert.True(line);
             Assert.Equal(OrbitRendererBase.DrawIcons.ALL, icons);
@@ -146,10 +146,10 @@ namespace Parsek.Tests
         [Fact]
         public void ConicFrame_KeepsTheBranchIcons_PlacedFrameIsObjOnly()
         {
-            GhostOrbitLinePatch.ResolveRendererState(true, GhostIconMode.Conic, true,
+            GhostOrbitLinePatch.ResolveRendererState(true, false, GhostIconMode.Conic, true,
                 OrbitRendererBase.DrawIcons.ALL, out _, out OrbitRendererBase.DrawIcons conic);
             Assert.Equal(OrbitRendererBase.DrawIcons.ALL, conic);
-            GhostOrbitLinePatch.ResolveRendererState(true, GhostIconMode.Placed, true,
+            GhostOrbitLinePatch.ResolveRendererState(true, false, GhostIconMode.Placed, true,
                 OrbitRendererBase.DrawIcons.ALL, out bool line, out OrbitRendererBase.DrawIcons placed);
             Assert.False(line);
             Assert.Equal(OrbitRendererBase.DrawIcons.OBJ, placed);
@@ -271,7 +271,7 @@ namespace Parsek.Tests
             foreach (bool poly in new[] { false, true })
             foreach (bool legacy in new[] { false, true })
             {
-                GhostOrbitLinePatch.ResolveRendererState(true, mode, true,
+                GhostOrbitLinePatch.ResolveRendererState(true, false, mode, true,
                     OrbitRendererBase.DrawIcons.OBJ, out _, out OrbitRendererBase.DrawIcons icons);
                 bool stockIcon = icons != OrbitRendererBase.DrawIcons.NONE;
                 bool marker = GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
@@ -348,7 +348,7 @@ namespace Parsek.Tests
                 .AddOrbitSegment(420.0, 3000.0), "mun4-orbit", TerminalState.Orbiting);
 
             // The old rule: the orbit piece's line branch draws its icons, the ascent's marker draws.
-            GhostOrbitLinePatch.ResolveRendererState(false, GhostIconMode.Conic, true,
+            GhostOrbitLinePatch.ResolveRendererState(false, false, GhostIconMode.Conic, true,
                 OrbitRendererBase.DrawIcons.ALL, out bool oldLine, out OrbitRendererBase.DrawIcons oldIcons);
             bool ascentMarker = true; // no ghost vessel: the marker path draws, before and after
             Assert.True(oldLine);
@@ -364,7 +364,7 @@ namespace Parsek.Tests
                 Pid, 4410, Mun4UT, "terminal-visible", true, true, true, pose, writerAccepted: false);
             Assert.Equal(GhostIconMode.Hidden, record.Mode);
             Assert.False(record.Shown);
-            GhostOrbitLinePatch.ResolveRendererState(true, record.Mode, true,
+            GhostOrbitLinePatch.ResolveRendererState(true, false, record.Mode, true,
                 OrbitRendererBase.DrawIcons.ALL, out bool newLine, out OrbitRendererBase.DrawIcons newIcons);
             Assert.False(newLine);
             bool orbitPieceMarker = GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
@@ -399,7 +399,7 @@ namespace Parsek.Tests
 
             // The old rule: the terminal-visible branch shows every icon on the seed conic, and no
             // pose was ever written, so the icon is where stock propagates the seed.
-            GhostOrbitLinePatch.ResolveRendererState(false, GhostIconMode.Conic, true,
+            GhostOrbitLinePatch.ResolveRendererState(false, false, GhostIconMode.Conic, true,
                 OrbitRendererBase.DrawIcons.ALL, out bool oldLine, out OrbitRendererBase.DrawIcons oldIcons);
             Assert.True(oldLine);
             Assert.Equal(OrbitRendererBase.DrawIcons.ALL, oldIcons);
@@ -448,7 +448,7 @@ namespace Parsek.Tests
             Assert.Equal(head.BodyRelative.z, record.BodyRelative.z);
             Assert.Equal(head.BodyRelative.magnitude - 600000.0, record.Altitude, 6);
 
-            GhostOrbitLinePatch.ResolveRendererState(true, record.Mode, true,
+            GhostOrbitLinePatch.ResolveRendererState(true, false, record.Mode, true,
                 OrbitRendererBase.DrawIcons.ALL, out bool line, out OrbitRendererBase.DrawIcons icons);
             Assert.False(line);
             Assert.Equal(OrbitRendererBase.DrawIcons.OBJ, icons);
@@ -499,7 +499,7 @@ namespace Parsek.Tests
         public void EastUnit_OnTheSpinAxis_IsStillPerpendicular()
         {
             var r = new Vector3d(0, 650_000.0, 0);
-            Vector3d east = GhostIconPlacedWriter.EastUnit(r, new Vector3d(0, 1, 0));
+            Vector3d east = GhostIconPlacement.EastUnit(r, new Vector3d(0, 1, 0));
             Assert.Equal(1.0, east.magnitude, 9);
             Assert.Equal(0.0, Vector3d.Dot(east, r), 3);
         }
@@ -843,6 +843,25 @@ namespace Parsek.Tests
         {
             Assert.False(GhostOrbitArcPatch.PredictClipThisFrame(42u, null, 100.0, 7,
                 OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE, false, bufferLength));
+        }
+
+        /// <summary>
+        /// A Placed ghost's conic, put back (or adopted when a mode switch wrote a new one while the
+        /// ghost was Placed) before the classifier runs, has its cached state re-evaluated, so the
+        /// atmosphere floor reads the conic, never the carrier (S1.7 `2026-12-08_0738`: a pad ghost
+        /// switched to its 100 km orbit classified below-atmosphere on the carrier's 70 m).
+        /// </summary>
+        [Fact]
+        public void RestoredOrAdoptedConic_RefreshesItsCachedState()
+        {
+            string writer = StripComments(File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Controllers", "GhostIconPlacedWriter.cs")));
+            int start = writer.IndexOf("internal static void RestoreHeldConic(", StringComparison.Ordinal);
+            int end = writer.IndexOf("internal static void ReleaseIfHeld(", StringComparison.Ordinal);
+            Assert.True(start >= 0 && end > start);
+            string body = writer.Substring(start, end - start);
+            Assert.Equal(2, Regex.Matches(body, @"RefreshCachedState\(orbit, state\);").Count);
+            Assert.Contains("orbit.UpdateFromUT(state.UT);", writer);
         }
 
         // ---- helpers ----

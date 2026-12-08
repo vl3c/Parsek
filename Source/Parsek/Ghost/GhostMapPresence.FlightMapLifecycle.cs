@@ -57,6 +57,7 @@ namespace Parsek
         internal static void ClearFlightMapPresenceState()
         {
             flightPendingMapVessels.Clear();
+            flightPlacedMapVessels.Clear();
             flightLastMapOrbitByIndex.Clear();
             flightChainMapOwner.Clear();
             flightStateVectorOrbitTrajectories.Clear();
@@ -167,6 +168,7 @@ namespace Parsek
 
             RefreshGhostProtoNamesIfDisplayNamesMoved("flight");
             RunFlightMapDeferredCreatePass(currentUT, loopUnits);            // Pass 1 (always runs)
+            RunFlightMapPlacedModePass(currentUT, loopUnits);                // Placed mode (always runs)
 
             // Per-instance overlap sweep (slice i). The SOLE create/destroy authority for overlap
             // recordings on the flight map; the three legacy passes below skip overlap indices.
@@ -293,7 +295,8 @@ namespace Parsek
                     TrackingStationGhostSource source = ResolvePendingMapCreateSource(
                         idx, pending, traj, effUT, committedForOverlapSkip,
                         acceptTerminalOrbitForLoopSynthesis, isLoopMemberInWindow,
-                        out OrbitSegment segment, out TrajectoryPoint point);
+                        allowPlacedSource: true, operationName: "map-presence-pending-create",
+                        out OrbitSegment segment, out TrajectoryPoint point, out _);
 
                     // Re-aim: swap the recorded covering segment for the re-aimed one at create time so
                     // the orbit line is aimed at the target's CURRENT position from the first frame the
@@ -364,7 +367,17 @@ namespace Parsek
 
                             if (ghost != null)
                             {
-                                if (GhostMapPresence.IsStateVectorGhostSource(toCreate[i].source))
+                                if (toCreate[i].source == TrackingStationGhostSource.Placed)
+                                {
+                                    flightPlacedMapVessels[idx] = pending;
+                                    flightSoiGapStateVectorExpectedBodies.Remove(idx);
+                                    ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                                        "Created placed ghost map vessel for #{0} \"{1}\" (whole life, carrier orbit) alt={2:F0} speed={3:F1}",
+                                        idx, traj.VesselName,
+                                        toCreate[i].point.altitude,
+                                        toCreate[i].point.velocity.magnitude));
+                                }
+                                else if (GhostMapPresence.IsStateVectorGhostSource(toCreate[i].source))
                                 {
                                     flightStateVectorOrbitTrajectories[idx] = traj;
                                     if (toCreate[i].source == TrackingStationGhostSource.StateVectorSoiGap)
@@ -421,12 +434,15 @@ namespace Parsek
         }
 
         // Pass 1 helper: resolve the map source of one pending entry at its sample UT, with the
-        // cached state-vector index read before and written back after.
+        // cached state-vector index read before and written back after. allowPlacedSource opts
+        // into the Placed source (map icons step 8); skipReason is the reason the Placed mode
+        // pass removes a vessel with.
         internal static TrackingStationGhostSource ResolvePendingMapCreateSource(
             int idx, PendingMapVessel pending, IPlaybackTrajectory traj, double effUT,
             IReadOnlyList<Recording> committedForOverlapSkip,
             bool acceptTerminalOrbitForLoopSynthesis, bool isLoopMemberInWindow,
-            out OrbitSegment segment, out TrajectoryPoint point)
+            bool allowPlacedSource, string operationName,
+            out OrbitSegment segment, out TrajectoryPoint point, out string skipReason)
         {
             int cachedStateVectorIndex = flightStateVectorCachedIndices.TryGetValue(idx, out int cached)
                 ? cached
@@ -456,17 +472,18 @@ namespace Parsek
                 IsMaterializedForMapPresence(traj),
                 effUT,
                 true,
-                "map-presence-pending-create",
+                operationName,
                 ref cachedStateVectorIndex,
                 out segment,
                 out point,
-                out _,
+                out skipReason,
                 recordingIndex: idx,
                 allowSoiGapStateVectorFallback: pending.AllowSoiGapStateVectorFallback,
                 expectedSoiGapBody: pending.ExpectedSoiGapBody,
                 acceptTerminalOrbitForLoopSynthesis: acceptTerminalOrbitForLoopSynthesis,
                 loopMemberInWindow: isLoopMemberInWindow,
-                liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember);
+                liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
+                allowPlacedSource: allowPlacedSource);
             flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;
             return source;
         }
@@ -792,12 +809,25 @@ namespace Parsek
                 return;
             }
 
-            GhostMapPresence.RemoveGhostVesselForRecording(idx,
-                hasFutureSegment ? "gap-between-orbit-segments"
-                    : !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId) && effUT >= rec.EndUT
-                        && !double.IsNaN(takeoverUT) && effUT >= takeoverUT
-                        ? "continuation-taken-over"
-                        : "left-orbit-segments");
+            string noSegmentReason = hasFutureSegment ? "gap-between-orbit-segments"
+                : !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId) && effUT >= rec.EndUT
+                    && !double.IsNaN(takeoverUT) && effUT >= takeoverUT
+                    ? "continuation-taken-over"
+                    : "left-orbit-segments";
+
+            // Map icons step 8: inside the ghost's life the vessel stays and goes Placed; only its
+            // conic key leaves (the placed-mode pass hands it back to a conic when one starts).
+            if (TrySwitchFlightGhostToPlaced(
+                    idx, rec, effUT, loopEpochShiftSeconds, noSegmentReason,
+                    allowSoiGapStateVectorFallback: hasFutureSegment,
+                    expectedSoiGapBody: futureSegmentBody))
+            {
+                if (toRemoveFromMap == null) toRemoveFromMap = new List<int>();
+                toRemoveFromMap.Add(idx);
+                return;
+            }
+
+            GhostMapPresence.RemoveGhostVesselForRecording(idx, noSegmentReason);
 
             if (hasFutureSegment)
             {
@@ -1054,6 +1084,15 @@ namespace Parsek
                     if (GhostMapPresence.ShouldRemoveStateVectorOrbitForFrame(
                         inRelativeFrame, pt.Value.altitude, pt.Value.velocity.magnitude, atmosRemove))
                     {
+                        // Map icons step 8: inside the ghost's life the vessel stays and goes Placed.
+                        if (TrySwitchFlightGhostToPlaced(
+                                idx, traj, effUT, loopEpochShiftSeconds, "below-state-vector-threshold",
+                                allowSoiGapStateVectorFallback: false, expectedSoiGapBody: null))
+                        {
+                            if (toExitStateVector == null) toExitStateVector = new List<int>();
+                            toExitStateVector.Add(idx);
+                            continue;
+                        }
                         GhostMapPresence.RemoveGhostVesselForRecording(idx, "below-state-vector-threshold");
                         if (toReDefer == null) toReDefer = new List<int>();
                         toReDefer.Add(idx);
@@ -1330,7 +1369,8 @@ namespace Parsek
                 out TrajectoryPoint stateVectorPoint,
                 out _,
                 recordingIndex: evt.Index,
-                acceptTerminalOrbitForLoopSynthesis: false);
+                acceptTerminalOrbitForLoopSynthesis: false,
+                allowPlacedSource: true);
             flightStateVectorCachedIndices[evt.Index] = cachedStateVectorIndex;
 
             // Loop-shifted members must be created on a loop-aware per-frame tick
@@ -1382,7 +1422,15 @@ namespace Parsek
                 }
                 else if (ghost != null)
                 {
-                    if (IsStateVectorGhostSource(source))
+                    if (source == TrackingStationGhostSource.Placed)
+                    {
+                        flightPlacedMapVessels[evt.Index] = new PendingMapVessel(
+                            evt.Trajectory,
+                            allowSoiGapStateVectorFallback: false,
+                            expectedSoiGapBody: null);
+                        flightSoiGapStateVectorExpectedBodies.Remove(evt.Index);
+                    }
+                    else if (IsStateVectorGhostSource(source))
                     {
                         flightStateVectorOrbitTrajectories[evt.Index] = evt.Trajectory;
                         if (source != TrackingStationGhostSource.StateVectorSoiGap)
@@ -1453,6 +1501,7 @@ namespace Parsek
         private static void HandleFlightGhostDestroyedMapPresenceCore(int index, uint vesselPid, string reason)
         {
             flightPendingMapVessels.Remove(index);
+            flightPlacedMapVessels.Remove(index);
             flightLastMapOrbitByIndex.Remove(index);
             flightStateVectorOrbitTrajectories.Remove(index);
             flightSoiGapStateVectorExpectedBodies.Remove(index);

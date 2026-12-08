@@ -1814,8 +1814,10 @@ namespace Parsek.Display
                 // The plan's original "delete the autonomous Driver ownership walk" was re-scoped at 5b
                 // after mapping the populations end-to-end: this walk is the SINGLE draw host, and it is
                 // the only renderer for populations the spine does NOT enumerate:
-                //  (1) proto-less pid-0 recordings (atmospheric-only ascents; scene.GhostPids never
-                //      reports them, so no intent is ever stamped),
+                //  (1) proto-less pid-0 recordings (debris, and the crash / landed / splashed endings
+                //      the terminal gate still keeps without a map vessel; a ghost inside its life
+                //      otherwise has a Placed map vessel and a pid; scene.GhostPids never reports
+                //      the pid-0 ones, so no intent is ever stamped),
                 //  (2) Driver-direct "bridge" legs the Director classifies StockConic (the re-aim bridge
                 //      legs on the conic - the 8b.2 actual-draw decoupling),
                 //  (3) the boundary-overlap SECONDARY head legs (deliberately non-owned),
@@ -3380,7 +3382,7 @@ namespace Parsek.Display
 
                 // GAP-HOLD gate: a ghost-bearing recording the Director is NOT tracking this frame is held
                 // / hidden in an interior gap (re-aim trim / FlexibleSoi). Draw no forward range. A pid-0
-                // recording (no proto ghost - atmospheric-only ascent) has no Director hide concept; its
+                // recording (no proto ghost - debris, or an ending the terminal gate refuses) has no Director hide concept; its
                 // visibility is already governed by the renderHidden / static-skip gates above, so it falls
                 // through. Reusing the same freshness predicate the icon-drive / line patches read keeps the
                 // forward pass consistent with the current-element decision.

@@ -356,13 +356,15 @@ namespace Parsek
         /// only when it is under the ground, whether the arc clip will run when stock draws this
         /// frame (<see cref="GhostOrbitArcPatch.PredictClipThisFrame"/>, in the draw mode the
         /// renderer will have once a Conic frame restores it). A conic above the ground costs one
-        /// multiply.
+        /// multiply. A Placed carrier orbit (map icons step 8) is never the path: its rule is Carrier.
         /// </summary>
         private GhostStockLineRule ResolveLineRule(
             OrbitRendererBase renderer, uint pid, bool conicBranch, int frame, double ut)
         {
             if (!conicBranch)
                 return GhostStockLineRule.NotAsked;
+            if (GhostMapPresence.IsPlacedCarrierGhostPid(pid))
+                return GhostIconPlacement.ResolveLineRule(true, false, false, carrierOrbit: true);
             Orbit orbit = renderer.driver?.orbit;
             CelestialBody body = orbit?.referenceBody;
             bool above = orbit != null && body != null

@@ -290,7 +290,9 @@ namespace Parsek
                     // and any non-re-aim unit, plus Inert/Loiter (loiter conic preserved).
                     transferMemberDescentContinuation:
                         GhostPlaybackLogic.IsTransferMemberDescentContinuation(
-                            loopUnits, i, currentUT, rec.StartUT, rec.EndUT));
+                            loopUnits, i, currentUT, rec.StartUT, rec.EndUT),
+                    // Map icons step 8: a ghost inside its life gets its whole-life map vessel.
+                    allowPlacedSource: true);
                 trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
                 if (source == TrackingStationGhostSource.None) continue;
 
@@ -316,6 +318,10 @@ namespace Parsek
                         trackingStationStateVectorOrbitTrajectories[i] = rec;
                     else
                         trackingStationStateVectorOrbitTrajectories.Remove(i);
+                    if (source == TrackingStationGhostSource.Placed)
+                        trackingStationPlacedTrajectories[i] = rec;
+                    else
+                        trackingStationPlacedTrajectories.Remove(i);
                     // Ensure orbit renderer exists (MapView.fetch should be available by now)
                     EnsureGhostOrbitRenderers();
                     ParsekLog.Info(Tag,
@@ -402,14 +408,34 @@ namespace Parsek
                 loopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
             List<(int idx, string reason)> toRemove = null;
+            List<int> churnRemovals = null;
             foreach (var kvp in vesselsByRecordingIndex)
             {
                 string removeReason = RefreshTrackingStationGhost(
                     kvp.Key, kvp.Value, committed, suppressed, currentUT, loopUnits);
+                if (removeReason != null && IsWithinLifeChurnRemovalReason(removeReason))
+                {
+                    if (churnRemovals == null) churnRemovals = new List<int>();
+                    churnRemovals.Add(kvp.Key);
+                }
                 if (removeReason != null)
                 {
                     if (toRemove == null) toRemove = new List<(int, string)>();
                     toRemove.Add((kvp.Key, removeReason));
+                }
+            }
+
+            // Map icons step 8: a removal only because no conic is the path switches the vessel
+            // to Placed instead, after the walk (the switch writes stores the walk reads).
+            if (churnRemovals != null)
+            {
+                for (int i = toRemove.Count - 1; i >= 0; i--)
+                {
+                    if (!churnRemovals.Contains(toRemove[i].idx))
+                        continue;
+                    if (TrySwitchTrackingStationGhostToPlaced(
+                            toRemove[i].idx, committed, suppressed, currentUT, loopUnits, toRemove[i].reason))
+                        toRemove.RemoveAt(i);
                 }
             }
 
@@ -433,6 +459,10 @@ namespace Parsek
                 idx, committed, currentUT, loopUnits, out Recording rec, out double effUT);
             if (teardownReason != null)
                 return teardownReason;
+
+            // Map icons step 8: a Placed vessel is re-resolved, not refreshed as a conic.
+            if (trackingStationPlacedTrajectories.ContainsKey(idx))
+                return RefreshTrackingStationPlacedGhost(idx, rec, suppressed, currentUT, effUT, loopUnits);
 
             // Live-frame epoch shift for loop members (0 off the loop path). The orbit / point
             // were sampled at effUT, but the icon + arc patches run against the live tracking
@@ -1037,6 +1067,7 @@ namespace Parsek
                 RemoveGhostVesselForRecording(idx, reason);
                 trackingStationStateVectorOrbitTrajectories.Remove(idx);
                 trackingStationStateVectorCachedIndices.Remove(idx);
+                trackingStationPlacedTrajectories.Remove(idx);
                 ParsekLog.Info(Tag,
                     string.Format(ic,
                         "Removed tracking-station ghost #{0} — UT {1:F1} reason={2}",

@@ -5122,7 +5122,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # `_2314` 23 / 1, and RE-ENTERED on 2026-12-08 (todo MAP-ICON-STOCK-LINE-UNDERGROUND:
     # IconPlacementUndergroundLineInGameTest, `total=25` literal with the split regexed,
     # 24 / 1 predicted). It LEFT again on its first green flight, 2026-12-08 `_0454` 24 / 1
-    # (after the PARSEK-FAIL `_0320` on the clip prediction, fixed).
+    # (after the PARSEK-FAIL `_0320` on the clip prediction, fixed), and RE-ENTERED later
+    # on 2026-12-08 (todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS: WholeLifeGhostVesselInGameTest,
+    # `total=26` literal with the split regexed, 25 / 1 predicted). It LEFT again on its first
+    # green flight, 2026-12-08 `_0842` 25 / 1 (after the PARSEK-FAIL `_0738`, fixed).
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -26772,15 +26775,30 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # was fixed): IconPlacementUndergroundLineInGameTest (map icons step 7, todo
 # MAP-ICON-STOCK-LINE-UNDERGROUND) moved the category to total=25; the flight read the
 # predicted split, and the two underground lines below are the ones it printed.
+# That flight's batch line is kept as S17_FLOWN_BATCH_LINE_2026_12_08_0454.
+# MEASURED 2026-12-08 `_0842` (leased copy, PASS attempt 1, after the `_0738` PARSEK-FAIL was
+# fixed): WholeLifeGhostVesselInGameTest (map icons step 8, todo
+# MAP-ICON-WHOLE-LIFE-GHOST-VESSELS) moved the category to total=26; the flight read the
+# predicted split, and the two whole-life lines below are the ones it printed.
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_FLOWN_BATCH_LINE_2026_12_07_2314 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=24 passed=23 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
-S17_EXPECTED_BATCH_LINE = (
+S17_FLOWN_BATCH_LINE_2026_12_08_0454 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=25 passed=24 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_BATCH_LINE = (
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=25 failed=0"
+    " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_WHOLE_LIFE_AIR_LINE = (
+    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=air pid=1199929528 mode=Placed"
+    " lineRule=- carrier=True marksDropped=True situation=FLYING")
+S17_EXPECTED_WHOLE_LIFE_PAD_LINE = (
+    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=pad-to-orbit pid=2584078504"
+    " padMode=Placed padSituation=FLYING orbitMode=Conic orbitSituation=ORBITING"
+    " sameVessel=True situationEvents=0")
 S17_EXPECTED_UNDERGROUND_CLIPPED_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementUnderground: step=clipped pid=3291762105"
     " mode=Conic branch=director-stockconic-visible lineRule=clipped lineActive=True"
@@ -26862,7 +26880,9 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE,
                          S17_EXPECTED_HANDOFF_TERMINAL_LINE,
                          S17_EXPECTED_UNDERGROUND_CLIPPED_LINE,
-                         S17_EXPECTED_UNDERGROUND_HELD_LINE)) + "\n"
+                         S17_EXPECTED_UNDERGROUND_HELD_LINE,
+                         S17_EXPECTED_WHOLE_LIFE_AIR_LINE,
+                         S17_EXPECTED_WHOLE_LIFE_PAD_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
@@ -26911,6 +26931,39 @@ class MapRenderParityScenarioTests(unittest.TestCase):
             " placement=False drawMode=REDRAW_AND_RECALCULATE periapsisAlt=-300000"
             " reason=underground-no-clip"))
 
+    def test_the_whole_life_arms_red_when_a_step_draws_wrong(self):
+        air = next(p for p in self.required if "WholeLifeGhost: step=air" in p)
+        pad = next(p for p in self.required if "WholeLifeGhost: step=pad-to-orbit" in p)
+        self.assertIsNotNone(re.search(air, S17_EXPECTED_WHOLE_LIFE_AIR_LINE))
+        self.assertIsNotNone(re.search(pad, S17_EXPECTED_WHOLE_LIFE_PAD_LINE))
+        self.assertIsNotNone(re.search(air, S17_EXPECTED_WHOLE_LIFE_AIR_LINE.replace(
+            "lineRule=-", "lineRule=carrier")), "a carrier line rule is still Placed")
+        a = S17_EXPECTED_WHOLE_LIFE_AIR_LINE
+        d = S17_EXPECTED_WHOLE_LIFE_PAD_LINE
+        for pat, bad, why in (
+                (air, a.replace("mode=Placed", "mode=Fallback"),
+                 "an air ghost drawn as the plain marker (no stock icon in the air)"),
+                (air, a.replace("mode=Placed", "mode=Conic"),
+                 "an air ghost drawn on its carrier conic"),
+                (air, a.replace("carrier=True", "carrier=False"),
+                 "an air ghost whose orbit is read as its path"),
+                (air, a.replace("marksDropped=True", "marksDropped=False"),
+                 "closest-approach marks drawn from a carrier orbit"),
+                (air, a.replace("situation=FLYING", "situation=SUB_ORBITAL"),
+                 "a ghost at 20 km in the atmosphere read off its carrier orbit"),
+                (pad, d.replace("padMode=Placed", "padMode=Hidden"),
+                 "no stock icon on the pad"),
+                (pad, d.replace("orbitMode=Conic", "orbitMode=Placed"),
+                 "a ghost in orbit kept on its carrier"),
+                (pad, d.replace("orbitSituation=ORBITING", "orbitSituation=SUB_ORBITAL"),
+                 "a pad-born ghost that never reads ORBITING"),
+                (pad, d.replace("sameVessel=True", "sameVessel=False"),
+                 "a mode switch that re-created the vessel"),
+                (pad, d.replace("situationEvents=0", "situationEvents=1"),
+                 "a ghost situation change announced to stock")):
+            self.assertNotEqual(bad, a if pat is air else d)
+            self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
+
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
         self.assertIsNotNone(re.search(pat, S17_MEASURED_BATCH_LINE))
@@ -26929,15 +26982,18 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                 ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-step-7 tally, i.e. the underground line cell removed"),
-                ("BATCH_COMPLETE v1 total=26 passed=25 failed=0 skipped=1 "
-                 "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
-                ("BATCH_COMPLETE v1 total=25 passed=0 failed=0 skipped=25 "
-                 "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
-                ("BATCH_COMPLETE v1 total=25 passed=24 failed=1 skipped=0 "
-                 "category=MapRender scene=FLIGHT", "a failing test"),
-                ("BATCH_COMPLETE v1 total=25 passed=23 failed=0 skipped=2 "
-                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
                 ("BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT",
+                 "the pre-step-8 tally, i.e. the whole-life cell removed"),
+                ("BATCH_COMPLETE v1 total=27 passed=26 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
+                ("BATCH_COMPLETE v1 total=26 passed=0 failed=0 skipped=26 "
+                 "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
+                ("BATCH_COMPLETE v1 total=26 passed=24 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
+                ("BATCH_COMPLETE v1 total=26 passed=25 failed=1 skipped=0 "
+                 "category=MapRender scene=FLIGHT", "a failing test"),
+                ("BATCH_COMPLETE v1 total=26 passed=25 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
