@@ -83,6 +83,8 @@ Not released yet.
 
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
+- **A modded contract goal can no longer complete on the far-watch camera while you watch;**
+  it can complete once your ship has focus again. (FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.
