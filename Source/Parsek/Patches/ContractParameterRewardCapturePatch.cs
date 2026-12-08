@@ -45,28 +45,30 @@ namespace Parsek.Patches
         internal static event Action<ContractParameterRewardPaid> RewardPaid;
 
         /// <summary>
-        /// The far-watch contract belt (design-far-watch.md 10.3): a completion of one of the 18
-        /// polled classes while the camera drone is the active vessel is drone-caused by
-        /// definition (those classes read only the active vessel), so it is not booked.
+        /// The far-watch booking belt (design-far-watch.md 10.3): while the camera drone is the
+        /// active vessel, the completion belt on <c>SetComplete</c> refuses every class off the
+        /// stock allowlist before stock pays, so a reward of such a class reaching here means that
+        /// belt did not hold; it is not booked. Same predicate as the completion belt.
         /// </summary>
-        private static bool IsDroneCausedPolledCompletion(ContractParameter p)
+        private static bool IsDroneCausedCompletion(ContractParameter p)
         {
             if (!CameraDroneIdentity.Exists)
                 return false;
             string typeName = p.GetType().FullName;
-            if (!IsDroneCausedPolledCompletion(typeName, CameraDrone.IsActive()))
+            if (!IsDroneCausedCompletion(typeName, CameraDrone.IsActive()))
                 return false;
             ParsekLog.Warn(FarWatchFencePolicy.Tag, "contract parameter completion not booked: " + typeName +
                 " completed while the far-watch camera drone is active (dronePid=" +
                 CameraDroneIdentity.DronePid.ToString(System.Globalization.CultureInfo.InvariantCulture) +
-                "); a career fence did not hold");
+                "); a career fence and the completion belt did not hold");
             return true;
         }
 
-        /// <summary>Pure half of the contract belt.</summary>
-        internal static bool IsDroneCausedPolledCompletion(string parameterTypeFullName, bool droneActive)
+        /// <summary>Pure half of the booking belt.</summary>
+        internal static bool IsDroneCausedCompletion(string parameterTypeFullName, bool droneActive)
         {
-            return droneActive && FarWatchFencePolicy.IsPolledParameterTypeName(parameterTypeFullName);
+            return FarWatchFencePolicy.IsRefused(
+                FarWatchFencePolicy.DecideParameterCompletion(parameterTypeFullName, droneActive, false));
         }
 
         static MethodBase TargetMethod()
@@ -84,7 +86,7 @@ namespace Parsek.Patches
             __state = default(ContractParameterRewardPaid);
             if (ParsekGameModeGate.CheckInert("ContractParameterRewardCapturePatch.Prefix")) return; // S9 game-mode gate
             if (__instance == null) return;
-            if (IsDroneCausedPolledCompletion(__instance)) return;
+            if (IsDroneCausedCompletion(__instance)) return;
             try
             {
                 Contract root = __instance.Root;

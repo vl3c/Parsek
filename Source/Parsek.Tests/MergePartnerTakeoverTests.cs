@@ -277,5 +277,134 @@ namespace Parsek.Tests
             Assert.Null(ParsekFlightSplitBrancher.TakeOverPredictedMergePartnerLeaf(
                 tree, StagePid, ShipPid, StagePid, StageGuid, null, 250.0, "test"));
         }
+    
+        private const double KerbinMu = 3.5316e12;
+
+        // The stage's predicted fall as a real conic (the same orbit the coast-keep tests use).
+        private static OrbitSegment StageConic(bool predicted)
+        {
+            return new OrbitSegment
+            {
+                startUT = 160.0, endUT = 400.0, bodyName = "Kerbin",
+                semiMajorAxis = 700000.0, eccentricity = 0.05, inclination = 3.0,
+                longitudeOfAscendingNode = 40.0, argumentOfPeriapsis = 70.0,
+                meanAnomalyAtEpoch = 0.3, epoch = 160.0, isPredicted = predicted,
+            };
+        }
+
+        // The rescue tree with the merged vessel's orbit captured at the dock: the stage stayed
+        // on rails, so the combined ship is on the stage's predicted conic at UT 250.
+        private static RecordingTree ShipTreeWithCoastEvidence()
+        {
+            RecordingTree tree = ShipTree(BranchPointType.Dock);
+            OrbitSegment live = StageConic(predicted: false);
+            live.startUT = 250.0;
+            live.endUT = 0.0;
+            tree.MergePartnerCoastEvidence = new Dictionary<string, TakeoverCoastEvidence>
+            {
+                ["bp-dock"] = new TakeoverCoastEvidence { LiveOrbit = live, GravParameter = KerbinMu },
+            };
+            return tree;
+        }
+
+        private static Recording OnRailsPredictedStage()
+        {
+            Recording stage = CrewedPredictedCrashStage();
+            stage.OrbitSegments.Clear();
+            stage.OrbitSegments.Add(StageConic(predicted: true));
+            return stage;
+        }
+
+        private static RecordingTree SaveAndLoad(RecordingTree tree, out ConfigNode node)
+        {
+            node = new ConfigNode("RECORDING_TREE");
+            tree.Save(node);
+            return RecordingTree.Load(node);
+        }
+
+        // catches: the merged vessel's orbit living in memory only, so a commit after a
+        // quickload or a scene change (the tree read back from the save) cut the stage at its
+        // last real sample (UT 160) and its replay vanished 90 s before the rescue ship docked.
+        [Fact]
+        public void Commit_AfterTheTreeWasSavedAndLoaded_StillKeepsTheCoastToTheMerge()
+        {
+            Recording stage = OnRailsPredictedStage();
+            CommitStageMission(stage);
+
+            RecordingTree reloaded = SaveAndLoad(ShipTreeWithCoastEvidence(), out ConfigNode node);
+
+            Assert.Equal(1, TreeCommitService.TakeOverPredictedEndingsOfMergePartners(reloaded, "test"));
+            Assert.Equal(TerminalState.Docked, stage.TerminalStateValue);
+            Assert.Equal(250.0, stage.EndUT);
+            Assert.Single(stage.OrbitSegments);
+            Assert.False(stage.OrbitSegments[0].isPredicted);
+            Assert.Equal(250.0, stage.OrbitSegments[0].endUT);
+            Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
+                && l.Contains("merge partner's predicted ending taken over") && l.Contains("coast=kept-to-merge"));
+            Assert.Single(node.GetNodes(RecordingTree.MergePartnerCoastNodeName));
+        }
+
+        // catches: the saved evidence changing the decision it feeds: the same tree committed
+        // without a save in between decides exactly as the reloaded one.
+        [Fact]
+        public void Commit_InMemoryAndReloaded_DecideTheSame()
+        {
+            Recording inMemory = OnRailsPredictedStage();
+            CommitStageMission(inMemory);
+            TreeCommitService.TakeOverPredictedEndingsOfMergePartners(ShipTreeWithCoastEvidence(), "test");
+
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            Recording reloaded = OnRailsPredictedStage();
+            CommitStageMission(reloaded);
+            TreeCommitService.TakeOverPredictedEndingsOfMergePartners(
+                SaveAndLoad(ShipTreeWithCoastEvidence(), out _), "test");
+
+            Assert.Equal(inMemory.EndUT, reloaded.EndUT);
+            Assert.Equal(inMemory.TerminalStateValue, reloaded.TerminalStateValue);
+            Assert.Equal(inMemory.OrbitSegments.Count, reloaded.OrbitSegments.Count);
+            Assert.Equal(inMemory.OrbitSegments[0].endUT, reloaded.OrbitSegments[0].endUT);
+            Assert.Equal(inMemory.OrbitSegments[0].isPredicted, reloaded.OrbitSegments[0].isPredicted);
+        }
+
+        // catches: a tree saved before the key existed (or with no foreign merge) gaining a node
+        // on save, or failing to load: it writes none, loads none, and keeps today's cut at the
+        // partner's last real sample.
+        [Fact]
+        public void TreeWithoutEvidence_WritesNoNode_AndCutsAtTheLastRealSample()
+        {
+            Recording stage = OnRailsPredictedStage();
+            CommitStageMission(stage);
+
+            RecordingTree reloaded = SaveAndLoad(ShipTree(BranchPointType.Dock), out ConfigNode node);
+
+            Assert.Empty(node.GetNodes(RecordingTree.MergePartnerCoastNodeName));
+            Assert.Null(reloaded.MergePartnerCoastEvidence);
+            Assert.Equal(1, TreeCommitService.TakeOverPredictedEndingsOfMergePartners(reloaded, "test"));
+            Assert.Empty(stage.OrbitSegments);
+            Assert.Equal(250.0, stage.ExplicitEndUT);
+            Assert.Contains(logLines, l => l.Contains("[PredictedTakeover]")
+                && l.Contains("coastReason=no-live-evidence"));
+        }
+
+        // catches: a malformed entry (no orbit) throwing or loading as evidence; it is skipped
+        // with one Warn and the rest load.
+        [Fact]
+        public void Load_MalformedEntry_IsSkippedWithAWarn()
+        {
+            RecordingTree written = ShipTreeWithCoastEvidence();
+            var node = new ConfigNode("RECORDING_TREE");
+            written.Save(node);
+            ConfigNode broken = node.AddNode(RecordingTree.MergePartnerCoastNodeName);
+            broken.AddValue("bpId", "bp-other");
+            broken.AddValue("gravParameter", "3.5316E+12");
+
+            RecordingTree read = RecordingTree.Load(node);
+
+            Assert.Single(read.MergePartnerCoastEvidence);
+            Assert.True(read.MergePartnerCoastEvidence.ContainsKey("bp-dock"));
+            Assert.Contains(logLines, l => l.Contains("[RecordingTree]")
+                && l.Contains("skipped 1 of 2 MERGE_PARTNER_COAST entries"));
+        }
     }
 }

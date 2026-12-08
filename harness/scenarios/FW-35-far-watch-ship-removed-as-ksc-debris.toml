@@ -1,0 +1,136 @@
+schema = 1
+id = "FW-35-far-watch-ship-removed-as-ksc-debris"
+# =====================================================================================
+# FAR WATCH: THE PARKED PLAYER SHIP IS REMOVED THE WAY STOCK'S KSC DEBRIS CLEANUP REMOVES
+# IT, WITH NO DESTROY EVENT. THE FAR WATCH STILL SEES THE SHIP LOST.
+#
+# AUTHORED 2026-12-08 (branch `claude/project-thread-iffsa1-farwatch`, todo
+# FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS, design `docs/dev/design-far-watch.md` 7.6). Every
+# token below is read from the code, none from a flight. Predicted, not flown.
+#
+# THE BUG. FW-30 `2026-12-01_2351` far-watched from a Debris-type ship LANDED on the pad: stock
+# removed it 0.5 s after the drone took the focus (`Vessel Kerbal X Debris was removed from the
+# game: it was debris cluttering up KSC`) and the far watch never noticed. Decompiled 1.12.5:
+# `FlightState`'s constructor (every save) marks a non-commandable, non-persistent vessel
+# LANDED in KSC for auto-clean, and `Vessel.Update` then runs `ProtoVessel.Clean` once it is
+# unloaded: `onVesselRecovered`, the proto vessel dropped, `DestroyImmediate` of the vessel
+# (`onVesselDestroy`), never `onVesselWillDestroy`, which is the only event the far watch's
+# old loss path read.
+#
+# HOST AND GEOMETRY: FW-27's (FW-13's prefix on `refly-a-recorded` to the 190 km takeover of
+# the Kerbal X pod tip 8da7c2c2a6d84505b4bc121fdb9f528f, with the Jumping Flea, pid
+# 2905720181, packed on the pad about 190 km away).
+#
+# THE REMOVAL. No committed host far-watches from a Debris-type ship at KSC (FW-30's fixture
+# retypes its pad debris a Ship for that reason), so `FarWatch op=cleanship` calls stock's own
+# `Vessel.Clean` on the packed ship: the same `ProtoVessel.Clean` the cleanup runs, with no
+# onVesselWillDestroy (xUnit `FarWatchLaneSeamTests`, hlib `test_the_cleanship_op`). Everything
+# after that call is production: the far watch's per-frame liveness check (`CheckShipLiveness`).
+#
+# WHAT IT PROVES (7.6):
+#   1. The removal is seen with no destroy event: `player ship lost during far watch
+#      state=Following shipPid=2905720181 via=liveness-check verdict=Destroyed` (ERROR by
+#      design), the transition to Aborted with reason ShipLost, and the drone kept active
+#      (`ship lost with the drone active: stock's flight-ended screen shows in 2 frames`).
+#   2. The camera goes to the ship's last place read from the last alive frame (`ship last
+#      place captured from the last alive read body=Kerbin`, `camera at the lost ship's last
+#      place body=Kerbin`).
+#   3. Stock's flight-ended screen shows and its save strips the drone with no ship repair
+#      (`droneStripped=True ... shipLost=True`): before the fix every save refused while the
+#      far watch's ids named a ship no save held.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-27's prefix verbatim.
+#   2 no idle waits: frame-driven status steps after the removal (the liveness check is the
+#     next frame; stock's screen pauses the clock, so no WarpToUT after it).
+#   3 minimal dwells: none.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: none pinned.
+#   8 tier: operator until measured. Estimated wall about 4 min (FW-27's 242 s).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch ship removed with no destroy event on FW-27's host refly-a-recorded: after the 190 km takeover of the Kerbal X pod tip, the Jumping Flea on the pad is removed through stock's Vessel.Clean (seam op=cleanship, the KSC debris cleanup's own removal, no onVesselWillDestroy); the far watch's liveness check sees it, aborts with reason ShipLost, the camera goes to the ship's last place, stock's flight-ended screen shows, and its save strips the drone with no ship repair."
+instanceProfile = "stock-minimal"
+tags = ["FW-35", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing: the takeover happens inside this leg (FW-13's).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "cleanship" }, expect = "OK" },
+  # The liveness check reads the ship gone on the next frame; stock's flight-ended screen
+  # pauses the game (FlightResultsDialog.Display -> FlightDriver.SetPause(true)), so no clock
+  # step after the removal: frame-driven steps only.
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f distToShipKm=[0-9.]+",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch status state=Following ",
+  "farwatch cleanship removing the player ship the way stock's KSC debris cleanup does pid=2905720181 loaded=\\S+ state=Following",
+  "farwatch cleanship complete state=",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\] player ship lost during far watch state=Following shipPid=2905720181 via=liveness-check verdict=Destroyed lastPlaceKnown=True",
+  "\\[FarWatch\\] ship last place captured from the last alive read body=Kerbin",
+  "\\[FarWatch\\] FarWatch transition from=Following to=Aborted reason=ShipLost ",
+  "\\[FarWatch\\] ship lost with the drone active: stock's flight-ended screen shows in 2 frames",
+  "camera at the lost ship's last place body=Kerbin",
+  "(?s)ship-lost screen shown \\(stock FlightResultsDialog, exit controls on\\) ship=",
+  "\\[CameraDrone\\] activeVesselIdx -?[0-9]+ -> -?[0-9]+ ghostsStripped=[0-9]+ droneStripped=True targetByGuid=False stripPending=\\S+ shipLost=True",
+]
+forbidden = [
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "ship-lost screen failed",
+  "ship-lost screen: no current game",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "illegal transition ignored",
+  "ForceSetActiveVessel threw",
+  "FlightCamera.fetch is null during far watch",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
