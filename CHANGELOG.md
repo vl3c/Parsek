@@ -90,6 +90,10 @@ Not released yet.
 - **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
   (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
+- **Regenerate contracts is refused when its cancel penalties would spend money a later flight
+  needs,** like the Cancel button. (CHEAT-REGENERATE-SKIPS-FUNDS-RESERVATION)
+- **The debug menu's Max tech no longer makes you buy again the parts you had already bought.**
+  (CHEAT-MAX-TECH-PRELEDGER-PARTS)
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.
 - **Kill all comets spares a comet that a committed later flight grabs.**
