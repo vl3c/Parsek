@@ -125,6 +125,19 @@ tier = "daily"
 #   backstop Warn "Stock line held at draw:" is forbidden: it fires only when the
 #   placement pass let an underground, unclipped line reach a visible frame.
 #
+#   2026-12-08 (later): WholeLifeGhostVesselInGameTest was added (map icons plan step 8,
+#   todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS), so the source derives total=26 = 0
+#   scene-skipped + 1 batch-skipped + 25 executable. NOT YET FLOWN: the total is pinned
+#   literally and passed= / skipped= are regexed (S1.7 is back in INTERIM_PIN_IDS; the
+#   25-line above is the measured history). Predicted: 26 / 25 / 0 / 1. Both of the cell's
+#   steps are required below: a launch recording sampled at 20 km resolves Placed and
+#   rides a carrier orbit, the pass shows its stock icon at the recorded pose (mode=Placed,
+#   carrier=True), the line never shows, a targeter aimed at it has its closest-approach
+#   marks dropped (marksDropped=True) and it reads FLYING (step=air); the same recording
+#   sampled on the pad is Placed there too, and the flight Placed mode pass moves it onto
+#   its conic as the same vessel, reading ORBITING with zero onVesselSituationChange
+#   events (step=pad-to-orbit).
+#
 #   PredictedTailMapRender: body=Kerbin radius=600000 atm=70000 sma=840500
 #     ecc=0.296847 tail=[3811.9,5022.0] entry=4853.3 legs=2 arcs=1 hole=0.0s
 #     tailPts=26 worstBelowSurface=0.000m tol=0.457m
@@ -338,7 +351,9 @@ count = { min = 274, max = 274 }
 # All are ParsekLog.Info, so they survive with verbose off.
 required = [
   "BATCH_COMPLETE v1 .* failed=0\\b",
-  "BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 category=MapRender scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=26 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=MapRender scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] WholeLifeGhost: step=air pid=\\d+ mode=Placed lineRule=[a-z-]+ carrier=True marksDropped=True situation=FLYING",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] WholeLifeGhost: step=pad-to-orbit pid=\\d+ padMode=Placed padSituation=FLYING orbitMode=Conic orbitSituation=ORBITING sameVessel=True situationEvents=0",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=line pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=conic-2 pid=\\d+ mode=Conic lineActive=True drawMode=REDRAW_[A-Z_]+ drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=terminal-early pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
