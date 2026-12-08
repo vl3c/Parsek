@@ -5055,7 +5055,7 @@ decisionName` (`decision=none` when the store holds none). `old` is the live sto
 before the accept, so a rename doubles as a read of what a load or a write-through left on the
 vessel.
 
-**Phases.** SINGLE-PHASE, `RequiresVesselScene` (FLIGHT or the Tracking Station; elsewhere the
+**Phases.** SINGLE-PHASE (the ghost rename below is two-phase), `RequiresVesselScene` (FLIGHT or the Tracking Station; elsewhere the
 bounded DEFER `not-in-vessel-scene`; `RequiresFlight` before 2026-10-12), default budget (60 s).
 **Refusals** (REJECTED): the three arg reasons above and `renamevessel-vessel-not-found` / `-target-is-ghost`
 (arg-class), `renamevessel-no-active-vessel` / `-accept-unavailable` (gate-class). The three
@@ -5092,6 +5092,55 @@ deterministic), then `renamevessel-vessel-unloaded` (gate-class: no part menu on
 vessel), `-part-not-found` / `-part-ambiguous` (arg-class), `-part-naming-unavailable`
 (gate-class: the part's menu shows no naming button) and `-accept-unavailable`. Lane:
 `VN-11-part-naming-accept`.
+
+**Ghost rename** (2026-12-08, additive within the verb, no verb-count change; vessel names
+design ruling 11 and 7.12, todo VN-GHOST-RENAME-TS). `rec=<recording id> [type=<ship type>]`
+renames the ghost of a committed recording through the player's own route, the stock rename
+dialog opened from the Vessel Info panel, in FLIGHT (map view open) or the Tracking Station.
+`rec=` excludes `pid=` (`renamevessel-rec-with-pid`) and the part-naming pair
+(`renamevessel-rec-with-part`); `type=` needs `rec=` (`renamevessel-type-without-rec`) and is one
+of `Ship`, `Plane`, `Lander`, `Probe`, `Relay`, `Rover`, `Station`, `Base`, case-sensitive
+(`renamevessel-type-arg-invalid`; the types whose button a ghost's dialog may show), mirrored by
+`hlib.RENAMEVESSEL_GHOST_TYPES`. All four are arg-class and deterministic. Gate, before any side
+effect (REJECTED, gate-class): `renamevessel-ghost-map-closed` (FLIGHT with the map view
+closed), `-ghost-not-found` (no ghost map vessel with a map object for the recording in this
+scene: the ghost not created yet, or past its window), `-ghost-panel-unavailable` (no stock
+Vessel Info app, or no focus route: no `SpaceTracking` in the Tracking Station, no
+`PlanetariumCamera` in FLIGHT), `-accept-unavailable`.
+
+Phase 1 focuses the ghost as the player does (Tracking Station: `SpaceTracking.SetVessel(v,
+true)`, which Parsek's ghost block turns into the camera focus with Fly / Recover / Delete
+locked; FLIGHT: `PlanetariumCamera.fetch.SetTarget(v.mapObject)`), checks that the Vessel Info
+app (`KbApp_VesselInfo`, in `KnowledgeBase.Instance`'s private `apps`) now holds the ghost in its
+protected `vessel` field, and double-clicks its header (`KbAppVessel.OnPanelHeaderTap` with a
+`PointerEventData` of `clickCount = 2`, which runs `Vessel.RenameVessel`). ERROR
+`renamevessel-ghost-panel-not-showing` when the app does not hold the ghost,
+`-ghost-dialog-not-opened` when the ghost's private `renameDialog` stays null (the line logs
+whether the `EDITOR_EDIT_NAME_FIELDS` control was locked; a `vesselRenameDialog` lock left by a
+throw is removed). Line `renamevessel ghost dialog opened rec= pid= scene= ghost='..'
+panelLive= seedName='..' seedType= allowType=`. Then PENDING.
+
+Phase 2 (completion, default 60 s budget): waits until the dialog's `Start` built its controls
+(its `nameField` shows the seeded name, on a frame after the open); ERROR `-ghost-dialog-lost`
+(the dialog was destroyed first) or `-ghost-timeout`. It checks the seed against the ship
+(`IsGhostSeedOk`: the recording's display name with no `Ghost: ` prefix, and the ship's type
+when `VesselNameStore.TryResolveRowShipType` knows it; else ERROR `-ghost-seed-mismatch`),
+clicks the `type=` button (the `TypeButton` among the dialog's ship toggles whose `type` matches;
+its `toggle.isOn = true` runs stock's `OnToggle`; ERROR `-ghost-type-unavailable` when the type
+buttons are hidden, the button is absent or inactive, or the dialog's `vesselType` did not
+follow), types the name into `nameField` (its change event runs stock's `OnNameFieldModified`;
+called directly if the dialog's `vesselName` did not follow) and presses the dialog's own
+`buttonAccept` (`OnButtonAccept`: the accept callback, then `Terminate`). It then reads back the
+ghost accept's outcome for this ghost (`VesselNameGhostRename.LastAccept`, cleared before the
+press), whether the `vesselRenameDialog` lock is still held, the proto's name and type, the
+identity's decision and, in the Tracking Station, the Fly / Recover / Delete buttons'
+`interactable`. ERROR `-ghost-not-recorded` (outcome not `recorded`), `-ghost-lock-held`,
+`-ghost-stock-actions-unlocked`, `-accept-threw`; a dialog still open on any ERROR or teardown
+is closed the way Cancel closes it (`Terminate`, and the lock removed). OK line `renamevessel
+ghost applied rec= pid= scene= seedName='..' seedType= typeButtons=shown|hidden new='..'
+type=<type|n/a> outcome= proto='..' protoType= lockHeld= decision= decisionName='..'
+decisionType= fly= recover= delete=` (`locked` / `unlocked`, `n/a` in FLIGHT); the payload
+carries the same keys in that order. Lane: `VN-16-ghost-rename-ts-and-map`.
 
 #### PartAction (additive; one button of one part's stock right-click menu)
 

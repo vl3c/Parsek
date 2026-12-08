@@ -836,20 +836,37 @@ namespace Parsek
         private static int ghostNamesAppliedVersion = int.MinValue;
 
         /// <summary>
-        /// In-place rename of every map / Tracking Station ghost proto (design-vessel-and-mission-names.md
-        /// 7.8) when <see cref="DisplayNames.Version"/> moved: no event, no rebuild (a rebuild
-        /// trips line-blink / icon-jump and drops targets). Stock's list and labels read the
-        /// name live. The recording is resolved by id at apply time (the pid -> recording id
-        /// reverse map, else the index key of this frame); nothing index-keyed is cached.
+        /// The in-place ghost proto refresh (<see cref="RefreshGhostProtoNamesAndTypes"/>) when
+        /// <see cref="DisplayNames.Version"/> moved: the per-tick hosts call this every frame, so
+        /// an unchanged version costs one integer compare.
         /// </summary>
         internal static void RefreshGhostProtoNamesIfDisplayNamesMoved(string scene)
         {
             int version = DisplayNames.Version;
             if (version == ghostNamesAppliedVersion) return;
             ghostNamesAppliedVersion = version;
+            RefreshGhostProtoNamesAndTypes(scene);
+        }
+
+        /// <summary>
+        /// Re-reads every map / Tracking Station ghost proto's name and type from its recording
+        /// and the vessel-name decisions and sets them in place (design-vessel-and-mission-names.md
+        /// 7.8, ruling 11): <c>vesselName</c> to <see cref="GhostVesselNamePrefix"/> + the display
+        /// name, <c>vesselType</c> to the ship's current type
+        /// (<see cref="ResolveVesselType(ConfigNode, string)"/>: the chosen type, else the
+        /// snapshot's), on the Vessel and its ProtoVessel. Name and type only: no event, no
+        /// rebuild (a rebuild trips line-blink / icon-jump and drops targets), no placement or
+        /// orbit change. Stock's list, labels and map icons read both live. The recording is
+        /// resolved by id at apply time (the pid -> recording id reverse map, else the index key
+        /// of this frame); nothing index-keyed is cached. Unconditional: a caller that rebinds a
+        /// ghost proto, or a ghost rename that must show before the stock panel re-reads the
+        /// name, calls it directly. Returns the protos changed.
+        /// </summary>
+        internal static int RefreshGhostProtoNamesAndTypes(string reason)
+        {
             if (vesselsByRecordingIndex.Count == 0 && overlapInstanceVessels.Count == 0
                 && vesselsByChainPid.Count == 0)
-                return;
+                return 0;
 
             IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
             var byId = new Dictionary<string, Recording>(StringComparer.Ordinal);
@@ -857,23 +874,31 @@ namespace Parsek
                 if (committed[i] != null && !string.IsNullOrEmpty(committed[i].RecordingId))
                     byId[committed[i].RecordingId] = committed[i];
 
-            int scanned = 0, renamed = 0, unresolved = 0;
+            int scanned = 0, renamed = 0, retyped = 0, unresolved = 0;
             foreach (KeyValuePair<int, Vessel> kv in vesselsByRecordingIndex)
-                RenameGhostProtoInPlace(kv.Value, kv.Key, committed, byId, ref scanned, ref renamed, ref unresolved);
+                RenameGhostProtoInPlace(kv.Value, kv.Key, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
             foreach (KeyValuePair<(int recIdx, long cycle), Vessel> kv in overlapInstanceVessels)
-                RenameGhostProtoInPlace(kv.Value, kv.Key.recIdx, committed, byId, ref scanned, ref renamed, ref unresolved);
+                RenameGhostProtoInPlace(kv.Value, kv.Key.recIdx, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
             foreach (KeyValuePair<uint, Vessel> kv in vesselsByChainPid)
-                RenameGhostProtoInPlace(kv.Value, -1, committed, byId, ref scanned, ref renamed, ref unresolved);
+                RenameGhostProtoInPlace(kv.Value, -1, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
 
             ParsekLog.Verbose("VesselNames",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Ghost proto rename ({0}): scanned={1} renamed={2} unresolved={3} displayVersion={4}",
-                    scene ?? "?", scanned, renamed, unresolved, version));
+                    "Ghost proto rename ({0}): scanned={1} renamed={2} unresolved={3} displayVersion={4} retyped={5}",
+                    reason ?? "?", scanned, renamed, unresolved, DisplayNames.Version, retyped));
+            return renamed + retyped;
         }
+
+        /// <summary>
+        /// The type a ghost proto currently of <paramref name="currentType"/> takes for a ship
+        /// that shows <paramref name="shipType"/>, or null when nothing changes. Pure.
+        /// </summary>
+        internal static VesselType? ResolveGhostProtoRetype(VesselType currentType, VesselType shipType)
+            => currentType == shipType ? (VesselType?)null : shipType;
 
         private static void RenameGhostProtoInPlace(
             Vessel vessel, int indexKey, IReadOnlyList<Recording> committed,
-            Dictionary<string, Recording> byId, ref int scanned, ref int renamed, ref int unresolved)
+            Dictionary<string, Recording> byId, ref int scanned, ref int renamed, ref int retyped, ref int unresolved)
         {
             if (vessel == null) return;
             scanned++;
@@ -888,10 +913,19 @@ namespace Parsek
                 return;
             }
             string next = ResolveGhostProtoRename(vessel.vesselName, rec.VesselName);
-            if (next == null) return;
-            vessel.vesselName = next;
-            if (vessel.protoVessel != null) vessel.protoVessel.vesselName = next;
-            renamed++;
+            if (next != null)
+            {
+                vessel.vesselName = next;
+                if (vessel.protoVessel != null) vessel.protoVessel.vesselName = next;
+                renamed++;
+            }
+            VesselType? type = ResolveGhostProtoRetype(vessel.vesselType, ResolveVesselType(rec.VesselSnapshot, rec.RecordingId));
+            if (type.HasValue)
+            {
+                vessel.vesselType = type.Value;
+                if (vessel.protoVessel != null) vessel.protoVessel.vesselType = type.Value;
+                retyped++;
+            }
         }
 
         /// <summary>

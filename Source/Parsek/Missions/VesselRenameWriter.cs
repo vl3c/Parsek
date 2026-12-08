@@ -130,6 +130,116 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Sets the priority naming entry's type (only its type: name and priority untouched), the
+        /// type half of stock's accept (<c>vesselNamedBy.vesselNaming.vesselType</c>), so the next
+        /// <c>onVesselWasModified</c> re-derives the chosen type. Returns its index, or -1. Pure.
+        /// </summary>
+        internal static int ApplyTypeToPriorityNaming(IList<VesselNaming> namings, VesselType type)
+        {
+            int idx = FindPriorityNamingIndex(namings);
+            if (idx >= 0) namings[idx].vesselType = type;
+            return idx;
+        }
+
+        /// <summary>
+        /// Whether a live write may retype a vessel from <paramref name="from"/> to
+        /// <paramref name="to"/> (ruling 11): neither may be a refused kind (debris, a flag, an
+        /// EVA kerbal, deployed science, ...). Pure.
+        /// </summary>
+        internal static bool IsWritableTypeChange(VesselType from, VesselType to)
+            => !VesselTypeKinds.IsRefused(from) && !VesselTypeKinds.IsRefused(to);
+
+        private static string UpdatePriorityNamingType(Vessel v, VesselType type)
+        {
+            if (v.parts != null && v.parts.Count > 0)
+            {
+                var namings = new List<VesselNaming>(v.parts.Count);
+                for (int i = 0; i < v.parts.Count; i++)
+                    namings.Add(v.parts[i] != null ? v.parts[i].vesselNaming : null);
+                return ApplyTypeToPriorityNaming(namings, type) >= 0 ? "part" : "none";
+            }
+            return UpdateProtoPriorityNamingType(v.protoVessel, type);
+        }
+
+        private static string UpdateProtoPriorityNamingType(ProtoVessel pv, VesselType type)
+        {
+            if (pv?.protoPartSnapshots == null || pv.protoPartSnapshots.Count == 0) return "none";
+            var namings = new List<VesselNaming>(pv.protoPartSnapshots.Count);
+            for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
+                namings.Add(pv.protoPartSnapshots[i] != null ? pv.protoPartSnapshots[i].vesselNaming : null);
+            return ApplyTypeToPriorityNaming(namings, type) >= 0 ? "proto-part" : "none";
+        }
+
+        /// <summary>
+        /// The stock-equivalent retype of a live <see cref="Vessel"/> (ruling 11), the type half of
+        /// <c>Vessel.onVesselRenameAccept</c>: <c>vesselType</c> (and the proto's when unloaded), the
+        /// priority naming part's type, then one <c>onVesselRename</c> (stock fires it, from == to,
+        /// on a type-only accept). Refused with a Warn for a ghost map vessel and for a refused kind
+        /// on either side.
+        /// </summary>
+        internal static bool ApplyStockType(Vessel v, VesselType type, string reason)
+        {
+            if (v == null)
+            {
+                ParsekLog.Warn(Tag, "Type write-through refused: no vessel type=" + type + " reason=" + (reason ?? "<none>"));
+                return false;
+            }
+            if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
+            {
+                ParsekLog.Warn(Tag, "Type write-through refused: ghost map vessel pid=" +
+                    v.persistentId.ToString(CultureInfo.InvariantCulture) + " reason=" + (reason ?? "<none>"));
+                return false;
+            }
+            VesselType from = v.vesselType;
+            if (!IsWritableTypeChange(from, type))
+            {
+                ParsekLog.Warn(Tag, "Type write-through refused: pid=" + v.persistentId.ToString(CultureInfo.InvariantCulture) +
+                    " " + from + " -> " + type + " (a refused kind) reason=" + (reason ?? "<none>"));
+                return false;
+            }
+            v.vesselType = type;
+            bool loaded = v.loaded;
+            if (!loaded && v.protoVessel != null) v.protoVessel.vesselType = type;
+            string naming = UpdatePriorityNamingType(v, type);
+            GameEvents.onVesselRename.Fire(new GameEvents.HostedFromToAction<Vessel, string>(v, v.vesselName, v.vesselName));
+            ParsekLog.Info(Tag,
+                "Type write-through applied: vessel pid=" + v.persistentId.ToString(CultureInfo.InvariantCulture) +
+                " guid=" + v.id.ToString("N") + " " + from + " -> " + type + " loaded=" +
+                (loaded ? "true" : "false") + " namingPart=" + naming + " reason=" + (reason ?? "<none>"));
+            return true;
+        }
+
+        /// <summary>The ProtoVessel-only type write (no event): the proto's type and its naming part.</summary>
+        internal static bool ApplyProtoType(ProtoVessel pv, VesselType type, string reason)
+        {
+            if (pv == null)
+            {
+                ParsekLog.Warn(Tag, "Type write-through refused (proto): no proto reason=" + (reason ?? "<none>"));
+                return false;
+            }
+            if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId))
+            {
+                ParsekLog.Warn(Tag, "Type write-through refused (proto): ghost map vessel pid=" +
+                    pv.persistentId.ToString(CultureInfo.InvariantCulture) + " reason=" + (reason ?? "<none>"));
+                return false;
+            }
+            VesselType from = pv.vesselType;
+            if (!IsWritableTypeChange(from, type))
+            {
+                ParsekLog.Warn(Tag, "Type write-through refused (proto): pid=" + pv.persistentId.ToString(CultureInfo.InvariantCulture) +
+                    " " + from + " -> " + type + " (a refused kind) reason=" + (reason ?? "<none>"));
+                return false;
+            }
+            pv.vesselType = type;
+            string naming = UpdateProtoPriorityNamingType(pv, type);
+            ParsekLog.Info(Tag,
+                "Type write-through applied (proto): pid=" + pv.persistentId.ToString(CultureInfo.InvariantCulture) +
+                " guid=" + pv.vesselID.ToString("N") + " " + from + " -> " + type +
+                " namingPart=" + naming + " reason=" + (reason ?? "<none>"));
+            return true;
+        }
+
+        /// <summary>
         /// The ProtoVessel-only variant (design 7.3 last paragraph): name plus the naming part over
         /// the part snapshots, no event (there is no Vessel object to host one).
         /// </summary>
