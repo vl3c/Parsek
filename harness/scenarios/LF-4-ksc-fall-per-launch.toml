@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # LF-4: A LOOPED MISSION'S PREDICTED FALL AT THE SPACE CENTER: ONE COPY PER LAUNCH, EACH
 # TO ITS OWN IMPACT WITH ITS EXPLOSION, AS IN FLIGHT.
-# AUTHORED 2026-12-08, NEVER FLOWN (tag `pending-flight`).
+# AUTHORED 2026-12-08; first flight `2026-12-08_1945` INVALID on a spec premise (MissionConfig sent
+# at the Space Center); LIVE-PROVEN `2026-12-08_2018` PASS attempt 1 on the fixed route.
 # =====================================================================================
 #
 # WHAT IT PROVES (todo LOOP-FALL-KSC-TS-SINGLE-COPY, first two bullets; owner ruling R4c
@@ -123,9 +124,10 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 2, max = 3 }
+count = { min = 2, max = 2 }
 
-# INTERIM pins, predicted from the code and LF-3's measured timing (never flown).
+# Pins predicted from the code and LF-3's timing; all matched on `2026-12-08_2018` (stage A one
+# explosion + cycle-0 expiry per half; stage B cycles 0..3 per half; recordings exactly 2).
 [expectations.logContracts]
 required = [
   "Recording started",
