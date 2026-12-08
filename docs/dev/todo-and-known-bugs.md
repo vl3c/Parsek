@@ -20,6 +20,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA~~: a kerbal left floating on EVA at a scene exit was deleted at every later launch, and stock then declared him dead [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`, save `Parsek C1`); FIXED 2026-12-09, branch `claude/steam-1208-jeb-eva` (1.0.5); xUnit `ReservedEvaLiveContinuationTests` (new); lane `EVA-19-scene-exit-eva-kerbal-kept` (nightly, new); crew, EVA, high]
+
+What the player saw: Jebediah went on EVA from "Mun 8 - CL" in a high Kerbin orbit and the player went to the Space Center with Jeb as the active vessel. On every later launch Jeb's floating body vanished; stock set him Missing at the next save and about 90 minutes later logged him dead (`has been missing for too long! Must be dead by now.`). Only the ship was left in orbit. The owner's save was repaired by hand (Jeb seated in the ship's empty pod, roster Assigned, the `Die` career entry removed).
+
+Evidence (all times local): the scene-exit commit at 21:33:36 ends Jeb's EVA leaf `c6998dcb...` Orbiting with him aboard (`FinalizeIndividualRecording ... stable terminal state Orbiting`, `PopulateCrewEndStates ... aboard=1`), so he is held open-ended (`Reservation re-reserved: 'Jebediah Kerman' endUT=INDEFINITE`, stand-in Orton). Then `[CrewReservation] Removing reserved EVA vessel 'Jebediah Kerman' (pid=1754158190)` at the flight entry of seven launches (21:46:03 to 23:06:09), each followed by stock's `Crewmember Jebediah Kerman found assigned but no vessels reference him. ... set as missing.` Reverts brought the EVA back from the revert quicksave and the next launch deleted it again.
+
+Cause: `CrewReservationManager.RemoveReservedEvaVessels` (run by `SwapReservedCrewInFlight` at every flight entry) deletes every unloaded EVA vessel whose kerbal is in the crew replacements, unless Parsek spawned it (bug #233) or it is loaded (bug #46). It was written for bug #26, a stale EVA vessel a revert save still carries while the recording that will spawn the kerbal at its end has not ended. A kerbal left floating at a scene-exit commit is no such copy: his recording has already ended and he is its live continuation, so nothing will ever spawn him, and the hold that puts him in the replacements (design 9.3) is meant to last until he is recovered. The EVA leaf was never adoption-stamped (only the pod got its stamp, in the Tracking Station at 23:30), so the #233 guard did not cover him.
+
+Fix: `CrewReservationManager.IsLiveContinuationOfEndedRecording` (pure) keeps an EVA vessel that is the same launch as a committed recording of the effective set (`VesselLaunchIdentity.LiveVesselIsRecordedLaunch`: pid match, launch guids not conclusively different) when every such recording has ended by now (0.1 s slack); one matching recording still running past now (bug #26's revert, a chain whose later piece has not ended) keeps the old removal. `ShouldRemoveEvaVessel` takes the result as a new optional argument; the keep logs `Kept reserved EVA vessel '<name>' (pid=..) - live continuation of committed recording <id> (ended UT=.., now UT=..)` plus a summary count.
+
+Not changed, worth a look: `SwapReservedCrewInFlight`'s orphan placement (Pass 2) would still seat a stand-in in the kerbal's empty seat if the player switches to the ship he left while that ship is not adoption-stamped.
+
+---
+
+## REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE: a milestone's reputation reward under 1.0 logs a false earnings-window mismatch [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`); open; diagnostic Warn only, the reputation pool is right; low]
+
+Three `Earnings reconciliation (rep): store delta=0.0 vs ledger emitted delta=0.7 ... missing earning channel?` Warns at the 21:33:43 commit (windows [3192786.0,3192931.4], [3191600.6,3192739.2], [3207121.9,3207212.8]). Each window holds a +0.7 milestone reputation award that `GameStateRecorder` ignored as below its 1.0 threshold (`Ignored ReputationChanged delta=+0.7 below threshold=1.0` at 21:13:57, 21:15:14 and 21:27:32), so the store side reads 0. REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD fixed the same thing for the post-walk reconcile (`IsUnobservableReputationLeg`); the commit-time window reconcile in `LedgerOrchestrator` has no such skip.
+
+Fix: give the window reconcile the same unobservable-leg skip (an emitted reputation leg under the threshold with no store event is expected), with unit cells beside `PostWalkActionReconcilerTests`.
+
+---
+
 ## MAP-ICON-FRAME-COST: the map icons rework adds about 0.07 ms a frame per visible ghost; trim the per-frame work [FILED 2026-12-08 from the MAP-ICON-COST-CHECK reading; first cut 2026-12-08, PR 3091 (xUnit `LogKeyCacheTests`, harness GUI-9 cell), GUI-9 `2026-12-08_2013` PASS with the reading below; open for the leftovers; map view, low]
 
 What the player sees: with 243 ghosts in the flight map view at once (the GUI-9 stress corpus), a frame takes about 42 ms against 25 ms before the map icons work (about 24 fps against 40). With a typical handful of ghosts the cost is under 2 ms. With no ghosts it is zero.

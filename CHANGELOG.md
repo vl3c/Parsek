@@ -84,6 +84,8 @@ Not released yet.
 
 ### Fixed
 
+- **A kerbal left floating on EVA when you leave the flight is no longer deleted at the next**
+  launch and then declared dead. (RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**
