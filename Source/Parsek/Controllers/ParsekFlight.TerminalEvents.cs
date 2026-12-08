@@ -87,7 +87,7 @@ namespace Parsek
             VesselDeathKind deathKind =
                 VesselDisassemblyClassifier.ClassifyLiveVesselDeath(v, out evidence);
             string stampReason = "EvaConstructionPocket";
-            string logReason = "last-part-stored";
+            string logReason = VesselDisassemblyClassifier.PocketLogReason(evidence.PartCount);
 
             // A placed ground part picked up by a kerbal: stock stores it in the
             // kerbal's inventory and then calls vessel.Die() from OnRetractCompleted,

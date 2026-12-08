@@ -743,11 +743,12 @@ namespace Parsek
         /// CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED). Called from the pocket seam
         /// (<see cref="TryStampDisassembledTerminal"/>) on a BackgroundMap miss, synchronously
         /// inside <c>onVesselWillDestroy</c>: stock's <c>PickupPart</c> has handed the part to the
-        /// kerbal and is killing its vessel. With no record of that death, a rewind to before the
-        /// pick-up kept the old loose part beside whatever the replayed kerbal made of it. The
+        /// kerbal and is killing its vessel, every part of it (a leaf picked off a multi-part loose
+        /// vessel takes the whole vessel with it). With no record of that death, a rewind to before
+        /// the pick-up kept the old loose vessel beside whatever the replayed kerbal made of it. The
         /// vessel joins the tree as an InventoryTransfer member of the kerbal, stamped
         /// Disassembled at once (<see cref="ForeignInventoryTransfer.AttachPickedUpMember"/>); the
-        /// rewind's vessel hold then takes the real part out of the rewound world, draws it as a
+        /// rewind's vessel hold then takes the real vessel out of the rewound world, draws it as a
         /// hold ghost until the pick-up, and nothing spawns it back. Returns true when a member
         /// was adopted and stamped.
         /// </summary>
@@ -763,7 +764,11 @@ namespace Parsek
             Vessel active = FlightGlobals.ActiveVessel;
             uint changedPid = v.persistentId;
             uint activePid = active != null ? active.persistentId : 0u;
-            Part part = v.parts != null && v.parts.Count > 0 ? v.parts[0] : null;
+            // The part the kerbal took: on a multi-part vessel stock removes the rest with it.
+            Part part = evidence.HasPickedPart && v.parts != null
+                && evidence.PickedPartIndex < v.parts.Count
+                ? v.parts[evidence.PickedPartIndex]
+                : null;
             uint partPid = part != null ? part.persistentId : 0u;
             string partName = part != null && part.partInfo != null ? part.partInfo.name : null;
 

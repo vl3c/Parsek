@@ -4274,7 +4274,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H14-corpus-data-health":    ("DataHealth", 4, "FLIGHT"),
         "H15-corpus-ghost-visuals":  ("GhostVisuals", 4, "FLIGHT"),
         "H16-corpus-spawn-health":   ("SpawnHealth", 3, "FLIGHT"),
-        "H17-flight-integration":    ("FlightIntegration", 4, "FLIGHT"),
+        # 2026-12-08: a fifth cell (the EVA construction pick-up scope), interim until flown.
+        "H17-flight-integration":    ("FlightIntegration", 5, "FLIGHT"),
         "H18-pipeline-smoothing":    ("Pipeline-Smoothing", 4, "FLIGHT"),
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
