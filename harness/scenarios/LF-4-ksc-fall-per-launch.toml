@@ -30,9 +30,10 @@ tier = "operator"
 # unseen explosion).
 #
 # PRE-REGISTERED READINGS (check these first if the first flight reds):
-#   - `missionconfig error ... unknown-tree`: the Missions window draw did not seed the
-#     default mission at the Space Center (LF-1's reading); open it before the config as
-#     below, then read the `MissionLoopUnit:` line.
+#   - `missionconfig error ... unknown-tree`: the verb seeds the default mission itself
+#     (EnsureDefaultsForTrees); read the `MissionLoopUnit:` line.
+#   - the 15 s re-arm runs in a short Runway flight because MissionConfig is FLIGHT-only;
+#     if LaunchFromEditor refuses, read its `launchfromeditor refused reason=` line.
 #   - no `Mission fall unit` line on KSCGhost: the unit read the fall as an overlap
 #     (`overlaps=yes`) or as non-uniform; read the `MissionLoopUnit:` line's tokens.
 #   - stage A's expiry after its end mark: the anchor fell on a later 5 s lock; move
@@ -84,23 +85,29 @@ steps = [
   { cmd = "WarpToUT",          args = { ut = "165", maxRate = "10" },                   expect = "OK", budget = 180 },
 
 
-  # ---- back to the Space Center: every loop stage below runs there ----
+  # ---- stage A is armed here: the seam's MissionConfig runs in FLIGHT only (first flight
+  # `2026-12-08_1945`: sent at the Space Center it DEFERRED `not-in-flight` to its budget) ----
+  { cmd = "MissionConfig",     args = { tree = "${c0.rec0tree}", loop = "true", unit = "sec", intervalSeconds = "300" }, expect = "OK" },
+
+  # ---- back to the Space Center: every loop stage below plays there ----
   { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  { cmd = "UiAction",          args = { op = "complexity", mode = "advanced" },         expect = "OK" },
-  { cmd = "UiAction",          args = { op = "open", window = "main" },                 expect = "OK" },
-  { cmd = "UiAction",          args = { op = "open", window = "missions" },             expect = "OK" },
-  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
 
   # ---- stage A: the period above the fall ----
   { cmd = "MissionMark",       args = { label = "lf4-stage-a" },                        expect = "OK" },
-  { cmd = "MissionConfig",     args = { tree = "${c0.rec0tree}", loop = "true", unit = "sec", intervalSeconds = "300" }, expect = "OK" },
-  { cmd = "UiAction",          args = { op = "close", window = "missions" },            expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "320", maxRate = "10" },                   expect = "OK", budget = 240 },
+
+  # ---- a short flight only to re-arm the loop at 15 s (SE-1's editor route to the Runway,
+  # so the Flea left on or near the pad cannot obstruct the launch; nothing is recorded) ----
+  { cmd = "GoToEditor",        args = { facility = "SPH", craft = "Kerbal X" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "rearm",      expect = "OK", budget = 180 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "MissionConfig",     args = { tree = "${c0.rec0tree}", loop = "true", unit = "sec", intervalSeconds = "15" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
 
   # ---- stage B: the period above the recorded span, the fall far above the period ----
   { cmd = "MissionMark",       args = { label = "lf4-stage-b" },                        expect = "OK" },
-  { cmd = "MissionConfig",     args = { tree = "${c0.rec0tree}", loop = "true", unit = "sec", intervalSeconds = "15" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "500", maxRate = "10" },                   expect = "OK", budget = 240 },
   { cmd = "MissionMark",       args = { label = "lf4-end" },                            expect = "OK" },
   { cmd = "FlushAndQuit",                                                               expect = "OK" },
