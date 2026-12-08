@@ -113,12 +113,23 @@ namespace Parsek.Tests.SaveRoundTrip
                     .NotPersisted("one-shot request for the next apply pass; a load re-applies anyway", "linkApplyDue")
                     .NotPersisted("revert-undo state is memory only by design (design-vessel-and-mission-names.md)",
                         "undoEntries", "lastPostInitState", "reFlyEpochSessionId", "FlightEpoch")
+                    .NotPersisted("display type cache (covered leg -> chosen type); rebuilt from the decisions when Version moves",
+                        "displayTypeByLeg", "displayTypeCacheVersion")
                     .Fill("links", () => KeyedLinks())
                     .Fill("dockAbsorbs", () => KeyedDockAbsorbs()),
                 NestedSpecs = () => new[]
                 {
                     new FieldSpec(typeof(VesselNameDecision))
-                        .NotPersisted("revert-undo epoch of the session that decided it; memory only", "FlightEpoch"),
+                        .NotPersisted("revert-undo epoch of the session that decided it; memory only", "FlightEpoch")
+                        .NotPersisted("revert-undo row origin; memory only, a load sets it to the decision's own seq",
+                            "NameRowSeq"),
+                    // A chosen type and a prior type are never a refused kind (ruling 11): the
+                    // codec drops one on load, so the fill picks ship kinds.
+                    new FieldSpec(typeof(VesselTypeRow))
+                        .NotPersisted("revert-undo row origin; memory only, a load sets it to the decision's own seq",
+                            "OriginSeq")
+                        .Fill("Type", () => VesselType.Relay)
+                        .Fill("PriorTypes", () => new List<VesselType> { VesselType.Probe, VesselType.Ship }),
                 },
             },
             new StoreCase

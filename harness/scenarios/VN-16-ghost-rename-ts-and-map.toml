@@ -1,0 +1,131 @@
+schema = 1
+id = "VN-16-ghost-rename-ts-and-map"
+# =====================================================================================
+# VN-16: RENAMING A GHOST THROUGH STOCK'S OWN CONTROL RENAMES THE SHIP IT REPLAYS, IN THE
+# TRACKING STATION AND IN THE FLIGHT MAP (design docs/dev/design-vessel-and-mission-names.md
+# ruling 11, 7.12 and 15.3, todo VN-GHOST-RENAME-TS). AUTHORED 2026-12-08 on branch
+# `ts-ghost-rename`. NEVER FLOWN: saveParse REPORT-ONLY, no RunTests step, so no batch pin.
+#
+# THE CLAIM (ruling 11). The one way in is stock's own control: double-click the name in the
+# Vessel Info panel of a focused ghost. Stock's rename dialog opens on the SHIP (its bare name
+# and its type, the seed patch), and its accept records a ParsekRename decision for the whole
+# identity, name and type alike, then renames and retypes the ghost proto in place. Stock's
+# accept body never runs on the ghost, its control lock is gone afterwards, and in the
+# Tracking Station the ghost stays unflyable (Fly, Recover and Delete locked). The seam's
+# `RenameVessel rec=` drives exactly that route (TestCommandRenameVessel): it focuses the
+# ghost as the player does, double-clicks the panel header, waits for the dialog to build its
+# controls, clicks the type button, types the name and presses the dialog's own Accept.
+#
+# THE HOST is CN-1T's and VN-13's: gloops-airshow (a pod on the pad, pid 2871960053) plus the
+# ghost-commnet-relay preset. Relay A (`cn-relay-a`, "CN Relay A", type Relay, a derived launch
+# guid, window open from UT 22.2) has a ghost map ProtoVessel in the Tracking Station and in
+# the flight map.
+#   (1) Boot into the Tracking Station; CN-1T's 1x wait to UT 24.
+#   (2) Rename relay A's ghost "VN16 TS Relay", type Probe.
+#   (3) SaveGame, then fly the pod (LoadGame focusPid=, VN-6's Tracking Station Fly), a short
+#       1x wait so the flight map lifecycle creates the ghost proto, and open the map.
+#   (4) Rename the same ghost "VN16 Map Relay", type Relay (back from Probe, so the second
+#       accept records a type too).
+# PREDICTIONS a reading run must confirm: each accept `outcome=recorded`; each refresh
+# `renamed=1 retyped=1`; the flight proto created as 'Ghost: VN16 TS Relay' type=Probe (the
+# decision survived the save and load).
+# =====================================================================================
+tier = "nightly"
+description = "VN-16: on CN-1T's host (gloops-airshow plus the ghost-commnet-relay preset), a ghost renamed through stock's own Vessel Info header and rename dialog renames and retypes the ship it replays (a ParsekRename decision, the ghost proto refreshed in place, no stock body, no lock left), first in the Tracking Station with Fly / Recover / Delete still locked, then in the flight map."
+instanceProfile = "stock-minimal"
+tags = ["VN-16", "vessel-names", "rename", "ghost-map", "tracking-station",
+        "injected-recordings", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "ghost-commnet-relay"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the ghost proto refresh line and the stock-body forbid are Verbose.
+  { cmd = "SetSetting",   args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # (1) CN-1T's 1x wait: relay A's window (UT 22.2) open, its Tracking Station proto live.
+  { cmd = "WarpToUT",     args = { ut = "24", maxRate = "1" }, expect = "OK", budget = 120 },
+  # (2) The Tracking Station rename.
+  { cmd = "RenameVessel", args = { rec = "cn-relay-a", name = "VN16 TS Relay", type = "Probe" }, expect = "OK", budget = 60 },
+  # (3) Fly the pod (VN-6's route), let the flight map create the ghost, open the map.
+  { cmd = "SaveGame",     args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", focusPid = "2871960053" }, expect = "OK", budget = 300 },
+  # Absolute UT; the clock is near 25 here.
+  { cmd = "WarpToUT",     args = { ut = "28", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 120 },
+  # (4) The flight map rename.
+  { cmd = "RenameVessel", args = { rec = "cn-relay-a", name = "VN16 Map Relay", type = "Relay" }, expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# D14 values only (each already covered elsewhere). No D value names a vessel rename.
+D14 = ["sandbox", "scene-ts", "scene-map"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The preset's three relays (CN-1's exact pin); nothing records.
+count = { min = 3, max = 3 }
+
+# REPORT-ONLY until a reading run.
+[expectations.recordings.structure]
+gating         = false
+recordingNames = { "VN16 Map Relay" = { min = 1, max = 1 }, "VN16 TS Relay" = { max = 0 }, "CN Relay A" = { max = 0 }, "CN Relay B" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # (2) The Tracking Station host: relay A's proto, focused by Parsek's selection block.
+  "\\[GhostMap\\] Created ghost vessel 'Ghost: CN Relay A' ghostPid=[0-9]+ type=Relay [^\\r\\n]*scene=TRACKSTATION",
+  "Blocked SetVessel for ghost 'Ghost: CN Relay A' pid=[0-9]+ in Tracking Station [^\\r\\n]*focused=True",
+  # The dialog opened on the SHIP and the accept routed to the ghost rename.
+  "Ghost rename dialog seeded: pid=[0-9]+ ghost='Ghost: CN Relay A' -> 'CN Relay A' type=Relay typeButtons=shown",
+  "renamevessel ghost dialog opened rec=cn-relay-a pid=[0-9]+ scene=TRACKSTATION ghost='Ghost: CN Relay A' panelLive=(true|false) seedName='CN Relay A' seedType=Relay allowType=true",
+  "Ghost rename accept: pid=[0-9]+ rec=cn-relay-a ghost='Ghost: CN Relay A' Relay -> 'VN16 TS Relay' Probe [^\\r\\n]*typeChoice=Probe scene=TRACKSTATION outcome=recorded",
+  "Vessel name decision recorded: identity=\\S+ 'CN Relay A' -> 'VN16 TS Relay' source=ParsekRename ",
+  "scene=TRACKSTATION outcome=recorded[\\s\\S]*Ghost proto rename \\(ghost-rename\\): scanned=[1-9][0-9]* renamed=[1-9][0-9]* unresolved=0 displayVersion=[0-9]+ retyped=[1-9]",
+  # The seam's read-back: no lock left, the ghost still unflyable.
+  "renamevessel ghost applied rec=cn-relay-a pid=[0-9]+ scene=TRACKSTATION seedName='CN Relay A' seedType=Relay typeButtons=shown new='VN16 TS Relay' type=Probe outcome=recorded proto='Ghost: VN16 TS Relay' protoType=Probe lockHeld=false decision=ParsekRename decisionName='VN16 TS Relay' decisionType=Probe fly=locked recover=locked delete=locked",
+  # (3) The decision survived the save and load: the flight proto is built renamed and retyped.
+  "\\[GhostMap\\] Created ghost vessel 'Ghost: VN16 TS Relay' ghostPid=[0-9]+ type=Probe [^\\r\\n]*scene=FLIGHT",
+  # (4) The flight map rename.
+  "Ghost rename dialog seeded: pid=[0-9]+ ghost='Ghost: VN16 TS Relay' -> 'VN16 TS Relay' type=Probe typeButtons=shown",
+  "Ghost rename accept: pid=[0-9]+ rec=cn-relay-a ghost='Ghost: VN16 TS Relay' Probe -> 'VN16 Map Relay' Relay [^\\r\\n]*typeChoice=Relay scene=FLIGHT outcome=recorded",
+  "Vessel name decision recorded: identity=\\S+ 'VN16 TS Relay' -> 'VN16 Map Relay' source=ParsekRename ",
+  "scene=FLIGHT outcome=recorded[\\s\\S]*Ghost proto rename \\(ghost-rename\\): scanned=[1-9][0-9]* renamed=[1-9][0-9]* unresolved=0 displayVersion=[0-9]+ retyped=[1-9]",
+  "renamevessel ghost applied rec=cn-relay-a pid=[0-9]+ scene=FLIGHT seedName='VN16 TS Relay' seedType=Probe typeButtons=shown new='VN16 Map Relay' type=Relay outcome=recorded proto='Ghost: VN16 Map Relay' protoType=Relay lockHeld=false decision=ParsekRename decisionName='VN16 Map Relay' decisionType=Relay fly=n/a recover=n/a delete=n/a",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "renamevessel error",
+  "Parsek rename refused",
+  # Stock's accept body ran on the ghost (the capture Postfix then sees a renamed ghost).
+  "Stock rename ignored: source=\\S+ pid=[0-9]+ reason=ghost-map",
+  # No live vessel is renamed in this lane.
+  "Stock rename captured",
+  # A leftover rename dialog lock the seam had to release.
+  "renamevessel ghost released the 'vesselRenameDialog' control lock",
+  "Ghost rename accept: [^\\r\\n]*outcome=(?!recorded)",
+  # NO REBUILD: the rename refreshes the proto in place, so no proto is created under the
+  # new name in the scene that renamed it.
+  "Created ghost vessel 'Ghost: VN16 TS Relay'[^\\r\\n]*scene=TRACKSTATION",
+  "Created ghost vessel 'Ghost: VN16 Map Relay'",
+  "Ghost proto rename \\(\\S+\\): scanned=[0-9]+ renamed=[0-9]+ unresolved=[1-9]",
+]
+
+[runtime]
+# Two LoadGame (300 each), SaveGame 120, two short 1x waits, two renames on the default
+# budget. Expected wall about 2 minutes.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

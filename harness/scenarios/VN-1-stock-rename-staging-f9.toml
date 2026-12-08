@@ -32,8 +32,9 @@ id = "VN-1-stock-rename-staging-f9"
 # THE FLIGHT. GS-1's two-stage hop (crewed mk1 pod as root on top, a probe-cored booster
 # below), recorded from the pad by StartRecording (autoRecordOnLaunch off, so the launch leg
 # opens under the craft's own name). Five checks in one flight:
-#   (g) RunTests VesselNames: the category's three FLIGHT cells against the recorded pad
-#       vessel (each restores the names and the decision store it found).
+#   (g) RunTests VesselNames: the category's FLIGHT cells against the recorded pad
+#       vessel (each restores the names and the decision store it found; the ghost
+#       rename cell needs a ghost map ProtoVessel and skips without one).
 #   (a) RenameVessel "VN1 Alpha" on the pad: the stock dialog's accept
 #       (Vessel.onVesselRenameAccept by reflection), so the Harmony capture records a
 #       StockDialog decision and the open launch leg is renamed.
@@ -181,9 +182,12 @@ vesselNames    = { "VN1 Charlie" = { min = 1, max = 1 }, "VN1 Alpha Probe" = { m
 [expectations.logContracts]
 required = [
   "startrecording recordingId=[0-9a-f]+ already=false",
-  # (g) Pinned WHOLE off result `2026-10-12_0458` (three FLIGHT cells, all reachable on the
-  # recorded pad vessel).
-  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=VesselNames scene=FLIGHT",
+  # (g) INTERIM since 2026-12-07: the category gained its fourth FLIGHT cell,
+  # GhostRenameAccept_RenamesTheShip_AndReleasesTheDialogLock (ruling 11, design 7.12),
+  # which needs a ghost map ProtoVessel of a ship and is predicted to skip on the pad
+  # (passed=3 skipped=1). `total=4` literal, the split regexed until a flight reads it.
+  # Was pinned WHOLE `total=3 passed=3` off result `2026-10-12_0458`.
+  "BATCH_COMPLETE v1 total=4 passed=3 failed=0 skipped=1 category=VesselNames scene=FLIGHT",
 
   # (a) The pad rename: the seam's own line, then Parsek's capture of the stock accept
   # (VesselNameLiveSync.OnStockRenameAccepted) and the decision (VesselNameStore).

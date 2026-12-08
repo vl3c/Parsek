@@ -1201,6 +1201,14 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            // RenameVessel rec=, in the .RenameGhost.cs partial: presses the ghost's stock rename
+            // dialog once it built its controls and answers with what the accept did.
+            if (completionVerb == TestCommandRenameVessel.Verb)
+            {
+                TryCompleteRenameGhost(now);
+                return;
+            }
+
             // EvaMove, in the .EvaMove.cs partial: holds the input until the step's end UT,
             // releases it, presses a requested stow and answers once the scene settles.
             if (completionVerb == TestCommandEvaMove.Verb)
@@ -1450,6 +1458,8 @@ namespace Parsek.TestCommands
             ResetLaunchSiteProbeState();
             // So must a flag pick-up's.
             ResetPickUpFlagState();
+            // And a ghost rename's: a dialog it left open holds every control lock.
+            ResetRenameGhostState();
             // And an EVA move's input drive: an armed drive would keep feeding the kerbal.
             ResetEvaMoveState();
             // A multi-category RunTests that ends by TIMEOUT or by a completion

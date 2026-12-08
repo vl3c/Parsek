@@ -26,6 +26,10 @@ Not released yet.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
   removes them unless a committed flight carried them.
+- **Renaming a ghost in map view renames its ship, and a ship's type can be chosen like its name.**
+  Stock's rename dialog sets both. (SHIP-TYPE-FOLLOWS-NAME)
+- **A ghost can be renamed in the Tracking Station too,** by double-clicking its name in the
+  vessel info panel; it still cannot be flown, recovered or deleted. (VN-GHOST-RENAME-TS)
 - **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
   mission keeps the typed name. Parsek 1.0.4 shows such a save with no folders. (FOLDERS-BY-ID)
 - **A renamed ship keeps its new name** in the career log's vessel recovered / terminated lines and

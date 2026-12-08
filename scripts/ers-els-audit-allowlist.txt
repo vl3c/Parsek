@@ -570,6 +570,10 @@ Source/Parsek/TestCommands/ParsekTestCommandAddon.MemoryProbe.cs
 # ERS. Both files carry a file-level [ERS-exempt] header comment.
 Source/Parsek/Missions/VesselIdentity.cs
 Source/Parsek/Missions/VesselNameStore.cs
+# VesselNameGhostRename.cs (ruling 11): a ghost renamed in the stock dialog resolves its live
+# ghost map pid to the committed recording it replays through the ghost map's pid maps, the
+# raw committed list's id / index space (file-level [ERS-exempt] header).
+Source/Parsek/Missions/VesselNameGhostRename.cs
 # The far-watch controller resolves the watched ghost by watch index and by recording id
 # in the committed list, the same index space WatchModeController and the playback engine
 # key on; the ERS would de-align it (file-level [ERS-exempt] header).

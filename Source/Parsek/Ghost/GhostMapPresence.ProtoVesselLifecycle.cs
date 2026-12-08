@@ -2123,7 +2123,7 @@ namespace Parsek
                 DiscoveryLevels.Owned, UntrackedObjectClass.C,
                 double.PositiveInfinity, double.PositiveInfinity);
 
-            vtype = ResolveVesselType(traj.VesselSnapshot);
+            vtype = ResolveVesselType(traj.VesselSnapshot, traj.RecordingId);
             vesselName = GhostVesselNamePrefix + (traj.VesselName ?? "Unknown");
 
             ConfigNode vesselNode = ProtoVessel.CreateVesselNode(
@@ -2249,6 +2249,18 @@ namespace Parsek
                 HighLogic.CurrentGame?.flightState?.protoVessels?.Remove(pv);
             else
                 HighLogic.CurrentGame.flightState.protoVessels.Remove(pv);
+        }
+
+        /// <summary>
+        /// The type a ghost of <paramref name="recordingId"/> shows (ruling 11): the ship's chosen
+        /// type when its decision's type row covers the leg
+        /// (<see cref="VesselNameStore.TryGetDisplayType"/>, O(1)), else the snapshot's.
+        /// </summary>
+        internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot, string recordingId)
+        {
+            if (VesselNameStore.TryGetDisplayType(recordingId, out VesselType chosen))
+                return chosen;
+            return ResolveVesselType(vesselSnapshot);
         }
 
         /// <summary>

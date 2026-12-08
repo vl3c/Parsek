@@ -603,7 +603,7 @@ namespace Parsek
                 // not the array index (which may shuffle when recordings are added/removed).
                 string markerKey = kvp.Key < committed.Count ? committed[kvp.Key].RecordingId : null;
                 VesselType vtype = kvp.Key < committed.Count
-                    ? GhostMapPresence.ResolveVesselType(committed[kvp.Key].VesselSnapshot)
+                    ? GhostMapPresence.ResolveVesselType(committed[kvp.Key].VesselSnapshot, committed[kvp.Key].RecordingId)
                     : VesselType.Ship;
                 Color markerColor = GetGhostMarkerColorForType(vtype);
                 DrawMapMarkerAt(markerPos, markerKey, ghostName, markerColor, vtype,
@@ -776,7 +776,7 @@ namespace Parsek
                             MapRenderTrace.MarkerRideReason.FallbackHeadOutsideLegs, "polyline", effUT);
                         continue;
                     }
-                    VesselType ghostlessType = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
+                    VesselType ghostlessType = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot, rec.RecordingId);
                     DrawMapMarkerAt(
                         onLinePos, rec.RecordingId, rec.VesselName ?? "Ghost",
                         GetGhostMarkerColorForType(ghostlessType), ghostlessType,
@@ -860,7 +860,7 @@ namespace Parsek
                 ? null
                 : rec.RecordingId + "#" + cycle.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string label = rec.VesselName ?? "Ghost";
-            VesselType vtype = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
+            VesselType vtype = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot, rec.RecordingId);
             Color markerColor = GetGhostMarkerColorForType(vtype);
             DrawMapMarkerAt(markerPos, markerKey, label, markerColor, vtype,
                 recordingIndex, rec.RecordingId);
