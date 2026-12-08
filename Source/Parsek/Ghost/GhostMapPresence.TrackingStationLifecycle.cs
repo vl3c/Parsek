@@ -292,7 +292,9 @@ namespace Parsek
                         GhostPlaybackLogic.IsTransferMemberDescentContinuation(
                             loopUnits, i, currentUT, rec.StartUT, rec.EndUT),
                     // Map icons step 8: a ghost inside its life gets its whole-life map vessel.
-                    allowPlacedSource: true);
+                    allowPlacedSource: true,
+                    // Map icons step 9: one map vessel per chain past a member's end.
+                    oneOwnerPerChain: true);
                 trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
                 if (source == TrackingStationGhostSource.None) continue;
 
@@ -1709,7 +1711,9 @@ namespace Parsek
                     // descent-set members / non-re-aim unit, and pre-seam.
                     transferMemberDescentContinuation:
                         GhostPlaybackLogic.IsTransferMemberDescentContinuation(
-                            loopUnits, i, currentUT, rec.StartUT, rec.EndUT));
+                            loopUnits, i, currentUT, rec.StartUT, rec.EndUT),
+                    // Map icons step 9: one map vessel per chain past a member's end.
+                    oneOwnerPerChain: true);
                 trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
                 if (source == TrackingStationGhostSource.None)
                 {

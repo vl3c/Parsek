@@ -473,7 +473,8 @@ namespace Parsek
                 transferMemberDescentContinuation:
                     GhostPlaybackLogic.IsTransferMemberDescentContinuation(
                         loopUnits, idx, currentUT, rec.StartUT, rec.EndUT),
-                allowPlacedSource: true);
+                allowPlacedSource: true,
+                oneOwnerPerChain: true);
             trackingStationStateVectorCachedIndices[idx] = cachedStateVectorIndex;
             return source;
         }

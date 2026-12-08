@@ -2344,7 +2344,8 @@ namespace Parsek
             bool loopMemberInWindow = false,
             bool liveLaunchMatchedAnchorOfActiveMember = false,
             bool transferMemberDescentContinuation = false,
-            bool allowPlacedSource = false)
+            bool allowPlacedSource = false,
+            bool oneOwnerPerChain = false)
         {
             // Both create callers (the per-frame lifecycle pass AND the one-shot startup create)
             // now sample at the loop-mapped effUT and pass loopMemberInWindow, so for an in-window
@@ -2380,7 +2381,8 @@ namespace Parsek
             // member's coast; the later member's own vessel shows the ship. The refresh removal
             // reads the same rule (GetTrackingStationGhostRemovalReason), so a create here no
             // longer churns against it.
-            if (source != TrackingStationGhostSource.None
+            if (oneOwnerPerChain
+                && source != TrackingStationGhostSource.None
                 && !loopMemberInWindow
                 && TryDecideSuccessorTookOverPastEnd(rec, currentUT, out string tookOverReason, out _))
             {
