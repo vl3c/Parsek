@@ -1070,6 +1070,86 @@ namespace Parsek.Tests
             Assert.Equal(VesselType.Lander, VesselNameStore.FindByGuid(G1).TypeRow.Type);
         }
 
+        // catches: a stock name made in the reverted flight surviving on a ship that split off
+        // the renamed one. The stock decision stays current for the guid it kept, so the undo
+        // removed it and skipped the carried-on row walk; the split-off ship's Parsek type
+        // choice had copied the stock name row and kept it (todo VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID).
+        [Fact]
+        public void Revert_StockNameThenSplitThenParsekTypeOnTheSplitOff_UndoesTheNameOnBoth()
+        {
+            Recording h = Rec("h", "A", 0, 10, pid: 1, guid: G1, type: "Ship", chain: "c", chainIndex: 0);
+            Recording k = Rec("k", "A", 10, 20, pid: 2, guid: G2, type: "Ship", chain: "c", chainIndex: 1);
+            RecordingTree t = Tree("T", h, k);
+            UseUniverse(t);
+            VesselNameStore.NoteFlightReady(new object());
+            Assert.True(VesselNameLiveSync.RecordStockRename(Resolve(t), G1, 1, false, "A", "B",
+                VesselNameSource.StockDialog, null, null, 1000.0, out _, out _, VesselType.Ship, VesselType.Ship));
+            VesselNameDecision stock = Assert.Single(VesselNameStore.Decisions);
+            Assert.Equal(2, stock.Guids.Count);
+            Assert.Equal("B", k.VesselName);
+
+            // The two are apart now; the player picks a type for the split-off one.
+            k.ChainId = null;
+            k.ChainIndex = -1;
+            Assert.True(VesselNameStore.RecordParsekRename(k, "B", new[] { t }, out _, VesselType.Probe));
+            Assert.Equal(2, VesselNameStore.Decisions.Count);
+            Assert.Same(stock, VesselNameStore.FindByGuid(G1));
+            VesselNameDecision typed = VesselNameStore.FindByGuid(G2);
+            Assert.Equal(stock.Seq, typed.NameRowSeq);
+
+            VesselNameStore.UndoResult r = VesselNameStore.UndoEpoch(VesselNameStore.FlightEpoch, Resolve(t), "revert");
+
+            Assert.Equal(1, r.Undone);
+            Assert.Equal(1, r.KeptParsekRename);
+            Assert.Equal(1, r.RowsUndone);
+            // The stock decision is gone; the split-off ship keeps only the Parsek type.
+            Assert.Null(VesselNameStore.FindByGuid(G1));
+            VesselNameDecision d = Assert.Single(VesselNameStore.Decisions);
+            Assert.Same(d, VesselNameStore.FindByGuid(G2));
+            Assert.False(d.NameChosen);
+            Assert.Empty(d.CoveredLegIds);
+            Assert.Equal(VesselType.Probe, d.TypeRow.Type);
+            Assert.Equal(VesselNameSource.ParsekRename, d.Source);
+            Assert.Equal("A", h.VesselName);
+            Assert.Equal("A", k.VesselName);
+            Assert.Null(VesselNameStore.DecisionNameForVessel(G2, 0u));
+            Assert.Contains(logLines, l => l.Contains("Revert undo: stock decision seq=") && l.Contains("name 'B' -> none")
+                && l.Contains("its own rows kept"));
+        }
+
+        // catches: the mirror - a stock TYPE made in the reverted flight surviving on a ship
+        // that split off and was then renamed by Parsek (the name-only rename copied the row).
+        [Fact]
+        public void Revert_StockTypeThenSplitThenParsekNameOnTheSplitOff_UndoesTheTypeOnBoth()
+        {
+            Recording h = Rec("h", "Alpha", 0, 10, pid: 1, guid: G1, type: "Ship", chain: "c", chainIndex: 0);
+            Recording k = Rec("k", "Alpha", 10, 20, pid: 2, guid: G2, type: "Ship", chain: "c", chainIndex: 1);
+            RecordingTree t = Tree("T", h, k);
+            UseUniverse(t);
+            VesselNameStore.NoteFlightReady(new object());
+            Assert.True(VesselNameLiveSync.RecordStockRename(Resolve(t), G1, 1, false, "Alpha", "Alpha",
+                VesselNameSource.StockDialog, null, null, 1000.0, out _, out _, VesselType.Ship, VesselType.Probe));
+            k.ChainId = null;
+            k.ChainIndex = -1;
+            Assert.True(VesselNameStore.RecordParsekRename(k, "Beta", new[] { t }, out _));
+            Assert.Equal(VesselType.Probe, VesselNameStore.FindByGuid(G2).TypeRow.Type);
+
+            VesselNameStore.UndoResult r = VesselNameStore.UndoEpoch(VesselNameStore.FlightEpoch, Resolve(t), "revert");
+
+            Assert.Equal(1, r.Undone);
+            Assert.Equal(1, r.RowsUndone);
+            Assert.Null(VesselNameStore.FindByGuid(G1));
+            VesselNameDecision d = Assert.Single(VesselNameStore.Decisions);
+            Assert.Same(d, VesselNameStore.FindByGuid(G2));
+            Assert.True(d.NameChosen);
+            Assert.Equal("Beta", d.Name);
+            Assert.Null(d.TypeRow);
+            Assert.Equal("Beta", k.VesselName);
+            Assert.Equal("Alpha", h.VesselName);
+            Assert.False(VesselNameStore.TryGetDisplayType("k", out _));
+            Assert.False(VesselNameStore.TryGetDisplayType("h", out _));
+        }
+
         // ---------------------------------------------------------------- Harmony targets
 
         // catches: a stock signature or parameter-name drift (Harmony binds Prefix / Postfix
