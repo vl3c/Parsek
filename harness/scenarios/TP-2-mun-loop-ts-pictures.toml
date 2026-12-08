@@ -1,5 +1,11 @@
 schema = 1
 id = "TP-2-mun-loop-ts-pictures"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for the Mun's turn to line up with the burn flown off rails near it (first
+# relaunch 280176.94 -> 1249901.07). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 289177 ->
+# 1258901.125, 296690 -> 1266414.125, 301792 -> 1271516.125. The derivation notes further
+# down describe the old epochs.
 # =====================================================================================
 # TP-2: PICTURES OF THE LOOPED MUN MISSION IN THE TRACKING STATION.
 #
@@ -86,13 +92,13 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
   # FLIGHT half of c1-transfer at UT 289177: TP-1's cycle-1 transfer instant
-  { cmd = "TimeJump", args = { ut = "289177" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1258901.125" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "tp2-c1-transfer" }, expect = "OK" },
   # FLIGHT half of c1-arrival at UT 296690: V6T's measured jump (= V6M's cycle-1 arrival)
-  { cmd = "TimeJump", args = { ut = "296690" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1266414.125" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "tp2-c1-arrival" }, expect = "OK" },
   # FLIGHT half of c1-park at UT 301792: TP-1's cycle-1 park instant
-  { cmd = "TimeJump", args = { ut = "301792" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1271516.125" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "tp2-c1-park" }, expect = "OK" },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },

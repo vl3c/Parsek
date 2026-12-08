@@ -1,5 +1,11 @@
 schema = 1
 id = "V43M-vall-tylo-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# burns flown off rails at Vall and Jool add `Rotation(Vall) exo-body-fixed` and
+# `Rotation(Jool) exo-body-fixed` ahead of the Tylo landing lock (`constraints=5`, the
+# ExtractConstraints pin lists them), but lining them up would wait about 500 Kerbin days,
+# over the 120-day cap, so the loop keeps its window (amber) and its PhaseLock line is
+# unchanged.
 # =====================================================================================
 # V43M: the Vall -> Tylo moon-to-moon loop. AUTHORED 2026-11-14.
 # FIRST FLIGHT 2026-11-16 (run 2026-11-16_1726, 58 s) PARSEK-FAIL(expectation) on a product
@@ -109,7 +115,7 @@ required  = [
   "startloopplayback initiated:",
   "ExtractConstraints: launch body Vall from the earliest segment \\(first orbit Vall off=[^,\\r\\n]+, first surface Tylo off=",
   "ExtractConstraints: moon-rooted frame launchMoon=Vall planet=Jool launchMoonPeriod=",
-  "ExtractConstraints: tree=\\w+ members=3 launchBody=Vall ut0=[^ \\r\\n]+ support=Supported constraints=3 \\[Rotation\\(Tylo\\) P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Tylo\\) same-parent P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Vall\\) same-parent P=1059[0-9]{2}\\.[0-9]+ off=[^\\]\\r\\n]+\\]",
+  "ExtractConstraints: tree=\\w+ members=3 launchBody=Vall ut0=[^ \\r\\n]+ support=Supported constraints=5 \\[Rotation\\(Vall\\) exo-body-fixed P=1059[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Rotation\\(Jool\\) exo-body-fixed P=36000 off=[^;\\r\\n]+; Rotation\\(Tylo\\) P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Tylo\\) same-parent P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Vall\\) same-parent P=1059[0-9]{2}\\.[0-9]+ off=[^\\]\\r\\n]+\\]",
   "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=\\w+ anchor [^ \\r\\n]+ P=2119[0-9]{2}(\\.[0-9]+)? method=dominant-intercept cadence [^ \\r\\n]+ fixedCadenceResidual=[^ \\r\\n]+ fixedCadenceWithinTol=yes",
 ]
 forbidden = [

@@ -1,5 +1,10 @@
 schema = 1
 id = "V6T-mun-ts-arrival"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for the Mun's turn to line up with the burn flown off rails near it (first
+# relaunch 280176.94 -> 1249901.07). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 296690 ->
+# 1266414.125. The derivation notes further down describe the old epochs.
 # =====================================================================================
 # V6T: THE TRACKING-STATION OBSERVATION OF A LOOPED **SAME-PARENT MOON** ARRIVAL.
 #
@@ -198,7 +203,7 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
   # FORWARD TO ~142 s PAST THE PREDICTED CYCLE-1 SOI SEAM (FLIGHT-only): the ghost is
   # now just inside Mun's SOI.
-  { cmd = "TimeJump", args = { ut = "296690" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1266414.125" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's measured

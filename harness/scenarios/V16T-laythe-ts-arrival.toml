@@ -1,5 +1,12 @@
 schema = 1
 id = "V16T-laythe-ts-arrival"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Laythe's turn to line up with the burn flown off rails near it (first
+# relaunch 28846938.27 -> 29695320.68). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 29874214
+# -> 30722596.411. The derivation notes further down describe the old epochs.
+# The PhaseLock pin now reads `method=joint-best-fit ... zeroDrift=yes` (Laythe's exo lock
+# joins its orbit).
 # =====================================================================================
 # LIVE-PROVEN AND ARMED 2026-08-19. READING RUN `2026-08-19_2115`: **PARSEK-FAIL(anomaly)
 # attempt 1 with ALL SIXTEEN STEPS GREEN** - the CORRECT catch this spec pre-registered by
@@ -353,7 +360,7 @@ steps = [
   # into the MEASURED 2,566.191 s recorded Laythe phase - against V15T's
   # equivalent at 37% into a 381.490 s one. Measured, not seeded: the UT did not
   # move at arming, and all of this lane's TimeJumps answered OK.
-  { cmd = "TimeJump", args = { ut = "29874214" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30722596.411" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's
@@ -560,7 +567,7 @@ required  = [
   "startloopplayback initiated:",
   "Orbital\\(Laythe\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "PhaseLock APPLIED: mission=.*method=joint-best-fit.*zeroDrift=yes",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",

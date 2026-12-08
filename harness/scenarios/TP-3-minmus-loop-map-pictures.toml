@@ -1,5 +1,12 @@
 schema = 1
 id = "TP-3-minmus-loop-map-pictures"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Minmus's turn to line up with the burn flown off rails near it (first
+# relaunch 1077505.69 -> 3232448.19). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 1227506 ->
+# 3382448.5, 1227511 -> 3382453.5, 1345355 -> 3500297.5, 1345360 -> 3500302.5, 1354571 ->
+# 3509513.5, 1354576 -> 3509518.5, 2422825 -> 6732710, 2422830 -> 6732715. The derivation
+# notes further down describe the old epochs.
 # =====================================================================================
 # TP-3: PICTURES OF THE LOOPED, INCLINED MINMUS MISSION ON THE FLIGHT MAP.
 #
@@ -89,8 +96,8 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
   # INSTANT c1-transfer at UT 1227506: cycle-1 Kerbin coast to Minmus, L1 + 150,000 s (recorded 150,034, inside the 74,195..267,706 post-burn coast)
-  { cmd = "TimeJump", args = { ut = "1227506" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1227511", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "3382448.5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "3382453.5", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c1-transfer-sys-top: Sun pitch=90 heading=0 distance=35000000000 m
   { cmd = "MapCamera", args = { focus = "Sun", pitch = "90", heading = "0", distance = "35000000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-transfer-sys-top" }, expect = "OK" },
@@ -104,8 +111,8 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-transfer-kerbin-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp3-c1-transfer-kerbin-edge" }, expect = "OK" },
   # INSTANT c1-arrival at UT 1345355: V7M's measured cycle-1 arrival jump, ~142 s inside the Minmus SOI
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1345360", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "3500297.5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "3500302.5", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c1-arrival-kerbin-top: Kerbin pitch=90 heading=0 distance=105000000 m
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "105000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-arrival-kerbin-top" }, expect = "OK" },
@@ -119,8 +126,8 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-arrival-minmus-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp3-c1-arrival-minmus-edge" }, expect = "OK" },
   # INSTANT c1-park at UT 1354571: cycle-1 Minmus park, L1 + 277,065.6 s (recorded 277,100, inside the park run 277,024.8..277,204.4 after the capture burn 277,007.1..277,024.8)
-  { cmd = "TimeJump", args = { ut = "1354571" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1354576", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "3509513.5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "3509518.5", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c1-park-minmus-top: Minmus pitch=90 heading=0 distance=5000000 m
   { cmd = "MapCamera", args = { focus = "Minmus", pitch = "90", heading = "0", distance = "5000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-park-minmus-top" }, expect = "OK" },
@@ -136,8 +143,8 @@ steps = [
   # the next cycle: StartLoopPlayback warps to its departure, as the model lane does
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
   # INSTANT c2-arrival at UT 2422825: V7M's measured cycle-2 arrival jump
-  { cmd = "TimeJump", args = { ut = "2422825" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "2422830", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "6732710" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "6732715", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c2-arrival-kerbin-top: Kerbin pitch=90 heading=0 distance=105000000 m
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "105000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c2-arrival-kerbin-top" }, expect = "OK" },

@@ -1,5 +1,16 @@
 schema = 1
 id = "V7M-minmus-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Minmus's turn to line up with the burn flown off rails near it (first
+# relaunch 1077505.69 -> 3232448.19). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 1345035 ->
+# 3499977.5, 1345155 -> 3500097.5, 1345355 -> 3500297.5, 1354406 -> 3509348.5, 2422505 ->
+# 6732390, 2422625 -> 6732510, 2422825 -> 6732710, 2431877 -> 6741762, 3499977 -> 9964804.5,
+# 3500097 -> 9964924.5, 3500297 -> 9965124.5, 3509348 -> 9974175.5. The derivation notes
+# further down describe the old epochs.
+# The schedule pin now reads `scheduleWithinTol=no`: the locked 150-day steps drift past
+# Minmus's orbit tolerance within the 8-launch probe (worst residual 4339.7 s), so the T-
+# cell tints amber; `zeroDrift=yes` holds.
 # =====================================================================================
 # V7M: THE MINMUS HALF OF THE MOON PLAYER-LOOP PAIR - the lane that BRACKETED the
 # watch-entry boundary and then became THE FIRST WATCH-MODE ENTRY IN THE SUITE.
@@ -558,11 +569,11 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
   # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the predicted Kerbin->Minmus
   # SOI seam 1,345,212.6 at -177.6 / -57.6 / +142.4 s.
-  { cmd = "TimeJump", args = { ut = "1345035" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345155" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3499977.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3500097.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3500297.5" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 276,900, deep inside the recorded Minmus park.
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3509348.5" }, expect = "OK", budget = 300 },
   # "Watch". **MEASURED OK on reading run `2026-08-28_1930` (PASS attempt 1, wall 53 s).**
   # This pin was `REJECTED` and MEASURED REJECTED four times; the PRODUCT changed under
   # it (WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE, coordinated decision TAKEN 2026-08-28)
@@ -609,11 +620,11 @@ steps = [
   # second half.
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
   # CYCLE-2 ARRIVAL BRACKET, same offsets about the predicted seam 2,422,683.8.
-  { cmd = "TimeJump", args = { ut = "2422505" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "2422625" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "2422825" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "6732390" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "6732510" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "6732710" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +276,900 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "2431877" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "6741762" }, expect = "OK", budget = 300 },
   # "Watch" again, an INDEPENDENT separation (the anchor moved, so the constant-within-
   # a-cycle phase difference changes). **MEASURED OK on `2026-08-28_1930`**, same
   # three-term argument as the cycle-1 step, at `phaseDist=191.5km` - reproducing the
@@ -659,11 +670,11 @@ steps = [
   # CYCLE-3 ARRIVAL BRACKET about the predicted seam 3,500,155.1 - a THIRD arrival
   # sample for the desync hunt, which is what turns a two-point comparison into a
   # trend.
-  { cmd = "TimeJump", args = { ut = "3499977" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "3500097" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "3500297" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "9964804.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "9964924.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "9965124.5" }, expect = "OK", budget = 300 },
   # CYCLE-3 PARK EPOCH: same +276,900 offset off the cycle-3 anchor.
-  { cmd = "TimeJump", args = { ut = "3509348" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "9974175.5" }, expect = "OK", budget = 300 },
   # "Watch" - PINNED OK ON A MEASUREMENT, not a hope, and the only one of the three
   # that is still a measurement. This was the suite's first watch-mode entry on a
   # looped ghost at 51,503 m (`zone=Visual`).
@@ -903,7 +914,7 @@ required  = [
   "support=Supported",
   "PhaseLock APPLIED: mission=",
   "zeroDrift=yes",
-  "scheduleWithinTol=yes",
+  "scheduleWithinTol=no",
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   # ANTI-VACUITY / ARRIVAL: a map-render truth line showing a ghost proto surface framed
   # on MINMUS. A run that never gets the ghost to Minmus has measured nothing about a

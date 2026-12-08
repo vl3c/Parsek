@@ -1,5 +1,10 @@
 schema = 1
 id = "V7T-minmus-ts-arrival"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Minmus's turn to line up with the burn flown off rails near it (first
+# relaunch 1077505.69 -> 3232448.19). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 1345355 ->
+# 3500297.5. The derivation notes further down describe the old epochs.
 # =====================================================================================
 # V7T: THE TRACKING-STATION OBSERVATION OF A LOOPED **MINMUS** ARRIVAL - the fourth
 # corner of the moon matrix (Mun/Minmus x FLIGHT/TRACKSTATION).
@@ -200,7 +205,7 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
   # FORWARD TO ~142 s PAST THE PREDICTED CYCLE-1 SOI SEAM (FLIGHT-only): the ghost is
   # now just inside Minmus's SOI, on the slow inbound leg.
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3500297.5" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's measured

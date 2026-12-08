@@ -286,6 +286,18 @@ namespace Parsek
             out double periodSeconds, out string orbitBodyName);
     }
 
+    /// <summary>
+    /// Optional second seam over the live bodies: the home world's name (stock
+    /// <c>FlightGlobals.GetHomeBody()</c>; a planet pack renames it). Read by the exo-lock
+    /// wait cap (<see cref="MissionPeriodicity.ExoLockWaitCapSeconds"/>), whose unit is the home
+    /// world's solar day. An <see cref="IBodyInfo"/> that does not implement it leaves the cap
+    /// unknown (no cap).
+    /// </summary>
+    internal interface IHomeWorldInfo
+    {
+        string HomeBodyName { get; }
+    }
+
     internal static class MissionPeriodicity
     {
         // Set true in tests to silence the per-extraction / per-solve Verbose summaries.
@@ -1453,6 +1465,117 @@ namespace Parsek
             // body-fixed stretch and its conic, never a pad, so the knob governs it on every
             // body, the launch body included (an orbit-rooted mission has no pad to keep tight).
             return c.BodyName != launchBodyName || c.FromExoBodyFixed;
+        }
+
+        /// <summary>
+        /// Owner ruling 2026-12-08 (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the most home-world
+        /// solar days a loop waits for an exo-body-fixed rotation lock
+        /// (<see cref="PhaseConstraint.FromExoBodyFixed"/>) to line up, beyond the window it would
+        /// have without those locks. Past it the loop keeps that window (the burn near the body
+        /// keeps its offset, amber). The same cap bounds an exo-driven destination arrival hold.
+        /// Pad, surface and landing locks are never capped by it.
+        /// </summary>
+        internal const double ExoLockMaxWaitHomeSolarDays = 120.0;
+
+        /// <summary>
+        /// A body's solar day from its sidereal rotation and its orbit period, stock's own formula
+        /// (<c>CelestialBody.CBUpdate</c>: <c>period * rotationPeriod / (period - rotationPeriod)</c>).
+        /// No usable orbit period (the Sun, a missing value) gives the sidereal day; a degenerate
+        /// rotation, or equal periods (a sun that never moves in the sky), gives NaN. Pure.
+        /// </summary>
+        internal static double SolarDaySeconds(double rotationPeriod, double orbitPeriod)
+        {
+            if (double.IsNaN(rotationPeriod) || double.IsInfinity(rotationPeriod) || rotationPeriod <= 0.0)
+                return double.NaN;
+            if (double.IsNaN(orbitPeriod) || double.IsInfinity(orbitPeriod) || orbitPeriod <= 0.0)
+                return rotationPeriod;
+            double diff = orbitPeriod - rotationPeriod;
+            if (diff == 0.0)
+                return double.NaN;
+            double day = orbitPeriod * rotationPeriod / diff;
+            return day > 0.0 ? day : double.NaN;
+        }
+
+        /// <summary>
+        /// The exo-lock wait cap in seconds: <see cref="ExoLockMaxWaitHomeSolarDays"/> home-world
+        /// solar days, read from the live bodies (the home world named by
+        /// <see cref="IHomeWorldInfo"/>, its rotation and orbit periods). NaN (no cap) when the
+        /// body seam names no home world or its periods are unusable. Pure over the seam.
+        /// </summary>
+        internal static double ExoLockWaitCapSeconds(IBodyInfo bodyInfo)
+        {
+            string home = (bodyInfo as IHomeWorldInfo)?.HomeBodyName;
+            if (string.IsNullOrEmpty(home))
+                return double.NaN;
+            double day = SolarDaySeconds(bodyInfo.RotationPeriod(home), bodyInfo.OrbitPeriod(home));
+            return double.IsNaN(day) ? double.NaN : ExoLockMaxWaitHomeSolarDays * day;
+        }
+
+        /// <summary>True when the list holds a Rotation constraint locked only by an off-rails
+        /// exo section (<see cref="PhaseConstraint.FromExoBodyFixed"/>). Pure.</summary>
+        internal static bool HasExoBodyFixedRotation(IReadOnlyList<PhaseConstraint> constraints)
+        {
+            if (constraints == null)
+                return false;
+            for (int i = 0; i < constraints.Count; i++)
+                if (constraints[i].Kind == ConstraintKind.Rotation && constraints[i].FromExoBodyFixed)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The list without its exo-body-fixed Rotation constraints, order kept: the set
+        /// the loop schedules on when the exo-lock wait is over the cap. Pad, surface and landing
+        /// rotations and every Orbital constraint stay. Pure.</summary>
+        internal static List<PhaseConstraint> WithoutExoBodyFixedRotations(
+            IReadOnlyList<PhaseConstraint> constraints)
+        {
+            var kept = new List<PhaseConstraint>(constraints?.Count ?? 0);
+            if (constraints == null)
+                return kept;
+            for (int i = 0; i < constraints.Count; i++)
+                if (!(constraints[i].Kind == ConstraintKind.Rotation && constraints[i].FromExoBodyFixed))
+                    kept.Add(constraints[i]);
+            return kept;
+        }
+
+        /// <summary>The bodies of the exo-body-fixed Rotation constraints, comma-joined in list
+        /// order (the cap line and the amber name them). Pure.</summary>
+        internal static string DescribeExoBodyFixedBodies(IReadOnlyList<PhaseConstraint> constraints)
+        {
+            var names = new List<string>();
+            if (constraints != null)
+                for (int i = 0; i < constraints.Count; i++)
+                    if (constraints[i].Kind == ConstraintKind.Rotation && constraints[i].FromExoBodyFixed
+                        && !names.Contains(constraints[i].BodyName ?? "?"))
+                        names.Add(constraints[i].BodyName ?? "?");
+            return string.Join(",", names);
+        }
+
+        /// <summary>
+        /// The cap decision: true (keep the exo-locked window) unless the exo-locked first window
+        /// lies more than <paramref name="capSeconds"/> after the window without the exo locks.
+        /// <paramref name="waitSeconds"/> = exo-locked minus unlocked (NaN when either is unknown).
+        /// An unknown cap or window keeps the exo lock (nothing to compare). Pure.
+        /// </summary>
+        internal static bool ExoLockWaitWithinCap(
+            double exoLockedFirstUT, double unlockedFirstUT, double capSeconds, out double waitSeconds)
+        {
+            waitSeconds = exoLockedFirstUT - unlockedFirstUT;
+            if (double.IsNaN(waitSeconds) || double.IsInfinity(waitSeconds)
+                || double.IsNaN(capSeconds) || double.IsInfinity(capSeconds))
+                return true;
+            return !(waitSeconds > capSeconds);
+        }
+
+        /// <summary>The cap's amber reason and log wording: the bodies, the would-be wait and the
+        /// cap, in home-world solar days. Pure.</summary>
+        internal static string FormatExoLockCapReason(string bodies, double waitSeconds, double capSeconds)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            double day = capSeconds / ExoLockMaxWaitHomeSolarDays;
+            return $"the turn of {bodies} is not lined up for the burn flown near it: lining it up " +
+                   $"would wait {(waitSeconds / day).ToString("F0", ic)} days, over the " +
+                   $"{ExoLockMaxWaitHomeSolarDays.ToString("F0", ic)}-day limit";
         }
 
         /// <summary>
@@ -3180,9 +3303,22 @@ namespace Parsek
     /// bodies. Untested directly (it is the Unity-bound seam); the extractor/solver are tested
     /// against a fake IBodyInfo.
     /// </summary>
-    internal sealed class FlightGlobalsBodyInfo : IBodyInfo
+    internal sealed class FlightGlobalsBodyInfo : IBodyInfo, IHomeWorldInfo
     {
         internal static readonly FlightGlobalsBodyInfo Instance = new FlightGlobalsBodyInfo();
+
+        /// <summary>The live home world's name (stock <c>FlightGlobals.GetHomeBody()</c>,
+        /// which a planet pack's home world answers). Null when the bodies are not loaded.</summary>
+        public string HomeBodyName => ReadHomeBodyNameCore();
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static string ReadHomeBodyNameCore()
+        {
+            if (FlightGlobals.Bodies == null || FlightGlobals.Bodies.Count == 0)
+                return null;
+            CelestialBody home = FlightGlobals.GetHomeBody();
+            return home != null ? home.bodyName : null;
+        }
 
         private static CelestialBody Find(string bodyName)
         {

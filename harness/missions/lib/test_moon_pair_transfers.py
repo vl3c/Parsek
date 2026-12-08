@@ -508,7 +508,23 @@ class PendingLoopLaneTests(unittest.TestCase):
     # keeps the tidally locked Rotation(Tylo) (todo
     # MISSION-LOOP-LAUNCH-BODY-PREFERS-LATER-APPROACH, read off the fixture by
     # MissionPeriodicityTests.Extract_VallOrbitStartThenTyloApproach_*).
-    EXTRA_CONSTRAINTS = {"V43M-vall-tylo-player-loop.toml": ["Rotation\\(Tylo\\)"]}
+    # Since 2026-12-08 (todo LOOP-BODY-FIXED-PHASE-MISMATCH) each burn flown off rails next to
+    # a conic of the same body adds an `exo-body-fixed` rotation lock, listed in the summary
+    # line even where the 120-day wait cap leaves the schedule without it.
+    EXTRA_CONSTRAINTS = {
+        "V43M-vall-tylo-player-loop.toml": ["Rotation\\(Vall\\) exo-body-fixed",
+                                            "Rotation\\(Jool\\) exo-body-fixed",
+                                            "Rotation\\(Tylo\\)"],
+        "V44M-laythe-tylo-player-loop.toml": ["Rotation\\(Laythe\\) exo-body-fixed",
+                                              "Rotation\\(Jool\\) exo-body-fixed",
+                                              "Rotation\\(Tylo\\) exo-body-fixed"],
+        "V45M-tylo-bop-player-loop.toml": ["Rotation\\(Tylo\\) exo-body-fixed",
+                                           "Rotation\\(Jool\\) exo-body-fixed",
+                                           "Rotation\\(Bop\\) exo-body-fixed"],
+        "V46M-minmus-mun-player-loop.toml": ["Rotation\\(Minmus\\) exo-body-fixed",
+                                             "Rotation\\(Kerbin\\) exo-body-fixed",
+                                             "Rotation\\(Mun\\) exo-body-fixed"],
+    }
 
     def test_each_loop_lane_reads_the_moon_rooted_constraint_set(self):
         for _forge, (_m, home, target, parent, _f, _h, lane, _e) in FORGES.items():

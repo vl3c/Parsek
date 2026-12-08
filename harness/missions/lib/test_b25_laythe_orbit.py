@@ -1003,6 +1003,13 @@ class V16CalibrationSeedTests(unittest.TestCase):
     # in V16M section 3 is stated over it.
     F1_WINDOW_WAIT = 27_865.49
     SYNODIC = 53_509.647
+    # Re-pinned 2026-12-08 (todo LOOP-BODY-FIXED-PHASE-MISMATCH, exo-lock wait cap): the
+    # burns flown off rails at Jool and Laythe lock their turns, lining them up waits about
+    # 39 Kerbin days (under the 120-day cap), so the loop runs the zero-drift schedule. Its
+    # first relaunch and its step come from the production loop builder (headless, stock
+    # body facts); the jump OFFSETS from the anchor are unchanged.
+    EXO_LOCKED_ANCHOR = 29_695_320.679510832
+    EXO_LOCKED_STEP = 1_800_000.0
 
     @classmethod
     def setUpClass(cls):
@@ -1085,15 +1092,19 @@ class V16CalibrationSeedTests(unittest.TestCase):
         reference = max(self.SAVE_UT, self.SPAN_END)
         k = math.ceil((reference - self.UT0) / p - 1e-9)
         self.assertEqual(20, k)
-        anchor = self.UT0 + k * p
+        # The un-locked window (`NextWindow`) is no longer the first relaunch: the
+        # exo-locked schedule's is, later by about 39 Kerbin days.
+        self.assertGreater(self.EXO_LOCKED_ANCHOR, self.UT0 + k * p)
+        self.assertLess(self.EXO_LOCKED_ANCHOR - (self.UT0 + k * p), 120 * 21600.0)
+        anchor = self.EXO_LOCKED_ANCHOR
         seam_off = self.SEAM - self.UT0
         uts = self._jump_uts(self.m)
         for got, want in zip(uts[:3], (seam_off - 180.0, seam_off - 60.0,
                                        seam_off + 140.0)):
-            self.assertAlmostEqual(got, round(anchor + want), delta=0.5)
+            self.assertAlmostEqual(got, anchor + want, delta=1.0)
         park_off = (seam_off + (self.LAST_SEG_END - self.SEAM)
                     + self.PARK_FRACTION * (self.SPAN_END - self.LAST_SEG_END))
-        self.assertAlmostEqual(uts[3], round(anchor + park_off), delta=0.5)
+        self.assertAlmostEqual(uts[3], anchor + park_off, delta=1.0)
 
     def test_the_park_epoch_is_inside_the_parked_tail_not_just_the_phase(self):
         """WHY THE PARK OFFSET'S BASE MOVED, pinned so nobody "restores" the
@@ -1105,8 +1116,7 @@ class V16CalibrationSeedTests(unittest.TestCase):
         on the inbound leg, still falling toward periapsis - not on the park. The
         fraction is applied to the TAIL instead, and this cell asserts the epoch
         really is in it, with enough room left for the 40-tick dwell block."""
-        p = self._period()
-        anchor = self.UT0 + 20 * p
+        anchor = self.EXO_LOCKED_ANCHOR
         park_ut = self._jump_uts(self.m)[3]
         self.assertGreater(park_ut, anchor + (self.LAST_SEG_END - self.UT0),
                            "the cycle-1 park epoch is BEFORE the last closed "
@@ -1134,9 +1144,11 @@ class V16CalibrationSeedTests(unittest.TestCase):
     def test_the_v16m_cycle_two_bracket_is_cycle_one_plus_the_CADENCE(self):
         """THE k > 1 CLAIM AS ARITHMETIC, and the cell that would catch the
         commonest possible mistake on this lane: seeding the cycle-2 jumps one
-        PERIOD later (every prior loop lane's shape) instead of one CADENCE."""
+        PERIOD later (every prior loop lane's shape) instead of one CADENCE.
+        Since 2026-12-08 the cadence is the exo-locked schedule's step (50 Jool
+        days, from the production builder), not 20 Laythe periods."""
         p = self._period()
-        cadence = 20.0 * p
+        cadence = self.EXO_LOCKED_STEP
         uts = self._jump_uts(self.m)
         for cycle1, cycle2 in zip(uts[:4], uts[4:]):
             self.assertAlmostEqual(cycle2 - cycle1, cadence, delta=1.5,
@@ -1290,9 +1302,11 @@ class V16CalibrationSeedTests(unittest.TestCase):
         deliberately required only the VALUE-FREE prefix, because `method=` was
         the thing being measured at a k > 1 cadence and V14M's header records
         what pre-pinning a predicted method costs; it came back
-        `single-orbital`, so the conjunction is armed FROM the measurement."""
-        want = ("PhaseLock APPLIED: mission=.*method=single-orbital"
-                ".*zeroDrift=no")
+        `single-orbital`, so the conjunction is armed FROM the measurement.
+        Re-pinned 2026-12-08: the exo locks on Jool and Laythe make it a
+        `joint-best-fit` zero-drift schedule (production builder, not yet flown)."""
+        want = ("PhaseLock APPLIED: mission=.*method=joint-best-fit"
+                ".*zeroDrift=yes")
         for spec in (self.m, self.t):
             req = spec["expectations"]["logContracts"]["required"]
             self.assertIn(want, req)

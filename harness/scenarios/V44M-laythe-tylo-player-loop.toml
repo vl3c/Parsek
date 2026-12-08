@@ -1,5 +1,12 @@
 schema = 1
 id = "V44M-laythe-tylo-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# burns flown off rails at Laythe, Jool and Tylo add three `exo-body-fixed` rotation locks
+# (`constraints=5`); lining them up waits about 79 Kerbin days, under the 120-day cap, so
+# the first relaunch moves 29028950.13 -> 30725026.62 and the PhaseLock line reads
+# `P=1907337.2 method=joint-best-fit ... fixedCadenceWithinTol=no zeroDrift=yes` (was
+# `P=2119xx method=dominant-intercept ... fixedCadenceWithinTol=yes`). The lane has no
+# literal epochs (production loop builder, headless, stock body facts).
 # =====================================================================================
 # V44M: the Laythe -> Tylo moon-to-moon loop. AUTHORED 2026-11-14.
 # LIVE-PROVEN 2026-11-16 on its first flight (run 2026-11-16_0000, PASS attempt 1, 70 s).
@@ -81,8 +88,8 @@ required  = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "ExtractConstraints: moon-rooted frame launchMoon=Laythe planet=Jool launchMoonPeriod=",
-  "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Laythe ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Tylo\\) same-parent P=[^;\\r\\n]+; Orbital\\(Laythe\\) same-parent P=",
-  "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=\\w+ anchor [^ \\r\\n]+ P=2119[0-9]{2}(\\.[0-9]+)? method=dominant-intercept cadence [^ \\r\\n]+ fixedCadenceResidual=[^ \\r\\n]+ fixedCadenceWithinTol=yes",
+  "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Laythe ut0=[^ \\r\\n]+ support=Supported constraints=5 \\[Rotation\\(Laythe\\) exo-body-fixed P=[^;\\r\\n]+; Rotation\\(Jool\\) exo-body-fixed P=[^;\\r\\n]+; Rotation\\(Tylo\\) exo-body-fixed P=[^;\\r\\n]+; Orbital\\(Tylo\\) same-parent P=[^;\\r\\n]+; Orbital\\(Laythe\\) same-parent P=",
+  "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=\\w+ anchor [^ \\r\\n]+ P=19073[0-9]{2}(\\.[0-9]+)? method=joint-best-fit cadence [^ \\r\\n]+ fixedCadenceResidual=[^ \\r\\n]+ fixedCadenceWithinTol=no zeroDrift=yes",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

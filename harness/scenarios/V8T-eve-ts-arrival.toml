@@ -104,6 +104,12 @@
 
 schema = 1
 id = "V8T-eve-ts-arrival"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# replay now holds 44464.6 s at the Eve arrival so Eve's turn lines up with the burn flown
+# off rails there (relaunch unchanged; epochs after the arrival move by the hold). Every
+# fixed epoch below was re-derived with the production loop builder (headless, stock body
+# facts) at the same replay moment: 30360400 -> 30404864.581. The derivation notes further
+# down describe the old epochs.
 # -------------------------------------------------------------------------------------
 # CRITERION (b) RENDER-TOKEN CONTROL, FLOWN 2026-09-10 (todo
 # V-PAIR-CRITERION-B-RENDER-CONTROL-DEBT; wave DLL, deployed sha a0abbed1)
@@ -145,7 +151,7 @@ steps = [
   # arrival-bracket point). A single jump cannot form a line-blink toggle
   # pair (see V8's LINE-BLINK-JUMP-STRADDLE note), so no pacing spacers are
   # needed here.
-  { cmd = "TimeJump", args = { ut = "30360400" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30404864.581" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },

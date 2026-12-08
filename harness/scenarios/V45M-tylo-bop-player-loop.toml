@@ -1,5 +1,10 @@
 schema = 1
 id = "V45M-tylo-bop-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# burns flown off rails at Tylo, Jool and Bop add three `exo-body-fixed` rotation locks
+# (`constraints=5`, the ExtractConstraints pin lists them), but lining them up would wait
+# about 60000 Kerbin days, over the 120-day cap, so the loop keeps its window (amber) and
+# its PhaseLock line is unchanged.
 # =====================================================================================
 # V45M: the Tylo -> Bop moon-to-moon loop. AUTHORED 2026-11-14.
 # LIVE-PROVEN 2026-11-16 on its first flight (run 2026-11-16_1727, PASS attempt 1, 48 s).
@@ -90,7 +95,7 @@ required  = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "ExtractConstraints: moon-rooted frame launchMoon=Tylo planet=Jool launchMoonPeriod=",
-  "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Tylo ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Bop\\) same-parent P=[^;\\r\\n]+; Orbital\\(Tylo\\) same-parent P=",
+  "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Tylo ut0=[^ \\r\\n]+ support=Supported constraints=5 \\[Rotation\\(Tylo\\) exo-body-fixed P=[^;\\r\\n]+; Rotation\\(Jool\\) exo-body-fixed P=[^;\\r\\n]+; Rotation\\(Bop\\) exo-body-fixed P=[^;\\r\\n]+; Orbital\\(Bop\\) same-parent P=[^;\\r\\n]+; Orbital\\(Tylo\\) same-parent P=",
   "PhaseLock (APPLIED|SKIPPED): mission='[^'\\r\\n]*' tree=\\w+ ",
 ]
 forbidden = [

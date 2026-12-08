@@ -1,5 +1,13 @@
 schema = 1
 id = "V6M-mun-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for the Mun's turn to line up with the burn flown off rails near it (first
+# relaunch 280176.94 -> 1249901.07). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 296370 ->
+# 1266094.125, 296490 -> 1266214.125, 296690 -> 1266414.125, 300977 -> 1270701.125, 576510
+# -> 1546234.125, 576630 -> 1546354.125, 576830 -> 1546554.125, 581119 -> 1550843.125,
+# 985950 -> 2796101.7, 986070 -> 2796221.7, 986270 -> 2796421.7, 990558 -> 2800709.7. The
+# derivation notes further down describe the old epochs.
 # =====================================================================================
 # V6M: THE PLAYER WORKFLOW ON A **SAME-PARENT MOON** MISSION - and the first lane that
 # flies the SAME loop TWICE to ask whether cycle N still arrives where cycle 1 did.
@@ -806,13 +814,13 @@ steps = [
   # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the predicted Kerbin->Mun SOI
   # seam 296,547.5 at -177.5 / -57.5 / +142.5 s. Instantaneous, so the seam is CROSSED
   # by the third jump rather than dwelled through.
-  { cmd = "TimeJump", args = { ut = "296370" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "296490" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "296690" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1266094.125" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1266214.125" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1266414.125" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 20,800, deep inside the recorded Mun park - the
   # only epoch where the auto-select's body test can pass for a Mun-parked observer,
   # so the only place the watchable-chord question can be asked at all.
-  { cmd = "TimeJump", args = { ut = "300977" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1270701.125" }, expect = "OK", budget = 300 },
   # STEP 3: "Watch", auto-select over all committed recordings. PREDICTED REJECTED (the
   # header's "71:29" odds framing is superseded - the separation is a fixed per-cycle
   # geometric fact, not a draw); MEASURED 560,404 m; an OK is the finding.
@@ -832,11 +840,11 @@ steps = [
   # CYCLE-2 ARRIVAL BRACKET, same -177.5 / -57.5 / +142.5 offsets about the predicted
   # cycle-2 seam 576,690.0. Identical instrument set: whatever differs from cycle 1 is
   # the desync signal.
-  { cmd = "TimeJump", args = { ut = "576510" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "576630" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "576830" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1546234.125" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1546354.125" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1546554.125" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +20,800 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "581119" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1550843.125" }, expect = "OK", budget = 300 },
   # STEP 5: "Watch" again, an INDEPENDENT separation from step 3's (the anchor moved;
   # ~110 park revs of accumulated offset). Not a second draw of the same coin - see the
   # superseded-arithmetic banner. MEASURED 561,219 m, again REJECTED, and again on the
@@ -898,15 +906,15 @@ steps = [
   # forward clock motion is what closes cycle 2's own dwells so they land in the manifest
   # as CLOSED records rather than in `openDwells` (RC-CYCLE's role structures are built
   # from closed dwells only).
-  { cmd = "TimeJump", args = { ut = "985950" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "986070" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "986270" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "2796101.7" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "2796221.7" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "2796421.7" }, expect = "OK", budget = 300 },
   # CYCLE-3 PARK EPOCH: the same +20,800 offset off the cycle-3 anchor, well inside the
   # 21,708 s span. DELIBERATELY NOT FOLLOWED BY A THIRD `EnterWatchMode`: a watch attempt
   # is a PINNED VERDICT bet (header section 4), and this block is an additive
   # render-composition extension, not a new watch measurement. Adding one would put a
   # third coin-toss verdict in a lane whose flown shape is otherwise untouched.
-  { cmd = "TimeJump", args = { ut = "990558" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "2800709.7" }, expect = "OK", budget = 300 },
   # CLOSE THE MAP - ADDED 2026-08-26 with the `EnterMapView` above, and the placement is
   # FORCED rather than chosen. `test_every_declarer_exports_immediately_before_teardown`
   # asserts that the LAST TWO commands of a declarer are exactly

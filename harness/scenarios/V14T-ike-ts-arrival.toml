@@ -1,5 +1,11 @@
 schema = 1
 id = "V14T-ike-ts-arrival"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# burns flown off rails at Duna and Ike now lock both turns (`Rotation(Duna) exo-body-
+# fixed`, `Rotation(Ike) exo-body-fixed`), and tidally locked Ike's turn collapses onto its
+# orbit, so the PhaseLock line reads `method=tidal-collapse` (was `single-orbital`). The
+# relaunch (9225915.926) and every epoch below are unchanged (production loop builder,
+# headless, stock body facts).
 # =====================================================================================
 # V14T: THE TRACKING-STATION OBSERVATION OF A LOOPED **SAME-PARENT MOON TRANSFER FLOWN
 # FROM ORBIT** - the TS half of the V14 pair, on the suite's first non-Kerbin-rooted
@@ -466,7 +472,7 @@ required  = [
   "startloopplayback initiated:",
   "Orbital\\(Ike\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "PhaseLock APPLIED: mission=.*method=tidal-collapse.*zeroDrift=no",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",

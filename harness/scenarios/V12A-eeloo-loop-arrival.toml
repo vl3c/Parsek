@@ -1,5 +1,11 @@
 schema = 1
 id = "V12A-eeloo-loop-arrival"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# replay now holds 38.5 s at the Eeloo arrival so Eeloo's turn lines up with the burn flown
+# off rails there (relaunch unchanged; epochs after the arrival move by the hold). Every
+# fixed epoch below was re-derived with the production loop builder (headless, stock body
+# facts) at the same replay moment: 95851812.032 -> 95851850.507, 95920107.597 ->
+# 95920146.072. The derivation notes further down describe the old epochs.
 # =====================================================================================
 # V12A: THE EELOO PROGRAM'S ARRIVAL LANE. V10's shape pointed at the Eeloo fixture:
 # a driver that TIME-JUMPS INTO the re-aimed Kerbin->Eeloo transfer so the per-window
@@ -726,7 +732,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "95851572.032" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "95851812.032" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "95851850.507" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
 
@@ -734,7 +740,7 @@ steps = [
   # 53,969,923.596983388 + 41,950,304 = 95,920,227.597, so this sits 120 s inside its end.
   # Deliberately not past it -- that is the V8 _0810 line-blink shape. Iteration 1's
   # 95,920,106 was +1.597 s off; the compressedSpan derivation was right.
-  { cmd = "TimeJump", args = { ut = "95920107.597" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "95920146.072" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]

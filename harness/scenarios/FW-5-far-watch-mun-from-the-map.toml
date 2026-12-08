@@ -1,5 +1,11 @@
 schema = 1
 id = "FW-5-far-watch-mun-from-the-map"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for the Mun's turn to line up with the burn flown off rails near it (first
+# relaunch 280176.94 -> 1249901.07). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 296370 ->
+# 1266094.125, 296690 -> 1266414.125. The derivation notes further down describe the old
+# epochs.
 # =====================================================================================
 # FAR WATCH STEP 4: THE MAP GHOST MENU'S WATCH ON A GHOST IN ANOTHER SOI STARTS A FOLLOW
 # WATCH, AND THE DRONE CROSSES INTO THE MUN SOI WITH THE GHOST.
@@ -78,12 +84,12 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
   # Cycle 1, about 178 s before the ghost's Mun SOI entry: the ghost is in Kerbin's SOI.
-  { cmd = "TimeJump", args = { ut = "296370" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1266094.125" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", tree = "d18969d6121444c1a30e4a55ae87a442", via = "map" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # Across the seam to TP-1's arrival epoch, ~142 s inside the Mun SOI.
-  { cmd = "WarpToUT", args = { ut = "296690" },                              expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "1266414.125" },                              expect = "OK", budget = 540 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },

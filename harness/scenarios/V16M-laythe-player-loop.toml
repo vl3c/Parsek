@@ -1,5 +1,15 @@
 schema = 1
 id = "V16M-laythe-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Laythe's turn to line up with the burn flown off rails near it (first
+# relaunch 28846938.27 -> 29695320.68). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 29873894
+# -> 30722276.411, 29874014 -> 30722396.411, 29874214 -> 30722596.411, 29876536 ->
+# 30724918.411, 29876548 -> 30724930.411, 30933512 -> 32522276.822, 30933632 ->
+# 32522396.822, 30933832 -> 32522596.822, 30936154 -> 32524918.822. The derivation notes
+# further down describe the old epochs.
+# The PhaseLock pin now reads `method=joint-best-fit ... zeroDrift=yes` (Laythe's exo lock
+# joins its orbit).
 # 2026-10-07 (todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS, branch `scene-wait`): the
 # 1x waits this lane sized in inert seam steps (0.25 s each at the old poll; one frame
 # since PR #2017) are `WarpToUT maxRate=1` waits to explicit UTs, deterministic in
@@ -733,9 +743,9 @@ steps = [
   # through. DERIVED FROM THE HARVESTED BYTES - see header section 3, which also
   # records that the pre-flight seed set was 14,769 s off here and that flight 1
   # closed all but 1.2 s of that before the fixture existed.
-  { cmd = "TimeJump", args = { ut = "29873894" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "29874014" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "29874214" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30722276.411" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30722396.411" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30722596.411" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 1,029,597.761, i.e. seam + 2,461.654 - inside
   # the 356.780 s PARKED TAIL, not merely inside the destination phase. That
   # distinction is this fixture's own (header section 3): all four Laythe-framed
@@ -743,7 +753,7 @@ steps = [
   # would put the ghost still falling toward periapsis. It is 95.9% into the
   # phase and 104.54 s clear of the recording's end, which is what the dwell
   # block below runs inside.
-  { cmd = "TimeJump", args = { ut = "29876536" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30724918.411" }, expect = "OK", budget = 300 },
   # STEP 3: "Watch", auto-select over all committed recordings. PINNED
   # **REJECTED**, and re-pointed 2026-08-28.
   # WHAT ACTUALLY REFUSED, measured: `reason=no-watchable-ghost committed=1
@@ -795,7 +805,7 @@ steps = [
   # ============================================================================
   # 1x FLIGHT time to UT 29876548: 12 s after the jump, census pacing, two 5 s rate-limit windows of wall time (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "29876548", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30724930.411", maxRate = "1" }, expect = "OK", budget = 120 },
   # STEP 4: "Warp to..." AGAIN - the desync hunt's second half. The verb rebuilds
   # the unit and resolves NextLaunchAfter(now); with `now` past cycle 1's park it
   # should land on CYCLE 2 (anchor + one CADENCE = 29,906,555.898, i.e. TWENTY
@@ -807,11 +817,11 @@ steps = [
   # cycle 1 is the desync signal - and the `seam-endpoint ... outsideSoi=` reading
   # HERE against cycle 1's is this lane's headline comparison, readable for the
   # first time in the suite because of the dwell block above.
-  { cmd = "TimeJump", args = { ut = "30933512" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30933632" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30933832" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32522276.822" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32522396.822" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32522596.822" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +1,029,597.761 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "30936154" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32524918.822" }, expect = "OK", budget = 300 },
   # STEP 5: "Watch" again, same pinned verdict, and measured on the same
   # selector-level `no-watchable-ghost` rather than on a chord. A DIFFERENT verdict
   # between the two watch steps would itself be the reading - it would mean the
@@ -1089,7 +1099,7 @@ required  = [
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Laythe\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "PhaseLock APPLIED: mission=.*method=joint-best-fit.*zeroDrift=yes",
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Laythe",
   # `seamSkipped=0` pinned (known-gate 17): a producer seam short-circuiting this

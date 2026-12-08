@@ -1,5 +1,14 @@
 schema = 1
 id = "V28M-tylo-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Tylo's turn to line up with the burn flown off rails near it (first
+# relaunch 29058878.62 -> 29695320.46). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 30278253
+# -> 30914694.842, 30278373 -> 30914814.842, 30278573 -> 30915014.842, 30289056 ->
+# 30925497.842, 30289062 -> 30925503.842. The derivation notes further down describe the old
+# epochs.
+# The pins now read `constraints=3` and `method=joint-best-fit ... zeroDrift=yes` (Jool's
+# and Tylo's exo locks).
 # 2026-10-07 (todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS, branch `scene-wait`): the
 # 1x waits this lane sized in inert seam steps (0.25 s each at the old poll; one frame
 # since PR #2017) are `WarpToUT maxRate=1` waits to explicit UTs, deterministic in
@@ -65,13 +74,13 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "f1f73e8a500c442d892872c3d70c9fe5", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "f1f73e8a500c442d892872c3d70c9fe5" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30278253" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30278373" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30278573" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30289056" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30914694.842" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30914814.842" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30915014.842" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30925497.842" }, expect = "OK", budget = 300 },
   # 1x FLIGHT time to UT 30289062: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "30289062", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30925503.842", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -92,8 +101,8 @@ required  = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Tylo\\) same-parent",
-  "support=Supported constraints=1",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "support=Supported constraints=3",
+  "PhaseLock APPLIED: mission=.*method=joint-best-fit.*zeroDrift=yes",
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "Split summary: rec=\\w+ .*seamSkipped=0 exoCoastBodyChangeKept=1",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Tylo",

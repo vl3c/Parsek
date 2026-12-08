@@ -1,5 +1,11 @@
 schema = 1
 id = "V5-ts-loop-arrival"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# replay now holds 2282.1 s at the Duna arrival so Duna's turn lines up with the burn flown
+# off rails there (relaunch unchanged; epochs after the arrival move by the hold). Every
+# fixed epoch below was re-derived with the production loop builder (headless, stock body
+# facts) at the same replay moment: 28781320 -> 28783602.1. The derivation notes further
+# down describe the old epochs.
 # =====================================================================================
 # V5: THE FIRST TRACKING-STATION OBSERVATION OF A LOOPED INTERPLANETARY GHOST.
 #
@@ -174,7 +180,7 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, expect = "OK", budget = 300 },
   # FORWARD TO 135.5 s PAST THE CORRECTED CYCLE-0 ARRIVAL SEAM (FLIGHT-only):
   # the ghost is now just inside Duna's SOI.
-  { cmd = "TimeJump", args = { ut = "28781320" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "28783602.1" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock. Ghost ProtoVessels are
   # stripped by ParsekScenario.OnSave -> GhostMapPresence.StripFromSave, so the
   # save carries no transient ghost vessels into the TS half.

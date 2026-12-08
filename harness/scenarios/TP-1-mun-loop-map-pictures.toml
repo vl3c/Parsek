@@ -1,5 +1,12 @@
 schema = 1
 id = "TP-1-mun-loop-map-pictures"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for the Mun's turn to line up with the burn flown off rails near it (first
+# relaunch 280176.94 -> 1249901.07). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 289177 ->
+# 1258901.125, 289182 -> 1258906.125, 296690 -> 1266414.125, 296695 -> 1266419.125, 301792
+# -> 1271516.125, 301797 -> 1271521.125, 576830 -> 1546554.125, 576835 -> 1546559.125. The
+# derivation notes further down describe the old epochs.
 # =====================================================================================
 # TP-1: PICTURES OF THE LOOPED MUN MISSION ON THE FLIGHT MAP.
 #
@@ -92,8 +99,8 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
   # INSTANT c1-transfer at UT 289177: cycle-1 Kerbin coast to the Mun, L1 + 9,000 s (recorded 9,034, between the mid-course burns at 7,969 and the Mun SOI at 16,405)
-  { cmd = "TimeJump", args = { ut = "289177" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "289182", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "1258901.125" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1258906.125", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp1-c1-transfer-sys-top: Sun pitch=90 heading=0 distance=35000000000 m
   { cmd = "MapCamera", args = { focus = "Sun", pitch = "90", heading = "0", distance = "35000000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp1-c1-transfer-sys-top" }, expect = "OK" },
@@ -107,8 +114,8 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "tp1-c1-transfer-kerbin-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp1-c1-transfer-kerbin-edge" }, expect = "OK" },
   # INSTANT c1-arrival at UT 296690: V6M's measured cycle-1 arrival jump, ~142 s inside the Mun SOI
-  { cmd = "TimeJump", args = { ut = "296690" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "296695", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "1266414.125" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1266419.125", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp1-c1-arrival-kerbin-top: Kerbin pitch=90 heading=0 distance=28000000 m
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp1-c1-arrival-kerbin-top" }, expect = "OK" },
@@ -122,8 +129,8 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "tp1-c1-arrival-mun-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp1-c1-arrival-mun-edge" }, expect = "OK" },
   # INSTANT c1-park at UT 301792: cycle-1 Mun park, L1 + 21,615.6 s (recorded 21,650, inside the park run 21,565.5..21,745.1 after the capture burn 21,541.9..21,565.5)
-  { cmd = "TimeJump", args = { ut = "301792" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "301797", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "1271516.125" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1271521.125", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp1-c1-park-mun-low-top: Mun pitch=90 heading=0 distance=750000 m
   { cmd = "MapCamera", args = { focus = "Mun", pitch = "90", heading = "0", distance = "750000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp1-c1-park-mun-low-top" }, expect = "OK" },
@@ -139,8 +146,8 @@ steps = [
   # the next cycle: StartLoopPlayback warps to its departure, as the model lane does
   { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
   # INSTANT c2-arrival at UT 576830: V6M's measured cycle-2 arrival jump (L2 + 16,510.5)
-  { cmd = "TimeJump", args = { ut = "576830" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "576835", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "1546554.125" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1546559.125", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp1-c2-arrival-kerbin-top: Kerbin pitch=90 heading=0 distance=28000000 m
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp1-c2-arrival-kerbin-top" }, expect = "OK" },

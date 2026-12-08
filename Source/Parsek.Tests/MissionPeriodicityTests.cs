@@ -50,8 +50,11 @@ namespace Parsek.Tests
         private const double MinmusOrbit = 1077311.0;     // around Kerbin
         private const double DunaOrbit = 17315400.0;      // around the Sun
 
-        internal sealed class FakeBodyInfo : IBodyInfo
+        internal sealed class FakeBodyInfo : IBodyInfo, IHomeWorldInfo
         {
+            // The home world the exo-lock wait cap reads its solar day from; null = unknown (no cap).
+            public string Home;
+            public string HomeBodyName => Home;
             public readonly Dictionary<string, double> Rotation = new Dictionary<string, double>();
             public readonly Dictionary<string, double> Orbit = new Dictionary<string, double>();
             public readonly Dictionary<string, string> Parent = new Dictionary<string, string>();
@@ -1093,6 +1096,120 @@ namespace Parsek.Tests
                 double minmusResidual = MissionPeriodicity.CircularPhaseError(first - Ga2Ut0, 40400.0);
                 Assert.InRange(minmusResidual, 413.0, 416.0);
             }
+        }
+
+        // --- The exo-lock wait cap (owner ruling 2026-12-08: 120 home-world solar days) ---
+
+        private const string ExoCapLine = "exo lock wait over the cap";
+
+        private static GhostPlaybackLogic.LoopUnit BuildGa2Like(FakeBodyInfo fake,
+            TransitedBodyRotationMode mode = TransitedBodyRotationMode.Loose)
+        {
+            var tree = Ga2LikeTree();
+            var committed = new List<Recording>(tree.Recordings.Values);
+            var set = MissionLoopUnitBuilder.Build(
+                new[] { LoopMissionFor("t", Ga2BurnEnd + 100.0) }, new[] { tree }, committed, 30.0, fake, mode);
+            Assert.True(set.TryGetUnitForMember(0, out var unit));
+            return unit;
+        }
+
+        [Fact]
+        public void Build_Ga2LikeMinmusLoop_HomeKerbin_TakesTheLinedUpCycleUnderTheCap()
+        {
+            // GA-2's Minmus loop: lining Minmus's turn up costs 100 Kerbin days beyond the 50-day
+            // window it had without the exo lock, under the 120-day cap read from Kerbin, so the
+            // loop takes the lined-up 150-day cycle, with no cap line and no cap amber.
+            var fake = StockFake();
+            fake.Home = "Kerbin";
+            var unit = BuildGa2Like(fake);
+            Assert.NotNull(unit.RelaunchSchedule);
+            Assert.Equal(Ga2Ut0 + 150 * KerbinRotation, unit.RelaunchSchedule.FirstLaunchUT, 3);
+            Assert.Null(unit.ExoLockAmberReason);
+            Assert.DoesNotContain(logLines, l => l.Contains(ExoCapLine));
+        }
+
+        [Fact]
+        public void Build_GillyLikeSpin_LinedUpWindowOverTheCap_KeepsTodaysWindowWithAmber()
+        {
+            // The same loop around a moon that spins like Gilly (28255 s): its turn lines up only
+            // 750 Kerbin days out, about 698 solar days past the window without the lock, so the
+            // loop keeps that 50-day window, says why (amber) and logs one line naming the body,
+            // the would-be wait and the cap.
+            var fake = StockFake();
+            fake.Rotation["Minmus"] = 28255.0;
+            fake.Home = "Kerbin";
+            var unit = BuildGa2Like(fake);
+            Assert.NotNull(unit.RelaunchSchedule);
+            Assert.Equal(Ga2Ut0 + 50 * KerbinRotation, unit.RelaunchSchedule.FirstLaunchUT, 3);
+            Assert.NotNull(unit.ExoLockAmberReason);
+            Assert.Contains("Minmus", unit.ExoLockAmberReason);
+            Assert.Contains("over the 120-day limit", unit.ExoLockAmberReason);
+            Assert.Contains(logLines, l => l.Contains("[Mission]") && l.Contains(ExoCapLine)
+                && l.Contains("body=Minmus") && l.Contains("wait=1508459") && l.Contains("cap=2592000s")
+                && l.Contains("(120 home solar days)"));
+
+            // Without a known home world there is no cap: the far lined-up window (750 days).
+            logLines.Clear();
+            fake.Home = null;
+            var uncapped = BuildGa2Like(fake);
+            Assert.Equal(Ga2Ut0 + 750 * KerbinRotation, uncapped.RelaunchSchedule.FirstLaunchUT, 3);
+            Assert.Null(uncapped.ExoLockAmberReason);
+            Assert.DoesNotContain(logLines, l => l.Contains(ExoCapLine));
+        }
+
+        [Fact]
+        public void ExoLockWaitCap_ReadsTheHomeWorldSolarDay()
+        {
+            // Stock Kerbin: sidereal 21549.425 s, year 9203545 s -> a 21600 s solar day.
+            Assert.Equal(21600.0, MissionPeriodicity.SolarDaySeconds(KerbinRotation, KerbinOrbit), 1);
+            Assert.Equal(432000.0, MissionPeriodicity.SolarDaySeconds(432000.0, double.NaN), 6);
+            Assert.True(double.IsNaN(MissionPeriodicity.SolarDaySeconds(65517.86, 65517.86)));
+            Assert.True(double.IsNaN(MissionPeriodicity.SolarDaySeconds(double.NaN, KerbinOrbit)));
+
+            var fake = StockFake();
+            Assert.True(double.IsNaN(MissionPeriodicity.ExoLockWaitCapSeconds(fake)));   // no home: no cap
+            fake.Home = "Kerbin";
+            Assert.InRange(MissionPeriodicity.ExoLockWaitCapSeconds(fake), 120.0 * 21599.9, 120.0 * 21600.1);
+            // A planet pack's home world: its own solar day, never a hardcoded 21600 s.
+            fake.Home = "Duna";
+            double dunaDay = MissionPeriodicity.SolarDaySeconds(65517.86, DunaOrbit);
+            Assert.Equal(120.0 * dunaDay, MissionPeriodicity.ExoLockWaitCapSeconds(fake), 6);
+            Assert.True(dunaDay > 65517.86);
+            fake.Home = "Nowhere";
+            Assert.True(double.IsNaN(MissionPeriodicity.ExoLockWaitCapSeconds(fake)));
+
+            // The decision itself: over the cap only strictly past it; unknown cap keeps the lock.
+            Assert.True(MissionPeriodicity.ExoLockWaitWithinCap(100.0, 0.0, 100.0, out double w));
+            Assert.Equal(100.0, w, 6);
+            Assert.False(MissionPeriodicity.ExoLockWaitWithinCap(100.5, 0.0, 100.0, out _));
+            Assert.True(MissionPeriodicity.ExoLockWaitWithinCap(1.0e12, 0.0, double.NaN, out _));
+        }
+
+        [Fact]
+        public void PadAndLandingLocks_AreNeverCapped()
+        {
+            // Only exo-body-fixed rotations leave the alternate set; the pad, a landing and every
+            // orbital constraint stay, so a loop with no exo lock never runs the cap at all.
+            var pad = new PhaseConstraint { Kind = ConstraintKind.Rotation, BodyName = "Kerbin", PeriodSeconds = KerbinRotation };
+            var landing = new PhaseConstraint { Kind = ConstraintKind.Rotation, BodyName = "Mun", PeriodSeconds = MunRotation };
+            var exo = new PhaseConstraint { Kind = ConstraintKind.Rotation, BodyName = "Minmus", PeriodSeconds = 40400.0, FromExoBodyFixed = true };
+            var orbit = new PhaseConstraint { Kind = ConstraintKind.Orbital, BodyName = "Minmus", PeriodSeconds = MinmusOrbit, RelativeToParent = true };
+            var all = new List<PhaseConstraint> { pad, landing, exo, orbit };
+            Assert.True(MissionPeriodicity.HasExoBodyFixedRotation(all));
+            Assert.Equal(new[] { pad, landing, orbit }, MissionPeriodicity.WithoutExoBodyFixedRotations(all));
+            Assert.Equal("Minmus", MissionPeriodicity.DescribeExoBodyFixedBodies(all));
+            Assert.False(MissionPeriodicity.HasExoBodyFixedRotation(new List<PhaseConstraint> { pad, landing, orbit }));
+
+            // The GA-2 loop under Drop keeps only the pad and Minmus's orbit: a home world whose
+            // solar day is a fraction of a second (cap ~0) leaves its 50-day pad window alone.
+            var fake = StockFake();
+            fake.Rotation["Tiny"] = 1.0e-3;
+            fake.Home = "Tiny";
+            Assert.True(MissionPeriodicity.ExoLockWaitCapSeconds(fake) < 1.0);
+            var unit = BuildGa2Like(fake, TransitedBodyRotationMode.Drop);
+            Assert.Equal(Ga2Ut0 + 50 * KerbinRotation, unit.RelaunchSchedule.FirstLaunchUT, 3);
+            Assert.Null(unit.ExoLockAmberReason);
+            Assert.DoesNotContain(logLines, l => l.Contains(ExoCapLine));
         }
 
         [Theory]

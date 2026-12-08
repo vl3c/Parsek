@@ -1,5 +1,10 @@
 schema = 1
 id = "V46M-minmus-mun-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# burns flown off rails at Minmus, Kerbin and the Mun add three `exo-body-fixed` rotation
+# locks (`constraints=5`, the ExtractConstraints pin lists them), but lining them up would
+# wait about 114000 Kerbin days, over the 120-day cap, so the loop keeps its window (amber)
+# and its PhaseLock line is unchanged.
 # =====================================================================================
 # V46M: the Minmus -> Mun moon-to-moon loop. AUTHORED 2026-11-14.
 # LIVE-PROVEN 2026-11-16 on its first flight (run 2026-11-16_1657, PASS attempt 1, 58 s).
@@ -82,7 +87,7 @@ required  = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "ExtractConstraints: moon-rooted frame launchMoon=Minmus planet=Kerbin launchMoonPeriod=",
-  "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Minmus ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Mun\\) same-parent P=[^;\\r\\n]+; Orbital\\(Minmus\\) same-parent P=",
+  "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Minmus ut0=[^ \\r\\n]+ support=Supported constraints=5 \\[Rotation\\(Minmus\\) exo-body-fixed P=[^;\\r\\n]+; Rotation\\(Kerbin\\) exo-body-fixed P=[^;\\r\\n]+; Rotation\\(Mun\\) exo-body-fixed P=[^;\\r\\n]+; Orbital\\(Mun\\) same-parent P=[^;\\r\\n]+; Orbital\\(Minmus\\) same-parent P=",
   "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=\\w+ anchor [^ \\r\\n]+ P=43092[0-9]{2}(\\.[0-9]+)? method=joint-best-fit ",
 ]
 forbidden = [

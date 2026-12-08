@@ -1,5 +1,11 @@
 schema = 1
 id = "V30M-pol-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# burns flown off rails at Jool and Pol now add `Rotation(Jool) exo-body-fixed` and
+# `Rotation(Pol) exo-body-fixed` to the extraction (`constraints=3`, was 1), but lining
+# Pol's turn up would wait about 670 Kerbin days, over the 120-day cap, so the loop keeps
+# its window (amber, one `exo lock wait over the cap` line) and every epoch below is
+# unchanged (production loop builder, headless, stock body facts).
 # 2026-10-07 (todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS, branch `scene-wait`): the
 # 1x waits this lane sized in inert seam steps (0.25 s each at the old poll; one frame
 # since PR #2017) are `WarpToUT maxRate=1` waits to explicit UTs, deterministic in
@@ -91,7 +97,7 @@ required  = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Pol\\) same-parent",
-  "support=Supported constraints=1",
+  "support=Supported constraints=3",
   "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "Split summary: rec=\\w+ .*seamSkipped=0 exoCoastBodyChangeKept=1",

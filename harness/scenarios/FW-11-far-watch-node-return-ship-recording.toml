@@ -1,5 +1,11 @@
 schema = 1
 id = "FW-11-far-watch-node-return-ship-recording"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for the Mun's turn to line up with the burn flown off rails near it (first
+# relaunch 280176.94 -> 1249901.07). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 296620 ->
+# 1266344.125, 296630 -> 1266354.125, 297000 -> 1266724.125, 297060 -> 1266784.125. The
+# derivation notes further down describe the old epochs.
 # =====================================================================================
 # FAR WATCH: A MANEUVER NODE ON THE SHIP BRINGS THE CAMERA BACK BEFORE IT, AND THE SHIP'S
 # OWN RECORDING RUNS ON THROUGH THE WATCH AS THE SAME RECORDING.
@@ -91,20 +97,20 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
   # The ghost about 70 s inside the Mun SOI, on the ship's body.
-  { cmd = "TimeJump", args = { ut = "296620" },                              expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "1266344.125" },                              expect = "OK", budget = 300 },
   { cmd = "ExitMapView",                                                     expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "296630", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1266354.125", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # A zero delta-v node 400 s ahead: the return point is 220 s ahead.
   { cmd = "FarWatch", args = { op = "node", dt = "400" },                    expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "297000" },                              expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "1266724.125" },                              expect = "OK", budget = 540 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # The post-switch trigger the hand-back re-armed: an attitude change.
   { cmd = "SpinVessel", args = { rate = "0.2" },                             expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "297060", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1266784.125", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },

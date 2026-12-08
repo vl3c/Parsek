@@ -197,7 +197,12 @@ namespace Parsek
             result.ReaimTargetBody = result.IsReaim ? unit.ReaimPlan.Value.TargetBody : null;
             // M4c arrival amber: carried by the unit the builder produced (same inputs as the
             // scene drivers, so the UI deterministically sees the same verdict).
-            result.ArrivalAmberReason = result.UnitBuilt ? unit.ArrivalAmberReason : null;
+            // The exo-lock wait cap's amber (todo LOOP-BODY-FIXED-PHASE-MISMATCH) rides the same
+            // warning: like the arrival amber it is a built unit's verdict that tints regardless
+            // of phase lock, so it joins that reason.
+            result.ArrivalAmberReason = result.UnitBuilt
+                ? JoinAmberReasons(unit.ArrivalAmberReason, unit.ExoLockAmberReason)
+                : null;
 
             ParsekLog.VerboseRateLimited("MissionPeriodicity", "missions-ui-solve",
                 $"Missions UI: mission='{mission.Name}' tree={tree.Id} " +

@@ -551,7 +551,10 @@ but anchored to the recorded DESTINATION configuration rather than to the launch
   all-or-nothing participant scan (`CollectConfigParticipants`; D4 would otherwise decline
   every moon tour that burns at a moon without warp), and it is not a trimmable landing for
   the P4 loiter trim. With no moon it takes the ordinary rotation hold (Loose, dropped under
-  Drop).
+  Drop), unless that hold is longer than the exo-lock wait cap (120 home-world solar days,
+  rule 1's wait cap): then no hold is taken, the arrival keeps its timing and the cell shows
+  amber (`ArrivalHoldPlanner.IsOverExoLockWaitCap`; the joint landing + station hold reads
+  the same cap for an exo-only rotation).
 - **`MoonConfig(m)`**, one per inner moon `m` whose phase is visible in the recorded
   in-SOI window. Kind Orbital, period `T_orb(m about dest)`.
 
@@ -1076,6 +1079,18 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    of a Supported (same-parent or moon-rooted) mission, as a transited landing does; a
    cross-parent mission keeps its synodic cadence and meets the lock only through the
    arrival hold (DestRotation below). A lock nothing fits leaves the amber residual.
+   **The wait cap (owner ruling 2026-12-08, provisional).** A loop waits at most 120 days
+   for a moon whose ground a recorded burn was flown over to line up; beyond that it
+   relaunches on its usual schedule and shows amber. "Days" are the home world's solar
+   days, read from the live bodies (`MissionPeriodicity.ExoLockMaxWaitHomeSolarDays`, the
+   one constant; `ExoLockWaitCapSeconds`), and the wait is measured past the window the loop
+   would have had without the exo locks: the builder solves the phase lock twice, with and
+   without the `exo-body-fixed` rotations, and keeps the locked window only when it lies
+   within the cap of the other (`ExoLockWaitWithinCap`). Past it the loop runs on the window
+   without them, the T- cell tints amber with the reason (`LoopUnit.ExoLockAmberReason`) and
+   one `exo lock wait over the cap` line names the bodies, the wait and the cap. The same
+   cap bounds an exo-driven arrival hold (below). Pad, surface and landing locks are never
+   capped.
    This holds for the LIVE-anchor rule 5 as well, and it is enforced there rather
    than assumed, by a PHYSICAL test rather than a situation list:
    `IBodyInfo.TryGetVesselOrbit` rejects any anchor whose orbit INTERSECTS the surface

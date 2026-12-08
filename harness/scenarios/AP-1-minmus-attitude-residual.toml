@@ -1,5 +1,12 @@
 schema = 1
 id = "AP-1-minmus-attitude-residual"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Minmus's turn to line up with the burn flown off rails near it (first
+# relaunch 1077505.69 -> 3232448.19). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 1345035 ->
+# 3499977.5, 1345155 -> 3500097.5, 1345235 -> 3500177.5, 1345355 -> 3500297.5, 1354406 ->
+# 3509348.5, 1355006 -> 3509948.5. The derivation notes further down describe the old
+# epochs.
 # -------------------------------------------------------------------------------------
 # D6 `attitude-preservation`: a replayed ghost keeps the attitude its recording implies.
 # Roadmap Tier C item 11 named the instrument ("the honest home for D6
@@ -64,13 +71,13 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345035" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345155" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1345235", maxRate = "10" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3499977.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3500097.5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "3500177.5", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3500297.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3509348.5" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "1355006", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "3509948.5", maxRate = "50" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 

@@ -328,6 +328,12 @@
 
 schema = 1
 id = "V8-eve-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# replay now holds 44464.6 s at the Eve arrival so Eve's turn lines up with the burn flown
+# off rails there (relaunch unchanged; epochs after the arrival move by the hold). Every
+# fixed epoch below was re-derived with the production loop builder (headless, stock body
+# facts) at the same replay moment: 30360400 -> 30404864.581, 30450100 -> 30494564.581. The
+# derivation notes further down describe the old epochs.
 # -------------------------------------------------------------------------------------
 # CRITERION (b) RENDER-TOKEN CONTROL, FLOWN 2026-09-10 (todo
 # V-PAIR-CRITERION-B-RENDER-CONTROL-DEBT; wave DLL, deployed sha a0abbed1)
@@ -422,13 +428,13 @@ steps = [
   { cmd = "TimeJump", args = { ut = "30360160" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "30360400" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30404864.581" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # Parked tail, INSIDE the rendered window (which ends 30,450,249.6 - see
   # the header's RENDERED WINDOW END note and the _0810 line-blink finding
   # for why this deliberately does NOT jump past it).
-  { cmd = "TimeJump", args = { ut = "30450100" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30494564.581" }, expect = "OK", budget = 300 },
   # Same-body watch attempt at the parked tail. PREDICTED REJECTED ON THE
   # RANGE TERM, re-pointed 2026-08-28. This comment used to measure the
   # margin against V7M's "(51.5 km, 144.3 km)" bracket; THAT BRACKET IS

@@ -30,6 +30,13 @@
 # report-only for the same reason as V7M).
 schema = 1
 id = "V7W-minmus-physics-warp"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Minmus's turn to line up with the burn flown off rails near it (first
+# relaunch 1077505.69 -> 3232448.19). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 1345035 ->
+# 3499977.5, 1345155 -> 3500097.5, 1345235 -> 3500177.5, 1345355 -> 3500297.5, 1354406 ->
+# 3509348.5, 1354466 -> 3509408.5. The derivation notes further down describe the old
+# epochs.
 tier = "nightly"
 description = "Ghosts replayed under PHYSICS warp (D14 warp-phys): the V7M Minmus loop subject, cycle 1, with two `WarpToUT ladder=phys` spans - one across the Kerbin->Minmus SOI seam and one inside watch mode at the park epoch - so the render manifest's dwell histogram counts physics-warp frames (warpBuckets = [warpPhys]) and a seam is traversed while physics-warped."
 instanceProfile = "stock-minimal"
@@ -54,17 +61,17 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
   # Cycle-1 approach: the same two forward jumps V7M takes (-177.6 / -57.6 s).
-  { cmd = "TimeJump", args = { ut = "1345035" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345155" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3499977.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3500097.5" }, expect = "OK", budget = 300 },
   # PHYSICS-WARP SPAN 1: 80 game-seconds across the SOI seam (1,345,212.6) on the
   # physics ladder, ~20-25 real seconds at 4x.
-  { cmd = "WarpToUT", args = { ut = "1345235", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "3500177.5", ladder = "phys" }, expect = "OK", budget = 300 },
   # V7M's post-seam jump and its cycle-1 park epoch.
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3500297.5" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "3509348.5" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   # PHYSICS-WARP SPAN 2: 60 game-seconds with the camera on the watched ghost.
-  { cmd = "WarpToUT", args = { ut = "1354466", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "3509408.5", ladder = "phys" }, expect = "OK", budget = 300 },
   { cmd = "ExportRenderManifest",                                            expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -88,14 +95,14 @@ required = [
   # the LOW ladder (its `rate=` is the lerp's first frame, so it is not pinned), a
   # sustained 4x progress sample on physics rung 3, and the OK terminal whose maxRate is
   # the physics top rung. Reading `2026-09-25_2154` printed all of them.
-  "warptout start ut=1345235 .*ladder=phys",
-  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=1345235",
-  "warptout progress ut=1345235 .*rate=4 rateIndex=3",
-  "warptout complete reachedUT=\\S+ ut=1345235 .*maxRate=4 ladder=phys",
-  "warptout start ut=1354466 .*ladder=phys",
-  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=1354466",
-  "warptout progress ut=1354466 .*rate=4 rateIndex=3",
-  "warptout complete reachedUT=\\S+ ut=1354466 .*maxRate=4 ladder=phys",
+  "warptout start ut=3500177\\.5 .*ladder=phys",
+  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=3500177\\.5",
+  "warptout progress ut=3500177\\.5 .*rate=4 rateIndex=3",
+  "warptout complete reachedUT=\\S+ ut=3500177\\.5 .*maxRate=4 ladder=phys",
+  "warptout start ut=3509408\\.5 .*ladder=phys",
+  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=3509408\\.5",
+  "warptout progress ut=3509408\\.5 .*rate=4 rateIndex=3",
+  "warptout complete reachedUT=\\S+ ut=3509408\\.5 .*maxRate=4 ladder=phys",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -372,6 +372,9 @@ namespace Parsek
             bool phaseLocked = false;
             MissionRelaunchSchedule relaunchSchedule = null;
             bool scheduleRejectedForOverlap = false;
+            // The exo-lock wait cap's amber (owner ruling 2026-12-08): set when the loop keeps the
+            // window without its exo-body-fixed rotation locks because lining them up waits too long.
+            string exoLockAmberReason = null;
             PeriodicitySolution solution = default;
             ReaimMissionPlan? reaimPlan = null;
             ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule = null;
@@ -451,67 +454,79 @@ namespace Parsek
                 // first play. NextWindow returns the smallest UT0 + k*P >= referenceUT, so clamping
                 // the reference keeps the result a faithful window AND >= spanEndUT.
                 referenceUT = Math.Max(referenceUT, firstPlayEndUT);
-                solution = MissionPeriodicity.Solve(
-                    extraction.Constraints, extraction.Support, extraction.UT0, referenceUT, bodyInfo);
-                if (solution.ShouldPhaseLock
-                    && !double.IsNaN(solution.NextWindowUT)
-                    && !double.IsNaN(solution.P) && solution.P > 0.0)
+                // Owner ruling 2026-12-08 (todo LOOP-BODY-FIXED-PHASE-MISMATCH): a loop waits at
+                // most ExoLockMaxWaitHomeSolarDays home-world solar days for an exo-body-fixed
+                // rotation lock to line up, beyond the window it would have without those locks.
+                // With such a lock in the set, both schedules are solved quietly and the cap picks
+                // the set; the chosen set is then solved again with its usual log lines. Pad,
+                // surface and landing locks never take part (they are never exo-body-fixed).
+                IReadOnlyList<PhaseConstraint> lockConstraints = extraction.Constraints;
+                if (MissionPeriodicity.HasExoBodyFixedRotation(extraction.Constraints))
                 {
-                    phaseAnchorUT = solution.NextWindowUT;
-                    effectiveCadence = QuantizeCadenceToMultipleOfP(cadence, solution.P);
-                    effectiveOverlapCadence = QuantizeCadenceToMultipleOfP(overlapCadence, solution.P);
-                    phaseLocked = true;
-
-                    // 7d. Zero-drift per-window reschedule (docs/dev/plans/zero-drift-reschedule.md):
-                    //     for a DRIFTING multi-constraint incommensurate config, replace the fixed
-                    //     cadence with a NON-UNIFORM schedule so each relaunch is independently within
-                    //     tolerance instead of accumulating drift. The schedule anchors on the TIGHTEST
-                    //     constraint (the pad) for the densest attainable cadence, then THROTTLES down to
-                    //     the player's requested relaunch period (minSpacing) - the player picks how
-                    //     often to launch, never faster than physics allows. TryBuildRelaunchSchedule
-                    //     returns no schedule for single-constraint / tidal-collapse / unsupported
-                    //     configs (they keep the fixed cadence above, byte-identical).
-                    // minSpacing = the throttle = `cadence` (the player's requested relaunch period,
-                    // already raised to at least the span and floored at MinCycleDuration). FLOORING AT
-                    // THE SPAN is the non-overlap guarantee: the schedule places consecutive launches
-                    // >= minSpacing apart, and minSpacing >= span, so EVERY interval is >= span. That
-                    // makes a scheduled unit non-overlapping BY CONSTRUCTION (UnitMemberOverlaps false),
-                    // independent of the MinIntervalSeconds probe - which only sampled the first few
-                    // launches and could otherwise miss a later short gap (review S1). Auto throttles to
-                    // one mission instance per span (faithful windows >= span apart); an explicit period
-                    // launches no more often than that. The realistic faithful gap (days for an
-                    // inter-body mission) is >> span, so this floor only bites a pathological short-gap
-                    // config (where it correctly merges to one-at-a-time single-instance playback).
-                    double minSpacing = cadence;
-                    // M4b phasing-loiter knob (docs/dev/plans/mission-loiter-knob.md): builder-side
-                    // engagement rules 2 and 5 (a phasing run exists on the owner's own segments
-                    // before the rendezvous/SOI guard; the extraction UT0 coincides with the span
-                    // start). Rules 3/4 (anchor placement, shiftable partition) are checked inside
-                    // TryBuildRelaunchSchedule on the same effective constraint list the schedule
-                    // uses. A null input simply builds the schedule exactly as before (fail closed).
-                    PhasingKnobInput knobInput = BuildPhasingKnobInput(
-                        committed, memberIndices, ownerIndex, extraction, spanStartUT, spanEndUT,
-                        bodyInfo, mission.Name);
-                    if (MissionPeriodicity.TryBuildRelaunchSchedule(
-                            extraction.Constraints, extraction.Support, extraction.UT0, referenceUT,
-                            bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
-                            extraction.LaunchBodyName, transitedBodyRotationMode, knobInput))
+                    List<PhaseConstraint> withoutExo =
+                        MissionPeriodicity.WithoutExoBodyFixedRotations(extraction.Constraints);
+                    bool exoLockedLocks = false, plainLocks = false;
+                    double exoLockedFirstUT = double.NaN, plainFirstUT = double.NaN;
+                    bool prevPeriodicitySuppress = MissionPeriodicity.SuppressLogging;
+                    bool prevBuilderSuppress = SuppressLogging;
+                    MissionPeriodicity.SuppressLogging = true;
+                    SuppressLogging = true;
+                    try
                     {
-                        // minSpacing >= span guarantees sched.MinIntervalSeconds >= span; this gate is a
-                        // defensive belt-and-suspenders that always passes for a built schedule.
-                        if (sched.MinIntervalSeconds >= span)
+                        var withExoLock = SolvePhaseLock(
+                            extraction.Constraints, extraction, referenceUT, bodyInfo, baseAnchorUT,
+                            cadence, overlapCadence, span, committed, memberIndices, ownerIndex,
+                            spanStartUT, spanEndUT, mission, transitedBodyRotationMode);
+                        var withoutExoLock = SolvePhaseLock(
+                            withoutExo, extraction, referenceUT, bodyInfo, baseAnchorUT,
+                            cadence, overlapCadence, span, committed, memberIndices, ownerIndex,
+                            spanStartUT, spanEndUT, mission, transitedBodyRotationMode);
+                        exoLockedLocks = withExoLock.PhaseLocked;
+                        exoLockedFirstUT = withExoLock.PhaseAnchorUT;
+                        plainLocks = withoutExoLock.PhaseLocked;
+                        plainFirstUT = withoutExoLock.PhaseAnchorUT;
+                    }
+                    finally
+                    {
+                        MissionPeriodicity.SuppressLogging = prevPeriodicitySuppress;
+                        SuppressLogging = prevBuilderSuppress;
+                    }
+                    double capSeconds = MissionPeriodicity.ExoLockWaitCapSeconds(bodyInfo);
+                    bool withinCap = !exoLockedLocks || !plainLocks
+                        || MissionPeriodicity.ExoLockWaitWithinCap(
+                            exoLockedFirstUT, plainFirstUT, capSeconds, out double _);
+                    if (!withinCap)
+                    {
+                        lockConstraints = withoutExo;
+                        double waitSeconds = exoLockedFirstUT - plainFirstUT;
+                        string bodies = MissionPeriodicity.DescribeExoBodyFixedBodies(extraction.Constraints);
+                        exoLockAmberReason = MissionPeriodicity.FormatExoLockCapReason(
+                            bodies, waitSeconds, capSeconds);
+                        if (!SuppressLogging)
                         {
-                            relaunchSchedule = sched;
-                            phaseAnchorUT = sched.FirstLaunchUT;             // L_0 (>= the first-play floor)
-                            effectiveCadence = Math.Max(span, sched.MinIntervalSeconds);
-                            effectiveOverlapCadence = effectiveCadence;       // >= span -> never overlaps
-                        }
-                        else
-                        {
-                            scheduleRejectedForOverlap = true;                // (unreachable with the span floor)
+                            var cic = CultureInfo.InvariantCulture;
+                            ParsekLog.Info("Mission",
+                                $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} exo lock wait over the cap: " +
+                                $"body={bodies} wait={waitSeconds.ToString("F0", cic)}s " +
+                                $"cap={capSeconds.ToString("F0", cic)}s " +
+                                $"({MissionPeriodicity.ExoLockMaxWaitHomeSolarDays.ToString("F0", cic)} home solar days) " +
+                                $"exoLockedFirst={exoLockedFirstUT.ToString("R", cic)} " +
+                                $"keptFirst={plainFirstUT.ToString("R", cic)}; " +
+                                "the loop keeps the window without the exo lock (amber)");
                         }
                     }
                 }
+                var lockOutcome = SolvePhaseLock(
+                    lockConstraints, extraction, referenceUT, bodyInfo, baseAnchorUT,
+                    cadence, overlapCadence, span, committed, memberIndices, ownerIndex,
+                    spanStartUT, spanEndUT, mission, transitedBodyRotationMode);
+                solution = lockOutcome.Solution;
+                phaseAnchorUT = lockOutcome.PhaseAnchorUT;
+                effectiveCadence = lockOutcome.EffectiveCadence;
+                effectiveOverlapCadence = lockOutcome.EffectiveOverlapCadence;
+                phaseLocked = lockOutcome.PhaseLocked;
+                relaunchSchedule = lockOutcome.Schedule;
+                scheduleRejectedForOverlap = lockOutcome.ScheduleRejectedForOverlap;
 
                 // 7e. Re-aim (cross-parent interplanetary): the faithful path reports cross-parent
                 //      targets UnsupportedCrossParent (their faithful celestial geometry recurs on the
@@ -591,7 +606,8 @@ namespace Parsek
                 arrivalHold.IsJointHold ? arrivalHold.JointMaxWholeHoldPeriods : 0,
                 transferMemberRecordingId,
                 seamMarkers,
-                renderSpanEndUT);
+                renderSpanEndUT,
+                exoLockAmberReason);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -600,6 +616,103 @@ namespace Parsek
                 foreignMembers, renderSpanEndUT, fallMembers);
 
             return true;
+        }
+
+        /// <summary>
+        /// Steps 7c / 7d of <see cref="TryBuildMissionUnit"/> over <paramref name="constraints"/>:
+        /// the periodicity solve, the anchor snap and cadence quantize, and the zero-drift
+        /// relaunch schedule. Run once on the extracted set, or, when that set holds an
+        /// exo-body-fixed rotation lock, also on the set without it so the exo-lock wait cap
+        /// (<see cref="MissionPeriodicity.ExoLockWaitWithinCap"/>) can pick between the two.
+        /// Returns the solve, the snapped anchor and cadences, and the zero-drift schedule; with no
+        /// lock the base anchor and the raw cadences stand. A tuple rather than a named type, so
+        /// the helper adds no type to the dependency knot.
+        /// </summary>
+        private static (PeriodicitySolution Solution, bool PhaseLocked, double PhaseAnchorUT,
+            double EffectiveCadence, double EffectiveOverlapCadence,
+            MissionRelaunchSchedule Schedule, bool ScheduleRejectedForOverlap) SolvePhaseLock(
+            IReadOnlyList<PhaseConstraint> constraints,
+            ConstraintExtraction extraction,
+            double referenceUT,
+            IBodyInfo bodyInfo,
+            double baseAnchorUT,
+            double cadence,
+            double overlapCadence,
+            double span,
+            IReadOnlyList<Recording> committed,
+            List<int> memberIndices,
+            int ownerIndex,
+            double spanStartUT,
+            double spanEndUT,
+            Mission mission,
+            TransitedBodyRotationMode transitedBodyRotationMode)
+        {
+            var r = (Solution: default(PeriodicitySolution), PhaseLocked: false,
+                PhaseAnchorUT: baseAnchorUT, EffectiveCadence: cadence,
+                EffectiveOverlapCadence: overlapCadence, Schedule: (MissionRelaunchSchedule)null,
+                ScheduleRejectedForOverlap: false);
+            r.Solution = MissionPeriodicity.Solve(
+                constraints, extraction.Support, extraction.UT0, referenceUT, bodyInfo);
+            if (r.Solution.ShouldPhaseLock
+                && !double.IsNaN(r.Solution.NextWindowUT)
+                && !double.IsNaN(r.Solution.P) && r.Solution.P > 0.0)
+            {
+                r.PhaseAnchorUT = r.Solution.NextWindowUT;
+                r.EffectiveCadence = QuantizeCadenceToMultipleOfP(cadence, r.Solution.P);
+                r.EffectiveOverlapCadence = QuantizeCadenceToMultipleOfP(overlapCadence, r.Solution.P);
+                r.PhaseLocked = true;
+
+                // 7d. Zero-drift per-window reschedule (docs/dev/plans/zero-drift-reschedule.md):
+                //     for a DRIFTING multi-constraint incommensurate config, replace the fixed
+                //     cadence with a NON-UNIFORM schedule so each relaunch is independently within
+                //     tolerance instead of accumulating drift. The schedule anchors on the TIGHTEST
+                //     constraint (the pad) for the densest attainable cadence, then THROTTLES down to
+                //     the player's requested relaunch period (minSpacing) - the player picks how
+                //     often to launch, never faster than physics allows. TryBuildRelaunchSchedule
+                //     returns no schedule for single-constraint / tidal-collapse / unsupported
+                //     configs (they keep the fixed cadence above, byte-identical).
+                // minSpacing = the throttle = `cadence` (the player's requested relaunch period,
+                // already raised to at least the span and floored at MinCycleDuration). FLOORING AT
+                // THE SPAN is the non-overlap guarantee: the schedule places consecutive launches
+                // >= minSpacing apart, and minSpacing >= span, so EVERY interval is >= span. That
+                // makes a scheduled unit non-overlapping BY CONSTRUCTION (UnitMemberOverlaps false),
+                // independent of the MinIntervalSeconds probe - which only sampled the first few
+                // launches and could otherwise miss a later short gap (review S1). Auto throttles to
+                // one mission instance per span (faithful windows >= span apart); an explicit period
+                // launches no more often than that. The realistic faithful gap (days for an
+                // inter-body mission) is >> span, so this floor only bites a pathological short-gap
+                // config (where it correctly merges to one-at-a-time single-instance playback).
+                double minSpacing = cadence;
+                // M4b phasing-loiter knob (docs/dev/plans/mission-loiter-knob.md): builder-side
+                // engagement rules 2 and 5 (a phasing run exists on the owner's own segments
+                // before the rendezvous/SOI guard; the extraction UT0 coincides with the span
+                // start). Rules 3/4 (anchor placement, shiftable partition) are checked inside
+                // TryBuildRelaunchSchedule on the same effective constraint list the schedule
+                // uses. A null input simply builds the schedule exactly as before (fail closed).
+                PhasingKnobInput knobInput = BuildPhasingKnobInput(
+                    committed, memberIndices, ownerIndex, extraction, spanStartUT, spanEndUT,
+                    bodyInfo, mission.Name);
+                if (MissionPeriodicity.TryBuildRelaunchSchedule(
+                        constraints, extraction.Support, extraction.UT0, referenceUT,
+                        bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
+                        extraction.LaunchBodyName, transitedBodyRotationMode, knobInput))
+                {
+                    // minSpacing >= span guarantees sched.MinIntervalSeconds >= span; this gate is a
+                    // defensive belt-and-suspenders that always passes for a built schedule.
+                    if (sched.MinIntervalSeconds >= span)
+                    {
+                        r.Schedule = sched;
+                        r.PhaseAnchorUT = sched.FirstLaunchUT;             // L_0 (>= the first-play floor)
+                        r.EffectiveCadence = Math.Max(span, sched.MinIntervalSeconds);
+                        r.EffectiveOverlapCadence = r.EffectiveCadence;       // >= span -> never overlaps
+                    }
+                    else
+                    {
+                        r.ScheduleRejectedForOverlap = true;                // (unreachable with the span floor)
+                    }
+                }
+            }
+            return r;
         }
 
         /// <summary>
@@ -2204,7 +2317,8 @@ namespace Parsek
                     mode, phaseAnchorUT, spanStartUT, cuts, bodyInfo,
                     windowSpacingSeconds: synodicPeriodSeconds,
                     launchBodyName: plan.LaunchBody,
-                    loopSlackSeconds: slack);
+                    loopSlackSeconds: slack,
+                    exoLockWaitCapSeconds: MissionPeriodicity.ExoLockWaitCapSeconds(bodyInfo));
             }
         }
 

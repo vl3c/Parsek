@@ -84,8 +84,8 @@ Not released yet.
 
 ### Fixed
 
-- **A looped mission relaunches only when a world it burned at without warp has turned back,**
-  so the burn meets its orbit. (LOOP-BODY-FIXED-PHASE-MISMATCH)
+- **A looped mission waits up to 120 days for a world it burned at without warp to turn back,**
+  so the burn meets its orbit; past that it keeps its schedule. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**

@@ -1,5 +1,11 @@
 schema = 1
 id = "V14M-ike-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# burns flown off rails at Duna and Ike now lock both turns (`Rotation(Duna) exo-body-
+# fixed`, `Rotation(Ike) exo-body-fixed`), and tidally locked Ike's turn collapses onto its
+# orbit, so the PhaseLock line reads `method=tidal-collapse` (was `single-orbital`). The
+# relaunch (9225915.926) and every epoch below are unchanged (production loop builder,
+# headless, stock body facts).
 # =====================================================================================
 # V14M: THE PLAYER WORKFLOW ON A **SAME-PARENT MOON TRANSFER FLOWN FROM ORBIT** - the
 # first loop subject in the suite whose recording is not rooted at Kerbin.
@@ -860,7 +866,7 @@ required  = [
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Ike\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "PhaseLock APPLIED: mission=.*method=tidal-collapse.*zeroDrift=no",
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Ike",
   # `seamSkipped=0` pinned (known-gate 17): a producer seam short-circuiting this

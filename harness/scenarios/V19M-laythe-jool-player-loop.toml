@@ -1,5 +1,14 @@
 schema = 1
 id = "V19M-laythe-jool-player-loop"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for Laythe's turn to line up with the burn flown off rails near it (first
+# relaunch 28870007.44 -> 29717026.56). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 28876187
+# -> 29723206.121, 28876307 -> 29723326.121, 28876507 -> 29723526.121, 28879764 ->
+# 29726783.121, 28879776 -> 29726795.121, 28881906 -> 29728925.121, 28929167 ->
+# 30731205.241, 28929287 -> 30731325.241, 28929487 -> 30731525.241, 28932745 ->
+# 30734783.241, 28932757 -> 30734795.241, 28934887 -> 30736925.241. The derivation notes
+# further down describe the old epochs.
 # =====================================================================================
 # 2026-11-10 RE-PIN BY PREDICTION TO THE MOON-ROOTED PHASE-LOCK CLOCK (commit bbdcf920,
 # todo MOON-TO-MOON-LOOP-NOT-RETIMED). THE NEXT FLIGHT OF THIS LANE IS THE READING RUN.
@@ -887,14 +896,14 @@ steps = [
   # CYCLE-1 SEAM BRACKET, strictly forward, straddling the Laythe->Jool SOI seam at
   # R1 + 6,359.641 = 28,835,980.425 (MEASURED clock) at -180 / -60 / +140 s. The ONE
   # cross-body seam this recording has. Flown: each lands 0.425 s early of intent.
-  { cmd = "TimeJump", args = { ut = "28876187" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "28876307" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "28876507" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "29723206.121" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "29723326.121" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "29723526.121" }, expect = "OK", budget = 300 },
   # CYCLE-1 COAST EPOCH: MEASURED at 69.999% through the replayed 4,799.86 s Jool coast
   # (seg#6, replayed [28,836,018.140, 28,840,818.003]), 1,440.00 s clear of its end.
   # This is where the forty-tick block runs - see header section 4 for why the coast
   # rather than the tail, and for the corrected mechanism.
-  { cmd = "TimeJump", args = { ut = "28879764" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "29726783.121" }, expect = "OK", budget = 300 },
   # ============================================================================
   # THE CENSUS-PACING DWELL BLOCK - 40 x RecordingState, V16M's verbatim and PROVEN
   # machinery: its reading run emitted the census MEASURING line at BOTH arrivals,
@@ -909,14 +918,14 @@ steps = [
   # ============================================================================
   # 1x FLIGHT time to UT 28879776: 12 s after the jump, census pacing, two 5 s rate-limit windows of wall time (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "28879776", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "29726795.121", maxRate = "1" }, expect = "OK", budget = 120 },
   # CYCLE-1 TAIL READ: MEASURED replay offset 11,899.215 off R1, replaying recorded UT
   # 28,828,925.772 - i.e. 104.878 s past the segment-less tail start (28,828,820.894,
   # the last ORBIT_SEGMENT's end), 91.242 s short of the last POINT and 86.938 s past
   # the capture burn's cut - so the ghost of instance 1 is on the FINAL circular park,
   # which is the orbit the observer is sitting in. This is the epoch section 7's comb is
   # evaluated at.
-  { cmd = "TimeJump", args = { ut = "28881906" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "29728925.121" }, expect = "OK", budget = 300 },
   # STEP 3: "Watch", auto-select over all committed recordings. PINNED REJECTED on the
   # comb arithmetic in header section 7 (minimum separation 37.306 Mm = 124.4x the
   # 300 km `WatchEnterCutoffMeters`, with the Laythe-park family floored at 867 km =
@@ -933,18 +942,18 @@ steps = [
   # CYCLE-2 SEAM BRACKET, the same -180 / -60 / +140 offsets about the cycle-2 seam at
   # R2 + 6,359.641 = 28,847,972.242 (MEASURED). Flown: each lands 2.242 s early of
   # intent, the largest deviation in the table and still inside a 120 s bracket.
-  { cmd = "TimeJump", args = { ut = "28929167" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "28929287" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "28929487" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30731205.241" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30731325.241" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30731525.241" }, expect = "OK", budget = 300 },
   # CYCLE-2 COAST EPOCH: the same +9,757.240 offset off the cycle-2 relaunch. The
   # instance-21 = instance-1 + span identity makes this the SECOND SAMPLE OF THE SAME
   # LEG, so both cycles carry the identical instrument.
-  { cmd = "TimeJump", args = { ut = "28932745" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30734783.241" }, expect = "OK", budget = 300 },
   # 1x FLIGHT time to UT 28932757: 12 s after the jump, census pacing, two 5 s rate-limit windows of wall time (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "28932757", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30734795.241", maxRate = "1" }, expect = "OK", budget = 120 },
   # CYCLE-2 TAIL READ: the same +11,900 offset off the cycle-2 relaunch.
-  { cmd = "TimeJump", args = { ut = "28934887" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30736925.241" }, expect = "OK", budget = 300 },
   # STEP 5: "Watch" again, same pinned verdict on a WORSE separation (48.202 Mm, and the
   # escape sub-family excluded on both branches at this cycle). A DIFFERENT verdict
   # between the two attempts would itself be the reading.

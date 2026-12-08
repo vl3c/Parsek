@@ -1,5 +1,11 @@
 schema = 1
 id = "V4-player-loop-workflow"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# replay now holds 2282.1 s at the Duna arrival so Duna's turn lines up with the burn flown
+# off rails there (relaunch unchanged; epochs after the arrival move by the hold). Every
+# fixed epoch below was re-derived with the production loop builder (headless, stock body
+# facts) at the same replay moment: 28781320 -> 28783602.1, 28812941 -> 28815223.1. The
+# derivation notes further down describe the old epochs.
 # =====================================================================================
 # V4: THE PLAYER WORKFLOW, END TO END, UNATTENDED -- the first run that drives the
 # actual sequence a human performs after a mission is in the can:
@@ -322,12 +328,12 @@ steps = [
   # observer could ever do with it.
   { cmd = "TimeJump", args = { ut = "28781000" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "28781120" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "28781320" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "28783602.1" }, expect = "OK", budget = 300 },
   # THE PARKED-TAIL EPOCH: D0 + 4,416,912.223. Here the ghost is flying the
   # recorded Duna park - the ONLY epoch in the whole cycle where the auto-select's
   # body test can pass for a Duna-parked observer, so it is the only place the
   # watchable-chord question can actually be asked.
-  { cmd = "TimeJump", args = { ut = "28812941" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "28815223.1" }, expect = "OK", budget = 300 },
   # STEP 4: "Watch" again, same auto-select. PREDICTED REJECTED, and MEASURED
   # REJECTED at 643,913 m.
   # THE REFUSING TERM IS THE RANGE TERM, RE-POINTED 2026-08-28. This comment used to

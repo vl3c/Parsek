@@ -136,7 +136,8 @@ namespace Parsek.Reaim
             IBodyInfo bodyInfo,
             double windowSpacingSeconds = double.NaN,
             string launchBodyName = null,
-            double loopSlackSeconds = double.NaN)
+            double loopSlackSeconds = double.NaN,
+            double exoLockWaitCapSeconds = double.NaN)
         {
             if (bodyInfo == null || string.IsNullOrEmpty(targetBody))
                 return ArrivalHoldResult.None;
@@ -162,7 +163,8 @@ namespace Parsek.Reaim
             {
                 return ComputeJointArrivalHold(
                     destSet, targetBody, recordedArrivalUT, mode, phaseAnchorUT, spanStartUT,
-                    loiterCuts, bodyInfo, windowSpacingSeconds, launchBodyName, loopSlackSeconds);
+                    loiterCuts, bodyInfo, windowSpacingSeconds, launchBodyName, loopSlackSeconds,
+                    exoLockWaitCapSeconds);
             }
 
             // Moon configuration hold: the M-MIS-6 multi-moon (Jool-class) shape (2+ constrained
@@ -223,6 +225,18 @@ namespace Parsek.Reaim
             if (!(w > 0.0) || double.IsInfinity(w))
                 return ArrivalHoldResult.None;  // already aligned (w == 0) or degenerate: no hold
 
+            // Exo-lock wait cap (owner ruling 2026-12-08, todo LOOP-BODY-FIXED-PHASE-MISMATCH): a
+            // rotation hold that exists only because a capture burn was flown off rails near the
+            // target (no landing) is not taken past the cap. Without that lock the arrival takes no
+            // hold, so the arrival keeps today's timing and the burn keeps its offset, amber.
+            if (!isStationHold && destSet.DestRotationFromExoBodyFixed
+                && IsOverExoLockWaitCap(w, exoLockWaitCapSeconds))
+            {
+                string reason = MissionPeriodicity.FormatExoLockCapReason(targetBody, w, exoLockWaitCapSeconds);
+                LogExoLockHoldCapped(targetBody, w, exoLockWaitCapSeconds, "rotation hold");
+                return ArrivalHoldResult.NoneWithAmber(reason);
+            }
+
             ArrivalHoldResult single = ArrivalHoldResult.None;
             single.HoldSeconds = w;
             single.HoldAtUT = recordedArrivalUT;
@@ -231,6 +245,41 @@ namespace Parsek.Reaim
             single.IsStationHold = isStationHold;
             single.AlignAnchorPid = isStationHold ? destSet.StationAnchorPid : 0;
             return single;
+        }
+
+        // The joint hold's whole-station-period budget: the constant cap, clamped down by the loop
+        // slack (cadence - compressed span) so the clock's defensive hold clamp can never silently
+        // truncate a within-budget joint hold. Base hold < tSta, extension <= maxWhole*tSta.
+        private static int MaxJointWholePeriodsWithinSlack(double tSta, double loopSlackSeconds)
+        {
+            int maxWhole = DestinationArrivalSolver.MaxJointHoldWholePeriods;
+            if (!double.IsNaN(loopSlackSeconds) && !double.IsInfinity(loopSlackSeconds))
+            {
+                long slackPeriods = (long)System.Math.Floor(loopSlackSeconds / tSta) - 1;
+                if (slackPeriods < maxWhole)
+                    maxWhole = (int)System.Math.Max(0, slackPeriods);
+            }
+            return maxWhole;
+        }
+
+        /// <summary>True when an exo-driven arrival hold of <paramref name="holdSeconds"/> is over
+        /// the exo-lock wait cap (<see cref="MissionPeriodicity.ExoLockMaxWaitHomeSolarDays"/>
+        /// home-world solar days). An unknown cap caps nothing. Pure.</summary>
+        internal static bool IsOverExoLockWaitCap(double holdSeconds, double capSeconds)
+        {
+            return !MissionPeriodicity.ExoLockWaitWithinCap(holdSeconds, 0.0, capSeconds, out double _);
+        }
+
+        private static void LogExoLockHoldCapped(string targetBody, double holdSeconds, double capSeconds, string what)
+        {
+            if (MissionPeriodicity.SuppressLogging)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info("ReaimArrival",
+                "exo lock wait over the cap: body=" + (targetBody ?? "?") + " " + what +
+                " wait=" + holdSeconds.ToString("F0", ic) + "s cap=" + capSeconds.ToString("F0", ic) +
+                "s (" + MissionPeriodicity.ExoLockMaxWaitHomeSolarDays.ToString("F0", ic) +
+                " home solar days); the arrival keeps its timing without the exo lock (amber)");
         }
 
         /// <summary>
@@ -291,7 +340,8 @@ namespace Parsek.Reaim
             IBodyInfo bodyInfo,
             double windowSpacingSeconds,
             string launchBodyName,
-            double loopSlackSeconds)
+            double loopSlackSeconds,
+            double exoLockWaitCapSeconds = double.NaN)
         {
             var ic = CultureInfo.InvariantCulture;
             double tSta = destSet.StationPeriodSeconds;
@@ -351,14 +401,32 @@ namespace Parsek.Reaim
                 && MissionPeriodicity.IsTransitedBodyRotation(rotConstraint.Value, launchBodyName);
             bool tidal = System.Math.Abs(tRot - tSta)
                 <= DestinationArrivalSolver.PeriodEqualityRelTolerance * System.Math.Max(1.0, tSta);
-            if (rotationDropped || tidal)
+            // Exo-lock wait cap (owner ruling 2026-12-08): a rotation that comes only from an
+            // off-rails capture burn (no landing) may extend the station hold by whole station
+            // periods only while the longest such hold, (budget + 1) station periods, stays within
+            // the cap; past it the arrival keeps the plain station hold it has without that
+            // rotation, amber.
+            string exoCapAmber = null;
+            if (rotConstraint.Value.FromExoBodyFixed && !rotationDropped && !tidal)
+            {
+                double worstJointHold = (MaxJointWholePeriodsWithinSlack(tSta, loopSlackSeconds) + 1) * tSta;
+                if (IsOverExoLockWaitCap(worstJointHold, exoLockWaitCapSeconds))
+                {
+                    exoCapAmber = MissionPeriodicity.FormatExoLockCapReason(
+                        targetBody, worstJointHold, exoLockWaitCapSeconds);
+                    LogExoLockHoldCapped(targetBody, worstJointHold, exoLockWaitCapSeconds, "joint station hold");
+                }
+            }
+            if (rotationDropped || tidal || exoCapAmber != null)
             {
                 double wSta = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
                     recordedArrivalUT,
                     phaseAnchorUT + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT),
                     tSta);
                 if (!(wSta > 0.0) || double.IsInfinity(wSta))
-                    return ArrivalHoldResult.None; // already aligned or degenerate: no hold
+                    return exoCapAmber != null
+                        ? ArrivalHoldResult.NoneWithAmber(exoCapAmber)
+                        : ArrivalHoldResult.None; // already aligned or degenerate: no hold
                 ArrivalHoldResult degen = ArrivalHoldResult.None;
                 degen.HoldSeconds = wSta;
                 degen.HoldAtUT = recordedArrivalUT;
@@ -366,11 +434,13 @@ namespace Parsek.Reaim
                 degen.Applied = true;
                 degen.IsStationHold = true;
                 degen.AlignAnchorPid = destSet.StationAnchorPid;
+                degen.AmberReason = exoCapAmber;
                 if (!MissionPeriodicity.SuppressLogging)
                 {
                     ParsekLog.Verbose("ReaimArrival",
                         "joint-hold degenerate to station hold: dest='" + (targetBody ?? "?") +
-                        "' reason=" + (rotationDropped ? "rotation-dropped(Drop)" : "tidal-collapse") +
+                        "' reason=" + (rotationDropped ? "rotation-dropped(Drop)"
+                            : tidal ? "tidal-collapse" : "exo-lock-wait-cap") +
                         " Tsta=" + tSta.ToString("R", ic) + "s Trot=" + tRot.ToString("R", ic) + "s");
                 }
                 return degen;
@@ -380,13 +450,7 @@ namespace Parsek.Reaim
             // measured (cadence - compressed span) so the clock's defensive hold clamp can never
             // silently truncate a within-budget joint hold. Base hold < tSta, extension <=
             // maxWhole*tSta => worst hold < (maxWhole+1)*tSta must fit in the slack.
-            int maxWhole = DestinationArrivalSolver.MaxJointHoldWholePeriods;
-            if (!double.IsNaN(loopSlackSeconds) && !double.IsInfinity(loopSlackSeconds))
-            {
-                long slackPeriods = (long)System.Math.Floor(loopSlackSeconds / tSta) - 1;
-                if (slackPeriods < maxWhole)
-                    maxWhole = (int)System.Math.Max(0, slackPeriods);
-            }
+            int maxWhole = MaxJointWholePeriodsWithinSlack(tSta, loopSlackSeconds);
             if (maxWhole <= 0)
                 return ArrivalHoldResult.NoneWithAmber(
                     "landing rotation + station rendezvous at '" + (targetBody ?? "?") +

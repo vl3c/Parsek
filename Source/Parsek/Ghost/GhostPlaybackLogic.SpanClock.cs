@@ -182,7 +182,8 @@ namespace Parsek
                 int arrivalJointMaxWholeHoldPeriods = 0,
                 string transferMemberRecordingId = null,
                 IReadOnlyList<LoopSeamMarker> seamMarkers = null,
-                double renderSpanEndUT = double.NaN)
+                double renderSpanEndUT = double.NaN,
+                string exoLockAmberReason = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -218,6 +219,7 @@ namespace Parsek
                 TransferMemberRecordingId = transferMemberRecordingId;
                 SeamMarkers = seamMarkers;
                 RenderSpanEndUT = renderSpanEndUT > spanEndUT ? renderSpanEndUT : spanEndUT;
+                ExoLockAmberReason = exoLockAmberReason;
             }
 
             /// <summary>
@@ -389,6 +391,16 @@ namespace Parsek
             /// Null on every other unit. Transient like the unit itself (never persisted).
             /// </summary>
             internal string ArrivalAmberReason { get; }
+
+            /// <summary>
+            /// The exo-lock wait cap's AMBER reason (owner ruling 2026-12-08, todo
+            /// LOOP-BODY-FIXED-PHASE-MISMATCH): set when lining up an exo-body-fixed rotation lock
+            /// would wait longer than <see cref="MissionPeriodicity.ExoLockMaxWaitHomeSolarDays"/>
+            /// home-world solar days beyond the window without it, so the unit kept that window and
+            /// the burn near the body keeps its offset. Display-only (the Missions window joins it
+            /// into the next-launch warning). Null on every other unit; never persisted.
+            /// </summary>
+            internal string ExoLockAmberReason { get; }
 
             /// <summary>
             /// The launch body's sidereal rotation period T_sid (seconds) used by the PER-LOOP LAUNCH

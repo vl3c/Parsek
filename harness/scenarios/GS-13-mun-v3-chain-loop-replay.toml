@@ -1,5 +1,13 @@
 schema = 1
 id = "GS-13-mun-v3-chain-loop-replay"
+# RE-PINNED 2026-12-08 for LOOP-BODY-FIXED-PHASE-MISMATCH, prediction not yet flown: the
+# loop now waits for the Mun's turn to line up with the burn flown off rails near it (first
+# relaunch 280178.50 -> 1249902.63). Every fixed epoch below was re-derived with the
+# production loop builder (headless, stock body facts) at the same replay moment: 280340 ->
+# 1250064.125, 280366 -> 1250090.125, 280428 -> 1250152.125, 280454 -> 1250178.125, 282000
+# -> 1251724.125, 282026 -> 1251750.125, 301720 -> 1271444.125, 301746 -> 1271470.125. The
+# derivation notes further down describe the old epochs.
+# The `firstLaunch=` and `relaunchUt=` pins move with the first window (`124990x`).
 # =====================================================================================
 # GS-13: A GHOST REPLAYS STRAIGHT THROUGH THE FOUR SPLIT-RULE-VERSION-3 CUTS.
 #
@@ -138,18 +146,18 @@ steps = [
   { cmd = "MissionConfig",     args = { tree = "5a01c21e67be41d58226c5076109f66c", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "5a01c21e67be41d58226c5076109f66c" }, expect = "OK", budget = 300 },
   # cut 1 (recorded 213.080, ascent -> circularization) plays at 280355.607
-  { cmd = "WarpToUT", args = { ut = "280340" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "280366", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1250064.125" },                                       expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1250090.125", maxRate = "1" },                        expect = "OK", budget = 120 },
   # cut 2 (recorded 300.774, circularization -> orbit) plays at 280443.301
-  { cmd = "WarpToUT", args = { ut = "280428" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "280454", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1250152.125" },                                       expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1250178.125", maxRate = "1" },                        expect = "OK", budget = 120 },
   # cut 3 (recorded 1872.794, orbit -> transfer) plays at 282015.321
-  { cmd = "WarpToUT", args = { ut = "282000" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "282026", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1251724.125" },                                       expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1251750.125", maxRate = "1" },                        expect = "OK", budget = 120 },
   # cut 4 (recorded 21593.121, transfer -> Mun orbit) plays at 301735.648; the warp to it
   # carries the whole Kerbin->Mun coast and the Mun SOI entry with the map open
-  { cmd = "WarpToUT", args = { ut = "301720" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "301746", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1271444.125" },                                       expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1271470.125", maxRate = "1" },                        expect = "OK", budget = 120 },
   { cmd = "ExitMapView",                                                              expect = "OK", budget = 60 },
   { cmd = "FlushAndQuit",                                                             expect = "OK" },
 ]
@@ -173,8 +181,8 @@ required  = [
   "SetLoopEnabled: loop ON for 'Kerbal X' \\(tree=5a01c21e67be41d58226c5076109f66c\\)",
   "missionconfig applied: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c loop=True [^\\r\\n]*unitBuilt=True ",
   "MissionLoopUnit: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c members=5 [^\\r\\n]*spanDur=21616\\.8[0-9]* unit=Sec cadence=280142\\.5[0-9]* [^\\r\\n]*overlaps=no ",
-  "PhaseLock APPLIED: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c [^\\r\\n]*zeroDrift=yes firstLaunch=28017[0-9]\\.[0-9]+ [^\\r\\n]*scheduleWithinTol=yes",
-  "startloopplayback initiated: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c relaunchUt=28017[0-9]\\.",
+  "PhaseLock APPLIED: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c [^\\r\\n]*zeroDrift=yes firstLaunch=124990[0-9]\\.[0-9]+ [^\\r\\n]*scheduleWithinTol=yes",
+  "startloopplayback initiated: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c relaunchUt=124990[0-9]\\.",
   "startloopplayback complete: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c ",
   "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "Chain-loop unit owner=[0-9]+ first evaluation: camera-live member #[0-9]+ at loopUT=",

@@ -279,6 +279,62 @@ namespace Parsek.Tests
             Assert.False(off.Applied);
         }
 
+        [Fact]
+        public void ExoBodyFixedPlanetRotation_HoldOverTheCap_IsNotTaken()
+        {
+            // Owner ruling 2026-12-08: an exo-driven arrival hold longer than the exo-lock wait
+            // cap (120 home-world solar days) is not taken: the arrival keeps its timing, amber,
+            // with one line naming the body, the would-be wait and the cap.
+            var trip = new List<PhaseConstraint>
+            {
+                Rotation("Kerbin", 21549.4), Orbital("Duna"), ExoRotation("Duna", IkeOrbit),
+            };
+            var free = Compute(trip);
+            Assert.True(free.Applied);
+            double hold = free.HoldSeconds;
+            Assert.True(hold > 2.0, "the fixture must need a real hold");
+
+            var under = ComputeCapped(trip, hold + 1.0);
+            Assert.True(under.Applied);
+            Assert.Equal(hold, under.HoldSeconds, 6);
+            Assert.DoesNotContain(logLines, l => l.Contains("exo lock wait over the cap"));
+
+            var over = ComputeCapped(trip, hold - 1.0);
+            Assert.False(over.Applied);
+            Assert.Equal(0.0, over.HoldSeconds, 6);
+            Assert.NotNull(over.AmberReason);
+            Assert.Contains("Duna", over.AmberReason);
+            Assert.Contains("-day limit", over.AmberReason);
+            Assert.Contains(logLines, l => l.Contains("[ReaimArrival]")
+                && l.Contains("exo lock wait over the cap") && l.Contains("body=Duna"));
+        }
+
+        [Fact]
+        public void LandingRotationHold_IsNeverCapped()
+        {
+            // A landing's rotation hold is the shipped one and the cap never reads it: the same
+            // planet's turn from a landing, under a cap far below the hold, is still taken.
+            var trip = new List<PhaseConstraint>
+            {
+                Rotation("Kerbin", 21549.4), Orbital("Duna"), Rotation("Duna", IkeOrbit),
+            };
+            var free = Compute(trip);
+            Assert.True(free.Applied);
+            var capped = ComputeCapped(trip, 1.0);
+            Assert.True(capped.Applied);
+            Assert.Equal(free.HoldSeconds, capped.HoldSeconds, 6);
+            Assert.DoesNotContain(logLines, l => l.Contains("exo lock wait over the cap"));
+        }
+
+        private static ArrivalHoldPlanner.ArrivalHoldResult ComputeCapped(
+            List<PhaseConstraint> constraints, double capSeconds)
+        {
+            return ArrivalHoldPlanner.ComputeArrivalHold(
+                constraints, "Duna", 1.0e6, TransitedBodyRotationMode.Loose, 350.0, 0.0, null,
+                new DunaFake(), windowSpacingSeconds: KerbinDunaSynodic, launchBodyName: "Kerbin",
+                loopSlackSeconds: 1.0e7, exoLockWaitCapSeconds: capSeconds);
+        }
+
         // === Honest declines ==================================================================
 
         [Fact]
