@@ -1026,6 +1026,24 @@ class FakeKspSmokeTests(unittest.TestCase):
             return run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
                                    prior_boot_crashed=False, logger=self.logger)
 
+    # ---- FrameProbe (the map icons cost check) ------------------------------
+
+    def test_frame_probe_lines_meet_label_and_frames_contracts(self):
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-frameprobe"
+        steps = spec["driver"]["steps"]
+        for label in ("all-on", "all-off"):
+            steps.insert(len(steps) - 1, {"cmd": "FrameProbe",
+                                          "args": {"label": label, "frames": "600"},
+                                          "expect": "OK"})
+        spec["expectations"]["logContracts"]["required"] += [
+            "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-on frames=600 ",
+            "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-off frames=600 ",
+        ]
+        result = run.run_attempt(spec, self.instance, self.tmp, FakeRuntime("pass"), attempt=1,
+                                 prior_boot_crashed=False, logger=self.logger)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("reason"))
+
     SOAK_BLOCK = {"gating": True, "probes": "soak-c", "warmup": 2, "minProbes": 8,
                   "counts": ["recordings", "vessels"],
                   "growth": {"gcBytes": 8000000, "saveBytesNet": 65536}}

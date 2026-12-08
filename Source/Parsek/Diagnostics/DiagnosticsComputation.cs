@@ -844,8 +844,18 @@ namespace Parsek
 
             ParsekLog.WarnRateLimited("Diagnostics", "playback-budget",
                 string.Format(Inv,
-                    "Playback frame budget exceeded: {0}ms ({1} ghosts, warp: {2}x)",
-                    totalMs.ToString("F1", Inv), ghostsProcessed, warpRate.ToString("F0", Inv)),
+                    "Playback frame budget exceeded: {0}ms ({1} ghosts, warp: {2}x)"
+                    + " phases[mainLoop={3}ms spawn={4}ms destroy={5}ms deferred={6}ms"
+                    + " observability={7}ms] trajectories={8} gcCollections={9}",
+                    totalMs.ToString("F1", Inv), ghostsProcessed, warpRate.ToString("F0", Inv),
+                    (phases.mainLoopMicroseconds / 1000.0).ToString("F2", Inv),
+                    (phases.spawnMicroseconds / 1000.0).ToString("F2", Inv),
+                    (phases.destroyMicroseconds / 1000.0).ToString("F2", Inv),
+                    ((phases.deferredCreatedEventsMicroseconds
+                        + phases.deferredCompletedEventsMicroseconds) / 1000.0).ToString("F2", Inv),
+                    (phases.observabilityCaptureMicroseconds / 1000.0).ToString("F2", Inv),
+                    phases.trajectoriesIterated,
+                    phases.gcCollectionsDuringFrame),
                 30.0);
 
             if (!s_playbackBreakdownOneShotFired)
@@ -967,7 +977,7 @@ namespace Parsek
                         + " meanPerTraj={4} meanPerDispatch={5}"
                         + " deferredCreated={6}ms ({7} evts) deferredCompleted={8}ms ({9} evts)"
                         + " observabilityCapture={10}ms explosionCleanup={11}ms"
-                        + " spawn={12}ms destroy={13}ms ghosts={14} warp={15}x",
+                        + " spawn={12}ms destroy={13}ms ghosts={14} warp={15}x gcCollections={16}",
                         totalMs.ToString("F1", Inv),
                         (phases.mainLoopMicroseconds / 1000.0).ToString("F2", Inv),
                         phases.trajectoriesIterated,
@@ -983,7 +993,8 @@ namespace Parsek
                         (phases.spawnMicroseconds / 1000.0).ToString("F2", Inv),
                         (phases.destroyMicroseconds / 1000.0).ToString("F2", Inv),
                         ghostsProcessed,
-                        warpRate.ToString("F0", Inv)));
+                        warpRate.ToString("F0", Inv),
+                        phases.gcCollectionsDuringFrame));
             }
 
             // Bug #581: hybrid-spike breakdown. The 2026-04-25 playtest's only

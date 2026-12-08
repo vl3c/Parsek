@@ -62,6 +62,7 @@ namespace Parsek.Tests
         [InlineData("GoToTrackingStation")]
         [InlineData("LeaveTrackingStation")]
         [InlineData("MemoryProbe")]
+        [InlineData("FrameProbe")]
         [InlineData("PlaceBeside")]
         [InlineData("CleanVessel")]
         [InlineData("ReFlyRevert")]
@@ -253,7 +254,9 @@ namespace Parsek.Tests
             // Rewatch is ADDITIVE (70 -> 71; reserved unchanged at 4): Mission Rewatch step 1.
             // CleanVessel is ADDITIVE (71 -> 72; reserved unchanged at 4): stock's auto-clean
             // of a named unloaded vessel, the recovery that can run during a live Re-Fly.
-            Assert.Equal(72, TestCommandVerbs.ImplementedVerbNames.Count);
+            // FrameProbe is ADDITIVE (72 -> 73; reserved unchanged at 4): the map icons step 12
+            // cost check (frame time and three timed Parsek passes).
+            Assert.Equal(73, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 
