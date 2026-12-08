@@ -1,0 +1,180 @@
+schema = 1
+id = "LF-4-ksc-fall-per-launch"
+tier = "operator"
+# =====================================================================================
+# LF-4: A LOOPED MISSION'S PREDICTED FALL AT THE SPACE CENTER: ONE COPY PER LAUNCH, EACH
+# TO ITS OWN IMPACT WITH ITS EXPLOSION, AS IN FLIGHT.
+# AUTHORED 2026-12-08; first flight `2026-12-08_1945` INVALID on a spec premise (MissionConfig sent
+# at the Space Center); LIVE-PROVEN `2026-12-08_2018` PASS attempt 1 on the fixed route.
+# =====================================================================================
+#
+# WHAT IT PROVES (todo LOOP-FALL-KSC-TS-SINGLE-COPY, first two bullets; owner ruling R4c
+# fixed the flight scene, LF-3 proves it there). In a loop that does not overlap itself the
+# Space Center drew ONE copy of a falling member: the next relaunch cut a fall still in the
+# air, and a fall that ended inside the wait vanished with no explosion. Now a falling member
+# of a uniform unit runs the flight engine's per-launch schedule at the Space Center
+# (`GhostPlaybackLogic.MemberFallUsesOverlapSchedule`, the unit's launch cadence, copies to
+# their own end):
+#   1. stage A, a 300 s period longer than the ~121 s fall: each half's cycle-0 copy ends AT
+#      its impact with its explosion (`Explosion for ghost #N`, KSCGhost) and its expiry
+#      line, before the second launch. The old build hid it there with no ending.
+#   2. stage B, a 15 s period under the fall: several copies of each half are in the air at
+#      once and each ends at its impact (two expiries of different cycles per half). The old
+#      build never drew an overlap copy for a unit that does not overlap itself.
+#
+# THE HOST AND THE RECORDING: LF-3's, verbatim up to the pad warp (ASR-8's
+# `gs1-armed-chute-drop`, the probe-cored GS1 booster dropped 62 km above the pad, both
+# halves Destroyed near the pad at ~148). The Jumping Flea flight to UT 165 is kept: stock
+# deletes the real halves in flight (unloaded below the 1 kPa line), so no real vessel is
+# left behind the ghosts. Then ExitToSpaceCenter, and every loop stage runs at the Space
+# Center at 10x (never above: past 50x the KSC hides the meshes, past 10x it skips an
+# unseen explosion).
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - `missionconfig error ... unknown-tree`: the verb seeds the default mission itself
+#     (EnsureDefaultsForTrees); read the `MissionLoopUnit:` line.
+#   - the 15 s re-arm runs in a short Runway flight because MissionConfig is FLIGHT-only;
+#     if LaunchFromEditor refuses, read its `launchfromeditor refused reason=` line.
+#   - no `Mission fall unit` line on KSCGhost: the unit read the fall as an overlap
+#     (`overlaps=yes`) or as non-uniform; read the `MissionLoopUnit:` line's tokens.
+#   - stage A's expiry after its end mark: the anchor fell on a later 5 s lock; move
+#     WarpToUT 320 later, never past ~460 (the second launch).
+#   - an explosion missing but the expiry present: read `Explosion skipped for ghost` (warp
+#     above 10x) and `KSC explosion using last valid ghost pose` (no pose at the end).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) LF-3's flight is
+# reused step for step; its stages run in FLIGHT, so the Space Center half cannot ride in it
+# without dropping LF-3's flight-scene gates; (2) explicit-UT WarpToUT waits only; (3) the
+# dwells are one fall and one fall plus five launches; (4) n/a; (5) n/a; (6) deterministic
+# seam steps, a refused verb fails the run, retry `once` while unflown; (7) recordings 2..3,
+# tightened after the first flight; (8) operator until flown; (9) flight_efficiency.py after
+# the first green flight.
+# =====================================================================================
+description = "Todo LOOP-FALL-KSC-TS-SINGLE-COPY: on gs1-armed-chute-drop a probe-cored booster is dropped 62 km above the pad and committed while both halves fall (LF-3's recording); back at the Space Center the mission is looped at 300 s (each half's copy ends at its impact with its explosion before the next launch) and at 15 s (several copies of each half fall at once, each to its own impact): the Space Center draws a fall per launch, as flight does."
+instanceProfile = "stock-minimal"
+tags = ["LF", "LF-4", "loop-playback", "predicted-tail", "controlled-child", "scene-ksc",
+        "kerbin", "sandbox", "pending-flight", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs1-armed-chute-drop"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+
+  # ---- the drop, committed with both halves in the air (ASR-8's shape, chutes stowed) ----
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  { cmd = "PartAction",        args = { button = "decouple", part = "Decoupler.1", partPid = "1500054019" }, expect = "OK" },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "36", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",       args = { kind = "committed" }, label = "c0",             expect = "OK" },
+
+  # ---- the viewpoint on the pad, past both impacts ----
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Jumping Flea" },     expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "flea",       expect = "OK", budget = 180 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "165", maxRate = "10" },                   expect = "OK", budget = 180 },
+
+
+  # ---- stage A is armed here: the seam's MissionConfig runs in FLIGHT only (first flight
+  # `2026-12-08_1945`: sent at the Space Center it DEFERRED `not-in-flight` to its budget) ----
+  { cmd = "MissionConfig",     args = { tree = "${c0.rec0tree}", loop = "true", unit = "sec", intervalSeconds = "300" }, expect = "OK" },
+
+  # ---- back to the Space Center: every loop stage below plays there ----
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+
+  # ---- stage A: the period above the fall ----
+  { cmd = "MissionMark",       args = { label = "lf4-stage-a" },                        expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "320", maxRate = "10" },                   expect = "OK", budget = 240 },
+
+  # ---- a short flight only to re-arm the loop at 15 s (SE-1's editor route to the Runway,
+  # so the Flea left on or near the pad cannot obstruct the launch; nothing is recorded) ----
+  { cmd = "GoToEditor",        args = { facility = "SPH", craft = "Kerbal X" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "rearm",      expect = "OK", budget = 180 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "MissionConfig",     args = { tree = "${c0.rec0tree}", loop = "true", unit = "sec", intervalSeconds = "15" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+
+  # ---- stage B: the period above the recorded span, the fall far above the period ----
+  { cmd = "MissionMark",       args = { label = "lf4-stage-b" },                        expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "500", maxRate = "10" },                   expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "lf4-end" },                            expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D6  = ["basic-playback"]
+D11 = ["whole-mission-loop"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+# Pins predicted from the code and LF-3's timing; all matched on `2026-12-08_2018` (stage A one
+# explosion + cycle-0 expiry per half; stage B cycles 0..3 per half; recordings exactly 2).
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
+  "MissionLoopUnit: [^\\r\\n]*members=2 [^\\r\\n]*unit=Sec cadence=300 overlapCadence=300 overlaps=no [^\\r\\n]*fallMembers=2 fallOverlaps=no",
+  # The Space Center routes each falling half onto the per-launch schedule.
+  "\\[KSCGhost\\] Mission fall unit owner=[0-9]+ member #[0-9]+ launchCadence=300\\.00 [^\\r\\n]*- one copy per launch, each to its own end",
+  # STAGE A: each half's cycle-0 copy ends at its impact with its explosion, before stage B.
+  "MISSIONMARK label=lf4-stage-a(?:(?!MISSIONMARK label=lf4-stage-b)[\\s\\S])*?\\[KSCGhost\\] Explosion for ghost #([0-9]+) \"GS1 Auto-Chute Booster Probe\" vesselLength=(?:(?!MISSIONMARK label=lf4-stage-b)[\\s\\S])*?\\[KSCGhost\\] Ghost #\\1 overlap cycle=0 expired, destroying(?:(?!MISSIONMARK label=lf4-stage-b)[\\s\\S])*?MISSIONMARK label=lf4-stage-b",
+  "MISSIONMARK label=lf4-stage-a(?:(?!MISSIONMARK label=lf4-stage-b)[\\s\\S])*?\\[KSCGhost\\] Explosion for ghost #([0-9]+) \"GS1 Auto-Chute Booster\" vesselLength=(?:(?!MISSIONMARK label=lf4-stage-b)[\\s\\S])*?\\[KSCGhost\\] Ghost #\\1 overlap cycle=0 expired, destroying(?:(?!MISSIONMARK label=lf4-stage-b)[\\s\\S])*?MISSIONMARK label=lf4-stage-b",
+  # STAGE B: launches every 15 s, the falls overlap, the Space Center keeps the cadence.
+  "MissionLoopUnit: [^\\r\\n]*members=2 [^\\r\\n]*unit=Sec cadence=15 overlapCadence=15 overlaps=no [^\\r\\n]*fallMembers=2 fallOverlaps=yes",
+  "\\[KSC\\] Loop cadence #[0-9]+ \"GS1 Auto-Chute Booster Probe\": requested=15\\.00s duration=1[12][0-9]\\.[0-9]+s cap=20 effective=15\\.00s \\(cycles=[89]\\) no adjustment",
+  "\\[KSCGhost\\] Mission fall unit owner=[0-9]+ member #[0-9]+ launchCadence=15\\.00 ",
+  # Two copies of each half, of different launches, reach their own impacts in stage B.
+  "MISSIONMARK label=lf4-stage-b(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Ghost #([0-9]+) overlap cycle=([0-9]+) expired, destroying(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Ghost #\\1 overlap cycle=(?!\\2 )[0-9]+ expired, destroying",
+  "MISSIONMARK label=lf4-stage-b(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Explosion for ghost #[0-9]+ \"GS1 Auto-Chute Booster Probe\" vesselLength=(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?MISSIONMARK label=lf4-end",
+  "MISSIONMARK label=lf4-stage-b(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Explosion for ghost #[0-9]+ \"GS1 Auto-Chute Booster\" vesselLength=(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?MISSIONMARK label=lf4-end",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig error",
+  # A raised cadence at the Space Center.
+  "\\[KSC\\] Loop cadence #[0-9]+ \"GS1 Auto-Chute Booster[^\"]*\": [^\\r\\n]*auto-adjusted",
+  # The old single copy: a falling half torn down by the span clock (cut at the relaunch or
+  # hidden at its impact) after the loop was armed.
+  "MISSIONMARK label=lf4-stage-a[\\s\\S]*Mission-loop unit member #[0-9]+ \"GS1 Auto-Chute Booster[^\"]*\" destroyed \\(outside its window / tail this frame\\)",
+]
+
+# REPORT-ONLY (gating absent): nothing spawns, and no Re-Fly machinery runs.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Destroyed = { min = 2 } }
+spawnedVessels = { max = 0 }
+
+[expectations.rewind]
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# LF-3's budget (5900) covers the same flight; this lane has one stage fewer and six more
+# short UI / setting steps. Expected wall ~150 s.
+budgetSeconds = 5900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
