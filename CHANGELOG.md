@@ -85,6 +85,8 @@ Not released yet.
 
 - **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**
   as its end. (TERMINAL-ORBIT-OLDER-THAN-LAST-BURN)
+- **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
+  (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.

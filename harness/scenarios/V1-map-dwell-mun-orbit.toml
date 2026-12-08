@@ -353,7 +353,8 @@ required  = ["Recording started",
              "Restored: recs=.* pendingScience=",
              "probe frame summary frame=\\d+ ghosts=[1-9][0-9]* sampled=[1-9][0-9]*",
              "faithful-parity summary sampled=[1-9][0-9]* overTolerance=[0-9]+",
-             "Arc clip pid=[0-9]+ hyperbolic=(?:True|False) [^\\n]*scene=FLIGHT clipFrom=head clipTo=(?:group|segment) clipFromUT=[0-9]+\\.[0-9] clipToUT=[0-9]+\\.[0-9]"]
+             "Arc clip pid=[0-9]+ hyperbolic=(?:True|False) [^\\n]*scene=FLIGHT clipFrom=head clipTo=(?:group|segment) clipFromUT=[0-9]+\\.[0-9] clipToUT=[0-9]+\\.[0-9]",
+             "SpawnAtPosition: degenerate orbit seed refused: vessel=\"B9 Upper B\" rec=b9-upper-b reason=velocity-zero sit=ORBITING"]
 # MAP LINES BY SECTION STEP 6 (design-map-lines-by-section.md 3.3 / 7.3, PRE-REGISTERED
 # 2026-12-04, MATCHED on its first flight `2026-12-04_2020`): the last required clause pins the
 # grouped open clip of the arc patch. In the SOI dwell the replaying B11 ghost's map vessel sits
@@ -376,7 +377,18 @@ required  = ["Recording started",
 # and it is the only hard line a real render/rewind defect on these first
 # flights must cross to red the run. No anomaly tokens, no overTolerance
 # forbid -- see the gating-discipline header.
-forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+# SPAWN-RESEED-FROM-ZERO-VELOCITY (PRE-REGISTERED 2026-12-08, not yet flown): the injected
+# b9-upper-b recording ends Orbiting with no recorded terminal orbit and a zero-velocity last
+# point, so its end spawn reaches SpawnAtPosition's no-override seed with |vel|=0. The four V1
+# flights the todo lists (2026-12-04_2020, _2136, 2026-12-05_0228, _0420) each logged 1 or 2
+# `Spawn-death detected` after stock's `B9 Upper B had a NaN Orbit and was removed.`. Now the seed is
+# refused before any orbit is built (the last required clause above, Spawner Warn) and the
+# caller falls back to the validated snapshot respawn on the snapshot's own 700 km orbit, so the
+# two forbidden clauses below must read zero. If the b9 preset ever gains recorded velocities the
+# required clause stops firing by design: re-derive it then, never drop the forbids.
+forbidden = ["\\[Parsek\\]\\[ERROR\\]",
+             "B9 Upper B had a NaN Orbit",
+             "Spawn-death detected: #[0-9]+ \"B9 Upper B\""]
 
 # The raw-Unity-exception scan (hlib.scan_unity_exceptions), ARMED AT ZERO on
 # EIGHT driver-valid readings, all 0: five collected logs in the failure
