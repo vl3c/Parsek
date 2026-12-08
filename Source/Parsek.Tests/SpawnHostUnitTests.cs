@@ -192,6 +192,10 @@ namespace Parsek.Tests
 
         // ================= extracted helpers =================
 
+        // Map icons step 9 moved this reader to the presence gate AND the terminal-orbit gate:
+        // a crash or a landing passes the first (its per-recording ghost keeps a map vessel for
+        // its life) but a chain-tip vessel rides the ending's orbit, which a ground ending lacks,
+        // so the values stay Orbiting / Docked / open only.
         [Fact]
         public void ChainTipGhostMapVessel_OpenOrbitingOrDockedOnly()
         {

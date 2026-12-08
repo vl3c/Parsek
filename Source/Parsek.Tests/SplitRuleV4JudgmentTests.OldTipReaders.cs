@@ -179,20 +179,21 @@ namespace Parsek.Tests
             Assert.True(ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(v3.Recordings["ot1"], false));
         }
 
-        // Design 5.4 audit, GhostMapPresence.ResolveMapPresenceEligibilityTerminal (TS, flight map
-        // and polyline eligibility): a linked old tip's kept Destroyed reads as a chain middle's
-        // (no terminal, eligible); the version-3 row keeps its own Destroyed and stays refused.
-        // catches: an old tip losing its map presence for its whole playback because of an
-        // ending its later flight dropped.
+        // Design 5.4 audit, GhostMapPresence.ResolveGhostProtoPresenceTerminal (TS, flight map
+        // and polyline presence): a linked old tip's kept Destroyed reads as a chain middle's
+        // (no terminal); the version-3 row keeps its own Destroyed, which the presence gate admits
+        // since map icons step 9 (a crash ghost keeps its map vessel for its life).
+        // catches: an old tip read with an ending its later flight dropped.
         [Fact]
         public void OldTipReader_MapPresenceEligibility_ReadsTheOldTipAsAMiddle()
         {
             RecordingTree v4 = OldTipShape(SplitRuleV4.Version, TerminalState.Destroyed, true);
-            TerminalState? t4 = GhostMapPresence.ResolveMapPresenceEligibilityTerminal(v4.Recordings["ot1"], out _);
-            Assert.True(GhostMapPresence.IsTerminalStateEligibleForMapPresence(t4));
+            TerminalState? t4 = GhostMapPresence.ResolveGhostProtoPresenceTerminal(v4.Recordings["ot1"]);
+            Assert.Null(t4);
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(t4));
             ResetStore();
             RecordingTree v3 = OldTipShape(3, TerminalState.Destroyed, true);
-            TerminalState? t3 = GhostMapPresence.ResolveMapPresenceEligibilityTerminal(v3.Recordings["ot1"], out _);
+            TerminalState? t3 = GhostMapPresence.ResolveGhostProtoPresenceTerminal(v3.Recordings["ot1"]);
             Assert.Equal(TerminalState.Destroyed, t3);
         }
 

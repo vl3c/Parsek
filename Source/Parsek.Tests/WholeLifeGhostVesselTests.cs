@@ -359,13 +359,19 @@ namespace Parsek.Tests
         // resolve; BUG-B historical-not-replayed overrides every non-None source, Placed included,
         // after the resolver in ResolveTrackingStationGhostSourceCore.
 
-        // terminal-<X> (Landed / Splashed / Destroyed / Recovered ...): kept until step 9.
+        // terminal-<X>: step 9 (MAP-ICON-GROUND-ENDINGS) flipped this row. A Landed, Splashed or
+        // Destroyed ending now passes the presence gate, so inside its life the air flight takes
+        // the Placed source like any open one; Recovered (the vessel leaves the map) stays None.
         [UnityEntryFact]
-        public void F5_IneligibleTerminal_StaysNoneUntilStep9()
+        public void F5_GroundEnding_PlacedInsideTheLife_RecoveredStaysNone()
         {
             var rec = AirRecording("landed");
             rec.TerminalStateValue = TerminalState.Landed;
-            Assert.Equal(Source.None, Resolve(rec, 500.0, true, out string reason, out _));
+            Assert.Equal(Source.Placed, Resolve(rec, 500.0, true, out _, out _));
+
+            var recovered = AirRecording("recovered");
+            recovered.TerminalStateValue = TerminalState.Recovered;
+            Assert.Equal(Source.None, Resolve(recovered, 500.0, true, out string reason, out _));
             Assert.StartsWith("terminal", reason);
         }
 
