@@ -164,8 +164,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The single-copy reading of a fall (KSC, the Tracking Station, the map outside flight, and
-        /// the flight engine's non-uniform units): in the wait between cycles, a member still falling
+        /// The single-copy reading of a fall (units whose cycles are not uniform, at the Space Center
+        /// and in the flight engine; the Tracking Station; the map outside flight; a uniform unit's
+        /// falls take <see cref="MemberFallUsesOverlapSchedule"/> instead in flight and at the Space
+        /// Center): in the wait between cycles, a member still falling
         /// is rendered at its fall UT instead of hidden, until its own end. The next relaunch takes
         /// the clock back, so a longer fall is cut there. Changes <paramref name="decision"/> only
         /// from <see cref="UnitMemberRenderDecision.HiddenInterCycleTail"/> to
@@ -208,6 +210,33 @@ namespace Parsek
                 return false;
             overshootSeconds = fallLoopUT - memberEndUT;
             return true;
+        }
+
+        /// <summary>How the single fall copy of a unit whose cycles are not uniform ends this frame.</summary>
+        internal enum SingleFallCopyEnd
+        {
+            /// <summary>Its fall has not reached its end: nothing to do.</summary>
+            NotEnded,
+            /// <summary>Placed at its end and given its ending (end events, the explosion of a
+            /// Destroyed ending).</summary>
+            AtItsEnd,
+            /// <summary>High warp hides the ghosts: it ends quietly.</summary>
+            QuietlyAtWarp,
+        }
+
+        /// <summary>
+        /// The ending of the single fall copy once <see cref="HasSingleCopyFallEnded"/> holds, decided on the
+        /// warp signal alone (<see cref="ShouldSuppressGhosts"/>), the one the KSC overlap expiry and the
+        /// flight engine's ended-copy drop at warp read. The ghost's active state is no input: the KSC
+        /// distance cull and a frame with no pose deactivate it too, and a far copy at low warp still gets
+        /// its ending (the explosion applies its own distance rule above the FX-suppress rate). A copy an
+        /// earlier warp frame hid gets its ending once the warp is low again, as an overlap copy does. Pure.
+        /// </summary>
+        internal static SingleFallCopyEnd ClassifySingleFallCopyEnd(bool fallEnded, float warpRate)
+        {
+            if (!fallEnded)
+                return SingleFallCopyEnd.NotEnded;
+            return ShouldSuppressGhosts(warpRate) ? SingleFallCopyEnd.QuietlyAtWarp : SingleFallCopyEnd.AtItsEnd;
         }
 
         /// <summary>True for a member the descent trigger positions (its set, or the transfer member

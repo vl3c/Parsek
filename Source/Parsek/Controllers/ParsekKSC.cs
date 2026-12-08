@@ -1159,7 +1159,7 @@ namespace Parsek
                 unit, i, currentUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref spanLoopUT);
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail)
                 TryEndSingleFallCopyKsc(
-                    i, rec, unit, currentUT, memberEndUT, unitCycle, suppressGhosts, suppressVisualFx);
+                    i, rec, unit, currentUT, memberEndUT, unitCycle, warpRate, suppressVisualFx);
 
             // Not in THIS member's window, in the inter-cycle tail-wait, or the span clock could not
             // resolve: tear down THIS member's ghost for the frame, directly.
@@ -1272,19 +1272,23 @@ namespace Parsek
         /// The single fall copy of a unit whose cycles are not uniform, once its fall has reached its
         /// impact inside the wait (<see cref="GhostPlaybackLogic.HasSingleCopyFallEnded"/>): placed at its
         /// own end and given its ending there (the end events, the explosion of a Destroyed ending), as an
-        /// overlap copy's expiry does, instead of vanishing. A copy hidden by high warp ends quietly.
+        /// overlap copy's expiry does, instead of vanishing. Only high warp ends it quietly
+        /// (<see cref="GhostPlaybackLogic.ClassifySingleFallCopyEnd"/>); a copy the distance cull hid
+        /// still gets its ending.
         /// </summary>
         void TryEndSingleFallCopyKsc(
             int i, Recording rec, GhostPlaybackLogic.LoopUnit unit, double currentUT, double memberEndUT,
-            long unitCycle, bool suppressGhosts, bool suppressVisualFx)
+            long unitCycle, float warpRate, bool suppressVisualFx)
         {
             if (!kscGhosts.TryGetValue(i, out var state) || state == null || state.ghost == null
-                || state.loopCycleIndex != unitCycle
-                || !GhostPlaybackLogic.HasSingleCopyFallEnded(
-                    unit, i, currentUT, memberEndUT, unitCycle, out double overshootSeconds))
+                || state.loopCycleIndex != unitCycle)
                 return;
-            bool hidden = suppressGhosts || !state.ghost.activeSelf;
-            if (!hidden)
+            bool fallEnded = GhostPlaybackLogic.HasSingleCopyFallEnded(
+                unit, i, currentUT, memberEndUT, unitCycle, out double overshootSeconds);
+            var end = GhostPlaybackLogic.ClassifySingleFallCopyEnd(fallEnded, warpRate);
+            if (end == GhostPlaybackLogic.SingleFallCopyEnd.NotEnded)
+                return;
+            if (end == GhostPlaybackLogic.SingleFallCopyEnd.AtItsEnd)
                 EndKscCopyAtItsEnd(
                     i, rec, state, new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false),
                     overshootSeconds, suppressVisualFx, "fall-ended-in-wait");
@@ -1294,7 +1298,9 @@ namespace Parsek
                     + " \"" + (rec.VesselName ?? "?") + "\" cycle=" + unitCycle.ToString(CultureInfo.InvariantCulture)
                     + " endUT=" + memberEndUT.ToString("F2", CultureInfo.InvariantCulture)
                     + " overshoot=" + overshootSeconds.ToString("F2", CultureInfo.InvariantCulture)
-                    + (hidden ? " - hidden by warp, ended quietly" : " - ended at its end"));
+                    + " warp=" + warpRate.ToString("F1", CultureInfo.InvariantCulture) + "x"
+                    + (end == GhostPlaybackLogic.SingleFallCopyEnd.QuietlyAtWarp
+                        ? " - hidden by warp, ended quietly" : " - ended at its end"));
             DestroyKscGhost(state, i);
             kscGhosts.Remove(i);
             loggedGhostSpawn.Remove(i);

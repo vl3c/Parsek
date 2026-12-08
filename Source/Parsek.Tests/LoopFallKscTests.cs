@@ -177,6 +177,60 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SingleCopyEnd_IsDecidedByTheWarpAlone_SoAFarCulledCopyAtLowWarpStillGetsItsEnding()
+        {
+            var cuts = new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } };
+            var unit = Unit(cadence: 900, cuts: cuts);
+            double impact = Anchor + SpanLen - 20 + (CoreEnd - SpanEnd);
+            bool ended = GhostPlaybackLogic.HasSingleCopyFallEnded(unit, 1, impact + 0.5, CoreEnd, 0, out _);
+            Assert.True(ended);
+
+            // The KSC distance cull (more than 25 km from the camera) deactivates the ghost every drawn
+            // frame; its active state is no input, so at 1x the far copy is still placed at its end and
+            // gets its end events and explosion.
+            Assert.Equal(GhostPlaybackLogic.SingleFallCopyEnd.AtItsEnd,
+                GhostPlaybackLogic.ClassifySingleFallCopyEnd(ended, 1f));
+            Assert.Equal(GhostPlaybackLogic.SingleFallCopyEnd.AtItsEnd,
+                GhostPlaybackLogic.ClassifySingleFallCopyEnd(true, WarpThresholds.GhostHide));
+            // Above the ghost-hide rate it ends quietly, as the overlap expiry drops its copies there.
+            Assert.Equal(GhostPlaybackLogic.SingleFallCopyEnd.QuietlyAtWarp,
+                GhostPlaybackLogic.ClassifySingleFallCopyEnd(true, WarpThresholds.GhostHide * 2f));
+            Assert.Equal(GhostPlaybackLogic.SingleFallCopyEnd.NotEnded,
+                GhostPlaybackLogic.ClassifySingleFallCopyEnd(false, 1f));
+            Assert.Equal(GhostPlaybackLogic.SingleFallCopyEnd.NotEnded,
+                GhostPlaybackLogic.ClassifySingleFallCopyEnd(false, WarpThresholds.GhostHide * 2f));
+        }
+
+        [Fact]
+        public void KscHost_EndsTheSingleFallCopy_AtItsEnd_OnTheWarpSignal_NotTheActiveState()
+        {
+            string src = ReadKscSource();
+            int call = src.IndexOf("TryEndSingleFallCopyKsc(", src.IndexOf("void UpdateUnitMemberKsc(", StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert.True(call > 0);
+            Assert.Contains("unitCycle, warpRate, suppressVisualFx)", src.Substring(call, 200));
+
+            int start = src.IndexOf("void TryEndSingleFallCopyKsc(", StringComparison.Ordinal);
+            Assert.True(start > 0);
+            int stop = src.IndexOf("double EndKscCopyAtItsEnd(", start, StringComparison.Ordinal);
+            Assert.True(stop > start);
+            string body = src.Substring(start, stop - start);
+            Assert.DoesNotContain("activeSelf", body);
+            Assert.DoesNotContain("IsGhostInCullRange", body);
+            int classify = body.IndexOf("GhostPlaybackLogic.ClassifySingleFallCopyEnd(fallEnded, warpRate)", StringComparison.Ordinal);
+            int branch = body.IndexOf("if (end == GhostPlaybackLogic.SingleFallCopyEnd.AtItsEnd)", StringComparison.Ordinal);
+            int ending = body.IndexOf("EndKscCopyAtItsEnd(", StringComparison.Ordinal);
+            int destroy = body.IndexOf("DestroyKscGhost(state, i)", StringComparison.Ordinal);
+            Assert.True(classify > 0 && branch > classify && ending > branch && destroy > ending);
+        }
+
+        private static string ReadKscSource()
+        {
+            return File.ReadAllText(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
+        }
+
+        [Fact]
         public void KscHost_RoutesAUniformFall_ThroughThePerLaunchSchedule_BeforeTheSingleCopy()
         {
             string src = File.ReadAllText(Path.Combine(
