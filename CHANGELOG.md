@@ -15,6 +15,7 @@ Not released yet.
 
 ### Changed
 
+- **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **A ghost's orbit line no longer cuts through a planet on the map.**
