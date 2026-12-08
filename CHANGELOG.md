@@ -85,6 +85,10 @@ Not released yet.
 
 - **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
   launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **A replayed kerbal leaving a command seat no longer blinks out for a moment** between the seat
+  and his EVA ghost. (SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24)
+- **A re-aimed loop ghost cut at the end of a burn starts with its engine bell still hot.**
+  (GHOST-NOZZLE-GLOW-REAIM-HISTORY)
 - **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
   (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
@@ -137,6 +141,8 @@ Not released yet.
   from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
 - **Merging a Re-Fly no longer writes later flights' reputation and firsts into the career**
   before its first save. (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE)
+- **A stage a later flight docks with or boards no longer vanishes early in its replay** when that
+  flight is saved and loaded before its commit. (ABANDONED-STAGE-MERGE-PARTNER-COAST-RELOAD)
 
 ## 1.0.4
 
