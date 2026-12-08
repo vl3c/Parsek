@@ -130,9 +130,11 @@ Partly refuted, partly real (decompiled KSP 1.12.5). A physics cfg reload cannot
 
 ---
 
-## CHEAT-DATABASE-RELOAD-KSC-GHOSTS: Database reload at the Space Center with KSC ghosts alive is unverified [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY audit; open; ghosts, low]
+## CHEAT-DATABASE-RELOAD-KSC-GHOSTS: Database reload at the Space Center with KSC ghosts alive is unverified [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY audit; open, live proof AUTHORED 2026-12-08 (branch `cheat-leftovers`), owes its first flight: lane `CHEATDB-1-database-reload-ksc-ghosts`, in-game `CheatMenuFollowUps` `DatabaseReload_KeepsKscGhostsAndRebuildsThem`; ghosts, low]
 
 The debug menu's Database reload is disabled in flight and the editor but runs at the Space Center, where KSC ghost builds hold part prefabs and materials. Not traced; a lane that reloads with KSC ghosts showing and checks the ghosts rebuild would settle it.
+
+Traced 2026-12-08 (decompile, KSP 1.12.5), not provable offline. `ScreenDatabaseOverview.RecompileAssets` sets `GameDatabase.Recompile`, runs `GameDatabase.StartLoad` and waits for `IsReady`, then `PartLoader.StartLoad` (which destroys and rebuilds every part prefab, `AvailablePart.partPrefab` included) and waits again; the button is not interactable in FLIGHT or the editor. A live KSC ghost is built from clones, so a reload should leave its meshes in place; materials or meshes it shares by reference with a prefab, and any Parsek cache of prefab objects, are the risk. Parsek holds no static `AvailablePart` or prefab cache of its own outside the FX prefab cache, which re-resolves a destroyed entry (a Unity null) on the next lookup. What a static read cannot settle is whether a live ghost keeps every renderer intact and whether a ghost built after the reload builds clean, so the proof is live: the in-game cell runs stock's reload sequence step for step at the Space Center with a KSC ghost alive and asserts no Parsek exception, error or warning, an unchanged part count and no renderer that lost its mesh or material, then tears the KSC ghosts down (`ParsekKSC.DestroyAllGhostsForRebuildForTesting`) and asserts they rebuild. Lane `CHEATDB-1` (operator, stock-minimal, V22K's looped Kerbin host) flies it; close this entry on its first green flight, or file what it shows.
 
 ---
 
