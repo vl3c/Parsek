@@ -188,6 +188,7 @@ namespace Parsek.Tests
                 Kind = GhostIconPoseKind.Recorded,
                 Body = kerbin,
                 BodyRelative = new Vector3d(0, 0, 650000.0),
+                SampleUT = 87.5,
             };
             GhostIconPlacement placed = GhostIconPlacementPass.BuildRecord(
                 Pid, 7, 100.0, "polyline-owns-phase", false, false, false, pose, writerAccepted: true);
@@ -195,12 +196,27 @@ namespace Parsek.Tests
             Assert.True(placed.Shown);
             Assert.True(placed.HasPose);
             Assert.Equal(50000.0, placed.Altitude, 6);
+            // The recorded-clock instant rides with the pose (the tracer's loop-wrap read).
+            Assert.Equal(87.5, placed.SampleUT);
 
             GhostIconPlacement conic = GhostIconPlacementPass.BuildRecord(
                 Pid, 7, 100.0, "visible-body-frame", true, true, false, pose, writerAccepted: true);
             Assert.Equal(GhostIconMode.Conic, conic.Mode);
             Assert.True(conic.Shown);
             Assert.False(conic.HasPose);
+            Assert.True(double.IsNaN(conic.SampleUT));
+        }
+
+        [Fact]
+        public void ModeToken_IsTheLowerCaseModeAndNoneWithoutARecord()
+        {
+            Assert.Equal("conic", GhostIconPlacement.ModeToken(true, GhostIconMode.Conic));
+            Assert.Equal("placed", GhostIconPlacement.ModeToken(true, GhostIconMode.Placed));
+            Assert.Equal("fallback", GhostIconPlacement.ModeToken(true, GhostIconMode.Fallback));
+            Assert.Equal("hidden", GhostIconPlacement.ModeToken(true, GhostIconMode.Hidden));
+            // No record this frame wins over whatever the default mode reads.
+            Assert.Equal("none", GhostIconPlacement.ModeToken(false, GhostIconMode.Placed));
+            Assert.Equal("none", GhostIconPlacement.ModeToken(true, (GhostIconMode)99));
         }
 
         [Fact]
@@ -394,6 +410,7 @@ namespace Parsek.Tests
             GhostIconPlacementPass.PoseResolution samples = GhostIconPlacementPass.ResolveRecordedPose(
                 resolver, flight, 0, Mun4UT, 0.0, ref cache);
             Assert.Equal(GhostIconPoseKind.Recorded, samples.Kind);
+            Assert.Equal(Mun4UT, samples.SampleUT);
             GhostIconPlacement fromSamples = GhostIconPlacementPass.BuildRecord(
                 Pid, 4410, Mun4UT, "terminal-visible", true, true, true, samples, writerAccepted: true);
             Assert.Equal(GhostIconMode.Placed, fromSamples.Mode);

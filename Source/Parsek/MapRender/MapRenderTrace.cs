@@ -2174,6 +2174,301 @@ namespace Parsek
             return misplacedMeters > toleranceMeters;
         }
 
+        // ---- icon-teleport across Placed frames (map icons step 6b) ----
+
+        /// <summary>Which pair of modes one <c>icon-teleport</c> step joins.</summary>
+        internal enum IconMotionStep
+        {
+            /// <summary>Two frames on the conic: the orbit's own maximum speed bounds the motion
+            /// (<see cref="IsIconJump"/>, unchanged).</summary>
+            ConicToConic = 0,
+
+            /// <summary>Two <c>Placed</c> frames: the previous record pose against this one, bounded
+            /// by the pose history's speed.</summary>
+            PlacedToPlaced = 1,
+
+            /// <summary>The conic icon of the previous frame against this frame's record pose.</summary>
+            ConicToPlaced = 2,
+
+            /// <summary>The previous frame's record pose against this frame's conic icon.</summary>
+            PlacedToConic = 3,
+        }
+
+        /// <summary>Pure: the step two consecutive samples of one ghost form.</summary>
+        internal static IconMotionStep ClassifyIconMotionStep(bool previousPlaced, bool placedNow)
+        {
+            if (previousPlaced)
+                return placedNow ? IconMotionStep.PlacedToPlaced : IconMotionStep.PlacedToConic;
+            return placedNow ? IconMotionStep.ConicToPlaced : IconMotionStep.ConicToConic;
+        }
+
+        /// <summary>Skip reason: the first sample of this ghost (no previous pose).</summary>
+        internal const string PlacedMotionSkipJustReset = "just-reset";
+        /// <summary>Skip reason: the icon was hidden on the previous sample (a lift).</summary>
+        internal const string PlacedMotionSkipSuppressionLift = "suppression-lift";
+        /// <summary>Skip reason: the icon is hidden this frame.</summary>
+        internal const string PlacedMotionSkipSuppressed = "suppressed";
+        /// <summary>Skip reason: the pose's body changed between the two samples.</summary>
+        internal const string PlacedMotionSkipBodyChanged = "body-changed";
+        /// <summary>Skip reason: the recorded clock the pose is for ran backward (a loop wrap).</summary>
+        internal const string PlacedMotionSkipClockWrap = "clock-wrap";
+        /// <summary>Skip reason: a floating-origin rebase frame.</summary>
+        internal const string PlacedMotionSkipFloatingOrigin = "floating-origin";
+        /// <summary>Skip reason: a time-jump settle frame.</summary>
+        internal const string PlacedMotionSkipTimeJump = "time-jump";
+        /// <summary>Skip reason: a non-finite distance.</summary>
+        internal const string PlacedMotionSkipNonFinite = "non-finite";
+        /// <summary>Skip reason: a Placed -> Placed step with no speed known for the previous pose
+        /// (the run started on a lift or a reset). The step seeds the history.</summary>
+        internal const string PlacedMotionSkipNoHistory = "no-history";
+
+        /// <summary>
+        /// The recorded-clock backward step, seconds, below which a Placed -> Placed step is still
+        /// judged: two pose sources (the published polyline head and the recorded samples) can stamp
+        /// the same instant a hair apart.
+        /// </summary>
+        internal const double PlacedMotionClockWrapSlackSeconds = 1.0;
+
+        /// <summary>The answer for one step that involves a <c>Placed</c> frame.</summary>
+        internal struct PlacedMotionVerdict
+        {
+            /// <summary>True when the step was measured against a bound.</summary>
+            internal bool Judged;
+
+            /// <summary>True when the measured step is over the bound (a teleport).</summary>
+            internal bool Jump;
+
+            /// <summary>Why the step was not judged (null when it was).</summary>
+            internal string SkipReason;
+
+            /// <summary>The speed the bound was built from, m/s.</summary>
+            internal double SpeedReference;
+
+            /// <summary>The expected motion over the step, metres (speed reference times the UT
+            /// advance).</summary>
+            internal double ExpectedMeters;
+
+            /// <summary>The raise threshold, metres.</summary>
+            internal double ThresholdMeters;
+        }
+
+        /// <summary>
+        /// Pure: the escape speed at <paramref name="radiusMeters"/> from a body of
+        /// <paramref name="gravParameter"/> (sqrt(2 mu / r)): an upper bound on the speed of any
+        /// bound (non-hyperbolic) motion at that radius. 0 for a degenerate input.
+        /// </summary>
+        internal static double ComputeEscapeSpeedMeters(double gravParameter, double radiusMeters)
+        {
+            if (double.IsNaN(gravParameter) || double.IsInfinity(gravParameter) || gravParameter <= 0.0)
+                return 0.0;
+            if (double.IsNaN(radiusMeters) || double.IsInfinity(radiusMeters) || radiusMeters <= 0.0)
+                return 0.0;
+            double v = Math.Sqrt(2.0 * gravParameter / radiusMeters);
+            return double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
+        }
+
+        /// <summary>
+        /// Pure: is a step that involves a <c>Placed</c> frame a teleport? The <c>Placed</c> icon's
+        /// orbit is a carrier the Placed writer reseeds from the pose every frame, with the pose's
+        /// own finite-difference velocity, so its speed already contains this frame's step and can
+        /// never bound it. The bound here comes from the pose history instead:
+        /// <list type="bullet">
+        /// <item>Placed -&gt; Placed: the previous record pose against this one, at the larger of the
+        /// history speed (the fastest step of this Placed run, or the conic's maximum speed when the
+        /// run began on a conic) and the escape speed at the previous pose's radius (no bound motion
+        /// is faster). With no history speed at all the step is not judged
+        /// (<see cref="PlacedMotionSkipNoHistory"/>): a hyperbolic pose can outrun the escape
+        /// speed.</item>
+        /// <item>Conic -&gt; Placed: where the conic put the icon on the previous frame against this
+        /// record pose, at the larger of that conic's maximum speed and the escape speed.</item>
+        /// <item>Placed -&gt; Conic: the previous record pose against this frame's conic icon, at the
+        /// larger of the history speed, the escape speed and this conic's maximum speed.</item>
+        /// </list>
+        /// The threshold is the larger of <see cref="IconJumpFloorMeters"/> and
+        /// <see cref="ExpectedMotionMultiplier"/> times the speed reference times
+        /// <paramref name="deltaUT"/>, the conic check's own floor and slack, so a correct placement
+        /// (which follows the recorded motion) never trips it. The skips mirror
+        /// <see cref="IsIconJump"/>'s, plus a recorded clock that ran backward (a loop wrap; a
+        /// non-finite clock on either side is not a wrap).
+        /// </summary>
+        internal static PlacedMotionVerdict JudgePlacedIconStep(
+            IconMotionStep step,
+            double dPos,
+            double deltaUT,
+            double historySpeed,
+            double escapeSpeed,
+            double conicSpeedNow,
+            double previousSampleUT,
+            double sampleUTNow,
+            int currentFrame,
+            int floatingOriginShiftFrame,
+            bool justReset,
+            bool iconSuppressedNow,
+            bool suppressionLifted,
+            bool bodyChanged,
+            bool timeJumpSettling)
+        {
+            var verdict = new PlacedMotionVerdict
+            {
+                SkipReason = ResolvePlacedMotionSkip(
+                    step, dPos, previousSampleUT, sampleUTNow, currentFrame, floatingOriginShiftFrame,
+                    justReset, iconSuppressedNow, suppressionLifted, bodyChanged, timeJumpSettling),
+            };
+            if (verdict.SkipReason != null)
+                return verdict;
+            double history = NonNegativeOrNaN(historySpeed);
+            if (step == IconMotionStep.PlacedToPlaced && double.IsNaN(history))
+            {
+                verdict.SkipReason = PlacedMotionSkipNoHistory;
+                return verdict;
+            }
+            double speed = Math.Max(NonNegativeOrZero(escapeSpeed), NonNegativeOrZero(history));
+            if (step == IconMotionStep.PlacedToConic)
+                speed = Math.Max(speed, NonNegativeOrZero(conicSpeedNow));
+            double dt = double.IsNaN(deltaUT) || double.IsInfinity(deltaUT) || deltaUT <= 0.0
+                ? 0.0
+                : deltaUT;
+            verdict.Judged = true;
+            verdict.SpeedReference = speed;
+            verdict.ExpectedMeters = speed * dt;
+            verdict.ThresholdMeters = Math.Max(
+                IconJumpFloorMeters, verdict.ExpectedMeters * ExpectedMotionMultiplier);
+            verdict.Jump = dPos > verdict.ThresholdMeters;
+            return verdict;
+        }
+
+        // The skip reason of a Placed step, null when it is judged. Order: the reasons the conic
+        // check also skips on, then the Placed-only clock wrap.
+        private static string ResolvePlacedMotionSkip(
+            IconMotionStep step,
+            double dPos,
+            double previousSampleUT,
+            double sampleUTNow,
+            int currentFrame,
+            int floatingOriginShiftFrame,
+            bool justReset,
+            bool iconSuppressedNow,
+            bool suppressionLifted,
+            bool bodyChanged,
+            bool timeJumpSettling)
+        {
+            if (justReset)
+                return PlacedMotionSkipJustReset;
+            if (iconSuppressedNow)
+                return PlacedMotionSkipSuppressed;
+            if (suppressionLifted)
+                return PlacedMotionSkipSuppressionLift;
+            if (bodyChanged)
+                return PlacedMotionSkipBodyChanged;
+            if (double.IsNaN(dPos) || double.IsInfinity(dPos))
+                return PlacedMotionSkipNonFinite;
+            if (floatingOriginShiftFrame != int.MinValue
+                && currentFrame >= floatingOriginShiftFrame
+                && currentFrame - floatingOriginShiftFrame <= FloatingOriginSuppressionFrameWindow)
+                return PlacedMotionSkipFloatingOrigin;
+            if (timeJumpSettling)
+                return PlacedMotionSkipTimeJump;
+            if (step == IconMotionStep.PlacedToPlaced
+                && !double.IsNaN(previousSampleUT) && !double.IsInfinity(previousSampleUT)
+                && !double.IsNaN(sampleUTNow) && !double.IsInfinity(sampleUTNow)
+                && sampleUTNow < previousSampleUT - PlacedMotionClockWrapSlackSeconds)
+                return PlacedMotionSkipClockWrap;
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: the history speed (m/s) the next step of this ghost reads, after this step.
+        /// A conic frame hands its own maximum orbital speed on (<paramref name="conicSpeedNow"/>),
+        /// so a Conic -&gt; Placed step has a reference. A Placed frame: a judged Placed -&gt; Placed
+        /// step that passed raises the history to its measured speed (the fastest step of the run,
+        /// so a pose that holds for a frame and then catches up never reads as a jump); a raised
+        /// step keeps the old history (a teleport is not motion); the no-history step seeds the
+        /// history with its measured speed; a Conic -&gt; Placed step keeps the conic's speed (the
+        /// handoff offset is not motion either); any other skip forgets the history (the delta
+        /// meant nothing). A zero UT advance keeps the history.
+        /// </summary>
+        internal static double NextPlacedMotionHistorySpeed(
+            IconMotionStep step,
+            PlacedMotionVerdict verdict,
+            double dPos,
+            double deltaUT,
+            double historySpeed,
+            double conicSpeedNow)
+        {
+            if (step == IconMotionStep.ConicToConic || step == IconMotionStep.PlacedToConic)
+                return NonNegativeOrNaN(conicSpeedNow);
+            if (step == IconMotionStep.ConicToPlaced)
+                return verdict.Judged ? NonNegativeOrNaN(historySpeed) : double.NaN;
+            bool seeds = verdict.SkipReason == PlacedMotionSkipNoHistory;
+            if (!verdict.Judged && !seeds)
+                return double.NaN;
+            if (verdict.Jump)
+                return NonNegativeOrNaN(historySpeed);
+            if (double.IsNaN(deltaUT) || double.IsInfinity(deltaUT) || deltaUT <= 0.0
+                || double.IsNaN(dPos) || double.IsInfinity(dPos))
+                return NonNegativeOrNaN(historySpeed);
+            double measured = dPos / deltaUT;
+            double previous = NonNegativeOrNaN(historySpeed);
+            return double.IsNaN(previous) ? measured : Math.Max(previous, measured);
+        }
+
+        private static double NonNegativeOrNaN(double v)
+        {
+            return double.IsNaN(v) || double.IsInfinity(v) || v < 0.0 ? double.NaN : v;
+        }
+
+        private static double NonNegativeOrZero(double v)
+        {
+            return double.IsNaN(v) || double.IsInfinity(v) || v < 0.0 ? 0.0 : v;
+        }
+
+        // ---- the parity / seam lens skip for a Placed frame (map icons step 6b) ----
+
+        /// <summary>
+        /// The <c>skip.</c> reason the faithful-parity and seam-endpoint lens summaries count a
+        /// <c>Placed</c> frame under: its orbit is a carrier reseeded from the pose (never drawn),
+        /// so no orbit lens has anything to measure. Counted, so a lane whose ghost is Placed for
+        /// most of a phase reads why its sample count is low.
+        /// </summary>
+        internal const string LensSkipPlacedIcon = "placed-icon";
+
+        /// <summary>Rate-limit key of a faithful-parity pass that sampled at least one ghost.</summary>
+        internal const string FaithfulParitySummaryRateKeyMeasured = "faithful-parity-summary";
+
+        /// <summary>Rate-limit key of a faithful-parity pass that only skipped.</summary>
+        internal const string FaithfulParitySummaryRateKeySkipOnly = "faithful-parity-summary-skip-only";
+
+        /// <summary>
+        /// Pure: the faithful-parity summary's rate-limit key, class-split like the seam-endpoint
+        /// one (<c>SeamEndpointOracle.ResolvePassSummaryRateKey</c>): a pass that only skipped
+        /// (every ghost Placed, say) must not shadow the next pass that sampled for 5 s, or a
+        /// <c>sampled=[1-9]</c> pin would miss its reading.
+        /// </summary>
+        internal static string ResolveFaithfulParitySummaryRateKey(int sampled)
+        {
+            return sampled > 0 ? FaithfulParitySummaryRateKeyMeasured : FaithfulParitySummaryRateKeySkipOnly;
+        }
+
+        /// <summary>
+        /// Pure: the faithful-parity pass summary,
+        /// <c>faithful-parity summary sampled=N overTolerance=M skip.&lt;reason&gt;=K ...</c>,
+        /// invariant culture, skip reasons in the caller's order.
+        /// </summary>
+        internal static string FormatFaithfulParitySummary(
+            int sampled, int overTolerance, IEnumerable<KeyValuePair<string, int>> skipCounts)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("faithful-parity summary sampled=").Append(sampled.ToString(CultureInfo.InvariantCulture))
+              .Append(" overTolerance=").Append(overTolerance.ToString(CultureInfo.InvariantCulture));
+            if (skipCounts != null)
+            {
+                foreach (KeyValuePair<string, int> kv in skipCounts)
+                    sb.Append(" skip.").Append(kv.Key).Append('=')
+                      .Append(kv.Value.ToString(CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
+        }
+
         // "True"/"False" (bool.ToString) parse to the bool; any other token (e.g. "(field-missing)")
         // is unknown -> null, so the line check is skipped until real line.active truth exists.
         private static bool? ParseTriBool(string s)

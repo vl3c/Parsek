@@ -202,6 +202,7 @@ RENDER_MANIFEST
 			markerTracedPath = True
 			markerPolyline = False
 			markerIconSuppressed = False
+			iconMode = none
 			ANOMALY_ECHO
 			{
 				reason = rigid-seam-tangent-discontinuity
@@ -246,6 +247,7 @@ RENDER_MANIFEST
 			markerTracedPath = True
 			markerPolyline = False
 			markerIconSuppressed = False
+			iconMode = conic
 			openAtExport = True
 		}
 		TRANSITION

@@ -117,6 +117,9 @@ namespace Parsek.Tests.MapRender
             // Decisions 4 + 5: the recorded-clock endpoints + the owning unit on a DWELL.
             ConfigNode dwell = obs.GetNodes("DWELL")[0];
             Assert.Equal("4", dwell.GetValue("ownerIndex"));
+            // Map icons step 6b: the placement mode, its default and a sampled token.
+            Assert.Equal("none", dwell.GetValue("iconMode"));
+            Assert.Equal("conic", obs.GetNodes("DWELL")[1].GetValue("iconMode"));
             Assert.Equal("1000", dwell.GetValue("openLoopUT"));
             Assert.Equal("1010", dwell.GetValue("closeLoopUT"));
 
@@ -346,6 +349,9 @@ namespace Parsek.Tests.MapRender
             s.Treatment = "StockConic";
             s.TruthX = 900.5;
             s.LoopUT = 1020.0;
+            // The additive placement mode (map icons step 6b): sampled on this dwell only, so the
+            // first dwell carries the "none" default and this one a real token.
+            s.IconMode = "conic";
             m.ObserveDwellFrame(in s);
             m.CloseAllOpenDwells(1030.0);
 

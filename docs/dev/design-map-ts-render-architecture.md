@@ -1093,7 +1093,15 @@ or `TracedPathTreatment`.
   `MapRenderProbe.cs`): `polyline-orbit-overlap` does not raise on a `Placed` icon, and a `Placed`
   icon's position is checked against the record's pose (`PLACED-OFF-POSE` on `icon-off-orbit`),
   never against its carrier orbit, and the `body-orbit` truth line keys a `Placed` frame on its
-  body alone, since the carrier's elements change every frame.
+  body alone, since the carrier's elements change every frame. Its `icon-teleport` check across
+  `Placed` frames (map icons step 6b) bounds a step by the pose history and the escape speed, never
+  by the carrier's speed (which holds the step itself), and reads the record's `SampleUT` (the
+  recorded-clock instant of the pose, NaN without one) to skip a loop wrap; the orbit lens
+  summaries count a `Placed` frame as `skip.placed-icon`.
+- The diagnostics carry the record's mode as a token (`GhostIconPlacement.ModeToken`: `conic`,
+  `placed`, `fallback`, `hidden`, `none` without a record): the map geometry dump's
+  `ghosts[].icon.mode` and the render composition manifest's `DWELL.iconMode`, which stands the
+  RC-OWN blank-icon WARN down for a `placed` dwell (`design-autotest-render-composition.md`).
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 

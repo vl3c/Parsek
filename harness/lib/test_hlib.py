@@ -16049,18 +16049,26 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1021 -> 1079 (2026-08-28) when the line-blink TracedPath-handoff exemption
         # landed above it; 1079 -> 1089 (2026-11-24) when the lift-frame check landed
         # above it; 1089 -> 1100 (2026-12-07) when the placement record read of map
-        # icons step 6 landed above it. The raise site itself is unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1100",
+        # icons step 6 landed above it; 1100 -> 1143 (2026-12-08) when the Placed
+        # motion state of step 6b landed above it. The raise site itself is
+        # unchanged each time.
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1143",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
         # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
-        # (1427 -> 1488 on 2026-12-07, the Placed-pose check landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1488",
+        # (1427 -> 1488 on 2026-12-07, the Placed-pose check landed above it;
+        # 1488 -> 1609 on 2026-12-08, the Placed motion check landed above it).
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1609",
+                      self.raised.get("icon-teleport", []))
+        # A Placed icon whose record pose jumps beyond the pose history's bound
+        # (map icons step 6b, PLACED-TELEPORT lead) raises the same gated reason.
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1510",
                       self.raised.get("icon-teleport", []))
         # A Placed icon away from its placement record's pose (map icons step 6,
         # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
-        # with a PLACED-OFF-POSE lead.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1438",
+        # with a PLACED-OFF-POSE lead (1438 -> 1559 on 2026-12-08, the step 6b
+        # motion check landed above it).
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1559",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities. The raise site itself is unchanged.
@@ -16103,9 +16111,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # claim; it is renamed rather than re-numbered because the COUNT was never
         # the contract - the membership is.
         self.assertEqual(
-            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:544"),
+            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:737"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2567")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2688")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
