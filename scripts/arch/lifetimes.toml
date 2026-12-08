@@ -525,6 +525,7 @@ reason = "the ghost orbit arc-clip Harmony patch"
 [type.fields]
 drawnArcTapArmed = "scoped: armed by the DumpMapGeometry seam verb for one capture, disarmed in its finally and on timeout (ParsekTestCommandAddon.SetMapGeometryTapsArmed)"
 drawnArcClips = "scoped: filled only while the arc tap is armed; SetDrawnArcTapArmed(false) clears it"
+lastClipFrames = "scene: the frame each ghost map vessel's line was last clipped, read by the line Postfix of the same frame (map icons step 7); a frame compare, cleared by the placement pass on a scene change"
 arcLogStates = "process: log-only state per ghost map vessel pid (the arc lines' composed rate-limit keys and the last fallback reason printed), capped at ArcLogStateCap and cleared there; read and written only with verbose logging on"
 
 [[type]]

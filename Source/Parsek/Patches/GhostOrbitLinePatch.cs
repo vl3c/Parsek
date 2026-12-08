@@ -1081,6 +1081,8 @@ namespace Parsek.Patches
             bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
             ResolveRendererState(hasPlacement, placement.Mode, d.LineActive, d.Icons,
                 out bool lineActive, out OrbitRendererBase.DrawIcons icons);
+            if (lineActive)
+                lineActive = !HoldLineAtDraw(__instance, pid, frame, d.Reason, hasPlacement);
             line.active = lineActive;
             __instance.drawIcons = icons;
             LogOrbitLineDecision(
@@ -1096,6 +1098,39 @@ namespace Parsek.Patches
                 d.EndUT,
                 d.Coverage,
                 d.Handoff);
+        }
+
+        /// <summary>
+        /// The stock line rule at the point of truth (map icons plan step 7): a shown line whose
+        /// conic dips under the ground is held off unless the arc Prefix clipped it this frame
+        /// (<see cref="GhostIconPlacement.ShouldHoldLineAtDraw"/>). The placement pass predicts the
+        /// same answer before stock draws, so this fires only when the prediction and stock
+        /// disagree (or for a ghost the pass did not see): a Warn when the line would have shown,
+        /// so a test flight reads it as a defect.
+        /// </summary>
+        private static bool HoldLineAtDraw(
+            OrbitRendererBase renderer, uint pid, int frame, string branch, bool hasPlacement)
+        {
+            Orbit orbit = renderer.driver?.orbit;
+            CelestialBody body = orbit?.referenceBody;
+            bool above = orbit != null && body != null
+                && GhostIconPlacement.IsLowPointAboveSurface(orbit.semiMajorAxis, orbit.eccentricity, body.Radius);
+            if (!GhostIconPlacement.ShouldHoldLineAtDraw(
+                    true, above, GhostOrbitArcPatch.WasClippedOnFrame(pid, frame)))
+                return false;
+            if (!StockLineOpacity.TryRead(renderer, out float opacity) || opacity > 0f)
+            {
+                ParsekLog.WarnRateLimited(Tag, "line-held-at-draw-" + pid.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Stock line held at draw: pid={0} branch={1} placement={2} drawMode={3} "
+                        + "periapsisAlt={4:F0} reason=underground-no-clip",
+                        pid, branch ?? "-", hasPlacement, renderer.drawMode,
+                        orbit != null && body != null
+                            ? orbit.semiMajorAxis * (1.0 - orbit.eccentricity) - body.Radius
+                            : double.NaN),
+                    30.0);
+            }
+            return true;
         }
 
         /// <summary>
@@ -1329,6 +1364,68 @@ namespace Parsek.Patches
     }
 
     /// <summary>
+    /// Stock's protected <c>OrbitRendererBase.lineOpacity</c> (KSP 1.12.5: <c>family float32</c>),
+    /// the zoom fade <c>DrawOrbit</c> returns on at 0 before it recomputes the spline. Resolved on
+    /// first use (never in a headless test that does not read it); a missing field reads unknown.
+    /// </summary>
+    internal static class StockLineOpacity
+    {
+        private static class Holder
+        {
+            internal static readonly AccessTools.FieldRef<OrbitRendererBase, float> Ref = Resolve();
+
+            private static AccessTools.FieldRef<OrbitRendererBase, float> Resolve()
+            {
+                try
+                {
+                    System.Reflection.FieldInfo f = AccessTools.Field(typeof(OrbitRendererBase), "lineOpacity");
+                    if (f == null || f.FieldType != typeof(float))
+                        return null;
+                    return AccessTools.FieldRefAccess<OrbitRendererBase, float>("lineOpacity");
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>In-game test seam: sets the renderer's line opacity (a freshly built ghost
+        /// renderer has not faded in yet); false when the field cannot be read.</summary>
+        internal static bool TrySetForTesting(OrbitRendererBase renderer, float opacity)
+        {
+            if (renderer == null || Holder.Ref == null)
+                return false;
+            try
+            {
+                Holder.Ref(renderer) = opacity;
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>The renderer's line opacity; false when it cannot be read.</summary>
+        internal static bool TryRead(OrbitRendererBase renderer, out float opacity)
+        {
+            opacity = 1f;
+            if (renderer == null || Holder.Ref == null)
+                return false;
+            try
+            {
+                opacity = Holder.Ref(renderer);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
     /// Pure: is the vessel currently on the visible orbital arc between startUT and endUT?
     /// Uses orbital time (getObtAtUT) which is monotonically increasing within a period,
     /// avoiding the sign mismatch bugs in eccentric/true anomaly (#212b).
@@ -1447,21 +1544,54 @@ namespace Parsek.Patches
             return true;
         }
 
-        static bool Prefix(OrbitRendererBase __instance)
+        /// <summary>What the arc clip decides for one ghost's line on one frame, before stock samples
+        /// anything (<see cref="PlanArcClip"/>).</summary>
+        internal enum ArcClipOutcome
         {
-            if (__instance.vessel == null) return true;
-            uint pid = __instance.vessel.persistentId;
-            if (!GhostMapPresence.IsGhostMapVessel(pid)) return true;
-            double currentUT = Planetarium.GetUniversalTime();
+            /// <summary>The ghost has no visible orbit bounds: stock draws the whole conic.</summary>
+            NoBounds = 0,
+            /// <summary>The renderer has no orbit.</summary>
+            NoOrbit = 1,
+            /// <summary>An exactly-parabolic orbit: stock draws it.</summary>
+            Parabolic = 2,
+            /// <summary>The arc plan draws stock's full ellipse (a stay, a period or more).</summary>
+            Stock = 3,
+            /// <summary>The arc plan samples the window <c>[FromRaw, ToRaw]</c>.</summary>
+            Sample = 4,
+        }
+
+        /// <summary>The arc clip's plan for one ghost on one frame.</summary>
+        internal struct ArcClipPlan
+        {
+            public ArcClipOutcome Outcome;
+            public string RecordingId;
+            public MapLineGroups.RunArcAnswer Answer;
+            public MapLineGroups.ArcDrawPlan Plan;
+            public bool Hyperbolic;
+            /// <summary>The sampled window in the orbit's own clock (the drive's effUT off the
+            /// Director drive).</summary>
+            public double FromRaw;
+            public double ToRaw;
+        }
+
+        /// <summary>
+        /// The arc clip's decision for <paramref name="pid"/>'s line this frame, read from the same
+        /// inputs the Prefix reads and nothing else: the visible bounds, the orbit, the forward run's
+        /// stored answer and the vessel's fallback facts (design-map-lines-by-section.md 3.3), and the
+        /// drive's clock. The Prefix draws from it; the placement pass asks it before stock draws to
+        /// know whether the clip will run (<see cref="PredictClipThisFrame"/>). Logs nothing.
+        /// </summary>
+        internal static ArcClipPlan PlanArcClip(uint pid, Orbit orbit, double currentUT, int frame)
+        {
+            var p = new ArcClipPlan { Outcome = ArcClipOutcome.NoBounds };
             if (!GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
                 pid, currentUT, out double startUT, out double endUT))
+                return p;
+            if (orbit == null)
             {
-                LogNoBounds(pid);
-                return true;
+                p.Outcome = ArcClipOutcome.NoOrbit;
+                return p;
             }
-
-            Orbit orbit = __instance.driver?.orbit;
-            if (orbit == null) return true;
 
             // Hyperbolic (ecc>=1) escape/flyby segments take the open-arc clip below: the same
             // eccentric-anomaly bounds + stock sampler as the ellipse, minus the three
@@ -1470,9 +1600,12 @@ namespace Parsek.Patches
             // (EccentricAnomalyAtUT -> solveEccentricAnomalyHyp, GetTrueAnomaly sinh/cosh branch,
             // getPositionFromEccAnomalyWithSemiMinorAxis ecc>1 branch). ecc==1 (parabolic) is a
             // degenerate edge the stock sampler returns the origin for; route it to stock instead.
-            bool hyperbolic = orbit.eccentricity > 1.0;
-            if (orbit.eccentricity >= 1.0 && !hyperbolic)
-                return true; // exactly-parabolic, let stock handle
+            p.Hyperbolic = orbit.eccentricity > 1.0;
+            if (orbit.eccentricity >= 1.0 && !p.Hyperbolic)
+            {
+                p.Outcome = ArcClipOutcome.Parabolic;
+                return p;
+            }
 
             // Map lines by section (design-map-lines-by-section.md 3.3, step 6): the forward run's
             // stored answer shapes the line, as one pure decision (MapLineGroups.DecideGhostArcDraw).
@@ -1483,26 +1616,21 @@ namespace Parsek.Patches
             // the plan's window, from the head to the group's stop for a grouped conic, today's
             // segment span on a fallback or with no answer this frame. Everything below reads the
             // plan, never the bounds again, so the sampled window, the log and the tap agree.
-            string recordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);
-            MapLineGroups.RunArcAnswer answer =
-                Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.GetRunArcAnswer(recordingId, Time.frameCount);
-            MapLineGroups.ArcDrawPlan plan = MapLineGroups.DecideGhostArcDraw(pid,
-                Parsek.Display.GhostTrajectoryPolylineRenderer.ReadArcPidFacts(pid), answer, currentUT,
-                startUT, endUT, orbit.period, hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);
-            NoteArcFallback(pid, recordingId, plan.FallbackReason);
-            if (plan.StayNotLive)
-                LogArcStayNotLive(pid, recordingId, answer.StaySma, orbit.semiMajorAxis, answer.StayEcc, orbit.eccentricity);
-            if (plan.Draw != MapLineGroups.MapArcDraw.Sample)
+            p.RecordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);
+            p.Answer = Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.GetRunArcAnswer(p.RecordingId, frame);
+            p.Plan = MapLineGroups.DecideGhostArcDraw(pid,
+                Parsek.Display.GhostTrajectoryPolylineRenderer.ReadArcPidFacts(pid), p.Answer, currentUT,
+                startUT, endUT, orbit.period, p.Hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);
+            if (p.Plan.Draw != MapLineGroups.MapArcDraw.Sample)
             {
-                if (plan.LogFullStay)
-                    LogArcFullStay(pid, recordingId, plan.ToUT - plan.FromUT, orbit.period);
-                return true; // stock draws the complete ellipse
+                p.Outcome = ArcClipOutcome.Stock;
+                return p;
             }
 
             // The OrbitDriver is normally seeded with the RAW recorded epoch (GhostOrbitIconDrivePatch
             // drives it at effUT = liveUT - shift), but the stored arc bounds are in the LIVE frame.
             // Map them back to the recorded clock so the eccentric-anomaly arc shape is computed in
-            // the SAME frame the icon is driven in — keeping the line and the marker in exact
+            // the SAME frame the icon is driven in, keeping the line and the marker in exact
             // lockstep on arbitrarily short arcs. shift is 0 (identity) off the loop path.
             //
             // Director-drive (unconditional since 8e S4): GhostOrbitIconDrivePatch instead bakes the
@@ -1511,9 +1639,99 @@ namespace Parsek.Patches
             // (no effUT remap), so the clipped arc matches the icon's live-clock phase. Mirror the same
             // gate + fresh-seed test the icon-drive patch used so the two stay consistent this frame.
             double arcShift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
-            bool arcDirectorDrive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, Time.frameCount);
-            double startUTRaw = arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);
-            double endUTRaw = arcDirectorDrive ? plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(plan.ToUT, arcShift);
+            bool arcDirectorDrive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, frame);
+            p.FromRaw = arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);
+            p.ToRaw = arcDirectorDrive ? p.Plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.ToUT, arcShift);
+            p.Outcome = ArcClipOutcome.Sample;
+            return p;
+        }
+
+        /// <summary>
+        /// Will the Prefix clip <paramref name="pid"/>'s line this frame? Asked by the placement pass
+        /// (execution order -45) before stock draws (order 0), from the same plan the Prefix samples
+        /// (<see cref="PlanArcClip"/>) and the sampler's own anomaly test, so the answer is the
+        /// Prefix's. Stock recomputes the spline (and so runs the Prefix) only in
+        /// <c>REDRAW_AND_RECALCULATE</c> (decompiled <c>OrbitRendererBase.DrawOrbit</c>), the mode
+        /// the renderer will draw in, <paramref name="drawModeAtStock"/>, and only while the zoom fade
+        /// has not taken the line's opacity to 0 (<paramref name="lineFadedOut"/>: DrawOrbit returns
+        /// before it recomputes the spline then). <paramref name="sampleBufferLength"/> is the length
+        /// of the renderer's <c>OrbitPoints</c> buffer, which stock allocates in
+        /// <c>OrbitRendererBase.Start</c>: the sampler refuses a buffer shorter than two points and
+        /// the Prefix then hands the line to stock unclipped, so the prediction refuses it too.
+        /// </summary>
+        internal static bool PredictClipThisFrame(
+            uint pid, Orbit orbit, double currentUT, int frame, OrbitRendererBase.DrawMode drawModeAtStock,
+            bool lineFadedOut, int sampleBufferLength)
+        {
+            if (drawModeAtStock != OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE || lineFadedOut
+                || sampleBufferLength < 2)
+                return false;
+            ArcClipPlan p = PlanArcClip(pid, orbit, currentUT, frame);
+            return p.Outcome == ArcClipOutcome.Sample
+                && OrbitArcSampler.TryResolveArcAnomalies(orbit, p.FromRaw, p.ToRaw, out _, out _, out _);
+        }
+
+        // The frame each ghost's line was last clipped by the Prefix: the line Postfix reads it to
+        // hold a conic that dips under the ground when no clip ran this frame. Stale entries are
+        // harmless (a frame compare); dropped on a scene change by the placement pass.
+        private static readonly Dictionary<uint, int> lastClipFrames = new Dictionary<uint, int>();
+
+        /// <summary>Did the Prefix clip <paramref name="pid"/>'s line on <paramref name="frame"/>?</summary>
+        internal static bool WasClippedOnFrame(uint pid, int frame)
+        {
+            return lastClipFrames.TryGetValue(pid, out int clipped) && clipped == frame;
+        }
+
+        /// <summary>Drops every clip stamp (a scene change).</summary>
+        internal static void ClearClipStamps()
+        {
+            lastClipFrames.Clear();
+        }
+
+        internal static void ResetClipStampsForTesting()
+        {
+            lastClipFrames.Clear();
+        }
+
+        /// <summary>In-game test seam: runs the Prefix on <paramref name="renderer"/> as stock's
+        /// <c>UpdateSpline</c> would this frame; true when it handed the line to stock.</summary>
+        internal static bool RunPrefixForTesting(OrbitRendererBase renderer)
+        {
+            return Prefix(renderer);
+        }
+
+        static bool Prefix(OrbitRendererBase __instance)
+        {
+            if (__instance.vessel == null) return true;
+            uint pid = __instance.vessel.persistentId;
+            if (!GhostMapPresence.IsGhostMapVessel(pid)) return true;
+            double currentUT = Planetarium.GetUniversalTime();
+            int frame = Time.frameCount;
+            Orbit orbit = __instance.driver?.orbit;
+            ArcClipPlan clip = PlanArcClip(pid, orbit, currentUT, frame);
+            if (clip.Outcome == ArcClipOutcome.NoBounds)
+            {
+                LogNoBounds(pid);
+                return true;
+            }
+            if (clip.Outcome == ArcClipOutcome.NoOrbit || clip.Outcome == ArcClipOutcome.Parabolic)
+                return true;
+
+            bool hyperbolic = clip.Hyperbolic;
+            string recordingId = clip.RecordingId;
+            MapLineGroups.RunArcAnswer answer = clip.Answer;
+            MapLineGroups.ArcDrawPlan plan = clip.Plan;
+            NoteArcFallback(pid, recordingId, plan.FallbackReason);
+            if (plan.StayNotLive)
+                LogArcStayNotLive(pid, recordingId, answer.StaySma, orbit.semiMajorAxis, answer.StayEcc, orbit.eccentricity);
+            if (clip.Outcome != ArcClipOutcome.Sample)
+            {
+                if (plan.LogFullStay)
+                    LogArcFullStay(pid, recordingId, plan.ToUT - plan.FromUT, orbit.period);
+                return true; // stock draws the complete ellipse
+            }
+            double startUTRaw = clip.FromRaw;
+            double endUTRaw = clip.ToRaw;
 
             // Sample the open arc via the shared OrbitArcSampler (the single copy of this
             // eccentric-anomaly clip math, shared with the forward-arc renderer). Behaviour is
@@ -1562,7 +1780,8 @@ namespace Parsek.Patches
                 }, ArcClipFormatter);
 
             if (drawnArcTapArmed)
-                drawnArcClips[pid] = new DrawnArcClip { Frame = Time.frameCount, StartUT = plan.FromUT, EndUT = plan.ToUT };
+                drawnArcClips[pid] = new DrawnArcClip { Frame = frame, StartUT = plan.FromUT, EndUT = plan.ToUT };
+            lastClipFrames[pid] = frame;
 
             return false; // skip original UpdateSpline
         }

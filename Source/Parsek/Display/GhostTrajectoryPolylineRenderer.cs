@@ -1427,6 +1427,11 @@ namespace Parsek.Display
                 // range ends at (len-1 - join sample) so the bridge REPLACES the arc's tail.
                 // -1 = draw to the last sample.
                 public int drawEndIndex;
+                // The head's own arc of a member with a map vessel (map icons plan step 7): drawn
+                // only on a frame whose placement record says the vessel's stock line is not shown
+                // (ShouldForwardDrawCurrentArc, read in the draw pass, after the placement pass has
+                // decided this frame). 0 = an arc drawn unconditionally.
+                public uint currentArcPid;
             }
             private readonly List<PendingForwardArcDraw> pendingForwardArcs =
                 new List<PendingForwardArcDraw>();
@@ -2632,10 +2637,26 @@ namespace Parsek.Display
                 // arc + icon (stock OrbitRenderer) render exactly as today.
                 int fwdArcsDrawn = 0;
                 int stayEllipsesDrawn = 0;
+                int currentArcsShown = 0;
+                int currentArcsLeftToStock = 0;
                 for (int i = 0; i < pendingForwardArcs.Count; i++)
                 {
                     var fp = pendingForwardArcs[i];
                     if (string.IsNullOrEmpty(fp.recordingId)) continue;
+                    if (fp.currentArcPid != 0u)
+                    {
+                        // The head's own arc of a map vessel: the placement pass has decided this
+                        // frame by now, so its record says whether the stock line shows.
+                        bool hasPlacement = GhostIconPlacement.TryGetThisFrame(
+                            fp.currentArcPid, frame, out GhostIconPlacement placement);
+                        if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,
+                                GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)))
+                        {
+                            currentArcsLeftToStock++;
+                            continue;
+                        }
+                        currentArcsShown++;
+                    }
                     if (!forwardArcCache.TryGetValue(fp.recordingId, out var fset) || fset.arcs == null)
                         continue;
                     if (fp.arcIndex < 0 || fp.arcIndex >= fset.arcs.Length) continue;
@@ -2669,6 +2690,8 @@ namespace Parsek.Display
                     }
                 }
                 pendingForwardArcs.Clear();
+                if (currentArcsShown > 0)
+                    LogCurrentArcsOnHiddenLine(fwdScene, currentArcsShown, currentArcsLeftToStock);
                 if (fwdArcsDrawn > 0 || stayEllipsesDrawn > 0)
                     ParsekLog.VerboseRateLimited(DriverTag, "fwd-arc-draw",
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3713,16 +3736,24 @@ namespace Parsek.Display
                     List<OrbitSegment> memberCoalesced = chainRunMemberSegsScratch[mi];
                     if (memberCoalesced == null || memberCoalesced.Count == 0) continue;
                     List<int> arcIndices = forwardArcIndexScratch;
-                    // A member with no map ProtoVessel that can never get one (a crash or landing
-                    // ending) has no stock line for the arc its head sits on: draw it here.
+                    // The arc the head sits on is drawn here exactly when its stock line is not
+                    // shown this frame. A member with no map ProtoVessel that can never get one (a
+                    // crash or landing ending) has none: drawn whole. A member with a map vessel
+                    // has one unless this frame's placement record is off the conic (step 7: a
+                    // conic under the ground with no clip, or any other hidden line), which the
+                    // placement pass decides after this pass: selected now, drawn or skipped in the
+                    // draw pass (PendingForwardArcDraw.currentArcPid).
+                    uint memberPid = GhostMapPresence.GetGhostVesselPidForRecording(member.index);
                     bool includeCurrentArc = ShouldForwardDrawCurrentArc(
-                        GhostMapPresence.GetGhostVesselPidForRecording(member.index),
+                        memberPid,
                         GhostMapPresence.ResolveMapPresenceEligibilityTerminal(member.rec, out _));
+                    uint currentArcPid = includeCurrentArc ? 0u : memberPid;
                     // Inside a stay drawn as an ellipse (stock's, or this pass's own below, 3.5) a
                     // conic of that stay is not selected (3.4).
                     SelectForwardArcSegmentIndices(
                         memberCoalesced, winStart, winStop, headUT, surface, arcIndices,
-                        includeCurrentArc, runWindow.StayEllipse && stayPlan.HasStayOrbit, stayPlan.StayOrbit);
+                        includeCurrentArc || currentArcPid != 0u,
+                        runWindow.StayEllipse && stayPlan.HasStayOrbit, stayPlan.StayOrbit);
                     if (includeCurrentArc && arcIndices.Count > 0)
                         ParsekLog.VerboseRateLimited(DriverTag, "fwd-current-arc." + member.rec.RecordingId,
                             string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3764,6 +3795,8 @@ namespace Parsek.Display
                                     arcIndex = a,
                                     drawStartIndex = drawStart,
                                     drawEndIndex = -1,
+                                    currentArcPid = IsHeadOnArc(fset.arcs[a].startUT, fset.arcs[a].endUT, headUT)
+                                        ? currentArcPid : 0u,
                                 });
                                 if (drawStart > 0)
                                     LogForwardArcClipped(member.rec.RecordingId, cacheKey, a, fset.arcs[a], drawStart);
@@ -3885,6 +3918,29 @@ namespace Parsek.Display
                         PointCount = arc.bodyRelOffsets != null ? arc.bodyRelOffsets.Length : 0,
                     }, ForwardArcClipFormatter, RenderRunLogIntervalSeconds);
             }
+
+            private struct CurrentArcLogState
+            {
+                public GameScenes Scene;
+                public int Shown;
+                public int LeftToStock;
+            }
+
+            private static readonly string CurrentArcOnHiddenLineKey =
+                ParsekLog.ComposeKey(DriverTag, "fwd-current-arc-hidden-line");
+
+            private static readonly Func<CurrentArcLogState, string> CurrentArcOnHiddenLineFormatter =
+                st => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Forward pass drew the current arc (stock line not shown): scene={0} arcs={1} leftToStock={2}",
+                    st.Scene, st.Shown, st.LeftToStock);
+
+            /// <summary>The <c>Forward pass drew the current arc (stock line not shown)</c> line
+            /// (map icons plan step 7): the draw pass drew the head's own arc of a map vessel whose
+            /// placement record is off the conic this frame. Built only on a frame it prints.</summary>
+            private static void LogCurrentArcsOnHiddenLine(GameScenes scene, int shown, int leftToStock)
+                => ParsekLog.VerboseRateLimitedComposed(DriverTag, CurrentArcOnHiddenLineKey,
+                    new CurrentArcLogState { Scene = scene, Shown = shown, LeftToStock = leftToStock },
+                    CurrentArcOnHiddenLineFormatter, 5.0);
 
             private void LogLeglessFallback(string recordingId, MapGroupAnswer answer)
                 => ParsekLog.VerboseRateLimitedComposed(DriverTag,
@@ -4460,6 +4516,15 @@ namespace Parsek.Display
                                     break;
                                 }
                             }
+                        }
+                        // The head's own arc of a map vessel is drawn only on a frame its stock line
+                        // is hidden (decided in the draw pass): the bridge keeps sampling the
+                        // stock-drawn current element on demand, as before that arc was selected.
+                        if (clipIdx >= 0 && pendingForwardArcs[clipIdx].currentArcPid != 0u)
+                        {
+                            cachedArcRec = null;
+                            cachedArcIdx = -1;
+                            clipIdx = -1;
                         }
                         pendingBridges.Add(new PendingBridgeDraw
                         {

@@ -644,6 +644,207 @@ namespace Parsek.Tests
             Assert.Contains("GhostIconPlacement.ResolveInsideAtmosphere(", src);
         }
 
+        // ---- step 7: the stock line rule ----
+
+        [Theory]
+        // An ellipse whose low point clears the ground, and one that dips under it (a suborbital
+        // coast: periapsis 300 km from Kerbin's centre).
+        [InlineData(700000.0, 0.1, 600000.0, true)]
+        [InlineData(575000.0, 0.478, 600000.0, false)]
+        // Exactly at the surface is not above it.
+        [InlineData(600000.0, 0.0, 600000.0, false)]
+        // A hyperbola: sma < 0, so sma * (1 - ecc) is the (positive) periapsis radius.
+        [InlineData(-1000000.0, 1.7, 600000.0, true)]
+        [InlineData(-200000.0, 2.5, 600000.0, false)]
+        // Nothing non-finite proves a low point above the ground.
+        [InlineData(double.NaN, 0.1, 600000.0, false)]
+        [InlineData(700000.0, double.NaN, 600000.0, false)]
+        [InlineData(double.PositiveInfinity, 0.1, 600000.0, false)]
+        [InlineData(700000.0, 0.1, double.NaN, false)]
+        public void IsLowPointAboveSurface_ReadsThePeriapsisRadius(
+            double sma, double ecc, double radius, bool expected)
+        {
+            Assert.Equal(expected, GhostIconPlacement.IsLowPointAboveSurface(sma, ecc, radius));
+        }
+
+        [Theory]
+        [InlineData(false, true, true, (int)GhostStockLineRule.NotAsked)]
+        [InlineData(false, false, false, (int)GhostStockLineRule.NotAsked)]
+        [InlineData(true, true, false, (int)GhostStockLineRule.AboveSurface)]
+        [InlineData(true, true, true, (int)GhostStockLineRule.AboveSurface)]
+        [InlineData(true, false, true, (int)GhostStockLineRule.Clipped)]
+        [InlineData(true, false, false, (int)GhostStockLineRule.HeldUnderground)]
+        public void ResolveLineRule_ShowsTheLineOnlyAboveTheGroundOrClipped(
+            bool conicBranch, bool above, bool clip, int expected)
+        {
+            Assert.Equal((GhostStockLineRule)expected, GhostIconPlacement.ResolveLineRule(conicBranch, above, clip));
+        }
+
+        [Theory]
+        [InlineData(true, (int)GhostStockLineRule.AboveSurface, true)]
+        [InlineData(true, (int)GhostStockLineRule.Clipped, true)]
+        [InlineData(true, (int)GhostStockLineRule.HeldUnderground, false)]
+        [InlineData(false, (int)GhostStockLineRule.NotAsked, false)]
+        public void IsConicAfterLineRule_HeldLineLeavesTheConic(
+            bool conicBranch, int rule, bool expected)
+        {
+            Assert.Equal(expected, GhostIconPlacement.IsConicAfterLineRule(conicBranch, (GhostStockLineRule)rule));
+        }
+
+        [Theory]
+        // No record this frame: the Postfix decides from the branch, read as shown (today's).
+        [InlineData(false, (int)GhostIconMode.Placed, true)]
+        [InlineData(true, (int)GhostIconMode.Conic, true)]
+        [InlineData(true, (int)GhostIconMode.Placed, false)]
+        [InlineData(true, (int)GhostIconMode.Fallback, false)]
+        [InlineData(true, (int)GhostIconMode.Hidden, false)]
+        public void IsStockLineShownByPlacement_OnlyOnAConicFrame(bool hasRecord, int mode, bool expected)
+        {
+            Assert.Equal(expected, GhostIconPlacement.IsStockLineShownByPlacement(hasRecord, (GhostIconMode)mode));
+        }
+
+        [Theory]
+        [InlineData(true, false, false, true)]
+        [InlineData(true, false, true, false)]
+        [InlineData(true, true, false, false)]
+        [InlineData(false, false, false, false)]
+        public void ShouldHoldLineAtDraw_HoldsAnUnclippedUndergroundLine(
+            bool lineActive, bool above, bool clipped, bool expected)
+        {
+            Assert.Equal(expected, GhostIconPlacement.ShouldHoldLineAtDraw(lineActive, above, clipped));
+        }
+
+        [Fact]
+        public void LineRuleToken_IsTheLoggedSpelling()
+        {
+            Assert.Equal("-", GhostIconPlacement.LineRuleToken(GhostStockLineRule.NotAsked));
+            Assert.Equal("above", GhostIconPlacement.LineRuleToken(GhostStockLineRule.AboveSurface));
+            Assert.Equal("clipped", GhostIconPlacement.LineRuleToken(GhostStockLineRule.Clipped));
+            Assert.Equal("held-underground", GhostIconPlacement.LineRuleToken(GhostStockLineRule.HeldUnderground));
+        }
+
+        /// <summary>
+        /// A conic branch held by the rule takes a pose like any frame off the conic: the terminal
+        /// branch on its orbit tail (step 6 kept it Conic, the stock line through the planet) is
+        /// Placed at the tail pose; a Director conic with no pose is Fallback; a clipped or
+        /// above-ground conic stays Conic.
+        /// </summary>
+        [Fact]
+        public void BuildRecord_HeldLineTakesAPose()
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            var tail = new GhostIconPlacementPass.PoseResolution
+            {
+                Kind = GhostIconPoseKind.Tail,
+                Body = kerbin,
+                BodyRelative = new Vector3d(0, 0, 850000.0),
+                SampleUT = 1200.0,
+            };
+            GhostIconPlacement stepSix = GhostIconPlacementPass.BuildRecord(
+                Pid, 9, 1200.0, "terminal-visible", true, true, true, tail, writerAccepted: true,
+                lineRule: GhostStockLineRule.AboveSurface);
+            Assert.Equal(GhostIconMode.Conic, stepSix.Mode);
+
+            GhostIconPlacement held = GhostIconPlacementPass.BuildRecord(
+                Pid, 9, 1200.0, "terminal-visible", true, true, true, tail, writerAccepted: true,
+                lineRule: GhostStockLineRule.HeldUnderground);
+            Assert.Equal(GhostIconMode.Placed, held.Mode);
+            Assert.Equal(GhostStockLineRule.HeldUnderground, held.LineRule);
+            Assert.True(held.Shown);
+            Assert.True(held.HasPose);
+            Assert.Equal(250000.0, held.Altitude, 6);
+
+            GhostIconPlacement heldNoPose = GhostIconPlacementPass.BuildRecord(
+                Pid, 9, 1200.0, "director-stockconic-visible", true, true, false,
+                new GhostIconPlacementPass.PoseResolution { Kind = GhostIconPoseKind.Refused },
+                writerAccepted: false, lineRule: GhostStockLineRule.HeldUnderground);
+            Assert.Equal(GhostIconMode.Fallback, heldNoPose.Mode);
+            Assert.False(heldNoPose.Shown);
+
+            GhostIconPlacement clipped = GhostIconPlacementPass.BuildRecord(
+                Pid, 9, 1200.0, "director-stockconic-visible", true, true, false,
+                default(GhostIconPlacementPass.PoseResolution), writerAccepted: false,
+                lineRule: GhostStockLineRule.Clipped);
+            Assert.Equal(GhostIconMode.Conic, clipped.Mode);
+            Assert.Equal(GhostStockLineRule.Clipped, clipped.LineRule);
+
+            // The old overload reads a conic branch as above the ground (step 6's answer).
+            GhostIconPlacement legacy = GhostIconPlacementPass.BuildRecord(
+                Pid, 9, 1200.0, "visible-body-frame", true, true, false, tail, writerAccepted: true);
+            Assert.Equal(GhostStockLineRule.AboveSurface, legacy.LineRule);
+            GhostIconPlacement offConic = GhostIconPlacementPass.BuildRecord(
+                Pid, 9, 1200.0, "polyline-owns-phase", false, false, false, tail, writerAccepted: true);
+            Assert.Equal(GhostStockLineRule.NotAsked, offConic.LineRule);
+        }
+
+        [Fact]
+        public void IsLoggedChange_SeesALineRuleChange()
+        {
+            var a = new GhostIconPlacement
+            {
+                Mode = GhostIconMode.Conic, PoseKind = GhostIconPoseKind.None, Branch = "terminal-visible",
+                LineRule = GhostStockLineRule.AboveSurface,
+            };
+            GhostIconPlacement b = a;
+            Assert.False(GhostIconPlacement.IsLoggedChange(a, b));
+            b.LineRule = GhostStockLineRule.Clipped;
+            Assert.True(GhostIconPlacement.IsLoggedChange(a, b));
+        }
+
+        [Fact]
+        public void ArcAnomalies_RefuseANullOrParabolicOrbit()
+        {
+            Assert.False(OrbitArcSampler.TryResolveArcAnomalies(null, 0.0, 10.0, out _, out _, out _));
+            Assert.False(OrbitArcSampler.TryResolveArcAnomalies(
+                new Orbit { eccentricity = 1.0 }, 0.0, 10.0, out _, out _, out bool hyperbolic));
+            Assert.False(hyperbolic);
+        }
+
+        /// <summary>
+        /// The pass and the Postfix read the rule through the same pure members, and the pass asks
+        /// the arc clip's own plan (not a copy of its conditions) for "the clip runs this frame".
+        /// </summary>
+        [Fact]
+        public void LineRule_IsReadFromTheArcClipsOwnPlan()
+        {
+            string pass = StripComments(File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Controllers", "GhostIconPlacementPass.cs")));
+            Assert.Contains("GhostOrbitArcPatch.PredictClipThisFrame(", pass);
+            Assert.Contains("GhostIconPlacement.ResolveLineRule(", pass);
+            Assert.Contains("GhostIconPlacement.IsConicAfterLineRule(d.LineActive, lineRule)", pass);
+            string patch = StripComments(File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs")));
+            // The Prefix and the prediction share PlanArcClip; the prediction adds only the
+            // sampler's own anomaly test.
+            Assert.Equal(2, Regex.Matches(patch, @"PlanArcClip\(pid, orbit, currentUT, frame\)").Count);
+            Assert.Contains("OrbitArcSampler.TryResolveArcAnomalies(orbit, p.FromRaw, p.ToRaw,", patch);
+            Assert.Contains("lastClipFrames[pid] = frame;", patch);
+            Assert.Contains("GhostIconPlacement.ShouldHoldLineAtDraw(", patch);
+            string sampler = StripComments(File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Trajectory", "OrbitArcSampler.cs")));
+            Assert.Contains("if (!TryResolveArcAnomalies(orbit, startUTRaw, endUTRaw,", sampler);
+            // The sampler refuses a buffer under two points before the anomaly test; the pass hands
+            // the prediction the renderer's buffer length, so a renderer stock has not started yet
+            // (no OrbitPoints) is predicted unclipped, as the Prefix then leaves it.
+            Assert.Contains("if (outPoints == null || outPoints.Length < 2)", sampler);
+            Assert.Contains("sampleBufferLength: renderer.OrbitPoints?.Length ?? 0", pass);
+            Assert.Contains("|| sampleBufferLength < 2)", patch);
+        }
+
+        /// <summary>
+        /// The prediction answers "no clip" for a renderer with no sample buffer before it reads
+        /// any plan (S1.7 `2026-12-08_0320`: a ghost built inside the frame had no OrbitPoints, the
+        /// Prefix handed the line to stock unclipped while the pass had predicted a clip).
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void PredictClip_RefusesAMissingSampleBuffer(int bufferLength)
+        {
+            Assert.False(GhostOrbitArcPatch.PredictClipThisFrame(42u, null, 100.0, 7,
+                OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE, false, bufferLength));
+        }
+
         // ---- helpers ----
 
         private static string StripComments(string s)

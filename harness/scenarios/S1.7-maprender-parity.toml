@@ -109,6 +109,22 @@ tier = "daily"
 #   the cell standing down, or a step drawing both icons, the stock line on a Placed frame
 #   or a non-finite orbit, reds the lane.
 #
+#   2026-12-08: IconPlacementUndergroundLineInGameTest was added (map icons plan step 7,
+#   todo MAP-ICON-STOCK-LINE-UNDERGROUND), so the source derives total=25 = 0 scene-skipped
+#   + 1 batch-skipped + 24 executable. Its first flight `2026-12-08_0320` was PARSEK-FAIL
+#   (25 / 23 / 1 / 1: the clip prediction missed the sampler's buffer check on a ghost built
+#   inside the frame; todo MAP-ICON-STOCK-LINE-UNDERGROUND). After the fix,
+#   `2026-12-08_0454_S1.7-maprender-parity` (leased copy, PASS attempt 1) read
+#     BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 category=MapRender scene=FLIGHT
+#   so the split is pinned whole again. The cell's two steps are required below: a conic whose
+#   low point is under the ground shows its stock line only when the arc clip ran this
+#   frame (step=clipped, lineRule=clipped, the forward pass leaves the arc to stock), and
+#   is held off otherwise (step=held, lineRule=held-underground, drawMode OFF, the forward
+#   pass's current-arc key on; past its recording the held ghost has no pose, so the frame
+#   is Fallback: no stock icon, the plain marker's decision on). The line Postfix's
+#   backstop Warn "Stock line held at draw:" is forbidden: it fires only when the
+#   placement pass let an underground, unclipped line reach a visible frame.
+#
 #   PredictedTailMapRender: body=Kerbin radius=600000 atm=70000 sma=840500
 #     ecc=0.296847 tail=[3811.9,5022.0] entry=4853.3 legs=2 arcs=1 hole=0.0s
 #     tailPts=26 worstBelowSurface=0.000m tol=0.457m
@@ -322,11 +338,13 @@ count = { min = 274, max = 274 }
 # All are ParsekLog.Info, so they survive with verbose off.
 required = [
   "BATCH_COMPLETE v1 .* failed=0\\b",
-  "BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 category=MapRender scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 category=MapRender scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=line pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=conic-2 pid=\\d+ mode=Conic lineActive=True drawMode=REDRAW_[A-Z_]+ drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=terminal-early pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: terminal pid=\\d+ branch=terminal-visible pose=Recorded staleMeters=[1-9][0-9]{3,} placedMeters=[0-9]+\\.\\d{3}",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementUnderground: step=clipped pid=\\d+ mode=Conic branch=[a-z-]+ lineRule=clipped lineActive=True drawMode=REDRAW_[A-Z_]+ drawIcons=[A-Z]+ marker=False forwardArcKey=False",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementUnderground: step=held pid=\\d+ mode=Fallback branch=terminal-visible lineRule=held-underground lineActive=False drawMode=OFF drawIcons=NONE marker=True forwardArcKey=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] PolylineHeadPublish: bodyFixed compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=0 lastRead=[a-z-]+; anchored compared=[1-9]\\d* maxErr=[0-9.]+m anchoredFrames=[1-9]\\d* lastRead=[a-z-]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconRevealDrive: pid=\\d+ frame=\\d+ staleMeters=[1-9][0-9]{5,} placedMeters=[0-9]\\.\\d+ drawIcons=OBJ suppressed=False lineActive=True testFrameUnchanged=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MultiBodyConcurrent Kerbin: pid=\\d+ body=Kerbin sampled=True skip=\\(none\\) hasMeas=True maxDev=[0-9.]+m tol=[0-9.]+m over=False",
@@ -352,6 +370,7 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "faithful-parity summary sampled=\\d+ overTolerance=[1-9][0-9]*",
+  "\\[GhostOrbitLine\\] Stock line held at draw:",
 ]
 
 [runtime]

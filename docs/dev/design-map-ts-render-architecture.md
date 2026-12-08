@@ -1103,6 +1103,41 @@ or `TracedPathTreatment`.
   `ghosts[].icon.mode` and the render composition manifest's `DWELL.iconMode`, which stands the
   RC-OWN blank-icon WARN down for a `placed` dwell (`design-autotest-render-composition.md`).
 
+### The stock line of a conic under the ground (map icons step 7, 2026-12-08)
+
+- The line rule (`GhostIconPlacement.ResolveLineRule`, todo MAP-ICON-STOCK-LINE-UNDERGROUND): the
+  stock line of a ghost map vessel shows only when its conic's low point is above the surface
+  (`IsLowPointAboveSurface`: `sma * (1 - ecc) > radius`; a hyperbola's low point is its periapsis
+  too; non-finite reads underground) or the arc clip draws the recorded window this frame. The
+  placement pass asks the clip only for an underground low point, through
+  `GhostOrbitArcPatch.PredictClipThisFrame`, which runs the arc Prefix's own plan
+  (`PlanArcClip`: visible bounds, not parabolic, plan `Sample`) and anomaly resolve
+  (`OrbitArcSampler.TryResolveArcAnomalies`), and requires the draw mode stock will read
+  (`REDRAW_AND_RECALCULATE`) and a line opacity above 0 (`StockLineOpacity`, a field ref to the
+  protected `lineOpacity`): stock's `DrawOrbit` runs `UpdateSpline` only then.
+- The record carries the rule (`LineRule`: `NotAsked`, `AboveSurface`, `Clipped`,
+  `HeldUnderground`). A conic branch with `HeldUnderground` is not a conic for the mode rule
+  (`IsConicAfterLineRule`), so the frame takes the pose rule of any frame off the conic
+  (`ResolveMode`): `Placed` on a recorded or tail pose (the stock icon at that pose), `Hidden`
+  before the recording or outside a loop window, else `Fallback` (no stock icon; the plain
+  marker draws where the placement resolver can place it). The stock icon never rides a conic
+  whose line is held, so the one record still decides line, stock icon and marker together, and
+  the pass hides the line by `drawMode = OFF` (never `lineOpacity`) as for any frame off the
+  conic. Past the end of a ghost seeded on its terminal orbit there is no recorded pose and no
+  recorded arc, so such a held frame shows no line and no stock icon; step 6 drew that whole
+  conic through the planet.
+- Backstop: the arc Prefix stamps the frame of every successful clip (`lastClipFrames`, cleared on
+  a scene change); the line Postfix holds an active line whose live conic is underground and was
+  not clipped on this frame (`ShouldHoldLineAtDraw`) and Warns `Stock line held at draw:` (30 s
+  rate limit per pid) when the line would have been visible. It should never fire; S1.7 forbids
+  it. No `RecordLineIntent` stamp site was added.
+- The forward pass's current arc (`ShouldForwardDrawCurrentArc`) is drawn exactly when the stock
+  line is not shown this frame. The run-arc selection at -50 runs before the record exists, so it
+  keeps the head's arc (`IsHeadOnArc`, half-open) tagged with the ghost pid (`currentArcPid`), and
+  the draw at `onPreCull` reads this frame's record (`IsStockLineShownByPlacement`: no record or
+  `Conic` means shown) and skips the arc when stock shows the line. A ghost with no map vessel
+  (pid 0) keeps the terminal-eligibility key. The stay test's `NoMapVesselEver` read is unchanged.
+
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 
 A recording whose per-recording playback tick box (Recordings tab, column 0) is UNTICKED has

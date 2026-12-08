@@ -935,16 +935,43 @@ namespace Parsek.Display
         }
 
         /// <summary>
-        /// PURE: should the forward pass draw the arc the head sits on itself? The current arc is
-        /// left to stock's <c>OrbitRenderer</c>, which only exists when the recording has a map
-        /// ProtoVessel. A recording that has none now (<paramref name="ghostPid"/> 0) and can never
-        /// get one (the map-presence terminal gate refuses its ending: a crash, a landing) has no
-        /// stock line at all, so its current coast went undrawn for the whole predicted tail.
+        /// PURE: should the forward pass draw the arc the head sits on itself? Exactly when no stock
+        /// line shows it this frame (map icons plan step 7). A recording with no map ProtoVessel
+        /// (<paramref name="ghostPid"/> 0) has a stock line only once a vessel comes, which never
+        /// happens when the map-presence terminal gate refuses its ending (a crash, a landing): then
+        /// its current coast is this pass's to draw, or it goes undrawn for the whole predicted
+        /// tail. A recording with a map vessel has the vessel's line unless
+        /// <paramref name="stockLineShownThisFrame"/> says otherwise: the line is held off on a frame
+        /// the placement record is not Conic (a conic under the ground with no clip, a line hidden
+        /// for any other reason), and this pass draws the arc then, so no frame has neither line.
+        /// </summary>
+        internal static bool ShouldForwardDrawCurrentArc(
+            uint ghostPid, TerminalState? eligibilityTerminal, bool stockLineShownThisFrame)
+        {
+            if (ghostPid == 0)
+                return !GhostMapPresence.IsTerminalStateEligibleForMapPresence(eligibilityTerminal);
+            return !stockLineShownThisFrame;
+        }
+
+        /// <summary>
+        /// PURE: <see cref="ShouldForwardDrawCurrentArc(uint, TerminalState?, bool)"/> at decide
+        /// time, before the placement pass has decided the frame: a map vessel's line counts as
+        /// shown, so only a recording with no map vessel draws its current arc unconditionally; a
+        /// map vessel's current arc is selected and decided in the draw pass from the frame's
+        /// placement record.
         /// </summary>
         internal static bool ShouldForwardDrawCurrentArc(uint ghostPid, TerminalState? eligibilityTerminal)
         {
-            return ghostPid == 0
-                && !GhostMapPresence.IsTerminalStateEligibleForMapPresence(eligibilityTerminal);
+            return ShouldForwardDrawCurrentArc(ghostPid, eligibilityTerminal, stockLineShownThisFrame: true);
+        }
+
+        /// <summary>
+        /// PURE: is the head on this arc, the one stock's line draws for the map vessel? The same
+        /// half-open test the arc selection uses for the current arc.
+        /// </summary>
+        internal static bool IsHeadOnArc(double arcStartUT, double arcEndUT, double headUT)
+        {
+            return headUT >= arcStartUT && headUT < arcEndUT;
         }
 
         /// <summary>
