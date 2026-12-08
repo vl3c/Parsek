@@ -543,42 +543,6 @@ reason = "stock shows no light on this part, so the ghost rightly carries no lig
 todo = "PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK"
 
 [[accepted]]
-case = "spotlight1--dark--lit--ff5c246d"
-profile = "modded-compat"
-view = "*"
-measure = "*"
-kind = "accepted"
-reason = "the real lit lamp draws a Waterfall flare and beam the ghost does not build"
-todo = "GHOST-WATERFALL-LIGHT-FX-MISSING"
-
-[[accepted]]
-case = "spotlight1.v2--dark--lit--e3b2be27"
-profile = "modded-compat"
-view = "*"
-measure = "*"
-kind = "accepted"
-reason = "the real lit lamp draws a Waterfall flare and beam the ghost does not build"
-todo = "GHOST-WATERFALL-LIGHT-FX-MISSING"
-
-[[accepted]]
-case = "spotlight2.v2--dark--lit--daf1e66a"
-profile = "modded-compat"
-view = "*"
-measure = "*"
-kind = "accepted"
-reason = "the real lit lamp draws a Waterfall flare and beam the ghost does not build"
-todo = "GHOST-WATERFALL-LIGHT-FX-MISSING"
-
-[[accepted]]
-case = "spotlight3--dark--lit--0fade437"
-profile = "modded-compat"
-view = "*"
-measure = "*"
-kind = "accepted"
-reason = "the real lit lamp draws a Waterfall flare and beam the ghost does not build"
-todo = "GHOST-WATERFALL-LIGHT-FX-MISSING"
-
-[[accepted]]
 case = "spotlight2--dark--lit--b21217c2"
 profile = "modded-compat"
 view = "*"
