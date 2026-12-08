@@ -126,6 +126,12 @@ namespace Parsek
         /// otherwise. The map render tracer reads a backward step of it as a loop wrap.</summary>
         public double SampleUT;
 
+        /// <summary>Why a Hidden frame is hidden on purpose (map icons step 10): outside the loop
+        /// window, or another member carries the replayed vessel's icon. Shown on every other
+        /// frame. A ghost hidden on purpose stays a map vessel but leaves stock's lists
+        /// (<see cref="IsListHidden"/>).</summary>
+        public GhostIconGroupVisibility Visibility;
+
         /// <summary>The lower-case mode tokens the diagnostics write (the map geometry dump's
         /// <c>icon.mode</c>, the render composition manifest's <c>iconMode</c>).</summary>
         internal const string ModeTokenConic = "conic";
@@ -180,6 +186,25 @@ namespace Parsek
             return latest.TryGetValue(pid, out placement);
         }
 
+        /// <summary>
+        /// Map icons step 10: is the ghost kept Hidden on purpose this frame, so stock's lists drop
+        /// it (the Tracking Station rows, the map filter counts)? Reads the ghost's latest record:
+        /// the placement pass writes one every frame for a ghost it sees and forgets a vanished one.
+        /// </summary>
+        internal static bool IsListHidden(uint pid)
+        {
+            return latest.TryGetValue(pid, out GhostIconPlacement placement)
+                && IsListHiddenRecord(placement);
+        }
+
+        /// <summary>PURE: does this record keep its ghost out of stock's lists? A Hidden frame
+        /// with a step 10 reason.</summary>
+        internal static bool IsListHiddenRecord(GhostIconPlacement placement)
+        {
+            return placement.Mode == GhostIconMode.Hidden
+                && GhostIconCarrier.IsListHidden(placement.Visibility);
+        }
+
         /// <summary>Drops one ghost's placement (its map vessel is gone).</summary>
         internal static void Forget(uint pid)
         {
@@ -207,6 +232,7 @@ namespace Parsek
             return previous.Mode != current.Mode
                 || previous.PoseKind != current.PoseKind
                 || previous.LineRule != current.LineRule
+                || previous.Visibility != current.Visibility
                 || !string.Equals(previous.Branch, current.Branch, System.StringComparison.Ordinal);
         }
 

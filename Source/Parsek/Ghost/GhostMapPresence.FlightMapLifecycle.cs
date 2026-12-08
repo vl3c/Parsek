@@ -518,14 +518,15 @@ namespace Parsek
                     continue;
 
                 // Loop-mapped sample UT + live-frame epoch shift (effUT == currentUT, shift 0 off
-                // the loop path). renderHidden => the member left its loop window this cycle: tear
-                // the orbit ghost down, mirroring the Tracking Station refresh pass.
+                // the loop path). renderHidden => the member left its loop window this cycle: keep
+                // its map vessel (map icons step 10; the placement pass hides it), mirroring the
+                // Tracking Station refresh pass.
                 double effUT = ResolveMapPresenceSampleUT(
                     idx, rec.StartUT, rec.EndUT, currentUT, loopUnits,
                     out bool renderHidden, out double loopEpochShiftSeconds);
                 if (renderHidden)
                 {
-                    TearDownFlightMapGhostOutOfLoopWindow(idx, loopUnits, ref toRemoveFromMap, ref toRequeue);
+                    KeepMapGhostHiddenOutOfLoopWindow(idx, loopUnits, "flight-orbit-reseed");
                     continue;
                 }
 
@@ -658,28 +659,28 @@ namespace Parsek
             ApplyFlightMapOrbitReseedResults(orbitUpdates, toRemoveFromMap, toRequeue, committed);
         }
 
-        // Pass 2 helper: a Mission-loop member left its window this cycle. Tear the orbit ghost
-        // down and re-queue it, so the create pass re-materializes it when the span clock returns.
-        internal static void TearDownFlightMapGhostOutOfLoopWindow(
-            int idx, GhostPlaybackLogic.LoopUnitSet loopUnits,
-            ref List<int> toRemoveFromMap, ref List<(int idx, string expectedBody)> toRequeue)
+        /// <summary>
+        /// Map icons step 10: a loop member outside its window this cycle keeps its map vessel. The
+        /// placement pass (<c>GhostIconPlacementPass</c>) reads the same loop clock and keeps it
+        /// Hidden (no line, no icon, no list row, no focus stop), and the lifecycle passes skip its
+        /// orbit and state-vector updates until the clock is back in its window, where the ordinary
+        /// update re-drives it. The vessel is no longer destroyed and re-created every cycle. The
+        /// reason keeps the loop role (a descent member: the descent revert or finish path), and
+        /// the line keeps the <c>reason=mission-loop-out-of-window</c> text the teardown it
+        /// replaces wrote. Returns the reason.
+        /// </summary>
+        internal static string KeepMapGhostHiddenOutOfLoopWindow(
+            int idx, GhostPlaybackLogic.LoopUnitSet loopUnits, string pass)
         {
-            // Enrich the teardown reason with the loop role: a descent member tearing down here is the
-            // descent-revert/finish path (the icon falls back to the loiter conic), so the destroy line
-            // names it for correlation with the [ReaimDescent] DESCENT REVERTED/SKIPPED line. Empty (=>
-            // byte-identical reason) for every non-descent member.
-            GhostMapPresence.RemoveGhostVesselForRecording(idx,
-                "mission-loop-out-of-window"
-                + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits));
-            if (toRemoveFromMap == null) toRemoveFromMap = new List<int>();
-            toRemoveFromMap.Add(idx);
-            // Re-queue to pendingMapVessels so the create pass re-materializes the orbit
-            // ghost when the span clock sweeps back into this member's window next cycle.
-            // Unlike the Tracking Station (which scans all committed indices every frame),
-            // the flight driver only creates from the pending queue, and the ProtoVessel
-            // was just removed, so 2a alone could never bring it back.
-            if (toRequeue == null) toRequeue = new List<(int, string)>();
-            toRequeue.Add((idx, null));
+            string reason = "mission-loop-out-of-window"
+                + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits);
+            ParsekLog.VerboseRateLimited(Tag,
+                "loop-kept-hidden-" + idx.ToString(CultureInfo.InvariantCulture),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Loop member map vessel kept hidden: #{0} pass={1} reason={2}",
+                    idx, pass ?? "(none)", reason),
+                30.0);
+            return reason;
         }
 
         // Pass 2 helper: the gap-points glide. Drives the ghost from the recorded point bracketing
@@ -974,21 +975,14 @@ namespace Parsek
 
                     // Loop-mapped sample UT + live-frame epoch shift (effUT == currentUT, shift 0
                     // off the loop path). renderHidden => the member is outside its loop window
-                    // this cycle: tear the ghost down and re-defer so the create pass re-materializes
-                    // it when the span clock sweeps back into its window.
+                    // this cycle: keep its map vessel hidden (map icons step 10) and leave it
+                    // unchanged until the span clock sweeps back into its window.
                     double effUT = ResolveMapPresenceSampleUT(
                         idx, traj.StartUT, traj.EndUT, currentUT, loopUnits,
                         out bool renderHidden, out double loopEpochShiftSeconds);
                     if (renderHidden)
                     {
-                        // Enrich the teardown reason with the loop role (descent member => the descent
-                        // revert/finish path) so the destroy line correlates with the [ReaimDescent] line.
-                        // Empty (byte-identical reason) for every non-descent member.
-                        GhostMapPresence.RemoveGhostVesselForRecording(idx,
-                            "mission-loop-out-of-window"
-                            + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits));
-                        if (toReDefer == null) toReDefer = new List<int>();
-                        toReDefer.Add(idx);
+                        KeepMapGhostHiddenOutOfLoopWindow(idx, loopUnits, "flight-state-vector");
                         continue;
                     }
 

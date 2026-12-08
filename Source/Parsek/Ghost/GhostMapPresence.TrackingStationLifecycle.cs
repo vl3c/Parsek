@@ -482,6 +482,13 @@ namespace Parsek
         {
             string teardownReason = ResolveTrackingStationRefreshTeardownReason(
                 idx, committed, currentUT, loopUnits, out Recording rec, out double effUT);
+            if (IsLoopOutOfWindowReason(teardownReason))
+            {
+                // Map icons step 10: kept, hidden by the placement pass (no row, no icon, no
+                // line), re-driven by this refresh once the loop clock is back in its window.
+                KeepMapGhostHiddenOutOfLoopWindow(idx, loopUnits, "tracking-station-refresh");
+                return null;
+            }
             if (teardownReason != null)
                 return teardownReason;
 
@@ -629,6 +636,16 @@ namespace Parsek
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// PURE: is <paramref name="reason"/> the loop clock's "outside its window" answer (with or
+        /// without the loop role suffix)? Such a member keeps its map vessel (map icons step 10).
+        /// </summary>
+        internal static bool IsLoopOutOfWindowReason(string reason)
+        {
+            return reason != null
+                && reason.StartsWith("mission-loop-out-of-window", StringComparison.Ordinal);
         }
 
         internal static double ResolveTrackingStationSegmentLookupUT(

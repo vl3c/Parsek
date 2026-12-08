@@ -223,6 +223,16 @@ namespace Parsek
             }
         }
 
+        /// <summary>PURE: a filter count with <paramref name="hidden"/> list-hidden ghosts taken
+        /// out, never below zero.</summary>
+        internal static int SubtractHidden(int count, int hidden)
+        {
+            if (hidden <= 0)
+                return count;
+            int left = count - hidden;
+            return left < 0 ? 0 : left;
+        }
+
         private const int FilterUnknown = 0x0002;
     }
 }

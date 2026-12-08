@@ -753,6 +753,89 @@ namespace Parsek
                     spawned.mapObject != null));
         }
 
+        /// <summary>
+        /// Map icons step 10: a ghost map vessel has just become Hidden on purpose (outside its
+        /// loop window, or another member carries its replayed vessel's icon). The navigation
+        /// target and the map camera must not stay on a vessel that has no icon, no line and no
+        /// list row: each one on it follows the replayed vessel to the vessel that carries the
+        /// group's icon now (<paramref name="carrier"/>, when one is shown), or is cleared (the
+        /// target set to none, the camera moved off as for a dying ghost). Nothing moves when
+        /// neither is on the ghost. Kept out of line: it reads <c>FlightGlobals</c> and
+        /// <c>PlanetariumCamera</c>.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void HandOffFocusFromListHiddenGhost(Vessel hidden, Vessel carrier, string reason)
+        {
+            if (hidden == null || ParsekProcess.IsApplicationQuitting)
+                return;
+            uint hiddenPid = hidden.persistentId;
+            uint carrierPid = carrier != null ? carrier.persistentId : 0u;
+            string safeReason = string.IsNullOrEmpty(reason) ? "(none)" : reason;
+
+            try
+            {
+                FlightGlobals globals = FlightGlobals.fetch;
+                Vessel targetVessel = globals != null && globals.VesselTarget != null
+                    ? globals.VesselTarget.GetVessel()
+                    : null;
+                GhostIconCarrier.HiddenHandoff nav = GhostIconCarrier.DecideHiddenHandoff(
+                    targetVessel != null && IsSameVessel(targetVessel, hidden), carrierPid, hiddenPid);
+                if (nav == GhostIconCarrier.HiddenHandoff.ToCarrier)
+                {
+                    SetGhostMapNavigationTarget(carrier, FindRecordingIndexByVesselPid(carrierPid),
+                        "icon-carrier-handoff");
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Hidden ghost handoff: nav target pid={0} -> carrier pid={1} reason={2}",
+                        hiddenPid, carrierPid, safeReason));
+                }
+                else if (nav == GhostIconCarrier.HiddenHandoff.Clear)
+                {
+                    globals.SetVesselTarget(null, overrideInputLock: true);
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Hidden ghost handoff: nav target pid={0} cleared (no carrier shown) reason={1}",
+                        hiddenPid, safeReason));
+                }
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "Hidden ghost handoff: nav target move failed for pid={0} reason={1}: {2}: {3}",
+                    hiddenPid, safeReason, ex.GetType().Name, ex.Message));
+            }
+
+            try
+            {
+                PlanetariumCamera camera = PlanetariumCamera.fetch;
+                MapObject target = camera != null ? camera.target : null;
+                bool onHidden = target != null && ReferenceEquals(target.vessel, hidden);
+                GhostIconCarrier.HiddenHandoff cam = GhostIconCarrier.DecideHiddenHandoff(
+                    onHidden, carrierPid, hiddenPid);
+                if (cam == GhostIconCarrier.HiddenHandoff.None)
+                    return;
+                if (cam == GhostIconCarrier.HiddenHandoff.ToCarrier
+                    && carrier.mapObject != null
+                    && TrySetReadyMapObjectTarget(
+                        () => carrier.mapObject.GetName(),
+                        () => camera.SetTarget(carrier.mapObject),
+                        out string mapObjectName,
+                        out _))
+                {
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Hidden ghost handoff: map focus pid={0} -> carrier pid={1} mapObject='{2}' reason={3}",
+                        hiddenPid, carrierPid, mapObjectName ?? "(null)", safeReason));
+                    return;
+                }
+                RetargetPlanetariumCameraOffDyingGhosts(new List<Vessel> { hidden }, safeReason, sceneTeardown: false);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "Hidden ghost handoff: map focus move failed for pid={0} reason={1}: {2}: {3}",
+                    hiddenPid, safeReason, ex.GetType().Name, ex.Message));
+            }
+        }
+
         internal static bool TrySetReadyMapObjectTarget(
             Func<string> getName,
             Action setTarget,

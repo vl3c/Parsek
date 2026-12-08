@@ -132,7 +132,7 @@ namespace Parsek
                 return;
             var committed = RecordingStore.CommittedRecordings;
             var keys = new List<int>(flightPlacedMapVessels.Keys);
-            int kept = 0, toConic = 0, toStateVector = 0, removed = 0, dropped = 0;
+            int kept = 0, toConic = 0, toStateVector = 0, removed = 0, dropped = 0, loopHidden = 0;
             for (int k = 0; k < keys.Count; k++)
             {
                 int idx = keys[k];
@@ -154,11 +154,9 @@ namespace Parsek
                     out bool renderHidden, out double loopEpochShiftSeconds);
                 if (renderHidden)
                 {
-                    RemoveGhostVesselForRecording(idx,
-                        "mission-loop-out-of-window"
-                        + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits));
-                    flightPendingMapVessels[idx] = new PendingMapVessel(traj, false, null);
-                    removed++;
+                    // Map icons step 10: kept, hidden by the placement pass, re-driven in window.
+                    KeepMapGhostHiddenOutOfLoopWindow(idx, loopUnits, "flight-placed");
+                    loopHidden++;
                     continue;
                 }
 
@@ -186,8 +184,8 @@ namespace Parsek
 
             ParsekLog.VerboseRateLimited("Policy", "flight-placed-mode-pass",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Flight placed-mode pass: placed={0} kept={1} toConic={2} toStateVector={3} removed={4} dropped={5} ut={6:F1}",
-                    keys.Count, kept, toConic, toStateVector, removed, dropped, currentUT),
+                    "Flight placed-mode pass: placed={0} kept={1} toConic={2} toStateVector={3} removed={4} dropped={5} loopHidden={6} ut={7:F1}",
+                    keys.Count, kept, toConic, toStateVector, removed, dropped, loopHidden, currentUT),
                 5.0);
         }
 
