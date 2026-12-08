@@ -142,14 +142,22 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "(?s)MISSIONMARK label=fw23-map .*?Watch camera map entry: rec=#[0-9]+ farWatch=True .*?Watch camera map exit: rec=#[0-9]+ farWatch=True .*?MISSIONMARK label=fw23-map-done ",
-  # Map view over the predicted span (read on `2026-11-30_1802`): the Parsek marker draws the
-  # ghost with its mesh active on the coast and rides the descent polyline, which is drawn.
-  "(?s)MISSIONMARK label=fw23-map .*?Marker DRAWN: rec=[0-9]+ vessel=Kerbal X With Probe source=\\S+ polylinePhase=False meshActive=True .*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
-  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Polyline draw-set CHANGED: scene=FLIGHT drawn=[1-9][^\\r\\n]*8da7c2c2a6d84505b4bc121fdb9f528f.*?Marker DRAWN: rec=[0-9]+ vessel=Kerbal X With Probe source=traj polylinePhase=True meshActive=True [^\\r\\n]*ridesPolyline=True .*?MISSIONMARK label=fw23-map-done ",
+  # Map view over the predicted span. Read on `2026-11-30_1802` (no map vessel for the Destroyed
+  # pod tip): the Parsek marker drew the ghost and rode the descent polyline. Since map icons
+  # step 9 (todo MAP-ICON-GROUND-ENDINGS) a crash ending keeps a map vessel, so the stock icon
+  # stands in for the marker. PRE-REGISTERED for the step 9 flight, never flown: the pod flight
+  # has a map vessel, the placement pass places a ghost in map view, and the descent polyline
+  # is still drawn for the pod tip.
+  "Created ghost vessel '[^']*Kerbal X With Probe' ghostPid=[0-9]+ ",
+  "(?s)MISSIONMARK label=fw23-map .*?Icon placement: pid=[0-9]+ mode=(?:Conic|Placed) .*?MISSIONMARK label=fw23-map-done ",
+  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Polyline draw-set CHANGED: scene=FLIGHT drawn=[1-9][^\\r\\n]*8da7c2c2a6d84505b4bc121fdb9f528f.*?MISSIONMARK label=fw23-map-done ",
   "farwatch status state=Idle ",
-  # The predicted coast's line (todo FAR-WATCH-PREDICTED-COAST-MAP-LINE): the current arc drawn for
-  # the pod tip, sampled, and forward arcs drawn over the coast.
-  "(?s)MISSIONMARK label=fw23-map .*?Forward pass draws the current arc \\(no stock line: no map vessel, terminal=Destroyed\\): rec=8da7c2c2a6d84505b4bc121fdb9f528f headUT=[0-9]+\\.[0-9] arcs=1(?![0-9]).*?Forward arcs drawn: scene=FLIGHT count=[1-9][0-9]* .*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
+  # The predicted coast's line (todo FAR-WATCH-PREDICTED-COAST-MAP-LINE) was the forward pass's
+  # current arc while the pod tip had no map vessel (`Forward pass draws the current arc (no
+  # stock line: no map vessel, terminal=Destroyed)`, gated until step 9). Since step 9 the pod
+  # tip's own stock line draws the coast (clipped at the surface, step 7's line rule) and the
+  # forward pass draws the arc only on a frame that line is held, so that gate is retired. The
+  # arc is still selected and sampled at decide time (the draw pass decides), so this stays:
   "Forward-arc sample: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ selected=1 sampled=1 routedToStock=0 bodyMissing=0",
   # The passed coast (todo MAP-PASSED-SEGMENTS-DRAWN): on the descent the run draws from the head.
   "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Render run: rec=\\S+ [^\\n]*runArcs\\+=0 drawFrom=2(?:18[7-9]|19[0-9]|2[0-9][0-9]|3[0-4][0-9])\\.[0-9] .*?MISSIONMARK label=fw23-map-done ",
@@ -162,11 +170,9 @@ required = [
   # leg start before the stop, so the arcs and legs drawn do not move).
   "MISSIONMARK label=fw23-map [\\s\\S]*?Render run: rec=\\S+ [^\\n]*drawStop=\\S+ group=\\S+ groupStart=\\S+ groupEnd=\\S+ piece=(?:stay|open|none) groupSrc=(?:profile|fallback:\\S+)",
   "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
-  # Map lines by section, step 7 (design 3.4, 7.3; PRE-REGISTERED 2026-12-04, never flown): the
-  # pod tip's current arc (the coast, an open piece of the falling group) is still sampled whole
-  # once, and is now drawn from the head: the first drawn sample is past the arc's first, at a UT
-  # on the coast, before the follow enters the descent.
-  "(?s)MISSIONMARK label=fw23-map .*?Forward arc clipped: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ arc=0 from=(?:1[0-9]{3}|2[01][0-9]{2})\\.[0-9] drawStart=[1-9][0-9]* m=[0-9]+.*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
+  # Map lines by section, step 7 gated the coast arc drawn from the head (`Forward arc
+  # clipped: rec=8da7...`); that line prints only when the forward pass draws the arc, which
+  # since step 9 is the stock line's job, so it is retired with the current-arc gate above.
 ]
 forbidden = [
   # Map lines by section, step 3: a map group build that throws (a Warn, once per section
