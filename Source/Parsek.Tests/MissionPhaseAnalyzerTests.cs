@@ -271,6 +271,44 @@ namespace Parsek.Tests
             Assert.Equal(plan.EndUT, plan.Phases[plan.Phases.Count - 1].EndUT, 6);
         }
 
+        // catches: the first phase reaching back to the line's start over an excluded span that
+        // ends exactly at the first section's start: the span does not clip the phase (they only
+        // touch), so the head extension alone would claim the excluded stretch.
+        [Fact]
+        public void FirstPhase_DoesNotReachBackOverAnExcludedSpan_EndingAtTheFirstSection()
+        {
+            Recording r = new ProfilePiece("child")
+                .Cp(10.52, 2000, "Kerbin", LkoSma, LkoEcc)
+                .Ends(TerminalState.Orbiting, "Kerbin", LkoSma, LkoEcc, 2000).Build();
+            r.ExplicitStartUT = 10.0;
+            var input = new VesselLineInput
+            {
+                LineId = "child", LaunchBodyName = "Kerbin", BodyFacts = RecordingOptimizer.StockBodyFacts,
+            };
+            input.Pieces.Add(r);
+            input.ExcludedSpans.Add(new ProfileSpan(10.0, 10.52));
+            PhasePlan plan = MissionPhaseAnalyzer.Analyze(input);
+            Assert.Equal(10.0, plan.StartUT, 6);
+            Assert.True(plan.Phases.Count > 0, Trace(plan));
+            Assert.False(plan.Phases[0].Clipped, Trace(plan));
+            Assert.Equal(10.52, plan.Phases[0].StartUT, 6);
+            Assert.All(plan.Phases, p => Assert.True(p.StartUT >= 10.52 - 1e-6, Trace(plan)));
+        }
+
+        // catches: the overlap predicate the head extension reads: a span touching an end of
+        // the stretch does not overlap it, any span reaching inside it does.
+        [Theory]
+        [InlineData(10.0, 10.52, true)]
+        [InlineData(5.0, 10.52, true)]
+        [InlineData(10.2, 10.3, true)]
+        [InlineData(5.0, 10.0, false)]
+        [InlineData(10.52, 20.0, false)]
+        public void ExcludedSpanOverlaps_TouchingIsNotOverlapping(double start, double end, bool expected)
+        {
+            var spans = new List<ProfileSpan> { new ProfileSpan(start, end) };
+            Assert.Equal(expected, MissionPhaseAnalyzer.ExcludedSpanOverlaps(spans, 10.0, 10.52));
+        }
+
         // catches: a launch to orbit read as anything but Prelaunch -> Ascent -> Circularization
         // -> Orbit, with the circularization burn timed by its engine.
         [Fact]
