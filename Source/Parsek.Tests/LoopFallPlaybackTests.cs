@@ -8,8 +8,8 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Owner ruling 2026-11-24, the RENDERING half: a member or debris whose predicted tail outlasts the
-    /// unit's recorded span is drawn past it (per launch in flight, one copy cut at the next relaunch at
-    /// the Space Center and in the Tracking Station), with the cadence untouched and the copies past
+    /// unit's recorded span is drawn past it (per launch in flight and, for a uniform unit, at the Space
+    /// Center; one copy cut at the next relaunch in the Tracking Station, LoopFallKscTests), with the cadence untouched and the copies past
     /// the cap ended quietly. Units with no such member keep their old handling.
     /// </summary>
     [Collection("Sequential")]

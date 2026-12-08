@@ -118,13 +118,6 @@ namespace Parsek
             return pids.Count == 0 || pids.Contains(kerbalPartPid);
         }
 
-        /// <summary>Pure: the held kerbal part (see <see cref="ClassifyHeldDismount"/>), or 0.</summary>
-        internal static uint ResolveHeldDismountKerbalPart(IPlaybackTrajectory traj, RecordingTree tree)
-        {
-            ClassifyHeldDismount(traj, tree, out uint pid, out _);
-            return pid;
-        }
-
         /// <summary>The committed tree of a trajectory's recording (a window is unwrapped).</summary>
         internal static RecordingTree GetHeldDismountTree(IPlaybackTrajectory traj)
             => FindTreeById(RecordingStore.CommittedTrees, ResolveNozzleGlowHistoryRecording(traj)?.TreeId);

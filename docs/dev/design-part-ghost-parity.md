@@ -2357,8 +2357,9 @@ F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refa
   (`GhostPlaybackEngine.InRangeRender.cs`, `internal static`): `UpdateEvaJetpackPlumeForFrame`,
   `RestoreAllRcsEmissions`, `MuteAllAudio` for a boundary-overlap secondary else
   `UnmuteAllAudio`, `RestoreActiveEngineFx` when `ShouldRestartEngineFxAfterSuppression(false,
-  prior)`, then `UpdateEngineThrustFractions` (ghost-fx-3, 2026-11-23) and
-  `UpdateEngineSmokeTrailFades`. The smoke fade belongs IN it: it is part of the
+  prior)`, then `UpdateEngineThrustFractions` (ghost-fx-3, 2026-11-23),
+  `UpdateEngineSmokeTrailFades` and `UpdateWaterfallLightFxAir` (a lit lamp's Waterfall beam air
+  input, from the same ghost air and density cache; 2026-12-08). The smoke fade belongs IN it: it is part of the
   same unsuppressed branch, it runs after every emission write of the frame (the restore
   re-enables smoke renderers, and the fade re-hides a vacuum trail), and leaving it out would
   give a part case a smoke look production never shows. It reads the ghost's
