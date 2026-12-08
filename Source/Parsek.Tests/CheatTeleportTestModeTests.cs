@@ -529,14 +529,14 @@ namespace Parsek.Tests
                 CheatTeleportTestMode.ArmEntryIntent("career_a", OffTimelineMode.ReturnSaveName, reload, teleport, 900.0);
                 now = 112f;
                 Assert.True(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT,
-                    out CapturedTeleport got, out double since));
+                    out CapturedTeleport got, out double since, out _));
                 Assert.Same(teleport, got);
                 Assert.Equal(900.0, since);
                 Assert.Contains(logLines, l => l.Contains("[INFO][CheatTeleport]")
                     && l.Contains("Teleport entry intent consumed by the entry reload: save='career_a' scene=FLIGHT")
                     && l.Contains("returnSaveLoad=True elapsed=12.00s"));
                 // Once only.
-                Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT, out _, out _));
+                Assert.False(CheatTeleportTestMode.TryConsumeEntryIntent("career_a", GameScenes.FLIGHT, out _, out _, out _));
             }
             finally
             {

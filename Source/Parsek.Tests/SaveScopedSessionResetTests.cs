@@ -547,7 +547,7 @@ namespace Parsek.Tests
                 try
                 {
                     CheatTeleportTestMode.TryConsumeEntryIntent(
-                        "test-cold", GameScenes.SPACECENTER, out CapturedTeleport _, out double _);
+                        "test-cold", GameScenes.SPACECENTER, out CapturedTeleport _, out double _, out string _);
                 }
                 finally
                 {

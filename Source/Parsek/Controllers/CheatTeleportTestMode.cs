@@ -359,16 +359,7 @@ namespace Parsek
         /// <summary>
         /// Consumed by every OnLoad: true only when the armed intent passes
         /// <see cref="EvaluateEntryIntent"/> for this load; any other verdict drops it with a
-        /// line naming why.
-        /// </summary>
-        internal static bool TryConsumeEntryIntent(string saveFolder, GameScenes scene,
-            out CapturedTeleport teleport, out double sinceUT)
-        {
-            return TryConsumeEntryIntent(saveFolder, scene, out teleport, out sinceUT, out _);
-        }
-
-        /// <summary>
-        /// As above; <paramref name="failureNotice"/> is the entry-failure message for the player
+        /// line naming why. <paramref name="failureNotice"/> is the entry-failure message for the player
         /// when an armed intent was dropped (the teleport never runs now), else null. The caller
         /// posts it: this runs inside a scenario OnLoad, under the loading screen.
         /// </summary>
