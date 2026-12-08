@@ -16134,7 +16134,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:737"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:757"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2688")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
@@ -20012,16 +20012,19 @@ class FrameProbeSourceSyncTests(unittest.TestCase):
         errs = hlib.validate_frame_probe_step(3, {"label": "has space"})
         self.assertTrue(any("not filename-safe" in e for e in errs), errs)
 
-    def test_gui9_requires_both_readings_by_label_and_frames_only(self):
+    def test_gui9_requires_each_reading_by_label_and_frames_only(self):
         spec = load_spec("GUI-9-playback-toggle-map-scope.toml")
         probes = [st for st in spec["driver"]["steps"] if st.get("cmd") == hlib.FRAMEPROBE_VERB]
-        self.assertEqual(["all-on", "all-off"], [st["args"]["label"] for st in probes])
+        # `settle` spends the map vessel creation burst before the `all-on` reading.
+        self.assertEqual(["settle", "all-on", "all-off"], [st["args"]["label"] for st in probes])
+        frames = {"settle": "120", "all-on": "120", "all-off": "180"}
+        self.assertEqual(frames, {st["args"]["label"]: st["args"]["frames"] for st in probes})
         required = spec["expectations"]["logContracts"]["required"]
-        for label in ("all-on", "all-off"):
+        for label, count in frames.items():
             pins = [r for r in required if "frameprobe label=%s " % label in r]
             self.assertEqual(1, len(pins), label)
             # No value is pinned: the regex stops after the frame count.
-            self.assertTrue(pins[0].endswith("frames=180 "), pins[0])
+            self.assertTrue(pins[0].endswith("frames=%s " % count), pins[0])
         self.assertTrue(hlib.validate_spec(spec, load_registry()).ok)
 
 

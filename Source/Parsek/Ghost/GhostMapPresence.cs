@@ -1472,6 +1472,7 @@ namespace Parsek
             ghostTeardownDepth = 0;
             removeAllGhostVesselsDepth = 0;
             ghostMapVesselPids.Clear();
+            ClearSourceDecisionLogKeys();
             ghostsWithSuppressedIcon.Clear();
             GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();

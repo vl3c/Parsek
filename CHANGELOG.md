@@ -15,6 +15,7 @@ Not released yet.
 
 ### Changed
 
+- **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **A ghost's orbit line no longer cuts through a planet on the map.**
@@ -83,11 +84,17 @@ Not released yet.
 
 ### Fixed
 
-- **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**
-  as its end. (TERMINAL-ORBIT-OLDER-THAN-LAST-BURN)
+- **A replayed kerbal leaving a command seat no longer blinks out for a moment** between the seat
+  and his EVA ghost. (SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24)
+- **A re-aimed loop ghost cut at the end of a burn starts with its engine bell still hot.**
+  (GHOST-NOZZLE-GLOW-REAIM-HISTORY)
 - **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
   (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
+- **Regenerate contracts is refused when its cancel penalties would spend money a later flight
+  needs,** like the Cancel button. (CHEAT-REGENERATE-SKIPS-FUNDS-RESERVATION)
+- **The debug menu's Max tech no longer makes you buy again the parts you had already bought.**
+  (CHEAT-MAX-TECH-PRELEDGER-PARTS)
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.
 - **Kill all comets spares a comet that a committed later flight grabs.**
@@ -137,6 +144,10 @@ Not released yet.
   from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
 - **Merging a Re-Fly no longer writes later flights' reputation and firsts into the career**
   before its first save. (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE)
+- **A stage a later flight docks with or boards no longer vanishes early in its replay** when that
+  flight is saved and loaded before its commit. (ABANDONED-STAGE-MERGE-PARTNER-COAST-RELOAD)
+- **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**
+  as its end. (TERMINAL-ORBIT-OLDER-THAN-LAST-BURN)
 
 ## 1.0.4
 

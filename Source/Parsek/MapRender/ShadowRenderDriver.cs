@@ -67,7 +67,9 @@ namespace Parsek.MapRender
 
         private struct CachedChain
         {
-            public string Signature;
+            // The signature's inputs, compared field by field every frame so a cache hit builds no
+            // signature string (BuildChainSignature formats them only on a rebuild, for the manifest).
+            public ChainSignatureKey Key;
             public GhostRenderChain Chain;
             // The typed PhaseChain the spine drives (migration plan section 5 / Phase 3; UNCONDITIONAL
             // since the Phase-5b flag removal). Built from the SAME inputs as Chain (PhaseFactory wraps the
@@ -116,6 +118,8 @@ namespace Parsek.MapRender
             seedByPid.Clear();
             tracedPathIntentByPid.Clear();
             spineFallbackWarnedPids.Clear();
+            LocateIntentKeys.Clear();
+            TracedPathTreatment.ClearLogKeys();
         }
 
         /// <summary>The shadow always runs: the Director pipeline is unconditional (8e S4 dropped the
@@ -486,12 +490,27 @@ namespace Parsek.MapRender
 
             PruneStaleState(pids);
 
-            ParsekLog.VerboseRateLimited("MapRender", "shadow-frame-summary",
-                string.Format(CultureInfo.InvariantCulture,
-                    "shadow frame ghosts={0} shadowed={1} skipReaim={2} overlapShadowed={3} unresolved={4}",
-                    pids?.Count ?? 0, shadowed, skipReaim, overlapShadowed, unresolved),
-                5.0);
+            ParsekLog.VerboseRateLimitedComposed("MapRender", FrameSummaryKey,
+                new FrameSummary
+                {
+                    Ghosts = pids?.Count ?? 0, Shadowed = shadowed, SkipReaim = skipReaim,
+                    OverlapShadowed = overlapShadowed, Unresolved = unresolved,
+                },
+                FrameSummaryFormatter, 5.0);
         }
+
+        private struct FrameSummary
+        {
+            public int Ghosts, Shadowed, SkipReaim, OverlapShadowed, Unresolved;
+        }
+
+        private static readonly string FrameSummaryKey =
+            ParsekLog.ComposeKey("MapRender", "shadow-frame-summary");
+
+        private static readonly System.Func<FrameSummary, string> FrameSummaryFormatter =
+            f => string.Format(CultureInfo.InvariantCulture,
+                "shadow frame ghosts={0} shadowed={1} skipReaim={2} overlapShadowed={3} unresolved={4}",
+                f.Ghosts, f.Shadowed, f.SkipReaim, f.OverlapShadowed, f.Unresolved);
 
         // PURE, COVERAGE-AWARE: decide whether to skip the ACTIVE heliocentric (star-relative) segment of a
         // re-aim OWNER. The skip-lift (the critical fix from review): once the Director feeds the re-aimed
@@ -573,8 +592,8 @@ namespace Parsek.MapRender
             // per-frame skip decision uses the SAME resolve - not a second Ut->window mapping.
             chainHasReaimedSegments = !ReferenceEquals(effective, recorded);
 
-            string sig = BuildChainSignature(traj, wStart, wEnd, windowIndex);
-            if (chainByPid.TryGetValue(pid, out CachedChain cached) && cached.Signature == sig)
+            ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex);
+            if (chainByPid.TryGetValue(pid, out CachedChain cached) && cached.Key.Matches(key))
             {
                 chainHasReaimedSegments = cached.HasReaimedSegments;
                 phaseChain = cached.PhaseChain;
@@ -622,9 +641,10 @@ namespace Parsek.MapRender
                     "phase-chain build threw for rec={0}: {1}", traj?.RecordingId ?? "?", ex.Message));
             }
 
+            string sig = BuildChainSignature(traj, wStart, wEnd, windowIndex);
             chainByPid[pid] = new CachedChain
             {
-                Signature = sig,
+                Key = key,
                 Chain = chain,
                 PhaseChain = phaseChain,
                 HasReaimedSegments = chainHasReaimedSegments,
@@ -759,6 +779,59 @@ namespace Parsek.MapRender
                 traj.OrbitSegments?.Count ?? 0, traj.Points?.Count ?? 0, windowIndex);
         }
 
+        /// <summary>
+        /// The inputs of <see cref="BuildChainSignature"/>. Two keys match exactly when the two
+        /// signature strings are equal (or, for a window bound that formats alike from different
+        /// bits, when they differ, which only costs a rebuild): the recording id ordinally (null
+        /// reads as the signature's "?"), each window bound by its bits ("R" round-trips a
+        /// double, so equal strings mean equal bits; every NaN prints "NaN"), and the counts and
+        /// window index as integers.
+        /// </summary>
+        internal readonly struct ChainSignatureKey
+        {
+            internal readonly string RecordingId;
+            internal readonly double WindowStartUT;
+            internal readonly double WindowEndUT;
+            internal readonly int OrbitSegmentCount;
+            internal readonly int PointCount;
+            internal readonly long WindowIndex;
+
+            internal ChainSignatureKey(string recordingId, double windowStartUT, double windowEndUT,
+                int orbitSegmentCount, int pointCount, long windowIndex)
+            {
+                RecordingId = recordingId ?? "?";
+                WindowStartUT = windowStartUT;
+                WindowEndUT = windowEndUT;
+                OrbitSegmentCount = orbitSegmentCount;
+                PointCount = pointCount;
+                WindowIndex = windowIndex;
+            }
+
+            internal static ChainSignatureKey Of(
+                IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex)
+            {
+                return new ChainSignatureKey(traj.RecordingId, wStart, wEnd,
+                    traj.OrbitSegments?.Count ?? 0, traj.Points?.Count ?? 0, windowIndex);
+            }
+
+            /// <summary>True when the signature of <paramref name="other"/> is this one's. Pure.</summary>
+            internal bool Matches(ChainSignatureKey other)
+            {
+                return OrbitSegmentCount == other.OrbitSegmentCount
+                    && PointCount == other.PointCount
+                    && WindowIndex == other.WindowIndex
+                    && SameBits(WindowStartUT, other.WindowStartUT)
+                    && SameBits(WindowEndUT, other.WindowEndUT)
+                    && string.Equals(RecordingId, other.RecordingId, System.StringComparison.Ordinal);
+            }
+
+            private static bool SameBits(double a, double b)
+            {
+                return System.BitConverter.DoubleToInt64Bits(a) == System.BitConverter.DoubleToInt64Bits(b)
+                    || (double.IsNaN(a) && double.IsNaN(b));
+            }
+        }
+
         // The re-aim plan's common-ancestor (star) body for marking the synthesized heliocentric segment
         // Transfer/isGenerated. Null when the member is not a resolvable re-aim unit.
         private static string ResolveReaimAncestor(GhostPlaybackLogic.LoopUnitSet units, int idx)
@@ -771,16 +844,41 @@ namespace Parsek.MapRender
 
         // §13 locate + intent diagnostic (design §13), rate-limited per pid so a steady chain does not
         // spam. Emits the located segment, coverage tri-state, active treatment, and drive UT.
+        // Runs once per ghost per frame: the key is cached per pid and the line is formatted only
+        // when the limiter writes it, so a suppressed call allocates nothing.
         private static void EmitLocateIntent(
             uint pid, double currentUT, GhostSample sample, GhostRenderIntent intent)
         {
-            ParsekLog.VerboseRateLimited("MapRender", "shadow-locate-" + pid.ToString(CultureInfo.InvariantCulture),
-                string.Format(CultureInfo.InvariantCulture,
-                    "shadow pid={0} coverage={1} segIdx={2} treatment={3} visible={4} driveUT={5:F3} body={6}",
-                    pid, sample.Coverage, sample.SegmentIndex, intent.Treatment, intent.Visible,
-                    intent.DriveUT, intent.FrameBodyName ?? "?"),
-                2.0);
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed("MapRender", LocateIntentKeys.Get(pid),
+                new LocateIntentLine
+                {
+                    Pid = pid, Coverage = sample.Coverage, SegmentIndex = sample.SegmentIndex,
+                    Treatment = intent.Treatment, Visible = intent.Visible, DriveUT = intent.DriveUT,
+                    FrameBodyName = intent.FrameBodyName,
+                },
+                LocateIntentFormatter, 2.0);
         }
+
+        private struct LocateIntentLine
+        {
+            public uint Pid;
+            public Coverage Coverage;
+            public int SegmentIndex;
+            public Treatment Treatment;
+            public bool Visible;
+            public double DriveUT;
+            public string FrameBodyName;
+        }
+
+        internal static readonly LogKeyCache<uint> LocateIntentKeys = new LogKeyCache<uint>(
+            "MapRender", pid => "shadow-locate-" + pid.ToString(CultureInfo.InvariantCulture));
+
+        private static readonly System.Func<LocateIntentLine, string> LocateIntentFormatter =
+            l => string.Format(CultureInfo.InvariantCulture,
+                "shadow pid={0} coverage={1} segIdx={2} treatment={3} visible={4} driveUT={5:F3} body={6}",
+                l.Pid, l.Coverage, l.SegmentIndex, l.Treatment, l.Visible, l.DriveUT, l.FrameBodyName ?? "?");
 
         private static void PruneStaleState(IReadOnlyCollection<uint> livePids)
         {
@@ -795,6 +893,8 @@ namespace Parsek.MapRender
                 seedByPid.Remove(stalePidScratch[i]);
                 tracedPathIntentByPid.Remove(stalePidScratch[i]);
                 spineFallbackWarnedPids.Remove(stalePidScratch[i]);
+                LocateIntentKeys.Forget(stalePidScratch[i]);
+                TracedPathTreatment.ForgetLogKey(stalePidScratch[i]);
             }
         }
 
