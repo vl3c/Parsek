@@ -83,6 +83,34 @@ tier = "operator"
 #     because in FLIGHT an already-drawn ghost's proto is retired through the engine's own
 #     ghost-destroyed handler and the source resolver need not be consulted again.
 #
+# THE COST CHECK RIDES THIS HOST (map icons plan step 12, todo MAP-ICON-COST-CHECK,
+# RE-SPECIFIED 2026-12-08). Two `FrameProbe` steps time 180 frames each in the same flight
+# map view: `all-on` while all 243 ghosts show (before the first hide) and `all-off` after
+# the hide-all step (before the restore), so the pair is a per-frame cost with the whole
+# corpus against a zero-ghost baseline on one host, one scene and one camera. Each logs one
+# `frameprobe label= frames= ...` line with the frame time, the ghost map vessel count and
+# the per-frame cost of the map presence drive, the map-render Director and the icon
+# placement pass. The step 12 comparison flies this lane on an old build and on today's
+# main and reads the two pairs side by side. The lines are REQUIRED by label and frame
+# count ONLY, never by value: a frame time measures the machine and whatever else it is
+# doing as much as Parsek, so no number here can be a pass condition, and a build without
+# the placement pass legitimately prints `placementMsAvg=n/a`. The reading is the
+# comparison, made by hand.
+# WHY 180 AND NOT MORE: this host does not loop. The corpus plays from UT 50 and 242 of
+# its 243 rows end at UT 75.16 (S1.9's header, `PartShowcaseWindowSyncTests`), and the
+# clock runs at 1x from the UT 55 jump, so every probed frame spends game time.
+# stock-minimal caps the frame rate at 60 (`FRAMERATE_LIMIT`), so a probe costs at least
+# frames / 60 s of game time, more at a lower rate. The first step 12 flights used 600
+# frames: on today's build the `all-on` window (about 39 ms a frame, 23 s) ran past UT
+# 75.16 into an empty corpus, which diluted its average, and the restore half landed after
+# the corpus ended, so `scope-map-restored` could no longer show the ghosts coming back.
+# At 180 frames the `all-on` window ends by about UT 66 at 25 fps and the restore stays
+# under UT 75.16 down to about 20 fps in the dense view.
+# The `all-off` probe also replaces the 1x `WarpToUT ut=62` that used to hold the hidden
+# view open: the `all-on` probe can run the clock past UT 62, so that warp would be refused
+# as backward, and 180 drawn frames hold the view for at least 3.0 s at the 60 fps cap,
+# past the 2.0 s wall-clock interval of the marker summary.
+#
 # FOUR CAPTURES, each with its `<label>.gui.json` dump beside it: the visible baseline, one
 # recording hidden by id, every recording hidden, and every recording restored.
 description = """
@@ -130,6 +158,9 @@ steps = [
   { cmd = "EnterMapView",      args = { }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "scope-map-visible-baseline" }, expect = "OK" },
   { cmd = "DumpGuiTree",       args = { label = "scope-map-visible-baseline" }, expect = "OK" },
+  # The cost check's full-corpus reading: 180 frames with every ghost showing (the header
+  # says why no more: the corpus ends at UT 75.16).
+  { cmd = "FrameProbe",        args = { label = "all-on", frames = "180" }, expect = "OK" },
   { cmd = "ExitMapView",       args = { }, expect = "OK", budget = 120 },
 
   # --- 2. ONE RECORDING HIDDEN BY ID. The per-recording form of the op, and the R10
@@ -163,10 +194,10 @@ steps = [
   { cmd = "UiAction",          args = { op = "describe" }, expect = "OK" },
   # Since PR #2017's 25 ms seam polls the six steps around this point take about 0.2 s, not
   # the ~3 s they were sized for (run 2026-10-12_1931 red on exactly this token: two
-  # summaries in the whole run, none inside the hidden view). A 1x WarpToUT to UT 62 holds
-  # the view by GAME time instead: the TimeJump to UT 55 plus this point's ~1 s puts the
-  # view near UT 56, so about 6 s pass here, three limiter intervals.
-  { cmd = "WarpToUT",          args = { ut = "62", maxRate = "1" }, expect = "OK", budget = 120 },
+  # summaries in the whole run, none inside the hidden view). The cost check's zero-ghost
+  # reading holds the view instead: 180 drawn frames are at least 3.0 s at the 60 fps cap,
+  # past one limiter interval (the header says why the 1x WarpToUT it replaces cannot stay).
+  { cmd = "FrameProbe",        args = { label = "all-off", frames = "180" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "scope-map-all-hidden-held" }, expect = "OK" },
   { cmd = "DumpGuiTree",       args = { label = "scope-map-all-hidden-held" }, expect = "OK" },
   { cmd = "UiAction",          args = { op = "describe" }, expect = "OK" },
@@ -249,6 +280,10 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-all-hidden-held .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-restored .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=scope-map-all-hidden",
+  # --- the cost check's two readings, by label and frame count only (the header says why
+  # no value is pinned).
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-on frames=180 ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-off frames=180 ",
 ]
 forbidden = [
   # Seam integrity: the new op must neither refuse nor fail to settle. `validate_spec`

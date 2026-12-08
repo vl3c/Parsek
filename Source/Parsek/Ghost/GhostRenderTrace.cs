@@ -753,6 +753,10 @@ namespace Parsek
             double currentUT,
             string reason)
         {
+            // The gates run here, in a method with no lambda: a lambda that captures the
+            // parameters makes the compiler allocate its closure at method entry, before any
+            // gate, and the playback loop calls this for every guard-skipped slot every frame
+            // (todo PLAYBACK-ZERO-GHOST-SPIKES-1207).
             if (!IsEnabled)
                 return;
             string recordingId = trajectory?.RecordingId;
@@ -765,6 +769,16 @@ namespace Parsek
             if (!ShouldEmitPhase(recordingId, currentUT))
                 return;
 
+            WriteGuardSkip(trajectory, recordingId, ghostIndex, currentUT, reason);
+        }
+
+        private static void WriteGuardSkip(
+            IPlaybackTrajectory trajectory,
+            string recordingId,
+            int ghostIndex,
+            double currentUT,
+            string reason)
+        {
             string key = "guard-skip-"
                 + ShortId(recordingId)
                 + "-"
