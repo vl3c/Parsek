@@ -265,7 +265,7 @@ namespace Parsek
         public bool spawnedAtChainSeam;
         // Set at CreatePendingSpawnState time from flags.isSeatDismountSuccessor: an EVA kerbal
         // whose parent recording ended on his dismount from a seat, its ghost drawing him in the
-        // seat until that end (GhostPlaybackLogic.ResolveHeldDismountKerbalPart). Same lifetime
+        // seat until that end (GhostPlaybackLogic.ClassifyHeldDismount). Same lifetime
         // and reset as spawnedAtChainSeam.
         public bool spawnedAtSeatDismount;
         // The kerbal part this ghost's recording decouples in its last moments (a seat dismount
