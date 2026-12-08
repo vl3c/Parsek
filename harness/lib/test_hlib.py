@@ -5124,8 +5124,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 24 / 1 predicted). It LEFT again on its first green flight, 2026-12-08 `_0454` 24 / 1
     # (after the PARSEK-FAIL `_0320` on the clip prediction, fixed), and RE-ENTERED later
     # on 2026-12-08 (todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS: WholeLifeGhostVesselInGameTest,
-    # `total=26` literal with the split regexed, 25 / 1 predicted). It leaves on its next
-    # green flight.
+    # `total=26` literal with the split regexed, 25 / 1 predicted). It LEFT again on its first
+    # green flight, 2026-12-08 `_0842` 25 / 1 (after the PARSEK-FAIL `_0738`, fixed).
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -5138,7 +5138,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # It LEFT on its first green flight, 2026-12-08 `_0259` 3 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "S1.7-maprender-parity",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -26777,12 +26776,10 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # MAP-ICON-STOCK-LINE-UNDERGROUND) moved the category to total=25; the flight read the
 # predicted split, and the two underground lines below are the ones it printed.
 # That flight's batch line is kept as S17_FLOWN_BATCH_LINE_2026_12_08_0454.
-# PREDICTED later 2026-12-08, NOT YET FLOWN: WholeLifeGhostVesselInGameTest (map icons
-# step 8, todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS) moved the category to total=26. The spec
-# pins total=26 literally with the split regexed (S1.7 is in
-# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the
-# predicted split and the two whole-life lines are the shape the cell prints (pids
-# invented). Replace them with the first green flight's lines.
+# MEASURED 2026-12-08 `_0842` (leased copy, PASS attempt 1, after the `_0738` PARSEK-FAIL was
+# fixed): WholeLifeGhostVesselInGameTest (map icons step 8, todo
+# MAP-ICON-WHOLE-LIFE-GHOST-VESSELS) moved the category to total=26; the flight read the
+# predicted split, and the two whole-life lines below are the ones it printed.
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
@@ -26796,10 +26793,10 @@ S17_EXPECTED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=25 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_WHOLE_LIFE_AIR_LINE = (
-    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=air pid=3794203343 mode=Placed"
-    " lineRule=carrier carrier=True marksDropped=True situation=FLYING")
+    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=air pid=1199929528 mode=Placed"
+    " lineRule=- carrier=True marksDropped=True situation=FLYING")
 S17_EXPECTED_WHOLE_LIFE_PAD_LINE = (
-    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=pad-to-orbit pid=3794203344"
+    "[Parsek][INFO][TestRunner] WholeLifeGhost: step=pad-to-orbit pid=2584078504"
     " padMode=Placed padSituation=FLYING orbitMode=Conic orbitSituation=ORBITING"
     " sameVessel=True situationEvents=0")
 S17_EXPECTED_UNDERGROUND_CLIPPED_LINE = (
@@ -26940,7 +26937,7 @@ class MapRenderParityScenarioTests(unittest.TestCase):
         self.assertIsNotNone(re.search(air, S17_EXPECTED_WHOLE_LIFE_AIR_LINE))
         self.assertIsNotNone(re.search(pad, S17_EXPECTED_WHOLE_LIFE_PAD_LINE))
         self.assertIsNotNone(re.search(air, S17_EXPECTED_WHOLE_LIFE_AIR_LINE.replace(
-            "lineRule=carrier", "lineRule=-")), "a line branch that never asked is still Placed")
+            "lineRule=-", "lineRule=carrier")), "a carrier line rule is still Placed")
         a = S17_EXPECTED_WHOLE_LIFE_AIR_LINE
         d = S17_EXPECTED_WHOLE_LIFE_PAD_LINE
         for pat, bad, why in (
@@ -26992,6 +26989,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                  "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
                 ("BATCH_COMPLETE v1 total=26 passed=0 failed=0 skipped=26 "
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
+                ("BATCH_COMPLETE v1 total=26 passed=24 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
                 ("BATCH_COMPLETE v1 total=26 passed=25 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
                 ("BATCH_COMPLETE v1 total=26 passed=25 failed=0 skipped=1 "
