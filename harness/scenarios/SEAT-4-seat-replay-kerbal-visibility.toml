@@ -99,15 +99,21 @@ required = [
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   "launchfromeditor complete scene=FLIGHT vessel=Mallard pid=[0-9]+ site=Runway situation=PRELAUNCH ",
   # THE SUBJECT (GhostKerbalVisibility.FormatSummary): Jeb drawn once across the handoff.
-  # longestMissing is the recorded span from the dismount's undock event to the parent
-  # recording's end (DeferredEvaBranch waits one frame), not a replay defect: the pod ghost
-  # hides the seated part at the event and lives on to its end. One recorded frame is one or
-  # two 0.02 s physics steps (PHYSICS_FRAME_DT_LIMIT 0.03), so up to 0.04 s, which a 60 fps
-  # replay draws as 2 or 3 frames, or 4 when two render frames fall inside each step. MEASURED: 0.040 s = 3
-  # frames (`2026-11-24_1627`, two of them at the same UT), 0.020 s = 1 frame (`2026-11-23_2114`),
-  # 0.040 s = 2 frames (`2026-11-24_0806`, 3 slots). The settle frames of the EVA ghost are
-  # not in it (no ghost carries him then). The cell itself fails at 10.
-  "MISSIONMARK label=seat4-handoff ut=[\\s\\S]*?SeatGhostKerbal summary scene=FLIGHT frames=[0-9]+ framesWithKerbal=[1-9][0-9]* once=[1-9][0-9]* twice=[0-9]+ missing=[0-9]+ longestTwice=0 longestMissing=[0-4] kerbals=Jebediah Kerman",
+  # The parent recording ends one recorded frame after the dismount's undock event
+  # (DeferredEvaBranch waits one frame). Until 2026-12-08 the pod ghost hid the seated part at
+  # the event and lived on to its end, so 1 to 3 frames read missing (MEASURED: 0.040 s = 3
+  # frames `2026-11-24_1627`, 0.020 s = 1 frame `2026-11-23_2114`, 0.040 s = 2 frames
+  # `2026-11-24_0806`; the pin was 0-4). Since SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24 the pod
+  # ghost keeps the kerbal part drawn until its end and the EVA ghost skips the activation
+  # settle, so the PREDICTED reading (not flown) is longestMissing=0 and longestTwice=0; the
+  # pin allows 1 of each for the frame the pod ghost ends on (its part hidden while it is still
+  # positioned) and for a replay frame landing exactly on the pod's end UT. The cell itself
+  # fails at 10.
+  "MISSIONMARK label=seat4-handoff ut=[\\s\\S]*?SeatGhostKerbal summary scene=FLIGHT frames=[0-9]+ framesWithKerbal=[1-9][0-9]* once=[1-9][0-9]* twice=[0-9]+ missing=[0-9]+ longestTwice=[0-1] longestMissing=[0-1] kerbals=Jebediah Kerman",
+  # The two halves of the fix, PREDICTED (not flown): the pod ghost holds the decoupled kerbal
+  # part (GhostPartEventApplyLog outcome), and the EVA ghost spawns with no settle.
+  "MISSIONMARK label=seat4-handoff ut=[\\s\\S]*?\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=[0-9]+ pid=[0-9]+ applied=[0-9]+ skipped=[1-9][0-9]* reason=held-until-ghost-end",
+  "MISSIONMARK label=seat4-handoff ut=[\\s\\S]*?Seat-dismount spawn: vessel='Jebediah Kerman'",
   # Pinned WHOLE off the first flight `2026-11-23_2114`, whose summary read frames=359
   # framesWithKerbal=354 once=353 twice=0 missing=1 longestTwice=0 longestMissing=1 (one frame at
   # the handoff, the pre-registered reading was 0).

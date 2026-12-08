@@ -47,6 +47,7 @@ namespace Parsek
                 state.wheelDamageInfos = BuildDictByPid(result.wheelDamageInfos, w => w.partPersistentId);
             PopulateHeatInfos(state, result);
             BindNozzleGlows(state, traj);
+            BindHeldDismountKerbalPart(state, traj);
             PopulateLightInfos(state, result);
 
             if (result.fairingInfos != null)

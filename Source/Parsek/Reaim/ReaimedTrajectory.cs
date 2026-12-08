@@ -83,6 +83,9 @@ namespace Parsek.Reaim
             }
         }
 
+        /// <summary>The recorded trajectory this window wraps (a Recording, or another window).</summary>
+        internal IPlaybackTrajectory Inner => inner;
+
         // === Re-aimed trajectory shape (overridden) ===
         public List<OrbitSegment> OrbitSegments => segments;
         public bool HasOrbitSegments => segments.Count > 0;

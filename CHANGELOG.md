@@ -81,6 +81,10 @@ Not released yet.
 
 ### Fixed
 
+- **A replayed kerbal leaving a command seat no longer blinks out for a moment** between the seat
+  and his EVA ghost. (SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24)
+- **A re-aimed loop ghost cut at the end of a burn starts with its engine bell still hot.**
+  (GHOST-NOZZLE-GLOW-REAIM-HISTORY)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.
