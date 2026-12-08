@@ -5118,7 +5118,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # split regexed, 22 / 1 predicted). It LEFT on its first green flight, 2026-12-07
     # `_1834` 22 / 1, and RE-ENTERED the same day (todo MAP-ICON-ONE-PLACEMENT-RECORD: the
     # category gained IconPlacementHandoffInGameTest, `total=24` literal with the split
-    # regexed, 23 / 1 predicted). It leaves on its next green flight.
+    # regexed, 23 / 1 predicted). It LEFT again on its first green flight, 2026-12-07
+    # `_2314` 23 / 1.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -5126,7 +5127,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # its first green flight, 2026-12-07 `_2231` 6 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "S1.7-maprender-parity",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -26703,12 +26703,10 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
 # MAP-ICON-POLYLINE-HEAD-PUBLISH) moved the category to total=23; the first green flight
 # read the predicted split exactly. That flight's batch line is kept as
 # S17_FLOWN_BATCH_LINE_2026_12_07 and its head publish line below is measured.
-# PREDICTED 2026-12-07 (later), NOT YET FLOWN: IconPlacementHandoffInGameTest (map icons
-# step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24. The spec pins
-# total=24 literally with the split regexed (S1.7 is in
-# IngameBatchWiringGroupTests.INTERIM_PIN_IDS again); the batch line below is the predicted
-# split and the four handoff lines are the shape the cell prints (pids and the terminal
-# step's staleMeters invented). Replace them with the first green flight's lines.
+# MEASURED 2026-12-07 `_2314` (leased copy, PASS attempt 1): IconPlacementHandoffInGameTest
+# (map icons step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24;
+# the first green flight read the predicted split, and the four handoff lines below are
+# the ones it printed.
 S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
@@ -26716,18 +26714,18 @@ S17_EXPECTED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=24 passed=23 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
 S17_EXPECTED_HANDOFF_PLACED_LINE = (
-    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=line pid=3794203339 mode=Placed"
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=line pid=3303111989 mode=Placed"
     " lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
 S17_EXPECTED_HANDOFF_CONIC_LINE = (
-    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=conic-2 pid=3794203339 mode=Conic"
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=conic-2 pid=3303111989 mode=Conic"
     " lineActive=True drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False"
     " orbitFinite=True")
 S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE = (
-    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-early pid=3794203340"
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-early pid=2380182240"
     " mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
 S17_EXPECTED_HANDOFF_TERMINAL_LINE = (
-    "[Parsek][INFO][TestRunner] IconPlacementHandoff: terminal pid=3794203340"
-    " branch=terminal-visible pose=Recorded staleMeters=412345 placedMeters=0.000")
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: terminal pid=2380182240"
+    " branch=terminal-visible pose=Recorded staleMeters=920600 placedMeters=0.000")
 S17_EXPECTED_HEAD_PUBLISH_LINE = (
     "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.160m"
     " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.523m anchoredFrames=5"
@@ -26799,7 +26797,7 @@ class MapRenderParityScenarioTests(unittest.TestCase):
         self.assertIsNotNone(re.search(pat, S17_EXPECTED_HANDOFF_TERMINAL_LINE))
         good = S17_EXPECTED_HANDOFF_TERMINAL_LINE
         for bad, why in (
-                (good.replace("staleMeters=412345", "staleMeters=12"),
+                (good.replace("staleMeters=920600", "staleMeters=12"),
                  "a seed conic within metres of the recorded pose proves nothing"),
                 (good.replace("branch=terminal-visible", "branch=visible-body-frame"),
                  "a ghost off the terminal branch is not the Mun 4 shape"),
@@ -26810,9 +26808,6 @@ class MapRenderParityScenarioTests(unittest.TestCase):
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
         self.assertIsNotNone(re.search(pat, S17_MEASURED_BATCH_LINE))
-        # While the split is interim (2026-12-07, until S1.7's first flight at total=24) a
-        # test that flips to Skip at this total is not caught here; the required
-        # PolylineHeadPublish and IconPlacementHandoff lines catch the new cells standing down.
         for bad, why in (
                 ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
@@ -26829,6 +26824,8 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                  "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
                 ("BATCH_COMPLETE v1 total=24 passed=0 failed=0 skipped=24 "
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
+                ("BATCH_COMPLETE v1 total=24 passed=22 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
                 ("BATCH_COMPLETE v1 total=24 passed=23 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
                 ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
