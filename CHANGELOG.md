@@ -96,6 +96,8 @@ Not released yet.
   (GHOST-FAIRING-OPEN-TOP-SEAM)
 - **With a Waterfall light pack, a lit lamp's ghost shows the lamp's flare and beam.**
   (GHOST-WATERFALL-LIGHT-FX-MISSING)
+- **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
+  launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**

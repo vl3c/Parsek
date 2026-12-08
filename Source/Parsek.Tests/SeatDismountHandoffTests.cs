@@ -13,6 +13,12 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class SeatDismountHandoffTests : IDisposable
     {
+        private static uint HeldPart(IPlaybackTrajectory traj, RecordingTree tree)
+        {
+            GhostPlaybackLogic.ClassifyHeldDismount(traj, tree, out uint pid, out _);
+            return pid;
+        }
+
         private readonly List<string> logLines = new List<string>();
         private const uint KerbalPid = 777u;
 
@@ -64,20 +70,20 @@ namespace Parsek.Tests
         public void HeldPart_IsTheKerbalDecoupledAtTheEnd_ElseNone()
         {
             Recording parent = SeatParent();
-            Assert.Equal(KerbalPid, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(parent, EvaSplit(parent, out _)));
+            Assert.Equal(KerbalPid, HeldPart(parent, EvaSplit(parent, out _)));
             // A dismount the recording went on past (no EVA branch there): hidden at its event.
             Recording early = SeatParent(dismountUT: 40.0);
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(early, EvaSplit(early, out _)));
+            Assert.Equal(0u, HeldPart(early, EvaSplit(early, out _)));
             // A hatch EVA: the kerbal is no part of the vessel, nothing decouples.
             var hatch = new Recording { RecordingId = "pod", ExplicitStartUT = 0.0, ExplicitEndUT = 50.0 };
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(hatch, EvaSplit(hatch, out _)));
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(null, null));
+            Assert.Equal(0u, HeldPart(hatch, EvaSplit(hatch, out _)));
+            Assert.Equal(0u, HeldPart(null, null));
             // A stage dropped at the end is not a kerbal.
             var stage = new Recording { RecordingId = "pod", ExplicitStartUT = 0.0, ExplicitEndUT = 50.0 };
             stage.PartEvents.Add(Decoupled(49.98, "radialDecoupler", 12u));
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(stage, EvaSplit(stage, out _)));
+            Assert.Equal(0u, HeldPart(stage, EvaSplit(stage, out _)));
             // No tree to read the split from: not held.
-            Assert.Equal(0u, GhostPlaybackLogic.ResolveHeldDismountKerbalPart(SeatParent(), null));
+            Assert.Equal(0u, HeldPart(SeatParent(), null));
         }
 
         // A vehicle with a kerbal in an external seat crashes: the joint break writes a Decoupled

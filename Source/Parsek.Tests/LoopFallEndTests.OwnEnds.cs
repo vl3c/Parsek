@@ -209,8 +209,13 @@ namespace Parsek.Tests
             Assert.Contains(
                 "ends: new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: !memberHasFall && !GhostPlaybackLogic.EndsInPredictedTail(rec, memberEndUT)));", ksc);
             Assert.Contains("double endUT = GhostPlaybackLogic.ResolveOverlapCopyEndUT(ends, rec);", ksc);
-            Assert.Contains("PositionGhostAtLoopEndUT(recIdx, rec, ovState, endUT);", ksc);
-            Assert.Contains("ApplyKscEndEvents(recIdx, rec, ovState, endUT, phase - duration, suppressVisualFx);", ksc);
+            // The overlap expiry and the single fall copy's ending share one end helper.
+            Assert.Contains(
+                "double endUT = EndKscCopyAtItsEnd(recIdx, rec, ovState, ends, phase - duration, suppressVisualFx, \"overlap-expired\");", ksc);
+            Assert.Contains("PositionGhostAtLoopEndUT(recIdx, rec, state, endUT);", ksc);
+            Assert.Contains("ApplyKscEndEvents(recIdx, rec, state, endUT, overshootSeconds, suppressVisualFx);", ksc);
+            Assert.True(ksc.IndexOf("ApplyKscEndEvents(recIdx, rec, state, endUT, overshootSeconds", StringComparison.Ordinal)
+                < ksc.IndexOf("TriggerExplosionIfDestroyed(state, rec, recIdx); } return endUT;", StringComparison.Ordinal));
             Assert.Contains("GhostPlaybackLogic.ApplyFlagEvents(state, rec, endUT);", ksc);
             Assert.Contains("GhostPlaybackLogic.OverlapCopyExplodes(ends, rec)", ksc);
             Assert.Contains("if (ends.AtOwnEnd && GhostPlaybackLogic.HasOverlapCopyEnded(", ksc);
