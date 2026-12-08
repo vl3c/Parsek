@@ -994,6 +994,11 @@ name = "Parsek.GhostIconPlacementPass"
 default = "process"
 reason = "the DontDestroyOnLoad placement pass singleton (KSPAddon once)"
 
+[[type]]
+name = "Parsek.FrameCostProbe"
+default = "scoped"
+reason = "map icons step 12: armed by one FrameProbe seam step for its window and disarmed with the per-frame accumulators cleared at its completion, its timeout and the addon's two-phase clear (ParsekTestCommandAddon.ResetFrameProbeState); between windows Armed is false and the accumulators are zero"
+
 
 [[type]]
 name = "Parsek.Patches.GhostOrbitLinePatch"

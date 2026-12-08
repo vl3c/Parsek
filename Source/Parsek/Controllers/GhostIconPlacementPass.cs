@@ -100,7 +100,9 @@ namespace Parsek
         {
             try
             {
+                long frameCostPlacementT0 = FrameCostProbe.Begin();
                 RunPass();
+                FrameCostProbe.End(FrameCostSection.Placement, frameCostPlacementT0);
             }
             catch (Exception ex)
             {
