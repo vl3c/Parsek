@@ -5131,8 +5131,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # next green flight.
     # H23-tracking-station RE-ENTERED on 2026-12-08 (map icons step 9: the TrackingStation
     # category's twelfth cell, TrackingStationLandedGhostRowClick_OpensPopup, `total=12`
-    # literal with the split regexed, expected passed=11 skipped=1), and moved to `total=13`
-    # the same day (map icons step 10, todo MAP-ICON-LOOP-GROUPS: the thirteenth cell,
+    # literal with the split regexed, expected passed=11 skipped=1). It LEFT on its first
+    # green flight, 2026-12-08 `_1053` 11 / 1, and RE-ENTERED the same day at `total=13`
+    # (map icons step 10, todo MAP-ICON-LOOP-GROUPS: the thirteenth cell,
     # TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow, expected passed=12
     # skipped=1). It leaves on its next green flight.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12

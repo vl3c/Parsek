@@ -1217,8 +1217,9 @@ or `TracedPathTreatment`.
   pose (`ShouldHoldPlacedForTerminalRealSpawn` -> `TryHoldPlacedForTerminalRealSpawn`, pid in
   `placedFinalPoseHoldPids`, released when the life resumes or the vessel goes). The placement pass
   turns a `PastEnd` frame into the final recorded pose (end UT, then last sample;
-  `ShouldPlaceAtFinalPose`, `ResolveFinalPoseUTs`) for a held ghost and for a terminal-branch ghost
-  whose line is held underground, so neither frame is iconless.
+  `ShouldPlaceAtFinalPose`, `ResolveFinalPoseUTs`) for a held ghost only. A terminal-branch ghost
+  whose line is held underground past its end keeps Fallback (the plain marker where the resolver
+  places it), because its last recorded point is stale once the clock passes the end.
 - One map vessel per chain. Flight: when a later chain member is to get a map vessel and the earlier
   member owns a live one, the vessel moves to the new member in place
   (`TryRepointChainMapVessel`, pure `DecideChainRepoint`): the old index keys are dropped, the vessel

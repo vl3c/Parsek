@@ -568,7 +568,7 @@ namespace Parsek
             if (GhostIconPlacement.NeedsPose(conicBranch, conicShown, d.Terminal))
                 pose = ResolvePose(v, pid, frame, ut, loopUnits, flight);
             if (GhostIconPlacement.ShouldPlaceAtFinalPose(
-                    pose.Kind, GhostMapPresence.IsPlacedFinalPoseHoldPid(pid), d.Terminal, lineRule))
+                    pose.Kind, GhostMapPresence.IsPlacedFinalPoseHoldPid(pid)))
                 pose = ResolveFinalPose(pid, pose, flight);
 
             GhostIconMode intended = GhostIconPlacement.ResolveMode(
