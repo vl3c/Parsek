@@ -1,7 +1,11 @@
 A:keepBackupHold
 C:ShouldKeepBackupHold
+A:offTimelineNode
+A:offTimeline
+C:ApplyOffTimelineStateOnLoad
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnLoad"
+C:StashInertGameModeNode
 C:StashInertGameModeNode
 C:HeldSaveInertReason
 S:"inert game mode"
@@ -103,6 +107,8 @@ A:earlyLoadKind
 C:LoadReconcilePolicy.ClassifyEarly
 A:classifyRewatchReturn
 C:ConsumeRewatchColdReturn
+A:classifyOffTimelineReturn
+C:ConsumeOffTimelineColdReturn
 A:coldReason
 C:LoadReconcilePolicy.ResolveColdReason
 A:classification

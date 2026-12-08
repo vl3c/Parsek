@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **Cheat teleports now ask first and take the game off the Parsek timeline;** load the return
+  save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **A ghost's orbit line no longer cuts through a planet on the map.**

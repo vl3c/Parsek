@@ -1,0 +1,165 @@
+# Design: the cheat teleport leaves the Parsek timeline (test mode)
+
+Status: built 2026-12-08 on branch `claude/project-thread-edq3ug` (section 6 says where
+the code is); the round-trip harness lane is owed. Owner request
+2026-12-08 16:32Z: "some players use teleporting as a testing mode, so lets make sure we don't
+block it, but selecting teleport vessel shows a Parsek confirmation dialog that clearly states
+that anything that happens after that moment is not recorded by Parsek (nothing - no flight data,
+no milestones or ledger events etc.)", and "have a fable agent ... analyze any edge cases, to make
+sure we don't break Parsek saves" (Fable analysis 2026-12-08, summarized in section 5). Replaces
+rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
+
+## 1. Game rules for the player
+
+1. **A teleport asks first.** In a Parsek game, Set Orbit, Set Position (the middle-click cheat
+   too) and Rendezvous in the Alt+F12 cheat menu, and the console's `/rendezvous`, open
+   "Teleport and leave the Parsek timeline?". It says that nothing after this moment is recorded
+   by Parsek (no flight data, no milestones, no funds, science or reputation, no contracts, no
+   kerbal changes), that Parsek first saves the game as the return save, and that loading the
+   return save, or any save from before now, takes you back. Buttons: Teleport / Cancel. Cancel
+   changes nothing.
+2. **Teleport saves, reloads once, then teleports.** Parsek writes the return save
+   (`Parsek - before teleport.sfs` in the save folder, listed by stock's Load dialog), the flight
+   reloads from it with Parsek off, and the teleport you asked for runs with the values you
+   entered.
+3. **Off the timeline, Parsek does nothing.** No ghosts, no recording, no ledger rows, no blocks
+   or marks on stock screens, no spawns, no supply routes, no Parsek window. Stock plays as stock,
+   cheats included (Hack Gravity works there).
+4. **Every save made off the timeline stays off.** Loading one keeps Parsek off and says once:
+   "Parsek is off in this save (it was made after a cheat teleport). Load 'Parsek - before
+   teleport' or an older save to return to your timeline."
+5. **Loading the return save, or any save from before the teleport, puts you back on the
+   timeline exactly as that save was.** Nothing from the test session comes along: not its
+   money, milestones, contracts, kerbals or vessels. The flight you were in resumes from the
+   return save as after a quickload.
+6. **Teleporting again off the timeline asks nothing** and writes no return save.
+7. **A teleport is refused, with a one-line reason, while** a Re-Fly is running, a Mission
+   Rewatch or far watch is on, a time jump is placing vessels, a Merge / Discard question is
+   open (or a flight waits for one), Parsek is finishing a merge or restoring the flight's
+   recording, or an in-game test batch runs; also when no vessel is in flight, and where stock
+   itself would refuse a quicksave (moving over the ground, on a ladder, about to crash). Finish
+   or leave that first.
+8. There is no "rejoin the timeline from here": it would bring test-world money and milestones
+   onto the timeline.
+
+## 2. Traced scenarios
+
+- **Teleport, play, come back.** Funds 50k, flight "Mun 3" recording. Set Orbit to Minmus:
+  dialog, Teleport. `Parsek - before teleport.sfs` holds funds 50k and Mun 3's active tree. The
+  reload lands in flight with Parsek off; the vessel goes to Minmus. The player lands, earns a
+  Minmus milestone (+20k), recovers, goes to the Space Center (stock writes `persistent.sfs`,
+  marked). Load `Parsek - before teleport`: Cold load, funds 50k, Mun 3 in flight and recording,
+  no Minmus milestone row, the ledger as before.
+- **Quit after the teleport.** Next boot, Resume Saved loads the marked `persistent.sfs`: Parsek
+  stays off with the note naming the return save.
+- **F9 onto an old quicksave.** A quicksave made before the teleport is unmarked: the load is
+  Cold and the game is back on the timeline. A quicksave made after the teleport is marked:
+  Parsek stays off.
+- **Revert.** On a resumed flight stock offers Revert to Launch only for a vessel on the pad.
+  A revert lands on a marked state (stays off) or on the original launch's pre-launch state
+  (unmarked, so a Cold return). The dialog therefore never promises revert.
+- **Teleport from a Re-Fly.** Refused: "Teleport is not available during a Re-Fly: finish or
+  discard it first."
+
+## 3. Save shape
+
+A marked save's PARSEK node:
+
+```
+SCENARIO
+{
+    name = ParsekScenario
+    offTimeline = True
+    offTimelineReturnSave = Parsek - before teleport
+    offTimelineSinceUT = <ut of the teleport>
+    OFF_TIMELINE_HELD
+    {
+        <the return save's PARSEK node, verbatim, minus name / scene>
+    }
+}
+```
+
+The held child keeps the timeline's node in every test-world save, so `ParsekFileCollector`
+(which finds `RECORDING` nodes at any depth) still counts the recordings as referenced. A build
+before this feature reads the node as an empty Parsek game and never as the timeline.
+Additive keys and child: no format bump (`design-save-format-policy.md`).
+
+## 4. How it works
+
+- **Hooks (player paths only):** prefixes on `KSP.UI.Screens.DebugToolbar.Screens.Cheats.SetOrbit`
+  `OnSetOrbitClick` / `OnRendezvousClick`, `SetPosition.OnSetPositionClick` and
+  `ConsoleCommands.OnRendezvousCommand` open a scope; a prefix on `FlightGlobals.SetShipOrbit` /
+  `SetShipOrbitRendezvous` / `SetVesselPosition` inside that scope captures the arguments stock
+  validated, skips the call and opens the dialog. Direct callers (Parsek's `PlaceBeside` verb,
+  `TimeJumpManager`, other mods) are outside the scope and keep today's recorded-seam behaviour
+  (`CheatTeleportDecision`).
+- **Entry:** Teleport -> refusal gates (rule 7) -> `GamePersistence.SaveGame` of the return save
+  (a full on-timeline OnSave; a failure refuses the teleport and stays on the timeline) -> arm the
+  entry intent (save folder, captured arguments, target vessel by `Vessel.id`) -> load the return
+  save and start the flight on its active vessel (stock's quickload shape; the call site is
+  registered in `LoadReconcilePolicy.KnownLoadInitiators`).
+- **OnLoad:** ahead of the game-mode gate, a node carrying `offTimeline`, or the armed entry
+  intent, sets the off-timeline state for that save folder and stashes the marked node (for the
+  intent: the loaded node nested under `OFF_TIMELINE_HELD` plus the marker keys), then takes the
+  existing inert branch. `ParsekGameModeGate` reads the state as a third inert reason (its own log
+  line), so every gated entry point, `ParsekFlight.Start`, the UI and the patches go quiet.
+- **OnSave:** the existing inert pass-through writes the stashed node. Guard: inert in an active
+  game mode with no stash logs a Warn and never writes an empty node; off the timeline it writes
+  the marker keys alone, so the save still reads as off.
+- **Teleport replay:** at flight ready after the entry load, the captured call runs once under a
+  bypass flag (Set Orbit and Set Position also reset the terrain shader offset as stock does).
+  It waits for the reloaded vessel to unpack (at most 10 s, then runs anyway) and gives up after
+  60 s without a flight. One message says it ran or why not (a Rendezvous target no longer in
+  the save); the player can click again (no dialog off the timeline).
+- **Exit:** an OnLoad of an unmarked node in an off-timeline save folder clears the state, arms a
+  Cold return (as Mission Rewatch's `ArmColdReturnForRewatch`, cold reason `off-timeline-return`),
+  re-runs the Hack Gravity restore, and loads Cold. The state is keyed by save folder and cleared
+  at the main menu, so it never leaks into another save.
+- **Files:** nothing under `saves/<save>/Parsek/` is written while off (every writer hangs off a
+  gated entry point after the inert load).
+
+## 5. Fable edge-case analysis (2026-12-08), what it changed
+
+- Flipping the gate mid-flight would make the next save write an empty PARSEK node (OnSave
+  branches on the gate, the stash is empty for a normally loaded instance): entry goes through a
+  load instead.
+- One scene change rewrites `persistent.sfs` marked; without a return save a player with no
+  quicksave would have no way back: Parsek writes the return save first.
+- A revert is classified in-session (memory authoritative); after test mode memory is not the
+  timeline: every exit is Cold.
+- `ParsekFlight` reads the gate only in `Start`, the state recorder subscribes in the load
+  prologue and nothing under `GameActions/` reads the gate: a half-off Parsek is the result of an
+  in-place flip.
+- An older build would read a flat verbatim node as the live timeline and adopt test-world pools:
+  the node is nested.
+- Hack Gravity used off the timeline would survive the return (OnAwake skips the restore while
+  inert): the exit restores it.
+- Entry with an open Merge / Discard question would auto-commit the tree in the return save's
+  OnSave (`SafetyNetAutoCommitPending`): refused.
+
+## 6. Where the code is
+
+- `LogIO/OffTimelineMode.cs`: the state (keyed by save folder), the marker node, the pure load
+  decision. `Patches/ParsekGameModeGate.cs` reads it as the third inert reason.
+- `Patches/CheatTeleportTestModePatches.cs`: the player scope, the four scope prefixes and the
+  three intercept prefixes (priority Low, after the ghost-target Rendezvous refusal).
+- `Controllers/CheatTeleportTestMode.cs`: the refusal table, the dialog
+  (`ParsekCheatTeleportConfirm`), the entry (return save, intent, reload) and the replay, ticked
+  from the scenario module's `Update`, which runs while Parsek is inert.
+- `Controllers/ParsekScenario.OffTimeline.cs`: the OnLoad step ahead of the gate and the live
+  refusal facts. The step runs in OnLoad, which stock calls from `Game.Load` before
+  `ParsekFlight.Start` reads the gate, so a load that enters or leaves the mode is seen by the
+  flight it opens. `ParsekScenario.OnAwake` runs before OnLoad (its gravity restore is skipped on
+  the return load while the save still reads as off), which is why the exit restores gravity.
+
+## 7. Proof
+
+xUnit: the entry refusal table, marker round trip (OnSave off = stash; null stash writes nothing
+and warns), the off-to-on Cold classification, `ParsekGameModeGate` third reason and folder
+keying, the collector counting a nested node, the exit gravity restore, the hook scope (a direct
+call opens no dialog). In game (`CheatMenuBlocks`): the hooks are bound; a direct
+`SetShipOrbitRendezvous` opens no dialog. Lane: teleport round trip (commit a flight, launch,
+teleport, earn money and a milestone, visit the Space Center, load the return save, ledger and
+recordings equal the pre-teleport state, sidecars unchanged). Built: the xUnit cells
+(`CheatTeleportTestModeTests`) and the two in-game cells (`CheatTeleportTestModeInGameTests`,
+CHEAT-1 pins them). The round-trip lane is not written yet.

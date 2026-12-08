@@ -292,6 +292,10 @@ namespace Parsek
                 // A Warp to time request belongs to the game being unloaded; the warp paths
                 // load the Space Center, never the main menu, so none is mid-flight here.
                 WarpToTimeRequest.DropAll("main-menu");
+                // The off-timeline state lives while its game is loaded: a load from the main
+                // menu reads the save's own marker again (design-teleport-test-mode.md 5).
+                OffTimelineMode.Clear("main-menu");
+                CheatTeleportTestMode.ClearPending("main-menu");
                 ParsekLog.Info("Scenario",
                     "Main menu transition — reset initialLoadDone to prevent stale data leak");
             }
@@ -334,16 +338,7 @@ namespace Parsek
         /// </summary>
         internal static void ArmColdReturnForRewatch()
         {
-            initialLoadDone = false;
-            committedTreeStateLoaded = false;
-            lastSaveFolder = null;
-            lastOnSaveScene = GameScenes.MAINMENU;
-            lastSceneChangeRequestedUT = -1.0;
-            RewindLauncher.PendingCleanupPids = null;
-            RewindLauncher.PendingCleanupNames = null;
-            RewindLauncher.PendingRevertPreExistingPids = null;
-            PlaybackScopeTracker.Reset();
-            RouteStore.ClearAllEscrow("rewatch-cold-return");
+            ResetSessionForColdReturn("rewatch-cold-return");
             rewatchColdReturnArmed = true;
             ParsekLog.Info("Scenario", "Rewatch cold return armed: the next load is Cold (initialLoadDone reset)");
         }
@@ -354,6 +349,51 @@ namespace Parsek
             bool armed = rewatchColdReturnArmed;
             rewatchColdReturnArmed = false;
             return armed;
+        }
+
+        // The teleport test mode's return to the timeline (design-teleport-test-mode.md 5),
+        // consumed by the same OnLoad's classification so that Cold load reads cold reason
+        // off-timeline-return.
+        private static bool offTimelineColdReturnArmed;
+
+        /// <summary>
+        /// The teleport test mode's return (design-teleport-test-mode.md 5): an unmarked node
+        /// loaded in the save that is off the timeline. Memory still holds the timeline as it
+        /// stood at the teleport, which the loaded save may predate, so the load is made Cold
+        /// (the rewatch return's session resets) and every store is rebuilt from the loaded save.
+        /// </summary>
+        internal static void ArmColdReturnForOffTimelineExit()
+        {
+            ResetSessionForColdReturn("off-timeline-return");
+            offTimelineColdReturnArmed = true;
+            ParsekLog.Info("Scenario",
+                "Off-timeline cold return armed: this load is Cold (initialLoadDone reset)");
+        }
+
+        /// <summary>Reads and clears the off-timeline cold-return arm (this OnLoad's classification).</summary>
+        private static bool ConsumeOffTimelineColdReturn()
+        {
+            bool armed = offTimelineColdReturnArmed;
+            offTimelineColdReturnArmed = false;
+            return armed;
+        }
+
+        /// <summary>
+        /// The session resets the main-menu transition makes for a game that stays loaded, so the
+        /// next load is Cold with no previous folder; shared by the two armed cold returns.
+        /// </summary>
+        private static void ResetSessionForColdReturn(string reason)
+        {
+            initialLoadDone = false;
+            committedTreeStateLoaded = false;
+            lastSaveFolder = null;
+            lastOnSaveScene = GameScenes.MAINMENU;
+            lastSceneChangeRequestedUT = -1.0;
+            RewindLauncher.PendingCleanupPids = null;
+            RewindLauncher.PendingCleanupNames = null;
+            RewindLauncher.PendingRevertPreExistingPids = null;
+            PlaybackScopeTracker.Reset();
+            RouteStore.ClearAllEscrow(reason);
         }
 
         private void OnVesselSwitching(Vessel from, Vessel to)

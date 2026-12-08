@@ -275,6 +275,13 @@ namespace Parsek
                         + "onGameStatePostLoad, a save-file load)")
                 },
                 {
+                    "Controllers/CheatTeleportTestMode.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession },
+                        "the teleport test mode's entry reload of its return save (design-teleport-test-mode.md 4); "
+                        + "the entry intent is armed before the flight start and that OnLoad goes inert off the "
+                        + "timeline before it classifies")
+                },
+                {
                     "InGameTests/Helpers/QuickloadResumeHelpers.cs",
                     new KnownLoadInitiator(2, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
                         "in-game quickload helpers; Cold after PrepareForIsolatedBatchFlightBaselineRestore (batch baseline restore)")
@@ -308,6 +315,12 @@ namespace Parsek
                     "InGameTests/Helpers/QuickloadResumeHelpers.cs",
                     new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
                         "the in-game quickload helpers' FLIGHT start of the game their LoadGame read")
+                },
+                {
+                    "Controllers/CheatTeleportTestMode.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession },
+                        "the teleport test mode's FLIGHT start of its return save on the active vessel, stock "
+                        + "quickload's shape; the load goes inert off the timeline (its LoadGame row)")
                 },
                 {
                     "Controllers/RewatchSession.cs",
@@ -359,12 +372,18 @@ namespace Parsek
         /// restored save into the Space Center, armed by <c>ParsekScenario.ArmColdReturnForRewatch</c>.
         /// </summary>
         internal const string ColdReasonRewatchReturn = "rewatch-return";
+        /// <summary>
+        /// The teleport test mode's return (design-teleport-test-mode.md 5): an unmarked save
+        /// loaded in the save folder that is off the Parsek timeline, armed by
+        /// <c>ParsekScenario.ArmColdReturnForOffTimelineExit</c>.
+        /// </summary>
+        internal const string ColdReasonOffTimelineReturn = "off-timeline-return";
 
         /// <summary>Every value <see cref="ResolveColdReason"/> returns for a Cold load.</summary>
         internal static readonly IReadOnlyList<string> ColdReasons = new[]
         {
             ColdReasonBoot, ColdReasonMainMenu, ColdReasonFolderChange, ColdReasonSaveFile, ColdReasonBatch,
-            ColdReasonRewatchReturn,
+            ColdReasonRewatchReturn, ColdReasonOffTimelineReturn,
         };
 
         /// <summary>
@@ -380,12 +399,14 @@ namespace Parsek
         /// <paramref name="rewatchReturnArmed"/> is Mission Rewatch's armed cold return
         /// (design-mission-rewatch.md 6.3): a Cold load the rewatch armed is
         /// <see cref="ColdReasonRewatchReturn"/> (its arm resets initialLoadDone and the previous
-        /// folder, which would otherwise read main-menu).
+        /// folder, which would otherwise read main-menu). <paramref name="offTimelineReturnArmed"/>
+        /// is the teleport test mode's armed return (design-teleport-test-mode.md 5), read the
+        /// same way as <see cref="ColdReasonOffTimelineReturn"/>.
         /// </remarks>
         internal static string ResolveColdReason(
             EarlyLoadKind early, bool initialLoadDoneAtClassify,
             int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder,
-            bool rewatchReturnArmed = false)
+            bool rewatchReturnArmed = false, bool offTimelineReturnArmed = false)
         {
             if (early != EarlyLoadKind.Cold)
                 return null;
@@ -393,6 +414,8 @@ namespace Parsek
                 return ColdReasonSaveFile;
             if (rewatchReturnArmed)
                 return ColdReasonRewatchReturn;
+            if (offTimelineReturnArmed)
+                return ColdReasonOffTimelineReturn;
             if (coldLoadsBefore <= 0)
                 return ColdReasonBoot;
             if (saveFolderBeforeDetect == null)

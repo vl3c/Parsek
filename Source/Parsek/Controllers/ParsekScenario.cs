@@ -422,6 +422,19 @@ namespace Parsek
             {
                 ParsekLog.WarnRateLimited("Rewatch", "tick-threw", "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
             }
+            // The teleport test mode (design-teleport-test-mode.md 4): the confirmed entry and
+            // the one replay after the entry reload, which runs while Parsek is inert.
+            try
+            {
+                CheatTeleportTestMode.Tick(CheatTeleportTestMode.HasPendingConfirm
+                    ? ReadTeleportEntryFacts()
+                    : default(TeleportEntryFacts));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(CheatTeleportTestMode.Tag, "tick-threw",
+                    "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
             if (Planetarium.fetch == null)
                 return;
             // S9 game-mode gate: no route dispatch in an inert game (the static RouteStore
@@ -1068,13 +1081,22 @@ namespace Parsek
             // backup. Decided ahead of the game-mode gate, which reads the same hold and would
             // otherwise keep the retry load inert too.
             bool keepBackupHold = ShouldKeepBackupHold();
+            // The teleport test mode (design-teleport-test-mode.md 5): the entry reload marks
+            // the node and goes off the timeline, a marked node stays off, and an unmarked node
+            // in the save that was off returns through a Cold load. Decided ahead of the gate,
+            // which reads the off-timeline state as its third inert reason.
+            ConfigNode offTimelineNode = null;
+            bool offTimeline = !keepBackupHold && ApplyOffTimelineStateOnLoad(node, out offTimelineNode);
             // S9 game-mode gate (ParsekGameModeGate): stock never adds this scenario to a
             // mission / scenario game, but a save that already carries the node still loads
             // it. Keep the node verbatim for the inert OnSave and touch nothing else: no
             // settings, no stores, no subscriptions, no sidecar reads.
             if (keepBackupHold || ParsekGameModeGate.CheckInert("ParsekScenario.OnLoad"))
             {
-                StashInertGameModeNode(node, keepBackupHold ? HeldSaveInertReason() : "inert game mode");
+                if (offTimeline)
+                    StashInertGameModeNode(offTimelineNode, OffTimelineMode.InertPassthroughReason);
+                else
+                    StashInertGameModeNode(node, keepBackupHold ? HeldSaveInertReason() : "inert game mode");
                 PreParsekBackup.DropUnusedAutomationFault("an inert load makes no backup attempt");
                 InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropInertGameMode);
                 SaveFileLoadIntent.Clear("inert-game-mode");
@@ -1280,9 +1302,11 @@ namespace Parsek
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFly,
                 classifySaveFileLoad, classifyRevertPending);
             bool classifyRewatchReturn = ConsumeRewatchColdReturn();
+            bool classifyOffTimelineReturn = ConsumeOffTimelineColdReturn();
             string coldReason = LoadReconcilePolicy.ResolveColdReason(
                 earlyLoadKind, classifyInitialLoadDone,
-                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder, classifyRewatchReturn);
+                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder, classifyRewatchReturn,
+                classifyOffTimelineReturn);
             var classification = new LoadClassificationFacts(
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFlyTarget,
                 classifyHandoff, coldReason, classifySaveFileLoad, classifyRevertPending,

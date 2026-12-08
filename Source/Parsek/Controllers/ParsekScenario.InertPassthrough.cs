@@ -195,9 +195,63 @@ namespace Parsek
                 + "); nothing loaded");
         }
 
+        /// <summary>What an inert OnSave writes (<see cref="DecideInertSaveWrite"/>).</summary>
+        internal enum InertSaveWrite
+        {
+            /// <summary>The stashed node, verbatim.</summary>
+            CopyStash,
+            /// <summary>No stash in an inert game mode (mission / scenario): nothing to write back.</summary>
+            NothingInertMode,
+            /// <summary>No stash in an active game off the Parsek timeline: only the off-timeline marker.</summary>
+            MarkerOnly,
+            /// <summary>No stash in another held active game: nothing written, with a Warn.</summary>
+            NothingWarn,
+        }
+
+        /// <summary>
+        /// Pure: what an inert OnSave writes. An active game (career, sandbox, science) is inert
+        /// only while a hold or the off-timeline mode keeps it so; its node then must never be
+        /// written empty by accident, so a missing stash Warns, and off the timeline the marker
+        /// keys are still written so the save stays marked (design-teleport-test-mode.md).
+        /// </summary>
+        internal static InertSaveWrite DecideInertSaveWrite(bool hasStash, bool activeGameMode, bool offTimeline)
+        {
+            if (hasStash)
+                return InertSaveWrite.CopyStash;
+            if (!activeGameMode)
+                return InertSaveWrite.NothingInertMode;
+            return offTimeline ? InertSaveWrite.MarkerOnly : InertSaveWrite.NothingWarn;
+        }
+
         /// <summary>Inert-game-mode OnSave body.</summary>
         internal void WriteInertGameModeNode(ConfigNode node)
         {
+            if (inertGameModePassthroughNode == null)
+            {
+                string offFolder;
+                bool offTimeline = ParsekGameModeGate.IsOffTimelineForCurrentSave(out offFolder);
+                InertSaveWrite write = DecideInertSaveWrite(
+                    false, ParsekGameModeGate.IsCurrentGameActiveMode, offTimeline);
+                if (write == InertSaveWrite.MarkerOnly)
+                {
+                    int markers = CopyInertPassthroughNode(
+                        OffTimelineMode.BuildMarkerOnlyNode(
+                            OffTimelineMode.ActiveReturnSave, OffTimelineMode.ActiveSinceUT),
+                        node);
+                    ParsekLog.Warn("Scenario",
+                        "OnSave: off the Parsek timeline with no loaded Parsek node kept - wrote the "
+                        + "off-timeline marker only (" + markers.ToString(CultureInfo.InvariantCulture)
+                        + " entries) save='" + (offFolder ?? "") + "'; no Parsek state saved");
+                    return;
+                }
+                if (write == InertSaveWrite.NothingWarn)
+                {
+                    ParsekLog.Warn("Scenario",
+                        "OnSave: " + (inertPassthroughReason ?? "inert") + " in an active game with no loaded "
+                        + "Parsek node kept - wrote nothing (never an empty Parsek state)");
+                    return;
+                }
+            }
             int copied = CopyInertPassthroughNode(inertGameModePassthroughNode, node);
             ParsekLog.Info("Scenario",
                 "OnSave: " + inertPassthroughReason + " - wrote the loaded Parsek node back verbatim ("
