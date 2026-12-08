@@ -132,7 +132,30 @@ namespace Parsek
             if (flightPlacedMapVessels.Count == 0)
                 return;
             var committed = RecordingStore.CommittedRecordings;
-            var keys = new List<int>(flightPlacedMapVessels.Keys);
+            // A per-frame pass: reuse one key list instead of copying the keys into a new one every
+            // frame. Taken out of the field while in use, so a re-entrant pass builds its own.
+            List<int> keys = placedModePassKeys ?? new List<int>();
+            placedModePassKeys = null;
+            try
+            {
+                keys.Clear();
+                keys.AddRange(flightPlacedMapVessels.Keys);
+                RunFlightMapPlacedModePassOver(keys, currentUT, loopUnits, committed);
+            }
+            finally
+            {
+                keys.Clear();
+                placedModePassKeys = keys;
+            }
+        }
+
+        // The key list RunFlightMapPlacedModePass reuses; empty between passes.
+        private static List<int> placedModePassKeys;
+
+        private static void RunFlightMapPlacedModePassOver(
+            List<int> keys, double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            IReadOnlyList<Recording> committed)
+        {
             int kept = 0, toConic = 0, toStateVector = 0, removed = 0, dropped = 0, loopHidden = 0;
             for (int k = 0; k < keys.Count; k++)
             {
@@ -183,12 +206,36 @@ namespace Parsek
                 }
             }
 
-            ParsekLog.VerboseRateLimited("Policy", "flight-placed-mode-pass",
-                string.Format(CultureInfo.InvariantCulture,
-                    "Flight placed-mode pass: placed={0} kept={1} toConic={2} toStateVector={3} removed={4} dropped={5} loopHidden={6} ut={7:F1}",
-                    keys.Count, kept, toConic, toStateVector, removed, dropped, loopHidden, currentUT),
-                5.0);
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimitedComposed("Policy", PlacedModePassSummaryKey,
+                    new PlacedModePassSummary
+                    {
+                        Placed = keys.Count,
+                        Kept = kept,
+                        ToConic = toConic,
+                        ToStateVector = toStateVector,
+                        Removed = removed,
+                        Dropped = dropped,
+                        LoopHidden = loopHidden,
+                        UT = currentUT,
+                    },
+                    PlacedModePassSummaryFormatter,
+                    5.0);
         }
+
+        private static readonly string PlacedModePassSummaryKey =
+            ParsekLog.ComposeKey("Policy", "flight-placed-mode-pass");
+
+        private struct PlacedModePassSummary
+        {
+            public int Placed, Kept, ToConic, ToStateVector, Removed, Dropped, LoopHidden;
+            public double UT;
+        }
+
+        private static readonly Func<PlacedModePassSummary, string> PlacedModePassSummaryFormatter =
+            l => string.Format(CultureInfo.InvariantCulture,
+                "Flight placed-mode pass: placed={0} kept={1} toConic={2} toStateVector={3} removed={4} dropped={5} loopHidden={6} ut={7:F1}",
+                l.Placed, l.Kept, l.ToConic, l.ToStateVector, l.Removed, l.Dropped, l.LoopHidden, l.UT);
 
         // Flight: apply one re-resolve of a Placed vessel. Bookkeeping per outcome mirrors the
         // create pass's (the conic key for Pass 2, the state-vector list for Pass 3).
