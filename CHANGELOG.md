@@ -48,6 +48,8 @@ Not released yet.
   sized to the gap they close. (MAP-SEAM-BRIDGE-SMOOTH-CURVES)
 - **Smoother frame rate in flight with many recordings:** ended recordings cost less each frame.
   (PLAYBACK-MAINLOOP-COST-PER-RECORDING)
+- **Fewer flight stutters with many recordings:** ghost playback no longer makes garbage each
+  frame, which adds to the game's memory cleanup pauses. (PLAYBACK-ZERO-GHOST-SPIKES-1207)
 - **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or
   splashed ghost keeps its icon after its last recorded point. (GHOST-MAP-ONE-PLACEMENT)
 - **A coasting ghost faces and rolls the way the recorded ship did,** so it turns before a burn,
