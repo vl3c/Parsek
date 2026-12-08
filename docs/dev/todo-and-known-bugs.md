@@ -20,7 +20,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA~~: a kerbal left floating on EVA at a scene exit was deleted at every later launch, and stock then declared him dead [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`, save `Parsek C1`); FIXED 2026-12-09, branch `claude/steam-1208-jeb-eva` (1.0.5); xUnit `ReservedEvaLiveContinuationTests` (new); lane `EVA-19-scene-exit-eva-kerbal-kept` (nightly, new); crew, EVA, high]
+## ~~RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA~~: a kerbal left floating on EVA at a scene exit was deleted at every later launch, and stock then declared him dead [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`, save `Parsek C1`); FIXED 2026-12-09, branch `claude/steam-1208-jeb-eva` (1.0.5); xUnit `ReservedEvaLiveContinuationTests` (new); lane `EVA-19-scene-exit-eva-kerbal-kept` (nightly, new, LIVE-PROVEN `2026-12-08_2227` PASS); crew, EVA, high]
 
 What the player saw: Jebediah went on EVA from "Mun 8 - CL" in a high Kerbin orbit and the player went to the Space Center with Jeb as the active vessel. On every later launch Jeb's floating body vanished; stock set him Missing at the next save and about 90 minutes later logged him dead (`has been missing for too long! Must be dead by now.`). Only the ship was left in orbit. The owner's save was repaired by hand (Jeb seated in the ship's empty pod, roster Assigned, the `Die` career entry removed).
 
