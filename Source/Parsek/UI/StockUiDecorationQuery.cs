@@ -362,14 +362,6 @@ namespace Parsek
             return result;
         }
 
-        /// <summary>The Upgrade button's allowed-earlier note over the level changes alone (no
-        /// buildings read), or null when no counted row is left to the purchase state rule.</summary>
-        internal static string NoteFacilityUpgrade(
-            CommittedFutureIndex index, string facilityId, double currentUT, Func<double, string> formatDate)
-        {
-            return NoteFacilityUpgrade(index, facilityId, null, currentUT, formatDate);
-        }
-
         /// <summary>The Upgrade button's allowed-earlier note: the counted upgrade rows left to
         /// the purchase state rule (<see cref="FacilityUpgradesLeftToPurchaseRuleRows"/>) and the
         /// counted free repairs covering the destruction that the upgrade's structure reset

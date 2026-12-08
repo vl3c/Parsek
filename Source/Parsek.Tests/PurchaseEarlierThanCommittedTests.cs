@@ -704,7 +704,7 @@ namespace Parsek.Tests
             Assert.Null(ReservationExplanation.ForTimelineRow(Entry(committed, effective: false), index, 2 * Year, Fmt));
             Assert.True(StockUiReservationPredicates.IsFacilityRebuildBlocked(index, Vab, null, 2 * Year));
             Assert.Equal(0, StockUiReservationPredicates.FacilityUpgradesLeftToPurchaseRule(index, Vab, 2 * Year));
-            Assert.Null(StockUiReservationPredicates.NoteFacilityUpgrade(index, Vab, 2 * Year, Fmt));
+            Assert.Null(StockUiReservationPredicates.NoteFacilityUpgrade(index, Vab, null, 2 * Year, Fmt));
             // Counted, the same row would name the Rebuild.
             Assert.Equal("Holds Rebuild on this facility until D40.",
                 ReservationExplanation.ForTimelineRow(Entry(committed), index, 2 * Year, Fmt));
