@@ -40,6 +40,16 @@ id = "SLM-2-standalone-loop-map-pause"
 # read `mapVessel=none` and no kept line could print. The engine keeps a Recordings-tab
 # loop's ghost through its pause (hidden parts) and reuses it at the next cycle (no ghost
 # destroy), so its map vessel is not rebuilt per cycle once built.
+# FLOWN `2026-12-08_1451` (5e27bae2f) PARSEK-FAIL on a spec premise: the vessel built in run 2
+# WAS kept Hidden through the whole warp into the pause (`Loop member map vessel kept hidden:
+# #0 pass=flight-orbit-reseed` at UT 5556.5, `Icon placement: ... mode=Hidden
+# branch=loop-hidden`, placement pass `hidden=1 ... loopHidden=1` and lifecycle
+# `vesselsTracked=1` up to UT 6540), but the RunTests batch start runs
+# PerformBetweenRunCleanup, which removes every ghost and map vessel (`Removed all 1 ghost
+# vessel(s) reason=rewind`), and a member out of its window is created only when its window
+# opens (todo MAP-ICON-LOOP-GROUPS residue), so the cell read `mapVessel=none`. The keep is
+# therefore gated on the log before the batch (the three lines below), and the cell's
+# `mapVessel=` token is not required.
 #
 # LIVE-PROVEN 2026-11-01_0036 PASS attempt 1 (104 s, DLL e2b15cdb, main d1b76c5b7; loopPhase 2500.6 s, mapGhost=no); the batch
 # pin is whole from that flight.
@@ -88,9 +98,9 @@ count = { min = 1, max = 1 }
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=StandaloneLoopMap scene=FLIGHT",
   "\\[TestRunner\\] StandaloneLoopMap \\(FLIGHT\\) PASS: phase=pause cycle=1 .* mapGhost=no",
-  # Map icons step 10, PREDICTED (never flown with the 5400 stop): the run-2 vessel is kept,
-  # Hidden, through the pause.
-  "\\[TestRunner\\] StandaloneLoopMap \\(FLIGHT\\) PASS: phase=pause cycle=1 .* mapGhost=no mapVessel=kept-hidden",
+  # Map icons step 10, read on `2026-12-08_1451`: the run-2 vessel is kept, Hidden, through
+  # the pause until the batch start clears every ghost (see the header).
+  "Icon placement pass: scene=FLIGHT ghosts=1 conic=0 placed=0 fallback=0 hidden=1 skipped=0 loopHidden=1 ",
   "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
   "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
 ]

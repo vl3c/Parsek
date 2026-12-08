@@ -5135,7 +5135,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # green flight, 2026-12-08 `_1053` 11 / 1, and RE-ENTERED the same day at `total=13`
     # (map icons step 10, todo MAP-ICON-LOOP-GROUPS: the thirteenth cell,
     # TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow, expected passed=12
-    # skipped=1). It leaves on its next green flight.
+    # skipped=1). It LEFT on its first green flight, 2026-12-08 `_1453` 12 / 1.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -5148,7 +5148,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # It LEFT on its first green flight, 2026-12-08 `_0259` 3 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "H23-tracking-station",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
