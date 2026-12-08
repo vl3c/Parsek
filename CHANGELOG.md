@@ -91,6 +91,8 @@ Not released yet.
 
 ### Fixed
 
+- **An open-top fairing's ghost panels no longer show a light line along one panel edge.**
+  (GHOST-FAIRING-OPEN-TOP-SEAM)
 - **With a Waterfall light pack, a lit lamp's ghost shows the lamp's flare and beam.**
   (GHOST-WATERFALL-LIGHT-FX-MISSING)
 - **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
