@@ -509,10 +509,12 @@ above stands. The 5 % was checked against the docking fixtures at step 2 (`Rende
 walk there moves a phase. "Arriving beside the target" with no dock is not built: the line knows its
 target only from a Dock branch point, so a rendezvous with no dock reads as orbit changes.
 
-The partner's line is every controlled recording of the partner vessel (the co-parent of a
-two-parent dock, else the vessel the branch point claims: its pid, its launch guid not
-conclusively another launch) that starts before the dock, in this tree and the other committed
-trees. Its orbit at a time is a stored (never predicted) orbit whose span holds it; between its
+The partner's line is every controlled, effective (not superseded) recording of the partner
+vessel (the co-parent of a two-parent dock, else the vessel the branch point claims) that starts
+before the dock: in this tree its pid with a launch guid not conclusively another launch; in the
+other committed trees only a recording whose launch guid positively names the partner's identity,
+since a pid alone repeats on every launch of the craft (a partner of unknown guid reads its own
+tree only; todo PROFILE-STEP2-REVIEW-LEFTOVERS item 4). Its orbit at a time is a stored (never predicted) orbit whose span holds it; between its
 pieces, the terminal orbit of the latest piece that ended before it orbiting that body (the
 partner sits in it until its next piece starts); a hyperbolic terminal orbit stamped Orbiting is
 the stale stamp of TERMINAL-ORBIT-OLDER-THAN-LAST-BURN and reads as no orbit (the interbody-route
@@ -610,8 +612,10 @@ with no behaviour change, because the Recording module may not call up into Reai
   second copy). The body's constant initial rotation is dropped: it turns the whole frame about the
   polar axis, which moves the node and nothing the analyzer reads.
 - The pair is the two thrust-free points of the coast that are farthest apart in time, at most
-  300 s and at least 60 s apart, each at least 2 s from the coast's ends and from any engine or RCS
-  part event (a tap under the 1 s thrust debounce never leaves the coast label). The coast's points
+  300 s and at least 60 s apart, each at least 2 s from the coast's ends and from any engine, RCS,
+  decouple, undock or dock part event (a tap under the 1 s thrust debounce never leaves the coast
+  label; a decoupler's ejection force, a port's push and the mass a dock joins move the vessel off
+  the coast's conic the same way, todo PROFILE-STEP3-REVIEW-LEFTOVERS item 4). The coast's points
   are read as one de-duplicated list over the whole line, across piece and section boundaries, so a
   re-cut row cannot change the pair (row independence, 4.1). By 4.8.2 every coast that needs a
   measurement is at least 120 s long, so the 60 s are there unless events eat them. On a coast
@@ -664,7 +668,21 @@ for a revolution, the correction ratio) must hold with the tested radius moved e
 larger of 1 % and 2 km (supervisor decision 2026-12-04: the accuracy gate's own floor, which a low
 orbit's 1 % is under) (for the period and the correction ratio: with each measured semi-major axis
 moved 1 % either way; a stored one stays put).
-Otherwise that one fact is unknown and the rule behaves as it does for an unknown orbit.
+Otherwise that one fact is unknown and the rule behaves as it does for an unknown orbit. Two
+readings refine this (todo PROFILE-STEP3-REVIEW-LEFTOVERS items 1 and 2):
+
+- On a body with air, a periapsis inside the surface's margin is under the atmosphere top either
+  way (under the surface or in the air). It reads `UnderFloor`: the kind is falling, the depth
+  unknown. No rule that reads an in-air periapsis (the aerobraking pass, `Periapsis lowering`, the
+  in-air dip of 4.3 c) takes it. On an airless body the surface is the floor, so inside its margin
+  the periapsis stays unknown.
+- Open or closed is the sign of `1 / a`, and near a parabola that sign is noise: the 2 km radius
+  floor moves `1 / a` by `2 * 2000 / rp^2` (vis-viva at the periapsis). Inside that band around
+  zero the orbit is escaping only when even the band's closed end (`1 / a` plus the band) puts the
+  apoapsis past the SOI with its margin; otherwise the energy is unknown. Around the Sun (no SOI
+  edge) a near-parabolic solve is therefore unknown, never escaping or bound on the noise; around a
+  body with an SOI the band's closed end is far past the SOI except at a very low periapsis of a
+  very small body, so a near-parabolic solve still reads escaping there.
 
 `RecordingOptimizer.BodyFacts` gains `RotationPeriod` (sidereal seconds; the caller fills it from
 `CelestialBody.rotationPeriod`, the headless stock table carries it). The field is additive: no
@@ -750,9 +768,11 @@ the orbit section. It is rule 1 again: burns that keep the craft orbiting belong
 In analyzer terms. A VISIT is a line's time around one body between two SOI changes (or the line's
 ends). Facts per coast, computed in stratum (a) from the resolved orbit:
 
-- REVOLUTIONS: a bound clear coast's duration over its own period (stored or measured elements; a
-  held-altitude coast uses the circular period at that radius). Unknown orbit: zero. A coast WENT
-  AROUND when it alone counts 0.75 or more.
+- REVOLUTIONS: a bound clear coast's FLOWN duration over its own period (stored or measured
+  elements; a held-altitude coast uses the circular period at that radius). The predicted span of
+  a coast that merges flown and predicted time does not count, on every tier (todo
+  PROFILE-STEP2-REVIEW-LEFTOVERS item 2). Unknown orbit: zero. A coast WENT AROUND when it alone
+  counts 0.75 or more.
 - REACHES its encounter body. For a child of the coast's body, the optimizer's band test
   (`OrbitAlreadyReaches`, in a copy of the analyzer's own): apoapsis radius at least the child's
   periapsis radius around that body minus its SOI radius, AND periapsis radius at most the child's
@@ -855,8 +875,9 @@ The rules, in the order they apply. (ii) is decided for a visit before (i) looks
   - Straight in on an atmosphere body: unchanged. The leg's burns are `Correction`s and the edge is
     the atmosphere entry.
 - (iv) The ground beats a periapsis. A coast that did not go around and ends at a floor entry whose
-  floor run ends ON THE GROUND with no exit back to space (a stage-1 fact) is falling, whatever its
-  elements say (a low point a few hundred metres over the reference radius, then a hill). The
+  floor run ends ON THE GROUND with no exit back to space (a stage-1 fact; the same three ground
+  ends as (iii): a Surface item, or the line ending inside the floor run, Destroyed or not, todo
+  PROFILE-STEP2-REVIEW-LEFTOVERS item 3) is falling, whatever its elements say (a low point a few hundred metres over the reference radius, then a hill). The
   maneuver before it is then judged by (iii). An atmosphere pass that exits again is not touched:
   aerobraking and aerocapture keep their own reading. A coast that went around keeps its elements,
   and the descent falls back to the low band.
@@ -900,8 +921,11 @@ target at the separation instant).
   bound clear orbit with no SOI change between, is two `Orbit change`s in the orbit phase. A
   transfer that never reached an encounter and never escaped is an `Orbit change` as before.
 - `<Body> free return`: a leg that leaves an orbit, crosses a child's SOI with no capture and comes
-  back to an entry or a stay at the body it left. Today `ArrivalBody` finds no arrival and the
-  label is a bare `Transfer`. The `<Body> flyby` sub-phase inside it keeps its name.
+  back to an entry or a stay at the body it left: the phase after it is, at that body, an orbit,
+  circularization, rendezvous, docked, surface, deorbit, descent, reentry or atmosphere phase, or
+  the line stops on the leg with its last orbit falling at that body. Any other such leg (one that
+  ends hyperbolic in the body's SOI, say) is a bare `Transfer` (todo PROFILE-STEP2-REVIEW-LEFTOVERS
+  item 1). The `<Body> flyby` sub-phase inside it keeps its name.
 - `Escape from <Body>`: a departure with no encounter. By (ii) it ends where a stay around the
   parent becomes real (the SOI exit when the ship then simply orbits the Sun or the recording ends
   there; the end of a later arrival maneuver), and `Sun orbit` follows.
@@ -1737,9 +1761,10 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   only when the measurement is refused. The points are the coast's flown physics points on its
   body: an Absolute section's `frames`, a Relative section's `bodyFixedFrames` (never its
   anchor-local `frames`), each section clipped to the span the line's de-duplication kept; never
-  an on-rails, `Predicted`-source or predicted-tail span. The event UTs are the line's engine and
-  RCS part events (ignite, shutdown, throttle, RCS start, stop, throttle), sorted once per line
-  and cut to the coast's window by binary search. One measured slot serves both ends when only one
+  an on-rails, `Predicted`-source or predicted-tail span. The event UTs are the line's engine,
+  RCS, separation and dock part events (ignite, shutdown, throttle, RCS start, stop, throttle,
+  decoupled, undocked, docked), sorted once per line and cut to the coast's window by binary
+  search. One measured slot serves both ends when only one
   pair was measured (a coast is thrust-free).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
@@ -1749,15 +1774,17 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
 - The margins are applied where a measured value meets a threshold, so a reading inside one acts
   as an unknown orbit does:
   - `FromMeasured`: energy (open, or Ap above the SOI radius: escaping; Ap below it: bound; else
-    unknown) and periapsis (below the surface: sub-surface; above the atmosphere top or the
-    airless floor: clear; above the surface and below the top: in the air; else unknown), each
-    through `CompareRadius`. `ProfileOrbit.Kind` is `Unknown` for a measured orbit whose
-    periapsis is unknown, so table 4.4, the descents, the passes and the grouping, which read the
+    unknown; inside the near-parabolic band `NearParabolicInvSmaBand`, escaping only when the
+    band's closed end puts Ap past the SOI, else unknown) and periapsis (below the surface:
+    sub-surface; above the atmosphere top or the airless floor: clear; above the surface and below
+    the top: in the air; inside the surface margin and below the top of an atmosphere:
+    `UnderFloor`, read as falling; else unknown), each through `CompareRadius`.
+    `ProfileOrbit.Kind` is `Unknown` for a measured orbit whose periapsis is unknown, so table 4.4, the descents, the passes and the grouping, which read the
     kind, energy and periapsis, inherit the margin with no change of their own.
   - `Revolutions` / `WentAround` (4.8.3 (ii), (iii), (iv) and the child line's mid-coast test):
     `MeasuredRevolutions` counts the flown time only (to `PredictedFromUT`) over the longest
     period the margin allows (the semi-major axis moved 1 % up), and zero when bound or clear is
-    inside the margin.
+    inside the margin. The stored and held tiers count the same flown time only.
   - `Reaches` (the departure walk): `ReachesMeasured`, each band comparison through
     `CompareRadius`; parent: open, or Ap above 0.9 of the SOI radius.
   - The correction test (`IsCorrection` -> `SmaWithinCorrection`) and the stay candidate test
@@ -1796,6 +1823,14 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   to 4; rows changed: 82 of 2376 in 28 of 118 trees (the A.2 pins follow). The
   `MissionProfileFixtureTests` class runs 9.7 s with the tier and 9.7 s without it (three runs
   each), so the cost is inside the run-to-run noise.
+- Follow-ups of 2026-12-08 (todo PROFILE-STEP2- and PROFILE-STEP3-REVIEW-LEFTOVERS): the
+  `UnderFloor` reading and the near-parabolic band (4.8.1), the separation and dock events in the
+  usable-point clearance (4.8.1; the `depot-route-recorded` Kerbal X coast that straddled a
+  decouple is now refused, 30 -> 28 measured of 77 coasts over the fixtures), revolutions on
+  flown time on every tier, (iv)'s ground ends equal to (iii)'s, the free return rule of 4.8.4,
+  the partner's line read through the effective state and the launch guid (4.5), and the first
+  phase reaching back to the line's start (a child line's first half second before its first
+  section). `BodyFactsRotationPeriodGateTests` reads the compiled IL.
 
 ## 11. Tests
 
