@@ -28,8 +28,18 @@ id = "SLM-2-standalone-loop-map-pause"
 # SLM-1 (flight map, replaying), SLM-2 (flight, paused) and SLM-1T (Tracking Station,
 # replaying) are one cell read at three stops; each spec drives one batch.
 #
-# THE FLIGHT. Warp to UT 6555 (run 2's pause, loop phase 2500 s), enter map view, run the
-# cell: no map ghost.
+# THE FLIGHT. Warp to UT 5400 (inside run 2, loop phase 1345 s) and enter map view, so the
+# replay builds its map vessel (SLM-1's measured shape), then warp on to UT 6555 (run 2's
+# pause, loop phase 2500 s) and run the cell: no map ghost shown, and the vessel the replay
+# built kept Hidden through the pause (map icons step 10, todo MAP-ICON-LOOP-GROUPS).
+# PREDICTED, NOT YET FLOWN: until 2026-12-08 the lane warped straight to 6555 from the save
+# (UT 25), crossing both runs above the ghost-hide warp. A Recordings-tab loop's mesh is
+# not spawned under that warp (GhostPlaybackEngine.HideLoopGhostAtWarp runs before the
+# first spawn) and its flight map vessel is built only from the mesh's ghost-created event,
+# whose create the pause defers (render hidden), so no map vessel ever existed: the cell
+# read `mapVessel=none` and no kept line could print. The engine keeps a Recordings-tab
+# loop's ghost through its pause (hidden parts) and reuses it at the next cycle (no ghost
+# destroy), so its map vessel is not rebuilt per cycle once built.
 #
 # LIVE-PROVEN 2026-11-01_0036 PASS attempt 1 (104 s, DLL e2b15cdb, main d1b76c5b7; loopPhase 2500.6 s, mapGhost=no); the batch
 # pin is whole from that flight.
@@ -38,7 +48,7 @@ id = "SLM-2-standalone-loop-map-pause"
 # Fixture defect, fixed; the cell now asserts the engine loops the recording first.
 # -------------------------------------------------------------------------------------
 tier = "operator"
-description = "A Recordings-tab loop (its own Loop toggle, period 4000 s, longer than its 1500 s orbital run) on pad-runway-pair, read in FLIGHT map view in the pause after its second run: no map ghost is shown (StandaloneLoopMap category)."
+description = "A Recordings-tab loop (its own Loop toggle, period 4000 s, longer than its 1500 s orbital run) on pad-runway-pair, read in FLIGHT map view in the pause after its second run, entered from inside that run: no map ghost is shown, and the map vessel the run built is kept Hidden (StandaloneLoopMap category)."
 instanceProfile = "stock-minimal"
 tags = ["SLM-2", "loop-playback", "standalone-loop", "ghost-map-presence", "map-view",
         "synthetic", "ingame-batch", "reading-run"]
@@ -57,8 +67,9 @@ steps = [
   { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",    args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
-  { cmd = "WarpToUT",      args = { ut = "6555" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",      args = { ut = "5400" }, expect = "OK", budget = 300 },
   { cmd = "EnterMapView",  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",      args = { ut = "6555" }, expect = "OK", budget = 300 },
   { cmd = "RunTests",      args = { category = "StandaloneLoopMap" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",  expect = "OK" },
 ]
@@ -77,6 +88,11 @@ count = { min = 1, max = 1 }
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=StandaloneLoopMap scene=FLIGHT",
   "\\[TestRunner\\] StandaloneLoopMap \\(FLIGHT\\) PASS: phase=pause cycle=1 .* mapGhost=no",
+  # Map icons step 10, PREDICTED (never flown with the 5400 stop): the run-2 vessel is kept,
+  # Hidden, through the pause.
+  "\\[TestRunner\\] StandaloneLoopMap \\(FLIGHT\\) PASS: phase=pause cycle=1 .* mapGhost=no mapVessel=kept-hidden",
+  "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
+  "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

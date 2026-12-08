@@ -188,22 +188,32 @@ required  = [
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
   "seam-endpoint phase-lock allowance: pid=\\d+ fromBody=Kerbin toBody=Mun ratio=1\\.05\\d\\d tol=1\\.4[89]\\d\\d tolSource=phase-lock phaseResidual=217\\d\\.\\ds",
   "exitmapview ok mapOpen=false",
-  # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), NOT YET FLOWN: one icon per replayed
-  # vessel. The five chain pieces are one group (`chain:<ChainId>`); its carrier moves
-  # from one piece's map vessel to the next across a cut (the `previous=<pid>` line, a
-  # hand-off between two members, at least once in four cuts). A piece outside its
-  # window keeps its map vessel, Hidden on purpose: the lifecycle's kept line and the
-  # placement pass's Hidden record, and never the teardown the kept line replaces
-  # (forbidden below).
-  "Icon carrier: group=chain:[0-9a-f-]+ carrier=pid [0-9]+ #[0-9]+ previous=[0-9]+ ",
-  "Loop member map vessel kept hidden: #[0-9]+ pass=flight-[a-z-]+ reason=mission-loop-out-of-window",
-  "Icon placement: pid=[0-9]+ mode=Hidden branch=loop-hidden ",
+  # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), PREDICTED, NOT YET FLOWN on the fix: one
+  # map vessel per replayed vessel. The five chain pieces are one group (`chain:<ChainId>`)
+  # and ONE map vessel: at each cut the pending create of the next piece re-points the
+  # chain's vessel in place on the loop epoch shift (`loop=True`), so the group's carrier
+  # line prints once, at the first piece (`previous=-`), and never again with another pid
+  # (forbidden below). `2026-12-08_1323` (PARSEK-FAIL) measured the old shape instead: the
+  # carrier moved #0 -> #8 -> #9 -> #10 -> #11 across four pids and every cut wrote
+  # `destroy: ... reason=chain-segment-replaced`. This lane ends at loopUT 21603, before the
+  # span's end (21652.8), so no piece sits out of its window with the vessel: the kept-hidden
+  # and `loop-hidden` lines belong to the pause, which V23M crosses.
+  "Icon carrier: group=chain:[0-9a-zA-Z-]+ carrier=pid [0-9]+ #[0-9]+ previous=- ",
+  "Chain map vessel re-pointed: pid=[0-9]+ #[0-9]+ [^\\r\\n]* -> #[0-9]+ [^\\r\\n]* chain=[0-9a-zA-Z-]+ [^\\r\\n]*loop=True ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "destroy: [^\\r\\n]*reason=mission-loop-out-of-window",
+  # Map icons step 10: the chain keeps one map vessel, so no cut removes it and the carrier
+  # never changes pid (PREDICTED; `_1323` printed both at every cut).
+  "destroy: [^\\r\\n]*reason=chain-segment-replaced",
+  "Icon carrier: group=chain:[^\\r\\n]* previous=[0-9]+ ",
   "icon-jump",
-  "line-blink",
+  # The Tier-C anomaly only. The bare token also matched the tracer's exempt trace phase
+  # `phase=line-blink-suppressed ... tracedPathHandoffExempt=True intentHandoff=TracedPathOwned`
+  # (`_1323`: a 6 s conic between two traced-path legs, shown one frame at 222x), which is an
+  # exemption, not a blink.
+  "phase=line-blink surface",
   "overlaps=yes",
   "\\[ReaimDiag\\]",
   "ENGAGED re-aim",

@@ -1274,6 +1274,38 @@ or `TracedPathTreatment`.
   refresh does the same for a `mission-loop-out-of-window` reason (`IsLoopOutOfWindowReason`). The
   vessel keeps its pid, so a target or a row selection is not lost by a cycle. A member out of its
   window at scene load is still not created until its window opens.
+- In flight the engine destroys a loop unit member's ghost mesh at its window exit (and rebuilds it
+  at a cycle change), and its `OnGhostDestroyed` used to remove the map vessel before any pass saw it
+  out of window (GS-13 `2026-12-08_1323`, V23M `_1328`). The destroy now carries why
+  (`GhostLifecycleEvent.LoopHide`: `OutOfWindow` from `HideUnitMemberOutsideWindow`, `CycleRebuild`
+  from the cycle change, `None` from every other destroy), and
+  `HandleFlightGhostDestroyedMapPresence` keeps the vessel when pure
+  `ShouldKeepMapVesselOnGhostDestroyed` holds: an `OutOfWindow` hide the map clock also reads as out of
+  window (so the placement pass shows it Hidden; an in-window engine hide such as a descent hand-off
+  still removes it), or a `CycleRebuild`, while the recording plays and no Re-Fly session suppresses
+  it (Verbose `Loop member map vessel kept at ghost destroy:` / `not kept at ghost destroy:`). The
+  index joins `flightLoopKeptMapVessels`; the next window's ghost create re-shows the same vessel and
+  forces the reseed (`TryReshowLoopKeptMapVessel`, Verbose `re-shown at ghost create:`); the always-run
+  sweep (`RunFlightLoopKeptMapVesselSweep`, pure `DecideLoopKeptMapVesselRelease`) removes it once the
+  keep stops holding: `loop-ended` (no unit member any more), `playback-disabled`, `session-suppressed
+  subtree` (Info `Kept loop member map vessel released:`). Empty set, no work. A Recordings-tab loop
+  needs none of this: the engine keeps its ghost through the pause and reuses it at the next cycle.
+- One map vessel per looped chain. Step 9's chain re-point (`DecideChainRepoint`) kept the remove and
+  re-create for a loop replay, because then every member's vessel was rebuilt at each window anyway;
+  with the keep it re-points a loop replay too, on the new member's loop epoch shift (only the
+  loop-aware pending create resolves it, so the ghost-created handler still defers a loop member).
+  Inputs from `ResolveChainRepointLoopInputs`: whether either side replays on a loop clock
+  (`IsLoopReplayIndex`), whether the owner is in its loop window (the placement pass's clock), and
+  whether the new member is later in the chain. An owner kept out of its window, or an earlier owner
+  still in it, hands the vessel over; an owner still in its window keeps it from an earlier member
+  (`Wait`: the new member stays pending, VerboseRateLimited `Chain map vessel re-point waits:`), so
+  the icon stays on the highest in-window piece, the carrier rule. The cut keeps one pid, the cycle's
+  last piece keeps it Hidden through the pause, and the next cycle's first piece takes it back
+  (`Chain map vessel re-pointed: ... loop=True ownerInWindow= loopShift=`). The Tracking Station does
+  the same in its create loop: `TryRepointTrackingStationChainGhost` takes, for a loop replay with no
+  deferred removal, the vessel another chain member keeps (`FindTrackingStationLoopChainOwner`, a member
+  out of its window first), now seeded on the loop epoch shift. The nav target and the map focus
+  survive the cuts; in the pause the group shows no copy, so the hand-off rule below still clears them.
 - A list-hidden ghost leaves the stock lists. `Patches/GhostListHiddenPatch.cs`: a Prefix on
   `SpaceTracking.ConstructUIList` removes it from `trackedVessels` (the field only that method reads),
   and a Postfix on `MapViewFiltering.CountVessels` takes it out of its filter bucket
@@ -1290,8 +1322,9 @@ or `TracedPathTreatment`.
   left= now=`, `Hidden ghost handoff:` (Info), `Tracking Station list built: vessels= rows=
   ghostsHidden=`, `Map filter counts: N list-hidden ghost(s) taken out`, and the pass summary's
   `loopHidden= carrierHidden= contestedGroups=`. Gates: `GhostIconCarrierTests`,
-  `FlightMapPassPhaseTests`, the in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow`
-  (H23), and the GS-13 / V23M `Icon carrier:` and kept-hidden requirements.
+  `FlightMapPassPhaseTests`, `LoopMapVesselKeepTests`, `TrackingStationChainRepointTests`, the
+  in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow` (H23), and the GS-13 / V23M
+  re-point, carrier (`previous=-` only) and kept-hidden requirements, SLM-2's kept pause.
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 

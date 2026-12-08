@@ -23,8 +23,8 @@ Not released yet.
   and its target no longer drops between orbits. (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
 - **A ghost that crashes, lands or splashes down keeps its stock map icon,** and a flight saved in
   pieces shows one icon; a target on a ghost moves to the ship it becomes. (MAP-ICON-GROUND-ENDINGS)
-- **A looped mission shows one map icon per replayed vessel;** a copy waiting for its next run has
-  no Tracking Station row, and a target on it moves to the copy now flying. (MAP-ICON-LOOP-GROUPS)
+- **A looped mission shows one map icon per replayed vessel,** the same one across its cuts and
+  cycles; a copy waiting for its next run has no Tracking Station row. (MAP-ICON-LOOP-GROUPS)
 - **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
   a rewind to before it undoes it, as it does a contract completed from the debug menu.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
