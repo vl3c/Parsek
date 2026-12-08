@@ -83,6 +83,8 @@ Not released yet.
 
 ### Fixed
 
+- **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
+  (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.
