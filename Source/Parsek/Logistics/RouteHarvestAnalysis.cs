@@ -1057,28 +1057,12 @@ namespace Parsek.Logistics
         /// (HARVEST-WINDOW-EDGE-FRAME, <see cref="RouteHarvestCapture.ComputeWindowEdgeSlack"/>)
         /// over the same in-span windows. Bridges add none: a bridge credits the
         /// whole boundary delta already.</para>
-        /// </summary>
-        internal static Dictionary<string, double> ComputeHarvestedTotals(
-            List<LineageLeg> lineage,
-            int anchorIdx,
-            int arrivalIdx,
-            double anchorStartUT,
-            double dockUT,
-            out RouteHarvestWindow firstWindow,
-            out Dictionary<string, double> plausible,
-            out Dictionary<string, double> edgeSlack)
-        {
-            return ComputeHarvestedTotals(lineage, anchorIdx, arrivalIdx, anchorStartUT, dockUT,
-                out firstWindow, out plausible, out edgeSlack, out _);
-        }
-
-        /// <summary>
-        /// The totals above, leaving out every in-span window marked
+        /// <para>The totals leave out every in-span window marked
         /// <see cref="RouteHarvestWindow.FreeInputsCheat"/> and every bridged boundary
         /// whose qualifying window is so marked (stock's converters produced there from
         /// inputs that were not drained, todo CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE):
         /// no harvest, plausible or edge-slack credit, and such a window is never the
-        /// first window. <paramref name="freeInputsCheatSkipped"/> counts them.
+        /// first window. <paramref name="freeInputsCheatSkipped"/> counts them.</para>
         /// </summary>
         internal static Dictionary<string, double> ComputeHarvestedTotals(
             List<LineageLeg> lineage,

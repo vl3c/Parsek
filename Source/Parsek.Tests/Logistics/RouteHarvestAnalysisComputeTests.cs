@@ -130,7 +130,7 @@ namespace Parsek.Tests.Logistics
         {
             return RouteHarvestAnalysis.ComputeHarvestedTotals(
                 lineage, anchorIdx, arrivalIdx, anchorStartUT, dockUT,
-                out first, out plausible, out slack);
+                out first, out plausible, out slack, out _);
         }
 
         // ------------------------------------------------------------------
