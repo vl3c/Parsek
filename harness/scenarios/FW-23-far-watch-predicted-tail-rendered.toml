@@ -145,9 +145,11 @@ required = [
   # Map view over the predicted span. Read on `2026-11-30_1802` (no map vessel for the Destroyed
   # pod tip): the Parsek marker drew the ghost and rode the descent polyline. Since map icons
   # step 9 (todo MAP-ICON-GROUND-ENDINGS) a crash ending keeps a map vessel, so the stock icon
-  # stands in for the marker. PRE-REGISTERED for the step 9 flight, never flown: the pod flight
-  # has a map vessel, the placement pass places a ghost in map view, and the descent polyline
-  # is still drawn for the pod tip.
+  # stands in for the marker. Pre-registered for step 9 and read on `2026-12-08_1058` PASS
+  # attempt 1: one map vessel for the pod tip on a Placed carrier (`Created ghost vessel 'Ghost:
+  # Kerbal X With Probe' ... for recording #8 (placed carrier alt=70038 ...)`), Placed in map
+  # view (`branch=polyline-owns-phase`, then `below-atmosphere` on the descent), and the descent
+  # polyline still drawn for the pod tip.
   "Created ghost vessel '[^']*Kerbal X With Probe' ghostPid=[0-9]+ ",
   "(?s)MISSIONMARK label=fw23-map .*?Icon placement: pid=[0-9]+ mode=(?:Conic|Placed) .*?MISSIONMARK label=fw23-map-done ",
   "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Polyline draw-set CHANGED: scene=FLIGHT drawn=[1-9][^\\r\\n]*8da7c2c2a6d84505b4bc121fdb9f528f.*?MISSIONMARK label=fw23-map-done ",

@@ -5131,8 +5131,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # next green flight.
     # H23-tracking-station RE-ENTERED on 2026-12-08 (map icons step 9: the TrackingStation
     # category's twelfth cell, TrackingStationLandedGhostRowClick_OpensPopup, `total=12`
-    # literal with the split regexed, expected passed=11 skipped=1). It leaves on its next
-    # green flight.
+    # literal with the split regexed, expected passed=11 skipped=1). It LEFT on its first
+    # green flight, 2026-12-08 `_1053` 11 / 1.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
@@ -5145,7 +5145,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # It LEFT on its first green flight, 2026-12-08 `_0259` 3 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "H23-tracking-station",
         "S1.7-maprender-parity",
     }
 

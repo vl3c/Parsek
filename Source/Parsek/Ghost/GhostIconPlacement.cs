@@ -279,19 +279,16 @@ namespace Parsek
 
         /// <summary>
         /// PURE (map icons step 9): does a frame with no pose past the ghost's end take the
-        /// ghost's final recorded pose instead? Yes for a ghost held for its pending real spawn
+        /// ghost's final recorded pose instead? Only for a ghost held for its pending real spawn
         /// (a landed or splashed ending: the icon stays on the touchdown spot until the real
-        /// vessel's own icon takes over), and for a ghost on the terminal branch whose conic line
-        /// is held under the ground (a seed orbit with no recorded bounds past the recording's
-        /// end): without it that frame showed neither line nor icon.
+        /// vessel's own icon takes over). A terminal-branch ghost whose conic line is held under
+        /// the ground past its end keeps the pose rule of any frame off the conic (Fallback, the
+        /// plain marker where the resolver places it): its last recorded point is stale once the
+        /// clock moves past the end, so the stock icon is never frozen there.
         /// </summary>
-        internal static bool ShouldPlaceAtFinalPose(
-            GhostIconPoseKind pose, bool finalPoseHold, bool terminalBranch, GhostStockLineRule lineRule)
+        internal static bool ShouldPlaceAtFinalPose(GhostIconPoseKind pose, bool finalPoseHold)
         {
-            if (pose != GhostIconPoseKind.PastEnd)
-                return false;
-            return finalPoseHold
-                || (terminalBranch && lineRule == GhostStockLineRule.HeldUnderground);
+            return pose == GhostIconPoseKind.PastEnd && finalPoseHold;
         }
 
         /// <summary>

@@ -152,19 +152,19 @@ namespace Parsek.Tests
         // ---------- final pose ----------------------------------------------------
 
         [Theory]
-        // The enums are internal, so the rows carry their names.
-        [InlineData("PastEnd", true, false, "NotAsked", true)]
-        [InlineData("PastEnd", false, true, "HeldUnderground", true)]
-        [InlineData("PastEnd", false, true, "AboveSurface", false)]
-        [InlineData("PastEnd", false, false, "HeldUnderground", false)]
-        [InlineData("Recorded", true, true, "HeldUnderground", false)]
-        [InlineData("BeforeStart", true, false, "NotAsked", false)]
-        public void ShouldPlaceAtFinalPose_PastEndHeldOrUnderground(
-            string pose, bool hold, bool terminalBranch, string rule, bool expected)
+        // The enum is internal, so the rows carry its names. A terminal-branch ghost whose line
+        // is held underground past its end is NOT placed at its final pose (S1.7 `2026-12-08_1051`
+        // PARSEK-FAIL: that froze the stock icon at a stale point; it falls back instead).
+        [InlineData("PastEnd", true, true)]
+        [InlineData("PastEnd", false, false)]
+        [InlineData("Recorded", true, false)]
+        [InlineData("Tail", true, false)]
+        [InlineData("BeforeStart", true, false)]
+        public void ShouldPlaceAtFinalPose_OnlyAHeldGhostPastItsEnd(
+            string pose, bool hold, bool expected)
         {
             Assert.Equal(expected, GhostIconPlacement.ShouldPlaceAtFinalPose(
-                (GhostIconPoseKind)Enum.Parse(typeof(GhostIconPoseKind), pose), hold, terminalBranch,
-                (GhostStockLineRule)Enum.Parse(typeof(GhostStockLineRule), rule)));
+                (GhostIconPoseKind)Enum.Parse(typeof(GhostIconPoseKind), pose), hold));
         }
 
         [Fact]
