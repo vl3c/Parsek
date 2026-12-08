@@ -47,8 +47,10 @@ id = "STR-4-transponders-and-negotiations-across-rewind"
 #     `UpgradeFacility` scope), so the discount lives in the row and no funds leg is written
 #     for `StructureConstruction` (`StrategyConversionCapture.IsNominalChannelFundsReason`
 #     excludes it; a leg there would discount twice);
-#   - the strategy's reputation leg is its own `ReputationPenalty` (StrategyConverter) row with
-#     no conversion cause (an upgrade is not a cause type), untagged at the Space Center;
+#   - the strategy's reputation leg is its own `ReputationPenalty` (StrategyConverter) row
+#     naming the upgrade as its cause (`FacilityUpgrade|Funds|SpaceCenter/Runway`, the scope
+#     around `UpgradeFacility` since FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED; the upgrade
+#     counts, so the leg walks as captured), untagged at the Space Center;
 #   - after the rewind every T1 row is committed future (no upgrade is clicked: since owner
 #     ruling 2026-12-06 an earlier one would be bought, RW-27), and the warp past T1 applies
 #     the upgrade, its leg, the deactivation
