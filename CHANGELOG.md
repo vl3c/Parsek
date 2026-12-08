@@ -86,6 +86,8 @@ Not released yet.
 
 ### Fixed
 
+- **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
+  launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**
