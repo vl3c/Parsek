@@ -151,9 +151,15 @@ namespace Parsek
 
         public void Awake()
         {
-            DontDestroyOnLoad(gameObject);
             if (subscribed)
+            {
+                // A second instance (stock's Database reload re-creates every startup addon)
+                // must not stay alive for the whole process: the first one holds the handler.
+                ParsekLog.Verbose(LoadReconcilePolicy.LogTag, "Subscription host already exists; dropping the duplicate");
+                Destroy(gameObject);
                 return;
+            }
+            DontDestroyOnLoad(gameObject);
             subscribed = true;
             GameEvents.onGameStatePostLoad.Add(OnGameStatePostLoad);
             ParsekLog.Info(LoadReconcilePolicy.LogTag, "Subscribed to GameEvents.onGameStatePostLoad");

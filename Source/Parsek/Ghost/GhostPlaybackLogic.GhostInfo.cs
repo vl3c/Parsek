@@ -605,6 +605,23 @@ namespace Parsek
                 state.lightPlaybackStates = new Dictionary<uint, LightPlaybackState>();
                 for (int i = 0; i < result.lightInfos.Count; i++)
                     state.lightPlaybackStates[result.lightInfos[i].partPersistentId] = new LightPlaybackState();
+                state.waterfallAirLightFxCount = CountWaterfallAirLightFx(result.lightInfos);
+                AdoptWaterfallLightFxMaterials(state, result.lightInfos);
+            }
+        }
+
+        /// <summary>
+        /// The Waterfall light effects' per-ghost material instances join the ghost's own list,
+        /// so <c>DestroyGhostResources</c> frees them with the ghost.
+        /// </summary>
+        private static void AdoptWaterfallLightFxMaterials(GhostPlaybackState state, List<LightGhostInfo> infos)
+        {
+            for (int i = 0; i < infos.Count; i++)
+            {
+                WaterfallLightFxSet set = infos[i]?.waterfallFx;
+                if (set == null || set.materials.Count == 0) continue;
+                if (state.materials == null) state.materials = new List<Material>();
+                state.materials.AddRange(set.materials);
             }
         }
 

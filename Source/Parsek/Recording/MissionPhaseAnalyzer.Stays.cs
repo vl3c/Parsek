@@ -86,16 +86,20 @@ namespace Parsek
 
         // ------------------------------------------------------------------ coast facts
 
-        /// <summary>A bound clear coast's duration over its own period (stored elements, or the
-        /// circular period at a held altitude); zero for any other coast, a coast inside a
+        /// <summary>A bound clear coast's flown time over its own period (stored elements, or
+        /// the circular period at a held altitude); zero for any other coast, a coast inside a
         /// maneuver, or one the ground claimed (iv). A measured coast counts the fewest
-        /// revolutions its margin allows (the period of the semi-major axis moved 1 % up) over
-        /// its flown time only, and zero when bound or clear is inside the margin.</summary>
+        /// revolutions its margin allows (the period of the semi-major axis moved 1 % up), and
+        /// zero when bound or clear is inside the margin. Every tier counts flown time only:
+        /// the predicted span of a coast that merges flown and predicted time is not a
+        /// revolution the ship made.</summary>
         private static double Revolutions(Ctx ctx, Item c)
         {
             if (c.Type != ItemType.Coast || c.InsideManeuver || c.ForcedFalling) return 0;
             var f = ctx.Facts(c.Body);
             if (!f.Known || !(f.GravParameter > 0)) return 0;
+            double flownEnd = double.IsNaN(ctx.Plan.PredictedFromUT) ? c.End : Math.Min(c.End, ctx.Plan.PredictedFromUT);
+            double flown = Math.Max(0, flownEnd - c.Start);
             double a;
             if (c.HasElements)
             {
@@ -104,17 +108,14 @@ namespace Parsek
                 a = c.FirstElements.semiMajorAxis;
             }
             else if (c.HasMeasured)
-            {
-                double flownEnd = double.IsNaN(ctx.Plan.PredictedFromUT) ? c.End : Math.Min(c.End, ctx.Plan.PredictedFromUT);
-                return MeasuredRevolutions(c.MeasuredFirst, f, c.Body, flownEnd - c.Start);
-            }
+                return MeasuredRevolutions(c.MeasuredFirst, f, c.Body, flown);
             else if (!double.IsNaN(c.HeldAltitude))
                 a = f.Radius + c.HeldAltitude;
             else
                 return 0;
             if (!(a > 0)) return 0;
             double period = 2 * Math.PI * Math.Sqrt(a * a * a / f.GravParameter);
-            return period > 0 ? (c.End - c.Start) / period : 0;
+            return period > 0 ? flown / period : 0;
         }
 
         /// <summary>The revolutions a measured orbit counts over <paramref name="flownSeconds"/>:
@@ -205,8 +206,10 @@ namespace Parsek
             }
         }
 
-        // The floor run right after item i reaches the surface, or the line ends destroyed
-        // inside it, with no space item between.
+        // The floor run right after item i reaches the surface, or the line ends inside it, with
+        // no space item between. A line that stops on the fall counts whatever its terminal
+        // state says, as (iii)'s ground test counts it (GroundEnds): the recording never saw
+        // the ship climb out again.
         private static bool FloorRunEndsOnGround(Ctx ctx, int i)
         {
             if (i + 1 >= ctx.Items.Count || ctx.Items[i + 1].Type != ItemType.Floor) return false;
@@ -216,7 +219,7 @@ namespace Parsek
                 if (it.Type != ItemType.Floor) return false;
                 if (it.Regime == ProfileRegime.Surface) return true;
             }
-            return ctx.Plan.Terminal == TerminalState.Destroyed;
+            return true;
         }
 
         // ------------------------------------------------------------------ (ii)
@@ -501,14 +504,18 @@ namespace Parsek
         // ------------------------------------------------------------------ leg names
 
         // A transfer that ends around the parent of the body it left (not the launch body) is
-        // an escape; one that comes back to the body it left after a flyby is a free return.
+        // an escape; one that comes back to an entry or a stay at the body it left after a
+        // flyby is a free return (4.8.4).
         private static void NameLegs(Ctx ctx)
         {
-            foreach (ProfilePhase p in ctx.Plan.Phases)
+            List<ProfilePhase> phases = ctx.Plan.Phases;
+            for (int i = 0; i < phases.Count; i++)
             {
+                ProfilePhase p = phases[i];
                 if (p.Kind != ProfilePhaseKind.Transfer || p.Rule == RuleParentLeg) continue;
                 if (string.IsNullOrEmpty(p.TargetBody))
                 {
+                    if (!ComesBackToEntryOrStay(phases, i)) continue;
                     foreach (ProfilePhase sub in p.SubPhases)
                         if (sub.Kind == ProfilePhaseKind.Flyby) { p.FreeReturnBody = sub.Body; break; }
                     continue;
@@ -517,5 +524,28 @@ namespace Parsek
                            && !string.Equals(p.TargetBody, ctx.Line.LaunchBodyName, StringComparison.Ordinal);
             }
         }
+
+        // The leg at phases[i] comes back to the body it left: the next phase is an entry or a
+        // stay at that body, or the line stops on the leg falling back toward it. A leg that
+        // ends anywhere else (hyperbolic in the body's SOI, a stay around another body) is a
+        // plain transfer.
+        private static bool ComesBackToEntryOrStay(List<ProfilePhase> phases, int i)
+        {
+            ProfilePhase p = phases[i];
+            if (i + 1 < phases.Count)
+            {
+                ProfilePhase q = phases[i + 1];
+                return SameBodyStrict(q.Body, p.Body) && IsEntryOrStay(q.Kind);
+            }
+            ProfileOrbit last = p.LastOrbit;
+            return SameBodyStrict(last.Body, p.Body) && last.Kind == ProfileOrbitKind.Falling;
+        }
+
+        private static bool IsEntryOrStay(ProfilePhaseKind k)
+            => k == ProfilePhaseKind.Orbit || k == ProfilePhaseKind.Circularization || k == ProfilePhaseKind.Rendezvous
+               || k == ProfilePhaseKind.Docked || k == ProfilePhaseKind.SurfaceStay || k == ProfilePhaseKind.Deorbit
+               || k == ProfilePhaseKind.Descent || k == ProfilePhaseKind.Reentry || k == ProfilePhaseKind.Aerocapture
+               || k == ProfilePhaseKind.Aerobraking || k == ProfilePhaseKind.AtmosphericFlyby
+               || k == ProfilePhaseKind.AtmospherePass;
     }
 }
