@@ -4278,7 +4278,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
         "H22-ui-complexity-mode":    ("UiComplexityMode", 4, "FLIGHT"),
-        "H23-tracking-station":      ("TrackingStation", 11, "TRACKSTATION"),
+        "H23-tracking-station":      ("TrackingStation", 12, "TRACKSTATION"),
         "H24-ksp-api-sanity":        ("KspApiSanity", 5, "FLIGHT"),
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
@@ -5124,7 +5124,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 24 / 1 predicted). It LEFT again on its first green flight, 2026-12-08 `_0454` 24 / 1
     # (after the PARSEK-FAIL `_0320` on the clip prediction, fixed), and RE-ENTERED later
     # on 2026-12-08 (todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS: WholeLifeGhostVesselInGameTest,
-    # `total=26` literal with the split regexed, 25 / 1 predicted). It leaves on its next
+    # `total=26` literal with the split regexed, 25 / 1 predicted), then to `total=27` (map
+    # icons step 9, todo MAP-ICON-GROUND-ENDINGS: MapIconGroundEndingsInGameTest, 26 / 1
+    # predicted on a landed host). It leaves on its next green flight.
+    # H23-tracking-station RE-ENTERED on 2026-12-08 (map icons step 9: the TrackingStation
+    # category's twelfth cell, TrackingStationLandedGhostRowClick_OpensPopup, `total=12`
+    # literal with the split regexed, expected passed=11 skipped=1). It leaves on its next
     # green flight.
     # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
     # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
@@ -5138,6 +5143,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # It LEFT on its first green flight, 2026-12-08 `_0259` 3 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "H23-tracking-station",
         "S1.7-maprender-parity",
     }
 

@@ -94,11 +94,20 @@ count = { min = 0, max = 0 }
 # PASS), logged
 #   BATCH_COMPLETE v1 total=11 passed=10 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
 # so the split is pinned whole again (the skip is still the attribute one).
+#
+# Since 2026-12-08 (map icons step 9, todo MAP-ICON-GROUND-ENDINGS): a twelfth cell,
+# TrackingStationLandedGhostRowClick_OpensPopup (a landed synthetic ghost has a Placed
+# "Ghost: <name>" row, never a surface situation, whose click opens the ghost popup).
+# NOT YET FLOWN: total=12 is pinned literally and the split regexed (H23 is back in
+# INTERIM_PIN_IDS); predicted passed=11 skipped=1. Its log line
+#   TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=N name='Ghost: ...' situation=... rowFrames=N
+# is required.
 required  = [
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "TrackingStationSceneEntry_HostIsActive: vessels=\\d+ ghostPids=\\d+",
-  "BATCH_COMPLETE v1 total=11 passed=10 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
+  "BATCH_COMPLETE v1 total=12 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=TrackingStation scene=TRACKSTATION",
+  "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=[1-9][0-9]* name='Ghost: ",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 

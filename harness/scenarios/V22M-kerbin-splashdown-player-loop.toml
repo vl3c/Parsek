@@ -516,18 +516,23 @@ count = { min = 1, max = 12 }
 # summaries printed ZERO lines (they ride map protos, of which this class has
 # none), so their presence pins AND the now-inert overTolerance forbid go too.
 # ---------------------------------------------------------------------------------
+# 2026-12-08 (map icons step 9, todo MAP-ICON-GROUND-ENDINGS): a landed member now keeps
+# a map vessel for its life, so the measured `Skipped ghost map ... terminal=Landed` line
+# can no longer print; it moves from required to forbidden. NOT RE-FLOWN: the first flight
+# on the step 9 build re-pins the landed member's create line (`Created ghost vessel
+# 'Ghost: Kerbal X'` with its source) from the log.
 required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "Skipped ghost map for #\\d+ .*terminal=Landed",
   "phase=MeshSpawned .*reason=ghost-created",
   "phase=MeshDestroyed .*reason=chain-loop unit",
   "phase=ActivationDecision .*callSite=RenderInRangeGhost",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  "Skipped ghost map for #\\d+ .*terminal=Landed",
   "timejump refused reason=backward-jump",
 ]
 

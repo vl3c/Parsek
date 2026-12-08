@@ -1,5 +1,9 @@
 schema = 1
 id = "RF-7T-predicted-tail-ts-render"
+# 2026-12-08 (map icons step 9, todo MAP-ICON-GROUND-ENDINGS): the borrow above is gone. The
+# HEAD keeps its own ending and, past its end, refuses its map vessel because the TIP took the
+# vessel over (`reason=chain-continued`); the TIP, a crash, now keeps its own TS proto on its
+# coast. Both lines are required below (derived from source, not yet flown).
 # 2026-11-07 (todo PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE): the HEAD now takes the TIP's
 # Destroyed ending along with its segments, so its TS resolver line reads
 # `source=None ... reason=terminal-Destroyed` and the TIP's marker draws over the coast
@@ -164,6 +168,8 @@ count = { min = 10, max = 10 }
 required = [
   "loadgame complete .*scene=TRACKSTATION",
   "ResolveTrackingStationGhostSource: Tracking-station orbit source: context=tracking-station-\\S+ recIndex=[0-9]+ rec=32ca55469ac1400da66fcebb3c791d65",
+  "Tracking-station orbit source: context=tracking-station-\\S+ recIndex=[0-9]+ rec=32ca55469ac1400da66fcebb3c791d65 [^\\n]*source=None [^\\n]*reason=chain-continued",
+  "Tracking-station orbit source: context=tracking-station-\\S+ recIndex=[0-9]+ rec=8da7c2c2a6d84505b4bc121fdb9f528f [^\\n]*source=(?:Segment|StateVector|EndpointTail|Placed) ",
 ]
 # Defect (B)'s two tokens, forbidden exactly as in RF-7M. If the TS host really does share
 # `ResolveMapPresenceGhostSource` then a fix that clears them in the flight map clears them
