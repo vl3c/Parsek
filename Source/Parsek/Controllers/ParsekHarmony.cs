@@ -35,7 +35,9 @@ namespace Parsek
         {
             if (initialized)
             {
-                ParsekLog.Warn("Harmony", "Awake called after initialization; skipping duplicate PatchAll");
+                // Stock's Database reload re-creates every startup addon (StartupAddonDuplicate).
+                StartupAddonDuplicate.Log("Harmony", "Awake called after initialization; skipping duplicate PatchAll");
+                Destroy(gameObject);
                 return;
             }
 

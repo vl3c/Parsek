@@ -1,7 +1,9 @@
 schema = 1
 id = "CHEATDB-1-database-reload-ksc-ghosts"
-# AUTHORED 2026-12-08, NEVER FLOWN (branch `cheat-leftovers`; todos
-# CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED).
+# AUTHORED 2026-12-08 (branch `cheat-leftovers`; todos
+# CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED). First flight
+# 2026-12-08_2025 PARSEK-FAIL 1 / 1: the reload cell counted the two startup-addon
+# duplicate guards (then WRN) and KSPCF's intended loader exception; fixed, re-flight owed.
 #
 # HOST: V22K's (`fixtures/saves/kerbin-splashdown-recorded`, tree
 # c05c834cd2754892b4588e7ce9220c3f, Kerbin-frame end to end), looped exactly as V22K
@@ -20,14 +22,14 @@ id = "CHEATDB-1-database-reload-ksc-ghosts"
 #   DatabaseReload_KeepsKscGhostsAndRebuildsThem: stock's Alt+F12 Database reload, step
 #     for step (GameDatabase recompile, then PartLoader.StartLoad, which destroys every
 #     part prefab), with the KSC ghost alive; no Parsek exception, error or warning
-#     during it, the part list returns whole, the surviving ghost keeps its meshes and
+#     during it, the part list comes back, the surviving ghost keeps its meshes and
 #     materials, and a ghost torn down afterwards is rebuilt from the new prefabs.
 #
 # PINS: `total=2` literal with the split regexed (INTERIM_PIN_IDS) until the first
 # flight; both cells are predicted to pass (2 / 0). The reload runs last in the lane:
 # nothing after it reads the part database except the quit.
 tier = "operator"
-description = "Loop V22K's Kerbin flight into its replay window at the Space Center, then run the in-game CheatMenuFollowUps category: the recording-start gravity check reports a body gravity changed outside Hack Gravity, and stock's Alt+F12 Database reload (GameDatabase recompile + PartLoader reload) leaves the KSC ghost alive with its meshes and materials, raises no Parsek exception, error or warning, and every KSC ghost torn down afterwards is rebuilt from the reloaded prefabs. Authored 2026-12-08, never flown."
+description = "Loop V22K's Kerbin flight into its replay window at the Space Center, then run the in-game CheatMenuFollowUps category: the recording-start gravity check reports a body gravity changed outside Hack Gravity, and stock's Alt+F12 Database reload (GameDatabase recompile + PartLoader reload) leaves the KSC ghost alive with its meshes and materials, raises no Parsek exception, error or warning, and every KSC ghost torn down afterwards is rebuilt from the reloaded prefabs. Authored 2026-12-08; first flight PARSEK-FAIL on the cell's problem count, fixed, re-flight owed."
 instanceProfile = "stock-minimal"
 tags = ["CHEATDB-1", "ingame-batch", "ksc-scene", "cheats", "database-reload", "gravity"]
 
@@ -70,7 +72,7 @@ required = [
   "startloopplayback initiated:",
   "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
   "ParsekKSC initialized, \\d+ committed recordings, [1-9]\\d* eligible for KSC ghost playback",
-  # total=2 attribute-exact; the split is interim until the first flight (2 / 0 predicted).
+  # total=2 attribute-exact; the split is interim until the first green flight (2 / 0 predicted).
   "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=CheatMenuFollowUps scene=SPACECENTER",
   "\\[CheatMenuFollowUpsTest\\] Gravity check: body=Kerbin factor=[0-9.]+ baseline=0 changed=1 warned=1 restored=0",
   "\\[GravityHack\\] Gravity differs from the stock planetary system at ingame-changed: Kerbin x0\\.",

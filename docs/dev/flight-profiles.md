@@ -1127,7 +1127,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| CHEATDB-1-database-reload-ksc-ghosts | operator | kerbin-splashdown-recorded | seam | Kerbin | reload, save, warp, time-jump, scene-change | CheatMenuFollowUps | AUTHORED 2026-12-08, NEVER FLOWN |
+| CHEATDB-1-database-reload-ksc-ghosts | operator | kerbin-splashdown-recorded | seam | Kerbin | reload, save, warp, time-jump, scene-change | CheatMenuFollowUps | FIRST FLIGHT 2026-12-08 PARSEK-FAIL, FIXE... |
 
 ### CI (12)
 
