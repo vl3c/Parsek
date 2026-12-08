@@ -1238,9 +1238,9 @@ namespace Parsek
             if (rec.IsDebris) return AtmosphericMarkerSkipReason.Debris;
             if (rec.Points == null || rec.Points.Count == 0)
                 return AtmosphericMarkerSkipReason.NoTrajectoryPoints;
-            // Past the last recorded point the ghost rides its orbit tail (a crash or landing
-            // coast has no proto icon, so this marker is its only one): inside the tail the
-            // marker draws, past the recording's end it does not.
+            // Past the last recorded point the ghost rides its orbit tail (the marker draws there
+            // whenever the ghost has no stock icon this frame): inside the tail the marker draws,
+            // past the recording's end it does not.
             if (!GhostMapPlacementResolver.IsInsidePlacementSpan(rec, currentUT))
                 return AtmosphericMarkerSkipReason.OutsideTimeRange;
             if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
@@ -1268,11 +1268,12 @@ namespace Parsek
                     polylineOwnsPhase: Parsek.Display.GhostTrajectoryPolylineRenderer
                         .IsRenderingNonOrbitalLeg(rec.RecordingId),
                     iconSuppressed: ghostPid != 0 && GhostMapPresence.IsIconSuppressed(ghostPid),
-                    // Only read when a conic covers: a recording the terminal gate refuses (a
-                    // crash, a landing) never gets a proto icon, so the marker is its only one.
+                    // Only read when a conic covers: a recording the presence gate refuses (a
+                    // recovery, a boarding) never gets a proto icon, so the marker is its only
+                    // one. Since map icons step 9 a crash or a landing has one for its life.
                     protoIconPossible: !hasCoveringOrbitSegment
-                        || GhostMapPresence.IsTerminalStateEligibleForMapPresence(
-                            GhostMapPresence.ResolveMapPresenceEligibilityTerminal(rec, out _))))
+                        || GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(
+                            GhostMapPresence.ResolveGhostProtoPresenceTerminal(rec))))
                 return AtmosphericMarkerSkipReason.OrbitSegmentActive;
             return AtmosphericMarkerSkipReason.None;
         }
@@ -1286,8 +1287,8 @@ namespace Parsek
         /// member-handoff gap where the next member's conic covers the new effUT a few frames before
         /// the icon-drive un-suppresses) AND the recording can have a proto icon at all
         /// (<paramref name="protoIconPossible"/> false for a recording the map-presence terminal
-        /// gate refuses, e.g. a flight ending in a crash: vetoing its marker left the Tracking
-        /// Station showing no icon for the whole recorded coast). internal + pure for the xUnit
+        /// gate refuses, e.g. a flight ending in a recovery: vetoing its marker would leave the
+        /// Tracking Station showing no icon for the whole recorded coast). internal + pure for the xUnit
         /// truth table.
         /// </summary>
         internal static bool ShouldVetoMarkerForActiveOrbitSegment(

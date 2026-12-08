@@ -21,6 +21,8 @@ Not released yet.
   (MAP-ICON-STOCK-LINE-UNDERGROUND)
 - **A ghost shows the stock map icon from the pad to orbit,** with no swap at the atmosphere edge,
   and its target no longer drops between orbits. (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
+- **A ghost that crashes, lands or splashes down keeps its stock map icon,** and a flight saved in
+  pieces shows one icon; a target on a ghost moves to the ship it becomes. (MAP-ICON-GROUND-ENDINGS)
 - **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
   a rewind to before it undoes it, as it does a contract completed from the debug menu.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)

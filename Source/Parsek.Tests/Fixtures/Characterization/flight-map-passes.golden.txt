@@ -62,32 +62,46 @@ after pending=[] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged
 seed pending=[0:c6/False/(null) ] last=[] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Create ut=700
 log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
-log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=c6 currentUT=700.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=c6 body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=c6 idx=0 vessel="Char c6" source=None branch=(n/a) body=(none) ut=700.0 scene=LOADING reason=terminal-Landed
-after pending=[0:c6/False/(null) ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=c6 currentUT=700.0 source=Placed reason=no-current-segment placed=True life=inside conicReason=no-current-segment carrierBody=Kerbin carrierPointUT=100.0 hasOrbitSegments=True sourceKind=Placed rec=c6 body=Kerbin sourceUT=100.0 pointUT=100.0 alt=70000 speed=0.0 world=(unresolved)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=c6 idx=0 vessel="Char c6" source=Placed branch=(n/a) body=Kerbin stateVecAlt=70000 stateVecSpeed=0.0 ut=700.0 scene=LOADING reason=no-current-segment
+log [Parsek][VERBOSE][GhostMap] create-dispatch: rec=c6 idx=0 vessel="Char c6" source=Placed branch=(n/a) body=Kerbin stateVecAlt=70000 stateVecSpeed=0.0 ut=700.0 scene=LOADING
+log [Parsek][VERBOSE][GhostMap] create-placed-miss: rec=c6 idx=0 vessel="Char c6" source=Placed branch=(n/a) body=Kerbin stateVecAlt=70000 stateVecSpeed=0.0 ut=700.0 scene=LOADING reason=body-not-found
+after pending=[] last=[] svCached=[0:0 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Create ut=950
-after pending=[0:c6/False/(null) ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+after pending=[] last=[] svCached=[0:0 ] svTraj=[] soiBodies=[] retentionLogged=[]
+== create-recovered-past-segments
+seed pending=[0:c6r/False/(null) ] last=[] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
+-- Create ut=700
+log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
+log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=c6r currentUT=700.0 source=None reason=terminal-Recovered terminal=Recovered sourceKind=None rec=c6r body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=c6r idx=0 vessel="Char c6r" source=None branch=(n/a) body=(none) ut=700.0 scene=LOADING reason=terminal-Recovered
+after pending=[0:c6r/False/(null) ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+-- Create ut=950
+after pending=[0:c6r/False/(null) ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 == create-several-pending
 seed pending=[2:c7c/False/(null) 0:c7a/False/(null) 1:c7b/False/(null) ] last=[] svCached=[1:0 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Create ut=500
 log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
-log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=c7c currentUT=500.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=c7c body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=c7c idx=2 vessel="Char c7c" source=None branch=(n/a) body=(none) ut=500.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=c7c currentUT=500.0 source=Segment reason=(none) segmentBody=Kerbin segmentUT=400.0-600.0 sourceKind=Segment rec=c7c body=Kerbin sourceUT=400.0-600.0 epoch=400.0 sma=700000 ecc=0.010000 world=(unresolved)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=c7c idx=2 vessel="Char c7c" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=700000 ecc=0.0100 inc=0.3000 mna=0.0000 epoch=400.0 ut=500.0 scene=LOADING reason=map-presence-pending-create
 log [Parsek][VERBOSE][EndpointDecision] TryGetTerminalOrbitAlignedOrbitDecision: rejected terminal-orbit match (points continue past the last orbit segment) terminalBody=Kerbin segmentEndUT=600.000 lastPointUT=900.000 gap=300.000s
 log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=c7a currentUT=500.0 source=Segment reason=(none) segmentBody=Kerbin segmentUT=400.0-600.0 sourceKind=Segment rec=c7a body=Kerbin sourceUT=400.0-600.0 epoch=400.0 sma=700000 ecc=0.010000 world=(unresolved)
 log [Parsek][VERBOSE][GhostMap] source-resolve: rec=c7a idx=0 vessel="Char c7a" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=700000 ecc=0.0100 inc=0.3000 mna=0.0000 epoch=400.0 ut=500.0 scene=LOADING reason=map-presence-pending-create
 log [Parsek][VERBOSE][GhostMap] GetAtmosphereDepth: FlightGlobals unavailable for body=Kerbin (TypeInitializationException) — using 0
 log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=c7b currentUT=500.0 source=StateVector reason=(none) stateVectorBody=Kerbin alt=75000 speed=2200.0 sourceKind=StateVector rec=c7b body=Kerbin sourceUT=100.0 pointUT=100.0 alt=75000 speed=2200.0 world=(unresolved)
 log [Parsek][VERBOSE][GhostMap] source-resolve: rec=c7b idx=1 vessel="Char c7b" source=StateVector branch=(n/a) body=Kerbin stateVecAlt=75000 stateVecSpeed=2200.0 ut=500.0 scene=LOADING reason=map-presence-pending-create
+log [Parsek][VERBOSE][GhostMap] create-dispatch: rec=c7c idx=2 vessel="Char c7c" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=700000 ecc=0.0100 inc=0.3000 mna=0.0000 epoch=400.0 ut=500.0 scene=LOADING
+log [Parsek][VERBOSE][GhostMap] create-segment-intent: rec=c7c idx=2 vessel="Char c7c" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=700000 ecc=0.0100 inc=0.3000 mna=0.0000 epoch=400.0 scene=LOADING
+log [Parsek][ERROR][GhostMap] BuildAndLoadGhostProtoVessel(segment): body 'Kerbin' not found for recording index=2 (from visible-segment)
 log [Parsek][VERBOSE][GhostMap] create-dispatch: rec=c7a idx=0 vessel="Char c7a" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=700000 ecc=0.0100 inc=0.3000 mna=0.0000 epoch=400.0 ut=500.0 scene=LOADING
 log [Parsek][VERBOSE][GhostMap] create-segment-intent: rec=c7a idx=0 vessel="Char c7a" source=Segment branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=400.0-600.0 sma=700000 ecc=0.0100 inc=0.3000 mna=0.0000 epoch=400.0 scene=LOADING
 log [Parsek][ERROR][GhostMap] BuildAndLoadGhostProtoVessel(segment): body 'Kerbin' not found for recording index=0 (from visible-segment)
 log [Parsek][VERBOSE][GhostMap] create-dispatch: rec=c7b idx=1 vessel="Char c7b" source=StateVector branch=(n/a) body=Kerbin stateVecAlt=75000 stateVecSpeed=2200.0 ut=500.0 scene=LOADING
 log [Parsek][VERBOSE][GhostMap] create-state-vector-intent: rec=c7b idx=1 vessel="Char c7b" source=StateVector branch=(n/a) body=Kerbin stateVecAlt=75000 stateVecSpeed=2200.0 ut=500.0 scene=LOADING
 log [Parsek][ERROR][GhostMap] create-state-vector-miss: rec=c7b idx=1 vessel="Char c7b" source=StateVector branch=(n/a) body=Kerbin ut=500.0 scene=LOADING reason=body-not-found
-after pending=[2:c7c/False/(null) ] last=[] svCached=[1:0 2:-1 0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+after pending=[] last=[] svCached=[1:0 2:-1 0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Create ut=950
-after pending=[2:c7c/False/(null) ] last=[] svCached=[1:0 2:-1 0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+after pending=[] last=[] svCached=[1:0 2:-1 0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 == create-pending-index-not-committed
 seed pending=[4:c8/False/(null) ] last=[] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Create ut=500
@@ -168,8 +182,8 @@ seed pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=[] soiBodies=[] 
 -- Reseed ut=300
 log [Parsek][VERBOSE][MapTraj] FLIGHT covering-segment CHANGED: member=0 effUT=300.0 body=GAP(no-segment) covered=False source=Segment effSegs=1 seg=n/a
 log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
-log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r5 currentUT=300.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=r5 body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r5 idx=0 vessel="Char r5" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r5 currentUT=300.0 source=None reason=no-current-segment hasOrbitSegments=True sourceKind=None rec=r5 body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r5 idx=0 vessel="Char r5" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=no-current-segment
 log [Parsek][VERBOSE][MapPresence] Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=Kerbin)
 after pending=[0:r5/True/Kerbin ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 == reseed-future-segment-already-pending
@@ -177,24 +191,24 @@ seed pending=[0:r6/False/Duna ] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=
 -- Reseed ut=300
 log [Parsek][VERBOSE][MapTraj] FLIGHT covering-segment CHANGED: member=0 effUT=300.0 body=GAP(no-segment) covered=False source=Segment effSegs=1 seg=n/a
 log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
-log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r6 currentUT=300.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=r6 body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r6 idx=0 vessel="Char r6" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r6 currentUT=300.0 source=None reason=no-current-segment hasOrbitSegments=True sourceKind=None rec=r6 body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r6 idx=0 vessel="Char r6" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=no-current-segment
 after pending=[0:r6/False/Duna ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 == reseed-left-orbit-segments
 seed pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Reseed ut=700
 log [Parsek][VERBOSE][MapTraj] FLIGHT covering-segment CHANGED: member=0 effUT=700.0 body=GAP(no-segment) covered=False source=Segment effSegs=1 seg=n/a
 log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
-log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r7 currentUT=700.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=r7 body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r7 idx=0 vessel="Char r7" source=None branch=(n/a) body=(none) ut=700.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r7 currentUT=700.0 source=None reason=no-current-segment hasOrbitSegments=True sourceKind=None rec=r7 body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r7 idx=0 vessel="Char r7" source=None branch=(n/a) body=(none) ut=700.0 scene=LOADING reason=no-current-segment
 after pending=[] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 == reseed-left-orbit-cached-state-vector
 seed pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[0:1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Reseed ut=950
 log [Parsek][VERBOSE][MapTraj] FLIGHT covering-segment CHANGED: member=0 effUT=950.0 body=GAP(no-segment) covered=False source=StateVector effSegs=1 seg=n/a
 log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
-log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r8 currentUT=950.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=r8 body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r8 idx=0 vessel="Char r8" source=None branch=(n/a) body=(none) ut=950.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r8 currentUT=950.0 source=None reason=no-current-segment hasOrbitSegments=True sourceKind=None rec=r8 body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r8 idx=0 vessel="Char r8" source=None branch=(n/a) body=(none) ut=950.0 scene=LOADING reason=no-current-segment
 after pending=[] last=[] svCached=[0:1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 == reseed-terminal-retention
 seed pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=[] soiBodies=[] retentionLogged=[]
@@ -276,8 +290,8 @@ log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r16d idx=3 vessel="Char r16d
 log [Parsek][INFO][Policy] Switched ghost map orbit for #3 "Char r16d" to terminal-orbit fallback during sparse gap body=Kerbin sma=700000
 log [Parsek][VERBOSE][GhostMap] update-terminal-orbit-fallback: rec=r16d idx=3 vessel="Char r16d" source=TerminalOrbit branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=100.0-900.0 sma=700000 ecc=0.0100 inc=0.3000 mna=0.0000 epoch=100.0 terminalOrbitBody=Kerbin terminalSma=700000 terminalEcc=0.0100 ut=300.0 scene=LOADING reason=sparse-gap-fallback
 log [Parsek][VERBOSE][MapTraj] FLIGHT covering-segment CHANGED: member=1 effUT=300.0 body=GAP(no-segment) covered=False source=Segment effSegs=1 seg=n/a
-log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r16b currentUT=300.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=r16b body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r16b idx=1 vessel="Char r16b" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r16b currentUT=300.0 source=None reason=no-current-segment hasOrbitSegments=True sourceKind=None rec=r16b body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r16b idx=1 vessel="Char r16b" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=no-current-segment
 log [Parsek][VERBOSE][MapTraj] FLIGHT covering-segment CHANGED: member=0 effUT=300.0 body=GAP(no-segment) covered=False source=Segment effSegs=1 seg=n/a
 log [Parsek][VERBOSE][GhostMap] HasOrbitData(IPlaybackTrajectory): body=Kerbin sma=700000 result=True
 log [Parsek][VERBOSE][EndpointDecision] TryGetTerminalOrbitAlignedOrbitDecision: rejected terminal-orbit match (points continue past the last orbit segment) terminalBody=Kerbin segmentEndUT=600.000 lastPointUT=900.000 gap=300.000s
@@ -298,15 +312,17 @@ seed pending=[] last=[0:Kerbin/700000/0.01 ] svCached=[] svTraj=[] soiBodies=[] 
 -- Reseed ut=300
 log [Parsek][VERBOSE][MapTraj] FLIGHT covering-segment CHANGED: member=0 effUT=300.0 body=GAP(no-segment) covered=False source=Segment effSegs=1 seg=n/a
 log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
-log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r17 currentUT=300.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=r17 body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r17 idx=0 vessel="Char r17" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=terminal-Landed
+log [Parsek][VERBOSE][GhostMap] map-presence-orbit-update: rec=r17 currentUT=300.0 source=None reason=no-current-segment hasOrbitSegments=True sourceKind=None rec=r17 body=(none) sourceUT=(none) world=(none)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r17 idx=0 vessel="Char r17" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=no-current-segment
 log [Parsek][VERBOSE][MapPresence] Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=Kerbin)
 after pending=[0:r17/True/Kerbin ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Create ut=300
-log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=r17 currentUT=300.0 source=None reason=terminal-Landed terminal=Landed sourceKind=None rec=r17 body=(none) sourceUT=(none) world=(none)
-log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r17 idx=0 vessel="Char r17" source=None branch=(n/a) body=(none) ut=300.0 scene=LOADING reason=terminal-Landed
-after pending=[0:r17/True/Kerbin ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+log [Parsek][VERBOSE][GhostMap] map-presence-pending-create: rec=r17 currentUT=300.0 source=Placed reason=no-current-segment placed=True life=inside conicReason=no-current-segment carrierBody=Kerbin carrierPointUT=100.0 hasOrbitSegments=True sourceKind=Placed rec=r17 body=Kerbin sourceUT=100.0 pointUT=100.0 alt=70000 speed=0.0 world=(unresolved)
+log [Parsek][VERBOSE][GhostMap] source-resolve: rec=r17 idx=0 vessel="Char r17" source=Placed branch=(n/a) body=Kerbin stateVecAlt=70000 stateVecSpeed=0.0 ut=300.0 scene=LOADING reason=no-current-segment
+log [Parsek][VERBOSE][GhostMap] create-dispatch: rec=r17 idx=0 vessel="Char r17" source=Placed branch=(n/a) body=Kerbin stateVecAlt=70000 stateVecSpeed=0.0 ut=300.0 scene=LOADING
+log [Parsek][VERBOSE][GhostMap] create-placed-miss: rec=r17 idx=0 vessel="Char r17" source=Placed branch=(n/a) body=Kerbin stateVecAlt=70000 stateVecSpeed=0.0 ut=300.0 scene=LOADING reason=body-not-found
+after pending=[] last=[] svCached=[0:0 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Create ut=450
-after pending=[0:r17/True/Kerbin ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+after pending=[] last=[] svCached=[0:0 ] svTraj=[] soiBodies=[] retentionLogged=[]
 -- Reseed ut=450
-after pending=[0:r17/True/Kerbin ] last=[] svCached=[0:-1 ] svTraj=[] soiBodies=[] retentionLogged=[]
+after pending=[] last=[] svCached=[0:0 ] svTraj=[] soiBodies=[] retentionLogged=[]

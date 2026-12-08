@@ -1173,7 +1173,7 @@ namespace Parsek.Tests
                 || Count(stockStayBody, "read.LiveSma = liveSma;") != 1 || Count(stockStayBody, "read.LiveEcc = liveEcc;") != 1
                 || Count(stockStayBody, "boundsFound, boundsStart, boundsEnd, liveSma, liveEcc),") != 1)
                 bad.Add(StockStay + " must read the live orbit's shape once and hand sma and ecc on in order");
-            if (Count(stockStayBody, "read.NoMapVesselEver = ShouldForwardDrawCurrentArc(\n                        pid, GhostMapPresence.ResolveMapPresenceEligibilityTerminal(member, out _));") != 1)
+            if (Count(stockStayBody, "read.NoMapVesselEver = ShouldForwardDrawCurrentArc(\n                        pid, GhostMapPresence.ResolveGhostProtoPresenceTerminal(member));") != 1)
                 bad.Add(StockStay + " must answer a pid of 0 with the forward pass's current-arc test");
             if (Count(stockStayBody, "read.StockLineShows = !read.FallbackFact && DecideStockLineShowsAtHead(") != 1
                 || Count(stockStayBody, "ReadStockLineShowFacts(pid, member, memberIndex <= walkedThroughIndex, headUT, drawFrame,") != 1

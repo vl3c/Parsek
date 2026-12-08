@@ -1396,7 +1396,7 @@ every cell over the appended shape at version 4 and again at version 3 (unchange
 | `PredictedCrashReconciler.EvaluatePass` (`linkedOldTips=` in the pass line) | `PredictedCrashReconciler_SkipsTheOldTip` |
 | `PredictedTouchdownStockFate.EvaluatePass` (`linkedOldTips=` in the pass line) | `PredictedTouchdownStockFate_SkipsTheOldTip` |
 | `ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn` | `TerminalRealSpawnMapRetention_RefusesTheOldTip` |
-| `GhostMapPresence.ResolveMapPresenceEligibilityTerminal` (TS, flight map and polyline eligibility) | `MapPresenceEligibility_ReadsTheOldTipAsAMiddle` |
+| `GhostMapPresence.ResolveGhostProtoPresenceTerminal` (TS, flight map and polyline presence; was `ResolveMapPresenceEligibilityTerminal` before map icons step 9) | `MapPresenceEligibility_ReadsTheOldTipAsAMiddle` |
 | `RecordingTree.AreAllLeavesTerminal` and `AreAllActiveCrashBlockersDebris` (one line-end rule) | `DestructionGate_SkipsTheOldTip` |
 | `PredictedTakeoverLeaf.ResolveInTree` | `PredictedTakeoverLeaf_PicksTheTip` |
 | `MissionEventDigest.AddTerminalRows` | `MissionEventDigest_WritesNoEndAtTheSeam` |

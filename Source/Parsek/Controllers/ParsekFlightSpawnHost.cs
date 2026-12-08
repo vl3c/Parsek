@@ -258,15 +258,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A chain tip gets a ghost map vessel when its flight has not ended, or ended in a
-        /// stable orbit or docked (terminated chains are filtered before this is asked).
+        /// A chain tip gets a ghost map vessel when its ending passes the presence gate
+        /// (<see cref="GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence"/>, map icons
+        /// step 9) and the chain's vessel is carried by the tip's terminal orbit (an open flight,
+        /// a stable orbit, docked): the chain vessel is built from that orbit and stands for the
+        /// vessel waiting to spawn. A suborbital, landed or splashed tip passes the presence gate
+        /// but has no orbit to carry it, so its icon is its own recording's whole-life vessel
+        /// (Placed on its recorded pose), never a conic it is not on. Terminated chains (a crash,
+        /// a recovery) are filtered before this is asked.
         /// </summary>
         internal static bool ShouldCreateGhostMapVesselForChainTip(Recording tipRecording)
         {
-            return tipRecording != null
-                && (!tipRecording.TerminalStateValue.HasValue
-                    || tipRecording.TerminalStateValue == TerminalState.Orbiting
-                    || tipRecording.TerminalStateValue == TerminalState.Docked);
+            if (tipRecording == null)
+                return false;
+            TerminalState? terminal = tipRecording.TerminalStateValue;
+            return GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(terminal)
+                && GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(terminal);
         }
 
         // Phase F: ComputeTreeDeltaFunds/Science/Reputation removed.
@@ -758,6 +765,11 @@ namespace Parsek
                     index,
                     allowExistingSourceDuplicate);
                 bool replacedStaleVessel = staleReplacement != null;
+                // Map icons step 9: the target and map focus on this ghost's map vessel move to
+                // the vessel the spawn creates (the ghost is torn down after the spawn).
+                GhostMapPresence.TrackingStationSpawnHandoffState handoff =
+                    GhostMapPresence.CaptureFlightSpawnHandoffState(index);
+                uint spawnedPidBefore = rec.SpawnedVesselPersistentId;
                 try
                 {
                     if (ParsekFlight.LeafSpawnOverrideForTesting != null)
@@ -778,6 +790,10 @@ namespace Parsek
                     && staleReplacement.Focus.WasNavigationTarget
                     && rec.SpawnedVesselPersistentId != 0)
                     RetargetReplacedChainTip(rec.SpawnedVesselPersistentId);
+                if (GhostMapPresence.ShouldRestoreFlightSpawnHandoff(
+                        spawnedPidBefore, rec.SpawnedVesselPersistentId, handoff))
+                    GhostMapPresence.RestoreFlightSpawnHandoffState(
+                        rec.SpawnedVesselPersistentId, handoff, "end-spawn");
             }
         }
 

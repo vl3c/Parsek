@@ -141,6 +141,19 @@ tier = "daily"
 #   its conic as the same vessel, reading ORBITING with zero onVesselSituationChange
 #   events (step=pad-to-orbit).
 #
+#   2026-12-08 (step 9): MapIconGroundEndingsInGameTest was added (map icons plan step 9,
+#   todo MAP-ICON-GROUND-ENDINGS), so the source derives total=27 = 0 scene-skipped + 1
+#   batch-skipped + 26 executable. Its first flight `2026-12-08_1051` was PARSEK-FAIL
+#   (27 / 25 / 1 / 1: step 9 had frozen a held terminal ghost past its end Placed at its
+#   last point, failing the step 7 cell's Fallback; todo MAP-ICON-GROUND-ENDINGS). After the
+#   fix, `2026-12-08_1236_S1.7-maprender-parity` (leased copy, PASS attempt 1) read
+#     BATCH_COMPLETE v1 total=27 passed=26 failed=0 skipped=1 category=MapRender scene=FLIGHT
+#   so the split is pinned whole again. The new cell ran on the landed host. The cell builds a Landed EVA-kerbal
+#   recording ~200 m from the active vessel, makes its Placed map vessel the navigation
+#   target, runs the real per-recording end spawn, and requires the target to move to
+#   the spawned kerbal: "GroundEndingTarget: ghostPid=N spawnedPid=M source=Placed
+#   targetMoved=True" (read on `_1236`), required below.
+#
 #   PredictedTailMapRender: body=Kerbin radius=600000 atm=70000 sma=840500
 #     ecc=0.296847 tail=[3811.9,5022.0] entry=4853.3 legs=2 arcs=1 hole=0.0s
 #     tailPts=26 worstBelowSurface=0.000m tol=0.457m
@@ -354,7 +367,8 @@ count = { min = 274, max = 274 }
 # All are ParsekLog.Info, so they survive with verbose off.
 required = [
   "BATCH_COMPLETE v1 .* failed=0\\b",
-  "BATCH_COMPLETE v1 total=26 passed=25 failed=0 skipped=1 category=MapRender scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=27 passed=26 failed=0 skipped=1 category=MapRender scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] GroundEndingTarget: ghostPid=[1-9][0-9]* spawnedPid=[1-9][0-9]* source=Placed targetMoved=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] WholeLifeGhost: step=air pid=\\d+ mode=Placed lineRule=[a-z-]+ carrier=True marksDropped=True situation=FLYING",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] WholeLifeGhost: step=pad-to-orbit pid=\\d+ padMode=Placed padSituation=FLYING orbitMode=Conic orbitSituation=ORBITING sameVessel=True situationEvents=0",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=line pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",

@@ -3740,7 +3740,7 @@ namespace Parsek.Display
                     List<int> arcIndices = forwardArcIndexScratch;
                     // The arc the head sits on is drawn here exactly when its stock line is not
                     // shown this frame. A member with no map ProtoVessel that can never get one (a
-                    // crash or landing ending) has none: drawn whole. A member with a map vessel
+                    // recovery or boarding ending) has none: drawn whole. A member with a map vessel
                     // has one unless this frame's placement record is off the conic (step 7: a
                     // conic under the ground with no clip, or any other hidden line), which the
                     // placement pass decides after this pass: selected now, drawn or skipped in the
@@ -3748,7 +3748,7 @@ namespace Parsek.Display
                     uint memberPid = GhostMapPresence.GetGhostVesselPidForRecording(member.index);
                     bool includeCurrentArc = ShouldForwardDrawCurrentArc(
                         memberPid,
-                        GhostMapPresence.ResolveMapPresenceEligibilityTerminal(member.rec, out _));
+                        GhostMapPresence.ResolveGhostProtoPresenceTerminal(member.rec));
                     uint currentArcPid = includeCurrentArc ? 0u : memberPid;
                     // Inside a stay drawn as an ellipse (stock's, or this pass's own below, 3.5) a
                     // conic of that stay is not selected (3.4).
@@ -4214,7 +4214,7 @@ namespace Parsek.Display
                     // No map vessel: the stay ellipse reads whether one can ever come (3.5), with
                     // the forward pass's own current-arc test.
                     read.NoMapVesselEver = ShouldForwardDrawCurrentArc(
-                        pid, GhostMapPresence.ResolveMapPresenceEligibilityTerminal(member, out _));
+                        pid, GhostMapPresence.ResolveGhostProtoPresenceTerminal(member));
                     return false;
                 }
                 MapLineGroups.ArcPidFacts facts = ReadArcPidFacts(pid);

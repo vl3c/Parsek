@@ -663,6 +663,15 @@ namespace Parsek.Tests
 
             Assert.True(GhostPlaybackLogic.IsInsidePointsOrTail(rec, 175.0));
             Assert.False(GhostPlaybackLogic.IsInsidePointsOrTail(rec, 201.0));
+            // Flipped by map icons step 9 (todo MAP-ICON-GROUND-ENDINGS): inside the tail the
+            // marker's time window holds, but the dropped stage's crash now keeps a whole-life map
+            // vessel, so over its covering tail conic the marker yields to that stock icon.
+            Assert.Equal(
+                ParsekTrackingStation.AtmosphericMarkerSkipReason.OrbitSegmentActive,
+                ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(
+                    rec, recordingIndex: 0, currentUT: 175.0, suppressedIds: null));
+            // Mirror: an ending the presence gate refuses keeps the marker over the same tail.
+            rec.TerminalStateValue = TerminalState.Recovered;
             Assert.Equal(
                 ParsekTrackingStation.AtmosphericMarkerSkipReason.None,
                 ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(

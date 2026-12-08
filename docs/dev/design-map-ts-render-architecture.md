@@ -668,8 +668,9 @@ re-snap; the observability triad (`MapRenderTrace`/`MapRenderProbe`/`GhostRender
 **Presence-lifecycle invariants (the cutover re-homes ProtoVessel lifecycle into the scene adapter — it
 must NOT shift these):**
 
-- The **terminal-eligibility gate** `IsTerminalStateEligibleForMapPresence`
-  (`GhostMapPresence.cs:3952`/`:4997`/`:13208`) and the live-persisted-vessel-vs-ghost dedup in
+- The **terminal-eligibility gate** (`IsTerminalStateEligibleForMapPresence` then; since map icons
+  step 9 `IsTerminalStateEligibleForGhostProtoPresence`, which admits crash, landed and splashed
+  endings, see "Ground endings and split flights") and the live-persisted-vessel-vs-ghost dedup in
   `ResolveMapPresenceGhostSource` (incl. the `loopMemberInWindow` carve-out) — preserved as scene-adapter
   concerns, distinct from `LiveVesselAnchor`. (Drop them and ghosts for Destroyed/Recovered recordings
   start rendering.)
@@ -1153,7 +1154,8 @@ or `TracedPathTreatment`.
   (`IsPresenceRefusalReason`): before activation, chain continued, terminal spawn superseded, body-fixed
   primary unavailable (debris), and the two active Re-Fly holds. The gates before the conic phases
   (debris, playback toggle, suppressed, materialized, live anchor double, the terminal gate,
-  the transfer member descent continuation) still return `None`; the terminal gate goes in step 9.
+  the transfer member descent continuation) still return `None`; since step 9 the terminal gate
+  refuses only an ending that leaves no flight to show (next section).
 - The create (`CreateGhostVesselFromPlacedPoint`) builds the map vessel on a carrier orbit seeded
   from the recorded point at the head (the last point on the orbit tail), through the same
   suppression gates and world resolution as the state-vector create, with the Placed writer's
@@ -1178,12 +1180,12 @@ or `TracedPathTreatment`.
   `trackingStationPlacedTrajectories`; `RefreshTrackingStationGhost` routes a Placed index to
   `RefreshTrackingStationPlacedGhost`, which hands a terminal-orbit head to the create loop of the
   same tick (`placed-to-terminal-orbit`), since that scene drives a terminal-orbit vessel with no
-  stored bounds. `continuation-taken-over`, the loop window teardown and the chain re-point
-  (`chain-segment-replaced`, R3 / R8, step 9) still remove.
+  stored bounds (since step 9 it switches in place, next section). `continuation-taken-over` and
+  the loop window teardown still remove; the flight chain re-point is a mode switch since step 9.
 - The vessel, its pid, name and type never change across a switch, so nothing keyed on them needs
   a refresh; the target, focus and the Tracking Station row survive a gap or a threshold crossing.
-  The name / type refresh of PR 3072 (`RefreshGhostProtoNamesAndTypes`) belongs with the step 9
-  chain re-point, the first switch that changes the recording behind a vessel.
+  The name / type refresh of PR 3072 (`RefreshGhostProtoNamesAndTypes`) runs at the step 9 chain
+  re-point, the first switch that changes the recording behind a vessel.
 - A Placed ghost has a ghost pid, so it joins the Director's population (`ShadowRenderDriver.RunFrame`
   walks `GhostMapSceneBase.GhostPids`, which is `ghostMapVesselPids`): an ascent or an orbit-transfer
   burn that used to be a pid-0, proto-less recording drawn by the Driver walk now has its
@@ -1193,6 +1195,60 @@ or `TracedPathTreatment`.
   are cleared with each ghost map vessel, by `RemoveAllGhostVessels`, `ResetForTesting` and
   `ResetBetweenTestRuns`, and the two index-keyed ones shift with the committed list
   (`ShiftIndexKeyedPresence`).
+
+### Ground endings and split flights (map icons step 9, 2026-12-08)
+
+- The presence gate (todo MAP-ICON-GROUND-ENDINGS) is `IsTerminalStateEligibleForGhostProtoPresence`
+  over the recording's OWN ending (`ResolveGhostProtoPresenceTerminal`; a linked old tip reads as a
+  chain middle, null): open, Orbiting, Docked, SubOrbital, Landed, Splashed and Destroyed pass;
+  Recovered, Boarded, Disassembled and an ending this build does not know are refused. Its five
+  readers: `TryDecideMapPresenceTerminalGate` (the resolver), the flight ghost-created gate
+  (`HandleFlightGhostCreatedMapPresence`), the Tracking Station marker veto (`protoIconPossible`),
+  the polyline's stay read (`read.NoMapVesselEver`) and the forward arc's pid-0 branch
+  (`ShouldForwardDrawCurrentArc`). The chain-terminal borrow
+  (`ResolveMapPresenceEligibilityTerminal`) and `IsTerminalStateEligibleForMapPresence` are gone; the
+  chain SEGMENT borrow (`ResolveMapPresenceChainSegments`) stays. The terminal-orbit fallback and the
+  chain-tip vessel (`ShouldCreateGhostMapVesselForChainTip`) keep
+  `IsTerminalStateEligibleForTerminalOrbitMapPresence`: a ground ending has no orbit to carry them.
+- A Landed or Splashed ending's life includes its surface hold, last sample to its end
+  (`IsInsideSurfaceHold`, the placement resolver's own window). A ghost whose real vessel is still
+  to spawn past its end (warp-deferred or held) keeps its map vessel: an Orbiting ending on its end
+  conic (`ShouldRetainMapConicForTerminalRealSpawn`), a Landed or Splashed one Placed at its final
+  pose (`ShouldHoldPlacedForTerminalRealSpawn` -> `TryHoldPlacedForTerminalRealSpawn`, pid in
+  `placedFinalPoseHoldPids`, released when the life resumes or the vessel goes). The placement pass
+  turns a `PastEnd` frame into the final recorded pose (end UT, then last sample;
+  `ShouldPlaceAtFinalPose`, `ResolveFinalPoseUTs`) for a held ghost only. A terminal-branch ghost
+  whose line is held underground past its end keeps Fallback (the plain marker where the resolver
+  places it), because its last recorded point is stale once the clock passes the end.
+- One map vessel per chain. Flight: when a later chain member is to get a map vessel and the earlier
+  member owns a live one, the vessel moves to the new member in place
+  (`TryRepointChainMapVessel`, pure `DecideChainRepoint`): the old index keys are dropped, the vessel
+  is tracked under the new index and chain owner, the new member's source is applied as a mode
+  switch (Placed, conic or state vector), `RefreshGhostProtoNamesAndTypes("chain-repoint")` runs
+  once, and one Info `Chain map vessel re-pointed:` line is written. A loop replay, or a source a
+  create would refuse, keeps the remove and create (`RemoveAndCreate`). Tracking Station: the live
+  resolves (lifecycle create, startup create, Placed refresh) pass `oneOwnerPerChain`, so a chain
+  member past its own end whose later member took the vessel over
+  (`TryDecideSuccessorTookOverPastEnd`) resolves `None` with `chain-continued` instead of borrowing
+  the later member's coast; the direct wrapper keeps the old answer for the pure cells. The
+  Tracking Station re-points too: the refresh holds the removal of a branch-0 chain member past
+  its own end while a later member of its chain has no vessel
+  (`ShouldDeferTrackingStationChainRemoval`, `TakeDeferredTrackingStationChainRemovals`; never for
+  a loop replay or `placed-to-terminal-orbit`), the create loop of the same tick hands that vessel
+  to the later member in place when its source is one a create accepts
+  (`TryRepointTrackingStationChainGhost`, the same `DecideChainRepoint` and mode switch, Info
+  `Chain map vessel re-pointed (tracking station):`), and a held removal no member took over is
+  applied after the loop with its own reason. The same Vessel keeps its pid, row selection, map
+  focus and target. The split-vs-unsplit parity table (`ChainSplitParityTests`)
+  pins equal icon count and position for a crash, a landing, an orbit and a transfer.
+- The Tracking Station `Placed -> terminal orbit` hand-off switches in place
+  (`TryApplyTerminalOrbitInPlace`: the seed orbit applied to the same vessel, its conic bounds
+  cleared), falling back to `placed-to-terminal-orbit` when no seed resolves.
+- The per-recording end spawn (`ParsekFlightSpawnHost.SpawnVesselOrChainTip`, non-chain branch)
+  captures the ghost map vessel's target and map focus before the spawn
+  (`CaptureFlightSpawnHandoffState`, FlightGlobals read in a `NoInlining` core) and, when a fresh pid
+  spawned (`ShouldRestoreFlightSpawnHandoff`), restores them on the spawned vessel
+  (`RestoreFlightSpawnHandoffState`, reason `end-spawn`).
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 
@@ -1411,14 +1467,14 @@ therefore resolve their segment list through `EffectiveState.EffectiveTipRecordi
 - `state-vector-fallback` stays the fallback of last resort, unchanged. It is now
   reached only when neither the recording nor its effective tip offers a segment
   covering the UT.
-- The ENDING travels with the orbit. A recording that borrows its tip's segments
-  is map-eligible only if the tip's terminal is
-  (`ResolveMapPresenceEligibilityTerminal`, read by both terminal gates), so the
-  climb HEAD of a split crash flight is refused exactly like the unsplit flight
-  and the Destroyed TIP, instead of drawing a stock map vessel down to the impact.
-  A member with segments of its own keeps its own terminal. The Tracking Station
-  marker veto (`ShouldVetoMarkerForActiveOrbitSegment`) does not fire for a
-  recording that gate refuses, since no proto icon can represent it.
+- The ENDING no longer travels with the orbit (map icons step 9). Until then a
+  recording that borrowed its tip's segments was map-eligible only if the tip's
+  terminal was (`ResolveMapPresenceEligibilityTerminal`), so the climb HEAD of a
+  split crash flight was refused like the unsplit flight. Since step 9 the unsplit
+  crash flight keeps a map vessel, so the HEAD keeps its own ending and the one
+  vessel per chain comes from the chain owner rule ("Ground endings and split
+  flights"). The Tracking Station marker veto (`ShouldVetoMarkerForActiveOrbitSegment`)
+  still does not fire for a recording the presence gate refuses.
 
 The routing is mirrored on both consumers of the same resolution: the flight-map
 path and the Tracking Station path share `ResolveMapPresenceGhostSource`, and the

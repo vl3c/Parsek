@@ -1833,8 +1833,8 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1 }, picked.ToArray());
         }
 
-        // A crash / landing flight has no map vessel, so no stock line draws the coast its head sits
-        // on: the selector must then include the current arc (predicted-tail render, R2).
+        // When no stock line draws the coast the head sits on (no map vessel can come, or its line
+        // is held off this frame) the selector must include the current arc (predicted-tail render, R2).
         [Fact]
         public void SelectForwardArcSegmentIndices_IncludeCurrentArc_SelectsHeadSegment()
         {
@@ -1849,10 +1849,15 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 0, 1 }, picked.ToArray());
         }
 
+        // Map icons step 9 (MAP-ICON-GROUND-ENDINGS) flipped the Destroyed / Landed / Splashed rows:
+        // those endings now get a map vessel, so a pid of 0 is a vessel not made YET and its stock
+        // line will draw the coast; only an ending the presence gate still refuses (a recovery)
+        // leaves the current arc to this pass.
         [Theory]
-        [InlineData(0u, TerminalState.Destroyed, true)]
-        [InlineData(0u, TerminalState.Landed, true)]
-        [InlineData(0u, TerminalState.Splashed, true)]
+        [InlineData(0u, TerminalState.Destroyed, false)]
+        [InlineData(0u, TerminalState.Landed, false)]
+        [InlineData(0u, TerminalState.Splashed, false)]
+        [InlineData(0u, TerminalState.Recovered, true)]
         [InlineData(0u, TerminalState.Orbiting, false)]
         [InlineData(0u, TerminalState.SubOrbital, false)]
         [InlineData(4242u, TerminalState.Destroyed, false)]
@@ -1876,8 +1881,9 @@ namespace Parsek.Tests
         /// A map vessel: drawn exactly on a frame its stock line is not shown, whatever the ending.
         /// </summary>
         [Theory]
-        [InlineData(0u, TerminalState.Destroyed, true, true)]
-        [InlineData(0u, TerminalState.Destroyed, false, true)]
+        [InlineData(0u, TerminalState.Destroyed, true, false)]   // step 9: a crash flight's vessel will come
+        [InlineData(0u, TerminalState.Destroyed, false, false)]
+        [InlineData(0u, TerminalState.Recovered, false, true)]   // no vessel can come
         [InlineData(0u, TerminalState.Orbiting, false, false)]
         [InlineData(0u, TerminalState.SubOrbital, true, false)]
         [InlineData(4242u, TerminalState.SubOrbital, true, false)]
@@ -3209,21 +3215,27 @@ namespace Parsek.Tests
                 ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(rec, 0, 250.0, null));
         }
 
-        // A recording that ends in a crash never gets a proto icon (map-presence terminal gate),
-        // so the covering-conic veto must not fire for it: before, the Tracking Station showed no
-        // icon at all for the recorded coast of a flight ending Destroyed.
+        // A recording whose ending the presence gate refuses (a recovery) never gets a proto icon,
+        // so the covering-conic veto must not fire for it. Map icons step 9 flipped the crash
+        // case: a flight ending Destroyed now keeps its map vessel, whose icon the veto protects.
         [Fact]
-        public void ClassifyAtmosphericMarkerSkip_OrbitSegmentVeto_NeverFiresForACrashRecording()
+        public void ClassifyAtmosphericMarkerSkip_OrbitSegmentVeto_NeverFiresForARecoveredRecording()
         {
             var rec = new Recording { RecordingId = "rec-veto-crash" };
             rec.Points.Add(MakePoint(100.0, 0.0, 0.0, 60000.0, "Duna"));
             rec.Points.Add(MakePoint(400.0, 0.0, 1.0, 50000.0, "Duna"));
             rec.OrbitSegments.Add(DegenerateDunaSegment(150.0, 350.0)); // covers currentUT below
-            rec.TerminalStateValue = TerminalState.Destroyed;
+            rec.TerminalStateValue = TerminalState.Recovered;
 
             GhostTrajectoryPolylineRenderer.SetOwnershipPublishForTesting("rec-veto-crash", false);
             Assert.Equal(
                 ParsekTrackingStation.AtmosphericMarkerSkipReason.None,
+                ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(rec, 0, 250.0, null));
+
+            // Step 9: a crash ending keeps the veto now (its proto icon draws).
+            rec.TerminalStateValue = TerminalState.Destroyed;
+            Assert.Equal(
+                ParsekTrackingStation.AtmosphericMarkerSkipReason.OrbitSegmentActive,
                 ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(rec, 0, 250.0, null));
 
             // Mirror: the same recording ending in orbit keeps the veto (its proto icon draws).
@@ -3931,7 +3943,8 @@ namespace Parsek.Tests
         {
             // The FW-23 member list as the forward pass builds it: the recorded checkpoint conic,
             // then the predicted coast and descent, coalesced; the head on the coast at UT 1500;
-            // no map vessel and a Destroyed ending, so the current arc is the pass's to draw.
+            // a Destroyed ending. Since map icons step 9 the crash flight has a map vessel, so the
+            // current arc is the pass's to draw on a frame its stock line is held off.
             var segs = new List<OrbitSegment>
             {
                 Fw23RecordedCheckpointConic(),
@@ -3947,7 +3960,7 @@ namespace Parsek.Tests
             Assert.Equal(TailCoastStartUT, memberCoalesced[window.CurrentIndex].startUT, 3);
 
             bool includeCurrentArc = GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(
-                0u, TerminalState.Destroyed);
+                4242u, TerminalState.Destroyed, stockLineShownThisFrame: false);
             Assert.True(includeCurrentArc);
 
             var picked = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(

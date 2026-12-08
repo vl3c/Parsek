@@ -327,7 +327,12 @@ namespace Parsek
                         if (flightPendingMapVessels.TryGetValue(idx, out var pending))
                         {
                             IPlaybackTrajectory traj = pending.Trajectory;
-                            // Per-chain dedup before deferred creation
+                            // One map vessel per chain (map icons step 9): re-point the earlier
+                            // member's live vessel in place, else remove it before the create.
+                            if (TryRepointChainMapVessel(
+                                    idx, pending, traj, toCreate[i].source, toCreate[i].segment,
+                                    toCreate[i].point, toCreate[i].effUT, currentUT - toCreate[i].effUT))
+                                continue;
                             RemovePreviousChainMapVessel(idx);
                             // Create at the loop-mapped effUT so the source/segment/point match the
                             // looped phase (effUT == currentUT off the loop path). Pass the live-frame
@@ -746,7 +751,7 @@ namespace Parsek
             // A pending terminal real spawn past the recording's end (a warp-deferred or blocked
             // end spawn holding the ghost on its end orbit) parks the same way.
             bool endSpawnPark = !continuationHold && ParsekPlaybackPolicy.DecidePendingEndSpawnMapPark(
-                ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegmentEarly),
+                ParsekPlaybackPolicy.ShouldRetainMapConicForTerminalRealSpawn(rec, hasFutureSegmentEarly),
                 loopEpochShiftSeconds != 0.0, effUT, rec.EndUT);
             bool parkHold = continuationHold || endSpawnPark;
             bool needsPark = parkHold && GhostMapPresence.NeedsTerminalOrbitPark(idx);
@@ -803,7 +808,7 @@ namespace Parsek
             bool hasFutureSegment = TryFindFirstFutureOrbitSegmentBody(
                 effectiveSegments, effUT, out string futureSegmentBody);
 
-            if (ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment))
+            if (ParsekPlaybackPolicy.ShouldRetainMapConicForTerminalRealSpawn(rec, hasFutureSegment))
             {
                 LogFlightTerminalMapRetention(rec, idx, currentUT);
                 return;
@@ -1299,15 +1304,14 @@ namespace Parsek
                 return;
             }
 
-            // A chain member borrowing its tip's orbit also takes the tip's ending
-            // (PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE).
-            var terminal = ResolveMapPresenceEligibilityTerminal(evt.Trajectory, out string terminalTipId);
-            if (!IsTerminalStateEligibleForMapPresence(terminal))
+            // The presence gate (map icons step 9): crash, landed and splashed endings keep a
+            // map vessel for their life; only an ending that leaves no flight to show does not.
+            var terminal = ResolveGhostProtoPresenceTerminal(evt.Trajectory);
+            if (!IsTerminalStateEligibleForGhostProtoPresence(terminal))
             {
                 ParsekLog.VerboseRateLimited("Policy", $"skip-map-terminal-{evt.Index}",
                     $"Skipped ghost map for #{evt.Index} \"{evt.Trajectory.VesselName}\" " +
-                    $"rec={evt.Trajectory.RecordingId ?? "(none)"} - terminal={terminal.Value}" +
-                    (string.IsNullOrEmpty(terminalTipId) ? "" : $" chainTip={terminalTipId}"));
+                    $"rec={evt.Trajectory.RecordingId ?? "(none)"} - terminal={terminal.Value}");
                 return;
             }
 
@@ -1338,11 +1342,6 @@ namespace Parsek
                     return;
                 }
             }
-
-            // Per-chain dedup: if another segment from the same chain already has a ghost
-            // map vessel, remove it before creating the new one. Prevents duplicate orbit
-            // lines during fast time warp across chain boundaries.
-            RemovePreviousChainMapVessel(evt.Index);
 
             // Check whether the ghost starts in a map-visible source. Otherwise,
             // defer — the per-frame shared resolver will create it when it enters
@@ -1390,6 +1389,20 @@ namespace Parsek
                 loopUnits, out bool initialRenderHidden, out double initialLoopShift);
             bool deferForLoopAware =
                 ParsekPlaybackPolicy.ShouldDeferLoopShiftedMapPresence(initialLoopShift, initialRenderHidden);
+
+            // One map vessel per chain (map icons step 9): when an earlier member of the chain owns
+            // a live map vessel and this member resolves a source now, the vessel is re-pointed to
+            // this member in place (icon, target and focus survive). Otherwise the earlier
+            // member's vessel is removed (a loop replay, or this member has no source yet and goes
+            // pending; the pending create re-points then if the vessel is still alive).
+            bool repointed = source != TrackingStationGhostSource.None && !deferForLoopAware
+                && TryRepointChainMapVessel(
+                    evt.Index, new PendingMapVessel(evt.Trajectory, false, null), evt.Trajectory,
+                    source, segment, stateVectorPoint, startUT, initialLoopShift);
+            if (repointed)
+                return;
+            if (source != TrackingStationGhostSource.None && !deferForLoopAware)
+                RemovePreviousChainMapVessel(evt.Index);
 
             if (source != TrackingStationGhostSource.None && !deferForLoopAware)
             {
