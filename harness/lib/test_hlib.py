@@ -4266,7 +4266,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H7-trajectory-math":        ("TrajectoryMath", 8, "FLIGHT"),
         "H8-spawn-rotation":         ("SpawnRotation", 10, "FLIGHT"),
         "H9-incomplete-ballistic":   ("IncompleteBallistic", 11, "FLIGHT"),
-        "H10-finalize-backfill":     ("FinalizeBackfill", 7, "FLIGHT"),
+        "H10-finalize-backfill":     ("FinalizeBackfill", 8, "FLIGHT"),
         "H11-pipeline-anchor":       ("Pipeline-Anchor", 7, "FLIGHT"),
         "H12-switch-segment":        ("SwitchSegment", 6, "FLIGHT"),
         "H13-ksp-api-smoke":         ("KSP", 6, "FLIGHT"),

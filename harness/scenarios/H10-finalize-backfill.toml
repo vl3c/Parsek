@@ -2,13 +2,15 @@ schema = 1
 id = "H10-finalize-backfill"
 tier = "nightly"
 # BATCH-ONLY scenario, S1.4 / H6 pattern. The in-game FinalizeBackfill category has
-# never been driven by any committed spec. All seven cells drive terminal-orbit
+# never been driven by any committed spec. All eight cells drive terminal-orbit
 # backfill at finalization: filling terminal orbit metadata from an OrbitSegment,
-# refusing to overwrite an already-populated tuple, and the four stale-cached-tuple
+# refusing to overwrite an already-populated tuple, the four stale-cached-tuple
 # cases where a same-body or changed-body cached value must be realigned to the
-# recording's real endpoint instead of being trusted. That last family is the one
-# that silently produces a ghost parked on last flight's orbit.
-description = "Run the in-game FinalizeBackfill category unattended: terminal-orbit backfill from OrbitSegment, no-overwrite guards, and stale-cached-tuple endpoint realignment."
+# recording's real endpoint instead of being trusted (that family is the one that
+# silently produces a ghost parked on last flight's orbit), and, since 2026-12-08
+# (todo TERMINAL-ORBIT-OLDER-THAN-LAST-BURN), an Orbiting leaf whose last orbit
+# segment precedes a capture burn: the segment must not become its terminal orbit.
+description = "Run the in-game FinalizeBackfill category unattended: terminal-orbit backfill from OrbitSegment, no-overwrite guards, stale-cached-tuple endpoint realignment, and no pre-burn segment taken as the end orbit."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "finalization", "terminal-orbit", "H10"]
 
@@ -29,7 +31,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# HONEST: the seven cells drive the finalization-cache apply path and the
+# HONEST: the eight cells drive the finalization-cache apply path and the
 # terminal-orbit metadata it writes (D1 finalization-cache,
 # scene-exit-finalization). SANDBOX, FLIGHT-scene host (D14). NOT claimed: any D6
 # playback token - nothing is rendered here, only the recording's terminal metadata
@@ -55,15 +57,22 @@ count = { min = 0, max = 0 }
 # TOKEN: total, passed, failed, skipped, category and scene are all confirmed
 # against a live batch, not just failed=0. The pre-flight derivation recorded
 # below predicted every one of them correctly.
-#  - total=7 is ATTRIBUTE-EXACT: RuntimeTests declares exactly 7
-#    [InGameTest(Category = "FinalizeBackfill")] methods.
-#  - skipped=0 is DERIVED: all 7 carry Scene = GameScenes.FLIGHT and the batch runs
-#    at FLIGHT; none sets AllowBatchExecution = false; none of the 7 bodies, nor any
+#  - total=8 is ATTRIBUTE-EXACT: RuntimeTests declares exactly 8
+#    [InGameTest(Category = "FinalizeBackfill")] methods (7 flown 2026-07-27; the
+#    eighth, TerminalOrbitBackfill_BurnAfterLastSegment_LeftUnknown, added
+#    2026-12-08 for todo TERMINAL-ORBIT-OLDER-THAN-LAST-BURN and owed a flight).
+#  - skipped=0 is DERIVED: all 8 carry Scene = GameScenes.FLIGHT and the batch runs
+#    at FLIGHT; none sets AllowBatchExecution = false; none of the 8 bodies, nor any
 #    helper they call, contains an InGameAssert.Skip.
-#  - failed=0 is the ASSERTION. passed=7 follows.
+#  - failed=0 is the ASSERTION. passed=8 follows.
 #  - scene=FLIGHT is INFERRED from the fixture (Focusable route) and is
-#    LOAD-BEARING: at any other scene all 7 scene-skip.
-required  = ["BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=FinalizeBackfill scene=FLIGHT"]
+#    LOAD-BEARING: at any other scene all 8 scene-skip.
+#  - The TerminalOrbit line is the eighth cell's decision as the live build logs it:
+#    the pre-burn segment declined, the end orbit left unknown, lastBurnEndUT named.
+required  = [
+  "BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=FinalizeBackfill scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TerminalOrbit\\] Last orbit segment not taken as the terminal orbit of 'runtime-burn-after-last-segment'.*lastBurnEndUT=2020\\.00.*left unknown",
+]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

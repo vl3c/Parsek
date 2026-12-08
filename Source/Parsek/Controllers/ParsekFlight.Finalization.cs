@@ -1243,7 +1243,17 @@ namespace Parsek
                 }
             }
 
-            if (string.IsNullOrEmpty(rec.TerminalOrbitBody))
+            if (string.IsNullOrEmpty(rec.TerminalOrbitBody)
+                && IsLastOrbitSegmentOlderThanOrbitChange(rec))
+            {
+                // A designed outcome: the last segment predates a burn, so the end orbit
+                // stays unknown (the TerminalOrbit line above names the numbers).
+                ParsekLog.Info("Flight",
+                    $"FinalizeIndividualRecording: terminal orbit left unknown for '{rec.RecordingId}' " +
+                    $"(terminal={rec.TerminalStateValue}, vesselFound={finalizeVesselFound}) - " +
+                    "the last orbit segment predates a burn");
+            }
+            else if (string.IsNullOrEmpty(rec.TerminalOrbitBody))
             {
                 ParsekLog.Warn("Flight",
                     $"FinalizeIndividualRecording: terminal orbit refresh declined for '{rec.RecordingId}' " +
