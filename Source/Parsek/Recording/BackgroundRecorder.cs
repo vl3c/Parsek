@@ -1453,7 +1453,7 @@ namespace Parsek
                 ParsekLog.Info("BgRecorder", $"Background EVA vessel ended: pid={pid}");
             else if (disassembled)
                 // ParsekFlight.TryStampDisassembledTerminal ran before this handler
-                // (same frame, same event): the vessel's last part was pocketed in EVA
+                // (same frame, same event): a part of the vessel was pocketed in EVA
                 // construction. A designed outcome belongs on the Info surface, not
                 // the WRN one the log validator reads.
                 ParsekLog.Info("BgRecorder", $"Background vessel disassembled: pid={pid} rec={recordingId}");
