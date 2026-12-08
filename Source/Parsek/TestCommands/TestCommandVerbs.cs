@@ -322,7 +322,10 @@ namespace Parsek.TestCommands
             // a player. Contract on TestCommandRenameVessel; SINGLE-PHASE, RequiresFlight,
             // default budget. State-mutating (it renames a live vessel and records a decision).
             // Since 2026-10-12 it also runs in the Tracking Station (RequiresVesselScene), on an
-            // unloaded vessel, the TS vessel-info header's rename.
+            // unloaded vessel, the TS vessel-info header's rename. With rec= it renames a
+            // ghost through stock's own UI (focus, the Vessel Info header's double-click, the
+            // dialog's type button, name field and Accept): TWO-PHASE, same default budget, no
+            // verb-count change.
             "RenameVessel",
             // ADDITIVE (48 -> 50 implemented, reserved unchanged at 4): the two stock controls
             // the remaining vessel-name claims need (design-vessel-and-mission-names.md 15.3).

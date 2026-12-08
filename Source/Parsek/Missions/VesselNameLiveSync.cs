@@ -30,6 +30,10 @@ namespace Parsek
         internal bool IsGhostMap;
         /// <summary>Performs the stock-equivalent write; true when it wrote.</summary>
         internal Func<string, bool> Write;
+        /// <summary>The live type (ruling 11), or null when the entry carries none (the type step is skipped).</summary>
+        internal VesselType? Type;
+        /// <summary>Performs the stock-equivalent type write; true when it wrote.</summary>
+        internal Func<VesselType, bool> WriteType;
     }
 
     /// <summary>What the live write rule decides for one vessel.</summary>
@@ -47,6 +51,9 @@ namespace Parsek
         /// <summary>The live name is none of those: a name nobody chose, i.e. a stock automatic
         /// rename after the leg opened (a player rename records a decision first). Never written.</summary>
         UnchosenName,
+        /// <summary>The type step only: the live type is a kind a chosen type never lands on
+        /// (debris, a flag, an EVA kerbal, ...). Never written (ruling 11).</summary>
+        RefusedKind,
     }
 
     /// <summary>Counts of one live write pass.</summary>
@@ -65,6 +72,12 @@ namespace Parsek
         internal int Failed;
         internal int UnchosenName;
         internal int LegsUncoveredByStockName;
+        internal int TypesWritten;
+        internal int TypesAlreadySet;
+        internal int TypeUnchosen;
+        internal int TypeRefusedKind;
+        internal int TypesFailed;
+        internal int LegsUncoveredByStockType;
     }
 
     /// <summary>
@@ -210,7 +223,8 @@ namespace Parsek
         internal static LiveWriteVerdict DecideLiveWrite(
             VesselNameDecision decision, string currentLegId, string liveName, Func<string, string> localize)
         {
-            if (decision == null) return LiveWriteVerdict.NoDecision;
+            // A decision that carries only a type has no name to write (ruling 11).
+            if (decision == null || !decision.NameChosen) return LiveWriteVerdict.NoDecision;
             if (string.IsNullOrEmpty(currentLegId)) return LiveWriteVerdict.NoCurrentLeg;
             if (decision.UncoveredLegIds.Contains(currentLegId)) return LiveWriteVerdict.Uncovered;
             if (!decision.CoveredLegIds.Contains(currentLegId)) return LiveWriteVerdict.Unclassified;
@@ -230,6 +244,31 @@ namespace Parsek
             if (d.CoversCapturedName(name)) return true;
             return legId != null && d.CapturedNames.TryGetValue(legId, out string captured)
                 && string.Equals(captured, name, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The live write rule's type step for one vessel (ruling 11), the name rule's mirror:
+        /// the decision's type row must cover the CURRENT leg, the live type must not be a refused
+        /// kind (debris, a flag, ...: never retyped), and the live type is written only when it is
+        /// STALE: one of the row's prior types or the leg's own captured type (a quicksave type
+        /// after a load, a spawn of an old snapshot). Any other live type is one nobody chose
+        /// (stock retyped the ship automatically after the leg opened) and is never written over.
+        /// Pure.
+        /// </summary>
+        internal static LiveWriteVerdict DecideLiveTypeWrite(
+            VesselNameDecision decision, string currentLegId, VesselType liveType)
+        {
+            VesselTypeRow row = decision?.TypeRow;
+            if (row == null) return LiveWriteVerdict.NoDecision;
+            if (string.IsNullOrEmpty(currentLegId)) return LiveWriteVerdict.NoCurrentLeg;
+            if (row.UncoveredLegIds.Contains(currentLegId)) return LiveWriteVerdict.Uncovered;
+            if (!row.CoveredLegIds.Contains(currentLegId)) return LiveWriteVerdict.Unclassified;
+            if (liveType == row.Type) return LiveWriteVerdict.AlreadyNamed;
+            if (VesselNameStore.IsRefusedTypeKind(liveType)) return LiveWriteVerdict.RefusedKind;
+            if (row.PriorTypes.Contains(liveType)) return LiveWriteVerdict.Write;
+            if (row.CapturedTypes.TryGetValue(currentLegId, out VesselType captured) && captured == liveType)
+                return LiveWriteVerdict.Write;
+            return LiveWriteVerdict.UnchosenName;
         }
 
         /// <summary>
@@ -293,6 +332,7 @@ namespace Parsek
                     case LiveWriteVerdict.Unclassified: r.Unclassified++; break;
                     case LiveWriteVerdict.Uncovered: r.Uncovered++; break;
                     case LiveWriteVerdict.AlreadyNamed: r.AlreadyNamed++; break;
+                    case LiveWriteVerdict.RefusedKind: break;
                     case LiveWriteVerdict.Write:
                         ParsekLog.Verbose(Tag, "Live write rule: pid=" + v.Pid.ToString(CultureInfo.InvariantCulture) +
                             " '" + (v.Name ?? "") + "' -> '" + d.Name + "' currentLeg=" + leg +
@@ -312,6 +352,8 @@ namespace Parsek
                         if (ok) r.Written++; else r.Failed++;
                         break;
                 }
+                if (v.Type.HasValue)
+                    ApplyLiveTypeStep(res, d, leg, v, identity, reason, ref r);
             }
             ParsekLog.Verbose(Tag,
                 "Live write pass (" + (reason ?? "<none>") + ") scope=" + (scopeLabel ?? "?") +
@@ -326,10 +368,66 @@ namespace Parsek
                 " skippedGhost=" + r.SkippedGhost.ToString(CultureInfo.InvariantCulture) +
                 " failed=" + r.Failed.ToString(CultureInfo.InvariantCulture) +
                 " unchosenName=" + r.UnchosenName.ToString(CultureInfo.InvariantCulture) +
-                " legsUncoveredByStockName=" + r.LegsUncoveredByStockName.ToString(CultureInfo.InvariantCulture));
-            if (r.LegsUncoveredByStockName > 0)
+                " legsUncoveredByStockName=" + r.LegsUncoveredByStockName.ToString(CultureInfo.InvariantCulture) +
+                " typesWritten=" + r.TypesWritten.ToString(CultureInfo.InvariantCulture) +
+                " typesAlreadySet=" + r.TypesAlreadySet.ToString(CultureInfo.InvariantCulture) +
+                " typeUnchosen=" + r.TypeUnchosen.ToString(CultureInfo.InvariantCulture) +
+                " typeRefusedKind=" + r.TypeRefusedKind.ToString(CultureInfo.InvariantCulture) +
+                " typesFailed=" + r.TypesFailed.ToString(CultureInfo.InvariantCulture) +
+                " legsUncoveredByStockType=" + r.LegsUncoveredByStockType.ToString(CultureInfo.InvariantCulture));
+            if (r.LegsUncoveredByStockName > 0 || r.LegsUncoveredByStockType > 0)
                 DisplayNames.NoteChanged("vessel-names-stock-auto-name", reason);
             return r;
+        }
+
+        // The type step of the live write rule for one vessel (ruling 11). An unchosen live
+        // type on the still-open current leg marks the leg type-uncovered, exactly as the name
+        // step does for a stock automatic name; a closed leg keeps its coverage.
+        private static void ApplyLiveTypeStep(
+            VesselIdentity.Resolution res, VesselNameDecision d, string leg, LiveVesselEntry v,
+            VesselIdentity.Identity identity, string reason, ref LiveWriteResult r)
+        {
+            if (d?.TypeRow == null || !v.Type.HasValue) return;
+            VesselType live = v.Type.Value;
+            switch (DecideLiveTypeWrite(d, leg, live))
+            {
+                case LiveWriteVerdict.AlreadyNamed: r.TypesAlreadySet++; break;
+                case LiveWriteVerdict.RefusedKind: r.TypeRefusedKind++; break;
+                case LiveWriteVerdict.UnchosenName:
+                    r.TypeUnchosen++;
+                    bool open = !string.IsNullOrEmpty(v.RecordingLegId)
+                        && string.Equals(v.RecordingLegId, leg, StringComparison.Ordinal);
+                    ParsekLog.Info(Tag, "Live write rule: stock automatic type kept on pid=" +
+                        v.Pid.ToString(CultureInfo.InvariantCulture) + " leg=" + leg + " live=" + live +
+                        " chosen=" + d.TypeRow.Type + " (not the chosen, a prior or the captured type): " +
+                        (open ? "open leg marked type-uncovered" : "leg closed, coverage kept") +
+                        ", no write identity=" + (identity?.Key ?? "<none>") +
+                        " seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) + " reason=" + (reason ?? "<none>"));
+                    if (open)
+                    {
+                        VesselNameStore.MarkLegTypeUncovered(d.TypeRow, leg);
+                        r.LegsUncoveredByStockType++;
+                    }
+                    break;
+                case LiveWriteVerdict.Write:
+                    ParsekLog.Verbose(Tag, "Live write rule (type): pid=" + v.Pid.ToString(CultureInfo.InvariantCulture) +
+                        " " + live + " -> " + d.TypeRow.Type + " currentLeg=" + leg +
+                        " identity=" + (identity?.Key ?? "<none>") + " seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) +
+                        " reason=" + (reason ?? "<none>"));
+                    bool ok;
+                    try
+                    {
+                        ok = v.WriteType != null && v.WriteType(d.TypeRow.Type);
+                    }
+                    catch (Exception ex)
+                    {
+                        ok = false;
+                        ParsekLog.Warn(Tag, "Type write-through threw for pid=" + v.Pid.ToString(CultureInfo.InvariantCulture) +
+                            ": " + ex.GetType().Name + ": " + ex.Message);
+                    }
+                    if (ok) r.TypesWritten++; else r.TypesFailed++;
+                    break;
+            }
         }
 
         /// <summary>
@@ -371,31 +469,58 @@ namespace Parsek
 
         /// <summary>
         /// The stock rename capture core (design 7.1), run by the Postfix after the accept body:
-        /// a ghost map vessel, an unchanged name (a type-only change) and a vessel no recording
-        /// knows by its launch guid are ignored; otherwise a decision of
-        /// <paramref name="source"/> is recorded for the vessel's identity (its prior names: the
-        /// name the vessel carried, the identity's leg names and the replaced decision's names)
-        /// and the apply pass runs over <paramref name="res"/>. <paramref name="outcome"/> names
-        /// what happened. Pure over the resolution and the store.
+        /// a ghost map vessel, an accept that changed neither the name nor the type (the from ==
+        /// to ping) and a vessel no recording knows by its launch guid are ignored; otherwise a
+        /// decision of <paramref name="source"/> is recorded for the vessel's identity (its prior
+        /// names: the name the vessel carried, the identity's leg names and the replaced decision's
+        /// names) and the apply pass runs over <paramref name="res"/>. The type the dialog chose
+        /// (<paramref name="newType"/>, compared with <paramref name="oldType"/>) is the ship's type
+        /// row (ruling 11): with a new name both are one decision; an accept that changed only the
+        /// type records the type alone. A type into or out of a refused kind, or on a debris leg,
+        /// is not recorded. <paramref name="outcome"/> names what happened. Pure over the
+        /// resolution and the store.
         /// </summary>
         internal static bool RecordStockRename(
             VesselIdentity.Resolution res, string liveGuid, uint livePid, bool isGhostMap,
             string oldName, string newName, VesselNameSource source, string recordingLegId,
             Func<string, bool> isExcludedLeg, double ut,
-            out VesselNameDecision decision, out string outcome)
+            out VesselNameDecision decision, out string outcome,
+            VesselType? oldType = null, VesselType? newType = null)
         {
             decision = null;
             if (isGhostMap) { outcome = "ghost-map"; return false; }
-            if (string.Equals(oldName, newName, StringComparison.Ordinal)) { outcome = "name-unchanged"; return false; }
-            if (!VesselRenameWriter.IsWritableName(newName)) { outcome = VesselNameStore.RefusalBlank; return false; }
+            bool nameChanged = !string.Equals(oldName, newName, StringComparison.Ordinal);
+            bool typeChanged = oldType.HasValue && newType.HasValue && oldType.Value != newType.Value;
+            if (!nameChanged && !typeChanged) { outcome = "name-unchanged"; return false; }
+            if (nameChanged && !VesselRenameWriter.IsWritableName(newName)) { outcome = VesselNameStore.RefusalBlank; return false; }
             VesselIdentity.Identity identity = res?.ResolveLiveVessel(liveGuid, livePid, null);
             if (identity == null) { outcome = "no-identity"; return false; }
             string legId = ResolveCurrentLegId(identity, res, liveGuid, recordingLegId, isExcludedLeg)
                 ?? (identity.LegIds.Count > 0 ? identity.LegIds[0] : null);
             List<Recording> copies = res.Copies(legId);
             Recording rep = copies != null && copies.Count > 0 ? copies[0] : null;
-            if (!VesselNameStore.TryRecordDecision(res, rep, newName, source, ut, out decision, out string refusal,
-                    extraPriorNames: new[] { oldName }, refuseUnchangedRow: false))
+            bool typeAllowed = typeChanged && rep != null && !rep.IsDebris
+                && !VesselNameStore.IsRefusedTypeKind(oldType.Value)
+                && !VesselNameStore.IsRefusedTypeKind(newType.Value);
+            VesselType[] priorTypes = oldType.HasValue ? new[] { oldType.Value } : null;
+            string refusal;
+            if (nameChanged)
+            {
+                if (!VesselNameStore.TryRecordDecision(res, rep, newName, source, ut, out decision, out refusal,
+                        extraPriorNames: new[] { oldName }, refuseUnchangedRow: false,
+                        type: typeAllowed ? newType : null, extraPriorTypes: priorTypes))
+                {
+                    outcome = refusal;
+                    return false;
+                }
+            }
+            else if (!typeAllowed)
+            {
+                outcome = "type-refused-kind";
+                return false;
+            }
+            else if (!VesselNameStore.TryRecordTypeDecision(res, rep, newType.Value, source, ut, out decision,
+                         out refusal, extraPriorTypes: priorTypes, refuseUnchanged: false))
             {
                 outcome = refusal;
                 return false;
@@ -459,15 +584,18 @@ namespace Parsek
         /// <c>vesselNamedBy == null</c> trap cannot revert the name), and runs the live write
         /// rule for the scene. Never throws into the stock dialog callback.
         /// </summary>
-        internal static void OnStockRenameAccepted(Vessel v, string oldName, VesselNameSource source)
+        internal static void OnStockRenameAccepted(
+            Vessel v, string oldName, VesselNameSource source, VesselType? oldType = null)
         {
             if (v == null) return;
             try
             {
                 string newName = v.vesselName;
+                VesselType newType = v.vesselType;
                 uint pid = v.persistentId;
                 bool ghost = GhostMapPresence.IsGhostOrDroneVessel(pid);
-                if (ghost || string.Equals(oldName, newName, StringComparison.Ordinal))
+                bool typeChanged = oldType.HasValue && oldType.Value != newType;
+                if (ghost || (string.Equals(oldName, newName, StringComparison.Ordinal) && !typeChanged))
                 {
                     ParsekLog.Verbose(Tag, "Stock rename ignored: source=" + source + " pid=" +
                         pid.ToString(CultureInfo.InvariantCulture) + " reason=" + (ghost ? "ghost-map" : "name-unchanged"));
@@ -479,18 +607,21 @@ namespace Parsek
                 string recordingLegId = ReadRecordingLegIdSafe(pid);
                 Func<string, bool> excluded = BuildExcludedLegPredicate(res);
                 if (!RecordStockRename(res, guid, pid, false, oldName, newName, source, recordingLegId, excluded,
-                        VesselNameStore.ReadNowUT(), out VesselNameDecision d, out string outcome))
+                        VesselNameStore.ReadNowUT(), out VesselNameDecision d, out string outcome,
+                        oldType, newType))
                 {
                     ParsekLog.Verbose(Tag, "Stock rename ignored: source=" + source + " pid=" +
                         pid.ToString(CultureInfo.InvariantCulture) + " guid=" + guid + " '" + (oldName ?? "") +
                         "' -> '" + (newName ?? "") + "' reason=" + outcome);
                     return;
                 }
-                string naming = VesselRenameWriter.UpdatePriorityNamingPart(v, d.Name);
+                string naming = d.NameChosen ? VesselRenameWriter.UpdatePriorityNamingPart(v, d.Name) : "none";
                 ParsekLog.Info(Tag, "Stock rename captured: source=" + source + " pid=" +
                     pid.ToString(CultureInfo.InvariantCulture) + " guid=" + guid + " '" + (oldName ?? "") +
                     "' -> '" + d.Name + "' seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) +
-                    " namingPart=" + naming + " currentLeg=" + (recordingLegId ?? "<none>"));
+                    " namingPart=" + naming + " currentLeg=" + (recordingLegId ?? "<none>") +
+                    " type=" + (oldType.HasValue ? oldType.Value.ToString() : "?") + "->" + newType +
+                    " chosenType=" + (d.TypeRow != null ? d.TypeRow.Type.ToString() : "none"));
                 RunLiveWritePass(res, "stock-rename", VesselNameLiveScope.Auto, headless: false);
             }
             catch (Exception ex)
@@ -826,6 +957,8 @@ namespace Parsek
                     RecordingLegId = null,
                     IsGhostMap = GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId),
                     Write = n => VesselRenameWriter.ApplyProtoName(captured, n, reason),
+                    Type = pv.vesselType,
+                    WriteType = t => VesselRenameWriter.ApplyProtoType(captured, t, reason),
                 });
             }
             return list;
@@ -842,6 +975,8 @@ namespace Parsek
                 RecordingLegId = recordingLegId,
                 IsGhostMap = GhostMapPresence.IsGhostOrDroneVessel(v.persistentId),
                 Write = n => VesselRenameWriter.ApplyStockName(captured, n, reason),
+                Type = v.vesselType,
+                WriteType = t => VesselRenameWriter.ApplyStockType(captured, t, reason),
             };
         }
     }

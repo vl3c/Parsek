@@ -1116,6 +1116,9 @@ namespace Parsek
         /// </summary>
         private static VesselType ResolveVesselTypeWithFallback(IReadOnlyList<Recording> committed, Recording rec)
         {
+            // The ship's chosen type first (ruling 11).
+            if (VesselNameStore.TryGetDisplayType(rec.RecordingId, out VesselType chosen))
+                return chosen;
             if (rec.VesselSnapshot != null)
                 return GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
 
