@@ -16,8 +16,9 @@ namespace Parsek
     /// stock-ui-reservation-overlays-2026-09-25.md, section 5, the KSC facility row): a
     /// facility a committed Rebuild or an unnumbered committed upgrade changes level later
     /// (an ordinary committed upgrade ahead leaves Upgrade to stock, owner ruling
-    /// 2026-12-06), or whose current destruction a committed row repairs later (the
-    /// upgrade's free <c>ResetStructures</c> would repair it now), gets a non-interactable
+    /// 2026-12-06), or whose current destruction a paid committed row repairs later (the
+    /// upgrade's free <c>ResetStructures</c> would repair it now; a free covering repair
+    /// leaves Upgrade to stock, owner ruling 2026-12-08), gets a non-interactable
     /// Upgrade button (block at the control) carrying a stock
     /// <see cref="TooltipController_Text"/> with the explanation (why). The mark and the
     /// block read the rows the <c>FacilityUpgradeSpendPatch</c> refusal reads, over the menu

@@ -490,6 +490,51 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The Upgrade button's note when it also passes over free covering repairs
+        /// (<c>StockUiReservationPredicates.FreeRepairsLeftToFacilityUpgrade</c>, owner ruling
+        /// 2026-12-08): stock's upgrade repairs the wrecked building for free now, so the walk
+        /// then finds it intact at each of them. With no free repair it is
+        /// <see cref="FacilityUpgradeEarlierNote(IReadOnlyList{CommittedFutureEntry}, Func{double, string})"/>.
+        /// With an upgrade row: <c>Upgraded to level 2 on D and repaired on D on timeline. You
+        /// can upgrade earlier: it repairs the building now, and the later upgrade and repair
+        /// are then not charged.</c> With free repairs alone: <c>Repaired on D on timeline at
+        /// no cost. You can upgrade earlier: it repairs the building now, and the later repair
+        /// is then not counted.</c> Null when both lists are empty.
+        /// </summary>
+        internal static string FacilityUpgradeEarlierNote(
+            IReadOnlyList<CommittedFutureEntry> upgradeRows, IReadOnlyList<CommittedFutureEntry> freeRepairs,
+            Func<double, string> formatDate)
+        {
+            int repairs = freeRepairs != null ? freeRepairs.Count : 0;
+            if (repairs == 0) return FacilityUpgradeEarlierNote(upgradeRows, formatDate);
+            int upgrades = upgradeRows != null ? upgradeRows.Count : 0;
+            var rows = new List<CommittedFutureEntry>(upgrades + repairs);
+            if (upgrades > 0) rows.AddRange(upgradeRows);
+            rows.AddRange(freeRepairs);
+            // UT ascending, a level change before a repair at one UT (the block's own order).
+            var order = new Dictionary<CommittedFutureEntry, int>();
+            for (int i = 0; i < rows.Count; i++) order[rows[i]] = i;
+            rows.Sort((x, y) =>
+            {
+                int c = x.UT.CompareTo(y.UT);
+                if (c != 0) return c;
+                c = (x.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0)
+                    .CompareTo(y.Kind == CommittedFutureKind.FacilityRepair ? 1 : 0);
+                return c != 0 ? c : order[x].CompareTo(order[y]);
+            });
+            string fact = FacilityRowsPhrase(rows, formatDate);
+            string laterRepair = repairs == 1 ? "the later repair" : "each later repair";
+            const string repairsNow = "upgrade earlier: it repairs the building now, and ";
+            if (upgrades == 0)
+                return fact + OnTimelineAtNoCost + " " + EarlierNoteMarker + repairsNow
+                    + laterRepair + " is then not counted.";
+            string laterUpgrade = upgrades == 1 ? "the later upgrade" : "a later upgrade to a level you already have";
+            string repairTail = repairs > 1 ? "each later repair" : upgrades == 1 ? "repair" : "the later repair";
+            return fact + OnTimeline + " " + EarlierNoteMarker + repairsNow
+                + laterUpgrade + " and " + repairTail + " are then not charged.";
+        }
+
+        /// <summary>
         /// The Repair button's note over the counted covering repairs (UT ascending), or null
         /// for none; distinct dates are all listed. Every row paid: <c>Repaired on D on
         /// timeline. You can repair earlier: the later repair is then not charged.</c>. Every

@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **Cheat teleports now ask first and take the game off the Parsek timeline;** load the return
+  save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
@@ -96,6 +98,10 @@ Not released yet.
   (GHOST-FAIRING-OPEN-TOP-SEAM)
 - **With a Waterfall light pack, a lit lamp's ghost shows the lamp's flare and beam.**
   (GHOST-WATERFALL-LIGHT-FX-MISSING)
+- **A wrecked building can be upgraded earlier than the timeline** when its later repair was free;
+  the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
+- **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
+  earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
 - **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
   launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**

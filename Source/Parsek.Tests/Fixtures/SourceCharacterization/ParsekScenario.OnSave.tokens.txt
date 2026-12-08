@@ -1,5 +1,11 @@
+A:gateInert
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnSave"
+C:DecideOnSaveRoute
+C:ParsekLog.Info
+S:"Scenario"
+S:"OnSave: this instance loaded off the Parsek timeline and the off state was cleared since"
+S:" (main menu): writing the marked node it loaded, never the timeline in memory"
 C:WriteInertGameModeNode
 C:StripGhostMapVesselsFailClosed
 S:"OnSave(inert)"

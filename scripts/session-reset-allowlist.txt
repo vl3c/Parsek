@@ -8,6 +8,11 @@
 # Format: one `Type.field reason` per line; auto-property backing fields use the property name.
 RecordingStore.ApplicationIsPlayingForTesting test seam
 ParsekScenario.rewatchColdReturnArmed Mission Rewatch's cold-return arm, consumed by the OnLoad classification that runs before the Cold reset
+ParsekScenario.offTimelineColdReturnArmed the teleport test mode's cold-return arm, set and consumed by the same OnLoad before the Cold reset
+ParsekScenario.offTimelineEntryRecordings the teleport entry's committed recording count, read by the Cold return load's finally after the Cold reset
+ParsekScenario.offTimelineEntryTrees the teleport entry's committed tree count, read by the Cold return load's finally after the Cold reset
+ParsekScenario.offTimelineEntryLedgerActions the teleport entry's ledger row count, read by the Cold return load's finally after the Cold reset
+ParsekScenario.offTimelineReturnCheckPending the teleport return check's arm, set by the OnLoad that returns to the timeline and consumed by that load's finally after the Cold reset
 RecordingStore.CommittedRecordingInserted committed-list notification event; the new scene's controllers subscribe to it, never nulled
 RecordingStore.CommittedRecordingRemoved committed-list notification event; the new scene's controllers subscribe to it, never nulled
 RecordingStore.CommittedRecordingRemoving committed-list notification event; the new scene's controllers subscribe to it, never nulled

@@ -117,6 +117,7 @@ SRC_SCENARIO_SPLIT = (
     "ParsekScenario.InertPassthrough.cs",
     "ParsekScenario.LoadLedgerRecalc.cs",
     "ParsekScenario.LoadSteps.cs",
+    "ParsekScenario.OffTimeline.cs",
     "ParsekScenario.QuickloadDiscard.cs",
     "ParsekScenario.RewindLoad.cs",
     "ParsekScenario.RewindStaging.cs",

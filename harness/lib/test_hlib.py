@@ -1281,7 +1281,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 72 / 4 after CleanVessel, an ADDITION by one: stock's auto-clean of a named unloaded
         # vessel, the recovery that can run during a live Re-Fly.
         # 73 / 4 after FrameProbe, an ADDITION by one: the map icons step 12 cost check.
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 73)
+        # 74 / 4 after CheatTeleport, an ADDITION by one: a player's Set Orbit teleport
+        # through the teleport test mode's confirm dialog (CHEAT-2).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 74)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -19574,6 +19576,88 @@ class CleanVesselSourceSyncTests(unittest.TestCase):
             with self.subTest(guid=bad):
                 self.assertIn("cleanvessel-guid-arg-invalid", v(0, {"pid": "1", "guid": bad})[0])
         errs = v(0, {"pid": "1", "guid": g, "vessel": "x"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+
+
+class CheatTeleportSourceSyncTests(unittest.TestCase):
+    """`CheatTeleport`. Reads OUTSIDE harness/: the verb, the four arg keys, the op and the
+    refusal and error reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandCheatTeleport.cs, and the applier's entry through the teleport test
+    mode's player scope and its press of the dialog's Teleport button, so the pre-launch
+    validator cannot drift from what the seam answers."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# CheatTeleport tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandCheatTeleport.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.CHEATTELEPORT_VERB, text)
+        self.assertIn('internal const string OpKey = "%s";' % hlib.CHEATTELEPORT_OP_KEY, text)
+        self.assertIn('internal const string BodyKey = "%s";' % hlib.CHEATTELEPORT_BODY_KEY, text)
+        self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
+        self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
+        self.assertEqual(("orbit",), hlib.CHEATTELEPORT_OPS)
+        self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
+                          hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY),
+                         hlib.CHEATTELEPORT_ARG_KEYS)
+        self.assertIn('internal const string OrbitOp = "orbit";', text)
+        self.assertIn("internal const double BudgetSeconds = %r;"
+                      % hlib.dispatch_deferral_budget(hlib.CHEATTELEPORT_VERB), text)
+        self.assertEqual(list(hlib.CHEATTELEPORT_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.CHEATTELEPORT_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.CHEATTELEPORT_REASONS:
+            if "-arg-" in reason:
+                self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            else:
+                self.assertEqual("driver-gate", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        for reason in hlib.CHEATTELEPORT_ERROR_REASONS:
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_applier_enters_through_the_player_scope_and_presses_teleport(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.CheatTeleport.cs")
+        self.assertIn("CheatTeleportPlayerScope.Open(TestCommandCheatTeleport.ScopeLabel);", applier)
+        self.assertIn("CheatTeleportPlayerScope.Close();", applier)
+        self.assertIn("FlightGlobals.fetch.SetShipOrbit(", applier)
+        self.assertIn("FindPopupByName(CheatTeleportTestMode.ConfirmDialogName)", applier)
+        self.assertIn("FindButtonByText(popup, CheatTeleportTestMode.ConfirmButton)", applier)
+        self.assertIn("DialogGuiButtonOptionSelectedMethod.Invoke(button, null);", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.CHEATTELEPORT_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(240.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_cheat_teleport_step
+        self.assertEqual([], v(0, {"op": "orbit", "body": "Kerbin", "sma": "900000"}))
+        self.assertEqual([], v(0, {"op": "orbit", "body": "Mun", "sma": 250000.5, "confirm": "1"}))
+        self.assertEqual([], v(0, {"op": "orbit", "body": "Kerbin", "sma": "${s.sma}", "confirm": "0"}))
+        self.assertIn("cheatteleport-op-arg-missing", v(0, {"body": "Kerbin", "sma": "1"})[0])
+        self.assertIn("cheatteleport-op-arg-invalid",
+                      v(0, {"op": "rendezvous", "body": "Kerbin", "sma": "1"})[0])
+        self.assertIn("cheatteleport-body-arg-missing", v(0, {"op": "orbit", "body": " ", "sma": "1"})[0])
+        self.assertIn("cheatteleport-sma-arg-missing", v(0, {"op": "orbit", "body": "Kerbin"})[0])
+        for bad in ("0", "-5", "abc", "nan", "inf"):
+            with self.subTest(sma=bad):
+                self.assertIn("cheatteleport-sma-arg-invalid",
+                              v(0, {"op": "orbit", "body": "Kerbin", "sma": bad})[0])
+        self.assertIn("cheatteleport-confirm-arg-invalid",
+                      v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "confirm": "yes"})[0])
+        errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
 
