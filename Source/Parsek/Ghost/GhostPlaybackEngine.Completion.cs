@@ -132,6 +132,9 @@ namespace Parsek
                 // stale endpoint side effects.
                 state.anchorRetiredThisFrame = false;
 
+                // A seat dismount kept drawn on this ghost goes at its end, before any hold past it.
+                GhostPlaybackLogic.ReleaseHeldDismountKerbalPart(state, i);
+
                 // Position ghost at the true recording endpoint.
                 PositionGhostAtRecordingEndpoint(i, traj, state);
 

@@ -703,7 +703,7 @@ namespace Parsek
             }
         }
 
-        private static bool ContainsPurchasedPart(List<AvailablePart> parts, AvailablePart candidate)
+        internal static bool ContainsPurchasedPart(List<AvailablePart> parts, AvailablePart candidate)
         {
             if (parts == null || candidate == null)
                 return false;

@@ -259,6 +259,7 @@ namespace Parsek
                 pendingSpawnLifecycle = lifecycle,
                 pendingSpawnFlags = flags,
                 spawnedAtChainSeam = ShouldMarkSpawnedAtChainSeam(flags.isChainSeamSuccessor, lifecycle),
+                spawnedAtSeatDismount = ShouldMarkSpawnedAtChainSeam(flags.isSeatDismountSuccessor, lifecycle),
                 audioPaused = ghostAudioPaused
             };
 
@@ -269,6 +270,12 @@ namespace Parsek
                     : (state.recordingId.Length > 8 ? state.recordingId.Substring(0, 8) : state.recordingId);
                 ParsekLog.Verbose("Engine", FormattableString.Invariant(
                     $"Chain-seam spawn: vessel='{state.vesselName}' rec={shortRecId} UT={playbackUT:F2}: force-immediate-build + skip activation-settle (predecessor pose is continuous)"));
+            }
+
+            if (state.spawnedAtSeatDismount)
+            {
+                ParsekLog.Verbose("Engine", FormattableString.Invariant(
+                    $"Seat-dismount spawn: vessel='{state.vesselName}' rec={FormatRecordingIdShort(state.recordingId)} UT={playbackUT:F2}: force-immediate-build + skip activation-settle (the parent ghost drew the kerbal in his seat until its end)"));
             }
 
             string pendingSpawnRecId = state.recordingId ?? string.Empty;
