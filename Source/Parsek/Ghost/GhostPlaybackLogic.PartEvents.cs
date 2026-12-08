@@ -153,6 +153,17 @@ namespace Parsek
             switch (evt.eventType)
             {
                 case PartEventType.Decoupled:
+                    // A seat dismount the recording ends on: the kerbal stays in his seat until
+                    // the ghost ends (ReleaseHeldDismountKerbalPart), then his EVA ghost takes over.
+                    if (IsHeldDismountEvent(state, evt))
+                    {
+                        tally.Record(
+                            evt.eventType,
+                            GhostPartEventSurface.Visibility,
+                            evt.partPersistentId,
+                            GhostPartEventOutcome.HeldUntilGhostEnd);
+                        break;
+                    }
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Visibility,

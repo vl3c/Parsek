@@ -185,14 +185,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ContractBelt_OnlyPolledClassesWhileTheDroneIsActive()
+        public void ContractBelt_EveryClassOffTheStockAllowlistWhileTheDroneIsActive()
         {
-            Assert.True(ContractParameterRewardCapturePatch.IsDroneCausedPolledCompletion(
+            Assert.True(ContractParameterRewardCapturePatch.IsDroneCausedCompletion(
                 "FinePrint.Contracts.Parameters.SpecificOrbitParameter", true));
-            Assert.False(ContractParameterRewardCapturePatch.IsDroneCausedPolledCompletion(
+            Assert.False(ContractParameterRewardCapturePatch.IsDroneCausedCompletion(
                 "FinePrint.Contracts.Parameters.SpecificOrbitParameter", false));
-            Assert.False(ContractParameterRewardCapturePatch.IsDroneCausedPolledCompletion(
+            Assert.False(ContractParameterRewardCapturePatch.IsDroneCausedCompletion(
                 "Contracts.Parameters.CollectScience", true));
+            Assert.True(ContractParameterRewardCapturePatch.IsDroneCausedCompletion(
+                "ContractConfigurator.Parameters.VesselParameterGroup", true));
         }
 
         [Fact]

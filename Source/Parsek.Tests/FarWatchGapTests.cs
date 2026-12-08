@@ -591,7 +591,9 @@ namespace Parsek.Tests
             string body = Body(Read("Controllers/FarWatchController.cs"), "internal void OnVesselWillDestroy(Vessel v)");
             Assert.True(body.IndexOf("CaptureShipLastPlace(v);", StringComparison.Ordinal)
                 < body.IndexOf("ship = null;", StringComparison.Ordinal));
-            Assert.Contains("shipLastPlacePending = shipLostScreenPending;", body);
+            Assert.Contains("HandleShipLost();", body);
+            Assert.Contains("shipLastPlacePending = shipLostScreenPending;",
+                Body(Read("Controllers/FarWatchController.cs"), "private void HandleShipLost()"));
         }
 
         private static int CountOf(string text, string needle)

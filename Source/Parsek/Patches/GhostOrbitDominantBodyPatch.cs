@@ -125,16 +125,24 @@ namespace Parsek.Patches
 
             // Parsek-owned ghost: never let KSP transition its SOI. Parsek re-applies the
             // correct orbit + body every frame.
-            // Func<string> overload: this Prefix runs every physics tick per ghost, so
-            // build the message only when the rate limiter actually emits (verbose is on
-            // by default, so the eager-string overload would format every tick).
-            ParsekLog.VerboseRateLimited("GhostMap",
-                "dominant-body-suppressed-" + pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Suppressed KSP on-rails dominant-body SOI transition for ghost pid={0} (Parsek owns this orbit)",
-                    pid),
-                5.0);
+            // This Prefix runs every physics tick per ghost: the key is cached per pid and the
+            // message is built only when the rate limiter actually emits (verbose is on by
+            // default), from the pid passed as state, so a suppressed call allocates nothing.
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimitedComposed("GhostMap", SuppressedLogKeys.Get(pid), pid,
+                    SuppressedFormatter, 5.0);
             return false;
         }
+
+        // Each entry is a pure function of its pid; a removed ghost's pid is dropped with its other
+        // log keys (GhostMapPresence.ForgetGhostPidLogKeys).
+        private static readonly LogKeyCache<uint> SuppressedLogKeys = new LogKeyCache<uint>(
+            "GhostMap",
+            pid => "dominant-body-suppressed-" + pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        private static readonly System.Func<uint, string> SuppressedFormatter =
+            pid => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Suppressed KSP on-rails dominant-body SOI transition for ghost pid={0} (Parsek owns this orbit)",
+                pid);
     }
 }

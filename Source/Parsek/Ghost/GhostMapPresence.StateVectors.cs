@@ -1918,6 +1918,21 @@ namespace Parsek
                 ut + loopEpochShiftSeconds);
         }
 
+        private struct SeamComdRefreshSummary
+        {
+            public int Refreshed, Steady;
+            public double MaxOffDegPostRefresh;
+        }
+
+        private static readonly string SeamComdRefreshSummaryKey =
+            ParsekLog.ComposeKey(Tag, "seam-comd-refresh-summary");
+
+        private static readonly Func<SeamComdRefreshSummary, string> SeamComdRefreshSummaryFormatter =
+            l => string.Format(ic,
+                "Seam CoMD re-snap summary: refreshed={0} steady={1} maxOffDegPostRefresh={2:F2} "
+                + "(state-vector reseed re-snaps the icon CoMD onto its conic at live UT)",
+                l.Refreshed, l.Steady, l.MaxOffDegPostRefresh);
+
         /// <summary>
         /// After a state-vector reseed, re-snaps the cached CoMD onto the new conic when the conic
         /// changed (the seam), and records the applied elements.
@@ -1981,13 +1996,17 @@ namespace Parsek
                 // is filtering rather than refreshing every frame. The IsVerboseEnabled guard keeps the
                 // string.Format off the per-ghost per-frame path in normal (verbose-off) play - the
                 // counters above are int/double increments, the only steady-state cost.
+                // The key is composed once and the counters travel as state, so a suppressed call
+                // builds no key, boxes nothing and formats nothing.
                 if (ParsekLog.IsVerboseEnabled)
-                    ParsekLog.VerboseRateLimited(Tag, "seam-comd-refresh-summary",
-                        string.Format(ic,
-                            "Seam CoMD re-snap summary: refreshed={0} steady={1} maxOffDegPostRefresh={2:F2} "
-                            + "(state-vector reseed re-snaps the icon CoMD onto its conic at live UT)",
-                            seamComdRefreshCount, seamComdSteadyCount, seamComdMaxOffOrbitDegPostRefresh),
-                        5.0);
+                    ParsekLog.VerboseRateLimitedComposed(Tag, SeamComdRefreshSummaryKey,
+                        new SeamComdRefreshSummary
+                        {
+                            Refreshed = seamComdRefreshCount,
+                            Steady = seamComdSteadyCount,
+                            MaxOffDegPostRefresh = seamComdMaxOffOrbitDegPostRefresh,
+                        },
+                        SeamComdRefreshSummaryFormatter, 5.0);
             }
         }
 
