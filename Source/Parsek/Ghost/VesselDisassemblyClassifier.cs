@@ -41,25 +41,34 @@ namespace Parsek
     /// source. So at the destroy seam the held cargo part already exists and the
     /// snapshot's <c>partRef</c> points at it.</para>
     ///
-    /// <para><b>What KSP itself narrows, and what it does not.</b> The
-    /// "hovered part IS the vessel root, return" check lives in
-    /// <c>DetachInput()</c> (line 2230), which <c>Update()</c> calls at line 268,
-    /// two lines BEFORE <c>PickupPartInput()</c> at 270 - it is a separate input
-    /// gesture and no gate on the pickup path at all. What the pickup path checks is
-    /// <c>CanPartBeEdited(hoveredPart, weightOnlyCheck: false)</c> (called from
-    /// <c>PickupPart</c> at 1421), whose <c>part.children.Count &lt;= 0</c> (5701)
-    /// refuses any part that still has children. That does NOT reduce the path to
-    /// single-part vessels: a childless LEAF of a multi-part Debris vessel passes it,
-    /// and <c>PickupPart</c> then calls <c>hoveredPart.vessel.Die()</c> (1459) on the
-    /// whole vessel regardless. The <c>partCount == 1</c> conjunct below is therefore
-    /// a Parsek-side restriction, not a restatement of a KSP one - and it is the
-    /// conservative side: that multi-part shape keeps today's <c>Destroyed</c>.
-    /// (Line numbers: <c>ilspycmd -t EVAConstructionModeEditor</c> against KSP
-    /// 1.12.5's <c>Assembly-CSharp.dll</c>.)</para>
+    /// <para><b>Why the pickup only ever kills a single-part vessel.</b> In
+    /// construction Place mode <c>Update()</c> runs <c>AttachInput</c>,
+    /// <c>DetachInput</c>, <c>DropPartInput</c> and <c>PickupPartInput</c> in that
+    /// order, and <c>DetachInput</c> and <c>PickupPartInput</c> read the SAME mouse-up.
+    /// The detach path's gates are the pickup path's (no held part, a hovered cargo
+    /// part in range on a vessel, no PAW / cargo pane / panel hover / UI under the
+    /// pointer, no attach this frame, <c>CanPartBeEdited(hoveredPart, false)</c>)
+    /// without the pickup's Debris / DroppedPart vessel type check and with one more:
+    /// the hovered part is NOT its vessel's root. So a non-root part that passes the
+    /// pickup's gates is detached first: <c>DetachPart</c> sets
+    /// <c>CurrentCargoPart</c>, whose setter fires <c>OnInventoryPartOnMouseChanged</c>
+    /// synchronously into <c>OnCurrentMousePartChanged</c>, which sets
+    /// <c>selectedPart</c>; <c>DropPartInput</c> then returns because
+    /// <c>UpdatePartPlacementPosition</c> left <c>isPlacementValid</c> false with no
+    /// part selected, and <c>PickupPartInput</c> returns on <c>selectedPart != null</c>.
+    /// <c>PickupPart</c> (called only from <c>PickupPartInput</c>; its
+    /// <c>hoveredPart.vessel.Die()</c> is the editor's only <c>Die</c>) is therefore
+    /// reached only for a ROOT part, and <c>CanPartBeEdited</c>'s
+    /// <c>part.children.Count &lt;= 0</c> makes that root childless, i.e. the vessel's
+    /// only part. A leaf taken off a multi-part vessel is a detach (the vessel lives on
+    /// without it, <c>OnEVAConstructionModePartDetached</c>), never this death, so the
+    /// <c>partCount == 1</c> conjunct below restates stock's reach rather than narrowing
+    /// it. (Decompiled <c>EVAConstructionModeEditor</c> /
+    /// <c>UIPartActionControllerInventory</c>, KSP 1.12.5.)</para>
     ///
     /// <para><b>Why a pocket can never carry crew.</b> The same
     /// <c>CanPartBeEdited</c> refuses any part with
-    /// <c>protoModuleCrew.Count &gt; 0</c> (5728). So a Disassembled recording has no
+    /// <c>protoModuleCrew.Count &gt; 0</c>. So a Disassembled recording has no
     /// crew aboard, which is what keeps <c>KerbalsModule.InferCrewEndState</c>'s
     /// final default branch - the one that would fold Disassembled in with the intact
     /// situations and answer <c>Aboard</c>/<c>Dead</c> - unreachable for this state,
@@ -87,10 +96,9 @@ namespace Parsek
         ///   happens to coincide with a stale cargo reference cannot pass.</description></item>
         ///   <item><description><paramref name="partCount"/> == 1 - this is the LAST
         ///   part. A multi-part vessel losing one part is not the ending this state
-        ///   describes. KSP CAN reach <c>Die()</c> on a multi-part Debris vessel whose
-        ///   childless leaf was pocketed (see the type comment), and that shape stays
-        ///   <see cref="VesselDeathKind.Destroyed"/> on purpose: the conservative
-        ///   answer, unchanged from before this state existed.</description></item>
+        ///   describes, and stock's pickup never kills one: a leaf of a multi-part
+        ///   vessel goes to the detach path in the same click (see the type
+        ///   comment).</description></item>
         ///   <item><description><paramref name="dyingPartIsCurrentCargoPart"/> - the
         ///   dying part's proto snapshot points at the part KSP just handed to the
         ///   kerbal, which is the positive evidence that this death IS the pickup.</description></item>

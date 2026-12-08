@@ -68,7 +68,8 @@ namespace Parsek.Tests
         // Mode closed: a crash that happens to coincide with a held cargo part.
         [InlineData(false, 1, true)]
         // Not the last part: a multi-part vessel losing a part is not a vessel ending
-        // (and KSP's own grab handler cannot even reach PickupPart for it).
+        // (and stock never pickup-kills one: the same click detaches a non-root leaf
+        // through DetachInput before PickupPartInput runs).
         [InlineData(true, 2, true)]
         [InlineData(true, 0, true)]
         // No object identity with the held cargo part: an ordinary destruction that

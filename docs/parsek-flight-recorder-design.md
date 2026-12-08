@@ -668,6 +668,9 @@ construction mode ends `Disassembled` through the existing pocket seam (its vess
 **A foreign loose part picked up in construction mode (2026-11-04, todo
 CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED).** `EVAConstructionModeEditor.PickupPart` takes
 the last part of a `DroppedPart` / `Debris` vessel into the kerbal's hand and calls `vessel.Die()`.
+It never kills a multi-part vessel: the same click runs `DetachInput` first, which takes any
+non-root part (a leaf of a multi-part loose vessel included) as a detach, so `PickupPart` only
+sees a childless root, the vessel's one part (decompiled KSP 1.12.5; a detach is recorded as above).
 When that vessel is not in this tree's `BackgroundMap` (a part an earlier flight left, or one never
 recorded), the pocket seam (`TryStampDisassembledTerminal`) hands it to
 `TryAdoptForeignConstructionPickup`: when the pocket classifier reads the death as the pick-up and
