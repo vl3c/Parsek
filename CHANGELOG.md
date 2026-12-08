@@ -81,6 +81,8 @@ Not released yet.
 
 ### Fixed
 
+- **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
+  earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.

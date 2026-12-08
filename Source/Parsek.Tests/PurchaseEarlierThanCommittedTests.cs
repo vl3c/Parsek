@@ -715,43 +715,77 @@ namespace Parsek.Tests
         // ================================================================
 
         // A strategy leg on a facility upgrade (AgressiveNegotiations' reputation Add under
-        // StructureConstruction) names no cause: no scope opens around UpgradeFacility and a
-        // FacilityUpgrade row is no conversion cause type. So when the upgrade is bought
-        // earlier, the old upgrade is not counted but its leg still charges. Filed as todo
-        // FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED; this cell pins today's behaviour.
+        // StructureConstruction) names the upgrade as its cause: the scope around
+        // SpaceCenterBuilding.UpgradeFacility opens one keyed by the facility id. So when the
+        // upgrade is bought earlier, the old upgrade is not counted and its leg goes with it;
+        // the early upgrade's own leg is charged once (todo
+        // FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED, formerly a known-gap cell).
         [Fact]
-        public void FacilityUpgradeBoughtEarly_ItsCauselessStrategyLeg_StillCharges_KnownGap()
+        public void FacilityUpgradeBoughtEarly_ItsStrategyLeg_FollowsTheOldUpgradeUncounted()
+        {
+            string cause = new ConversionCause
+            {
+                Type = GameActionType.FacilityUpgrade, SourcePool = StockPool.Funds, Key = Vab
+            }.Format();
+            GameAction committed, oldLeg, newLeg;
+            var ledger = EarlyUpgradeWithLegs(cause, out committed, out oldLeg, out newLeg);
+
+            WalkTo(ledger);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, committed.NotCountedReason);
+            Assert.True(ConversionLegBinding.IsCausedLeg(oldLeg));
+            Assert.True(ConversionCause.IsCauseType(GameActionType.FacilityUpgrade));
+            Assert.False(oldLeg.Effective);
+            Assert.Equal(GameActionNotCountedReason.ConversionCauseNotCounted, oldLeg.NotCountedReason);
+            Assert.Equal(0f, oldLeg.ConversionShare);
+            Assert.True(newLeg.Effective);
+            Assert.Equal(1f, newLeg.ConversionShare);
+        }
+
+        // A leg recorded before the cause scope existed names no cause, so it stays as
+        // captured, as every causeless leg does (no positive evidence, nothing taken back):
+        // an existing save walks exactly as it did.
+        [Fact]
+        public void FacilityUpgradeBoughtEarly_ALegRecordedWithNoCause_StaysAsCaptured()
+        {
+            GameAction committed, oldLeg, newLeg;
+            var ledger = EarlyUpgradeWithLegs(null, out committed, out oldLeg, out newLeg);
+
+            WalkTo(ledger);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, committed.NotCountedReason);
+            Assert.False(ConversionLegBinding.IsCausedLeg(oldLeg));
+            Assert.True(oldLeg.Effective);
+            Assert.Equal(GameActionNotCountedReason.None, oldLeg.NotCountedReason);
+            Assert.True(newLeg.Effective);
+        }
+
+        private static List<GameAction> EarlyUpgradeWithLegs(string cause,
+            out GameAction committed, out GameAction oldLeg, out GameAction newLeg)
         {
             var ledger = Seeds(500000f, 0f, 50f);
-            var committed = new GameAction
+            committed = new GameAction
             {
                 UT = 4 * Year, CaptureSequence = 11, Type = GameActionType.FacilityUpgrade,
                 FacilityId = Vab, ToLevel = 2, FacilityCost = 150000f
             };
             ledger.Add(committed);
-            var oldLeg = LedgerOrchestrator.BuildStrategyConversionAction(4 * Year,
+            oldLeg = LedgerOrchestrator.BuildStrategyConversionAction(4 * Year,
                 new StrategyConversionLeg { Currency = StrategyConversionCurrency.Reputation, Delta = -6.0 },
                 "StructureConstruction");
             oldLeg.CaptureSequence = 12;
+            oldLeg.ConversionCause = cause;
             ledger.Add(oldLeg);
             ledger.Add(new GameAction
             {
                 UT = 1 * Year, CaptureSequence = 20, Type = GameActionType.FacilityUpgrade,
                 FacilityId = Vab, ToLevel = 2, FacilityCost = 150000f
             });
-            var newLeg = LedgerOrchestrator.BuildStrategyConversionAction(1 * Year,
+            newLeg = LedgerOrchestrator.BuildStrategyConversionAction(1 * Year,
                 new StrategyConversionLeg { Currency = StrategyConversionCurrency.Reputation, Delta = -6.0 },
                 "StructureConstruction");
             newLeg.CaptureSequence = 21;
+            newLeg.ConversionCause = cause;
             ledger.Add(newLeg);
-
-            WalkTo(ledger);
-            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, committed.NotCountedReason);
-            Assert.False(ConversionLegBinding.IsCausedLeg(oldLeg));
-            Assert.False(ConversionCause.IsCauseType(GameActionType.FacilityUpgrade));
-            Assert.True(oldLeg.Effective);
-            Assert.Equal(GameActionNotCountedReason.None, oldLeg.NotCountedReason);
-            Assert.True(newLeg.Effective);
+            return ledger;
         }
     }
 }
