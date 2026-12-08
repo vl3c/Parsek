@@ -41,12 +41,17 @@ namespace Parsek
         // Rebuilt alongside BackgroundMap via RebuildBackgroundMap().
         public HashSet<uint> RecordedVesselPids = new HashSet<uint>();
 
-        // In-memory only (never serialized): the merged vessel's orbit at each Dock / Board
-        // branch point whose partner was no vessel of this tree, keyed by branch point id, for
-        // the coast-keep rule when the commit takes over the partner's committed predicted
-        // ending (TreeCommitService.TakeOverPredictedEndingsOfMergePartners). Missing after a
-        // reload; the take-over then cuts at the partner's last real sample.
+        // The merged vessel's orbit at each Dock / Board branch point whose partner was no
+        // vessel of this tree, keyed by branch point id, for the coast-keep rule when the commit
+        // takes over the partner's committed predicted ending
+        // (TreeCommitService.TakeOverPredictedEndingsOfMergePartners). Read from the live vessel
+        // at the merge only, so it is saved with the tree (optional MERGE_PARTNER_COAST nodes):
+        // a commit after a quickload or a scene change needs the same evidence. A tree saved
+        // without the nodes loads with none, and the take-over then cuts at the partner's last
+        // real sample.
         internal Dictionary<string, TakeoverCoastEvidence> MergePartnerCoastEvidence;
+
+        internal const string MergePartnerCoastNodeName = "MERGE_PARTNER_COAST";
 
         internal void AddOrReplaceRecording(Recording rec)
         {
@@ -194,6 +199,8 @@ namespace Parsek
                 SaveBranchPointInto(bpNode, BranchPoints[i]);
             }
 
+            SaveMergePartnerCoastEvidence(treeNode, MergePartnerCoastEvidence);
+
             // No per-tree log line here: this method is called once per committed tree
             // inside ParsekScenario.SaveTreeRecordings' loop, which would emit one line
             // per tree (hundreds with a large save). The caller logs a single batched
@@ -334,6 +341,8 @@ namespace Parsek
             {
                 tree.BranchPoints.Add(LoadBranchPointFrom(bpNodes[i]));
             }
+
+            tree.MergePartnerCoastEvidence = LoadMergePartnerCoastEvidence(treeNode, tree.Id);
 
             PruneRejectedRecordingReferences(tree, rejectedRecordingIds);
             tree.RebuildBackgroundMap();
@@ -767,6 +776,79 @@ namespace Parsek
         {
             RecordingTreeRecordCodec.LoadRecordingResourceAndState(recNode, rec);
         }
+        // --- Merge partner coast evidence serialization ---
+
+        /// <summary>
+        /// Writes one <see cref="MergePartnerCoastNodeName"/> child per entry of
+        /// <paramref name="evidence"/> (sorted by branch point id): <c>bpId</c>,
+        /// <c>gravParameter</c> and the orbit as an <c>ORBIT_SEGMENT</c> in the trajectory codec's
+        /// shape. Writes nothing for a null or empty map, so a tree with no such merge saves
+        /// exactly as before.
+        /// </summary>
+        internal static void SaveMergePartnerCoastEvidence(
+            ConfigNode treeNode, Dictionary<string, TakeoverCoastEvidence> evidence)
+        {
+            if (treeNode == null || evidence == null || evidence.Count == 0)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            var ids = new List<string>(evidence.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (string.IsNullOrEmpty(ids[i]))
+                    continue;
+                TakeoverCoastEvidence e = evidence[ids[i]];
+                ConfigNode node = treeNode.AddNode(MergePartnerCoastNodeName);
+                node.AddValue("bpId", ids[i]);
+                node.AddValue("gravParameter", e.GravParameter.ToString("R", ic));
+                TrajectoryTextSidecarCodec.SerializeOrbitSegment(node, e.LiveOrbit, ic);
+            }
+        }
+
+        /// <summary>
+        /// Reads the <see cref="MergePartnerCoastNodeName"/> children of a tree node. Null when
+        /// there are none (every tree saved before the key existed). An entry with no branch
+        /// point id, no orbit or no parsable gravitational parameter is skipped (one Warn for
+        /// the tree): the take-over then cuts that partner at its last real sample.
+        /// </summary>
+        internal static Dictionary<string, TakeoverCoastEvidence> LoadMergePartnerCoastEvidence(
+            ConfigNode treeNode, string treeId)
+        {
+            ConfigNode[] nodes = treeNode?.GetNodes(MergePartnerCoastNodeName);
+            if (nodes == null || nodes.Length == 0)
+                return null;
+            var ic = CultureInfo.InvariantCulture;
+            var ns = NumberStyles.Float;
+            Dictionary<string, TakeoverCoastEvidence> result = null;
+            int skipped = 0;
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                string bpId = nodes[i].GetValue("bpId");
+                ConfigNode segNode = nodes[i].GetNode("ORBIT_SEGMENT");
+                if (string.IsNullOrEmpty(bpId) || segNode == null
+                    || !double.TryParse(nodes[i].GetValue("gravParameter"), ns, ic, out double mu))
+                {
+                    skipped++;
+                    continue;
+                }
+                if (result == null)
+                    result = new Dictionary<string, TakeoverCoastEvidence>(StringComparer.Ordinal);
+                result[bpId] = new TakeoverCoastEvidence
+                {
+                    LiveOrbit = TrajectoryTextSidecarCodec.DeserializeOrbitSegment(segNode, ns, ic),
+                    GravParameter = mu,
+                };
+            }
+            if (skipped > 0)
+                ParsekLog.Warn("RecordingTree",
+                    $"Load: tree={treeId ?? "<no-tree>"} skipped {skipped.ToString(ic)} of " +
+                    $"{nodes.Length.ToString(ic)} {MergePartnerCoastNodeName} entries (no bpId, " +
+                    "orbit or gravParameter); those merge partners are cut at their last real sample");
+            ParsekLog.Verbose("RecordingTree",
+                $"Load: tree={treeId ?? "<no-tree>"} mergePartnerCoastEvidence={(result?.Count ?? 0).ToString(ic)}");
+            return result;
+        }
+
         // --- BranchPoint serialization helpers ---
 
         internal static void SaveBranchPointInto(ConfigNode bpNode, BranchPoint bp)
