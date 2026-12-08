@@ -122,12 +122,6 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>The held timeline node of a marked node, or null.</summary>
-        internal static ConfigNode GetHeldNode(ConfigNode node)
-        {
-            return node != null ? node.GetNode(HeldNodeName) : null;
-        }
-
         /// <summary>
         /// The marked node the entry load stashes: the marker keys plus
         /// <paramref name="loaded"/> (the return save's node) nested verbatim under

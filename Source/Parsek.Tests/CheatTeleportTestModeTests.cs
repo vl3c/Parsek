@@ -143,7 +143,7 @@ namespace Parsek.Tests
             Assert.True(OffTimelineMode.TryReadMarker(marked, out string returnSave, out double since));
             Assert.Equal(OffTimelineMode.ReturnSaveName, returnSave);
             Assert.Equal(12345.678, since);
-            ConfigNode held = OffTimelineMode.GetHeldNode(marked);
+            ConfigNode held = marked.GetNode(OffTimelineMode.HeldNodeName);
             Assert.NotNull(held);
             Assert.Equal("2", held.GetValue("parsekSaveFormat"));
             Assert.Null(held.GetValue("name"));

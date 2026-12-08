@@ -34,7 +34,6 @@ namespace Parsek.Patches
 
         internal static bool IsOpen => depth > 0;
         internal static string Source => openSource;
-        internal static bool ReplayBypass => replayBypass;
 
         internal static void Open(string source)
         {
