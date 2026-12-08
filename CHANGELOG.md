@@ -81,6 +81,8 @@ Not released yet.
 
 ### Fixed
 
+- **A wrecked building can be upgraded earlier than the timeline** when its later repair was free;
+  the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
 - **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
   earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**

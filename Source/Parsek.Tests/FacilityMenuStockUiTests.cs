@@ -350,7 +350,8 @@ namespace Parsek.Tests
                 && l.Contains("decorate screen=FacilityMenu facility=SpaceCenter/VehicleAssemblyBuilding marked=false blocked=false"));
             Assert.Contains(logLines, l => l.Contains("unmarked: no committed future level change of this facility "
                 + "holds the upgrade (a Rebuild or an unnumbered upgrade; an ordinary committed upgrade is left to the "
-                + "purchase state rule), and no committed future repair covers its destruction"));
+                + "purchase state rule), and no paid committed future repair covers its destruction (a free one is "
+                + "left to the intact rule)"));
             Assert.Contains(logLines, l => l.Contains("(timeline changed) unmarked: action replay in progress"));
             Assert.Contains(logLines, l => l.Contains("decorate screen=FacilityMenu facility=<none> marked=false blocked=false"));
             Assert.Contains(logLines, l => l.Contains("unmarked: the building has no upgradeable facility"));
