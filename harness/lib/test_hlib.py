@@ -5150,9 +5150,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # CHEATDB-1-database-reload-ksc-ghosts ENTERED on 2026-12-08 (todos
     # CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED: the new
     # CheatMenuFollowUps category, `total=2` literal with the split regexed, 2 / 0 predicted).
-    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`.
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
+    # its first green flight, 2026-12-08 `_2155` 2 / 0 (after the PARSEK-FAIL `_2025`, fixed).
     INTERIM_PIN_IDS: set = {
-        "CHEATDB-1-database-reload-ksc-ghosts",
         "FGV-1-fairing-ghost-visual",
     }
 
@@ -11956,7 +11956,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LAB-3b-lab-cap-stall-and-overflow.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, FLOWN `2026-10-17_2129` PASS attempt 1 on its first flight, the cap read 500.00 / 739.67 on both readings (research stalls at the 500 cap through two rails warps on lab-lko-seeded, Goo and thermometer refused NO_SPACE, barometer fits, end-snapshot match); the operator tier is the open promotion call by measured p50, not a debt",
         # Science-lab crew rules across an EVA of the lab's only scientist on
         # the same host: operator by the same reading-run discipline, FLOWN green.
-        "CHEATDB-1-database-reload-ksc-ghosts.toml": "operator by the reading-run discipline; AUTHORED 2026-12-08, NEVER FLOWN (todos CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED on V22K's looped Kerbin flight at the Space Center: the CheatMenuFollowUps gravity-check cell and stock's Alt+F12 Database reload with a KSC ghost alive); its batch tally is interim until the first flight and the tier is set by its measured p50 after it",
+        "CHEATDB-1-database-reload-ksc-ghosts.toml": "operator by the reading-run discipline; AUTHORED 2026-12-08, FLOWN `2026-12-08_2155` PASS attempt 1 on its second flight after the PARSEK-FAIL `_2025` on the reload cell's problem count, fixed (todos CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED on V22K's looped Kerbin flight at the Space Center: the CheatMenuFollowUps gravity-check cell and stock's Alt+F12 Database reload with a KSC ghost alive); the batch tally is pinned whole at 2 / 0; the operator tier is the open promotion call by measured p50, not a debt",
         "SDM-1-science-data-eva-moves.toml": "operator by the reading-run discipline; AUTHORED 2026-11-29, FLOWN `2026-11-29_1349` PASS attempt 1 on its second flight (todo SCIENCE-DATA-MOVES's live lane on lab-lko-science, LAB-8's host and EVA cycle: a goo canister exploded with its result aboard, Bob's EVA Take Data from the thermometer and his board back into the lab as Moved pairs on the right recordings, the pod's crew report run writing no move, and the ScienceDataLog cell reading the Log rows and the saved MOVE nodes); the recordings count, the move lines and the Log wording matched as written and the batch tally is pinned in full; the tier is promoted by its measured p50",
         "LAB-8-lab-eva-crew-rules.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, FLOWN `2026-10-17_2142` PASS attempt 1 after the first flight `_2136` re-pinned the EVA branch line (research stops when Bob goes EVA from the lab, stays off after he boards back, restarts on a fresh press; EVA split, board merge and Bob reserved at the commit on lab-lko-science); the operator tier is the open promotion call by measured p50, not a debt",
         # Science-lab transmit on the seeded pad lab: a transmission cut by a
