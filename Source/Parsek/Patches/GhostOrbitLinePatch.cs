@@ -1654,13 +1654,17 @@ namespace Parsek.Patches
         /// <c>REDRAW_AND_RECALCULATE</c> (decompiled <c>OrbitRendererBase.DrawOrbit</c>), the mode
         /// the renderer will draw in, <paramref name="drawModeAtStock"/>, and only while the zoom fade
         /// has not taken the line's opacity to 0 (<paramref name="lineFadedOut"/>: DrawOrbit returns
-        /// before it recomputes the spline then).
+        /// before it recomputes the spline then). <paramref name="sampleBufferLength"/> is the length
+        /// of the renderer's <c>OrbitPoints</c> buffer, which stock allocates in
+        /// <c>OrbitRendererBase.Start</c>: the sampler refuses a buffer shorter than two points and
+        /// the Prefix then hands the line to stock unclipped, so the prediction refuses it too.
         /// </summary>
         internal static bool PredictClipThisFrame(
             uint pid, Orbit orbit, double currentUT, int frame, OrbitRendererBase.DrawMode drawModeAtStock,
-            bool lineFadedOut)
+            bool lineFadedOut, int sampleBufferLength)
         {
-            if (drawModeAtStock != OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE || lineFadedOut)
+            if (drawModeAtStock != OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE || lineFadedOut
+                || sampleBufferLength < 2)
                 return false;
             ArcClipPlan p = PlanArcClip(pid, orbit, currentUT, frame);
             return p.Outcome == ArcClipOutcome.Sample

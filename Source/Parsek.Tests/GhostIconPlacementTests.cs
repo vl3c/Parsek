@@ -823,6 +823,26 @@ namespace Parsek.Tests
             string sampler = StripComments(File.ReadAllText(Path.Combine(
                 RepoRoot(), "Source", "Parsek", "Trajectory", "OrbitArcSampler.cs")));
             Assert.Contains("if (!TryResolveArcAnomalies(orbit, startUTRaw, endUTRaw,", sampler);
+            // The sampler refuses a buffer under two points before the anomaly test; the pass hands
+            // the prediction the renderer's buffer length, so a renderer stock has not started yet
+            // (no OrbitPoints) is predicted unclipped, as the Prefix then leaves it.
+            Assert.Contains("if (outPoints == null || outPoints.Length < 2)", sampler);
+            Assert.Contains("sampleBufferLength: renderer.OrbitPoints?.Length ?? 0", pass);
+            Assert.Contains("|| sampleBufferLength < 2)", patch);
+        }
+
+        /// <summary>
+        /// The prediction answers "no clip" for a renderer with no sample buffer before it reads
+        /// any plan (S1.7 `2026-12-08_0320`: a ghost built inside the frame had no OrbitPoints, the
+        /// Prefix handed the line to stock unclipped while the pass had predicted a clip).
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void PredictClip_RefusesAMissingSampleBuffer(int bufferLength)
+        {
+            Assert.False(GhostOrbitArcPatch.PredictClipThisFrame(42u, null, 100.0, 7,
+                OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE, false, bufferLength));
         }
 
         // ---- helpers ----
