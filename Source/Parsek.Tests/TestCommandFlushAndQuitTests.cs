@@ -91,6 +91,8 @@ namespace Parsek.Tests
         [InlineData("MapCamera", true)]
         // MemoryProbe reads and logs.
         [InlineData("MemoryProbe", false)]
+        // FrameProbe times frames and logs.
+        [InlineData("FrameProbe", false)]
         // PlaceBeside moves the active vessel.
         [InlineData("PlaceBeside", true)]
         // CleanVessel recovers a vessel.

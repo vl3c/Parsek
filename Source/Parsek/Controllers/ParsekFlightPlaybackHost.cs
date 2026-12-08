@@ -2094,7 +2094,9 @@ namespace Parsek
             // Phase 8d.0: routed through the scene adapter; MapViewScene.DriveMapPresence delegates
             // VERBATIM to policy.CheckPendingMapVessels(currentUT) with the identical argument. Pure
             // indirection — same method, same arg, same slot, same surrounding guard/try-catch.
+            long frameCostPresenceT0 = FrameCostProbe.Begin();
             host.mapViewScene.DriveMapPresence(Planetarium.GetUniversalTime());
+            FrameCostProbe.End(FrameCostSection.Presence, frameCostPresenceT0);
 
             // Ghost CommNet relay / control-point nodes (design 15.6). After the spawn
             // passes above; DriveGhostCommNet re-reads each recording's spawn state, so a
@@ -2113,7 +2115,9 @@ namespace Parsek
                 try
                 {
                     host.mapViewScene.SetFrameInputs(host.cachedLoopUnits, Planetarium.GetUniversalTime());
+                    long frameCostDirectorT0 = FrameCostProbe.Begin();
                     MapRender.ShadowRenderDriver.RunFrame(host.mapViewScene);
+                    FrameCostProbe.End(FrameCostSection.Director, frameCostDirectorT0);
                 }
                 catch (System.Exception ex)
                 {

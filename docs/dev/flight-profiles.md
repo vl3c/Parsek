@@ -28,7 +28,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Never used by any lane
 
-- Seam verbs (of 72 implemented): `CleanVessel`
+- Seam verbs (of 73 implemented): `CleanVessel`
 - Dimension values (2 of 252 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
 - In-game test categories (4 of 159 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `PartParity`
 
@@ -427,7 +427,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | revert | 24 | QL 4, RW 4, IR 3, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +3 |
 | reload | 216 | V 30, QL 22, RF 17, EVA 10, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +55 |
 | save | 342 | RW 27, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 13, MINE 12 +83 |
-| warp | 366 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +94 |
+| warp | 365 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +93 |
 | physics-warp | 21 | QL 5, ASR 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1, STR 1, V 1 |
 | time-jump | 147 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +25 |
 | scene-change | 238 | V 30, RW 27, QL 14, RF 13, CS 11, LAB 8, RFF 6, ASR 5, CI 5, IR 5 +67 |
@@ -458,7 +458,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Pol | 4 | - | - | - | 1 | - | 1 | - | 1 | 1 | - | - |
 | Eeloo | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
 | Sun | 12 | - | - | - | 3 | 3 | 10 | - | 10 | 3 | - | - |
-| (none derived) | 173 | 7 | 14 | 5 | 20 | 51 | 27 | - | 45 | 21 | 3 | 2 |
+| (none derived) | 173 | 7 | 14 | 5 | 20 | 51 | 26 | - | 45 | 21 | 3 | 2 |
 
 ## Family x timeline operation
 
@@ -509,7 +509,7 @@ Lanes per family (rows) per timeline operation (columns).
 | GM | 1 | - | - | - | 1 | 1 | - | - | - | - | - | - |
 | GPOS | 2 | 2 | - | - | - | - | 2 | - | - | 2 | - | - |
 | GS | 11 | - | - | - | - | - | 1 | - | - | 3 | 1 | - |
-| GUI | 28 | - | - | - | - | - | 1 | - | 5 | 1 | - | - |
+| GUI | 28 | - | - | - | - | - | - | - | 5 | 1 | - | - |
 | GWF | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
 | H | 75 | 2 | - | - | 1 | 5 | 1 | - | 5 | 1 | - | - |
 | HC | 2 | 2 | - | - | - | - | - | - | - | 1 | - | - |
@@ -688,7 +688,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 791 | H 75, V 67, B 41, RF 33, FW 30, GUI 28, RW 27, QL 24, L 22, S 20 +137 |
 | SetSetting | 781 | H 75, V 67, B 41, RF 32, FW 30, GUI 28, RW 27, QL 24, L 22, S 20 +136 |
 | StopRecording | 450 | V 65, FW 27, RF 26, RW 26, RVR 19, EVA 18, LAB 17, H 15, B 14 +90 |
-| WarpToUT | 366 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +94 |
+| WarpToUT | 365 | FW 30, RW 27, V 21, LAB 18, MINE 14, EVA 13, QL 13, SPW 11, PP 10 +93 |
 | SaveGame | 342 | RW 27, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 13, MINE 12 +83 |
 | DiscardTree | 305 | V 65, FW 27, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 13, SPW 9 +57 |
 | RecordingState | 298 | RF 28, V 21, FW 19, QL 17, LAB 14, EVA 12, MINE 12, VN 12, CS 11 +66 |
@@ -752,6 +752,7 @@ Lanes per family (rows) per timeline operation (columns).
 | PickUpFlag | 2 | FLG 1, WF 1 |
 | SpinVessel | 2 | FW 1, MC 1 |
 | EvaMove | 1 | EVA 1 |
+| FrameProbe | 1 | GUI 1 |
 | MemoryProbe | 1 | RFF 1 |
 | PlaceBeside | 1 | RSQ 1 |
 | SafeWriteCrash | 1 | ST 1 |
@@ -1444,7 +1445,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | GUI-6-census-flight-playback | operator | gloops-airshow +inj part-showcase | seam | - | time-jump | - | RESHAPED AND RE-FLOWN PASS 2026-10-06 |
 | GUI-7-census-flight-recording | operator | b1-pad-craft | seam | Kerbin | - | - | RE-FLOWN PASS 2026-10-04 |
 | GUI-8-census-empty-states | operator | fresh-science | seam | Kerbin | - | - | RE-FLOWN PASS 2026-09-24 for the Career s... |
-| GUI-9-playback-toggle-map-scope | operator | gloops-airshow +inj part-showcase | seam | - | warp, time-jump | - | LIVE-PROVEN 2026-09-14 |
+| GUI-9-playback-toggle-map-scope | operator | gloops-airshow +inj part-showcase | seam | - | time-jump | - | LIVE-PROVEN 2026-09-14 |
 
 ### GWF (1)
 

@@ -468,6 +468,28 @@ def main(argv=None):
                 _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d label=%s gcBytes=%d\n"
                         % (cid, cmd, seq, label, metrics["gcBytes"]))
                 continue
+            # FrameProbe. Answered explicitly because its subject is the `frameprobe` log
+            # line a spec requires by label and frame count (GUI-9) and the run index's
+            # `frame` fact reads: fixed readings, the requested `frames` (default 600),
+            # the placement section n/a. It does not model the frames range refusal or
+            # the timeout; no frames are drawn here.
+            if cmd == "FrameProbe":
+                label = fields.get("label")
+                if label is None:
+                    _append(responses_path,
+                            "id=%s cmd=%s verdict=REJECTED seq=%d msg=label-arg-missing\n"
+                            % (cid, cmd, seq))
+                    continue
+                frames = fields.get("frames", "600")
+                body = ("label=%s frames=%s scene=FLIGHT mapView=True frameMsAvg=16.000 "
+                        "frameMsP50=16.000 frameMsP95=20.000 frameMsMax=25.000 "
+                        "ghostMapVesselsMax=0 ghostStatesMax=0 presenceMsAvg=0.100 "
+                        "presenceMsMax=0.200 directorMsAvg=0.300 directorMsMax=0.400 "
+                        "placementMsAvg=n/a placementMsMax=n/a gcGen0=0" % (label, frames))
+                _append(log_path, "[LOG] [Parsek][INFO][TestCommands] frameprobe %s\n" % body)
+                _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d %s\n"
+                        % (cid, cmd, seq, body))
+                continue
             if cmd == "Rewatch":
                 if _answer_rewatch(root, log_path, responses_path, cid, cmd, seq, fields,
                                    args.mode, session):
