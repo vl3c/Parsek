@@ -81,6 +81,8 @@ Not released yet.
 
 ### Fixed
 
+- **At the Space Center each relaunch of a looped mission no longer cuts the last launch's fall;**
+  every fall plays to its impact and explodes. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.

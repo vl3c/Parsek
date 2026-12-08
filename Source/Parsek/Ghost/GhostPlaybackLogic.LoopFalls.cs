@@ -188,6 +188,28 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The single-copy reading's ending: true once cycle <paramref name="unitCycle"/>'s fall has
+        /// played past the member's own end inside the wait, the moment the copy that
+        /// <see cref="TryExtendRenderIntoFall"/> drew through the wait reaches its impact.
+        /// <paramref name="overshootSeconds"/> is how far past the end the fall clock stands. False for
+        /// a member with no fall, a descent-driven member, and before the cycle reached its span end.
+        /// Pure.
+        /// </summary>
+        internal static bool HasSingleCopyFallEnded(
+            in LoopUnit unit, int memberIndex, double currentUT, double memberEndUT, long unitCycle,
+            out double overshootSeconds)
+        {
+            overshootSeconds = double.NaN;
+            if (!MemberHasLoopFall(unit, memberEndUT)
+                || IsDescentDrivenMember(unit, memberIndex)
+                || !TryComputeFallLoopUT(unit, unitCycle, currentUT, out double fallLoopUT)
+                || !(fallLoopUT > memberEndUT + LoopTiming.BoundaryEpsilon))
+                return false;
+            overshootSeconds = fallLoopUT - memberEndUT;
+            return true;
+        }
+
         /// <summary>True for a member the descent trigger positions (its set, or the transfer member
         /// that carries the icon to it). Pure.</summary>
         internal static bool IsDescentDrivenMember(in LoopUnit unit, int memberIndex)
