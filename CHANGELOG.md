@@ -82,6 +82,8 @@ Not released yet.
 ### Fixed
 
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
+- **Regenerate contracts is refused when its cancel penalties would spend money a later flight
+  needs,** like the Cancel button. (CHEAT-REGENERATE-SKIPS-FUNDS-RESERVATION)
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
   other ways to change vessel; Rendezvous never parks you beside a ghost.
 - **Kill all comets spares a comet that a committed later flight grabs.**

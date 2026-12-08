@@ -17,7 +17,9 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    contract whose result your timeline already holds (completed, failed or cancelled by a
    committed flight later) cannot be completed from the debug menu.
 3. **Regenerate contracts does nothing while an Active contract has a result your timeline
-   already holds.** The same blocked dialog as the stock Cancel button names the contracts.
+   already holds,** or while the cancel penalties of all your Active contracts together would
+   spend money or reputation a committed later cost needs. The same blocked dialog and reason as
+   the stock Cancel button say why.
 4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
    removes that kerbal, unless a committed flight carried them; then they come back exactly as made
    (trait, level, courage, stupidity, veteran, badass).
@@ -87,7 +89,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 |---|---|
 | 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
-| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
+| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`, `EvaluateRebuildReserve`) |
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
@@ -102,7 +104,7 @@ switch refusal. Every new patch is behind `ParsekGameModeGate`.
 
 xUnit: `CheatCurrencyLedgerTests`, `LiveOnlyIncomeTests`, `CheatKerbalCreationTests`,
 `DebugCheatMenuPatchesTests`, `GravityHackDetectorTests`, `CheatTeleportRecorderTests`,
-`MissionControlCancelBlockTests`, `ParsekGameModeGateTests`. In game: category `CheatMenuBlocks`
+`MissionControlCancelBlockTests`, `ClickReservationTests` (the Regenerate reserve), `ParsekGameModeGateTests`. In game: category `CheatMenuBlocks`
 (every patch bound on real KSP, funds / science / reputation cheats each file one live-only row
 and no adjustment, the Hack Gravity widget leaves gravity alone, the Regenerate decision over the
 live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-cheat-menu-blocks`.
@@ -112,8 +114,6 @@ live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-c
 - An on-rails coast-to-coast teleport to another body (`CrossBodyHandledBySoi`) spans zero time,
   so it writes no seam; split rules 1 and 2 keep it one row, but rules 3 and 4 read the body change
   as an SOI reach (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
-- Inside Regenerate the Cancel backstop skips the funds-reservation check, so a Regenerate whose
-  cancel penalties exceed spendable funds is allowed (predates this work).
 - `/switch` in flight with stock's `CanSwitchVesselsFar = false`, or in the frames before
   `FlightGlobals.ready`, can reach stock's forced switch without the Merge / Discard question, as
   the alarm Jump can.
