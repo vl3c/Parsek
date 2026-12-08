@@ -938,9 +938,9 @@ namespace Parsek.Display
         /// PURE: should the forward pass draw the arc the head sits on itself? Exactly when no stock
         /// line shows it this frame (map icons plan step 7). A recording with no map ProtoVessel
         /// (<paramref name="ghostPid"/> 0) has a stock line only once a vessel comes, which never
-        /// happens when the map-presence terminal gate refuses its ending (a crash, a landing): then
-        /// its current coast is this pass's to draw, or it goes undrawn for the whole predicted
-        /// tail. A recording with a map vessel has the vessel's line unless
+        /// happens when the presence gate refuses its ending (a recovery, a boarding; since step 9
+        /// a crash or a landing keeps a vessel): then its current coast is this pass's to draw, or
+        /// it goes undrawn for the whole predicted tail. A recording with a map vessel has the vessel's line unless
         /// <paramref name="stockLineShownThisFrame"/> says otherwise: the line is held off on a frame
         /// the placement record is not Conic (a conic under the ground with no clip, a line hidden
         /// for any other reason), and this pass draws the arc then, so no frame has neither line.
@@ -949,7 +949,7 @@ namespace Parsek.Display
             uint ghostPid, TerminalState? eligibilityTerminal, bool stockLineShownThisFrame)
         {
             if (ghostPid == 0)
-                return !GhostMapPresence.IsTerminalStateEligibleForMapPresence(eligibilityTerminal);
+                return !GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(eligibilityTerminal);
             return !stockLineShownThisFrame;
         }
 

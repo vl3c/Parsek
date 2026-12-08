@@ -199,6 +199,8 @@ namespace Parsek
             double effUT, double loopEpochShiftSeconds, string skipReason)
         {
             PlacedModeOutcome outcome = DecidePlacedModeOutcome(source);
+            if (outcome != PlacedModeOutcome.Remove)
+                ReleasePlacedFinalPoseHold(idx, "life-resumed");
             switch (outcome)
             {
                 case PlacedModeOutcome.KeptPlaced:
@@ -242,6 +244,10 @@ namespace Parsek
                     return outcome;
 
                 default:
+                    // Map icons step 9: a landed or splashed ghost whose real vessel is still to
+                    // spawn keeps its icon at the touchdown pose until the spawn takes over.
+                    if (TryHoldPlacedForTerminalRealSpawn(idx, traj, effUT, loopEpochShiftSeconds))
+                        return PlacedModeOutcome.KeptPlaced;
                     string reason = string.IsNullOrEmpty(skipReason) ? "placed-life-ended" : skipReason;
                     RemoveGhostVesselForRecording(idx, reason);
                     if (ShouldRequeuePlacedRemoval(skipReason))
@@ -250,6 +256,48 @@ namespace Parsek
                         "Removed placed ghost map vessel for #{0} \"{1}\" reason={2} effUT={3:F1} requeued={4}",
                         idx, traj.VesselName ?? "(null)", reason, effUT, ShouldRequeuePlacedRemoval(skipReason)));
                     return outcome;
+            }
+        }
+
+        /// <summary>
+        /// Flight: keep a Placed vessel whose life ended, held at its final recorded pose, while
+        /// its landed or splashed real vessel is still to spawn
+        /// (<see cref="ParsekPlaybackPolicy.ShouldHoldPlacedForTerminalRealSpawn"/>). True when held.
+        /// </summary>
+        internal static bool TryHoldPlacedForTerminalRealSpawn(
+            int idx, IPlaybackTrajectory traj, double effUT, double loopEpochShiftSeconds)
+        {
+            if (!ParsekPlaybackPolicy.ShouldHoldPlacedForTerminalRealSpawn(
+                    traj as Recording, loopEpochShiftSeconds != 0.0, effUT))
+            {
+                ReleasePlacedFinalPoseHold(idx, "no-pending-spawn");
+                return false;
+            }
+            if (!vesselsByRecordingIndex.TryGetValue(idx, out Vessel vessel) || vessel == null)
+                return false;
+            if (placedFinalPoseHoldPids.Add(vessel.persistentId))
+            {
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Placed ghost held at its final pose for a pending real spawn: #{0} \"{1}\" pid={2} " +
+                    "terminal={3} effUT={4:F1} endUT={5:F1}",
+                    idx, traj.VesselName ?? "(null)", vessel.persistentId,
+                    traj.TerminalStateValue?.ToString() ?? "(none)", effUT, traj.EndUT));
+            }
+            return true;
+        }
+
+        /// <summary>Drops a final-pose hold (the spawn ran, or the clock went back inside the life).</summary>
+        internal static void ReleasePlacedFinalPoseHold(int idx, string reason)
+        {
+            if (placedFinalPoseHoldPids.Count == 0)
+                return;
+            if (!vesselsByRecordingIndex.TryGetValue(idx, out Vessel vessel) || vessel == null)
+                return;
+            if (placedFinalPoseHoldPids.Remove(vessel.persistentId))
+            {
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Placed ghost final-pose hold released: #{0} pid={1} reason={2}",
+                    idx, vessel.persistentId, reason ?? "(none)"));
             }
         }
 

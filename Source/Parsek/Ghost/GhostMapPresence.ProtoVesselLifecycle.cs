@@ -258,6 +258,7 @@ namespace Parsek
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
             placedCarrierGhostPids.Remove(ghostPid);
+            placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
@@ -402,6 +403,7 @@ namespace Parsek
             vesselPidToRecordingId.Clear();
             ghostParkingConicLineHoldUntilUT.Clear();
             placedCarrierGhostPids.Clear();
+            placedFinalPoseHoldPids.Clear();
             flightPlacedMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
@@ -827,6 +829,7 @@ namespace Parsek
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
             placedCarrierGhostPids.Remove(ghostPid);
+            placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingIndex.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByRecordingIndex.Remove(recordingIndex);

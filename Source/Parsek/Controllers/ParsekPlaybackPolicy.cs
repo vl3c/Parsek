@@ -2215,10 +2215,15 @@ namespace Parsek
                 return false;
             }
 
-            if (rec.TerminalStateValue != TerminalState.Orbiting)
+            // Map icons step 9: every spawnable ending, not only a stable orbit. An orbiting
+            // ghost waits on its end orbit; a landed or splashed one waits at its touchdown pose
+            // (a Placed vessel), so its icon lasts until its real vessel spawns on the same spot.
+            TerminalState? terminal = rec.TerminalStateValue;
+            bool surfaceEnding = terminal == TerminalState.Landed || terminal == TerminalState.Splashed;
+            if (terminal != TerminalState.Orbiting && !surfaceEnding)
                 return false;
 
-            // A linked old tip (split rule v4 5.4) keeps its Orbiting and its snapshot as commit
+            // A linked old tip (split rule v4 5.4) keeps its ending and its snapshot as commit
             // evidence, but its spawn stamp moved to the chain's tip: no spawn ever comes for it.
             if (RecordingChainQueries.IsLinkedOldTip(rec))
                 return false;
@@ -2234,9 +2239,47 @@ namespace Parsek
             if (rec.TerminalSpawnCannotSpawnSafely)
                 return false;
 
+            if (surfaceEnding)
+                return rec.Points != null && rec.Points.Count > 0;
+
             return VesselSpawner.HasRecordedTerminalOrbit(rec)
                 || rec.HasOrbitSegments
                 || TerminalOrbitSpawnSafety.HasActiveHold(rec);
+        }
+
+        /// <summary>
+        /// Pure: is the map vessel kept for a pending terminal real spawn
+        /// (<see cref="ShouldRetainMapPresenceForTerminalRealSpawn"/>) kept on its conic? Only an
+        /// orbiting ending's: the end orbit is where its vessel waits. A landed or splashed
+        /// ending's vessel leaves its orbit segments on the way down (it goes Placed there) and
+        /// waits at its touchdown pose past its end (<see cref="ShouldHoldPlacedForTerminalRealSpawn"/>).
+        /// </summary>
+        internal static bool ShouldRetainMapConicForTerminalRealSpawn(
+            Recording rec,
+            bool hasFutureSegment)
+        {
+            return rec != null
+                && rec.TerminalStateValue == TerminalState.Orbiting
+                && ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment);
+        }
+
+        /// <summary>
+        /// Pure: does a Placed map vessel whose life ended stay, held at its final recorded pose,
+        /// because its real vessel is still to spawn (a warp-deferred or blocked end spawn holds
+        /// the ghost meanwhile)? A landed or splashed ending past its end, not a loop replay, under
+        /// <see cref="ShouldRetainMapPresenceForTerminalRealSpawn"/>. The stock icon then sits on
+        /// the touchdown spot until the real vessel's own icon takes over there.
+        /// </summary>
+        internal static bool ShouldHoldPlacedForTerminalRealSpawn(
+            Recording rec, bool loopReplay, double effUT)
+        {
+            if (rec == null || loopReplay || double.IsNaN(effUT))
+                return false;
+            if (rec.TerminalStateValue != TerminalState.Landed
+                && rec.TerminalStateValue != TerminalState.Splashed)
+                return false;
+            return effUT >= rec.EndUT
+                && ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment: false);
         }
 
         /// <summary>

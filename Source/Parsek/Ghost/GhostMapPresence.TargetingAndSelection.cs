@@ -588,6 +588,85 @@ namespace Parsek
                 wasMapFocus);
         }
 
+        /// <summary>
+        /// Flight (map icons step 9): what the per-recording end spawn hands from a ghost's map
+        /// vessel to the real vessel it spawns: whether the ghost was the navigation target and
+        /// whether the map camera was on it. Captured before the spawn, while the ghost's map
+        /// vessel still exists (the ghost is torn down after the spawn); the chain-tip spawn
+        /// already hands its target over through <c>RemoveGhostVessel</c>'s answer.
+        /// </summary>
+        internal static TrackingStationSpawnHandoffState CaptureFlightSpawnHandoffState(int recordingIndex)
+        {
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel ghostVessel)
+                || ghostVessel == null)
+                return default(TrackingStationSpawnHandoffState);
+            return CaptureFlightSpawnHandoffStateCore(recordingIndex);
+        }
+
+        // Reads the live target and map camera; kept out of the caller so a headless spawn test
+        // with no ghost map vessel never compiles a FlightGlobals read.
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static TrackingStationSpawnHandoffState CaptureFlightSpawnHandoffStateCore(int recordingIndex)
+        {
+            return CaptureTrackingStationSpawnHandoffState(recordingIndex);
+        }
+
+        /// <summary>
+        /// PURE: does the flight end spawn hand anything to the spawned vessel? Only when a vessel
+        /// spawned in this call (a fresh pid, not the one the recording already had) and the ghost
+        /// was the target or the map focus.
+        /// </summary>
+        internal static bool ShouldRestoreFlightSpawnHandoff(
+            uint spawnedPidBefore, uint spawnedPidAfter, TrackingStationSpawnHandoffState state)
+        {
+            return spawnedPidAfter != 0
+                && spawnedPidAfter != spawnedPidBefore
+                && (state.WasNavigationTarget || state.WasMapFocus);
+        }
+
+        /// <summary>
+        /// Flight (map icons step 9): moves the navigation target and the map camera from the
+        /// ghost's map vessel to the real vessel the end spawn created, the way the Tracking
+        /// Station spawn hand-off does.
+        /// </summary>
+        internal static void RestoreFlightSpawnHandoffState(
+            uint spawnedPid, TrackingStationSpawnHandoffState handoffState, string reason)
+        {
+            Vessel spawned = FlightRecorder.FindVesselByPid(spawnedPid);
+            if (spawned == null)
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "Flight spawn handoff could not restore focus/target for ghostPid={0} spawnedPid={1} reason={2} (spawned vessel not found)",
+                    handoffState.GhostPid, spawnedPid, reason));
+                return;
+            }
+            if (handoffState.WasNavigationTarget && FlightGlobals.fetch != null)
+            {
+                FlightGlobals.fetch.SetVesselTarget(spawned);
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Flight spawn handoff restored nav target from ghostPid={0} to spawnedPid={1} reason={2}",
+                    handoffState.GhostPid, spawnedPid, reason));
+            }
+            if (!handoffState.WasMapFocus)
+                return;
+            if (MapView.MapIsEnabled && PlanetariumCamera.fetch != null && spawned.mapObject != null
+                && TrySetReadyMapObjectTarget(
+                    () => spawned.mapObject.GetName(),
+                    () => PlanetariumCamera.fetch.SetTarget(spawned.mapObject),
+                    out string mapObjectName,
+                    out string mapObjectError))
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Flight spawn handoff restored map focus from ghostPid={0} to spawnedPid={1} mapObject='{2}' reason={3}",
+                    handoffState.GhostPid, spawnedPid, mapObjectName ?? "(null)", reason));
+                return;
+            }
+            ParsekLog.Warn(Tag, string.Format(ic,
+                "Flight spawn handoff could not restore map focus for ghostPid={0} spawnedPid={1} reason={2} mapView={3} mapObject={4}",
+                handoffState.GhostPid, spawnedPid, reason, MapView.MapIsEnabled, spawned.mapObject != null));
+        }
+
         private static void RestoreTrackingStationSpawnHandoffState(
             uint spawnedPid,
             TrackingStationSpawnHandoffState handoffState,

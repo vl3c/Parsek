@@ -37,6 +37,19 @@ namespace Parsek
         /// </summary>
         internal static readonly HashSet<uint> placedCarrierGhostPids = new HashSet<uint>();
 
+        /// <summary>
+        /// Map icons step 9: the Placed map vessels whose life ended but whose real vessel is still
+        /// to spawn (a landed or splashed ending, <c>ParsekPlaybackPolicy.ShouldHoldPlacedForTerminalRealSpawn</c>).
+        /// The placement pass holds such a ghost's stock icon at its final recorded pose instead of
+        /// resolving past its end, until the spawn removes the vessel.
+        /// </summary>
+        internal static readonly HashSet<uint> placedFinalPoseHoldPids = new HashSet<uint>();
+
+        internal static bool IsPlacedFinalPoseHoldPid(uint pid)
+        {
+            return placedFinalPoseHoldPids.Contains(pid);
+        }
+
         /// <summary>Flight: per-index whole-life map vessels in Placed mode, with the pending
         /// flags their per-frame re-resolve reads (the SOI-gap expectation of a gap switch).</summary>
         internal static readonly Dictionary<int, PendingMapVessel> flightPlacedMapVessels =
@@ -66,7 +79,10 @@ namespace Parsek
 
         /// <summary>
         /// The life rule over a trajectory: <see cref="PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT"/>
-        /// and <see cref="GhostPlaybackLogic.IsInsidePointsOrTail"/>, the plain marker's own time gate.
+        /// and <see cref="GhostPlaybackLogic.IsInsidePointsOrTail"/>, the plain marker's own time gate,
+        /// plus the surface hold of a Landed or Splashed ending (map icons step 9): from its last
+        /// sample to its end the ghost sits where it touched down, and the placement resolver
+        /// holds the last sample there (<c>GhostMapPlacementResolver.TryGetSurfaceHoldUT</c>).
         /// </summary>
         internal static bool IsInsideGhostLife(IPlaybackTrajectory traj, double ut)
         {
@@ -75,7 +91,31 @@ namespace Parsek
             double activationStartUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(traj);
             if (ut < activationStartUT)
                 return false;
-            return IsInsideGhostLife(ut, activationStartUT, GhostPlaybackLogic.IsInsidePointsOrTail(traj, ut));
+            bool inside = GhostPlaybackLogic.IsInsidePointsOrTail(traj, ut)
+                || IsInsideSurfaceHold(traj.TerminalStateValue, LastPointUT(traj), traj.EndUT, ut);
+            return IsInsideGhostLife(ut, activationStartUT, inside);
+        }
+
+        /// <summary>
+        /// PURE: is <paramref name="ut"/> in the surface hold of a Landed or Splashed ending, past
+        /// its last sample and not past its end? The same window, with the same end slack, as the
+        /// placement resolver's surface hold.
+        /// </summary>
+        internal static bool IsInsideSurfaceHold(
+            TerminalState? terminal, double lastPointUT, double endUT, double ut)
+        {
+            if (terminal != TerminalState.Landed && terminal != TerminalState.Splashed)
+                return false;
+            if (double.IsNaN(lastPointUT) || double.IsNaN(ut))
+                return false;
+            const double slack = 1e-6;
+            return ut > lastPointUT + slack && ut <= endUT + slack;
+        }
+
+        private static double LastPointUT(IPlaybackTrajectory traj)
+        {
+            List<TrajectoryPoint> points = traj?.Points;
+            return points == null || points.Count == 0 ? double.NaN : points[points.Count - 1].ut;
         }
 
         /// <summary>

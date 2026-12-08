@@ -278,6 +278,35 @@ namespace Parsek
         }
 
         /// <summary>
+        /// PURE (map icons step 9): does a frame with no pose past the ghost's end take the
+        /// ghost's final recorded pose instead? Yes for a ghost held for its pending real spawn
+        /// (a landed or splashed ending: the icon stays on the touchdown spot until the real
+        /// vessel's own icon takes over), and for a ghost on the terminal branch whose conic line
+        /// is held under the ground (a seed orbit with no recorded bounds past the recording's
+        /// end): without it that frame showed neither line nor icon.
+        /// </summary>
+        internal static bool ShouldPlaceAtFinalPose(
+            GhostIconPoseKind pose, bool finalPoseHold, bool terminalBranch, GhostStockLineRule lineRule)
+        {
+            if (pose != GhostIconPoseKind.PastEnd)
+                return false;
+            return finalPoseHold
+                || (terminalBranch && lineRule == GhostStockLineRule.HeldUnderground);
+        }
+
+        /// <summary>
+        /// PURE: the instants a final pose is looked up at, in order: the recording's end (a
+        /// surface ending holds its last sample up to it, an orbit tail reaches it), then its last
+        /// sample. One instant when the two are equal or the end is not finite.
+        /// </summary>
+        internal static double[] ResolveFinalPoseUTs(double endUT, double lastPointUT)
+        {
+            if (double.IsNaN(endUT) || double.IsInfinity(endUT) || endUT == lastPointUT)
+                return new[] { lastPointUT };
+            return new[] { endUT, lastPointUT };
+        }
+
+        /// <summary>
         /// PURE: is a conic's low point above the surface? The periapsis radius
         /// <c>sma * (1 - ecc)</c> (valid for a hyperbola too, where sma and 1 - ecc are both
         /// negative) against the body's radius, the rule the polyline's below-surface test reads.

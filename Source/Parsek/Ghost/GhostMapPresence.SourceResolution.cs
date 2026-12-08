@@ -349,15 +349,55 @@ namespace Parsek
                 safeBody, smaBucket, hasOrbit);
         }
 
-        internal static bool IsTerminalStateEligibleForMapPresence(TerminalState? terminal)
+        /// <summary>
+        /// PURE (map icons step 9): may a ghost with this ending keep a map vessel (its stock icon,
+        /// Tracking Station row and target) for its life? Every ending a flight can replay through
+        /// to its end: an open recording, Orbiting, Docked, SubOrbital, and the ground and crash
+        /// endings (Landed, Splashed, Destroyed), which ride their recorded pose as a Placed vessel
+        /// where no conic is their path. Refused: Recovered, Boarded and Disassembled (the vessel
+        /// leaves the world at the end of the recording, and a recovery or boarding has no flight
+        /// path of its own to show), and an ending number this build does not know (a newer
+        /// build's ending, read as final and never spawnable). Presence only: which conic carries
+        /// the vessel at its end is <see cref="IsTerminalStateEligibleForTerminalOrbitMapPresence"/>.
+        /// </summary>
+        internal static bool IsTerminalStateEligibleForGhostProtoPresence(TerminalState? terminal)
         {
-            return !terminal.HasValue
-                || terminal.Value == TerminalState.Orbiting
-                || terminal.Value == TerminalState.Docked
-                || terminal.Value == TerminalState.SubOrbital;
+            if (!terminal.HasValue)
+                return true;
+            switch (terminal.Value)
+            {
+                case TerminalState.Orbiting:
+                case TerminalState.Docked:
+                case TerminalState.SubOrbital:
+                case TerminalState.Landed:
+                case TerminalState.Splashed:
+                case TerminalState.Destroyed:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
-        private static bool IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState? terminal)
+        /// <summary>
+        /// The ending the presence gate (<see cref="IsTerminalStateEligibleForGhostProtoPresence"/>)
+        /// reads for <paramref name="traj"/>: its own. A linked old tip (split rule v4 5.4) keeps
+        /// its ending only as commit evidence at a chain seam, so it reads as a chain middle's
+        /// (none). No chain member borrows its tip's ending any more (map icons step 9): a crash
+        /// flight stored in two pieces shows its icon on both, as the same flight stored whole does.
+        /// </summary>
+        internal static TerminalState? ResolveGhostProtoPresenceTerminal(IPlaybackTrajectory traj)
+        {
+            if (traj == null)
+                return null;
+            if (RecordingChainQueries.IsLinkedOldTip(traj as Recording))
+                return null;
+            return traj.TerminalStateValue;
+        }
+
+        /// <summary>PURE: an ending whose terminal orbit carries the vessel at its end (an open
+        /// flight, a stable orbit, docked): the terminal-orbit map source and the chain vessel
+        /// read it.</summary>
+        internal static bool IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState? terminal)
         {
             return !terminal.HasValue
                 || terminal.Value == TerminalState.Orbiting
@@ -969,25 +1009,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Live <see cref="MapPresenceChainTipTerminalResolver"/>: the SAME tip
-        /// <see cref="ResolveLiveChainTipSegments"/> lends its segments from, reporting its terminal.
-        /// </summary>
-        private static bool ResolveLiveChainTipTerminal(
-            IPlaybackTrajectory traj, out string tipRecordingId, out TerminalState? tipTerminal)
-        {
-            tipRecordingId = null;
-            tipTerminal = null;
-            Recording tip = ResolveLiveSegmentBearingChainTip(traj);
-            if (tip == null) return false;
-            tipRecordingId = tip.RecordingId;
-            tipTerminal = tip.TerminalStateValue;
-            return true;
-        }
-
-        /// <summary>
         /// The committed effective tip of <paramref name="traj"/>'s chain when it is a different
-        /// recording that carries orbit segments, else null. Shared by the segment lender and the
-        /// eligibility lender so the two can never name different tips.
+        /// recording that carries orbit segments, else null: the segment lender's tip.
         /// </summary>
         private static Recording ResolveLiveSegmentBearingChainTip(IPlaybackTrajectory traj)
         {
@@ -1034,62 +1057,6 @@ namespace Parsek
                 return candidate;
             }
             return null;
-        }
-
-        /// <summary>
-        /// Test seam / alternate source for the chain tip's terminal, mirroring
-        /// <see cref="MapPresenceChainTipResolver"/>: false when the recording borrows no tip.
-        /// </summary>
-        internal delegate bool MapPresenceChainTipTerminalResolver(
-            IPlaybackTrajectory traj, out string tipRecordingId, out TerminalState? tipTerminal);
-
-        /// <summary>
-        /// PURE (PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE): the terminal the map-presence
-        /// eligibility gate (<see cref="IsTerminalStateEligibleForMapPresence"/>) reads.
-        ///
-        /// A chain member with no orbit segments of its own borrows its effective tip's segments
-        /// (<see cref="ResolveMapPresenceChainSegments"/>), so it stands in for that tip on the map
-        /// and must take the tip's ending along with its orbit. Without that, the climb HEAD of a
-        /// flight the optimizer split at the atmosphere edge (terminal moved to the TIP, HEAD's
-        /// nulled) passed the gate the Destroyed TIP fails, and drew a stock map vessel along the
-        /// crash coast that the same flight stored unsplit never gets.
-        ///
-        /// Same additive condition as the segment lender: a recording with segments of its own
-        /// never consults the tip and keeps its own terminal, so a middle member with its own orbit
-        /// keeps its map vessel whatever the flight's ending. A recording whose own terminal already
-        /// fails the gate stays refused.
-        /// </summary>
-        /// <param name="readOwnTerminalAsChainMiddle">The row is a linked old tip (split rule v4
-        /// 5.4): its own terminal is commit evidence at a chain seam, so it reads as a version 1 to
-        /// 3 chain middle's (none) and the rest of the rule runs unchanged.</param>
-        internal static TerminalState? ResolveMapPresenceEligibilityTerminal(
-            IPlaybackTrajectory traj,
-            MapPresenceChainTipTerminalResolver resolveChainTip,
-            out string tipRecordingId,
-            bool readOwnTerminalAsChainMiddle = false)
-        {
-            tipRecordingId = null;
-            if (traj == null) return null;
-            TerminalState? own = readOwnTerminalAsChainMiddle ? null : traj.TerminalStateValue;
-            if (!IsTerminalStateEligibleForMapPresence(own)) return own;
-            if (traj.OrbitSegments != null && traj.OrbitSegments.Count > 0) return own;
-            if (resolveChainTip == null) return own;
-            if (!resolveChainTip(traj, out string tipId, out TerminalState? tipTerminal))
-                return own;
-            if (IsTerminalStateEligibleForMapPresence(tipTerminal)) return own;
-            tipRecordingId = tipId;
-            return tipTerminal;
-        }
-
-        /// <summary>
-        /// Live form of <see cref="ResolveMapPresenceEligibilityTerminal"/> over the committed store.
-        /// </summary>
-        internal static TerminalState? ResolveMapPresenceEligibilityTerminal(
-            IPlaybackTrajectory traj, out string tipRecordingId)
-        {
-            return ResolveMapPresenceEligibilityTerminal(
-                traj, ResolveLiveChainTipTerminal, out tipRecordingId,
-                readOwnTerminalAsChainMiddle: RecordingChainQueries.IsLinkedOldTip(traj as Recording));
         }
 
         internal static TrackingStationGhostSource ResolveMapPresenceGhostSource(
@@ -1396,8 +1363,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The terminal gates of <see cref="ResolveMapPresenceGhostSource"/>: an ineligible
-        /// (effective) terminal state and a handed-off descent-trigger transfer member. True
+        /// The terminal gates of <see cref="ResolveMapPresenceGhostSource"/>: an ending the
+        /// presence gate refuses and a handed-off descent-trigger transfer member. True
         /// when one decides (source None). Also returns the eligibility terminal, the
         /// activation start UT and the terminal-region flag the later phases read; the last two
         /// are left at their defaults when the terminal gate decides.
@@ -1416,13 +1383,11 @@ namespace Parsek
             terminalMapPresenceRegion = false;
             skipReason = null;
             detail = null;
-            terminal = ResolveMapPresenceEligibilityTerminal(traj, out string terminalTipId);
-            if (!IsTerminalStateEligibleForMapPresence(terminal))
+            terminal = ResolveGhostProtoPresenceTerminal(traj);
+            if (!IsTerminalStateEligibleForGhostProtoPresence(terminal))
             {
                 skipReason = "terminal-" + terminal.Value;
-                detail = string.IsNullOrEmpty(terminalTipId)
-                    ? string.Format(ic, "terminal={0}", terminal.Value)
-                    : string.Format(ic, "terminal={0} chainTip={1}", terminal.Value, terminalTipId);
+                detail = string.Format(ic, "terminal={0}", terminal.Value);
                 return true;
             }
 

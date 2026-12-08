@@ -746,7 +746,7 @@ namespace Parsek
             // A pending terminal real spawn past the recording's end (a warp-deferred or blocked
             // end spawn holding the ghost on its end orbit) parks the same way.
             bool endSpawnPark = !continuationHold && ParsekPlaybackPolicy.DecidePendingEndSpawnMapPark(
-                ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegmentEarly),
+                ParsekPlaybackPolicy.ShouldRetainMapConicForTerminalRealSpawn(rec, hasFutureSegmentEarly),
                 loopEpochShiftSeconds != 0.0, effUT, rec.EndUT);
             bool parkHold = continuationHold || endSpawnPark;
             bool needsPark = parkHold && GhostMapPresence.NeedsTerminalOrbitPark(idx);
@@ -803,7 +803,7 @@ namespace Parsek
             bool hasFutureSegment = TryFindFirstFutureOrbitSegmentBody(
                 effectiveSegments, effUT, out string futureSegmentBody);
 
-            if (ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment))
+            if (ParsekPlaybackPolicy.ShouldRetainMapConicForTerminalRealSpawn(rec, hasFutureSegment))
             {
                 LogFlightTerminalMapRetention(rec, idx, currentUT);
                 return;
@@ -1299,15 +1299,14 @@ namespace Parsek
                 return;
             }
 
-            // A chain member borrowing its tip's orbit also takes the tip's ending
-            // (PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE).
-            var terminal = ResolveMapPresenceEligibilityTerminal(evt.Trajectory, out string terminalTipId);
-            if (!IsTerminalStateEligibleForMapPresence(terminal))
+            // The presence gate (map icons step 9): crash, landed and splashed endings keep a
+            // map vessel for their life; only an ending that leaves no flight to show does not.
+            var terminal = ResolveGhostProtoPresenceTerminal(evt.Trajectory);
+            if (!IsTerminalStateEligibleForGhostProtoPresence(terminal))
             {
                 ParsekLog.VerboseRateLimited("Policy", $"skip-map-terminal-{evt.Index}",
                     $"Skipped ghost map for #{evt.Index} \"{evt.Trajectory.VesselName}\" " +
-                    $"rec={evt.Trajectory.RecordingId ?? "(none)"} - terminal={terminal.Value}" +
-                    (string.IsNullOrEmpty(terminalTipId) ? "" : $" chainTip={terminalTipId}"));
+                    $"rec={evt.Trajectory.RecordingId ?? "(none)"} - terminal={terminal.Value}");
                 return;
             }
 

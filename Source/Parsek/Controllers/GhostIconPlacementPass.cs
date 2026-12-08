@@ -331,6 +331,9 @@ namespace Parsek
             PoseResolution pose = default(PoseResolution);
             if (GhostIconPlacement.NeedsPose(conicBranch, conicShown, d.Terminal))
                 pose = ResolvePose(v, pid, frame, ut, loopUnits, flight);
+            if (GhostIconPlacement.ShouldPlaceAtFinalPose(
+                    pose.Kind, GhostMapPresence.IsPlacedFinalPoseHoldPid(pid), d.Terminal, lineRule))
+                pose = ResolveFinalPose(pid, pose, flight);
 
             GhostIconMode intended = GhostIconPlacement.ResolveMode(
                 conicBranch, conicShown, d.Terminal, pose.Kind, writerAccepted: true);
@@ -504,6 +507,35 @@ namespace Parsek
                 pose.BodyRelative = meshPos - pose.Body.position;
             }
             return pose;
+        }
+
+        /// <summary>
+        /// The final recorded pose of a ghost past its end (map icons step 9): its recording's pose
+        /// at its end, else at its last sample (<see cref="GhostIconPlacement.ResolveFinalPoseUTs"/>).
+        /// Read for a ghost held for a pending real spawn and for a terminal-branch ghost whose
+        /// conic line is held under the ground, so neither has a frame with no icon. Returns
+        /// <paramref name="pastEnd"/> unchanged when neither instant places it.
+        /// </summary>
+        private PoseResolution ResolveFinalPose(uint pid, PoseResolution pastEnd, bool flight)
+        {
+            if (!GhostMapPresence.TryGetCommittedTrajectoryForPid(pid, out IPlaybackTrajectory trajectory, out int idx))
+                return pastEnd;
+            Recording rec = trajectory as Recording;
+            if (rec == null || rec.Points == null || rec.Points.Count == 0)
+                return pastEnd;
+            GhostMapPlacementResolver resolver = flight ? flightResolver : trackingResolver;
+            double[] instants = GhostIconPlacement.ResolveFinalPoseUTs(rec.EndUT, rec.Points[rec.Points.Count - 1].ut);
+            for (int i = 0; i < instants.Length; i++)
+            {
+                int cachedIndex = -1;
+                PoseResolution final = ResolveRecordedPose(resolver, rec, idx, instants[i], 0.0, ref cachedIndex);
+                if (final.Kind == GhostIconPoseKind.Recorded || final.Kind == GhostIconPoseKind.Tail)
+                {
+                    final.Kind = GhostIconPoseKind.Recorded;
+                    return final;
+                }
+            }
+            return pastEnd;
         }
 
         /// <summary>
