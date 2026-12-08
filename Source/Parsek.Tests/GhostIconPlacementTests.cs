@@ -845,6 +845,25 @@ namespace Parsek.Tests
                 OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE, false, bufferLength));
         }
 
+        /// <summary>
+        /// A Placed ghost's conic, put back (or adopted when a mode switch wrote a new one while the
+        /// ghost was Placed) before the classifier runs, has its cached state re-evaluated, so the
+        /// atmosphere floor reads the conic, never the carrier (S1.7 `2026-12-08_0738`: a pad ghost
+        /// switched to its 100 km orbit classified below-atmosphere on the carrier's 70 m).
+        /// </summary>
+        [Fact]
+        public void RestoredOrAdoptedConic_RefreshesItsCachedState()
+        {
+            string writer = StripComments(File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Controllers", "GhostIconPlacedWriter.cs")));
+            int start = writer.IndexOf("internal static void RestoreHeldConic(", StringComparison.Ordinal);
+            int end = writer.IndexOf("internal static void ReleaseIfHeld(", StringComparison.Ordinal);
+            Assert.True(start >= 0 && end > start);
+            string body = writer.Substring(start, end - start);
+            Assert.Equal(2, Regex.Matches(body, @"RefreshCachedState\(orbit, state\);").Count);
+            Assert.Contains("orbit.UpdateFromUT(state.UT);", writer);
+        }
+
         // ---- helpers ----
 
         private static string StripComments(string s)

@@ -277,9 +277,17 @@ namespace Parsek
             state.HasWritten = false;
             if (!current.SameAs(state.Written))
             {
-                // Replaced since the reseed: that orbit is the conic now.
+                // Replaced since the reseed: that orbit is the conic now. Its writer's own
+                // propagation (updateFromParameters) ran while this ghost was still Placed, so the
+                // drive Prefix re-applied the pose instead and the conic's cached state (altitude,
+                // position) is still the carrier's: refresh it, or the classifier's atmosphere floor
+                // reads the carrier's altitude (S1.7 `2026-12-08_0738`, a pad ghost switched to its
+                // orbit read below-atmosphere at 100 km).
                 if (AreElementsFinite(current) && !ReferenceEquals(current.Body, null))
+                {
                     state.HeldConic = current;
+                    RefreshCachedState(orbit, state);
+                }
                 return;
             }
             Elements e = state.HeldConic;
@@ -287,6 +295,17 @@ namespace Parsek
                 return;
             orbit.SetOrbit(e.Inclination, e.Eccentricity, e.SemiMajorAxis, e.Lan,
                 e.ArgumentOfPeriapsis, e.MeanAnomalyAtEpoch, e.Epoch, e.Body);
+            RefreshCachedState(orbit, state);
+        }
+
+        // The restored conic's cached state (altitude, position, velocity) is the carrier's until
+        // something propagates it: evaluate it at the last placed pose's UT (the recorded clock the
+        // conic's epoch is in), the instant the classifier's checks stand for.
+        private static void RefreshCachedState(Orbit orbit, PidState state)
+        {
+            if (!state.HasPose || double.IsNaN(state.UT) || double.IsInfinity(state.UT))
+                return;
+            orbit.UpdateFromUT(state.UT);
         }
 
         /// <summary>
