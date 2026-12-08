@@ -1061,14 +1061,40 @@ namespace Parsek
             // The TracedPath disjunct reads the single intent-sourced selector (Phase 5b collapsed the
             // flag-aware selection; the legacy side-channel is gone). Same selector the polyline Driver
             // routes on, so the marker decision never desyncs from the owned draw.
+            int frame = UnityEngine.Time.frameCount;
             directorTracedPathActive = Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(
-                ghostPid, UnityEngine.Time.frameCount);
+                ghostPid, frame);
             polylineOwning = IsPolylineOwningGhostPhase(ghostPid);
             iconSuppressed = IsIconSuppressed(ghostPid);
-            return ResolveMarkerDrawDecision(
+            bool hasPlacement = GhostIconPlacement.TryGetThisFrame(
+                ghostPid, frame, out GhostIconPlacement placement);
+            return ResolveMarkerDrawDecisionWithPlacement(
+                hasPlacement,
+                placement.Mode,
                 directorTracedPathActive,
                 polylineOwning,
                 iconSuppressed);
+        }
+
+        /// <summary>
+        /// PURE (map icons step 6): the plain-marker decision for a ghost with a map vessel. The
+        /// frame's placement record answers when there is one: the marker draws exactly on a
+        /// Fallback frame (<see cref="GhostIconPlacement.ShouldDrawPlainMarker"/>), so the stock icon
+        /// (Conic or Placed) and the plain marker never both draw for one ghost. A ghost the
+        /// placement pass did not see this frame keeps the superset rule
+        /// <see cref="ResolveMarkerDrawDecision"/>.
+        /// </summary>
+        internal static bool ResolveMarkerDrawDecisionWithPlacement(
+            bool hasPlacementThisFrame,
+            GhostIconMode mode,
+            bool directorTracedPathActive,
+            bool polylineOwning,
+            bool iconSuppressedLegacy)
+        {
+            return GhostIconPlacement.ShouldDrawPlainMarker(
+                hasPlacementThisFrame,
+                mode,
+                ResolveMarkerDrawDecision(directorTracedPathActive, polylineOwning, iconSuppressedLegacy));
         }
 
         private static double GetCurrentUTSafe()
@@ -1365,6 +1391,7 @@ namespace Parsek
             removeAllGhostVesselsDepth = 0;
             ghostMapVesselPids.Clear();
             ghostsWithSuppressedIcon.Clear();
+            GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
             ghostBodyFrameOrbitBounds.Clear();
@@ -1665,6 +1692,7 @@ namespace Parsek
 
             ghostMapVesselPids.Clear();
             ghostsWithSuppressedIcon.Clear();
+            GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
             ghostBodyFrameOrbitBounds.Clear();

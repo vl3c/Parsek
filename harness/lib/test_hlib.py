@@ -5116,7 +5116,15 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # S1.7-maprender-parity ENTERED on 2026-12-07 (todo MAP-ICON-POLYLINE-HEAD-PUBLISH: the
     # MapRender category gained PolylineHeadPublishInGameTest, `total=23` literal with the
     # split regexed, 22 / 1 predicted). It LEFT on its first green flight, 2026-12-07
-    # `_1834` 22 / 1.
+    # `_1834` 22 / 1, and RE-ENTERED the same day (todo MAP-ICON-ONE-PLACEMENT-RECORD: the
+    # category gained IconPlacementHandoffInGameTest, `total=24` literal with the split
+    # regexed, 23 / 1 predicted). It LEFT again on its first green flight, 2026-12-07
+    # `_2314` 23 / 1.
+    # CHEAT-1-cheat-menu-blocks ENTERED on 2026-12-07 (owner rulings 2026-12-07 on the Alt+F12
+    # cheat menu: the new CheatMenuBlocks category, `total=7` literal with the split regexed;
+    # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
+    # its first green flight, 2026-12-07 `_2231` 6 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
     }
@@ -16040,13 +16048,20 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1012 -> 1021 when the M-A7 recorder hooks landed above it in the same file;
         # 1021 -> 1079 (2026-08-28) when the line-blink TracedPath-handoff exemption
         # landed above it; 1079 -> 1089 (2026-11-24) when the lift-frame check landed
-        # above it. The raise site itself is unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1089",
+        # above it; 1089 -> 1100 (2026-12-07) when the placement record read of map
+        # icons step 6 landed above it. The raise site itself is unchanged each time.
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1100",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
-        # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1427",
+        # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
+        # (1427 -> 1488 on 2026-12-07, the Placed-pose check landed above it).
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1488",
                       self.raised.get("icon-teleport", []))
+        # A Placed icon away from its placement record's pose (map icons step 6,
+        # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
+        # with a PLACED-OFF-POSE lead.
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1438",
+                      self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities. The raise site itself is unchanged.
         self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:177",
@@ -16090,7 +16105,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:544"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:737"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2506")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2567")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -26686,11 +26701,31 @@ S17_FLOWN_BATCH_LINE_2026_11_24 = (
     " skipped=1 category=MapRender scene=FLIGHT")
 # MEASURED 2026-12-07 `_1834` (leased copy, PASS): PolylineHeadPublishInGameTest (todo
 # MAP-ICON-POLYLINE-HEAD-PUBLISH) moved the category to total=23; the first green flight
-# read the predicted split exactly, so the spec pins it whole again. Both lines below are
-# that flight's.
-S17_EXPECTED_BATCH_LINE = (
+# read the predicted split exactly. That flight's batch line is kept as
+# S17_FLOWN_BATCH_LINE_2026_12_07 and its head publish line below is measured.
+# MEASURED 2026-12-07 `_2314` (leased copy, PASS attempt 1): IconPlacementHandoffInGameTest
+# (map icons step 6, todo MAP-ICON-ONE-PLACEMENT-RECORD) moved the category to total=24;
+# the first green flight read the predicted split, and the four handoff lines below are
+# the ones it printed.
+S17_FLOWN_BATCH_LINE_2026_12_07 = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=23 passed=22 failed=0"
     " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_BATCH_LINE = (
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=24 passed=23 failed=0"
+    " skipped=1 category=MapRender scene=FLIGHT")
+S17_EXPECTED_HANDOFF_PLACED_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=line pid=3303111989 mode=Placed"
+    " lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
+S17_EXPECTED_HANDOFF_CONIC_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=conic-2 pid=3303111989 mode=Conic"
+    " lineActive=True drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False"
+    " orbitFinite=True")
+S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-early pid=2380182240"
+    " mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
+S17_EXPECTED_HANDOFF_TERMINAL_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: terminal pid=2380182240"
+    " branch=terminal-visible pose=Recorded staleMeters=920600 placedMeters=0.000")
 S17_EXPECTED_HEAD_PUBLISH_LINE = (
     "[Parsek][INFO][TestRunner] PolylineHeadPublish: bodyFixed compared=5 maxErr=0.160m"
     " anchoredFrames=0 lastRead=point; anchored compared=5 maxErr=0.523m anchoredFrames=5"
@@ -26745,7 +26780,11 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_MEASURED_REAIM_LINE, S17_MEASURED_BATCH_SKIP_LINE,
                          S17_MEASURED_BATCH_LINE,
                          S17_EXPECTED_ICON_REVEAL_LINE,
-                         S17_EXPECTED_HEAD_PUBLISH_LINE)) + "\n"
+                         S17_EXPECTED_HEAD_PUBLISH_LINE,
+                         S17_EXPECTED_HANDOFF_PLACED_LINE,
+                         S17_EXPECTED_HANDOFF_CONIC_LINE,
+                         S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE,
+                         S17_EXPECTED_HANDOFF_TERMINAL_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
@@ -26753,12 +26792,26 @@ class MapRenderParityScenarioTests(unittest.TestCase):
             self.assertIsNone(re.search(pat, log),
                               "forbidden pattern matches a CLEAN log: %s" % pat)
 
+    def test_the_terminal_handoff_pattern_reds_on_a_vacuous_shape(self):
+        pat = next(p for p in self.required if "IconPlacementHandoff: terminal" in p)
+        self.assertIsNotNone(re.search(pat, S17_EXPECTED_HANDOFF_TERMINAL_LINE))
+        good = S17_EXPECTED_HANDOFF_TERMINAL_LINE
+        for bad, why in (
+                (good.replace("staleMeters=920600", "staleMeters=12"),
+                 "a seed conic within metres of the recorded pose proves nothing"),
+                (good.replace("branch=terminal-visible", "branch=visible-body-frame"),
+                 "a ghost off the terminal branch is not the Mun 4 shape"),
+                (good.replace("pose=Recorded", "pose=Tail"),
+                 "a pose from an orbit tail is not the recorded pose")):
+            self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
+
     def test_the_pinned_tally_reds_on_any_drift(self):
         pat = next(p for p in self.required if "passed=" in p)
         self.assertIsNotNone(re.search(pat, S17_MEASURED_BATCH_LINE))
-        # The split is pinned whole (first flight at total=23, 2026-12-07 `_1834`), so a
-        # test that flips to Skip at this total reds too.
         for bad, why in (
+                ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
+                 "category=MapRender scene=FLIGHT",
+                 "the pre-step-6 tally, i.e. the icon placement handoff cell removed"),
                 ("BATCH_COMPLETE v1 total=22 passed=21 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-2026-12-07 tally, i.e. the head publish cell removed"),
@@ -26767,16 +26820,38 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                 ("BATCH_COMPLETE v1 total=21 passed=20 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT",
                  "the pre-2026-11-24 tally, i.e. the icon reveal cell removed"),
-                ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
+                ("BATCH_COMPLETE v1 total=25 passed=24 failed=0 skipped=1 "
                  "category=MapRender scene=FLIGHT", "a newly added MapRender test"),
-                ("BATCH_COMPLETE v1 total=23 passed=0 failed=0 skipped=23 "
+                ("BATCH_COMPLETE v1 total=24 passed=0 failed=0 skipped=24 "
                  "category=MapRender scene=FLIGHT", "an all-skip batch at this total"),
-                ("BATCH_COMPLETE v1 total=23 passed=21 failed=0 skipped=2 "
-                 "category=MapRender scene=FLIGHT", "a test flipped to Skip"),
-                ("BATCH_COMPLETE v1 total=23 passed=22 failed=1 skipped=0 "
+                ("BATCH_COMPLETE v1 total=24 passed=22 failed=0 skipped=2 "
+                 "category=MapRender scene=FLIGHT", "a test that stands down to Skip"),
+                ("BATCH_COMPLETE v1 total=24 passed=23 failed=1 skipped=0 "
                  "category=MapRender scene=FLIGHT", "a failing test"),
-                ("BATCH_COMPLETE v1 total=23 passed=22 failed=0 skipped=1 "
+                ("BATCH_COMPLETE v1 total=24 passed=23 failed=0 skipped=1 "
                  "category=MapRender scene=TRACKSTATION", "a FLIGHT/TS host change")):
+            self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
+
+    def test_the_handoff_arms_red_when_a_step_draws_wrong(self):
+        placed = next(p for p in self.required if "step=line" in p)
+        conic = next(p for p in self.required if "step=conic-2" in p)
+        self.assertIsNotNone(re.search(placed, S17_EXPECTED_HANDOFF_PLACED_LINE))
+        self.assertIsNotNone(re.search(conic, S17_EXPECTED_HANDOFF_CONIC_LINE))
+        for pat, good, repl, why in (
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("mode=Placed", "mode=Fallback"),
+                 "the line step fell back to the plain marker"),
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("lineActive=False", "lineActive=True"),
+                 "the stock line drew on a Placed frame"),
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("marker=False", "marker=True"),
+                 "the plain marker drew beside the stock icon"),
+                (placed, S17_EXPECTED_HANDOFF_PLACED_LINE, ("orbitFinite=True", "orbitFinite=False"),
+                 "the Placed reseed left a NaN orbit"),
+                (conic, S17_EXPECTED_HANDOFF_CONIC_LINE, ("drawMode=REDRAW_AND_RECALCULATE", "drawMode=OFF"),
+                 "the draw mode was not restored on the conic"),
+                (conic, S17_EXPECTED_HANDOFF_CONIC_LINE, ("mode=Conic", "mode=Placed"),
+                 "the ghost never went back to its conic")):
+            bad = good.replace(*repl)
+            self.assertNotEqual(bad, good)
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
     def test_the_head_publish_arm_reds_when_the_cell_proves_nothing(self):

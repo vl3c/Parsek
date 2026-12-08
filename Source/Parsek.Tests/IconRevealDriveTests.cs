@@ -90,6 +90,13 @@ namespace Parsek.Tests
             Assert.True(GhostMapPresence.ResolveMarkerDrawDecision(
                 directorTracedPathActive: false, polylineOwning: false,
                 iconSuppressedLegacy: GhostMapPresence.IsIconSuppressed(Pid)));
+            // Step 6: with a placement record the record decides. A refused reveal on a conic branch
+            // is off the conic; the pass places the icon from the resolver (no marker) or, with no
+            // pose, falls back (marker, no stock icon).
+            Assert.False(GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, GhostIconMode.Placed, false, false, GhostMapPresence.IsIconSuppressed(Pid)));
+            Assert.True(GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, GhostIconMode.Fallback, false, false, GhostMapPresence.IsIconSuppressed(Pid)));
             Assert.Contains(logLines, l => l.Contains("[GhostOrbitIcon]")
                 && l.Contains("Icon reveal refused") && l.Contains("pid=70011")
                 && l.Contains("branch=visible-body-frame") && l.Contains("hasDriver=True"));
@@ -155,8 +162,10 @@ namespace Parsek.Tests
         /// drawIcons and let the drive, not the branch, take the pid out of the suppressed set.
         /// </summary>
         [Theory]
-        [InlineData("if (appliedBoundsCoverHead", "\"director-stockconic-visible\",\n                    line.active", false)]
-        [InlineData("\"stale-segment-awaiting-reseed\"", "\"visible-body-frame\",\n                    line.active", true)]
+        // Step 6 moved the branches into ClassifyLineBranch, which writes a decision record; each
+        // branch now ends at its d.Reason assignment instead of the old LogOrbitLineDecision call.
+        [InlineData("if (appliedBoundsCoverHead", "d.Reason = \"director-stockconic-visible\"", false)]
+        [InlineData("\"stale-segment-awaiting-reseed\"", "d.Reason = \"visible-body-frame\"", true)]
         public void ShowBranches_AskTheRevealBeforeShowing(string from, string to, bool mayRemoveWithoutBounds)
         {
             string src = StripComments(ReadParsekSource("Patches/GhostOrbitLinePatch.cs"));
@@ -229,6 +238,10 @@ namespace Parsek.Tests
             Assert.True(lift >= 0 && check > lift);
             string gate = src.Substring(lift, check - lift);
             Assert.Contains("if (suppressionLifted", gate);
+            // A Placed lift (map icons step 6) sits at its record pose, never on a seed conic: the
+            // Placed re-apply records no propagate UT, so without this conjunct every Placed lift
+            // with a fresh StockConic seed would be judged against that seed.
+            Assert.Contains("&& !placedThisFrame", gate);
             // Freshness 0: a record of an earlier frame is not a placement on the lift frame.
             Assert.Contains("!GhostMapPresence.TryGetFreshIconDrivePropagateUT(", gate);
             Assert.Contains("pid, frame, 0, out _", gate);

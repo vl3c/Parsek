@@ -474,7 +474,7 @@ keys = [
     "Parsek.FarWatchController::TickFollow",
     "Parsek.GameAction::DeserializeFrom",
     "Parsek.GameAction::SerializeInto",
-    "Parsek.GameActionDisplay::GetDescription",
+    "Parsek.GameActionDisplay::GetDescriptionCore",
     "Parsek.GameStateEventDisplay::GetDisplayDescription",
     "Parsek.GhostPlaybackEngine::LogUnitTransitionIfChanged",
     "Parsek.GhostPlaybackEngine::TryUpdateLoopSyncedDebris",

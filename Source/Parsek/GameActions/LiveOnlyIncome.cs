@@ -19,8 +19,18 @@ namespace Parsek
     /// corrections use, so it stays on the adjustment path. A reason that names any converted
     /// stock channel (contracts, vessels, strategies, science, structures, R&amp;D, crew,
     /// progression) is never income either, even from a mod: the ledger cannot tell a mod's
-    /// payment under such a reason from stock's. A loss is never income. Pool differences an
-    /// older save brings stay adjustment rows (3.13).</para>
+    /// payment under such a reason from stock's. A loss under a mod's or a mission's reason
+    /// is not filed. Pool differences an older save brings stay adjustment rows (3.13).</para>
+    ///
+    /// <para>Cheats (owner ruling 2026-12-07: a rewind undoes every cheat change to money,
+    /// science and reputation). Every change stock applies under <c>Cheating</c>, up or down,
+    /// through the Add path (the Alt+F12 menu's buttons) or the Set path (the debug console's
+    /// <c>/funds</c>, <c>/science</c>, <c>/reputation</c> and <c>/b4d455</c>, which run no
+    /// currency query), is filed at the moment it happens from the currency's changed event,
+    /// at the amount stock applied (<see cref="BuildCheatChangeRow"/>): a gain as the income
+    /// row above, a loss as its spending counterpart. The currency query door files nothing
+    /// for <c>Cheating</c>, so no change is filed twice, and the pool measurement then finds
+    /// nothing left to adjust.</para>
     /// </summary>
     internal static class LiveOnlyIncome
     {
@@ -111,6 +121,12 @@ namespace Parsek
         {
             if (!IsUnconvertedReason(reason))
                 return;
+            if (IsCheatReason(reason))
+            {
+                ParsekLog.VerboseRateLimited(Tag, "cheat-query",
+                    "Cheating currency query: nothing filed here - the changed event files the amount stock applied");
+                return;
+            }
             List<GameAction> rows = BuildRows(reason, query, ut);
             if (rows.Count == 0)
             {
@@ -122,6 +138,97 @@ namespace Parsek
             LedgerOrchestrator.OnLiveOnlyIncome(ut, rows, reason.ToString());
         }
 
+        /// <summary>The stock reason of a cheat (the Alt+F12 menu and the debug console).</summary>
+        internal static readonly string CheatReason = TransactionReasons.Cheating.ToString();
+
+        /// <summary>Pure: true for exactly stock's <c>Cheating</c> reason.</summary>
+        internal static bool IsCheatReason(TransactionReasons reason)
+        {
+            return reason == TransactionReasons.Cheating;
+        }
+
+        /// <summary>
+        /// Pure: the live-only row for one cheat change of <paramref name="pool"/> by
+        /// <paramref name="delta"/> (new value minus old, as stock applied it), or null below
+        /// <see cref="MinAmount"/> or for a non-finite delta. Gains: <c>FundsEarning</c> /
+        /// <c>Other</c>, an uncapped subject-less <c>ScienceLabEarning</c>, a
+        /// <c>ReputationEarning</c> / <c>LiveOnly</c>. Losses (positive magnitudes):
+        /// <c>FundsSpending</c> / <c>LiveOnly</c>, a node-less <c>ScienceSpending</c>, a
+        /// <c>ReputationPenalty</c> / <c>LiveOnly</c>. Reputation rows carry the post-curve
+        /// amount and are applied as stored.
+        /// </summary>
+        internal static GameAction BuildCheatChangeRow(StockPool pool, double delta, double ut)
+        {
+            if (double.IsNaN(delta) || double.IsInfinity(delta) || Math.Abs(delta) < MinAmount)
+                return null;
+            float magnitude = (float)Math.Abs(delta);
+            bool gain = delta > 0.0;
+            var row = new GameAction { UT = ut, IncomeReason = CheatReason };
+            switch (pool)
+            {
+                case StockPool.Funds:
+                    if (gain)
+                    {
+                        row.Type = GameActionType.FundsEarning;
+                        row.FundsAwarded = magnitude;
+                        row.FundsSource = FundsEarningSource.Other;
+                    }
+                    else
+                    {
+                        row.Type = GameActionType.FundsSpending;
+                        row.FundsSpent = magnitude;
+                        row.FundsSpendingSource = FundsSpendingSource.LiveOnly;
+                    }
+                    return row;
+                case StockPool.Science:
+                    if (gain)
+                    {
+                        row.Type = GameActionType.ScienceLabEarning;
+                        row.ScienceAwarded = magnitude;
+                    }
+                    else
+                    {
+                        row.Type = GameActionType.ScienceSpending;
+                        row.Cost = magnitude;
+                    }
+                    return row;
+                case StockPool.Reputation:
+                    if (gain)
+                    {
+                        row.Type = GameActionType.ReputationEarning;
+                        row.NominalRep = magnitude;
+                        row.RepSource = ReputationSource.LiveOnly;
+                    }
+                    else
+                    {
+                        row.Type = GameActionType.ReputationPenalty;
+                        row.NominalPenalty = magnitude;
+                        row.RepPenaltySource = ReputationPenaltySource.LiveOnly;
+                    }
+                    return row;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// Called by the recorder's funds / science / reputation changed doors for a change
+        /// under <c>Cheating</c> (after their replay stand-down): files its live-only row, if
+        /// any. Returns true when a row was filed.
+        /// </summary>
+        internal static bool CaptureCheatChange(StockPool pool, double delta, double ut)
+        {
+            GameAction row = BuildCheatChangeRow(pool, delta, ut);
+            if (row == null)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"Cheat {pool} change {delta.ToString("R", IC)} below {MinAmount.ToString("R", IC)} - nothing filed");
+                return false;
+            }
+            LedgerOrchestrator.OnLiveOnlyIncome(ut, new List<GameAction> { row }, CheatReason);
+            return true;
+        }
+
         /// <summary>
         /// Pure: a row a time-travel load to <paramref name="loadedUT"/> drops: one captured
         /// after the loaded clock (<see cref="LedgerHeldWindow.CaptureMomentUT"/>, so a row
@@ -129,7 +236,24 @@ namespace Parsek
         /// </summary>
         internal static bool ShouldDrop(GameAction row, double loadedUT)
         {
-            return row != null && row.IsLiveOnlyIncome && LedgerHeldWindow.CaptureMomentUT(row) > loadedUT;
+            return ShouldDrop(row, loadedUT, null);
+        }
+
+        /// <summary>
+        /// Pure: <see cref="ShouldDrop(GameAction, double)"/>, except that the live-only
+        /// KerbalHire row of a kerbal the debug menu made (<see cref="CheatKerbalCreation"/>)
+        /// is kept when <paramref name="flownByCommittedRecording"/> names him: a committed
+        /// flight carried him, so the row stays as the record of how he was made (the reached
+        /// row makes him again, as made: <c>KerbalsModule.PromoteReachedCommittedHires</c>).
+        /// </summary>
+        internal static bool ShouldDrop(GameAction row, double loadedUT, Func<string, bool> flownByCommittedRecording)
+        {
+            if (row == null || !row.IsLiveOnlyIncome || !(LedgerHeldWindow.CaptureMomentUT(row) > loadedUT))
+                return false;
+            if (row.Type == GameActionType.KerbalHire && flownByCommittedRecording != null
+                && !string.IsNullOrEmpty(row.KerbalName) && flownByCommittedRecording(row.KerbalName))
+                return false;
+            return true;
         }
 
         /// <summary>
@@ -182,7 +306,24 @@ namespace Parsek
                 return 0;
             }
 
-            List<GameAction> removed = Ledger.RemoveWhere(row => ShouldDrop(row, loadedUT), "live-only income");
+            // The kerbals the last walk saw on a committed recording (KerbalAssignment rows of
+            // the effective recordings); the in-memory ledger and recordings outlive the load.
+            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
+            int keptMadeKerbals = 0;
+            Func<string, bool> flown = name => kerbals != null && kerbals.IsKerbalInAnyRecording(name);
+            List<GameAction> removed = Ledger.RemoveWhere(row =>
+            {
+                bool drop = ShouldDrop(row, loadedUT, flown);
+                if (!drop && row != null && row.Type == GameActionType.KerbalHire && ShouldDrop(row, loadedUT))
+                {
+                    keptMadeKerbals++;
+                    ParsekLog.Info(Tag,
+                        $"Kept live-only {row.Type} for '{row.KerbalName}' id={row.ActionId ?? "(none)"} " +
+                        $"ut={row.UT.ToString("R", IC)} after the loaded UT: a committed recording flew him, " +
+                        "so the row stays and makes him again as made when the clock reaches it");
+                }
+                return drop;
+            }, "live-only income");
             var dropped = new List<string>();
             for (int i = 0; i < removed.Count; i++)
             {
@@ -195,15 +336,26 @@ namespace Parsek
                         $"reason={row.IncomeReason} ut={row.UT.ToString("R", IC)} (after the loaded UT)");
             }
             int forgotten = StockPoolReference.ForgetCounted(dropped);
-            if (removed.Count > 0)
+            if (removed.Count > 0 || keptMadeKerbals > 0)
                 ParsekLog.Info(Tag,
                     $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: dropped " +
                     $"{removed.Count.ToString(IC)} live-only income row(s) earned after it " +
-                    $"(reference rows forgotten={forgotten.ToString(IC)})");
+                    $"(reference rows forgotten={forgotten.ToString(IC)} " +
+                    $"keptMadeKerbals={keptMadeKerbals.ToString(IC)})");
             else
                 ParsekLog.Verbose(Tag,
                     $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: no live-only income after it");
             return removed.Count;
+        }
+
+        /// <summary>Pure: true for a live-only loss row (a spending or penalty type).</summary>
+        internal static bool IsLoss(GameAction row)
+        {
+            if (row == null || !row.IsLiveOnlyIncome)
+                return false;
+            return row.Type == GameActionType.FundsSpending
+                || row.Type == GameActionType.ScienceSpending
+                || row.Type == GameActionType.ReputationPenalty;
         }
 
         /// <summary>Pure: the amount text of a live-only row, e.g. <c>funds=500</c>.</summary>
@@ -214,8 +366,14 @@ namespace Parsek
             switch (row.Type)
             {
                 case GameActionType.FundsEarning: return "funds=" + row.FundsAwarded.ToString("R", IC);
+                case GameActionType.FundsSpending: return "funds=-" + row.FundsSpent.ToString("R", IC);
                 case GameActionType.ScienceLabEarning: return "science=" + row.ScienceAwarded.ToString("R", IC);
-                case GameActionType.ReputationEarning: return "nominalRep=" + row.NominalRep.ToString("R", IC);
+                case GameActionType.ScienceSpending: return "science=-" + row.Cost.ToString("R", IC);
+                case GameActionType.ReputationEarning:
+                    return (row.RepSource == ReputationSource.LiveOnly ? "rep=" : "nominalRep=")
+                        + row.NominalRep.ToString("R", IC);
+                case GameActionType.ReputationPenalty: return "rep=-" + row.NominalPenalty.ToString("R", IC);
+                case GameActionType.KerbalHire: return "kerbal=" + (row.KerbalName ?? "(none)");
                 default: return row.Type.ToString();
             }
         }

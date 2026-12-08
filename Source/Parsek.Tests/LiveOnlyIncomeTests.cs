@@ -158,7 +158,7 @@ namespace Parsek.Tests
         [Fact]
         public void Capture_FilesStockAppliedUntaggedRows_AtTheEventUT()
         {
-            LiveOnlyIncome.Capture(TransactionReasons.Cheating,
+            LiveOnlyIncome.Capture(TransactionReasons.Mission,
                 new StrategyConversionQuery { InputFunds = 25000 }, 400.25);
             GameAction row = Ledger.Actions.Single(a => a.IsLiveOnlyIncome);
             Assert.Equal(GameActionType.FundsEarning, row.Type);
@@ -167,7 +167,7 @@ namespace Parsek.Tests
             Assert.False(row.ParsekAuthored);
             Assert.True(row.CaptureSequence > 0);
             Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("Live-only income filed")
-                && l.Contains("funds=25000") && l.Contains("reason=Cheating"));
+                && l.Contains("funds=25000") && l.Contains("reason=Mission"));
 
             logLines.Clear();
             LiveOnlyIncome.Capture(TransactionReasons.ContractReward,
@@ -175,13 +175,25 @@ namespace Parsek.Tests
             Assert.Single(Ledger.Actions.Where(a => a.IsLiveOnlyIncome));
         }
 
+        // catches: a cheat filed twice, once from its currency query and once from its changed
+        // event (owner ruling 2026-12-07: the changed event files it, at the amount stock applied).
+        [Fact]
+        public void Capture_CheatingQuery_FilesNothing_TheChangedEventFilesIt()
+        {
+            LiveOnlyIncome.Capture(TransactionReasons.Cheating,
+                new StrategyConversionQuery { InputFunds = 25000, InputScience = 3, InputReputation = 2 }, 400);
+            Assert.DoesNotContain(Ledger.Actions, a => a.IsLiveOnlyIncome);
+            Assert.Contains(logLines, l => l.Contains("[LiveOnlyIncome]")
+                && l.Contains("Cheating currency query: nothing filed here"));
+        }
+
         // catches: a rewind keeping income earned after the loaded moment, or the next update
         // carrying it back as a removed row's adjustment.
         [Fact]
         public void TimeTravelLoad_DropsIncomeAfterTheLoadedUT_AndTheReferenceForgetsIt()
         {
-            LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 100 }, 50);
-            LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 200 }, 150);
+            LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 100 }, 50);
+            LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 200 }, 150);
             string lateId = Ledger.Actions.Single(a => a.IsLiveOnlyIncome && a.UT == 150).ActionId;
             StockPoolReference.Funds.Counted[lateId] = new CountedRow { Effect = 200, Stepped = 200 };
 
@@ -312,8 +324,8 @@ namespace Parsek.Tests
             GroupHierarchyStore.ResetGroupsForTesting();
             try
             {
-                LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 100 }, 300);
-                LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 900 }, 800);
+                LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 100 }, 300);
+                LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 900 }, 800);
                 string lateId = Ledger.Actions.Single(a => a.IsLiveOnlyIncome && a.UT == 800).ActionId;
                 ReconciliationBundle bundle = ReconciliationBundle.Capture();
 

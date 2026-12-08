@@ -1068,7 +1068,7 @@ namespace Parsek
                 if (hiresToMake.Count > 0)
                 {
                     KerbalsModule.PromoteReachedCommittedHires(
-                        HighLogic.CurrentGame?.CrewRoster, hiresToMake);
+                        HighLogic.CurrentGame?.CrewRoster, hiresToMake, actions);
                 }
             });
 

@@ -1,0 +1,114 @@
+schema = 1
+id = "CHEAT-1-cheat-menu-blocks"
+tier = "nightly"
+# =====================================================================================
+# CHEAT-1: THE ALT+F12 CHEAT MENU AND THE DEBUG CONSOLE AGAINST PARSEK, LIVE (owner rulings
+# 2026-12-07: a rewind undoes every cheat change to money, science and reputation; Hack
+# Gravity is refused; a ghost is never a Rendezvous or /switch target). AUTHORED 2026-12-07 in
+# a cloud session, NEVER FLOWN.
+#
+# WHAT IT COVERS: the in-game `CheatMenuBlocks` category
+# (`Source/Parsek/InGameTests/CheatMenuBlocksInGameTests.cs`) on a vessel-less career at the
+# Space Center. xUnit proves every decision headless; these cells prove what only live KSP
+# has:
+#   - EveryCheatPatchBindsToItsStockTarget (any scene): Harmony.GetPatchInfo on each stock
+#     target (console /switch, Rendezvous, Comets Kill, Hack Gravity x3, RebuildContracts,
+#     Contract.Cancel / Complete, the two debug contract-complete callers, Create kerbal,
+#     PostOrbitSet) lists Parsek's own patch class. `Cheat patch binding: bound=13/13`.
+#   - Funds / Science / ReputationCheatsFileOneLiveOnlyRowEach (SPACECENTER): stock's own
+#     Add (+/-) and Set under `Cheating`, each change one untagged live-only row at the amount
+#     stock applied, a full RecalculateAndPatch after each with no StockPoolAdjustment (sent to
+#     the test sink) and the pool kept; rows, events and the pool reference restored after.
+#   - HackGravityWidgetLeavesGravityAlone (any scene): the debug screen's HackGravity widget
+#     (live, or the prefab FindObjectsOfTypeAll returns) driven through its own toggle, slider
+#     and SetGravityFactor; GeeASL unchanged on every body. SKIPS when no widget is loaded.
+#   - RegenerateContractsDecisionReadsTheLiveIndex (SPACECENTER): the RebuildContracts
+#     decision on the live Active contracts and the live committed-future index (stock's
+#     RebuildContracts itself is not called).
+#   - RendezvousWithAGhostIsRefused (FLIGHT): scene-skipped here (attribute floor 1); it
+#     needs a ghost map vessel in flight and no committed lane hosts one yet.
+#
+# THE HOST: `fresh-career` (H48's): career singletons, no vessel (LoadGame lands at the
+# Space Center), no recording, no Active contract, a ledger with nothing to adjust.
+#
+# PINS: total=7 is attribute-exact (7 `[InGameTest(Category = "CheatMenuBlocks")]`; 2 any
+# scene, 4 SPACECENTER, 1 FLIGHT). The split is interim (`passed=[1-9][0-9]*`): predicted
+# passed=6 skipped=1 when a HackGravity widget is loaded at the Space Center, passed=5
+# skipped=2 when none is (the one fact this lane exists to learn first). Pinned whole off the
+# first flight, 2026-12-07_2231: passed=6 skipped=1 (the widget is loaded; the FLIGHT cell skips). The cycle lines are pinned exactly for
+# funds and science (the amounts are the cheats' own); reputation's Add amounts pass stock's
+# curve (so its Set steps start off the curve's remainder) and are regexed.
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - `bound=N/13` with an `unbound=[...]` list: a cheat patch did not bind on KSP 1.12.5
+#     (the Harmony startup line `Harmony patches applied: ... failed` names it too).
+#   - a cycle red on `exactly one ledger row`: either the changed door filed nothing (the
+#     `Cheat <pool> change ... is filed as a live-only` line is absent) or the currency query
+#     door also filed (two rows; `Live-only income filed` twice for one change).
+#   - a cycle red on `no ... StockPoolAdjustment`: the walk did not explain the cheat change;
+#     read the `PatchFunds` / `PatchScience` / `PatchReputation` measurement line.
+#   - a Skip naming "already disagrees with the ledger": the host's pools drift before any
+#     cheat; a host or boot finding, not a cheat one.
+#
+# FAST-LANE CHECKLIST: (1) reuse: H48's boot verbatim, no flight; (2) no waits beyond the
+# cells' own two-frame yields; (3)-(5) no dwell, burn or coast; (6) retry `once`; (7)
+# recordings 0..0; (8) nightly: a KSC boot plus one batch, about 2-3 min expected; (9)
+# flight_efficiency.py after the first green flight.
+#
+# FLY IT: on the PC, with the turn or a copy lease, from this worktree:
+#   python harness/provision/provision.py --profile stock-minimal   (or --lease)
+#   python harness/run.py --id CHEAT-1-cheat-menu-blocks             (add --lease when leased)
+# =====================================================================================
+description = "Run the in-game CheatMenuBlocks category on a vessel-less career at the Space Center: every cheat-menu patch binds to its stock target, stock's own Add and Set under Cheating file one live-only row per funds, science and reputation change with nothing left for the recalculation to adjust, the Hack Gravity widget leaves gravity alone, and Regenerate contracts reads the live committed-future index."
+instanceProfile = "stock-minimal"
+tags = ["CHEAT-1", "ingame-batch", "career", "ledger", "cheats", "live-only", "action-blocking"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "CheatMenuBlocks" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "science", "reputation", "action-blocking"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # total=7 attribute-exact; split pinned whole off the first flight (2026-12-07_2231, 6 / 1).
+  "BATCH_COMPLETE v1 total=7 passed=6 failed=0 skipped=1 category=CheatMenuBlocks scene=SPACECENTER",
+  "\\[CheatMenuBlocksTest\\] Cheat patch binding: bound=13/13",
+  "\\[CheatMenuBlocksTest\\] Cheat funds cycle: rows=4 amounts=\\[\\+12345 -12345 \\+777 -777\\] reason=Cheating adjustments=0",
+  "\\[CheatMenuBlocksTest\\] Cheat science cycle: rows=4 amounts=\\[\\+25 -25 \\+7\\.5 -7\\.5\\] reason=Cheating adjustments=0",
+  "\\[CheatMenuBlocksTest\\] Cheat reputation cycle: rows=4 amounts=\\[\\+[0-9.]+ -[0-9.]+ [+-][0-9.]+ [+-][0-9.]+\\] reason=Cheating adjustments=0",
+  "\\[CheatMenuBlocksTest\\] Regenerate contracts allowed on the live index: active=[0-9]+ blockers=0",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[CheatMenuBlocksTest\\] Cheat \\w+ cycle cleanup: the restoring recalculation wanted",
+]
+
+[runtime]
+# H48's 720 (the H7-H20 convention, and its inherited flaw: LoadGame and RunTests each wait
+# up to 660 s, so a seam TIMEOUT can surface as a harness KILL).
+budgetSeconds = 720
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

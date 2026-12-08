@@ -188,14 +188,28 @@ namespace Parsek
             CelestialBody body = orbit != null ? orbit.referenceBody : null;
             if (orbit == null || body == null)
                 return IsSurfaceSituation(v.situation) ? Vessel.Situations.SUB_ORBITAL : v.situation;
-            // Per frame: stock's own test (Vessel.updateSituation), so the ghost keeps the load /
-            // unload / pack ranges stock gives it (GetSituationRanges). At creation the vessel's
-            // staticPressurekPa has not been measured at its own position yet (a ghost made near
-            // a vessel in an atmosphere read FLYING for one frame), so the orbit's own altitude
-            // at the current UT answers instead.
-            bool insideAtmosphere = atCreate
-                ? IsInsideAtmosphereByOrbit(orbit, body)
-                : v.staticPressurekPa > 0.0;
+            // Per frame (map icons step 6): the placement pass's pose answers, by its own body and
+            // altitude, when it placed the ghost this frame or the one before; otherwise the
+            // orbit's own altitude at the current UT does. Never staticPressurekPa: stock measures
+            // it at the vessel's transform, which for a ghost is wherever its icon was last put
+            // (a ghost made near a vessel in an atmosphere read FLYING for one frame).
+            bool havePose = false;
+            bool poseBodyHasAtmosphere = false;
+            double poseAltitude = double.NaN;
+            double poseAtmosphereDepth = 0.0;
+            if (!atCreate
+                && GhostIconPlacement.TryGetLatest(v.persistentId, out GhostIconPlacement placement)
+                && placement.HasPose && (object)placement.Body != null
+                && GhostIconPlacement.IsFreshForDrive(placement.Frame, UnityEngine.Time.frameCount))
+            {
+                havePose = true;
+                poseBodyHasAtmosphere = placement.Body.atmosphere;
+                poseAltitude = placement.Altitude;
+                poseAtmosphereDepth = placement.Body.atmosphereDepth;
+            }
+            bool insideAtmosphere = GhostIconPlacement.ResolveInsideAtmosphere(
+                havePose, poseBodyHasAtmosphere, poseAltitude, poseAtmosphereDepth,
+                havePose ? false : IsInsideAtmosphereByOrbit(orbit, body));
             return Resolve(insideAtmosphere, orbit.eccentricity, orbit.ApR,
                 body.sphereOfInfluence, orbit.PeA, body.atmosphere, body.atmosphereDepth);
         }

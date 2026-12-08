@@ -2047,9 +2047,18 @@ namespace Parsek
         /// (empty => no overlap). This is a higher-level invariant check independent of what the patch
         /// intended, so it catches a proto draw leaking through during polyline ownership for any
         /// reason. Unknown tokens are skipped (the line facet stays dormant until real line.active
-        /// truth exists; the drawIcons facet is live now).</summary>
+        /// truth exists; the drawIcons facet is live now).
+        ///
+        /// <para><paramref name="placementMode"/> is this frame's placement record for the ghost
+        /// (<see cref="GhostIconPlacement"/>, null when the placement pass did not record it this
+        /// frame). A <c>Placed</c> frame shows the stock icon (<c>OBJ</c>) at the pose the pass wrote
+        /// on Parsek's line on purpose, so that icon is not an overlap. The stock LINE being active
+        /// stays one in every mode, and so does any icon on a <c>Conic</c> / <c>Fallback</c> /
+        /// <c>Hidden</c> frame or with no record, and any icon set other than <c>OBJ</c> on a
+        /// <c>Placed</c> frame (the AP / PE nodes would sit on the carrier orbit).</para></summary>
         internal static string ReconcilePolylineOverlap(
-            bool polylineOwns, string actualLineActive, string actualDrawIcons)
+            bool polylineOwns, string actualLineActive, string actualDrawIcons,
+            GhostIconMode? placementMode)
         {
             if (!polylineOwns)
                 return string.Empty;
@@ -2057,10 +2066,112 @@ namespace Parsek
             bool? line = ParseTriBool(actualLineActive);
             if (line.HasValue && line.Value)
                 mismatch = AppendToken(mismatch, "orbit-line-active-while-polyline-owns");
-            if (!IsUnknownToken(actualDrawIcons) && actualDrawIcons != "NONE")
+            bool placedIcon = placementMode == GhostIconMode.Placed && actualDrawIcons == "OBJ";
+            if (!IsUnknownToken(actualDrawIcons) && actualDrawIcons != "NONE" && !placedIcon)
                 mismatch = AppendToken(mismatch,
-                    "proto-icon-shown-while-polyline-owns(drawIcons=" + actualDrawIcons + ")");
+                    "proto-icon-shown-while-polyline-owns(drawIcons=" + actualDrawIcons
+                    + ",mode=" + (placementMode.HasValue ? placementMode.Value.ToString() : "none")
+                    + ")");
             return mismatch ?? string.Empty;
+        }
+
+        /// <summary>Key of the body-orbit truth line on a Placed frame: the body alone.</summary>
+        internal const string PlacedCarrierOrbitToken = "placed-carrier";
+
+        /// <summary>
+        /// Pure: the change key of the probe's <c>body-orbit</c> truth line. A conic frame keys on the
+        /// body and the orbit's sma / ecc, so a rebind onto another orbit emits once. A <c>Placed</c>
+        /// frame (map icons step 6) keys on the body and <see cref="PlacedCarrierOrbitToken"/>: its
+        /// orbit is a carrier the Placed writer reseeds from the pose every frame, whose elements move
+        /// every frame without any rebind, so the line emits when the ghost becomes Placed, changes
+        /// body while Placed, or leaves Placed, never once per frame.
+        /// </summary>
+        internal static string BuildBodyOrbitTruthKey(string bodyName, double sma, double ecc, bool placedCarrier)
+        {
+            if (placedCarrier)
+                return bodyName + "|" + PlacedCarrierOrbitToken;
+            return bodyName + "|" + FormatDouble(sma, "F0") + "|" + FormatDouble(ecc, "F4");
+        }
+
+        /// <summary>Which check the probe runs on where a shown proto icon sits this frame.</summary>
+        internal enum IconPositionCheck
+        {
+            /// <summary>No position check (no orbit, the icon is suppressed, or its suppression
+            /// lifted this frame).</summary>
+            None = 0,
+
+            /// <summary>The icon against its own driven orbit (<c>icon-off-orbit</c>) and the orbit
+            /// parity lenses: the stock conic places and draws it.</summary>
+            OrbitReference = 1,
+
+            /// <summary>The icon against this frame's placement record pose: a <c>Placed</c> icon
+            /// sits where the placement pass put it, and its orbit is only a carrier (seeded from
+            /// that pose at the live clock, never drawn), so no orbit is a reference for it.</summary>
+            PlacedPose = 2,
+        }
+
+        /// <summary>
+        /// Pure: the position check for a ghost's proto icon this frame. A <c>Placed</c> record of
+        /// this frame always selects <see cref="IconPositionCheck.PlacedPose"/>, suppression lift
+        /// included (the pose is known on the lift frame too); otherwise the orbit reference is
+        /// checked only for a shown icon with an orbit that is not on its suppression-lift frame.
+        /// </summary>
+        internal static IconPositionCheck ResolveIconPositionCheck(
+            bool placedThisFrame, bool hasOrbit, bool iconSuppressed, bool suppressionLifted)
+        {
+            if (placedThisFrame)
+                return IconPositionCheck.PlacedPose;
+            if (!hasOrbit || iconSuppressed || suppressionLifted)
+                return IconPositionCheck.None;
+            return IconPositionCheck.OrbitReference;
+        }
+
+        /// <summary>Floor of the Placed-pose tolerance, metres.</summary>
+        internal const double PlacedIconPoseFloorMeters = 10.0;
+
+        /// <summary>
+        /// Relative part of the Placed-pose tolerance: 2^-21 of the icon's world distance from the
+        /// floating origin, eight times the float grid step of a Unity transform there (the vessel's
+        /// CoMD can be rebuilt from its transform), so a correct pose never reads as misplaced at
+        /// heliocentric distances.
+        /// </summary>
+        internal const double PlacedIconPoseRelativeTolerance = 1.0 / 2097152.0;
+
+        /// <summary>Pure: the Placed-pose tolerance for an icon at <paramref name="worldMagnitude"/>
+        /// metres from the floating origin.</summary>
+        internal static double PlacedIconPoseToleranceMeters(double worldMagnitude)
+        {
+            double rel = double.IsNaN(worldMagnitude) || double.IsInfinity(worldMagnitude)
+                ? 0.0
+                : Math.Abs(worldMagnitude) * PlacedIconPoseRelativeTolerance;
+            return Math.Max(PlacedIconPoseFloorMeters, rel);
+        }
+
+        /// <summary>
+        /// Pure: is a <c>Placed</c> icon away from the pose its placement record holds? The record
+        /// pose is body-relative; <paramref name="misplacedMeters"/> is the distance between the
+        /// icon's world position and the record body's position plus that pose, read on the same
+        /// frame. Skipped without a pose, on a NaN distance, on a floating-origin rebase frame (the
+        /// body and the vessel can be read on different sides of it) and on a time-jump settle
+        /// frame.
+        /// </summary>
+        internal static bool IsPlacedIconOffPose(
+            bool hasPose,
+            double misplacedMeters,
+            double toleranceMeters,
+            int currentFrame,
+            int floatingOriginShiftFrame,
+            bool timeJumpSettling)
+        {
+            if (!hasPose || timeJumpSettling)
+                return false;
+            if (double.IsNaN(misplacedMeters) || double.IsInfinity(misplacedMeters))
+                return false;
+            if (floatingOriginShiftFrame != int.MinValue
+                && currentFrame >= floatingOriginShiftFrame
+                && currentFrame - floatingOriginShiftFrame <= FloatingOriginSuppressionFrameWindow)
+                return false;
+            return misplacedMeters > toleranceMeters;
         }
 
         // "True"/"False" (bool.ToString) parse to the bool; any other token (e.g. "(field-missing)")

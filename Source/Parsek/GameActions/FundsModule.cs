@@ -555,6 +555,21 @@ namespace Parsek
         {
             // A strategy conversion leg is charged its cause's share (design 3.15 step 7).
             double cost = (double)action.FundsSpent * action.ConversionShare;
+
+            // A live-only cheat loss (owner ruling 2026-12-07) is no purchase: it removes what
+            // stock removed, so it is always affordable. Its float magnitude can round above
+            // the walk's double balance on a Set to 0, which is no shortfall.
+            if (action.IsLiveOnlyIncome)
+            {
+                runningBalance -= cost;
+                action.Affordable = true;
+                ParsekLog.Verbose(Tag,
+                    $"Live-only funds loss: -{cost.ToString("R", IC)}, " +
+                    $"reason={action.IncomeReason}, ut={action.UT.ToString("R", IC)}, " +
+                    $"runningBalance={runningBalance.ToString("R", IC)}");
+                return;
+            }
+
             if (SkipOwnedPurchase(action, cost))
                 return;
             bool affordable = runningBalance >= cost;

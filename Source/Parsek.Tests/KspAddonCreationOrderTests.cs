@@ -21,6 +21,11 @@ namespace Parsek.Tests
     {
         private static readonly string[] Expected =
         {
+            // The map icon placement pass (map icons step 6) subscribes to no GameEvents and
+            // does its work in LateUpdate under [DefaultExecutionOrder(-45)], which orders it
+            // against every other script whatever the creation order, so its first place
+            // cannot matter.
+            "Instantly once Parsek.GhostIconPlacementPass",
             "Instantly once Parsek.NoSaveSceneExitAddon",
             "Flight Parsek.ParsekFlight",
             "Instantly once Parsek.ParsekHarmony",

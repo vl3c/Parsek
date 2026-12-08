@@ -145,7 +145,7 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static void EnsureOrbitLine(OrbitRendererBase renderer)
+        internal static void EnsureOrbitLine(OrbitRendererBase renderer)
         {
             if (renderer.OrbitLine != null)
                 return;
@@ -156,7 +156,7 @@ namespace Parsek.InGameTests
             field.SetValue(renderer, args[0]);
         }
 
-        private static OrbitSegment BuildSegment(double effUT)
+        internal static OrbitSegment BuildSegment(double effUT)
         {
             return new OrbitSegment
             {
@@ -176,7 +176,7 @@ namespace Parsek.InGameTests
             };
         }
 
-        private static Recording BuildRecording(OrbitSegment seg)
+        internal static Recording BuildRecording(OrbitSegment seg)
         {
             var rec = new Recording
             {
