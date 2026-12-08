@@ -27,10 +27,8 @@ after ghosts=[] pids=[] bounds=[] bodyFrame=[] svTraj=[] svCached=[] holds=[] la
 == loop-out-of-window-teardown
 seed ghosts=[0:9004 ] pids=[9004 ] bounds=[9004:400-600 ] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[] counters=0/0/0
 -- tick ut=3500
-log [Parsek][WARN][GhostMap] RemoveGhostVesselForRecording: Die() threw for index=0: <die-message>
-log [Parsek][INFO][GhostMap] destroy: rec=(null) idx=0 vessel="(null)" source=None branch=(n/a) body=(none) ghostPid=9004 scene=TRACKSTATION reason=mission-loop-out-of-window
-log [Parsek][INFO][GhostMap] Removed tracking-station ghost #0 — UT 3500.0 reason=mission-loop-out-of-window
-after ghosts=[] pids=[] bounds=[] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[] counters=0/1/0
+log [Parsek][VERBOSE][GhostMap] Loop member map vessel kept hidden: #0 pass=tracking-station-refresh reason=mission-loop-out-of-window
+after ghosts=[0:9004 ] pids=[9004 ] bounds=[9004:400-600 ] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[] counters=0/0/0
 == suppressed-child-started
 seed ghosts=[0:9005 ] pids=[9005 ] bounds=[9005:400-600 ] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[] counters=0/0/0
 -- tick ut=500
