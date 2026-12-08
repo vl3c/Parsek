@@ -150,9 +150,11 @@ Fix: one shared decision, `MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(r
 
 ---
 
-## CHEAT-CREATED-KERBAL-NAME-CLASH: a kerbal created with the debug menu may reuse an applicant's name [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY review; open; crew, low]
+## ~~CHEAT-CREATED-KERBAL-NAME-CLASH~~: a kerbal created with the debug menu may reuse an applicant's name [FILED 2026-12-07 from the CHEAT-MENU-COMPATIBILITY review; FIXED 2026-12-08, branch `cheat-leftovers` (1.0.5); xUnit `CheatKerbalCreationTests.ReachedHire_ApplicantUnderAMadeKerbalsName_IsGivenTheMadeStats`, `ReachedHire_LiveWrapper_GivesAPromotedApplicantTheCreationRowsStats`; crew, low]
 
 `CheatKerbalCreation` files the new kerbal by name. If stock's applicant pool later offers the same name (after the created kerbal was dropped by a rewind), the hire row of the created kerbal and the applicant's can share a name key. Not seen; check `KerbalsModule` keys a re-hire by the later row.
+
+Confirmed by decompile (KSP 1.12.5), one real case. `ScreenKerbalCreate` names the made kerbal with `CrewGenerator.GetRandomName`, the same generator `KerbalRoster.AddApplicant` / `GetNewKerbal` use, and stock avoids only names `Exists` on the roster now. A kept creation row (a committed flight carried him) whose kerbal a rewind removed leaves his name free, so an applicant can draw it. (a) The clock reaches the creation row with that applicant in the pool: `KerbalsModule.PromoteReachedCommittedHires` found an Applicant by that name and promoted him to Crew with the applicant's random trait, level and stats, so the committed flight's kerbal did not come back "exactly as made" (design rule 4). Fixed: the pure core takes a `restoreMadeStats` delegate asked after each successful promote; the live wrapper finds the creation row (`CheatKerbalCreation.FindCreationRow`) and applies `CheatKerbalCreation.ApplyStats` (Info `given the stats he was made with`, summary counter `madeStatsRestored=`). (b) The player hires that applicant before the row: `PurchaseStateRule` keys hires by name, so the later-captured hire owns the name and the earlier-UT creation row reads as already owned, charging and making nothing; the player's own live action stands (append-only), not a defect. The keying the original note asked about is therefore by name with the later capture winning, which is the intended behaviour.
 
 ---
 

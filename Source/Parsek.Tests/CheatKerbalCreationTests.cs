@@ -232,6 +232,54 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[WARN][KerbalsModule]") && l.Contains("'Gone Kerman' is not on the roster"));
         }
 
+        [Fact]
+        public void ReachedHire_ApplicantUnderAMadeKerbalsName_IsGivenTheMadeStats()
+        {
+            // Stock's applicant pool draws from the same name generator as the Create screen
+            // and avoids only names on the roster now, so after a load dropped the made kerbal
+            // an applicant can carry his name; the reached row must still bring him as made.
+            var restored = new List<string>();
+            int count = KerbalsModule.PromoteReachedCommittedHires(
+                new[] { "Clash Kerman", "Plain Kerman", "Crew Kerman", "Stuck Kerman", "Bad Kerman" },
+                name => name == "Crew Kerman" ? ProtoCrewMember.KerbalType.Crew : ProtoCrewMember.KerbalType.Applicant,
+                name => name != "Stuck Kerman",
+                null,
+                name =>
+                {
+                    restored.Add(name);
+                    if (name == "Clash Kerman") return true;
+                    if (name == "Bad Kerman") return false;
+                    return null;
+                });
+
+            Assert.Equal(3, count);
+            // Asked only after a successful promote: never for a non-applicant or a failed promote.
+            Assert.Equal(new[] { "Clash Kerman", "Plain Kerman", "Bad Kerman" }, restored.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[INFO][KerbalsModule]") && l.Contains("'Clash Kerman' was a stock applicant")
+                && l.Contains("given the stats he was made with"));
+            Assert.DoesNotContain(logLines, l => l.Contains("'Plain Kerman' was a stock applicant"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][KerbalsModule]")
+                && l.Contains("giving 'Bad Kerman' the stats the debug menu made him with failed"));
+            Assert.Contains(logLines, l => l.Contains("PromoteReachedCommittedHires: rows=5 promoted=3")
+                && l.Contains("madeStatsRestored=1"));
+        }
+
+        [Fact]
+        public void ReachedHire_LiveWrapper_GivesAPromotedApplicantTheCreationRowsStats()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Crew", "KerbalsModule.Roster.cs"));
+            string wrapper = FarWatchSource.Body(src, "KerbalRoster roster, IList<string> kerbalNames");
+            int applyCount = 0, at = 0;
+            while ((at = wrapper.IndexOf("CheatKerbalCreation.ApplyStats(pcm, creation)", at, StringComparison.Ordinal)) >= 0)
+            {
+                applyCount++;
+                at++;
+            }
+            // Once for the kerbal made again, once for the applicant promoted under his name.
+            Assert.Equal(2, applyCount);
+            Assert.Contains("CarriesCreatedKerbalStats", wrapper);
+        }
+
         // ---------------------------------------------------------------- the patch
 
         [Fact]

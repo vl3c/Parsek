@@ -20,7 +20,8 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    already holds.** The same blocked dialog as the stock Cancel button names the contracts.
 4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
    removes that kerbal, unless a committed flight carried them; then they come back exactly as made
-   (trait, level, courage, stupidity, veteran, badass).
+   (trait, level, courage, stupidity, veteran, badass), also when stock's applicant pool has since
+   offered someone with the same name: that applicant becomes the made kerbal.
 5. **Hack Gravity is not available in a Parsek game.** The toggle and slider do nothing and a
    screen message says so; gravity that was already hacked when the game loads is put back.
 6. **`/switch <name>` follows the same rules as every other way to change vessel:** it never
@@ -54,6 +55,15 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
   vessel by its index in the live list (which does). Two ghosts listed before the target used to
   open the vessel two places later. Now the ghosts are stripped before stock takes the index, the
   Fly intent is armed and a claimed vessel is refused, as for the alarm Jump (GC-13).
+- **Create kerbal, rewind, applicant with the same name.** Day 10: the menu makes Jeb2 Kerman
+  (Pilot, level 3); a flight on day 12 carries him and is committed. Rewind to day 5: Jeb2 is not
+  on the loaded roster, so stock's applicant generator, which shares the Create screen's name
+  generator and avoids only names on the roster now, may offer an Engineer level 0 Jeb2. When the
+  clock reaches day 10 the reached-hire pass promotes that applicant and gives him the creation
+  row's stats (`KerbalsModule.PromoteReachedCommittedHires`, `restoreMadeStats`), so the day-12
+  flight's Jeb2 is the Pilot he was made as. If the player hires that applicant before day 10 the
+  hire is a live action by name: the later-captured hire owns the name (`PurchaseStateRule`), the
+  day-10 row is "already owned" and charges and makes nothing.
 - **Kill all comets at the Space Center.** A committed flight grabs comet C on day 30; it is
   still live in its pre-claim form today. Killing it would destroy C and the day-30 spawn would
   bring it back: a time paradox. Now C is kept (`ClaimedVesselDisposalGate.IsHeldLive`, the GC-2
@@ -90,7 +100,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
 | 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
-| 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys) |
+| 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys), `Crew/KerbalsModule.Roster.cs` (`PromoteReachedCommittedHires`: made again, or a same-named applicant given the made stats) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
 | 9 | `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`) |
