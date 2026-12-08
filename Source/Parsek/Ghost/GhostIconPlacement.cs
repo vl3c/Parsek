@@ -90,6 +90,38 @@ namespace Parsek
         /// <summary>The live UT the pose is for.</summary>
         public double UT;
 
+        /// <summary>The recorded-clock instant the pose was resolved at (the published polyline
+        /// head's UT or the sample UT after the loop clock) when <see cref="HasPose"/>, NaN
+        /// otherwise. The map render tracer reads a backward step of it as a loop wrap.</summary>
+        public double SampleUT;
+
+        /// <summary>The lower-case mode tokens the diagnostics write (the map geometry dump's
+        /// <c>icon.mode</c>, the render composition manifest's <c>iconMode</c>).</summary>
+        internal const string ModeTokenConic = "conic";
+        internal const string ModeTokenPlaced = "placed";
+        internal const string ModeTokenFallback = "fallback";
+        internal const string ModeTokenHidden = "hidden";
+
+        /// <summary>The token of "no placement record" (a ghost the pass did not see, or no map
+        /// vessel at all).</summary>
+        internal const string ModeTokenNone = "none";
+
+        /// <summary>PURE: the diagnostics token of a mode, <see cref="ModeTokenNone"/> when there
+        /// is no record.</summary>
+        internal static string ModeToken(bool hasPlacement, GhostIconMode mode)
+        {
+            if (!hasPlacement)
+                return ModeTokenNone;
+            switch (mode)
+            {
+                case GhostIconMode.Conic: return ModeTokenConic;
+                case GhostIconMode.Placed: return ModeTokenPlaced;
+                case GhostIconMode.Fallback: return ModeTokenFallback;
+                case GhostIconMode.Hidden: return ModeTokenHidden;
+                default: return ModeTokenNone;
+            }
+        }
+
         private static readonly Dictionary<uint, GhostIconPlacement> latest =
             new Dictionary<uint, GhostIconPlacement>();
 

@@ -881,11 +881,42 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   `PLACED-OFF-POSE misplaced=` lead when the icon's world position is off the record body's
   position plus the record pose by more than `PlacedIconPoseToleranceMeters` (10 m floor, 2^-21 of
   the world distance; rebase and time-jump settle frames skipped; pure `IsPlacedIconOffPose`). A
-  `Placed` lift is never judged by `CheckUndrivenLift` (no seed places it). The per-frame
-  `icon-teleport` delta still runs on `Placed` frames against the 1000 km floor; its expected
-  motion comes from the carrier, whose velocity is the pose's own finite difference, so only a
-  real jump of the pose raises between two `Placed` frames; a `Placed` -> `Conic` frame is judged
-  against the restored conic as before. The `body-orbit` truth line keys a `Placed` frame on its
+  `Placed` lift is never judged by `CheckUndrivenLift` (no seed places it).
+- `icon-teleport` across `Placed` frames (map icons step 6b): the carrier's speed cannot bound a
+  `Placed` step, because the Placed writer reseeds the carrier with the pose's own finite-difference
+  velocity, so the step itself is in the bound and no jump could ever raise. The probe keeps a pose
+  history per pid (`PlacedMotionState`: was the last sample `Placed`, the icon position it showed,
+  the record's `SampleUT`, a history speed) and splits each step with the pure
+  `MapRenderTrace.ClassifyIconMotionStep`. `Conic` -> `Conic` stays the old check (`IsIconJump`,
+  the conic's own maximum speed). Every step that touches a `Placed` frame goes to the pure
+  `JudgePlacedIconStep`: `Placed` -> `Placed` compares the previous record pose with this one;
+  `Conic` -> `Placed` compares where the conic put the icon last frame with this record pose;
+  `Placed` -> `Conic` compares the previous record pose with this frame's conic icon. The speed
+  reference is the larger of the escape speed at the previous pose's radius
+  (`ComputeEscapeSpeedMeters`, no bound motion is faster), the history speed (the fastest step of
+  this `Placed` run, seeded by the conic's maximum speed when the run began on a conic) and, on
+  `Placed` -> `Conic`, the new conic's maximum speed; the threshold is the conic check's own
+  `max(IconJumpFloorMeters, ExpectedMotionMultiplier * speed * dt)`, so a placement that follows
+  the recorded motion never trips it. Skips (named, in this order): `just-reset`, `suppressed`,
+  `suppression-lift`, `body-changed`, `non-finite`, `floating-origin`, `time-jump`, and for
+  `Placed` -> `Placed` only `clock-wrap` (the record's `SampleUT` ran backward by more than
+  `PlacedMotionClockWrapSlackSeconds`, a loop wrap) and `no-history` (no speed known for the
+  previous pose; the step seeds the history instead: a hyperbolic pose can outrun the escape
+  speed). `NextPlacedMotionHistorySpeed` carries the history: a passed step raises it, a raised
+  step keeps it, any other skip forgets it. A raise is `icon-teleport` with a
+  `PLACED-TELEPORT step=` lead (`dPos`, `threshold`, `expected`, `speedRef`, `dt`, `branch`, `pose`,
+  `recordUT`, `sampleUT`, `prevSampleUT`). The state is per-pid instance state, cleared with the
+  probe's other per-pid maps; the check runs only under `MapRenderTrace.IsEnabled`.
+- The faithful-parity and seam-endpoint lens summaries count a `Placed` frame as
+  `skip.placed-icon=N` (`MapRenderTrace.LensSkipPlacedIcon`): its orbit is a carrier, so no orbit
+  lens measures it, and a lane whose ghost is `Placed` for most of a phase reads why its sample
+  count is low. The faithful summary line is built by the pure `FormatFaithfulParitySummary`
+  (invariant) and its rate key is class-split like the seam one
+  (`ResolveFaithfulParitySummaryRateKey`: `faithful-parity-summary` for a pass that sampled,
+  `faithful-parity-summary-skip-only` for one that only skipped), so a skip-only pass cannot
+  shadow a `sampled=[1-9]` reading for 5 s. The appended skip token keeps every committed
+  `faithful-parity summary` / `seam-endpoint summary` pin's prefix.
+- The `body-orbit` truth line keys a `Placed` frame on its
   body alone (`MapRenderTrace.BuildBodyOrbitTruthKey`, `placedCarrier=True` on the line): the
   writer reseeds the carrier every frame, so keying it on sma / ecc would log one rebind per frame.
 - Also emits the Tier-A `FirstPosition` event per pid and reconciles intended-vs-actual

@@ -74,6 +74,18 @@ TREATMENTS = {
     "NoIntent": "a proto ghost the Director holds no intent for",
     "DriverOnly": "a pid-0 entry: Parsek lines or a marker drew, no proto vessel",
 }
+# What each `ghosts[].icon.mode` token means (design-map-geometry-dump.md): the
+# map icon placement record's mode for the ghost this frame. A placed icon sits at
+# the recorded pose, off its conic; the page draws it as a square. An unknown
+# token is shown as written. A dump without the key reads as no mode.
+ICON_MODES = {
+    "conic": "stock's icon on the ghost's own conic",
+    "placed": "stock's icon placed at the recorded pose, not on a conic",
+    "fallback": "no pose this frame; the icon is suppressed and the marker floor stands",
+    "hidden": "the icon is hidden this frame",
+    "none": "no placement record for this ghost this frame",
+}
+ICON_MODE_PLACED = "placed"
 
 
 class DumpError(ValueError):
@@ -595,6 +607,10 @@ def validate_dump(obj):
         # icon whose orbit line stock faded to 0 is not on screen, whatever the dump's
         # renderer-enabled reading says. A marker icon is Parsek's own and does not fade.
         icon_faded = proto_icon_faded(icon_drawn, _str(icon.get("source")), lines)
+        icon_mode = _str(icon.get("mode"))
+        if icon_mode and icon_mode not in ICON_MODES:
+            notes.append("%s.icon.mode %r is not a mode this page knows; it is shown as "
+                         "written" % (w, icon_mode))
         md = g.get("markerDecision") if isinstance(g.get("markerDecision"), dict) else None
         if md is not None:
             md = {k: bool(md.get(k)) for k in
@@ -615,7 +631,9 @@ def validate_dump(obj):
             "icon": {"drawn": icon_drawn and not icon_faded,
                      "faded": icon_faded,
                      "pos": _vec(ipos, w + ".icon.pos") if ipos is not None else None,
-                     "source": _str(icon.get("source"))},
+                     "source": _str(icon.get("source")),
+                     "mode": icon_mode,
+                     "modeText": ICON_MODES.get(icon_mode, "")},
             "markerDecision": md,
             "lines": lines,
         })
@@ -1644,9 +1662,15 @@ View.prototype.draw = function(){
     if (!onScreen(q, 10)) return;
     var col = gcol(x.g.colour), k = 6.5;
     var m = x.g.measured.icon;
+    var placedIcon = x.g.icon.mode === 'placed';
     var t = tip(x.g.vesselName + ' icon ' + (x.g.icon.drawn ? '(drawn)' : (x.g.icon.faded ? '(not on screen: stock faded it out with its orbit line)' : '(NOT drawn this frame)')) +
+      (x.g.icon.mode ? '\nmode ' + x.g.icon.mode + (x.g.icon.modeText ? ': ' + x.g.icon.modeText : '') : '') +
       '\nrelative to ' + x.g.body + (m ? '\nnearest drawn point of its own lines: ' + m.text + ' (line #' + m.line + ')' : ''));
-    var dpath = 'M'+f1(q[0])+' '+f1(q[1]-k)+'L'+f1(q[0]+k)+' '+f1(q[1])+'L'+f1(q[0])+' '+f1(q[1]+k)+'L'+f1(q[0]-k)+' '+f1(q[1])+'Z';
+    /* A placed icon sits at the recorded pose, off any conic: a square, not a diamond. */
+    var ks = k * 0.8;
+    var dpath = placedIcon ?
+      'M'+f1(q[0]-ks)+' '+f1(q[1]-ks)+'L'+f1(q[0]+ks)+' '+f1(q[1]-ks)+'L'+f1(q[0]+ks)+' '+f1(q[1]+ks)+'L'+f1(q[0]-ks)+' '+f1(q[1]+ks)+'Z' :
+      'M'+f1(q[0])+' '+f1(q[1]-k)+'L'+f1(q[0]+k)+' '+f1(q[1])+'L'+f1(q[0])+' '+f1(q[1]+k)+'L'+f1(q[0]-k)+' '+f1(q[1])+'Z';
     out.push('<path class="hitp" data-t="'+t+'" d="'+dpath+'" style="' + (x.g.icon.drawn ?
       'fill:'+col+';stroke:var(--space);stroke-width:1.5' :
       'fill:none;stroke:'+col+';stroke-width:1.5;stroke-dasharray:2 2') + '"/>');
@@ -1755,7 +1779,8 @@ function legend(c, host){
     '<svg width="12" height="12"><circle cx="6" cy="6" r="3.6" style="fill:var(--ink)"/></svg> start ' +
     '<svg width="12" height="12"><circle cx="6" cy="6" r="3.4" style="fill:var(--panel);stroke:var(--ink);stroke-width:1.8"/></svg> end &nbsp; ' +
     '<svg width="14" height="14"><path d="M7 1L13 7L7 13L1 7Z" style="fill:var(--ink)"/></svg> icon ' +
-    '<svg width="14" height="14"><path d="M7 1L13 7L7 13L1 7Z" style="fill:none;stroke:var(--ink);stroke-dasharray:2 2"/></svg> icon not drawn';
+    '<svg width="14" height="14"><path d="M7 1L13 7L7 13L1 7Z" style="fill:none;stroke:var(--ink);stroke-dasharray:2 2"/></svg> icon not drawn ' +
+    '<svg width="14" height="14"><path d="M2.5 2.5L11.5 2.5L11.5 11.5L2.5 11.5Z" style="fill:var(--ink)"/></svg> icon placed at the recorded pose';
   lg.appendChild(key);
   host.appendChild(lg);
 }
@@ -1796,6 +1821,8 @@ function measuredTables(c, host){
       (g.treatment ? ', treatment <span class="tok" title="' + esc(g.treatmentText || 'not a token this page knows') + '">' +
         esc(g.treatment) + '</span>' : '') + ', body now ' + esc(g.body || '-') +
       ', icon ' + (g.icon.drawn ? 'drawn' : (g.icon.faded ? 'not drawn (stock fade)' : 'not drawn')) + (g.icon.source ? ' (' + esc(g.icon.source) + ')' : '') +
+      (g.icon.mode ? ', icon mode <span class="tok" title="' + esc(g.icon.modeText || 'not a mode this page knows') + '">' +
+        esc(g.icon.mode) + '</span>' : '') +
       (md ? ', marker decision: draw ' + (md.draw ? 'yes' : 'no') + ', director traced path ' + (md.directorTracedPath ? 'yes' : 'no') +
         ', polyline owning ' + (md.polylineOwning ? 'yes' : 'no') + ', icon suppressed ' + (md.iconSuppressed ? 'yes' : 'no') : '') +
       '</span>';

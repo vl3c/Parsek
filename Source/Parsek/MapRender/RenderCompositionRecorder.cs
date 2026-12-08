@@ -111,6 +111,28 @@ namespace Parsek.MapRender
             // re-sample at dwell close) is installed from here as a delegate. A headless manifest
             // built directly in a test leaves it null and closes dwells with the stamped triple.
             manifest.MarkerResampler = ResampleMarkerAtDwellClose;
+            manifest.IconModeResampler = ReadFreshIconModeToken;
+        }
+
+        /// <summary>
+        /// The ghost's placement mode token (map icons step 6b): its latest
+        /// <see cref="GhostIconPlacement"/> when that is of this frame or the one before
+        /// (<see cref="GhostIconPlacement.IsFreshForDrive"/>), else <c>none</c>. ECall-isolated:
+        /// null when the frame clock cannot be read.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ReadFreshIconModeToken(uint pid)
+        {
+            try
+            {
+                bool fresh = GhostIconPlacement.TryGetLatest(pid, out GhostIconPlacement placement)
+                    && GhostIconPlacement.IsFreshForDrive(placement.Frame, Time.frameCount);
+                return GhostIconPlacement.ModeToken(fresh, placement.Mode);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>
@@ -1192,6 +1214,7 @@ namespace Parsek.MapRender
             sample.MarkerTracedPath = markerTracedPath;
             sample.MarkerPolyline = markerPolyline;
             sample.MarkerIconSuppressed = markerIconSuppressed;
+            sample.IconMode = ReadFreshIconModeToken(pid);
             // Owner index + the RECORDED clock this frame rendered (schema v1.1, decisions 4 + 5).
             // Both are OMITTED when the member index maps to no live unit; the latest per-unit
             // SpanLoopFrame sample is this frame's (or, if the recorder's Update trails this render

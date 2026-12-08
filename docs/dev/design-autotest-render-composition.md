@@ -447,8 +447,15 @@ scope classification, zero co-draw violation records) went with the line on
 conservation both directions (a published ownership implies a draw record
 and vice versa); every visible-intent dwell has an icon or a marker decision
 true (never a blank icon). Marker half capped at WARN (see blind spot
-above). CitedContract: `GhostRenderIntent` single-treatment rule,
-`ResolveMarkerDrawDecision`.
+above). A dwell whose additive `iconMode` key (map icons step 6b, the ghost's
+`GhostIconPlacement.ModeToken` of the same sample as the marker triple,
+re-read with it at the close-time re-sample; `none` when never sampled) reads
+`placed` is not a blank icon with `markerDecision = False`: stock drew its
+icon at the record pose, and the placed mode deliberately draws no marker.
+Those dwells are counted in the `ownPlacedIconDwells` metric instead of
+raising the WARN; every other mode, and a manifest without the key, still
+warns. CitedContract: `GhostRenderIntent` single-treatment rule,
+`ResolveMarkerDrawDecision`, `GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement`.
 
 **RC-WARP (FAIL on armed specs)** - anti-vacuity: the manifest's warp
 histogram covers the buckets the spec declared, and at least one cataloged

@@ -60,6 +60,10 @@ namespace Parsek
             public GhostMapPlacementResolver.PlacementSource Source;
             public CelestialBody Body;
             public Vector3d BodyRelative;
+
+            /// <summary>The recorded-clock instant the pose is for (the head UT or the sample
+            /// UT).</summary>
+            public double SampleUT;
         }
 
         void Awake()
@@ -124,6 +128,7 @@ namespace Parsek
                 BodyRelative = hasPose ? pose.BodyRelative : Vector3d.zero,
                 Altitude = hasPose ? pose.BodyRelative.magnitude - BodyRadius(pose.Body) : double.NaN,
                 UT = ut,
+                SampleUT = hasPose ? pose.SampleUT : double.NaN,
             };
         }
 
@@ -405,6 +410,7 @@ namespace Parsek
                     pose.Source = headPlacement.Source;
                     pose.Body = headPlacement.Body;
                     pose.BodyRelative = headPlacement.BodyRelative;
+                    pose.SampleUT = head.HeadUT;
                     return pose;
                 }
             }
@@ -457,6 +463,7 @@ namespace Parsek
             pose.Source = placement.Source;
             pose.Body = placement.Body;
             pose.BodyRelative = placement.WorldPos - placement.Body.position;
+            pose.SampleUT = sampleUT;
             return pose;
         }
 
