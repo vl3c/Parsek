@@ -1384,7 +1384,11 @@ namespace Parsek.Tests.Generators
                 RecordingSchemaGeneration = builder.GetSchemaGeneration(),
                 VesselPersistentId = builder.GetVesselPersistentIdOverride() ?? StableHashToUint(recordingId),
                 RecordedVesselGuid = builder.GetRecordedVesselGuid(),
-                ExplicitStartUT = builder.GetStartUT(),
+                // A builder with no flat points (its trajectory is all track sections or orbit
+                // segments) leaves the start unset, so the recording's start is its first
+                // sample, as production's finalizer sets it; GetStartUT's 0 would make the
+                // recording start at UT 0, before anything it recorded.
+                ExplicitStartUT = builder.GetPointCount() > 0 ? builder.GetStartUT() : double.NaN,
                 ExplicitEndUT = builder.GetEndUT(),
                 LoopPlayback = builder.GetLoopPlayback(),
                 LaunchSiteName = builder.GetLaunchSiteName(),
