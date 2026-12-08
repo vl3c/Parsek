@@ -5125,8 +5125,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # predicted 6 / 1 with a HackGravity widget loaded at the Space Center, 5 / 2 without).
     # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
     # its first green flight, 2026-12-07 `_2231` 6 / 1.
+    # VN-1-stock-rename-staging-f9 RE-ENTERED on 2026-12-07 (ruling 11, ship type: the
+    # VesselNames category gained GhostRenameAccept_RenamesTheShip_AndReleasesTheDialogLock,
+    # `total=4` literal with the split regexed, predicted passed=3 skipped=1: the new cell
+    # needs a ghost map ProtoVessel and the pad batch runs before any ghost is on the map).
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "VN-1-stock-rename-staging-f9",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.

@@ -716,6 +716,20 @@ default = "process"
 reason = "the Alarm Clock app's Switch To mark: a decision cache keyed on the selected alarm's vessel pid and RecordingStore.StateVersion, re-decided at least once a second (AlarmAppSwitchTo.NeedsReevaluation), so a load or a commit never reads a stale entry for longer than that second"
 
 [[type]]
+name = "Parsek.Patches.VesselRenameDialogGhostSeedPatch"
+reason = "the ghost rename dialog seed (design-vessel-and-mission-names.md 7.12)"
+[type.fields]
+missLogged = "process: one-shot Warn latch for a missing stock target; the stock assembly does not change while the game runs"
+fieldMissLogged = "process: one-shot Warn latch for a missing stock dialog field; the stock assembly does not change while the game runs"
+seededGhostDialog = "scene: the ghost dialog Spawn seeded, consumed by that dialog's Start one frame later; a stale entry matches no other dialog (reference compare) and the next seed replaces it"
+
+[[type]]
+name = "Parsek.VesselNameGhostRename"
+reason = "the ghost rename accept (design-vessel-and-mission-names.md 7.12, ruling 11)"
+[type.fields]
+openedDialog = "scene: what the open ghost rename dialog was seeded with, consumed by that dialog's accept; a stale entry matches only the same ghost pid and recording id, and the next seed replaces it"
+
+[[type]]
 name = "Parsek.Patches.PhysicsFramePatch"
 reason = "the physics-frame Harmony patch"
 [type.fields]
