@@ -106,8 +106,8 @@ attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Po
 rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
 (allowed), Kill all comets (rule 8), Object thrower (allowed: not vessels), physics sliders
 (allowed), Database reload (allowed; button disabled in flight and the editor; at the Space
-Center live KSC ghosts are expected to survive the prefab rebuild and later ghosts to build from
-the new prefabs, proven live by lane `CHEATDB-1`, section 5), Missions screens
+Center live KSC ghosts survive the prefab rebuild and later ghosts build from the new prefabs,
+proven live by lane `CHEATDB-1` `2026-12-08_2155`, section 5), Missions screens
 (Parsek is off in mission mode), `/switch` (rule 6), `/targetv` (allowed: ghosts are targetable
 by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment` `/stacktrace`
 `/settingsload` `/settingssave` (read-only).
@@ -144,8 +144,9 @@ In game, category `CheatMenuFollowUps` (SPACECENTER): a home-body `GeeASL` chang
 Gravity is reported by the recording-start check, and stock's Database reload run step for step
 with a KSC ghost alive raises no Parsek exception, error or warning, keeps every ghost renderer's
 mesh and material, and the KSC ghosts rebuild after a teardown; flown by lane
-`CHEATDB-1-database-reload-ksc-ghosts` (authored 2026-12-08, not yet flown; todo
-CHEAT-DATABASE-RELOAD-KSC-GHOSTS stays open until it is). The Infinite propellant / electricity
+`CHEATDB-1-database-reload-ksc-ghosts` (live-proven 2026-12-08, `2026-12-08_2155` PASS 2 / 0
+after the first flight's PARSEK-FAIL on the cell's own problem count; todo
+CHEAT-DATABASE-RELOAD-KSC-GHOSTS closed). The Infinite propellant / electricity
 route refusal has no lane yet: it needs a harvest flight (a MINE-5a / MINE-5b or H38 host) flown
 with the cheat on, then a route analysis that reads `harvest-free-inputs-cheat`.
 
