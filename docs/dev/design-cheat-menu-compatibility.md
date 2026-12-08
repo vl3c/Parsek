@@ -75,8 +75,8 @@ Reset weights (allowed; Clear current heals at the next ledger pass), Regenerate
 Flight, recording, ghosts and saves: Pause on unpack (does nothing outside the Unity editor),
 Unbreakable joints / No crash damage / Ignore max temperature / Infinite propellant / Infinite
 electricity (allowed: a ghost replays what was recorded), biomes / part clipping / loose
-attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (seam,
-rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
+attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (player
+presses: the teleport test mode, rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
 (allowed), Kill all comets (rule 8), Object thrower (allowed: not vessels), physics sliders
 (allowed), Database reload (allowed; button disabled in flight and the editor), Missions screens
 (Parsek is off in mission mode), `/switch` (rule 6), `/targetv` (allowed: ghosts are targetable

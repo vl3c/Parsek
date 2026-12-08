@@ -1,7 +1,7 @@
 # Design: the cheat teleport leaves the Parsek timeline (test mode)
 
 Status: built 2026-12-08 on branch `claude/project-thread-edq3ug` (section 6 says where
-the code is); the round-trip harness lane is owed. Owner request
+the code is); lane CHEAT-2 live-proven `2026-12-08_2031`, PR 3093. Owner request
 2026-12-08 16:32Z: "some players use teleporting as a testing mode, so lets make sure we don't
 block it, but selecting teleport vessel shows a Parsek confirmation dialog that clearly states
 that anything that happens after that moment is not recorded by Parsek (nothing - no flight data,
@@ -207,7 +207,7 @@ keeps its node and announces once per load event; a marked or unmarked save of a
 Lane `CHEAT-2-teleport-round-trip` (nightly, stock-minimal, `ike-orbit-recorded`), through the
 automation-only seam verb `CheatTeleport op=orbit body= sma= confirm=1` (it opens the player scope
 and calls stock's `SetShipOrbit`, so the dialog opens as for the button, and presses Teleport):
-teleport, the Space Center while inert, load the return save, `equal=true`. Not flown yet. The
+teleport, the Space Center while inert, load the return save, `equal=true`. Flown green `2026-12-08_2031` PASS attempt 1. The
 lane does not earn money or a milestone off the timeline: no seam verb runs a stock action while
 Parsek is inert that the return could be shown to drop, so "the off-timeline gains are gone" has
 xUnit proof only.
