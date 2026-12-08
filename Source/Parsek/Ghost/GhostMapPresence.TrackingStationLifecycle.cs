@@ -309,13 +309,16 @@ namespace Parsek
                 // (up to LifecycleCheckIntervalSec later) refreshes them, producing an
                 // orbit-line blackout at TS entry for any loop-shifted member.
                 double tsLoopEpochShift = currentUT - effUT;
-                if (TryRepointTrackingStationChainGhost(
-                        i, rec, source, segment, stateVectorPoint, effUT, currentUT, loopUnits,
-                        deferredChainRemovals))
+                ChainRepointDecision chainDecision = TryRepointTrackingStationChainGhost(
+                    i, rec, source, segment, stateVectorPoint, effUT, currentUT, loopUnits,
+                    deferredChainRemovals);
+                if (chainDecision == ChainRepointDecision.Repoint)
                 {
                     chainRepointed++;
                     continue;
                 }
+                if (chainDecision == ChainRepointDecision.Wait)
+                    continue;
                 Vessel v = CreateGhostVesselFromSource(
                     i,
                     rec,

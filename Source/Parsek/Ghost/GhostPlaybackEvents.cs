@@ -261,6 +261,30 @@ namespace Parsek
         public IPlaybackTrajectory Trajectory;
         public GhostPlaybackState State;
         public TrajectoryPlaybackFlags Flags;
+
+        /// <summary>
+        /// On a destroy: why a mission loop unit member's mesh went while its loop goes on
+        /// (<see cref="LoopGhostHide.None"/> for every other destroy). The map presence keeps the
+        /// member's map vessel across such a destroy (map icons step 10).
+        /// </summary>
+        public LoopGhostHide LoopHide;
+    }
+
+    /// <summary>
+    /// Why a loop unit member's ghost mesh was destroyed while its loop goes on.
+    /// </summary>
+    internal enum LoopGhostHide
+    {
+        /// <summary>Not a loop hide: the ghost's life (or its loop) ended.</summary>
+        None = 0,
+
+        /// <summary>The member left its window this cycle (outside its window, after its landing,
+        /// or handed to the unit's descent); it plays again next cycle.</summary>
+        OutOfWindow = 1,
+
+        /// <summary>The unit's cycle changed while the member was in its window: the mesh is
+        /// rebuilt at once for a clean per-cycle visual.</summary>
+        CycleRebuild = 2,
     }
 
     /// <summary>

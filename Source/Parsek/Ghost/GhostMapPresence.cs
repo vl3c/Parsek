@@ -1495,6 +1495,7 @@ namespace Parsek
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
             flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
@@ -1801,6 +1802,7 @@ namespace Parsek
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
             flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
@@ -1848,6 +1850,15 @@ namespace Parsek
         /// Prevents duplicate orbit lines during fast time warp across chain boundaries.
         /// </summary>
         internal static readonly Dictionary<string, int> flightChainMapOwner = new Dictionary<string, int>();
+
+        /// <summary>
+        /// Map icons step 10: the committed indices whose flight map vessel was kept across their
+        /// loop unit member's ghost destroy (a window exit or a cycle rebuild), so no engine ghost
+        /// backs them until the member's next window. Released by the ghost create of that window,
+        /// by a chain re-point that moves the vessel on, or by the kept-vessel sweep when the keep
+        /// no longer holds.
+        /// </summary>
+        internal static readonly HashSet<int> flightLoopKeptMapVessels = new HashSet<int>();
 
         /// <summary>
         /// State-vector orbit tracking: recording indices with physics-only suborbital
@@ -1933,6 +1944,7 @@ namespace Parsek
                 IndexShift.DictAfterInsert(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterInsert(flightStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterInsert(flightStateVectorCachedIndices, pivot);
+                IndexShift.SetAfterInsert(flightLoopKeptMapVessels, pivot);
             }
             else
             {
@@ -1948,6 +1960,7 @@ namespace Parsek
                 IndexShift.DictAfterDelete(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterDelete(flightStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterDelete(flightStateVectorCachedIndices, pivot);
+                IndexShift.SetAfterDelete(flightLoopKeptMapVessels, pivot);
             }
 
             // Overlap instances key on (recIdx, cycle); rebuild the tuple keys.
