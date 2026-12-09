@@ -325,13 +325,17 @@ namespace Parsek
         // the first phase's.
         //
         // The line's end after its last section belongs to the last phase unless flown data
-        // (a point or a recorded conic) lies in it more than a recorder end gap past the last
-        // section: that is flown time no section carries, and the stretch from the last
-        // section's end becomes its own "In space" phase (BuildPhasesFromMarks). A tail with no
-        // data stays the last phase's however long it is: the line's end is often stamped past
-        // its data (destroyed while on rails, a landed chain piece with no samples), and the
-        // vessel was still doing what its last section shows. The tail is given before the
-        // include set clips the phases, so an excluded span there clips it like any other.
+        // lies in it more than a recorder end gap past the last section: that is flown time no
+        // section carries, and the stretch from the last section's end becomes its own
+        // "In space" phase (BuildTailPhases; a dock there still opens a Docked phase). A
+        // recorded conic with no section of its own is never such data: the section builder
+        // has already read it as an on-rails coast section (AppendRecordedConicTail, a takeover's
+        // kept coast), so in practice the evidence is flat points. A tail with no data stays the
+        // last phase's however long it is: the line's end is often stamped past its data
+        // (destroyed while on rails, a landed chain piece with no samples, a dock after the
+        // coast a takeover kept), and the vessel was still doing what its last section shows.
+        // The tail is given before the include set clips the phases, so an excluded span there
+        // clips it like any other.
         internal const double LineStartGapMaxSeconds = 2.0;
 
         /// <summary>How far past the last section the line's flown data may reach and the last

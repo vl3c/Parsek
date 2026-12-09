@@ -462,11 +462,18 @@ namespace Parsek
         private static void BuildPhasesFromMarks(Ctx ctx, List<Mark> marks)
         {
             double lineEnd = ctx.PhasesEndUT;
-            for (int i = 0; i < marks.Count; i++)
+            // With a flown tail the marks inside it (a dock or an undock's resume, which come
+            // from events, not sections) are read after the marks before it, so the phase before
+            // the tail ends where the sections end.
+            bool hasTail = lineEnd < ctx.Plan.EndUT - 1e-6;
+            int headCount = marks.Count;
+            if (hasTail)
+                while (headCount > 1 && marks[headCount - 1].UT > lineEnd + 1e-6) headCount--;
+            for (int i = 0; i < headCount; i++)
             {
                 Mark m = marks[i];
-                double end = i + 1 < marks.Count ? marks[i + 1].UT : lineEnd;
-                if (end - m.UT <= 0 && i + 1 < marks.Count) continue;
+                double end = i + 1 < headCount ? marks[i + 1].UT : lineEnd;
+                if (end - m.UT <= 0 && i + 1 < headCount) continue;
                 var p = new ProfilePhase
                 {
                     Kind = m.Kind,
@@ -487,17 +494,46 @@ namespace Parsek
                 ReadPhaseNumbers(ctx, p);
                 ctx.Plan.Phases.Add(p);
             }
-            // Flown data past the last section (CheckTotality's comment): the stretch from the
-            // last phase's end to the line's end is its own phase, so the phases still tile the
-            // line and the line's end event lands in it.
+            if (ctx.Plan.Phases.Count > 0 && hasTail)
+                BuildTailPhases(ctx, marks, headCount, lineEnd);
+        }
+
+        // Flown data past the last section (CheckTotality's comment): the stretch from the last
+        // section's end to the line's end is its own "In space" phase, so the phases still tile
+        // the line and the line's end event lands in it. A dock is an event, not a section, so
+        // a Docked phase still reaches into the tail up to its undock or the line's end, and a
+        // dock inside the tail still opens one; any other mark there (an undock's resume of what
+        // was flying) is flown time no section carries, so the tail reads "In space" from it.
+        private static void BuildTailPhases(Ctx ctx, List<Mark> marks, int headCount, double lineEnd)
+        {
             List<ProfilePhase> phases = ctx.Plan.Phases;
-            double tailStart = phases.Count > 0 ? Math.Max(lineEnd, phases[phases.Count - 1].EndUT) : lineEnd;
-            if (phases.Count > 0 && tailStart < ctx.Plan.EndUT - 1e-6)
-                phases.Add(new ProfilePhase
+            ProfilePhase last = phases[phases.Count - 1];
+            ProfilePhase docked = last.Kind == ProfilePhaseKind.Docked ? last : null;
+            string body = ctx.Secs[ctx.Secs.Count - 1].Body;
+            double start = Math.Max(lineEnd, last.EndUT);
+            for (int i = headCount; i <= marks.Count; i++)
+            {
+                Mark m = i < marks.Count ? marks[i] : null;
+                bool opensDock = m != null && m.Kind == ProfilePhaseKind.Docked;
+                if (m != null && !opensDock && docked == null) continue;
+                double end = m != null ? Math.Max(start, m.UT) : ctx.Plan.EndUT;
+                if (docked != null) docked.EndUT = Math.Max(docked.EndUT, end);
+                else if (end > start + 1e-6)
+                    phases.Add(new ProfilePhase
+                    {
+                        Kind = ProfilePhaseKind.Unclassified, StartUT = start, EndUT = end, Body = body,
+                        UnclassifiedReason = ReasonNoRuleClaimedIt,
+                    });
+                start = Math.Max(start, end);
+                docked = null;
+                if (!opensDock || m.UT >= ctx.Plan.EndUT - 1e-6) continue;
+                docked = new ProfilePhase
                 {
-                    Kind = ProfilePhaseKind.Unclassified, StartUT = tailStart, EndUT = ctx.Plan.EndUT,
-                    Body = ctx.Secs[ctx.Secs.Count - 1].Body, UnclassifiedReason = ReasonNoRuleClaimedIt,
-                });
+                    Kind = ProfilePhaseKind.Docked, StartUT = start, EndUT = start, Body = m.Body ?? body,
+                    Rule = m.Rule, Anchor = m.Anchor,
+                };
+                phases.Add(docked);
+            }
         }
 
         private static string ArrivalBody(Ctx ctx, ProfilePhase p)

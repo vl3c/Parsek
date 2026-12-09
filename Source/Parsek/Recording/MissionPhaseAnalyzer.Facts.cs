@@ -141,7 +141,63 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(body)) lastBody = body;
                 }
             }
+            cursor = AppendRecordedConicTail(ctx, cursor, ref lastBody);
             AppendPredictedTail(ctx, cursor, lastBody);
+        }
+
+        // A recorded conic past the last section with no section of its own: a predicted coast
+        // a takeover made recorded history (PredictedEndingTakeover's kept coast to the takeover
+        // and its takeover after the predicted end clear isPredicted and add no section), or a
+        // flat segment suffix a sidecar or session merge kept past the sections. The vessel
+        // coasted on it (only an on-rails vessel follows a conic), so it is read as an on-rails
+        // coast span with its elements as stored evidence, exactly as the predicted conic was
+        // read before the takeover, and the flown end moves to its end (capped at its piece's
+        // end). Spans before the last section are left to the sections.
+        private static double AppendRecordedConicTail(Ctx ctx, double flownEnd, ref string lastBody)
+        {
+            if (double.IsInfinity(flownEnd)) return flownEnd;
+            var spans = new List<Sec>();
+            foreach (Recording rec in ctx.Line.Pieces)
+            {
+                if (rec?.OrbitSegments == null) continue;
+                double endCap = double.IsNaN(rec.EndUT) ? double.PositiveInfinity : rec.EndUT;
+                foreach (OrbitSegment seg in rec.OrbitSegments)
+                {
+                    if (seg.isPredicted || seg.semiMajorAxis == 0 || double.IsNaN(seg.semiMajorAxis)
+                        || double.IsNaN(seg.startUT) || double.IsNaN(seg.endUT) || seg.endUT <= flownEnd + 1e-6)
+                        continue;
+                    var s = new TrackSection
+                    {
+                        environment = SegmentEnvironment.ExoBallistic,
+                        referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                        source = TrackSectionSource.Checkpoint,
+                        startUT = seg.startUT,
+                        endUT = seg.endUT,
+                        checkpoints = new List<OrbitSegment> { seg },
+                        minAltitude = float.NaN,
+                        maxAltitude = float.NaN,
+                    };
+                    spans.Add(new Sec
+                    {
+                        Rec = rec, S = s, Body = seg.bodyName ?? lastBody ?? rec.StartBodyName,
+                        Start = seg.startUT, End = endCap < seg.endUT ? endCap : seg.endUT,
+                        Regime = ProfileRegime.Coast,
+                    });
+                }
+            }
+            spans.Sort((a, b) => a.Start.CompareTo(b.Start));
+            double cursor = flownEnd;
+            foreach (Sec sec in spans)
+            {
+                double start = Math.Max(sec.Start, cursor);
+                if (sec.End <= start + 1e-6) continue;
+                sec.Start = start;
+                if (!string.IsNullOrEmpty(sec.Body)) lastBody = sec.Body;
+                ctx.Secs.Add(sec);
+                ctx.SectionView.Add(sec.S);
+                cursor = sec.End;
+            }
+            return cursor;
         }
 
         // ------------------------------------------------------------------ predicted tail
@@ -381,7 +437,9 @@ namespace Parsek
 
         /// <summary>The last flown sample of the line's pieces at or before
         /// <paramref name="lineEndUT"/>: its last point or the end of its last recorded (not
-        /// predicted) conic, whichever is later; NegativeInfinity when it has neither.</summary>
+        /// predicted) conic, whichever is later; NegativeInfinity when it has neither. A recorded
+        /// conic past the last section is a section by then (AppendRecordedConicTail), so in
+        /// practice only a point lies past it.</summary>
         internal static double LastFlownSampleUT(List<Recording> pieces, double lineEndUT)
         {
             double last = double.NegativeInfinity;

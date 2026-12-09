@@ -444,6 +444,118 @@ namespace Parsek.Tests
             Assert.Equal(expected, MissionPhaseAnalyzer.TailReachesLineEnd(lastSectionEnd, lastFlown));
         }
 
+        // A launch to a low Kerbin orbit whose last section ends at 2000, Parsek's predicted
+        // ending a coast on the same conic to coastEnd (an earlier mission's vessel left in
+        // orbit, before a later mission docks with it).
+        private static Recording LaunchWithPredictedCoast(double coastEnd)
+        {
+            Recording r = Launch().Ends(TerminalState.Orbiting, "Kerbin", LkoSma, LkoEcc, 2000).Build();
+            r.TerminalPredicted = true;
+            r.OrbitSegments.Add(PredictedLkoConic(2000, coastEnd));
+            return r;
+        }
+
+        private static OrbitSegment PredictedLkoConic(double start, double end) => new OrbitSegment
+        {
+            startUT = start, endUT = end, epoch = start, bodyName = "Kerbin",
+            semiMajorAxis = LkoSma, eccentricity = LkoEcc, isPredicted = true,
+        };
+
+        private static List<ProfileAnchorInput> EndAt(double ut)
+            => new List<ProfileAnchorInput> { new ProfileAnchorInput { Kind = ProfileEventKind.End, UT = ut } };
+
+        private static void AssertOrbitReachesTheEnd(PhasePlan plan, double endUT)
+        {
+            Assert.Equal(endUT, plan.EndUT, 6);
+            ProfilePhase last = plan.Phases[plan.Phases.Count - 1];
+            Assert.True(last.Kind == ProfilePhaseKind.Orbit, Trace(plan));
+            Assert.Equal(endUT, last.EndUT, 6);
+            Assert.Contains(last.Events, e => e.Kind == ProfileEventKind.End);
+            Assert.DoesNotContain(plan.Phases, p => p.Kind == ProfilePhaseKind.Unclassified);
+        }
+
+        // catches (review of PR 3108): a takeover after the predicted end (a later mission
+        // docks with the vessel after its predicted coast ended) makes the coast recorded
+        // history by clearing isPredicted and adds no section; the tail rule read that conic
+        // as flown data no section carries, so the vessel's final hour in orbit became "In
+        // space" and the End landed there. The sectionless recorded conic is a coast section.
+        [Fact]
+        public void TakeoverAfterThePredictedEnd_KeepsTheRecordedCoastInTheLastPhase()
+        {
+            Recording r = LaunchWithPredictedCoast(3000);
+            AssertOrbitReachesTheEnd(Analyze(EndAt(3000), r), 3000);
+
+            PredictedEndingDropResult drop = PredictedEndingTakeover.DropPredictedEndingForTakeover(r, 3500, "probe");
+            Assert.Equal("takeover-after-predicted-end", drop.Reason);
+            Assert.False(r.OrbitSegments[r.OrbitSegments.Count - 1].isPredicted);
+            r.ExplicitEndUT = 3500;
+            r.StampTerminalState(TerminalState.Docked, "test");
+
+            PhasePlan plan = Analyze(EndAt(3500), r);
+            AssertOrbitReachesTheEnd(plan, 3500);
+            Assert.True(double.IsNaN(plan.PredictedFromUT), Trace(plan));
+        }
+
+        // catches (review of PR 3108): the takeover's kept coast (the vessel still on the
+        // predicted conic when a later mission docks with it) is recorded history with no
+        // section; it read as an "In space" tail instead of the orbit it was.
+        [Fact]
+        public void TakeoverKeptCoast_StaysInTheLastPhase()
+        {
+            Recording r = LaunchWithPredictedCoast(4000);
+            OrbitSegment live = PredictedLkoConic(2000, 4000);
+            live.isPredicted = false;
+            PredictedEndingDropResult drop = PredictedEndingTakeover.DropPredictedEndingForTakeover(r, 3000, "probe",
+                new TakeoverCoastEvidence { LiveOrbit = live, GravParameter = 3.5316e12 });
+            Assert.True(drop.CoastKeptToTakeover, drop.CoastDecision);
+            Assert.Equal(3000, r.OrbitSegments[r.OrbitSegments.Count - 1].endUT, 6);
+            Assert.False(r.OrbitSegments[r.OrbitSegments.Count - 1].isPredicted);
+            r.ExplicitEndUT = 3000;
+            r.StampTerminalState(TerminalState.Docked, "test");
+
+            AssertOrbitReachesTheEnd(Analyze(EndAt(3000), r), 3000);
+        }
+
+        // catches (review of PR 3108, note 1): a dock inside a flown tail. The phase before the
+        // tail reached over the tail up to the dock, the undock's resume of it was a zero-length
+        // phase, and the stretch after it the only "In space". The phase before now ends at the
+        // last section, the tail reads "In space" around a Docked phase from the dock to the
+        // undock, and with no undock the Docked phase reaches the line's end.
+        [Fact]
+        public void DockInsideAFlownTail_IsADockedPhase_BetweenInSpacePhases()
+        {
+            var anchors = new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.Docking, UT = 2300, RefName = "Station" },
+                new ProfileAnchorInput { Kind = ProfileEventKind.Undocking, UT = 2400, RefName = "Station" },
+                new ProfileAnchorInput { Kind = ProfileEventKind.End, UT = 2600 },
+            };
+            PhasePlan plan = Analyze(anchors, LaunchWithPointsTail(100, 2600));
+            List<ProfilePhase> tail = plan.Phases.Where(p => p.StartUT >= 2000 - 1e-6).ToList();
+            Assert.True(tail.Count == 3, Trace(plan));
+            Assert.Equal(2000, plan.Phases.Last(p => p.Kind == ProfilePhaseKind.Orbit).EndUT, 6);
+            Assert.Equal(ProfilePhaseKind.Unclassified, tail[0].Kind);
+            Assert.Equal(2000, tail[0].StartUT, 6);
+            Assert.Equal(2300, tail[0].EndUT, 6);
+            Assert.Equal(ProfilePhaseKind.Docked, tail[1].Kind);
+            Assert.Equal(2300, tail[1].StartUT, 6);
+            Assert.Equal(2400, tail[1].EndUT, 6);
+            Assert.Equal(ProfilePhaseKind.Unclassified, tail[2].Kind);
+            Assert.Equal(2400, tail[2].StartUT, 6);
+            Assert.Equal(2600, tail[2].EndUT, 6);
+            Assert.Contains(tail[2].Events, e => e.Kind == ProfileEventKind.End);
+            for (int i = 1; i < plan.Phases.Count; i++)
+                Assert.Equal(plan.Phases[i - 1].EndUT, plan.Phases[i].StartUT, 6);
+
+            anchors.RemoveAt(1);
+            PhasePlan noUndock = Analyze(anchors, LaunchWithPointsTail(100, 2600));
+            ProfilePhase last = noUndock.Phases[noUndock.Phases.Count - 1];
+            Assert.True(last.Kind == ProfilePhaseKind.Docked, Trace(noUndock));
+            Assert.Equal(2300, last.StartUT, 6);
+            Assert.Equal(2600, last.EndUT, 6);
+            Assert.Equal(2000, noUndock.Phases[noUndock.Phases.Count - 3].EndUT, 6);
+        }
+
         // catches: a launch to orbit read as anything but Prelaunch -> Ascent -> Circularization
         // -> Orbit, with the circularization burn timed by its engine.
         [Fact]
