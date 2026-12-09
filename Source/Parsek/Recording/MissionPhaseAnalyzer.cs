@@ -44,6 +44,10 @@ namespace Parsek
         // End: the terminal state of the line's last piece.
         public TerminalState? Terminal;
         public string Biome;
+        // FlagPlanted: the body the flag stands on (null: read from the line) and the kerbal
+        // who planted it.
+        public string Body;
+        public string Kerbal;
     }
 
     /// <summary>

@@ -70,14 +70,16 @@ namespace Parsek
                 sb.Append(", ").Append(first).Append(" then ").Append(last);
             else if (!string.IsNullOrEmpty(last))
                 sb.Append(", ").Append(last);
-            int burns = 0, evas = 0;
+            int burns = 0, evas = 0, flags = 0;
             foreach (ProfileEvent e in p.Events)
             {
                 if (e.Kind == ProfileEventKind.Burn) burns += e.MergedBurns;
                 if (e.Kind == ProfileEventKind.Eva) evas++;
+                if (e.Kind == ProfileEventKind.FlagPlanted) flags++;
             }
             if (burns > 0) sb.Append(", ").Append(burns.ToString(Ic)).Append(burns == 1 ? " burn" : " burns");
             if (evas > 0) sb.Append(", ").Append(evas.ToString(Ic)).Append(evas == 1 ? " EVA" : " EVAs");
+            if (flags > 0) sb.Append(", ").Append(flags.ToString(Ic)).Append(flags == 1 ? " flag planted" : " flags planted");
             sb.Append('.');
             if (p.Kind == ProfilePhaseKind.Unclassified)
                 sb.Append(" No rule named this span: ").Append(p.UnclassifiedReason ?? "unknown").Append('.');
@@ -114,6 +116,8 @@ namespace Parsek
                 case ProfileEventKind.Burn: return BurnHover(ctx, line, e, label);
                 case ProfileEventKind.StageSeparation: return StagingHover(e, label);
                 case ProfileEventKind.Reflown: return ReflownSentence(ctx, e.UT);
+                case ProfileEventKind.FlagPlanted:
+                    return ProfileLabels.FlagHover(label, e.Anchor?.Kerbal, e.Anchor?.Body ?? e.Body);
                 case ProfileEventKind.Eva:
                     if (e.Anchor != null && e.Anchor.Collapsed && !double.IsNaN(e.Anchor.EndUT))
                         return (e.Anchor.RefName ?? "The kerbal") + " left the vessel for "
@@ -229,6 +233,7 @@ namespace Parsek
             profile.SummaryFacts.Clear();
             AddFact(profile, BodiesFact(drawn));
             AddFact(profile, LandingsFact(drawn));
+            AddFact(profile, FlagsFact(drawn));
             foreach (MissionProfileLine l in drawn) AddFact(profile, CrewFact(l, drawn));
             AddFact(profile, CareerFact(ctx.Request.Career));
             AddFact(profile, CraftFact(drawn));
@@ -279,6 +284,25 @@ namespace Parsek
                         AddDistinct(sites, StructureLocationFormatter.BodyBiome(e.Body, e.Biome)
                             + (e.Kind == ProfileEventKind.Splashdown ? " (splashdown)" : ""));
             return sites.Count == 0 ? null : "Landings: " + string.Join("; ", sites.ToArray());
+        }
+
+        // "Flags planted: Mun Base (Mun); Flag planted (Kerbin)", in UT order.
+        private static string FlagsFact(List<MissionProfileLine> drawn)
+        {
+            var flags = new List<ProfileEvent>();
+            foreach (MissionProfileLine l in drawn)
+                foreach (ProfileEvent e in AllEvents(l.Plan.Phases))
+                    if (e.Kind == ProfileEventKind.FlagPlanted) flags.Add(e);
+            if (flags.Count == 0) return null;
+            flags.Sort((a, b) => a.UT.CompareTo(b.UT));
+            var parts = new List<string>();
+            foreach (ProfileEvent e in flags)
+            {
+                string name = string.IsNullOrEmpty(e.Anchor?.RefName) ? "unnamed" : e.Anchor.RefName;
+                string body = e.Anchor?.Body ?? e.Body;
+                parts.Add(string.IsNullOrEmpty(body) ? name : name + " (" + body + ")");
+            }
+            return (flags.Count == 1 ? "Flag planted: " : "Flags planted: ") + string.Join("; ", parts.ToArray());
         }
 
         internal static IEnumerable<ProfileEvent> AllEvents(List<ProfilePhase> phases)

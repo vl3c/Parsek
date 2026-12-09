@@ -20,7 +20,8 @@ namespace Parsek
                 events.Add(new ProfileEvent
                 {
                     Kind = a.Kind, UT = a.UT, EndUT = a.EndUT, Count = a.Count, Anchor = a,
-                    Body = BodyAt(ctx, a.UT), Biome = a.Biome, Rule = "anchor",
+                    Body = string.IsNullOrEmpty(a.Body) ? BodyAt(ctx, a.UT) : a.Body,
+                    Biome = a.Biome, Rule = "anchor",
                 });
             events.Sort(CompareEvent);
             foreach (ProfileEvent e in events)

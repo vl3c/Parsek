@@ -285,7 +285,41 @@ namespace Parsek
             }
             if (line.Reflown)
                 line.Anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.Reflown, UT = line.ReflownUT });
+            AddFlagAnchors(line);
             AddEndAnchor(req, line);
+        }
+
+        // The flags planted on this line's recordings (the flag is captured on the recording
+        // that was flying: the kerbal's during an EVA). A flag seen on two of the line's
+        // recordings is one anchor.
+        private static void AddFlagAnchors(MissionProfileLine line)
+        {
+            foreach (Recording r in line.Pieces)
+            {
+                if (r?.FlagEvents == null) continue;
+                foreach (FlagEvent f in r.FlagEvents)
+                    AddFlagAnchor(line, new ProfileAnchorInput
+                    {
+                        Kind = ProfileEventKind.FlagPlanted,
+                        UT = f.ut,
+                        Ref = r.RecordingId,
+                        RefName = string.IsNullOrEmpty(f.flagSiteName?.Trim()) ? null : f.flagSiteName.Trim(),
+                        Body = string.IsNullOrEmpty(f.bodyName) ? null : f.bodyName,
+                        Kerbal = string.IsNullOrEmpty(f.placedBy) ? (line.IsPerson ? line.Name : null) : f.placedBy,
+                    });
+            }
+        }
+
+        private static bool AddFlagAnchor(MissionProfileLine line, ProfileAnchorInput flag)
+        {
+            foreach (ProfileAnchorInput a in line.Anchors)
+                if (a.Kind == ProfileEventKind.FlagPlanted
+                    && Math.Abs(a.UT - flag.UT) <= MissionStructureListBuilder.ActionDedupToleranceSeconds
+                    && string.Equals(a.RefName ?? "", flag.RefName ?? "", StringComparison.Ordinal)
+                    && string.Equals(a.Body ?? "", flag.Body ?? "", StringComparison.Ordinal))
+                    return false;
+            line.Anchors.Add(flag);
+            return true;
         }
 
         private static bool IsSeparation(BranchPointType t)
@@ -621,8 +655,11 @@ namespace Parsek
                 a.EndUT = board.UT;
                 line.CollapsedToEvent = true;
             }
-            if (line.CollapsedToEvent)
-                parent.Anchors.RemoveAll(a => a.Kind == ProfileEventKind.Board && Math.Abs(a.UT - board.UT) < 1e-6);
+            if (!line.CollapsedToEvent) return;
+            parent.Anchors.RemoveAll(a => a.Kind == ProfileEventKind.Board && Math.Abs(a.UT - board.UT) < 1e-6);
+            // The kerbal's line is not drawn: a flag it planted shows on the vessel it left.
+            foreach (ProfileAnchorInput a in line.Anchors)
+                if (a.Kind == ProfileEventKind.FlagPlanted) AddFlagAnchor(parent, a);
         }
 
         private static HashSet<string> IdsOf(MissionProfileLine line)

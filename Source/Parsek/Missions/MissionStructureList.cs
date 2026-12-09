@@ -22,7 +22,8 @@ namespace Parsek
         Eva        = 5,
         Terminal   = 6,
         PartAction = 7,  // a part the player worked: deployed, retracted, lit, started, stopped
-        Science    = 8   // an experiment run, or science transmitted / recovered
+        Science    = 8,  // an experiment run, or science transmitted / recovered
+        Flag       = 9   // a kerbal planted a flag
     }
 
     /// <summary>One row of a Log: a single event with its time, location and vessel.</summary>
@@ -359,6 +360,9 @@ namespace Parsek
             AddScienceDataMoveSteps(steps, ctx, detail);
             AddDataAboardSteps(steps, ctx, detail);
 
+            // 6d. The flags the mission's kerbals planted.
+            AddFlagSteps(steps, ctx);
+
             // 7. The mission's include set: rows of intervals it excludes are not its story.
             steps = DropExcludedSteps(steps, structure, excludedIntervalKeys, out int excludedRows);
 
@@ -378,6 +382,7 @@ namespace Parsek
                     $"terminal={CountKind(steps, StructureStepKind.Terminal)} " +
                     $"partAction={CountKind(steps, StructureStepKind.PartAction)} " +
                     $"science={CountKind(steps, StructureStepKind.Science)} " +
+                    $"flag={CountKind(steps, StructureStepKind.Flag)} " +
                     $"actions: shown={ctx.ActionEvents} redundant={ctx.SkippedRedundantActions} " +
                     $"closeOut={ctx.SkippedCloseOutActions} engineGaps={ctx.MergedEngineGaps} engineBlips={ctx.MergedEngineBlips} " +
                     $"engineFirings={ctx.EngineFirings} engineFiringsAcross={ctx.EngineFiringsAcrossRecordings} " +
@@ -385,6 +390,7 @@ namespace Parsek
                     $"engineRunRows={ctx.EngineRunRows} engineRunGrouped={ctx.EngineRunGroupedRows} " +
                     $"credits={ctx.ScienceCredits} " +
                     $"dataMoves={ctx.DataMoves} dataTwins={ctx.SkippedDataMoveTwins} dataAboard={ctx.DataAboardRows} " +
+                    $"flagTwins={ctx.SkippedFlagDuplicates} " +
                     $"partEvents: seeds={ctx.SkippedSeeds} debris={ctx.SkippedDebris} " +
                     $"dockCoupling={ctx.SkippedDockCoupling} duplicates={ctx.SkippedDuplicates} " +
                     $"absorbed={ctx.AbsorbedCount} loose={loose.Count} " +
@@ -528,6 +534,7 @@ namespace Parsek
             internal int DataMoves;
             internal int SkippedDataMoveTwins;
             internal int DataAboardRows;
+            internal int SkippedFlagDuplicates;
 
             internal BuildContext(RecordingTree tree, MissionStructure structure,
                 Func<string, string> partTitleResolver,
@@ -1613,15 +1620,16 @@ namespace Parsek
             return n;
         }
 
-        // At one UT: launch, the stage, the joins and splits, what the player then did to
-        // the parts, the science, and the ending last.
+        // At one UT: launch, the stage, the joins and splits, a flag a kerbal just planted,
+        // what the player then did to the parts, the science, and the ending last.
         internal static int SortRank(StructureStepKind kind)
         {
             switch (kind)
             {
-                case StructureStepKind.PartAction: return 6;
-                case StructureStepKind.Science: return 7;
-                case StructureStepKind.Terminal: return 8;
+                case StructureStepKind.Flag: return 6;
+                case StructureStepKind.PartAction: return 7;
+                case StructureStepKind.Science: return 8;
+                case StructureStepKind.Terminal: return 9;
                 default: return (int)kind;
             }
         }
