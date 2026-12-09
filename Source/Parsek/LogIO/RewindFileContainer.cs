@@ -1,0 +1,309 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+
+namespace Parsek
+{
+    /// <summary>
+    /// A compressed rewind file could not be read back: its container is damaged (bad header,
+    /// inflate error, CRC or length mismatch). Thrown by <see cref="RewindFileContainer"/> so a
+    /// caller can tell damage apart from an ordinary I/O error.
+    /// </summary>
+    internal sealed class RewindFileDamagedException : Exception
+    {
+        internal string Reason { get; }
+
+        internal RewindFileDamagedException(string reason)
+            : base("rewind file damaged: " + reason)
+        {
+            Reason = reason;
+        }
+    }
+
+    /// <summary>What one stored rewind file held: its container, stored size and plain size.</summary>
+    internal struct RewindFileStats
+    {
+        internal bool Compressed;
+        internal long StoredBytes;
+        internal long RawBytes;
+    }
+
+    /// <summary>
+    /// The compressed container of Parsek's rewind files (design-recorder-format-step.md 8.2):
+    /// a standard gzip file (RFC 1952) holding the exact bytes KSP's <c>SaveGame</c> wrote,
+    /// stored as <c>&lt;plain path&gt;.gz</c> beside the logical plain name. Written by hand
+    /// (fixed 10-byte header, one raw Deflate stream, CRC-32 and length trailer) and read by
+    /// hand (the header parsed here, the CRC and length checked here), so no check depends on
+    /// the runtime's <c>GZipStream</c>. Directory-agnostic: every method takes the plain path
+    /// or the stored path; the callers own which directory that is. Nothing else in the tree
+    /// names the compressed suffix.
+    /// </summary>
+    internal static class RewindFileContainer
+    {
+        internal const string CompressedSuffix = ".gz";
+
+        internal const int HeaderLength = 10;
+        internal const int TrailerLength = 8;
+
+        internal const string ReasonTruncated = "truncated";
+        internal const string ReasonBadMagic = "bad-magic";
+        internal const string ReasonUnsupportedFlags = "unsupported-flags";
+        internal const string ReasonInflateError = "inflate-error";
+        internal const string ReasonCrcMismatch = "crc-mismatch";
+        internal const string ReasonLengthMismatch = "length-mismatch";
+
+        private const string Tag = "RewindFile";
+
+        /// <summary>The stored name of a compressed file for <paramref name="plainPath"/>.</summary>
+        internal static string CompressedPathFor(string plainPath)
+        {
+            return plainPath + CompressedSuffix;
+        }
+
+        /// <summary>True when <paramref name="storedPath"/> names the compressed container.</summary>
+        internal static bool IsCompressedPath(string storedPath)
+        {
+            return !string.IsNullOrEmpty(storedPath)
+                && storedPath.EndsWith(CompressedSuffix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The stored file for a logical plain path: the compressed sibling when it exists,
+        /// else the plain file when it exists, else null.
+        /// </summary>
+        internal static string ResolveExisting(string plainPath)
+        {
+            if (string.IsNullOrEmpty(plainPath))
+                return null;
+            string compressed = CompressedPathFor(plainPath);
+            if (File.Exists(compressed))
+                return compressed;
+            if (File.Exists(plainPath))
+                return plainPath;
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: the logical stem of a stored file name, <c>&lt;stem&gt;&lt;ext&gt;</c> or
+        /// <c>&lt;stem&gt;&lt;ext&gt;.gz</c> (<paramref name="plainExtension"/> such as
+        /// <c>.sfs</c>, matched case-insensitively); null for any other name or an empty stem.
+        /// </summary>
+        internal static string StoredNameStem(string fileName, string plainExtension)
+        {
+            if (string.IsNullOrEmpty(fileName) || string.IsNullOrEmpty(plainExtension))
+                return null;
+            string compressedExtension = plainExtension + CompressedSuffix;
+            string suffix = null;
+            if (fileName.EndsWith(compressedExtension, StringComparison.OrdinalIgnoreCase))
+                suffix = compressedExtension;
+            else if (fileName.EndsWith(plainExtension, StringComparison.OrdinalIgnoreCase))
+                suffix = plainExtension;
+            if (suffix == null || fileName.Length <= suffix.Length)
+                return null;
+            return fileName.Substring(0, fileName.Length - suffix.Length);
+        }
+
+        /// <summary>
+        /// Pure: true for the safe-write temp of a compressed file
+        /// (<c>&lt;stem&gt;&lt;ext&gt;.gz.tmp</c>), which only a crash mid-write leaves behind.
+        /// </summary>
+        internal static bool IsCompressedWriteTempName(string fileName, string plainExtension)
+        {
+            if (string.IsNullOrEmpty(fileName) || string.IsNullOrEmpty(plainExtension))
+                return false;
+            return fileName.EndsWith(
+                plainExtension + CompressedSuffix + FileIOUtils.SafeWriteTempSuffix,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        // ------------------------------------------------------------------ pure codec
+
+        /// <summary>
+        /// Pure: the gzip container of <paramref name="plain"/>: header <c>1f 8b 08 00</c>,
+        /// mtime 0, XFL 0, OS 255, one raw Deflate stream (Optimal), CRC-32 and length mod 2^32.
+        /// </summary>
+        internal static byte[] Encode(byte[] plain)
+        {
+            byte[] data = plain ?? new byte[0];
+            using (var output = new MemoryStream())
+            {
+                output.Write(new byte[] { 0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0xff }, 0, HeaderLength);
+                using (var deflater = new DeflateStream(output, CompressionLevel.Optimal, leaveOpen: true))
+                    deflater.Write(data, 0, data.Length);
+                WriteUInt32LittleEndian(output, Crc32.Compute(data));
+                WriteUInt32LittleEndian(output, unchecked((uint)data.Length));
+                return output.ToArray();
+            }
+        }
+
+        /// <summary>
+        /// Pure: decodes and verifies a stored container fully in memory. False with one of the
+        /// <c>Reason*</c> constants when the header is not <c>1f 8b 08</c> with FLG 0, the
+        /// Deflate stream does not inflate, or the trailer's CRC-32 or length disagrees.
+        /// </summary>
+        internal static bool TryDecode(byte[] stored, out byte[] plain, out string reason)
+        {
+            plain = null;
+            reason = null;
+            if (stored == null || stored.Length < HeaderLength + TrailerLength)
+            {
+                reason = ReasonTruncated;
+                return false;
+            }
+            if (stored[0] != 0x1f || stored[1] != 0x8b || stored[2] != 0x08)
+            {
+                reason = ReasonBadMagic;
+                return false;
+            }
+            if (stored[3] != 0x00)
+            {
+                reason = ReasonUnsupportedFlags;
+                return false;
+            }
+
+            int trailer = stored.Length - TrailerLength;
+            uint expectedCrc = ReadUInt32LittleEndian(stored, trailer);
+            uint expectedLength = ReadUInt32LittleEndian(stored, trailer + 4);
+
+            byte[] inflated;
+            bool overLength = false;
+            try
+            {
+                using (var input = new MemoryStream(stored, HeaderLength, trailer - HeaderLength, writable: false))
+                using (var inflater = new DeflateStream(input, CompressionMode.Decompress))
+                using (var output = new MemoryStream())
+                {
+                    var buffer = new byte[81920];
+                    int read;
+                    while ((read = inflater.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        output.Write(buffer, 0, read);
+                        if (output.Length > expectedLength)
+                        {
+                            // The trailer bounds the output: a body that inflates past it is
+                            // damaged, and reading on would only spend memory.
+                            overLength = true;
+                            break;
+                        }
+                    }
+                    inflated = output.ToArray();
+                }
+            }
+            catch (Exception)
+            {
+                reason = ReasonInflateError;
+                return false;
+            }
+
+            if (overLength)
+            {
+                reason = ReasonLengthMismatch;
+                return false;
+            }
+            if (Crc32.Compute(inflated) != expectedCrc)
+            {
+                reason = ReasonCrcMismatch;
+                return false;
+            }
+            if (unchecked((uint)inflated.Length) != expectedLength)
+            {
+                reason = ReasonLengthMismatch;
+                return false;
+            }
+
+            plain = inflated;
+            return true;
+        }
+
+        /// <summary><see cref="TryDecode"/>, throwing <see cref="RewindFileDamagedException"/>.</summary>
+        internal static byte[] Decode(byte[] stored)
+        {
+            if (!TryDecode(stored, out byte[] plain, out string reason))
+                throw new RewindFileDamagedException(reason);
+            return plain;
+        }
+
+        // ------------------------------------------------------------------ file shell
+
+        /// <summary>
+        /// Reads <paramref name="plainSource"/>, gzips it and safe-writes it (temp then rename)
+        /// to <paramref name="plainDestination"/> + <c>.gz</c>. Any failure returns false with
+        /// the reason and leaves the destination as it was; the source is never touched.
+        /// </summary>
+        internal static bool TryWriteCompressedFromPlain(
+            string plainSource, string plainDestination, out RewindFileStats stats, out string failureReason)
+        {
+            stats = default(RewindFileStats);
+            failureReason = null;
+            try
+            {
+                byte[] plain = File.ReadAllBytes(plainSource);
+                byte[] stored = Encode(plain);
+                FileIOUtils.SafeWriteBytes(stored, CompressedPathFor(plainDestination), Tag);
+                stats.Compressed = true;
+                stats.RawBytes = plain.LongLength;
+                stats.StoredBytes = stored.LongLength;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                failureReason = ex.GetType().Name + ": " + ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Puts the plain bytes of <paramref name="storedPath"/> at <paramref name="plainTarget"/>:
+        /// a plain stored file is copied; a compressed one is inflated and verified fully in
+        /// memory before anything is written. Throws <see cref="RewindFileDamagedException"/>
+        /// for a damaged container (no target written) and the ordinary I/O exceptions otherwise.
+        /// </summary>
+        internal static RewindFileStats ExpandTo(string storedPath, string plainTarget)
+        {
+            var stats = new RewindFileStats();
+            if (!IsCompressedPath(storedPath))
+            {
+                File.Copy(storedPath, plainTarget, true);
+                long length = new FileInfo(plainTarget).Length;
+                stats.StoredBytes = length;
+                stats.RawBytes = length;
+                return stats;
+            }
+
+            byte[] stored = File.ReadAllBytes(storedPath);
+            byte[] plain = Decode(stored);
+            File.WriteAllBytes(plainTarget, plain);
+            stats.Compressed = true;
+            stats.StoredBytes = stored.LongLength;
+            stats.RawBytes = plain.LongLength;
+            return stats;
+        }
+
+        /// <summary>
+        /// The plain bytes of <paramref name="storedPath"/>: a plain file as read, a compressed
+        /// one verified as <see cref="ExpandTo"/> does (throws
+        /// <see cref="RewindFileDamagedException"/> on damage).
+        /// </summary>
+        internal static byte[] ReadPlainBytes(string storedPath)
+        {
+            byte[] bytes = File.ReadAllBytes(storedPath);
+            return IsCompressedPath(storedPath) ? Decode(bytes) : bytes;
+        }
+
+        private static void WriteUInt32LittleEndian(Stream stream, uint value)
+        {
+            stream.WriteByte((byte)(value & 0xFF));
+            stream.WriteByte((byte)((value >> 8) & 0xFF));
+            stream.WriteByte((byte)((value >> 16) & 0xFF));
+            stream.WriteByte((byte)((value >> 24) & 0xFF));
+        }
+
+        private static uint ReadUInt32LittleEndian(byte[] data, int offset)
+        {
+            return (uint)data[offset]
+                | ((uint)data[offset + 1] << 8)
+                | ((uint)data[offset + 2] << 16)
+                | ((uint)data[offset + 3] << 24);
+        }
+    }
+}

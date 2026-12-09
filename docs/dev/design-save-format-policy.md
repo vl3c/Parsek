@@ -56,7 +56,11 @@ shows no folders at all (every recording in one flat list, the auto mission fold
 its mission-to-folder link has nothing to act on); recordings, missions and everything else still
 load. If that build then saves, the folder layout is gone for good, also back on a newer build.
 
-Not versioned: the `.pann` annotation cache, which is recomputed whenever it does not match.
+Not versioned: the `.pann` annotation cache, which is recomputed whenever it does not match. Also not a
+`SaveFormat` row: the compressed Rewind-to-Launch save (`Parsek/Saves/<name>.sfs.gz`, a plain gzip
+of the stock `.sfs`, `LogIO/RewindFileContainer.cs`; `docs/dev/design-recorder-format-step.md`
+8.2): the extension names the container and the payload is KSP's own save, so a later container
+change takes a new extension and adds a row then.
 
 ## 2. The rules
 

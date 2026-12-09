@@ -22,8 +22,9 @@ namespace Parsek
     /// names again is moved back); a readable <c>.txt</c> mirror is derived and never held: an
     /// unnamed one, and any one found in <c>_quarantine</c>, is deleted at once (owner ruling
     /// 2026-12-01); a <c>Parsek/RewindPoints/&lt;rp&gt;.sfs</c> goes when no
-    /// <c>REWIND_POINTS</c> lists it; a <c>Parsek/Saves/parsek_rw_*.sfs</c> goes when nothing names
-    /// it as <c>rewindSave</c> / <c>resumeRewindSave</c>; any other <c>Parsek/Saves</c> file
+    /// <c>REWIND_POINTS</c> lists it; a <c>Parsek/Saves/parsek_rw_*.sfs</c> or
+    /// <c>parsek_rw_*.sfs.gz</c> goes when nothing names its base name as <c>rewindSave</c> /
+    /// <c>resumeRewindSave</c>, and a crash-left <c>parsek_rw_*.sfs.gz.tmp</c> goes at once; any other <c>Parsek/Saves</c> file
     /// (<c>parsek_career_start.sfs</c>, unknown names) is never collected.</para>
     /// </summary>
     internal static class ParsekFileCollector
@@ -1280,13 +1281,37 @@ namespace Parsek
             return deleted;
         }
 
-        /// <summary>Pure: whether a <c>Parsek/Saves</c> file name is ever collectable.</summary>
+        /// <summary>
+        /// Pure: whether a <c>Parsek/Saves</c> file name is ever collectable: a launch rewind
+        /// save, plain (<c>parsek_rw_*.sfs</c>) or compressed (<c>parsek_rw_*.sfs.gz</c>).
+        /// </summary>
         internal static bool IsCollectableRewindSaveName(string fileName)
+        {
+            return RewindSaveStem(fileName) != null;
+        }
+
+        /// <summary>
+        /// Pure: the logical base name (what <c>rewindSave</c> stores) of a collectable launch
+        /// rewind save file, either suffix stripped; null for any other name.
+        /// </summary>
+        internal static string RewindSaveStem(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName)
+                || !fileName.StartsWith(RewindSavePrefix, StringComparison.Ordinal))
+                return null;
+            string stem = RewindFileContainer.StoredNameStem(fileName, ".sfs");
+            return stem != null && stem.Length > RewindSavePrefix.Length ? stem : null;
+        }
+
+        /// <summary>
+        /// Pure: a launch rewind save's compressed safe-write temp
+        /// (<c>parsek_rw_*.sfs.gz.tmp</c>), which only a crash mid-write leaves: transient.
+        /// </summary>
+        internal static bool IsTransientRewindSaveName(string fileName)
         {
             return !string.IsNullOrEmpty(fileName)
                 && fileName.StartsWith(RewindSavePrefix, StringComparison.Ordinal)
-                && fileName.EndsWith(".sfs", StringComparison.OrdinalIgnoreCase)
-                && fileName.Length > RewindSavePrefix.Length + 4;
+                && RewindFileContainer.IsCompressedWriteTempName(fileName, ".sfs");
         }
 
         private static void CollectRewindSaves(string savesDir, SaveReferences references, Result result)
@@ -1297,9 +1322,18 @@ namespace Parsek
             for (int i = 0; i < files.Length; i++)
             {
                 string fileName = Path.GetFileName(files[i]);
+                if (IsTransientRewindSaveName(fileName))
+                {
+                    if (TryDelete(files[i], result))
+                    {
+                        result.TransientDeleted++;
+                        ParsekLog.Verbose(Tag, $"Rewind save write temp collected: {fileName}");
+                    }
+                    continue;
+                }
                 if (!IsCollectableRewindSaveName(fileName))
                     continue;
-                string stem = fileName.Substring(0, fileName.Length - 4);
+                string stem = RewindSaveStem(fileName);
                 if (references.RewindSaveNames.Contains(stem) || references.RewindSaveNames.Contains(fileName))
                     continue;
                 if (TryDelete(files[i], result))

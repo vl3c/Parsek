@@ -824,6 +824,15 @@ about which directory it is in:
 - `ReadPlainBytes(storedPath)`: the same verify, returning the bytes (for the Re-Fly gate's
   deep parse, 8.6.3).
 
+Damage reasons (the `RewindFileDamagedException.Reason` and the log token): `truncated` (under
+18 bytes), `bad-magic` (not `1f 8b 08`), `unsupported-flags` (FLG not 0), `inflate-error`,
+`crc-mismatch`, `length-mismatch` (the trailer length disagrees, or the body inflates past it;
+the inflate stops there, so a forged trailer cannot make the reader allocate without bound).
+As built (step 4): the family is `LogIO/RewindFileContainer.cs` (pure `Encode` / `TryDecode` /
+`Decode` plus the file shell); `TryWriteCompressedFromPlain` also returns the failure reason,
+and `ExpandTo` returns a `RewindFileStats` (container, stored and raw bytes) for the callers'
+log lines.
+
 `RecordingPaths.ResolveRewindSavePath(name)` (8.3) and
 `RecordingPaths.ResolveRewindPointQuicksavePath(rp)` (8.6.2) are one-line wrappers that build
 the plain path and call `ResolveExisting`. Nothing else in the tree names the `.gz` extension.
@@ -843,17 +852,30 @@ tool readability.
   `TryWriteCompressedFromPlain` from the root `.sfs` to `Parsek/Saves/<name>.sfs`, then delete
   the root `.sfs` and `.loadmeta`. Info
   `Rewind save written compressed: name=<n> raw=<bytes> stored=<bytes>`. On false: Warn
-  `Rewind save compression failed (<reason>); kept plain` and today's `File.Move` of the plain
-  file, so the launch stays rewindable on every build.
+  `Rewind save compression failed (<reason>); kept plain: name=<n>` and today's `File.Move` of
+  the plain file, so the launch stays rewindable on every build. As built:
+  `FlightRecorder.StoreRootRewindSave` (headless-testable); a failed delete of the root `.sfs`
+  after the compressed write is a Warn, left to the first-load sweep.
 - **Expand** (`ExecuteRewindSaveLoad`, replacing the `File.Copy` at `:585`): `ExpandTo` the
   resolved file into the same root temp path today's copy uses (`BuildRewindTempSavePath`,
   `:791-794`); everything after (`PreProcessRewindSave`, `LoadGame`, temp delete) is
   unchanged. Info `Rewind save expanded: name=<n> stored=<bytes> raw=<bytes> crc=ok`. A plain
-  file takes today's copy.
+  file takes today's copy. As built, the save folder comes from
+  `RewindLauncher.ResolveRewindSavesDir` (the test save root when
+  `RecordingPaths.SaveRootOverrideForTesting` is set, else the install's), so the expand, the
+  R9 catch and the temp delete run headless.
 - **Collector:** `IsCollectableRewindSaveName` accepts `parsek_rw_*.sfs` and
   `parsek_rw_*.sfs.gz`; the stem strips whichever suffix matched, so the reference check
   (`:1254-1256`) is unchanged. A `parsek_rw_*.sfs.gz.tmp` left by a crash is deleted as
-  transient.
+  transient (counted in the summary's `transientDeleted`).
+- **INV9** resolves the stored file the same way; a compressed one is decoded and parsed with
+  `ConfigNode.Parse`, and a damaged one reports `unparsable-rewind-save ... damaged=<reason>`.
+  The orphan inventory counts one per base name over both suffixes.
+- **Other readers, traced at the build (main 2026-12-09):** every Rewind-to-Launch entry goes
+  through `CanRewind` and `InitiateRewind` (the Recordings table, the Timeline's Warp to time and
+  `WarpToTimeController`, the Mission Rewatch entry `RewatchSession`, the seam verb
+  `InvokeRewindToLaunch`); the Mission Rewatch return point and the test-batch baseline copy the
+  save folder byte for byte, layout-neutral.
 - **Not compressed:** `CareerStartSnapshot` (`Harness/CareerStartSnapshot.cs:75-86`) keeps
   writing plain `.sfs` (R7). Re-Fly points are compressed (8.6).
 
@@ -896,8 +918,8 @@ tool readability.
   `ParsekLog.ScreenMessageSinkForTesting`, points a recording at a `.sfs.gz` with a flipped CRC
   byte, calls the load, and asserts exactly one message equal to the constant, the Error line,
   a false return, reset flags, no root temp and the `.gz` byte-identical. The GUI inventory
-  (`docs/dev/design-gui-inventory.md`) counts the new message (90 -> 91 screen messages) in the
-  same PR.
+  (`docs/dev/design-gui-inventory.md`) counts the new message in the same PR (90 -> 91 when this
+  was written; 99 -> 100 at the build, 2026-12-09).
 - **Disk full on write:** `SafeWriteBytes` leaves the destination untouched and throws; the
   fallback keeps the plain file (8.3). Disk full on expand: the temp write throws an I/O
   exception (not the damaged one), the existing catch deletes the partial temp, the rewind does
@@ -1344,7 +1366,10 @@ A Re-Fly point taken in that flight is written plain when a slot names an old-la
 7. The append paths stamping the source's number on the target -> the append cell of
    `RecordingLayoutKeptTests` red.
 8. Launch-save resolver plain-only -> compressed rewind cell red; launch collector `.sfs`-only ->
-   orphan cell red.
+   orphan cell red. (Done at the build: `RecordingPaths.ResolveRewindSavePath` plain-only reds
+   five `RewindSaveContainerTests` cells including `Rewind_FromACompressedSave_ExpandsItBeforeTheLoad`;
+   `ResolveExisting` plain-only reds eight; the collector stem `.sfs`-only reds
+   `Collector_KeepsReferencedCompressedSaves_DeletesTheOrphanAndTheWriteTemp` and the name cell.)
 9. Load sweep on the plain path -> the sweep cell of `RewindPointContainerTests` red (a compressed
    point sealed and reaped).
 10. Gate existence or deep parse on the plain path -> the `CanInvoke` cell red (missing, or
@@ -1364,9 +1389,15 @@ Every committed fixture save under `harness/fixtures/saves/` carries v1 recordin
 Re-Fly points, so after the bump every lane that loads one and records a flight is a
 mixed-layout lane by construction. Named lanes and what each adds:
 
-- `RFF-3-c1-rewind-to-launch` (owner career fixture): logContract on
-  `Rewind save written compressed:` and `Rewind save expanded: ... crc=ok`; the rewind still
-  restores the career (its existing gates).
+- `RR-1-relaunch-rewind-keeps-earlier-launch` (corrected at the build, 2026-12-09):
+  logContract on `Rewind save written compressed: name=<n>` before the relaunch's
+  `Captured rewind save ... (save: <n>)`, then `Rewind save expanded: name=<n> ... crc=ok`;
+  forbids `Rewind save compression failed` and `Rewind save damaged: `. Revision 3 named
+  `RFF-3-c1-rewind-to-launch` here, but RFF-3 records no launch: it rewinds to its host's own
+  launch save `parsek_rw_7e007d`, written plain by an older build, so neither line can appear
+  there. RFF-3 instead forbids `Rewind save expanded: ` and `Rewind save damaged: `, the live
+  proof that an older plain launch save still rewinds (R3), and its existing gates show the
+  rewind still restores the career.
 - `RW-3-save-reload-takeback`, `QL-13-resumed-flight-survives-f5-f9`,
   `QL-4c-quickload-after-in-flight-save`: save / F5 / F9 / reload round trips with v2
   recordings; logContract on `Recording layouts: v1=` and zero `trajectory-invalid`.

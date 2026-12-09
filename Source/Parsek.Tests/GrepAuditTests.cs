@@ -92,7 +92,7 @@ namespace Parsek.Tests
             recorder.Add("System.IO.File.Delete(RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildRewindSaveRelativePath(name)));");
             pinned["Source/Parsek/Recording/FlightRecorder.StartRecording.cs"] = recorder.ToArray();
             var moved = ParsekFileDeleteViolations(allowlist, pinned);
-            Assert.Contains(moved, v => v.Contains("Source/Parsek/Recording/FlightRecorder.StartRecording.cs: pinned 2"));
+            Assert.Contains(moved, v => v.Contains("Source/Parsek/Recording/FlightRecorder.StartRecording.cs: pinned 3"));
         }
 
         [Fact]

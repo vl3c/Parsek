@@ -1,0 +1,535 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using Parsek.Analyzer;
+using Parsek.Analyzer.Rules;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// design-recorder-format-step.md 8.2 to 8.5 and 10.2: the compressed Rewind-to-Launch
+    /// container (<see cref="RewindFileContainer"/>), the launch-save resolver, the write with
+    /// its plain fallback, the expand on rewind, the collector, INV9, the Timeline existence
+    /// check and the R9 damaged-save message.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RewindSaveContainerTests : IDisposable
+    {
+        private readonly List<string> logLines = new List<string>();
+        private readonly List<string> screenMessages = new List<string>();
+        private readonly string tempDir;
+
+        private const string SaveText =
+            "GAME\n{\n\tversion = 1.12.5\n\tFLIGHTSTATE\n\t{\n\t\tversion = 1.12.5\n\t\tUT = 1000\n\t}\n}\n";
+
+        public RewindSaveContainerTests()
+        {
+            RecordingStore.SuppressLogging = false;
+            RecordingStore.ResetForTesting();
+            RewindContext.ResetForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            WarpToTimeRequest.ResetForTesting();
+            ParsekFileCollector.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.ScreenMessageSinkForTesting = (msg, _) => screenMessages.Add(msg);
+
+            tempDir = Path.Combine(Path.GetTempPath(), "parsek_rwc_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(tempDir);
+        }
+
+        public void Dispose()
+        {
+            RecordingPaths.SaveRootOverrideForTesting = null;
+            ParsekFileCollector.ResetForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            WarpToTimeRequest.ResetForTesting();
+            RewindContext.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); }
+            catch { }
+        }
+
+        private static byte[] SampleBytes(int length, int seed = 7)
+        {
+            // Save-like text: compressible but not trivially so.
+            var sb = new StringBuilder();
+            var rng = new Random(seed);
+            while (sb.Length < length)
+                sb.Append("\t\tkey").Append(rng.Next(0, 50)).Append(" = ").Append(rng.NextDouble().ToString("R",
+                    System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+            return Encoding.UTF8.GetBytes(sb.ToString(0, length));
+        }
+
+        private string SaveDir()
+        {
+            string dir = Path.Combine(tempDir, "save");
+            Directory.CreateDirectory(Path.Combine(dir, "Parsek", "Saves"));
+            RecordingPaths.SaveRootOverrideForTesting = dir;
+            return dir;
+        }
+
+        private static string StoredPlain(string saveDir, string name)
+        {
+            return Path.Combine(saveDir, "Parsek", "Saves", name + ".sfs");
+        }
+
+        private static string WriteCompressedSave(string saveDir, string name, string text = SaveText)
+        {
+            string path = StoredPlain(saveDir, name) + ".gz";
+            File.WriteAllBytes(path, RewindFileContainer.Encode(Encoding.UTF8.GetBytes(text)));
+            return path;
+        }
+
+        // ------------------------------------------------------------------ codec
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(100)]
+        [InlineData(200000)]
+        public void Encode_Decode_RoundTripsTheExactBytes(int length)
+        {
+            byte[] plain = SampleBytes(length);
+
+            byte[] stored = RewindFileContainer.Encode(plain);
+
+            Assert.True(RewindFileContainer.TryDecode(stored, out byte[] back, out string reason), reason);
+            Assert.Equal(plain, back);
+        }
+
+        [Fact]
+        public void Encode_WritesTheFixedGzipHeaderAndTrailer()
+        {
+            byte[] plain = SampleBytes(5000);
+
+            byte[] stored = RewindFileContainer.Encode(plain);
+
+            Assert.Equal(new byte[] { 0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0xff }, stored.Take(10).ToArray());
+            int t = stored.Length - 8;
+            uint crc = BitConverter.ToUInt32(stored, t);
+            uint len = BitConverter.ToUInt32(stored, t + 4);
+            Assert.Equal(Crc32.Compute(plain), crc);
+            Assert.Equal((uint)plain.Length, len);
+            Assert.True(stored.Length < plain.Length / 2, "expected the save text to compress");
+        }
+
+        [Fact]
+        public void Encode_BytesDecodeWithAnIndependentGzipReader()
+        {
+            byte[] plain = SampleBytes(50000);
+            byte[] stored = RewindFileContainer.Encode(plain);
+
+            using (var input = new MemoryStream(stored))
+            using (var gz = new GZipStream(input, CompressionMode.Decompress))
+            using (var output = new MemoryStream())
+            {
+                gz.CopyTo(output);
+                Assert.Equal(plain, output.ToArray());
+            }
+        }
+
+        [Fact]
+        public void Decode_Truncated()
+        {
+            byte[] stored = RewindFileContainer.Encode(SampleBytes(100));
+            AssertDamaged(stored.Take(12).ToArray(), RewindFileContainer.ReasonTruncated);
+            AssertDamaged(null, RewindFileContainer.ReasonTruncated);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void Decode_BadMagic(int index)
+        {
+            byte[] stored = RewindFileContainer.Encode(SampleBytes(100));
+            stored[index] ^= 0x40;
+            AssertDamaged(stored, RewindFileContainer.ReasonBadMagic);
+        }
+
+        [Fact]
+        public void Decode_UnsupportedFlags()
+        {
+            byte[] stored = RewindFileContainer.Encode(SampleBytes(100));
+            stored[3] = 0x08; // FNAME
+            AssertDamaged(stored, RewindFileContainer.ReasonUnsupportedFlags);
+        }
+
+        [Fact]
+        public void Decode_InflateError()
+        {
+            byte[] stored = RewindFileContainer.Encode(SampleBytes(100));
+            // BFINAL=1, BTYPE=11 (reserved): not a valid Deflate block.
+            stored[10] = 0x07;
+            AssertDamaged(stored, RewindFileContainer.ReasonInflateError);
+        }
+
+        [Fact]
+        public void Decode_CrcMismatch()
+        {
+            byte[] stored = RewindFileContainer.Encode(SampleBytes(1000));
+            stored[stored.Length - 8] ^= 0x01;
+            AssertDamaged(stored, RewindFileContainer.ReasonCrcMismatch);
+        }
+
+        [Fact]
+        public void Decode_LengthMismatch()
+        {
+            byte[] stored = RewindFileContainer.Encode(SampleBytes(1000));
+            stored[stored.Length - 4] ^= 0x01; // 1000 -> 1001
+            AssertDamaged(stored, RewindFileContainer.ReasonLengthMismatch);
+
+            byte[] shorter = RewindFileContainer.Encode(SampleBytes(1000));
+            shorter[shorter.Length - 3] = 0; // 1000 (0x03e8) -> 232: inflates past the claim
+            AssertDamaged(shorter, RewindFileContainer.ReasonLengthMismatch);
+        }
+
+        private static void AssertDamaged(byte[] stored, string expectedReason)
+        {
+            Assert.False(RewindFileContainer.TryDecode(stored, out byte[] plain, out string reason));
+            Assert.Null(plain);
+            Assert.Equal(expectedReason, reason);
+            var ex = Assert.Throws<RewindFileDamagedException>(() => RewindFileContainer.Decode(stored));
+            Assert.Equal(expectedReason, ex.Reason);
+        }
+
+        // ------------------------------------------------------------------ resolver
+
+        [Fact]
+        public void ResolveExisting_CompressedFirst_ThenPlain_ElseNull()
+        {
+            string plain = Path.Combine(tempDir, "parsek_rw_aa.sfs");
+            Assert.Null(RewindFileContainer.ResolveExisting(plain));
+            Assert.Null(RewindFileContainer.ResolveExisting(null));
+
+            File.WriteAllText(plain, "x");
+            Assert.Equal(plain, RewindFileContainer.ResolveExisting(plain));
+
+            File.WriteAllText(plain + ".gz", "y");
+            Assert.Equal(plain + ".gz", RewindFileContainer.ResolveExisting(plain));
+
+            File.Delete(plain);
+            Assert.Equal(plain + ".gz", RewindFileContainer.ResolveExisting(plain));
+        }
+
+        [Fact]
+        public void ResolveRewindSavePath_FindsTheCompressedSaveUnderParsekSaves()
+        {
+            string saveDir = SaveDir();
+            Assert.Null(RecordingPaths.ResolveRewindSavePath("parsek_rw_cc"));
+            Assert.Null(RecordingPaths.ResolveRewindSavePath(null));
+
+            string gz = WriteCompressedSave(saveDir, "parsek_rw_cc");
+
+            Assert.Equal(Path.GetFullPath(gz), RecordingPaths.ResolveRewindSavePath("parsek_rw_cc"));
+        }
+
+        [Fact]
+        public void StoredNameStem_StripsEitherSuffix()
+        {
+            Assert.Equal("parsek_rw_a1", RewindFileContainer.StoredNameStem("parsek_rw_a1.sfs", ".sfs"));
+            Assert.Equal("parsek_rw_a1", RewindFileContainer.StoredNameStem("parsek_rw_a1.sfs.gz", ".sfs"));
+            Assert.Equal("parsek_rw_a1", RewindFileContainer.StoredNameStem("parsek_rw_a1.SFS.GZ", ".sfs"));
+            Assert.Null(RewindFileContainer.StoredNameStem("parsek_rw_a1.sfs.gz.tmp", ".sfs"));
+            Assert.Null(RewindFileContainer.StoredNameStem(".sfs", ".sfs"));
+            Assert.Null(RewindFileContainer.StoredNameStem("x.txt", ".sfs"));
+            Assert.True(RewindFileContainer.IsCompressedWriteTempName("parsek_rw_a1.sfs.gz.tmp", ".sfs"));
+            Assert.False(RewindFileContainer.IsCompressedWriteTempName("parsek_rw_a1.sfs.tmp", ".sfs"));
+        }
+
+        // ------------------------------------------------------------------ file shell
+
+        [Fact]
+        public void ExpandTo_PlainIsCopied_CompressedIsInflated()
+        {
+            byte[] plainBytes = SampleBytes(30000);
+            string plainStored = Path.Combine(tempDir, "a.sfs");
+            File.WriteAllBytes(plainStored, plainBytes);
+            string gzStored = Path.Combine(tempDir, "b.sfs.gz");
+            File.WriteAllBytes(gzStored, RewindFileContainer.Encode(plainBytes));
+
+            RewindFileStats copied = RewindFileContainer.ExpandTo(plainStored, Path.Combine(tempDir, "out1.sfs"));
+            RewindFileStats inflated = RewindFileContainer.ExpandTo(gzStored, Path.Combine(tempDir, "out2.sfs"));
+
+            Assert.False(copied.Compressed);
+            Assert.Equal(plainBytes.Length, copied.RawBytes);
+            Assert.True(inflated.Compressed);
+            Assert.Equal(plainBytes.Length, inflated.RawBytes);
+            Assert.Equal(new FileInfo(gzStored).Length, inflated.StoredBytes);
+            Assert.Equal(plainBytes, File.ReadAllBytes(Path.Combine(tempDir, "out1.sfs")));
+            Assert.Equal(plainBytes, File.ReadAllBytes(Path.Combine(tempDir, "out2.sfs")));
+            Assert.Equal(plainBytes, RewindFileContainer.ReadPlainBytes(gzStored));
+            Assert.Equal(plainBytes, RewindFileContainer.ReadPlainBytes(plainStored));
+        }
+
+        [Fact]
+        public void ExpandTo_DamagedCompressed_ThrowsAndWritesNoTarget()
+        {
+            byte[] stored = RewindFileContainer.Encode(SampleBytes(3000));
+            stored[stored.Length - 7] ^= 0x10;
+            string gzStored = Path.Combine(tempDir, "c.sfs.gz");
+            File.WriteAllBytes(gzStored, stored);
+            string target = Path.Combine(tempDir, "out.sfs");
+
+            var ex = Assert.Throws<RewindFileDamagedException>(() => RewindFileContainer.ExpandTo(gzStored, target));
+
+            Assert.Equal(RewindFileContainer.ReasonCrcMismatch, ex.Reason);
+            Assert.False(File.Exists(target));
+            Assert.Throws<RewindFileDamagedException>(() => RewindFileContainer.ReadPlainBytes(gzStored));
+        }
+
+        [Fact]
+        public void StoreRootRewindSave_WritesCompressed_DeletesTheRootCopy()
+        {
+            string saveDir = SaveDir();
+            byte[] plainBytes = Encoding.UTF8.GetBytes(SaveText + new string('#', 4000));
+            string root = Path.Combine(saveDir, "parsek_rw_d1.sfs");
+            File.WriteAllBytes(root, plainBytes);
+            string dest = StoredPlain(saveDir, "parsek_rw_d1");
+
+            FlightRecorder.StoreRootRewindSave(root, dest, "parsek_rw_d1");
+
+            Assert.False(File.Exists(root));
+            Assert.False(File.Exists(dest));
+            Assert.False(File.Exists(dest + ".gz.tmp"));
+            Assert.Equal(plainBytes, RewindFileContainer.ReadPlainBytes(dest + ".gz"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Recorder]")
+                && l.Contains("Rewind save written compressed: name=parsek_rw_d1 raw=" + plainBytes.Length + " stored="));
+        }
+
+        [Fact]
+        public void StoreRootRewindSave_CompressionFails_KeepsPlain()
+        {
+            string saveDir = SaveDir();
+            byte[] plainBytes = Encoding.UTF8.GetBytes(SaveText);
+            string root = Path.Combine(saveDir, "parsek_rw_d2.sfs");
+            File.WriteAllBytes(root, plainBytes);
+            string dest = StoredPlain(saveDir, "parsek_rw_d2");
+            // A directory where the safe-write temp goes forces the compressed write to fail.
+            Directory.CreateDirectory(dest + ".gz.tmp");
+
+            FlightRecorder.StoreRootRewindSave(root, dest, "parsek_rw_d2");
+
+            Assert.False(File.Exists(root));
+            Assert.False(File.Exists(dest + ".gz"));
+            Assert.Equal(plainBytes, File.ReadAllBytes(dest));
+            Assert.Equal(dest, RewindFileContainer.ResolveExisting(dest));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Recorder]")
+                && l.Contains("Rewind save compression failed (") && l.Contains("kept plain: name=parsek_rw_d2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind save written compressed"));
+        }
+
+        [Fact]
+        public void TryWriteCompressedFromPlain_MissingSource_ReturnsFalseWithAReason()
+        {
+            string dest = Path.Combine(tempDir, "e.sfs");
+
+            bool ok = RewindFileContainer.TryWriteCompressedFromPlain(
+                Path.Combine(tempDir, "absent.sfs"), dest, out RewindFileStats stats, out string reason);
+
+            Assert.False(ok);
+            Assert.False(stats.Compressed);
+            Assert.False(string.IsNullOrEmpty(reason));
+            Assert.False(File.Exists(dest + ".gz"));
+        }
+
+        // ------------------------------------------------------------------ readers
+
+        [Fact]
+        public void CanRewind_PassesForACompressedSave()
+        {
+            string saveDir = SaveDir();
+            var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_e1" };
+
+            Assert.False(RewindLauncher.CanRewind(rec, out string missingReason, isRecording: false));
+            Assert.Equal("Rewind save file missing", missingReason);
+
+            WriteCompressedSave(saveDir, "parsek_rw_e1");
+
+            Assert.True(RewindLauncher.CanRewind(rec, out string reason, isRecording: false), reason);
+        }
+
+        [Fact]
+        public void TimelineExistenceCheck_FindsACompressedSave()
+        {
+            string saveDir = SaveDir();
+            Assert.False(TimelineWindowUI.DoesRewindSaveExistUncached("parsek_rw_e2"));
+
+            WriteCompressedSave(saveDir, "parsek_rw_e2");
+
+            Assert.True(TimelineWindowUI.DoesRewindSaveExistUncached("parsek_rw_e2"));
+        }
+
+        [Fact]
+        public void Rewind_FromACompressedSave_ExpandsItBeforeTheLoad()
+        {
+            string saveDir = SaveDir();
+            WriteCompressedSave(saveDir, "parsek_rw_f1");
+            var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_f1" };
+
+            // Headless the load itself fails after the expand (no KSP game to load into).
+            RewindLauncher.InitiateRewind(rec);
+
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewind]")
+                && l.Contains("Rewind save expanded: name=parsek_rw_f1 stored=")
+                && l.Contains("raw=" + Encoding.UTF8.GetByteCount(SaveText) + " crc=ok"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind save damaged"));
+            Assert.Empty(screenMessages);
+            Assert.False(File.Exists(Path.Combine(saveDir, "parsek_rw_f1.sfs")), "root temp left behind");
+        }
+
+        [Fact]
+        public void DamagedSave_PostsOneMessage_AndKeepsTheFile()
+        {
+            string saveDir = SaveDir();
+            string gz = WriteCompressedSave(saveDir, "parsek_rw_f2");
+            byte[] bytes = File.ReadAllBytes(gz);
+            bytes[bytes.Length - 8] ^= 0x01; // flipped CRC byte
+            File.WriteAllBytes(gz, bytes);
+            var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_f2" };
+
+            bool loaded = RewindLauncher.InitiateRewind(rec);
+
+            Assert.False(loaded);
+            Assert.False(RewindContext.IsRewinding);
+            string message = Assert.Single(screenMessages);
+            Assert.Equal(RewindLauncher.RewindSaveDamagedMessage, message);
+            Assert.Equal("Cannot rewind: the saved game for this launch is damaged", message);
+            Assert.Contains(logLines, l => l.Contains("[ERROR][Rewind]")
+                && l.Contains("Rewind save damaged: name=parsek_rw_f2 reason=crc-mismatch"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind save expanded"));
+            Assert.False(File.Exists(Path.Combine(saveDir, "parsek_rw_f2.sfs")), "root temp left behind");
+            Assert.Equal(bytes, File.ReadAllBytes(gz));
+        }
+
+        [Fact]
+        public void PlainSaveMissing_KeepsTheLogOnlyFailure_NoMessage()
+        {
+            SaveDir();
+            var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_f3" };
+
+            Assert.False(RewindLauncher.InitiateRewind(rec));
+
+            Assert.Empty(screenMessages);
+            Assert.Contains(logLines, l => l.Contains("[ERROR][Rewind]") && l.Contains("Rewind failed:"));
+        }
+
+        // ------------------------------------------------------------------ collector
+
+        private static string WriteFile(string dir, string relative, string content = "x")
+        {
+            string path = Path.Combine(dir, relative.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, content);
+            return path;
+        }
+
+        [Fact]
+        public void Collector_KeepsReferencedCompressedSaves_DeletesTheOrphanAndTheWriteTemp()
+        {
+            string dir = Path.Combine(tempDir, "collect");
+            Directory.CreateDirectory(dir);
+            ParsekFileCollector.SaveDirectoryOverrideForTesting = dir;
+            WriteFile(dir, "persistent.sfs",
+                "GAME\n{\n\tversion = 1.12.5\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t\tscene = 5, 7, 8\n"
+                + "\t\tRECORDING\n\t\t{\n\t\t\trecordingId = rec-a\n\t\t\trewindSave = parsek_rw_aaa\n\t\t}\n"
+                + "\t\tRECORDING\n\t\t{\n\t\t\trecordingId = rec-p\n\t\t\trewindSave = parsek_rw_ppp\n\t\t}\n"
+                + "\n\t}\n}\n");
+            string keptGz = WriteFile(dir, "Parsek/Saves/parsek_rw_aaa.sfs.gz");
+            string keptPlain = WriteFile(dir, "Parsek/Saves/parsek_rw_ppp.sfs");
+            string orphanGz = WriteFile(dir, "Parsek/Saves/parsek_rw_bbb.sfs.gz");
+            string orphanPlain = WriteFile(dir, "Parsek/Saves/parsek_rw_ccc.sfs");
+            string writeTemp = WriteFile(dir, "Parsek/Saves/parsek_rw_aaa.sfs.gz.tmp");
+            string careerStart = WriteFile(dir, "Parsek/Saves/parsek_career_start.sfs");
+
+            var result = ParsekFileCollector.Run("test", null);
+
+            Assert.True(result.Ran);
+            Assert.True(File.Exists(keptGz), "expected kept: " + keptGz);
+            Assert.True(File.Exists(keptPlain), "expected kept: " + keptPlain);
+            Assert.False(File.Exists(orphanGz), "expected collected: " + orphanGz);
+            Assert.False(File.Exists(orphanPlain), "expected collected: " + orphanPlain);
+            Assert.False(File.Exists(writeTemp), "expected collected: " + writeTemp);
+            Assert.True(File.Exists(careerStart), "expected kept: " + careerStart);
+            Assert.Equal(2, result.RewindSavesDeleted);
+            Assert.Equal(1, result.TransientDeleted);
+        }
+
+        [Fact]
+        public void CollectableRewindSaveNames_BothSuffixes()
+        {
+            Assert.True(ParsekFileCollector.IsCollectableRewindSaveName("parsek_rw_abc123.sfs"));
+            Assert.True(ParsekFileCollector.IsCollectableRewindSaveName("parsek_rw_abc123.sfs.gz"));
+            Assert.Equal("parsek_rw_abc123", ParsekFileCollector.RewindSaveStem("parsek_rw_abc123.sfs.gz"));
+            Assert.Equal("parsek_rw_abc123", ParsekFileCollector.RewindSaveStem("parsek_rw_abc123.sfs"));
+            Assert.False(ParsekFileCollector.IsCollectableRewindSaveName("parsek_rw_.sfs.gz"));
+            Assert.False(ParsekFileCollector.IsCollectableRewindSaveName("parsek_rw_abc.sfs.gz.tmp"));
+            Assert.False(ParsekFileCollector.IsCollectableRewindSaveName("parsek_career_start.sfs.gz"));
+            Assert.True(ParsekFileCollector.IsTransientRewindSaveName("parsek_rw_abc.sfs.gz.tmp"));
+            Assert.False(ParsekFileCollector.IsTransientRewindSaveName("parsek_rw_abc.sfs.gz"));
+            Assert.False(ParsekFileCollector.IsTransientRewindSaveName("other.sfs.gz.tmp"));
+        }
+
+        // ------------------------------------------------------------------ INV9
+
+        private static List<Finding> RunInv9(string saveDir, string rewindId)
+        {
+            var model = new AnalyzerModel
+            {
+                SaveName = "inv9",
+                SaveDirectory = saveDir,
+                Recordings = new List<Recording>
+                {
+                    new Recording { RecordingId = "rec0", RewindSaveFileName = rewindId },
+                },
+            };
+            return new Inv9RewindPoint().Evaluate(model).ToList();
+        }
+
+        [Fact]
+        public void Inv9_CompressedSave_ParsesClean_DamagedOneFails()
+        {
+            string saveDir = Path.Combine(tempDir, "inv9");
+            Directory.CreateDirectory(Path.Combine(saveDir, "Parsek", "Saves"));
+            WriteCompressedSave(saveDir, "parsek_rw_g1");
+
+            Assert.Empty(RunInv9(saveDir, "parsek_rw_g1"));
+
+            string gz = StoredPlain(saveDir, "parsek_rw_g1") + ".gz";
+            byte[] bytes = File.ReadAllBytes(gz);
+            bytes[bytes.Length - 8] ^= 0x01;
+            File.WriteAllBytes(gz, bytes);
+
+            Finding fail = Assert.Single(RunInv9(saveDir, "parsek_rw_g1"));
+            Assert.Equal(VerdictLevel.Fail, fail.Level);
+            Assert.Contains("unparsable-rewind-save", fail.Message);
+            Assert.Contains("damaged=crc-mismatch", fail.Message);
+        }
+
+        [Fact]
+        public void Inv9_OrphanInventory_CountsCompressedSavesOncePerId()
+        {
+            string saveDir = Path.Combine(tempDir, "inv9orphan");
+            Directory.CreateDirectory(Path.Combine(saveDir, "Parsek", "Saves"));
+            WriteCompressedSave(saveDir, "parsek_rw_kept");
+            WriteCompressedSave(saveDir, "parsek_rw_stray");
+            File.WriteAllText(StoredPlain(saveDir, "parsek_rw_stray"), SaveText);
+            WriteCompressedSave(saveDir, "parsek_rw_stray2");
+
+            List<Finding> findings = RunInv9(saveDir, "parsek_rw_kept");
+
+            Finding info = Assert.Single(findings, f => f.Level == VerdictLevel.Info);
+            Assert.Contains("count=2", info.Message);
+            Assert.Empty(findings.Where(f => f.Level != VerdictLevel.Info));
+        }
+    }
+}

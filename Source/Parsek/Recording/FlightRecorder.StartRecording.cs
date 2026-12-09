@@ -72,7 +72,7 @@ namespace Parsek
                 }
 
                 string destPath = System.IO.Path.Combine(rewindDir, saveFileName + ".sfs");
-                System.IO.File.Move(rootPath, destPath);
+                StoreRootRewindSave(rootPath, destPath, saveFileName);
 
                 // SaveGame also wrote a .loadmeta sidecar to the root; only the .sfs
                 // moves, so delete the orphan instead of leaving it to litter the save folder.
@@ -92,6 +92,42 @@ namespace Parsek
 
             ParsekLog.Info("Recorder",
                 $"Captured rewind save at UT {Planetarium.GetUniversalTime()}: vessel \"{v.vesselName}\" in {v.situation} (save: {saveFileName})");
+        }
+
+        /// <summary>
+        /// Puts the rewind save <c>GamePersistence.SaveGame</c> wrote at the save root
+        /// (<paramref name="rootPath"/>) into <c>Parsek/Saves/</c> under the logical name
+        /// <paramref name="destPlainPath"/> (design-recorder-format-step.md 8.3): compressed as
+        /// <c>&lt;name&gt;.sfs.gz</c>, then the root file deleted; when compression fails, the
+        /// plain file is moved there as before, so the launch stays rewindable on every build.
+        /// A failed delete of the root copy is left to the first-load stale-temp sweep. Throws
+        /// when the plain fallback's move fails (the caller's catch reports the capture failed).
+        /// </summary>
+        internal static void StoreRootRewindSave(string rootPath, string destPlainPath, string saveFileName)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            if (RewindFileContainer.TryWriteCompressedFromPlain(
+                    rootPath, destPlainPath, out RewindFileStats stats, out string failureReason))
+            {
+                try
+                {
+                    System.IO.File.Delete(rootPath);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("Recorder",
+                        $"Rewind save root copy not deleted ({ex.GetType().Name}: {ex.Message}); " +
+                        $"the first-load sweep removes it: name={saveFileName}");
+                }
+                ParsekLog.Info("Recorder",
+                    $"Rewind save written compressed: name={saveFileName} raw={stats.RawBytes.ToString(ic)} " +
+                    $"stored={stats.StoredBytes.ToString(ic)}");
+                return;
+            }
+
+            ParsekLog.Warn("Recorder",
+                $"Rewind save compression failed ({failureReason}); kept plain: name={saveFileName}");
+            System.IO.File.Move(rootPath, destPlainPath);
         }
 
         internal static bool ShouldShowStartRecordingScreenMessage(

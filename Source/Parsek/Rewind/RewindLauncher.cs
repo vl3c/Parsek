@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using UnityEngine;
 
@@ -235,9 +236,9 @@ namespace Parsek
             if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording))
                 return false;
 
-            string savePath = RecordingPaths.ResolveSaveScopedPath(
-                RecordingPaths.BuildRewindSaveRelativePath(resolvedSave));
-            bool saveExists = !string.IsNullOrEmpty(savePath) && File.Exists(savePath);
+            // The stored save is <name>.sfs.gz or, written before compression or by the plain
+            // fallback, <name>.sfs.
+            bool saveExists = RecordingPaths.ResolveRewindSavePath(resolvedSave) != null;
             return CanRewindWithResolvedSaveState(resolvedSave, saveExists, out reason, isRecording);
         }
 
@@ -574,15 +575,23 @@ namespace Parsek
             RewindCarry.CaptureRewindPointsForRewind(ParsekScenario.Instance, messageLabel);
             try
             {
-                string savesDir = BuildRewindSavesDir(KSPUtil.ApplicationRootPath, HighLogic.SaveFolder);
+                string savesDir = ResolveRewindSavesDir();
 
-                string sourcePath = Path.Combine(savesDir,
-                    RecordingPaths.BuildRewindSaveRelativePath(saveFileName));
+                // The stored save is <name>.sfs.gz (compressed) or <name>.sfs; a missing one
+                // falls back to the plain path, whose copy then throws as it always did.
+                string sourcePath = RecordingPaths.ResolveRewindSavePath(saveFileName)
+                    ?? Path.Combine(savesDir, RecordingPaths.BuildRewindSaveRelativePath(saveFileName));
                 tempCopyName = saveFileName;
                 string tempPath = BuildRewindTempSavePath(savesDir, tempCopyName);
 
-                // Copy from Parsek/Saves/ to the root saves dir so LoadGame can find it.
-                File.Copy(sourcePath, tempPath, true);
+                // Expand (or copy) from Parsek/Saves/ to the root saves dir so LoadGame can find
+                // it. A damaged compressed save throws RewindFileDamagedException before the
+                // temp is written.
+                RewindFileStats expanded = RewindFileContainer.ExpandTo(sourcePath, tempPath);
+                if (expanded.Compressed && !RecordingStore.SuppressLogging)
+                    ParsekLog.Info("Rewind",
+                        $"Rewind save expanded: name={saveFileName} stored={expanded.StoredBytes.ToString(CultureInfo.InvariantCulture)} " +
+                        $"raw={expanded.RawBytes.ToString(CultureInfo.InvariantCulture)} crc=ok");
 
                 if (preProcessOwner != null)
                 {
@@ -679,6 +688,21 @@ namespace Parsek
                         $"{messageLabel}: loading save '{saveFileName}' into SpaceCenter");
                 return true;
             }
+            catch (RewindFileDamagedException damaged)
+            {
+                // Only a compressed save raises this, before any temp file is written. One
+                // message per click: this method runs once per click and nothing retries it.
+                ResetRewindFlags();
+
+                DeleteTemporaryRewindSaveCopy(tempCopyName);
+
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Error("Rewind",
+                        $"Rewind save damaged: name={saveFileName} reason={damaged.Reason}. {messageLabel} not started; " +
+                        $"the file is kept. Flags reset: IsRewinding={RewindContext.IsRewinding}");
+                ParsekLog.ScreenMessage(RewindSaveDamagedMessage, 5f);
+                return false;
+            }
             catch (Exception ex)
             {
                 ResetRewindFlags();
@@ -772,10 +796,29 @@ namespace Parsek
 
             try
             {
-                string savesDir = BuildRewindSavesDir(KSPUtil.ApplicationRootPath, HighLogic.SaveFolder);
-                DeleteFileIfPresent(BuildRewindTempSavePath(savesDir, tempCopyName));
+                DeleteFileIfPresent(BuildRewindTempSavePath(ResolveRewindSavesDir(), tempCopyName));
             }
             catch { }
+        }
+
+        /// <summary>
+        /// The on-screen message of a Rewind-to-Launch click whose compressed save is damaged
+        /// (design-recorder-format-step.md 8.5, ruling R9).
+        /// </summary>
+        internal const string RewindSaveDamagedMessage = "Cannot rewind: the saved game for this launch is damaged";
+
+        /// <summary>
+        /// The save folder LoadGame reads: the test save root when one is set
+        /// (<see cref="RecordingPaths.SaveRootOverrideForTesting"/>, null in the game), else
+        /// the install's <c>saves/&lt;folder&gt;</c>.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static string ResolveRewindSavesDir()
+        {
+            string overrideRoot = RecordingPaths.SaveRootOverrideForTesting;
+            if (!string.IsNullOrEmpty(overrideRoot))
+                return overrideRoot;
+            return BuildRewindSavesDir(KSPUtil.ApplicationRootPath, HighLogic.SaveFolder);
         }
 
         /// <summary>

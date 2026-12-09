@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using Parsek;
 
 namespace Parsek.Analyzer.Rules
@@ -11,7 +12,10 @@ namespace Parsek.Analyzer.Rules
     //
     // The field this rule checks is Recording.RewindSaveFileName -- the
     // Rewind-to-Launch quicksave captured at recording start. Production stores
-    // it at Parsek/Saves/<id>.sfs (RecordingPaths.BuildRewindSaveRelativePath; see
+    // it at Parsek/Saves/<id>.sfs.gz, or <id>.sfs when written before compression or by
+    // the plain fallback (RecordingPaths.BuildRewindSaveRelativePath + the
+    // RewindFileContainer resolver, .gz first; a compressed file is inflated and verified
+    // before the parse check; see
     // FlightRecorder.CaptureRewindSave / CleanupOrphanedRewindSave and
     // RecordingFileJanitor.DeleteRecordingFiles, all of which resolve the file through
     // BuildRewindSaveRelativePath) with the fixed "parsek_rw_" filename prefix
@@ -125,9 +129,10 @@ namespace Parsek.Analyzer.Rules
                 string rel = RecordingPaths.BuildRewindSaveRelativePath(rwId);
                 if (rel == null)
                     continue; // validated above; defensive
-                string rwPath = Path.Combine(model.SaveDirectory, rel);
+                // The stored file is <id>.sfs.gz (compressed) or <id>.sfs, in that order.
+                string rwPath = RewindFileContainer.ResolveExisting(Path.Combine(model.SaveDirectory, rel));
 
-                if (!File.Exists(rwPath))
+                if (rwPath == null)
                 {
                     // Dangling reference. Severity splits by MergeState as a triage
                     // heuristic (see class comment): a recent / still-active
@@ -148,11 +153,14 @@ namespace Parsek.Analyzer.Rules
                     continue;
                 }
 
-                if (!ParsesAsConfigNode(rwPath))
+                if (!ParsesAsConfigNode(rwPath, out string damage))
                 {
                     findings.Add(Fail(rec.RecordingId ?? rwId, -1,
-                        Inv("INV9 unparsable-rewind-save recording={0} rewindId={1}",
-                            rec.RecordingId ?? "<none>", rwId)));
+                        damage == null
+                            ? Inv("INV9 unparsable-rewind-save recording={0} rewindId={1}",
+                                rec.RecordingId ?? "<none>", rwId)
+                            : Inv("INV9 unparsable-rewind-save recording={0} rewindId={1} damaged={2}",
+                                rec.RecordingId ?? "<none>", rwId, damage)));
                 }
             }
 
@@ -173,21 +181,23 @@ namespace Parsek.Analyzer.Rules
             string[] files;
             try
             {
-                files = Directory.GetFiles(savesDir, RewindSavePrefix + "*.sfs");
+                files = Directory.GetFiles(savesDir, RewindSavePrefix + "*");
             }
             catch
             {
                 return;
             }
 
-            int orphanCount = 0;
+            // A launch save is <id>.sfs or <id>.sfs.gz; one id counts once.
+            var orphanIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (string file in files)
             {
-                string id = Path.GetFileNameWithoutExtension(file);
+                string id = RewindFileContainer.StoredNameStem(Path.GetFileName(file), ".sfs");
                 if (string.IsNullOrEmpty(id) || referencedRewindIds.Contains(id))
                     continue;
-                orphanCount++;
+                orphanIds.Add(id);
             }
+            int orphanCount = orphanIds.Count;
 
             // Unreferenced parsek_rw_*.sfs files are an expected benign state
             // (ParsekFlight.cs). Emit one inventory INFO per save when any exist;
@@ -202,11 +212,20 @@ namespace Parsek.Analyzer.Rules
             }
         }
 
-        private static bool ParsesAsConfigNode(string path)
+        private static bool ParsesAsConfigNode(string path, out string damage)
         {
+            damage = null;
             try
             {
-                return ConfigNode.Load(path) != null;
+                if (!RewindFileContainer.IsCompressedPath(path))
+                    return ConfigNode.Load(path) != null;
+                byte[] plain = RewindFileContainer.ReadPlainBytes(path);
+                return ConfigNode.Parse(Encoding.UTF8.GetString(plain)) != null;
+            }
+            catch (RewindFileDamagedException ex)
+            {
+                damage = ex.Reason;
+                return false;
             }
             catch
             {

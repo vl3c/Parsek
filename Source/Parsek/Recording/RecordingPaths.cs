@@ -151,6 +151,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The stored Rewind-to-Launch save for a base name (design-recorder-format-step.md
+        /// 8.3): <c>Parsek/Saves/&lt;name&gt;.sfs.gz</c> when it exists, else
+        /// <c>Parsek/Saves/&lt;name&gt;.sfs</c> when it exists, else null (also for an empty
+        /// name or no save context). Every reader of a launch save resolves through this.
+        /// </summary>
+        internal static string ResolveRewindSavePath(string saveFileName)
+        {
+            if (string.IsNullOrEmpty(saveFileName))
+                return null;
+            string plainPath = ResolveSaveScopedPath(BuildRewindSaveRelativePath(saveFileName));
+            return RewindFileContainer.ResolveExisting(plainPath);
+        }
+
+        /// <summary>
         /// Relative path to the <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c>
         /// quicksave file for a given <see cref="RewindPoint"/> id. Input is
         /// validated through <see cref="ValidateRecordingId"/> to reject path
