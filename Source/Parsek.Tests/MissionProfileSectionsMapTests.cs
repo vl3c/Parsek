@@ -572,6 +572,28 @@ namespace Parsek.Tests
             }
         }
 
+        // catches (todo PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL, the mirror of the FRM-2 first
+        // group): the last orbit group reaching on over flown points no section carries (2000 to
+        // 2600). The orbit group ends at its last section and the points get their own last group.
+        [Fact]
+        public void PointsOnlyTail_IsItsOwnLastGroup_NotTheOrbits()
+        {
+            Recording rec = MissionPhaseAnalyzerTests.LaunchWithPointsTail(100, 2600);
+            var tree = new RecordingTree { Id = "t-tail", RootRecordingId = rec.RecordingId, TreeName = "Tail" };
+            rec.TreeId = tree.Id;
+            tree.Recordings[rec.RecordingId] = rec;
+            MapLineGroup[] g = GroupsOf(LineOf(RecordingSections.BuildForTree(
+                new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts }), rec.RecordingId));
+            output.WriteLine(Brief(g));
+            MapLineGroup orbit = g[MapLineGroups.Find(g, 1500.0)];
+            Assert.Equal(MapGroupRule.Orbit, orbit.Rule);
+            Assert.Equal(2000.0, orbit.EndUT, 6);
+            MapLineGroup last = g[g.Length - 1];
+            Assert.Equal(MapGroupRule.Other, last.Rule);
+            Assert.Equal(2000.0, last.StartUT, 6);
+            Assert.Equal(2600.0, last.EndUT, 6);
+        }
+
         // catches (3.3, 4.7, the FRM-2 pin of step 6): the FRM-2 preset's head conic at both marks
         // not drawn as its full ellipse by the arc Prefix's decision (its real groups, its stored
         // conics as the proto lines' bounds, the stock body table), or a stored span other than

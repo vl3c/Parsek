@@ -104,6 +104,8 @@ Not released yet.
 
 - **Dev: the map log no longer reports a ghost's transfer orbit as a Parsek-drawn line** when
   the stock orbit line draws it. (MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7)
+- **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
+  phase instead of stretching the last one. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
@@ -130,8 +132,10 @@ Not released yet.
   the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
 - **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
   earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
-- **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
-  launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **At the Space Center each launch of a looped mission keeps its falling stage to its impact,**
+  where it explodes, the first flight's too; no launch cuts it. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **The Tracking Station shows a looped mission's falling stage once per launch,**
+  as the flight map does, not one marker for all launches. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**
