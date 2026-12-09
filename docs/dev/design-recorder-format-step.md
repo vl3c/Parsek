@@ -448,7 +448,10 @@ byte  constMask               bit0 body, bit1 funds, bit2 science, bit3 reputati
 
 A column is "constant" when every one of its n values has the same bit pattern; the writer sets
 the bit, the reader repeats the value. No per-point override byte exists any more: a list that
-varies in a field simply carries that column.
+varies in a field simply carries that column. The reader rejects a negative count, a count larger
+than the bytes left allow (every point stores at least the 60 bytes of the never-elided columns
+ut..velZ) and a mask with bit 6 or 7 set, each as an `InvalidDataException` (the bounded-count
+checks of 5.3). Code: `Source/Parsek/Recording/TrajectoryColumnCodec.cs`.
 
 **Every value is handled as its raw bit pattern** (double as uint64, float as uint32, int32 as
 uint32), so NaN payloads, signed zero, infinities and denormals survive unchanged.
@@ -521,9 +524,15 @@ a larger body with an Error and keeps the previous file, the reader rejects one
 Integrity checks, in read order, each a distinct reason on the existing
 `trajectory-payload-invalid: <reason>` / sidecar-failure path:
 `header-flags-unknown`, `codec-unsupported`, `length-mismatch` (compressedLength versus bytes
-left), `body-too-large`, `inflate-failed`, `inflated-length-mismatch`, `crc-mismatch`, then
+left; also a header cut short before the body, and a compressed or uncompressed length that is
+not positive), `body-too-large`, `inflate-failed`, `inflated-length-mismatch`, `crc-mismatch`, then
 the structural parse (`truncated-body`, `trailing-bytes`, the existing bounded-count checks,
-`ReadBoundedCount`, `:520-538`).
+`TrajectorySidecarBinary.ReadBoundedCount`), then `header-flags-invalid` (5.5). Each is thrown as an
+`InvalidDataException` whose message starts with the reason, so the save-time validation reads
+`trajectory-payload-invalid: payload-data-invalid: InvalidDataException: <reason>: <detail>` and
+the load path marks the sidecar failed with the same text in its Warn. Inflation never runs past
+one chunk (64 KiB) beyond the declared length, so a crafted length allocates nothing up front.
+Code: `Source/Parsek/Recording/TrajectorySidecarV2.cs`.
 
 The compression level is `CompressionLevel.Optimal`, as PSN0 (`SnapshotSidecarCodec.cs:44-45`).
 Under Mono 6.8, Optimal and Fastest produced the same bytes over the 30 bodies (567,185);
@@ -571,22 +580,32 @@ copy of `TryBuildBodyFixedPrimaryFlatPointsForRelativeSections` (`:759-816`) wit
 tail step (`AppendSafeFlatFallbackTailOutsideFrameSections`, `:818-846`, the step that reads
 `rec.Points`): walk the sections in order, an Absolute section contributes `frames`, a Relative
 section `bodyFixedFrames`, an OrbitalCheckpoint section `frames`, a payload-free section nothing,
-adjacent duplicates dropped with the copied dedupe. The writer sets bit 1 only when bit 0 is
+adjacent duplicates dropped with the copied dedupe, and (as the copied function ends) a result
+whose ut decreases anywhere is no rebuild. The writer sets bit 1 only when bit 0 is
 clear, at least one section is Relative, `RB(sections)` is non-empty, and `RB(sections)` equals
 `L` element by element under `PointBitsEqual`; `L` is then written with count 0, `O` is written
 as usual.
 
 **Reader:** bit 0 -> rule A rebuild; bit 1 -> `rec.Points = RB(sections)`; both set, bit 1 with
-no Relative section, or an empty rebuild -> `header-flags-invalid` (a correct writer cannot
-produce it; the CRC already passed, so this is a writer defect, rejected rather than guessed).
+no Relative section or an empty rebuild, a flat point list stored under either bit, or a flat
+orbit list stored under bit 0 -> `header-flags-invalid` (a correct writer cannot produce it; the
+CRC already passed, so this is a writer defect, rejected rather than guessed).
 
 **Mismatch handling:** the writer never guesses. If any point differs, bit 1 stays clear and `L`
 is stored. A false negative costs bytes, never data. Measured: rule B applied to 6 of the 30
-heads (all 6 with a Relative section), 1,421 flat points not stored.
+heads (all 6 with a Relative section), 1,421 flat points not stored. Measured by the step 1 code
+(2026-12-09): the 114 heads of the same career save to 37.7% of their v1 bytes (2,589,357 ->
+975,672; rule A 73, rule B 22), the 688 committed fixture `.prec` files to 41.0% (14,566,453 ->
+5,965,482), and every one of them reads back through v2 bit for bit as through v1.
 
 After either rebuild the reader runs the same heal and `DropNonMonotonicTrajectoryPoints` steps
-the v1 branch runs (`TrajectorySidecarBinary.cs:326-376`), so playback cannot tell which layout a
-recording came from.
+the v1 branch runs, in the v1 order (the rule B rebuild stands where v1 reads the stored list, so
+the heal sees the same list), so playback cannot tell which layout a recording came from.
+
+Today's helpers never give the writer a flat list that equals the rule B rebuild in length but
+differs in one point: `GetFlatFallbackPointsForWrite` returns that same walk plus a tail, or
+`rec.Points` only when the walk fails. The one-clearance-bit cell of 10.2 therefore drives the
+writer's decision function (`FlatListMatchesBodyFixedPrimaryRebuild`) directly.
 
 ### 5.6 No assumption about sampling density (R5)
 
