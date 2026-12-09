@@ -94,6 +94,8 @@ Not released yet.
 
 ### Fixed
 
+- **An EVA from a high orbit no longer logs a false position-jump warning** for the ship and the
+  kerbal; the recordings were already smooth. (EVA-HANDOFF-BOUNDARY-JUMP)
 - **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
   only the ground below differs. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **A kerbal left floating on EVA when you leave the flight is no longer deleted at the next**
