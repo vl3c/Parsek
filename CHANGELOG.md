@@ -94,6 +94,8 @@ Not released yet.
 
 ### Fixed
 
+- **Dev: a milestone's reputation reward under one point no longer logs a false earnings
+  warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
   only the ground below differs. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **A kerbal left floating on EVA when you leave the flight is no longer deleted at the next**
