@@ -100,6 +100,8 @@ Not released yet.
 
 ### Fixed
 
+- **A refused Mission Control Accept now says the failure penalty is more than free funds,**
+  instead of claiming money is already reserved. (CONTRACT-ACCEPT-REFUSAL-WORDING)
 - **A flight saved just before leaving the scene is no longer stored twice on disk,** unless it
   was left still falling; new flights only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
 - **An EVA from a high orbit no longer logs a false position-jump warning** for the ship and the
