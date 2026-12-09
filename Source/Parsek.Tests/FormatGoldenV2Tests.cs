@@ -81,8 +81,12 @@ namespace Parsek.Tests
             V1.LoadSave(saveDir, V1.ScenarioOf(saveDir), G.SaveUT);
 
             Assert.Equal(5, RecordingStore.CommittedRecordings.Count);
-            Assert.True(GroupHierarchyStore.TryGetGroupParent(G.RoverTreeName, out string parent));
-            Assert.Equal(G.LanderTreeName, parent);
+            // The golden nests the rover mission under the lander mission by hand; a cold load
+            // folds manual folders and nestings back (owner ruling 2026-12-09), so the rover
+            // mission comes back to the top.
+            Assert.False(GroupHierarchyStore.TryGetGroupParent(G.RoverTreeName, out _));
+            Assert.Contains(logLines, l => l.Contains("[GroupHierarchy]")
+                && l.Contains("Manual folders folded back into mission folders reason=cold-load"));
             Assert.True(GroupHierarchyStore.IsGroupHidden(G.LanderTreeName + " / Debris"));
 
             RecordingTree lander = RecordingStore.CommittedTrees.Single(t => t.Id == G.LanderTreeId);

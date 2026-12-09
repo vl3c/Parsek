@@ -434,6 +434,8 @@ namespace Parsek.Tests
                     var a = Rec("a", "A", 0);
                     a.RecordingGroups = new List<string> { "Old" };
                     C.Commit(a);
+                    // "Old" is no mission's root folder, so a submit is refused (owner ruling
+                    // 2026-12-09); the mission rename path is pinned by the mission-name tests.
                     var ui = C.MakeTable();
                     foreach (var keys in new[] { Tuple.Create(false, false), Tuple.Create(false, true),
                                  Tuple.Create(true, true), Tuple.Create(true, false) })
@@ -699,12 +701,10 @@ namespace Parsek.Tests
                 "RenameKeys",
                 "submit=F cancel=F used=F renamingGroup=Old text=  New Name  focused=F renamingRec=<null> rect=1,2,3,4 lastClicked=<null> lastTime=0 expanded=[] groups=a:Old\n"
                 + "submit=F cancel=T used=T renamingGroup=<null> text=  New Name  focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=<null> lastTime=0 expanded=[] groups=a:Old\n"
-                + "submit=T cancel=T used=T renamingGroup=<null> text=  New Name  focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=<null> lastTime=0 expanded=[] groups=a:New Name\n"
-                + "  log [Parsek][INFO][RecordingStore] RenameGroup: 'Old' \u2192 'New Name' (1 recordings updated)\n"
-                + "  log [Parsek][INFO][UI] Group 'Old' renamed to 'New Name'\n"
-                + "submit=T cancel=F used=T renamingGroup=<null> text=  New Name  focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=<null> lastTime=0 expanded=[] groups=a:New Name\n"
-                + "  log [Parsek][WARN][RecordingStore] RenameGroup: cannot rename 'Old' to 'New Name' \u2014 name already exists\n"
-                + "  log [Parsek][WARN][UI] Group rename rejected: 'New Name' already exists\n"
+                + "submit=T cancel=T used=T renamingGroup=<null> text=  New Name  focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=<null> lastTime=0 expanded=[] groups=a:Old\n"
+                + "  log [Parsek][WARN][UI] Group rename refused: 'Old' is not a mission's root folder\n"
+                + "submit=T cancel=F used=T renamingGroup=<null> text=  New Name  focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=<null> lastTime=0 expanded=[] groups=a:Old\n"
+                + "  log [Parsek][WARN][UI] Group rename refused: 'Old' is not a mission's root folder\n"
             },
             {
                 "HeaderLabel",
@@ -725,10 +725,11 @@ namespace Parsek.Tests
                 + "  log [Parsek][VERBOSE][UI] Group 'G' collapsed (7 recordings)\n"
                 + "otherGroup -> T renamingGroup=G text=G focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=G lastTime=30.1 expanded=[G] groups=a:Other\n"
                 + "  log [Parsek][VERBOSE][UI] Group 'G' expanded (7 recordings)\n"
-                + "doubleWithLiveRenames -> T renamingGroup=G text=G focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=<null> lastTime=40 expanded=[G] groups=a:Renamed\n"
+                + "doubleWithLiveRenames -> T renamingGroup=G text=G focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=<null> lastTime=40 expanded=[G] groups=a:Other\n"
                 + "  log [Parsek][WARN][UI] Recording rename dropped: id=gone is no longer in the committed list\n"
-                + "  log [Parsek][INFO][RecordingStore] RenameGroup: 'Other' \u2192 'Renamed' (1 recordings updated)\n"
-                + "  log [Parsek][INFO][UI] Group 'Other' renamed to 'Renamed'\n"
+                + "  log [Parsek][WARN][UI] Group rename refused: 'Other' is not a mission's root folder\n"
+                + "doubleOnNonMissionFolder -> T renamingGroup=<null> text=G focused=F renamingRec=<null> rect=0,0,0,0 lastClicked=Other lastTime=50.1 expanded=[G,Other] groups=a:Other\n"
+                + "  log [Parsek][VERBOSE][UI] Group 'Other' expanded (7 recordings)\n"
             },
             {
                 "LoopScope",

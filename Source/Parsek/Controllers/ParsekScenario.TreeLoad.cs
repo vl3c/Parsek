@@ -61,9 +61,18 @@ namespace Parsek
         /// After a cold load restored its trees: the FOLDERS membership of every recording now in
         /// memory (committed, pending, the pending tree an active restore parked) is carried by
         /// that recording; only the membership of recordings this build did not load stays
-        /// retained, so a recording deleted later never comes back into a folder.
+        /// retained, so a recording deleted later never comes back into a folder. Then the
+        /// folders a player made by hand fold back into the missions' own folders.
         /// </summary>
         internal static void HandFolderMembershipToLoadedRecordings()
+        {
+            RecordingTree parked = DropRetainedFolderMembershipOfLoadedRecordings();
+            FoldBackManualFoldersAfterColdLoad(parked);
+        }
+
+        /// <summary>The membership half of <see cref="HandFolderMembershipToLoadedRecordings"/>;
+        /// returns the pending tree an active restore parked (or null).</summary>
+        internal static RecordingTree DropRetainedFolderMembershipOfLoadedRecordings()
         {
             var ids = new List<string>();
             foreach (Recording rec in RecordingFileJanitor.BuildKnownRecordingsForCleanup())
@@ -75,7 +84,7 @@ namespace Parsek
             if (parked != null && parked.Recordings != null)
                 ids.AddRange(parked.Recordings.Keys);
             GroupHierarchyStore.DropRetainedMembershipOfLoadedRecordings(ids, "cold-load");
-            FoldBackManualFoldersAfterColdLoad(parked);
+            return parked;
         }
 
         /// <summary>

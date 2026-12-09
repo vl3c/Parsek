@@ -719,6 +719,7 @@ namespace Parsek
                     $"droppedFolders={result.DroppedFolders.Count.ToString(ic)} " +
                     $"droppedMemberships={result.DroppedMemberships.ToString(ic)} " +
                     $"addedMemberships={result.AddedMemberships.ToString(ic)} " +
+                    $"respelledMemberships={result.RespelledMemberships.ToString(ic)} " +
                     $"droppedNestings={result.DroppedNestings.ToString(ic)} " +
                     $"addedNestings={result.AddedNestings.ToString(ic)} " +
                     $"droppedHidden={result.DroppedHidden.ToString(ic)} " +

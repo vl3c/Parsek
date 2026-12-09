@@ -51,6 +51,8 @@ Not released yet.
   vessel info panel; it still cannot be flown, recovered or deleted. (VN-GHOST-RENAME-TS)
 - **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
   mission keeps the typed name. Parsek 1.0.4 shows such a save with no folders. (FOLDERS-BY-ID)
+- **The Recordings tab has no hand-made folders any more:** each mission keeps its own, and an
+  older save's are folded back into them. (MANUAL-FOLDERS-REMOVED)
 - **A renamed ship keeps its new name** in the career log's vessel recovered / terminated lines and
   as a supply route's depot origin. (STORED-NAME-LABELS)
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
