@@ -38,7 +38,7 @@ namespace Parsek
                 {
                     bool stockShowing = __instance.alarmAddWarning.gameObject.activeSelf;
                     __instance.alarmAddWarning.text = FarWatchAlarmAddBlock.BuildWarningText(stockShowing,
-                        __instance.alarmAddWarning.text);
+                        __instance.alarmAddWarning.text, RewatchHooks.CallIsRunning());
                     __instance.alarmAddWarning.gameObject.SetActive(true);
                 }
                 ParsekLog.VerboseRateLimited("FarWatch", "alarm-add-greyed",
@@ -135,10 +135,12 @@ namespace Parsek
         /// <summary>
         /// The reason line's text: ours alone, or after stock's own reason when stock shows one
         /// this frame (stock rewrites the line every frame it refuses, so this never repeats).
+        /// In a Mission Rewatch the reason is the rewatch's own: no key ends its watch there
+        /// ([ ] step through the mission's vessels; owner ruling 2026-12-09 22:50Z).
         /// </summary>
-        internal static string BuildWarningText(bool stockReasonShowing, string stockText)
+        internal static string BuildWarningText(bool stockReasonShowing, string stockText, bool rewatching = false)
         {
-            string ours = FarWatchShipSafety.StopWatchingFirstHoverText;
+            string ours = rewatching ? RewatchHooks.NotWhileRewatchingText : FarWatchShipSafety.StopWatchingFirstHoverText;
             if (!stockReasonShowing || string.IsNullOrEmpty(stockText))
                 return ours;
             if (stockText.IndexOf(ours, StringComparison.Ordinal) >= 0)

@@ -51,6 +51,16 @@ namespace Parsek.Tests
                 FarWatchAlarmAddBlock.BuildWarningText(true, "No maneuver node\n" + ours));
         }
 
+        // catches: a rewatch's greyed Add telling the player [ or ] would end the watch (they
+        // step through the mission's vessels there; owner ruling 2026-12-09 22:50Z).
+        [Fact]
+        public void WarningText_InARewatch_IsTheRewatchText()
+        {
+            Assert.Equal("Not available while rewatching", FarWatchAlarmAddBlock.BuildWarningText(false, "stale", true));
+            Assert.Equal("No maneuver node\nNot available while rewatching",
+                FarWatchAlarmAddBlock.BuildWarningText(true, "No maneuver node", true));
+        }
+
         // catches: a block with no log line, or stock's add skipped when nothing blocks it.
         [Fact]
         public void RunStockAdd_RefusesAndLogsOnlyWhenBlocked()
