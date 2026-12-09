@@ -18,6 +18,7 @@ namespace Parsek.Tests
         internal const int MaxEntryLinesFromShortRule = 2;
         internal static readonly Version ShortRuleFirstVersion = new Version(1, 0, 3);
         internal const int LineWidth = 100;
+        internal const int MinVersionSections = 30;
 
         [Fact]
         public void EveryChangelogEntry_IsWithinItsSectionLimit()
@@ -25,7 +26,14 @@ namespace Parsek.Tests
             string path = Path.Combine(ResolveRepoRoot(), "CHANGELOG.md");
             Assert.True(File.Exists(path), "missing CHANGELOG.md: " + path);
 
-            var offenders = FindOverlongEntries(File.ReadAllText(path));
+            string text = File.ReadAllText(path);
+            // A merge that rewrites the file can leave it empty, and an empty file has no overlong
+            // entries; require the history to still be there.
+            Assert.True(CountVersionSections(text) >= MinVersionSections,
+                "CHANGELOG.md has " + CountVersionSections(text) + " version sections (expected at least "
+                + MinVersionSections + "): the file was truncated or emptied");
+
+            var offenders = FindOverlongEntries(text);
             Assert.True(offenders.Count == 0,
                 "CHANGELOG entries over their limit (" + MaxEntryLinesFromShortRule + " lines of "
                 + LineWidth + " characters from " + ShortRuleFirstVersion + " on, " + MaxEntryLines
@@ -116,6 +124,14 @@ namespace Parsek.Tests
                 start = line != null && line.StartsWith("- ", StringComparison.Ordinal) ? i : -1;
             }
             return offenders;
+        }
+
+        internal static int CountVersionSections(string text)
+        {
+            int n = 0;
+            foreach (string line in text.Split('\n'))
+                if (line.StartsWith("## ", StringComparison.Ordinal)) n++;
+            return n;
         }
 
         internal static int LimitForSection(string heading)
