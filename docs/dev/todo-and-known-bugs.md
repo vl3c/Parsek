@@ -36,6 +36,16 @@ Progress 2026-12-09 (merged): steps 1-5 landed on main through PR #2976 after a 
 
 ---
 
+## ~~FUNDS-TOOLTIP-DOES-NOT-ADD-UP~~: the funds hover's Total minus Reserved matched neither the bar nor anything else [FILED 2026-12-09 from the owner's Steam career screenshot (`logs/steam-funds-widget-2026-12-09`, save `Parsek C1`, build 39992a3de); FIXED 2026-12-09, branch `funds-tooltip-reconcile` (1.0.5); xUnit `ClickReservationTests` (`Tooltip_OpenPenaltiesGetTheirOwnLine_TotalMinusReservedStaysTheBar`, `Tooltip_OwnersSteamCareer_LinesAddUpToTheBarAndTheRefusal`); UI, low]
+
+What the player saw: in the VAB the funds bar read 78,340, its hover "Total: 248,321 / Reserved: 235,968" (difference 12,353), and Launch of a 16,159 ship was refused.
+
+The numbers were right (design 3.13 parts 2 and 3). The ledger balance is 248,321. Later committed rows cost 180,925 (a 15,620 launch at UT 5,912,961, the Mission Control upgrade to level 2 for 150,000 at UT 27,699,676, a 15,305 launch at UT 27,700,300) and a Sun science milestone pays 10,944 before them, so 169,981 is held out of the stock pool and the bar shows 78,340. Because a committed cost lies ahead, the fail penalties of the two Active contracts (Plant a flag on Minmus 36,587, Explore Minmus 29,400; 65,987) are held too, but inside the bar, because stock pays a fail out of that pool. A purchase may spend 78,340 - 65,987 = 12,353 (`ClickReserve ... openRes=65987.25 spendable=12352.76`), so the 16,159 launch is refused. The hover folded the penalties into Reserved, so Total - Reserved was the spendable 12,353 while the bar showed 78,340, and no line named the difference.
+
+Fix: Reserved is again the later committed costs only (Total - Reserved = the bar), and while penalties are held two lines follow: `Contract penalties: 65,987` and `Free: 12,353` (the bar minus them, floored at 0, the same number a refused click names). The box widens to its longest line instead of the fixed 147 px.
+
+Not changed, a question for the owner: the Explore Minmus contract has no deadline (`deadlineType = None`), so it can only fail if the player cancels it, and a cancel is already checked against what is free; its 29,400 penalty is held all the same.
+
 ## ~~CONTRACT-ACCEPT-REFUSAL-WORDING~~: a refused Mission Control Accept said money was reserved when none was [FILED 2026-12-09 from the owner's Steam career screenshot; FIXED 2026-12-09, branch `claude/project-thread-ohh898` (1.0.5); xUnit `ClickReservationTests` (`ReasonText_MissionControlClicksNameTheirOwnPenalty`, `McDecide_AnAcceptWithNothingReserved_NamesItsOwnPenalty`, `McDecide_AnAcceptIntoAnAlreadyShortPool_SaysSo`, `McDecide_AcceptAndDeclineBothRefused_GiveBothReasons`); lane L10 regexes updated]
 
 What the player saw: after a rewind (a committed purchase ahead), the offer "Bring Green Sandstone back" (advance 31,429, failure penalty 135,000) with 70,813 funds and no Active contract read "Accept is unavailable: Reserved for later costs and contract penalties, blocked by timeline. Short by 32,758 funds." Nothing was reserved: all 70,813 were free. The refusal itself is the committed-value rule (design 3.13 part 3): while a committed cost lies ahead, Accept counts the new contract's failure penalty against free funds plus its advance, and 70,813 + 31,429 - 135,000 = -32,758.
