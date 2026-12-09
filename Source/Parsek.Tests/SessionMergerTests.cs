@@ -2294,6 +2294,53 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void MergeTree_AnchorLocalSeam_IgnoresTheBodyFixedSpeed()
+        {
+            // Same anchor, 0.5 ms apart: the jump is measured in anchor-local metres, so the
+            // ground-track speed (2753 m/s) is not read for it.
+            TrajectoryPoint Local(double ut, double x) => new TrajectoryPoint
+            {
+                ut = ut, latitude = x, longitude = 0, altitude = 0, bodyName = "Kerbin",
+                rotation = Quaternion.identity, velocity = new Vector3(328f, 0, 0)
+            };
+            var prev = HighOrbitSection(TrackSectionSource.Background, ReferenceFrame.Relative,
+                Local(3207212.8781711673, 0.0), Local(3207212.8981711674, 0.5));
+            prev.anchorRecordingId = "anchor-ship";
+            prev.bodyFixedFrames = new List<TrajectoryPoint>
+            {
+                HighOrbitShipPoint(3207212.8781711673, -1.6803712187432684, 85.3326062927888, 9946412.9011409562),
+                HighOrbitShipPoint(3207212.8981711674, -1.6803721749726861, 85.332307047079212, 9946411.5397397466)
+            };
+            var next = HighOrbitSection(TrackSectionSource.Active, ReferenceFrame.Relative,
+                Local(3207212.8986711674, 60.5), Local(3207212.9186711674, 61.0));
+            next.anchorRecordingId = "anchor-ship";
+            next.bodyFixedFrames = new List<TrajectoryPoint>
+            {
+                HighOrbitShipPoint(3207212.8986711674, -1.6803722, 85.3322996, 9946411.5),
+                HighOrbitShipPoint(3207212.9186711674, -1.6803731, 85.3320003, 9946410.2)
+            };
+            var rec = MakeRecording("rec-anchor-local", "Jebediah Kerman",
+                new List<TrackSection> { prev, next });
+            rec.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            SessionMerger.MergeTree(MakeTree("Anchor local seam", rec));
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[WARN]") && l.Contains("MergeTree: boundary discontinuity=60.")
+                && l.Contains("bodyFixedSpeed=n/a") && l.Contains("cause=frame-mismatch"));
+        }
+
+        [Fact]
+        public void TryEstimateBodyFixedSpeed_WrapsLongitudeAcrossTheAntimeridian()
+        {
+            var a = HighOrbitSection(TrackSectionSource.Active, ReferenceFrame.Absolute,
+                HighOrbitShipPoint(100.00, 0, 179.999, 100000),
+                HighOrbitShipPoint(100.02, 0, -179.999, 100000));
+            Assert.True(SessionMerger.TryEstimateBodyFixedSpeed(a, default(TrackSection), out double speed));
+            // 0.002 deg at 700 km radius is about 24 m in 0.02 s, not a lap of the planet.
+            Assert.InRange(speed, 1000.0, 1500.0);
+        }
+
+        [Fact]
         public void MergeTree_HighOrbitEvaSeam_LogsInfoNotWarn()
         {
             var (prev, next) = HighOrbitShipEvaSeam();

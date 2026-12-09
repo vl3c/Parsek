@@ -598,8 +598,10 @@ namespace Parsek
                             inputSections,
                             mergedSections[i - 1],
                             mergedSections[i]);
+                    // The body-fixed speed explains only a jump measured body-fixed; an
+                    // anchor-local jump is motion relative to the anchor.
                     double bodyFixedSpeed = double.NaN;
-                    if (i > 0)
+                    if (i > 0 && IsBodyFixedMeasurementBranch(measurement.Branch))
                         TryEstimateBodyFixedSpeed(
                             mergedSections[i - 1], mergedSections[i], out bodyFixedSpeed);
                     ClassifyBoundaryDiscontinuity(
@@ -854,8 +856,17 @@ namespace Parsek
             return false;
         }
 
-        // The same body-fixed distance MeasureBodyFixedBoundary measures a jump with; NaN
-        // for points on two bodies or with a non-finite coordinate.
+        /// <summary>True for the measurement branches that read a jump in body-fixed
+        /// lat / lon / alt (<c>absolute</c>, <c>body-fixed-primary</c>). Pure.</summary>
+        internal static bool IsBodyFixedMeasurementBranch(string branch)
+        {
+            return string.Equals(branch, "absolute", StringComparison.Ordinal)
+                || string.Equals(branch, "body-fixed-primary", StringComparison.Ordinal);
+        }
+
+        // The same body-fixed distance MeasureBodyFixedBoundary measures a jump with, with
+        // the longitude step wrapped across +/-180; NaN for points on two bodies or with a
+        // non-finite coordinate.
         private static double BodyFixedDistanceMeters(TrajectoryPoint a, TrajectoryPoint b)
         {
             if (!string.IsNullOrEmpty(a.bodyName)
@@ -868,7 +879,9 @@ namespace Parsek
             double dAlt = b.altitude - a.altitude;
             double bodyRadius = GetBodyRadius(a.bodyName);
             double dLat = (b.latitude - a.latitude) * Math.PI / 180.0;
-            double dLon = (b.longitude - a.longitude) * Math.PI / 180.0;
+            double dLonDeg = b.longitude - a.longitude;
+            dLonDeg -= 360.0 * Math.Round(dLonDeg / 360.0);
+            double dLon = dLonDeg * Math.PI / 180.0;
             double avgLat = (b.latitude + a.latitude) * 0.5 * Math.PI / 180.0;
             double r = bodyRadius + (b.altitude + a.altitude) * 0.5;
             double dNorth = dLat * r;
