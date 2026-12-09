@@ -22,20 +22,11 @@ namespace Parsek
         internal double Need;
         /// <summary>The live stock pool, NaN when unknown.</summary>
         internal double Live;
-        /// <summary>The open-contract fail penalties counted (0 without a cost ahead).</summary>
-        internal double OpenRes;
-        /// <summary><c>target - openRes</c> (reputation: <c>running - need - openRes</c>), the
-        /// target read no higher than the live pool.</summary>
+        /// <summary>The target (reputation: <c>running - need</c>), read no higher than the
+        /// live pool. Open contracts' fail penalties are not held here (owner ruling
+        /// 2026-12-09): a contract that fails later is paid when it fails, under the floor
+        /// and debt rule.</summary>
         internal double Spendable;
-    }
-
-    /// <summary>One open (Active) contract's fail penalty, as stock would charge it.</summary>
-    internal struct OpenContractPenalty
-    {
-        internal string Key;
-        internal double Funds;
-        /// <summary>The nominal reputation penalty (before stock's curve).</summary>
-        internal double ReputationNominal;
     }
 
     /// <summary>The click reservation at one UT (committed-value rule plan 2.5).</summary>
@@ -45,10 +36,6 @@ namespace Parsek
         internal ClickPoolReserve Funds;
         internal ClickPoolReserve Science;
         internal ClickPoolReserve Reputation;
-        /// <summary>The open contracts whose penalty was counted in some pool.</summary>
-        internal int OpenContractsCounted;
-        /// <summary>The keys of the open contracts counted (a Cancel releases its own).</summary>
-        internal readonly HashSet<string> CountedContractKeys = new HashSet<string>(StringComparer.Ordinal);
 
         internal bool AnyCostAhead => Funds.CostAhead || Science.CostAhead || Reputation.CostAhead;
 
@@ -79,8 +66,7 @@ namespace Parsek
             return "ut=" + UT.ToString("R", CultureInfo.InvariantCulture)
                 + " " + ClickReservation.DescribePool(Funds)
                 + " " + ClickReservation.DescribePool(Science)
-                + " " + ClickReservation.DescribePool(Reputation)
-                + " openContracts=" + OpenContractsCounted.ToString(CultureInfo.InvariantCulture);
+                + " " + ClickReservation.DescribePool(Reputation);
         }
     }
 
@@ -96,31 +82,14 @@ namespace Parsek
         internal double Spendable;
     }
 
-    /// <summary>The Mission Control click a contract decision is about.</summary>
-    internal enum ContractClick
-    {
-        Accept,
-        Decline,
-        Cancel,
-    }
-
-    /// <summary>What a contract's stock money is, read from the live contract.</summary>
-    internal struct ContractMoney
-    {
-        internal double FundsAdvance;
-        internal double FundsFailure;
-        internal double ReputationFailure;
-        internal double DateAccepted;
-        internal double DateDeadline;
-    }
-
-    /// <summary>What one Mission Control click does to the pools (post-curve reputation).</summary>
+    /// <summary>What a Mission Control Decline does to the pools (post-curve reputation).
+    /// Decline is the one contract click the reservation reads: Accept only pays an advance,
+    /// and a Cancel's charge lands on the pool like a failure, floored into debt by the walk
+    /// (owner ruling 2026-12-09, design 3.13 part 4).</summary>
     internal struct ContractClickEffect
     {
         internal double FundsDelta;
-        internal double FundsAddedReserve;
         internal double ReputationDelta;
-        internal double ReputationAddedReserve;
     }
 
     /// <summary>A Mission Control decision: refused, and the pool short and by how much.</summary>
@@ -129,17 +98,15 @@ namespace Parsek
         internal bool Refused;
         internal StockPool Pool;
         internal double Shortfall;
-        /// <summary>The pool was already short before the click (spendable below 0): the
-        /// shortfall is then what the click makes it shorter by.</summary>
-        internal bool AlreadyShort;
     }
 
     /// <summary>
     /// The click predicates of the committed-value rule (plan section 2.5, design 3.13 rule
     /// 3). Pure: every greyed control and every backstop reads one of these over one
     /// <see cref="ClickReservationSnapshot"/> (the pairing rule). With no committed cost
-    /// ahead in a pool, nothing about that pool is refused, and no open penalty is counted
-    /// in it (V's ruling, plan 2.2), so a career that never rewinds stays stock.
+    /// ahead in a pool, nothing about that pool is refused (V's ruling, plan 2.2), so a
+    /// career that never rewinds stays stock. Only committed costs are reserved: open
+    /// contracts' fail penalties are not held (owner ruling 2026-12-09).
     /// </summary>
     internal static class ClickReservation
     {
@@ -147,17 +114,15 @@ namespace Parsek
         private const double Epsilon = 1e-6;
 
         /// <summary>
-        /// One pool's reserve. Funds and science: <c>spendable = min(max(target, 0), live) -
-        /// openRes</c>; reputation: <c>spendable = min(running, live) - need - openRes</c>.
-        /// The open penalties count only with a cost ahead.
+        /// One pool's reserve. Funds and science: <c>spendable = min(max(target, 0), live)</c>;
+        /// reputation: <c>spendable = min(running, live) - need</c>.
         /// </summary>
         internal static ClickPoolReserve Compose(StockPool pool, bool costAhead, double target, double need,
-            double live, double openRes)
+            double live)
         {
             double baseValue = pool == StockPool.Reputation ? target : Math.Max(target, 0.0);
             if (double.IsNaN(baseValue)) baseValue = 0.0;
             if (!double.IsNaN(live) && live < baseValue) baseValue = live;
-            double counted = costAhead && openRes > 0.0 ? openRes : 0.0;
             double needUsed = pool == StockPool.Reputation && need > 0.0 ? need : 0.0;
             return new ClickPoolReserve
             {
@@ -166,33 +131,8 @@ namespace Parsek
                 Target = target,
                 Need = needUsed,
                 Live = live,
-                OpenRes = counted,
-                Spendable = baseValue - needUsed - counted,
+                Spendable = baseValue - needUsed,
             };
-        }
-
-        /// <summary>
-        /// The open-contract reserve of one pool at reputation <paramref name="currentRep"/>:
-        /// funds the plain fail penalties, reputation each nominal penalty through stock's
-        /// curve. Counted only for contracts with no committed outcome after now (the caller
-        /// filters; a committed outcome is on the timeline already).
-        /// </summary>
-        internal static double OpenReserve(StockPool pool, IList<OpenContractPenalty> open, double currentRep)
-        {
-            if (open == null || pool == StockPool.Science) return 0.0;
-            double sum = 0.0;
-            for (int i = 0; i < open.Count; i++)
-            {
-                if (pool == StockPool.Funds)
-                {
-                    if (open[i].Funds > 0.0) sum += open[i].Funds;
-                }
-                else
-                {
-                    sum += CurvedLoss(open[i].ReputationNominal, currentRep);
-                }
-            }
-            return sum;
         }
 
         /// <summary>The post-curve size of a nominal reputation loss at <paramref name="currentRep"/> (positive).</summary>
@@ -253,81 +193,39 @@ namespace Parsek
             return EvaluatePurchase(snapshot, StockPool.Reputation, reputationCost);
         }
 
-        /// <summary>Unity's <c>Mathf.InverseLerp</c>: clamped to 0..1, 0 when the ends meet.</summary>
-        internal static double InverseLerp(double a, double b, double value)
-        {
-            if (a == b) return 0.0;
-            double t = (value - a) / (b - a);
-            if (double.IsNaN(t) || t < 0.0) return 0.0;
-            return t > 1.0 ? 1.0 : t;
-        }
-
         /// <summary>
-        /// What a Mission Control click does to the pools (stock 1.12.5, decompiled
-        /// <c>Contracts.Contract</c>): Accept pays the advance and reserves the fail
-        /// penalties; Decline charges <c>RepLossDeclined</c>; Cancel charges
-        /// <c>Lerp(advance, FundsFailure, t)</c> and <c>Lerp(RepLossDeclined, ReputationFailure, t)</c>
-        /// with <c>t = InverseLerp(accepted, deadline, now)</c> and releases the contract's own
-        /// reserve when it was counted (<paramref name="releasesOwnReserve"/>). Reputation
-        /// amounts are post-curve at <paramref name="currentRep"/>.
+        /// What a Mission Control Decline charges at the click (stock 1.12.5, decompiled
+        /// <c>Contracts.Contract</c>): <c>RepLossDeclined</c>, post-curve at
+        /// <paramref name="currentRep"/>.
         /// </summary>
-        internal static ContractClickEffect EffectOf(ContractClick click, ContractMoney money, double now,
-            double repLossDeclined, double currentRep, bool releasesOwnReserve)
+        internal static ContractClickEffect DeclineEffect(double repLossDeclined, double currentRep)
         {
-            var e = new ContractClickEffect();
-            switch (click)
-            {
-                case ContractClick.Accept:
-                    e.FundsDelta = money.FundsAdvance > 0.0 ? money.FundsAdvance : 0.0;
-                    e.FundsAddedReserve = money.FundsFailure > 0.0 ? money.FundsFailure : 0.0;
-                    e.ReputationAddedReserve = CurvedLoss(money.ReputationFailure, currentRep);
-                    break;
-                case ContractClick.Decline:
-                    e.ReputationDelta = -CurvedLoss(repLossDeclined, currentRep);
-                    break;
-                case ContractClick.Cancel:
-                {
-                    double t = InverseLerp(money.DateAccepted, money.DateDeadline, now);
-                    double funds = money.FundsAdvance + (money.FundsFailure - money.FundsAdvance) * t;
-                    double rep = repLossDeclined + (money.ReputationFailure - repLossDeclined) * t;
-                    e.FundsDelta = funds > 0.0 ? -funds : 0.0;
-                    e.ReputationDelta = -CurvedLoss(rep, currentRep);
-                    if (releasesOwnReserve)
-                    {
-                        e.FundsAddedReserve = -(money.FundsFailure > 0.0 ? money.FundsFailure : 0.0);
-                        e.ReputationAddedReserve = -CurvedLoss(money.ReputationFailure, currentRep);
-                    }
-                    break;
-                }
-            }
-            return e;
+            return new ContractClickEffect { ReputationDelta = -CurvedLoss(repLossDeclined, currentRep) };
         }
 
         /// <summary>
         /// The Mission Control predicate (ruling L1.3): refused when, in a pool with a cost
-        /// ahead, <c>spendable + delta - addedReserve &lt; min(0, spendable)</c>, so a click that
-        /// improves an already short pool is never refused. Funds first, then reputation
-        /// (stock contracts carry no science).
+        /// ahead, <c>spendable + delta &lt; min(0, spendable)</c>, so a click that improves an
+        /// already short pool is never refused. Funds first, then reputation (stock contracts
+        /// carry no science).
         /// </summary>
         internal static ContractClickRefusal EvaluateContractClick(ClickReservationSnapshot snapshot, ContractClickEffect effect)
         {
             var result = new ContractClickRefusal();
             if (snapshot == null) return result;
             double shortfall;
-            if (PoolRefuses(snapshot.Funds, effect.FundsDelta, effect.FundsAddedReserve, out shortfall))
-                return new ContractClickRefusal { Refused = true, Pool = StockPool.Funds, Shortfall = shortfall,
-                    AlreadyShort = snapshot.Funds.Spendable < 0.0 };
-            if (PoolRefuses(snapshot.Reputation, effect.ReputationDelta, effect.ReputationAddedReserve, out shortfall))
-                return new ContractClickRefusal { Refused = true, Pool = StockPool.Reputation, Shortfall = shortfall,
-                    AlreadyShort = snapshot.Reputation.Spendable < 0.0 };
+            if (PoolRefuses(snapshot.Funds, effect.FundsDelta, out shortfall))
+                return new ContractClickRefusal { Refused = true, Pool = StockPool.Funds, Shortfall = shortfall };
+            if (PoolRefuses(snapshot.Reputation, effect.ReputationDelta, out shortfall))
+                return new ContractClickRefusal { Refused = true, Pool = StockPool.Reputation, Shortfall = shortfall };
             return result;
         }
 
-        internal static bool PoolRefuses(ClickPoolReserve r, double delta, double added, out double shortfall)
+        internal static bool PoolRefuses(ClickPoolReserve r, double delta, out double shortfall)
         {
             shortfall = 0.0;
             if (!r.CostAhead) return false;
-            double after = r.Spendable + delta - added;
+            double after = r.Spendable + delta;
             double limit = Math.Min(0.0, r.Spendable);
             if (!(after < limit - Epsilon)) return false;
             shortfall = limit - after;
@@ -358,15 +256,14 @@ namespace Parsek
                 + " target=" + r.Target.ToString("R", IC)
                 + " need=" + r.Need.ToString("R", IC)
                 + " live=" + r.Live.ToString("R", IC)
-                + " openRes=" + r.OpenRes.ToString("R", IC)
                 + " spendable=" + r.Spendable.ToString("R", IC) + ")";
         }
     }
 
     /// <summary>
     /// The live side of the click predicates: builds the <see cref="ClickReservationSnapshot"/>
-    /// at now from the effective ledger (one cached probe per ledger state and row interval),
-    /// the live pools and the live open contracts, and owns the shared reason text. Every
+    /// at now from the effective ledger (one cached probe per ledger state and row interval)
+    /// and the live pools, and owns the shared reason text. Every
     /// mark and every backstop goes through here, so both read the same snapshot. Inert (no
     /// probe, no live read) while no committed cost row lies after now.
     /// </summary>
@@ -377,9 +274,6 @@ namespace Parsek
 
         /// <summary>Test seam: the live value of a pool (NaN for unknown).</summary>
         internal static Func<StockPool, double> LivePoolProviderForTesting;
-
-        /// <summary>Test seam: the live Active contracts with their fail penalties.</summary>
-        internal static Func<IList<OpenContractPenalty>> OpenContractsProviderForTesting;
 
         /// <summary>Test seam: stock's <c>RepLossDeclined</c>.</summary>
         internal static Func<double> RepLossDeclinedProviderForTesting;
@@ -414,7 +308,7 @@ namespace Parsek
 
         /// <summary>
         /// The snapshot at <paramref name="now"/>. Runs inside stock click prefixes
-        /// (<c>Contract.Accept</c> / <c>Decline</c> / <c>Cancel</c>, <c>OnClickAccept</c>), the
+        /// (<c>Contract.Decline</c>, the purchase and hire buttons), the
         /// launch test and the funds tooltip, so it fails OPEN: any exception logs one
         /// rate-limited Warn and returns the inert snapshot, which refuses nothing. A Parsek
         /// bug never breaks a stock click.
@@ -463,38 +357,17 @@ namespace Parsek
             double liveFunds = ReadLive(StockPool.Funds);
             double liveScience = ReadLive(StockPool.Science);
             double liveRep = ReadLive(StockPool.Reputation);
-            double repAt = double.IsNaN(liveRep) ? repTarget : Math.Min(repTarget, liveRep);
-
-            var index = CommittedFutureIndexCache.Current;
-            var counted = new List<OpenContractPenalty>();
-            IList<OpenContractPenalty> open = ReadOpenContracts();
-            if (open != null)
-            {
-                for (int i = 0; i < open.Count; i++)
-                {
-                    if (StockUiReservationPredicates.CommittedContractResolutionAfter(index, open[i].Key, now) != null)
-                        continue;
-                    counted.Add(open[i]);
-                }
-            }
 
             var snapshot = new ClickReservationSnapshot
             {
                 UT = now,
                 Funds = ClickReservation.Compose(StockPool.Funds, fundsAhead.CostAhead, fundsTarget, fundsAhead.Need,
-                    liveFunds, ClickReservation.OpenReserve(StockPool.Funds, counted, repAt)),
+                    liveFunds),
                 Science = ClickReservation.Compose(StockPool.Science, scienceAhead.CostAhead, scienceTarget,
-                    scienceAhead.Need, liveScience, 0.0),
+                    scienceAhead.Need, liveScience),
                 Reputation = ClickReservation.Compose(StockPool.Reputation, repAhead.CostAhead, repTarget, repAhead.Need,
-                    liveRep, ClickReservation.OpenReserve(StockPool.Reputation, counted, repAt)),
+                    liveRep),
             };
-            if (fundsAhead.CostAhead || repAhead.CostAhead)
-            {
-                snapshot.OpenContractsCounted = counted.Count;
-                for (int i = 0; i < counted.Count; i++)
-                    if (!string.IsNullOrEmpty(counted[i].Key))
-                        snapshot.CountedContractKeys.Add(counted[i].Key);
-            }
             ParsekLog.VerboseOnChange(Tag, "click-reserve-snapshot", snapshot.Describe(),
                 "Click reservation (a committed cost lies ahead): " + snapshot.Describe());
             return snapshot;
@@ -663,21 +536,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The reason for a refused Mission Control click: the click's own sentence (Accept
-        /// names the contract's failure penalty, Decline and Cancel their penalty) and the
-        /// shortfall. <paramref name="several"/> is the contract regenerate, which cancels
-        /// every Active contract as one click.
+        /// The reason for a refused Decline: the Decline sentence and the shortfall.
         /// </summary>
-        internal static string ContractReason(ContractClickRefusal r, ContractClick click, bool several = false)
+        internal static string DeclineReason(ContractClickRefusal r)
         {
-            string fact;
-            switch (click)
-            {
-                case ContractClick.Accept: fact = ReservationExplanation.ContractAcceptReserve(r.Pool, r.AlreadyShort); break;
-                case ContractClick.Decline: fact = ReservationExplanation.ContractDeclineReserve(r.Pool); break;
-                default: fact = ReservationExplanation.ContractCancelReserve(r.Pool, several); break;
-            }
-            return fact + " " + ReservationExplanation.ClickReserveShortDetail(r.Pool, r.Shortfall);
+            return ReservationExplanation.ContractDeclineReserve(r.Pool) + " "
+                + ReservationExplanation.ClickReserveShortDetail(r.Pool, r.Shortfall);
         }
 
         /// <summary>The click-reservation input of one live contract's Mission Control
@@ -685,53 +549,30 @@ namespace Parsek
         internal static ContractReserveInput InputFor(Contract contract, ClickReservationSnapshot snapshot)
         {
             if (contract == null || snapshot == null || !snapshot.AnyCostAhead) return null;
-            ContractReserveInput input = InputFor(MoneyOf(contract), snapshot, RepLossDeclined());
-            bool accept, decline, cancel;
-            StockAllows(contract, out accept, out decline, out cancel);
-            input.StockAllowsAccept = accept;
-            input.StockAllowsDecline = decline;
-            input.StockAllowsCancel = cancel;
+            ContractReserveInput input = InputFor(snapshot, RepLossDeclined());
+            input.StockAllowsDecline = StockAllowsDecline(contract);
             return input;
         }
 
         /// <summary>
-        /// Stock's own verdict on the three Mission Control clicks (KSP 1.12.5, decompiled
-        /// <c>MissionControl</c>): Accept while <c>GetActiveContractCount()</c> is under
-        /// <c>GetActiveContractsLimit</c> at the Mission Control level (<c>RefreshUIControls</c>),
-        /// Decline <c>CanBeDeclined()</c>, Cancel <c>CanBeCancelled()</c>. Contract
-        /// Configurator's <c>CanAccept</c> is NOT read here (Parsek postfixes it with this same
-        /// decision). An unreadable verdict counts as allowed, so the reservation still applies.
+        /// Stock's own verdict on Decline, the one Mission Control click the reservation reads
+        /// (KSP 1.12.5, decompiled <c>Contract</c>): <c>CanBeDeclined()</c>. An unreadable
+        /// verdict counts as allowed, so the reservation still applies.
         /// </summary>
-        private static void StockAllows(Contract contract, out bool accept, out bool decline, out bool cancel)
+        private static bool StockAllowsDecline(Contract contract)
         {
-            accept = decline = cancel = true;
-            try { accept = ReadStockAcceptAllowedCore(); }
-            catch (Exception) { accept = true; }
-            try { decline = contract.CanBeDeclined(); }
-            catch (Exception) { decline = true; }
-            try { cancel = contract.CanBeCancelled(); }
-            catch (Exception) { cancel = true; }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool ReadStockAcceptAllowedCore()
-        {
-            if (GameVariables.Instance == null || ContractSystem.Instance == null) return true;
-            int limit = GameVariables.Instance.GetActiveContractsLimit(
-                ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.MissionControl));
-            return ContractSystem.Instance.GetActiveContractCount() < limit;
+            try { return contract.CanBeDeclined(); }
+            catch (Exception) { return true; }
         }
 
         /// <summary>Pure form of <see cref="InputFor(Contract, ClickReservationSnapshot)"/>.</summary>
-        internal static ContractReserveInput InputFor(ContractMoney money, ClickReservationSnapshot snapshot,
-            double repLossDeclined)
+        internal static ContractReserveInput InputFor(ClickReservationSnapshot snapshot, double repLossDeclined)
         {
             if (snapshot == null) return null;
             double rep = double.IsNaN(snapshot.Reputation.Live) ? snapshot.Reputation.Target : snapshot.Reputation.Live;
             return new ContractReserveInput
             {
                 Snapshot = snapshot,
-                Money = money,
                 RepLossDeclined = repLossDeclined,
                 CurrentReputation = double.IsNaN(rep) || double.IsInfinity(rep) ? 0.0 : rep,
             };
@@ -744,27 +585,6 @@ namespace Parsek
             if (seam != null) return seam();
             try { return ReadRepLossDeclinedCore(); }
             catch (Exception) { return 0.0; }
-        }
-
-        /// <summary>The money of a live contract.</summary>
-        internal static ContractMoney MoneyOf(Contract contract)
-        {
-            if (contract == null) return default(ContractMoney);
-            try { return ReadMoneyCore(contract); }
-            catch (Exception) { return default(ContractMoney); }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static ContractMoney ReadMoneyCore(Contract c)
-        {
-            return new ContractMoney
-            {
-                FundsAdvance = c.FundsAdvance,
-                FundsFailure = c.FundsFailure,
-                ReputationFailure = c.ReputationFailure,
-                DateAccepted = c.DateAccepted,
-                DateDeadline = c.DateDeadline,
-            };
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -797,38 +617,9 @@ namespace Parsek
             }
         }
 
-        private static IList<OpenContractPenalty> ReadOpenContracts()
-        {
-            var seam = OpenContractsProviderForTesting;
-            if (seam != null) return seam();
-            try { return ReadOpenContractsCore(); }
-            catch (Exception) { return null; }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static IList<OpenContractPenalty> ReadOpenContractsCore()
-        {
-            var list = new List<OpenContractPenalty>();
-            var system = ContractSystem.Instance;
-            if (system == null || system.Contracts == null) return list;
-            for (int i = 0; i < system.Contracts.Count; i++)
-            {
-                Contract c = system.Contracts[i];
-                if (c == null || c.ContractState != Contract.State.Active) continue;
-                list.Add(new OpenContractPenalty
-                {
-                    Key = c.ContractGuid.ToString(),
-                    Funds = c.FundsFailure,
-                    ReputationNominal = c.ReputationFailure,
-                });
-            }
-            return list;
-        }
-
         internal static void ResetForTesting()
         {
             LivePoolProviderForTesting = null;
-            OpenContractsProviderForTesting = null;
             RepLossDeclinedProviderForTesting = null;
             SnapshotFaultForTesting = null;
             Invalidate();

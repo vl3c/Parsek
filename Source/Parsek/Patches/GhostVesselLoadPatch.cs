@@ -292,7 +292,8 @@ namespace Parsek.Patches
 
     /// <summary>
     /// Ghost vessel icon click handling in map view.
-    /// Left-click opens the custom ghost menu (Focus / Set Target / Watch).
+    /// Left-click opens the custom ghost menu (Focus / Set Target / Watch; no Set Target in a
+    /// Mission Rewatch flight).
     /// Right-click (and any non-left click) is passed through to KSP's default
     /// handler so stock label-pinning still works. Changed from Postfix to Prefix
     /// so we can return false for ghost vessels, preventing KSP's default context
@@ -342,9 +343,33 @@ namespace Parsek.Patches
             if (TryPassThroughNonLeftClick(btns))
                 return true;
 
-            Vessel v = __instance.vessel;
+            OpenGhostIconMenu(__instance.vessel, "icon click");
+            return false; // skip original — prevent KSP's default context menu
+        }
+
+        internal const string FocusLabel = "Focus";
+        internal const string SetAsTargetLabel = "Set As Target";
+
+        /// <summary>
+        /// Whether the menu offers Set As Target. Not in a Mission Rewatch flight
+        /// (docs/dev/design-mission-rewatch.md 12 item 6): there is no player ship there, the
+        /// active vessel is the camera drone, so a target would be the drone's and nothing
+        /// reads it.
+        /// </summary>
+        internal static bool ShowsSetAsTarget(bool rewatchFlight)
+        {
+            return !rewatchFlight;
+        }
+
+        /// <summary>
+        /// Opens the ghost icon menu for a ghost map vessel (the left click's body, also driven by
+        /// the seam's <c>Rewatch op=probe check=ghostmenu</c>). Returns the entries it built.
+        /// </summary>
+        internal static DialogGUIBase[] OpenGhostIconMenu(Vessel v, string source)
+        {
             int recIndex = GhostMapPresence.FindRecordingIndexByVesselPid(v.persistentId);
             string vesselName = v.vesselName ?? "Ghost";
+            bool showSetAsTarget = ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip);
             string currentWatchReason = string.Empty;
             System.Func<GhostMapWatchAction> resolveCurrentWatchAction = () =>
             {
@@ -360,9 +385,9 @@ namespace Parsek.Patches
             // Dismiss any existing ghost menu before opening a new one
             DismissCurrentMenu();
 
-            var options = new DialogGUIBase[]
-            {
-                focusButton = new DialogGUIButton("Focus", () =>
+            var options = new System.Collections.Generic.List<DialogGUIBase>(3);
+            options.Add(
+                focusButton = new DialogGUIButton(FocusLabel, () =>
                 {
                     currentGhostMenu = null;
                     if (PlanetariumCamera.fetch != null && MapView.MapIsEnabled && v.mapObject != null)
@@ -382,12 +407,16 @@ namespace Parsek.Patches
                     if (focusButton != null)
                         focusButton.tooltipText = refused ? CameraDroneIdentity.NotWhileRewatchingText : string.Empty;
                     return !refused;
-                }, dismissOnSelect: true),
-                new DialogGUIButton("Set As Target", () =>
+                }, dismissOnSelect: true));
+            if (showSetAsTarget)
+            {
+                options.Add(new DialogGUIButton(SetAsTargetLabel, () =>
                 {
                     currentGhostMenu = null;
                     GhostMapPresence.SetGhostMapNavigationTarget(v, recIndex, "icon click");
-                }, dismissOnSelect: true),
+                }, dismissOnSelect: true));
+            }
+            options.Add(
                 watchButton = new DialogGUIButton(() =>
                 {
                     string label = GhostMapWatchHelper.GetWatchButtonLabel(resolveCurrentWatchAction());
@@ -406,8 +435,8 @@ namespace Parsek.Patches
                         toggleIfAlreadyWatching: true);
                 }, () => GhostMapWatchHelper.IsWatchActionEnabled(resolveCurrentWatchAction()),
                 GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
-                true, (DialogGUIBase[])null)
-            };
+                true, (DialogGUIBase[])null));
+            DialogGUIBase[] entries = options.ToArray();
 
             // Anchors at (0,0) — matches KSP's MapContextMenu pattern (#196).
             // SpawnPopupDialog forces localPosition=zero after setting anchors;
@@ -422,7 +451,7 @@ namespace Parsek.Patches
                 // a popup standing on screen. Guarded by
                 // ParsekDialogNamePrefixSourceGateTests.
                 new MultiOptionDialog("ParsekGhostIconMenu", "", vesselName,
-                    HighLogic.UISkin, 160f, options),
+                    HighLogic.UISkin, 160f, entries),
                 persistAcrossScenes: false, skin: HighLogic.UISkin);
 
             // Reposition to mouse cursor (#196): the shared placement mirrors stock's
@@ -434,9 +463,12 @@ namespace Parsek.Patches
             menuOpenFrame = Time.frameCount;
 
             ParsekLog.Verbose("GhostMap",
-                $"Ghost icon clicked: '{vesselName}' pid={v.persistentId} recIndex={recIndex}");
+                $"Ghost icon clicked: '{vesselName}' pid={v.persistentId} recIndex={recIndex} via={source}");
+            if (!showSetAsTarget)
+                ParsekLog.Verbose("GhostMap",
+                    $"Ghost icon menu: Set As Target hidden for '{vesselName}' recIndex={recIndex}: a Mission Rewatch flight has no ship to target from");
 
-            return false; // skip original — prevent KSP's default context menu
+            return entries;
         }
 
         /// <summary>
