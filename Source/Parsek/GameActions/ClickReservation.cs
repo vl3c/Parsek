@@ -129,6 +129,9 @@ namespace Parsek
         internal bool Refused;
         internal StockPool Pool;
         internal double Shortfall;
+        /// <summary>The pool was already short before the click (spendable below 0): the
+        /// shortfall is then what the click makes it shorter by.</summary>
+        internal bool AlreadyShort;
     }
 
     /// <summary>
@@ -312,9 +315,11 @@ namespace Parsek
             if (snapshot == null) return result;
             double shortfall;
             if (PoolRefuses(snapshot.Funds, effect.FundsDelta, effect.FundsAddedReserve, out shortfall))
-                return new ContractClickRefusal { Refused = true, Pool = StockPool.Funds, Shortfall = shortfall };
+                return new ContractClickRefusal { Refused = true, Pool = StockPool.Funds, Shortfall = shortfall,
+                    AlreadyShort = snapshot.Funds.Spendable < 0.0 };
             if (PoolRefuses(snapshot.Reputation, effect.ReputationDelta, effect.ReputationAddedReserve, out shortfall))
-                return new ContractClickRefusal { Refused = true, Pool = StockPool.Reputation, Shortfall = shortfall };
+                return new ContractClickRefusal { Refused = true, Pool = StockPool.Reputation, Shortfall = shortfall,
+                    AlreadyShort = snapshot.Reputation.Spendable < 0.0 };
             return result;
         }
 
@@ -657,11 +662,22 @@ namespace Parsek
             return r.Charged > 0.0 ? r.Charged : r.Cost;
         }
 
-        /// <summary>The reason for a refused Mission Control click.</summary>
-        internal static string ContractReason(ContractClickRefusal r)
+        /// <summary>
+        /// The reason for a refused Mission Control click: the click's own sentence (Accept
+        /// names the contract's failure penalty, Decline and Cancel their penalty) and the
+        /// shortfall. <paramref name="several"/> is the contract regenerate, which cancels
+        /// every Active contract as one click.
+        /// </summary>
+        internal static string ContractReason(ContractClickRefusal r, ContractClick click, bool several = false)
         {
-            return ReservationExplanation.ClickReserve().Body + " "
-                + ReservationExplanation.ClickReserveShortDetail(r.Pool, r.Shortfall);
+            string fact;
+            switch (click)
+            {
+                case ContractClick.Accept: fact = ReservationExplanation.ContractAcceptReserve(r.Pool, r.AlreadyShort); break;
+                case ContractClick.Decline: fact = ReservationExplanation.ContractDeclineReserve(r.Pool); break;
+                default: fact = ReservationExplanation.ContractCancelReserve(r.Pool, several); break;
+            }
+            return fact + " " + ReservationExplanation.ClickReserveShortDetail(r.Pool, r.Shortfall);
         }
 
         /// <summary>The click-reservation input of one live contract's Mission Control
