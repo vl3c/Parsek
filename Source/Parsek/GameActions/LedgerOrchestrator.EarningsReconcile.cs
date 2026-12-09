@@ -77,6 +77,7 @@ namespace Parsek
             LogEarningsWindowKerbalDeathPairing(
                 storeDeltas, emittedDeltas, startUT, endUT, recordingId);
             LogEarningsWindowBlindSpotFolds(emittedDeltas, startUT, endUT, recordingId);
+            LogEarningsWindowUnobservableRepLegs(emittedDeltas, startUT, endUT, recordingId);
 
             if (scienceTracked)
             {
@@ -128,6 +129,12 @@ namespace Parsek
             /// <summary>Rows whose take-back (what stock paid on top of the walk's credit,
             /// design 3.15 step 5) was added to the emitted side.</summary>
             public int TakeBackRowsFolded;
+            /// <summary>Reputation legs left off the emitted side because
+            /// <see cref="GameStateRecorder"/> captures no event for a change that small
+            /// and the store side holds none for them
+            /// (<see cref="IsUnobservableWindowRepLeg"/>), and their summed amount.</summary>
+            public int UnobservableRepLegsSkipped;
+            public double UnobservableRepSkipped;
         }
 
         private static EarningsWindowStoreDeltas ComputeEarningsWindowStoreDeltas(
@@ -412,7 +419,7 @@ namespace Parsek
                 case GameActionType.ReputationEarning:
                     // #440B: EffectiveRep is curve-applied by ReputationModule
                     // (ApplyReputationCurve). Mirrors ReconcilePostWalk.
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     break;
                 case GameActionType.ReputationPenalty:
                     // The kerbal-death leg is excluded on BOTH sides (see
@@ -430,7 +437,7 @@ namespace Parsek
                     }
                     // #440B: EffectiveRep is signed negative for penalties
                     // (ReputationModule.ProcessContractPenaltyRep). No unary minus.
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     break;
                 case GameActionType.ContractComplete:
                 // A parameter's own reward is the other half of the ContractReward
@@ -440,7 +447,7 @@ namespace Parsek
                     // Effective to skip duplicate completions (module skips credit).
                     if (!a.Effective) break;
                     deltas.EmittedFundsDelta += a.TransformedFundsReward;
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     deltas.EmittedSciDelta += a.TransformedScienceReward;
                     break;
                 case GameActionType.ContractFail:
@@ -451,7 +458,7 @@ namespace Parsek
                     // contract charges nothing (ContractsModule).
                     if (!a.Effective) break;
                     deltas.EmittedFundsDelta -= a.FundsPenalty;
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     break;
                 case GameActionType.ContractAccept:
                     // #438 gap #1: without this case the advance payment's
@@ -484,7 +491,7 @@ namespace Parsek
                     // thresholds' share, like a zeroed duplicate emits nothing.
                     if (!a.Effective) break;
                     deltas.EmittedFundsDelta += a.CreditedMilestoneFunds;
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     deltas.EmittedSciDelta += a.CreditedMilestoneScience;
                     break;
                 case GameActionType.ScienceEarning:
@@ -524,6 +531,88 @@ namespace Parsek
                     deltas.EmittedSciDelta += a.ScienceAwarded;
                     break;
             }
+        }
+
+        /// <summary>
+        /// Adds one row's reputation leg to the emitted side, unless the leg is one
+        /// <see cref="GameStateRecorder"/> never records (<see cref="IsUnobservableWindowRepLeg"/>):
+        /// the store side then holds no event for it, so counting it would read as a
+        /// missing earning channel on every sub-point milestone or contract reward.
+        /// </summary>
+        private static void AddEmittedRepLeg(
+            ref EarningsWindowEmittedDeltas deltas,
+            GameAction a,
+            float repLeg,
+            IReadOnlyList<GameStateEvent> events,
+            string recordingId)
+        {
+            if (IsUnobservableWindowRepLeg(a, repLeg, events, recordingId))
+            {
+                deltas.UnobservableRepLegsSkipped++;
+                deltas.UnobservableRepSkipped += repLeg;
+                return;
+            }
+            deltas.EmittedRepDelta += repLeg;
+        }
+
+        /// <summary>
+        /// True when <paramref name="repLeg"/>, the reputation leg row
+        /// <paramref name="a"/> adds to the emitted side of
+        /// <see cref="ReconcileEarningsWindow"/>, is a change
+        /// <see cref="GameStateRecorder"/> ignores (under its capture threshold, read
+        /// reason-aware through <see cref="PostWalkActionReconciler.IsUnobservableReputationLeg"/>
+        /// with the row's post-walk reason key) AND the store side holds no in-scope
+        /// <c>ReputationChanged</c> event under that key within
+        /// <see cref="PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds"/> of the
+        /// row. Such a leg can never have a store-side counterpart. A row whose type has
+        /// no reason-keyed reputation event (strategy and synthetic sources), a zero leg,
+        /// a leg at or above the threshold and a leg that met an event all return false
+        /// and stay counted, so a real mismatch still WARNs. Pure.
+        /// </summary>
+        internal static bool IsUnobservableWindowRepLeg(
+            GameAction a,
+            double repLeg,
+            IReadOnlyList<GameStateEvent> events,
+            string recordingId)
+        {
+            if (a == null || repLeg == 0.0)
+                return false;
+            var expectation = PostWalkActionReconciler.ClassifyPostWalk(a);
+            if (!expectation.Rep.Applies)
+                return false;
+            string reasonKey = expectation.Rep.ReasonKey ?? "";
+            if (!PostWalkActionReconciler.IsUnobservableReputationLeg(
+                    GameStateEventType.ReputationChanged, reasonKey, repLeg))
+                return false;
+            if (events == null)
+                return true;
+            for (int i = 0; i < events.Count; i++)
+            {
+                var e = events[i];
+                if (e.eventType != GameStateEventType.ReputationChanged) continue;
+                if (!string.Equals(e.key ?? "", reasonKey, StringComparison.Ordinal)) continue;
+                if (!EventMatchesRecordingScope(e, recordingId)) continue;
+                if (Math.Abs(e.ut - a.UT) > PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds)
+                    continue;
+                return false;
+            }
+            return true;
+        }
+
+        private static void LogEarningsWindowUnobservableRepLegs(
+            EarningsWindowEmittedDeltas emittedDeltas,
+            double startUT,
+            double endUT,
+            string recordingId)
+        {
+            if (emittedDeltas.UnobservableRepLegsSkipped == 0)
+                return;
+
+            ParsekLog.Verbose(Tag,
+                $"ReconcileEarningsWindow: left {emittedDeltas.UnobservableRepLegsSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                $"reputation leg(s) totalling {PostWalkActionReconciler.FormatFixed1(emittedDeltas.UnobservableRepSkipped)} " +
+                $"off the emitted side: below the ReputationChanged capture threshold with no store event " +
+                $"(scope='{recordingId ?? "(none)"}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}])");
         }
 
         /// <summary>

@@ -4639,5 +4639,180 @@ namespace Parsek.Tests
             Assert.Contains(untagged, unscoped);
             Assert.DoesNotContain(lateTagged, unscoped);
         }
+
+        // ---------- Sub-threshold reputation legs (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE) ----------
+        // GameStateRecorder ignores a ReputationChanged under 1.0, so a +0.7 milestone
+        // award has no store event; the window reconcile must not read it as a missing
+        // earning channel, while a leg at or above the threshold still WARNs.
+
+        private static GameAction MakeMilestoneRow(double ut, float rep, string recordingId = null)
+        {
+            return new GameAction
+            {
+                UT = ut,
+                Type = GameActionType.MilestoneAchievement,
+                MilestoneId = "Kerbin/Orbit",
+                MilestoneRepAwarded = rep,
+                Effective = true,
+                EffectiveRep = rep,
+                RecordingId = recordingId
+            };
+        }
+
+        private static GameStateEvent MakeRepChanged(
+            double ut, double before, double after, string key, string recordingId = null)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.ReputationChanged,
+                key = key,
+                valueBefore = before,
+                valueAfter = after,
+                recordingId = recordingId
+            };
+        }
+
+        [Fact]
+        public void IsUnobservableWindowRepLeg_SubThresholdMilestone_NoEvent_True()
+        {
+            var row = MakeMilestoneRow(150, 0.7f);
+            Assert.True(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                row, 0.7, new List<GameStateEvent>(), null));
+            Assert.True(LedgerOrchestrator.IsUnobservableWindowRepLeg(row, 0.7, null, null));
+        }
+
+        [Fact]
+        public void IsUnobservableWindowRepLeg_AtOrAboveThreshold_False()
+        {
+            Assert.False(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                MakeMilestoneRow(150, 1.0f), 1.0, new List<GameStateEvent>(), null));
+            Assert.False(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                MakeMilestoneRow(150, 5f), 5.0, new List<GameStateEvent>(), null));
+        }
+
+        [Fact]
+        public void IsUnobservableWindowRepLeg_ZeroLeg_False()
+        {
+            Assert.False(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                MakeMilestoneRow(150, 0f), 0.0, new List<GameStateEvent>(), null));
+        }
+
+        [Fact]
+        public void IsUnobservableWindowRepLeg_MatchingKeyedEventAtRowUt_False()
+        {
+            var events = new List<GameStateEvent> { MakeRepChanged(150.05, 10, 10.7, "Progression") };
+            Assert.False(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                MakeMilestoneRow(150, 0.7f), 0.7, events, null));
+        }
+
+        [Fact]
+        public void IsUnobservableWindowRepLeg_EventOfOtherKeyTimeOrScope_DoesNotCount()
+        {
+            var events = new List<GameStateEvent>
+            {
+                MakeRepChanged(150, 10, 15, "ContractReward"),
+                MakeRepChanged(151, 15, 17, "Progression"),
+                MakeRepChanged(150, 17, 19, "Progression", recordingId: "other-rec")
+            };
+            Assert.True(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                MakeMilestoneRow(150, 0.7f, "rec"), 0.7, events, "rec"));
+        }
+
+        [Fact]
+        public void IsUnobservableWindowRepLeg_ReasonAwareAndUnkeyedRows_False()
+        {
+            // A decline penalty is captured at any size (reason-aware threshold).
+            var decline = new GameAction
+            {
+                UT = 150,
+                Type = GameActionType.ReputationPenalty,
+                RepPenaltySource = ReputationPenaltySource.ContractDecline,
+                NominalPenalty = 0.5f,
+                EffectiveRep = -0.5f
+            };
+            Assert.False(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                decline, -0.5, new List<GameStateEvent>(), null));
+
+            // A strategy-sourced earning has no reason-keyed event at all: not this skip.
+            var strategy = new GameAction
+            {
+                UT = 150,
+                Type = GameActionType.ReputationEarning,
+                RepSource = ReputationSource.Strategy,
+                NominalRep = 0.5f,
+                EffectiveRep = 0.5f
+            };
+            Assert.False(LedgerOrchestrator.IsUnobservableWindowRepLeg(
+                strategy, 0.5, new List<GameStateEvent>(), null));
+        }
+
+        [Fact]
+        public void Reconcile_SubThresholdMilestoneRep_NoStoreEvent_NoWarn()
+        {
+            // The 2026-12-08 Steam case: a +0.7 milestone award the recorder ignored.
+            var newActions = new List<GameAction> { MakeMilestoneRow(3192800.0, 0.7f) };
+
+            LedgerOrchestrator.ReconcileEarningsWindow(
+                new List<GameStateEvent>(), newActions, startUT: 3192786.0, endUT: 3192931.4);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (rep)"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[LedgerOrchestrator]")
+                && l.Contains("ReconcileEarningsWindow: left 1 reputation leg(s) totalling 0.7")
+                && l.Contains("below the ReputationChanged capture threshold"));
+        }
+
+        [Fact]
+        public void Reconcile_SubThresholdMilestoneRep_BesideCapturedReward_NoWarn()
+        {
+            // A captured contract reward in the same window still pairs; only the
+            // unobservable milestone leg is left out.
+            var events = new List<GameStateEvent> { MakeRepChanged(160, 10, 15, "ContractReward") };
+            var newActions = new List<GameAction>
+            {
+                MakeMilestoneRow(150, 0.7f),
+                new GameAction
+                {
+                    UT = 160, Type = GameActionType.ContractComplete, ContractId = "c1",
+                    RepReward = 5f, Effective = true, EffectiveRep = 5f
+                }
+            };
+
+            LedgerOrchestrator.ReconcileEarningsWindow(events, newActions, startUT: 100, endUT: 200);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation"));
+        }
+
+        [Fact]
+        public void Reconcile_AboveThresholdMilestoneRep_NoStoreEvent_StillWarns()
+        {
+            var newActions = new List<GameAction> { MakeMilestoneRow(150, 5f) };
+
+            LedgerOrchestrator.ReconcileEarningsWindow(
+                new List<GameStateEvent>(), newActions, startUT: 100, endUT: 200);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[WARN]")
+                && l.Contains("Earnings reconciliation (rep)")
+                && l.Contains("ledger emitted delta=5.0"));
+            Assert.DoesNotContain(logLines, l => l.Contains("ReconcileEarningsWindow: left"));
+        }
+
+        [Fact]
+        public void Reconcile_SubThresholdMilestoneRep_WithDisagreeingStoreEvent_StillWarns()
+        {
+            // A Progression event at the row's UT means the recorder did see a change
+            // there, so the leg stays counted and the 3.0 vs 0.7 mismatch WARNs.
+            var events = new List<GameStateEvent> { MakeRepChanged(150, 10, 13, "Progression") };
+            var newActions = new List<GameAction> { MakeMilestoneRow(150, 0.7f) };
+
+            LedgerOrchestrator.ReconcileEarningsWindow(events, newActions, startUT: 100, endUT: 200);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("Earnings reconciliation (rep)")
+                && l.Contains("store delta=3.0")
+                && l.Contains("ledger emitted delta=0.7"));
+        }
     }
 }

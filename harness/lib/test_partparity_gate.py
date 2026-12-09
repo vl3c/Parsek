@@ -1317,7 +1317,8 @@ class PageStateTests(unittest.TestCase):
         ruled = {e.todo for e in entries if e.kind == pp.KIND_RULED}
         self.assertEqual({"GHOST-PARITY-RESIDUALS-2026-11-22"}, ruled)
         by_todo = {e.todo: e.kind for e in entries}
-        self.assertEqual("defect", by_todo["GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT"])
+        # Waterfall's own shared template order, not the ghost's (todo closed 2026-12-09).
+        self.assertEqual("accepted", by_todo["GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT"])
         self.assertEqual("defect", by_todo["PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"])
 
     def test_the_sweep_carries_its_states_and_the_summary_counts_them(self):
