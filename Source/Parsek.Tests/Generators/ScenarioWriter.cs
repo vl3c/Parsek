@@ -65,6 +65,16 @@ namespace Parsek.Tests.Generators
         /// </summary>
         public Action<RewindPointQuicksaveWorld> RewindPointWorldAuthor { get; set; }
 
+        /// <summary>
+        /// When true, each RP quicksave sidecar is stored the way the writer stores a
+        /// current-layout point after the update: <c>&lt;rpId&gt;.sfs.gz</c> (gzip of the same
+        /// plain bytes), with the record keeping the logical <c>&lt;rpId&gt;.sfs</c> name
+        /// (design-recorder-format-step.md 8.6.2). False on every existing fixture: those
+        /// stand for points written before the update, so they stay plain and keep testing the
+        /// plain path (ruling R7).
+        /// </summary>
+        public bool CompressRewindPointQuicksaves { get; set; }
+
         // One-shot guard: InjectRewindB9 calls InjectIntoSaveFile once per target
         // file (persistent.sfs AND the run target), but the RP quicksave sidecar is a
         // single shared artifact under Parsek/RewindPoints/ that does not depend on
@@ -933,6 +943,15 @@ namespace Parsek.Tests.Generators
 
                 BuildRewindPointQuicksave(donorRoot, rp, destPath, trees,
                     RewindSlotVesselNamePrefix, RewindPointWorldAuthor);
+                if (CompressRewindPointQuicksaves)
+                {
+                    string plainCopy = destPath + ".plain";
+                    File.Move(destPath, plainCopy);
+                    if (!RewindFileContainer.TryWriteCompressedFromPlain(
+                            plainCopy, destPath, out _, out string reason))
+                        throw new IOException("compressed RP sidecar not written: " + reason);
+                    File.Delete(plainCopy);
+                }
             }
         }
 

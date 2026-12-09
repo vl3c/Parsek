@@ -123,8 +123,10 @@ namespace Parsek
 
         private static void SaveExistingRecordingMetadata(ConfigNode recNode, Recording rec)
         {
-            // Existing recording metadata
-            rec.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            // Existing recording metadata. The format number is the recording's own layout
+            // (design-recorder-format-step.md 4.1): written as it is, never relabelled to the
+            // build's current number, so the metadata keeps naming the layout its .prec is in.
+            TrajectorySidecarBinary.EnsureWritableLayout(rec, "SaveRecordingMetadata");
             rec.RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration;
             recNode.AddValue("recordingFormatVersion", rec.RecordingFormatVersion);
             recNode.AddValue("recordingSchemaGeneration", rec.RecordingSchemaGeneration);
@@ -573,8 +575,11 @@ namespace Parsek
         /// <summary>
         /// The upgrade lane of the recording gate: runs the registered generation and format steps
         /// on a copy of <paramref name="recNode"/> (the save's own node is never rewritten), then
-        /// stamps <paramref name="rec"/> with the current values so the rest of the read and every
-        /// later write use the current shape. False, with the reason, when a step refuses.
+        /// stamps <paramref name="rec"/> with the current generation so the rest of the read and
+        /// every later write use the current node shape. The format number is left as stored: it is
+        /// the recording's own trajectory layout, which an older layout keeps (a format step is a
+        /// decode branch, design-recorder-format-step.md 4.1, 6.2). False, with the reason, when a
+        /// step refuses.
         /// </summary>
         internal static bool TryUpgradeRecordingNode(ref ConfigNode recNode, Recording rec, out string reason)
         {
@@ -597,7 +602,6 @@ namespace Parsek
             }
             recNode = copy;
             rec.RecordingSchemaGeneration = SaveFormat.RecordingSchemaGeneration.Current;
-            rec.RecordingFormatVersion = SaveFormat.RecordingFormat.Current;
             return true;
         }
 

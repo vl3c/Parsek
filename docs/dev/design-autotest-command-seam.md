@@ -4218,7 +4218,8 @@ GameEvent itself.
 **Grammar.** `cmd=EvaGroundScience action=<place|pickup|take> part=<name> [faceAway=true]`, or
 `cmd=EvaGroundScience action=step anchor=<vessel pid> distance=<metres> [bearing=<degrees>]` (no `part`).
 `cmd=EvaGroundScience action=attach part=<name> target=<part name> node=<attach node id> [heldNode=<attach node id>]`, or
-`cmd=EvaGroundScience action=detach target=<part name> [then=<stow|drop>]` (no `part`).
+`cmd=EvaGroundScience action=detach target=<part name> [then=<stow|drop>]` (no `part`), or
+`cmd=EvaGroundScience action=swap part=<name> target=<part name>`.
 `part` is the cfg part name (underscores become the runtime dots).
 
 **Place** (decompiled KSP 1.12.5). The inventory PAW slot icon calls
@@ -4414,6 +4415,61 @@ mouseUp= pointer= pane= hover= hoveredPart=`. Pure half `TestCommandEvaConstruct
 `FormatAttachCheckLine`); the stock-IL site counts are pinned headless in
 `TestCommandEvaConstructionTests`.
 
+**Swap** (added 2026-12-09 for EVA-20, the live proof of PR #3082, todo
+EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE). The held-part pick-up: in Place mode stock's
+`EVAConstructionModeEditor.Update` runs `AttachInput`, `DetachInput`, `DropPartInput`,
+`PickupPartInput` on one mouse-up (decompiled KSP 1.12.5). While a part is HELD, `DetachInput`
+returns at its first line and `AttachInput` does nothing with no attachment, so a click on a part
+of a loose (`Debris` / `DroppedPart`) vessel drops the held part (`DropAttachablePart`, a new
+`DroppedPart` vessel) and, in the same frame, `PickupPart` takes the hovered part and calls
+`Die()` on its WHOLE vessel. The verb reproduces that click. Preconditions: attach / detach's,
+plus `DropPartInput`, `PickupPartInput`, the `isPlacementValid` field and the static
+`Mouse.HoveredPart` (`stock-member-missing` otherwise) and both methods' input sites
+(`injection-site-count`). TARGET: the nearest part named `target` on a loaded loose vessel that
+stock lets a kerbal pick up (no children, a cargo part, no crew) within
+`GameSettings.EVA_CONSTRUCTION_RANGE` (`ChooseSwapTarget`; refusals `swap-target-missing`,
+`swap-target-not-found`, `swap-target-not-loose`, `swap-target-not-pickable`, `out-of-range`),
+logged `evagroundscience swap start kerbal= part= slot= inventory= target= partPid= vessel=
+vesselPid= vesselType= vesselParts= distance= range=`. Then the construction panel opens and a
+slot click takes `part` (the attach road), logged `swap held part= heldPid= srfAttach=
+allowSrfAttach= allowStack= target= targetAllowsSrfAttach=`; a target that would take the held
+part by surface attach (`IsSurfaceAttachTarget`) fails `swap-target-takes-surface-attach` with
+the part left held, because a real click there attaches. A runtime-only postfix on
+`UpdatePartPlacementPosition` poses the held part 2 m beside the kerbal, away from the target's
+vessel and 0.5 m up (bearing 0, then 90, then -90 degrees every 60 checks that are not Ready),
+runs stock's own `CheckAttach` (surface attach off for the call) and writes `attachment`,
+`attachmentPossible` and `isPlacementValid` from stock's placement rule for a hovered part
+(`IsPlacementValidForHover`) and its `cargoColliders` veto; each check logs `evagroundscience swap
+check n= verdict=<Ready|NoHeldPart|AttachPossible|PlacementInvalid|Blocked> attachPossible=
+potentialParent= placementValid= blockers= blockerNames= bearing= offset= hovered= hoveredPid=`
+(Info on a verdict change). After 5 consecutive Ready checks ONE frame is armed (`swap press
+armed n= frame= target= partPid= consecutiveReady= lastCheck=`): `Input.GetKeyUp(KeyCode.Mouse0)`
+reads true in both methods, the pointer / pane / panel-hover reads false, and a prefix on
+`PickupPartInput` writes `Mouse.HoveredPart` with the target (a field write, not a read swap,
+because `PickupPartInput` reads it twice and `PickupPart` and Parsek's
+`EvaConstructionPickupScopePatch` read it again). Up to 3 presses 15 frames apart. Taken when the
+target's vessel is gone and the kerbal holds the target part (`swap swapped part= partPid=
+heldPid= vessel= vesselPid= vesselAlive=false vesselPartsBefore= dropped= droppedVesselPid=
+presses= lastCheck=`); the injection is removed at once. The dropped vessel is the one new
+single-part vessel of the held part's name (`swap dropped part= droppedVesselPid= type=
+distance=`). A slot click on the kerbal's first empty slot stows the picked part (`swap stowed
+part= slot= inventory=`), the panel closes with nothing held, and after 30 settled frames with
+the picked part stored, the vessel gone and the drop seen: `evagroundscience swap complete part=
+partPid= vessel= vesselPid= vesselPartsBefore= dropped= droppedVesselPid= presses= slot=
+inventory=`; payload `action part partPid vesselPid slot presses distance vesselParts dropped
+droppedVesselPid` (part = the PICKED part). The injection sites (`DropPartInput`:
+`GetKeyUp:1,IsPointerOverGameObject:1`; `PickupPartInput`: `GetKeyUp:1,
+IsCursorOverAnyPAWOrCargoPane:1,Hover:1,IsPointerOverGameObject:1`, the `GetKeyUp` site matched
+on its `KeyCode` overload only) are logged `evagroundscience construction injection installed id=
+method=DropPartInput+PickupPartInput sites=<drop counts>;<pickup counts> prefix=hoveredPart
+postfix=true`. Every other guard (the weight checks, `CanPartBeEdited`, the range test, the
+vessel-type gate) stays stock's, and stock fires every GameEvent. Pure half
+`TestCommandEvaConstructionSwap` (`TryValidateSwapArgs`, `ChooseSwapTarget`,
+`IsPlacementValidForHover`, `IsSurfaceAttachTarget`, `DecideSwapPose`, `PoseBearingDegrees`,
+`DecideSwapProgress`, `FormatSwapCheckLine`, `BuildCompletePayload`), pinned with the stock IL
+of both methods in `TestCommandEvaConstructionSwapTests`. A multi-part loose vessel on a fixture
+comes from the harness liveState key `vesselType = "Debris"` (`harness/lib/savepatch.py`).
+
 **Phases.** TWO-PHASE on a 30 s budget (measured 2026-10-06, see the budget table), NOT a `DEFERRED_SEAM_VERB`;
 `RequiresFlight` plus the EVA family's `not-eva` defer. hlib tail role world-mutating,
 post-mission role `outcome`.
@@ -4426,10 +4482,15 @@ post-mission role `outcome`.
 attach / detach `no-construction-controller`, `not-engineer`, `stock-member-missing`,
 `injection-site-count`, `no-event-system`, `panel-refused`, `attach-target-not-found`,
 `attach-node-not-found`, `attach-node-taken`, `attach-target-missing`, `attach-node-missing`,
-`detach-target-missing`, `detach-target-not-found`, `detach-target-not-detachable`; ERROR
+`detach-target-missing`, `detach-target-not-found`, `detach-target-not-detachable`, and for a
+swap `swap-target-missing`, `swap-target-not-found`, `swap-target-not-loose`,
+`swap-target-not-pickable`; ERROR
 `step-on-ladder`, `panel-closed`, `already-holding`, `construction-slot-missing`,
 `construction-pick-failed`, `held-node-unavailable`, `held-part-lost`, `attach-not-taken`,
 `detach-not-taken`, `detach-held-other`, `detach-target-lost`, `stow-slot-missing`, `stow-failed`,
+`swap-target-takes-surface-attach`, `swap-target-lost`, `swap-not-taken`, `swap-pickup-not-taken`,
+`swap-held-other`, `swap-settle-timeout`, `swap-timeout`, `swap-threw`, `injection-target-missing`,
+`injection-patch-threw`,
 `attach-timeout` / `detach-timeout`, `attach-threw` / `detach-threw`, `attach-settle-timeout` /
 `detach-settle-timeout`, `place-gate-timeout`, `inventory-window-timeout`,
 `placement-mode-refused`, `key-injection-unavailable`, `placement-not-accepted`,

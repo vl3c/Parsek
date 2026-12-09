@@ -42,7 +42,7 @@ namespace Parsek.Tests.Analyzer.Rules
             };
         }
 
-        // Guards: a current-generation recording (gen 4, format 1) produces zero
+        // Guards: a current-generation recording (gen 4, current format) produces zero
         // INV5 findings. Fails if the gate rejects valid current data.
         [Fact]
         public void CurrentGeneration_NoFindings()
@@ -56,6 +56,17 @@ namespace Parsek.Tests.Analyzer.Rules
             Assert.Empty(Run(model));
         }
 
+        // Guards (design-recorder-format-step.md 6.3): a recording at format 1, the row layout an
+        // older build wrote, passes the gate through its registered decode-branch step, alone and
+        // beside a format-2 recording. Fails if the bump made the 1.0 recordings unloadable.
+        [Fact]
+        public void FormatOneRecording_PassesBesideFormatTwo()
+        {
+            var model = ModelWith(new[] { Rec("v1rec", 4, 1), Rec("v2rec", 4, 2) });
+
+            Assert.Empty(Run(model));
+        }
+
         // Guards: each metadata gate reason maps to the exact production reason
         // string, so a triage grep matches KSP.log. Fails if the analyzer's reasons
         // drift from RecordingStore.IsRecordingSchemaCompatible.
@@ -63,7 +74,8 @@ namespace Parsek.Tests.Analyzer.Rules
         [InlineData(0, 1, "generation-missing")]
         [InlineData(3, 1, "generation-older")]
         [InlineData(5, 1, "generation-newer")]
-        [InlineData(4, 2, "format-version-mismatch")]
+        [InlineData(4, 3, "format-version-mismatch")]
+        [InlineData(4, 0, "format-version-mismatch")]
         public void MetadataGate_EachReason_Fails(int generation, int formatVersion, string reason)
         {
             var model = ModelWith(new[] { Rec("bad0", generation, formatVersion) });

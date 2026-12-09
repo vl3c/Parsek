@@ -249,12 +249,12 @@ required = [
 
   # ---- Mission Control: 7692d51a greyed and refused with the same text ----
   "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] control label=l10-mc-refused screen=MissionControl name=btnAccept:7692d51a-1548-4aaa-8ba2-795cbbc269cf state=- interactable=false visible=true",
-  "record label=l10-mc-refused screen=MissionControl tab=Available item=7692d51a-1548-4aaa-8ba2-795cbbc269cf kind=ContractReserve marked=false blocked=true why=\"(Reserved for later costs and contract penalties, blocked by timeline\\. Short by 5,889 funds\\.)\"[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[CommittedAction\\] Blocked action: Cannot accept \"[^\\r\\n]*?\" - \\1\\r?\\n",
+  "record label=l10-mc-refused screen=MissionControl tab=Available item=7692d51a-1548-4aaa-8ba2-795cbbc269cf kind=ContractReserve marked=false blocked=true why=\"(Funds are already short and the failure penalty is more than the advance, blocked by timeline\\. Short by 5,889 funds\\.)\"[\\s\\S]*?\\[Parsek\\]\\[INFO\\]\\[CommittedAction\\] Blocked action: Cannot accept \"[^\\r\\n]*?\" - \\1\\r?\\n",
   "\\[Parsek\\]\\[INFO\\]\\[ContractAcceptPatch\\] blocking accept for guid=7692d51a-1548-4aaa-8ba2-795cbbc269cf - reserved for later costs nowUT=\\d+ ut=[0-9.]+ Funds\\(ahead=1 [^)]*openRes=27225 ",
   "kscaction accept-contract not applied: target=7692d51a-1548-4aaa-8ba2-795cbbc269cf stateBefore=Offered stateAfter=Offered fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 scienceBefore=(\\S+) scienceAfter=\\2 scienceDelta=0",
   "kscaction refused action=accept-contract reason=blocked-committed target=7692d51a-1548-4aaa-8ba2-795cbbc269cf",
   # A second offer on the same rule: FundsFailure above the advance, short by 832.746...
-  "record label=l10-mc-refused screen=MissionControl tab=Available item=ee6abf2f-73b3-40b6-8f87-92090d53fbf6 kind=ContractReserve marked=false blocked=true why=\"Reserved for later costs and contract penalties, blocked by timeline\\. Short by 833 funds\\.\"",
+  "record label=l10-mc-refused screen=MissionControl tab=Available item=ee6abf2f-73b3-40b6-8f87-92090d53fbf6 kind=ContractReserve marked=false blocked=true why=\"Funds are already short and the failure penalty is more than the advance, blocked by timeline\\. Short by 833 funds\\.\"",
 
   # ---- Mission Control: 375b4446 (advance = penalty) not greyed, allowed ----
   "\\[Parsek\\]\\[INFO\\]\\[StockUiOverlay\\] control label=l10-mc-allowed screen=MissionControl name=btnAccept:375b4446-c861-4b4d-bf97-ef38407246a4 state=- interactable=true visible=true",

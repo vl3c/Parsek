@@ -31,7 +31,6 @@ namespace Parsek
     internal static class SnapshotSidecarCodec
     {
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("PSN0");
-        private static readonly uint[] Crc32Table = BuildCrc32Table();
         internal const int CurrentFormatVersion = 0;
         private const byte CodecDeflate = 1;
         private const string WrapperNodeName = "SNAPSHOT_SIDECAR";
@@ -188,7 +187,7 @@ namespace Parsek
                         return false;
                     }
 
-                    if (ComputeCrc32(decompressed) != probe.Checksum)
+                    if (Crc32.Compute(decompressed) != probe.Checksum)
                     {
                         probe.FailureReason = "checksum mismatch";
                         return false;
@@ -232,7 +231,7 @@ namespace Parsek
                 writer.Write(CodecDeflate);
                 writer.Write(payload.Length);
                 writer.Write(compressedPayload.Length);
-                writer.Write(ComputeCrc32(payload));
+                writer.Write(Crc32.Compute(payload));
                 writer.Write(compressedPayload);
                 writer.Flush();
 
@@ -439,34 +438,6 @@ namespace Parsek
                 deflater.CopyTo(output);
                 return output.ToArray();
             }
-        }
-
-        private static uint ComputeCrc32(byte[] payload)
-        {
-            uint crc = 0xFFFFFFFFu;
-            for (int i = 0; i < payload.Length; i++)
-                crc = (crc >> 8) ^ Crc32Table[(crc ^ payload[i]) & 0xFF];
-            return ~crc;
-        }
-
-        private static uint[] BuildCrc32Table()
-        {
-            var table = new uint[256];
-            for (uint i = 0; i < table.Length; i++)
-            {
-                uint value = i;
-                for (int bit = 0; bit < 8; bit++)
-                {
-                    if ((value & 1u) != 0)
-                        value = 0xEDB88320u ^ (value >> 1);
-                    else
-                        value >>= 1;
-                }
-
-                table[i] = value;
-            }
-
-            return table;
         }
     }
 }

@@ -1357,6 +1357,63 @@ class SituationKeyTests(unittest.TestCase):
         self.assertTrue(any("cannot be combined" in e for e in errs), errs)
 
 
+class VesselTypeKeyTests(unittest.TestCase):
+    """`vesselType = "Debris"`: makes a multi-part vessel loose for stock's EVA
+    construction `PickupPart`, which picks up only off a Debris / DroppedPart
+    vessel (lane EVA-20). Run on the committed `eva-construct-pad` bytes, where
+    the crewless 16-part `rover fuel 0` is `type = Probe`."""
+
+    SAVE = "eva-construct-pad"
+    ROVER = 1871615455
+
+    def _text(self):
+        path = os.path.join(HARNESS_ROOT, "fixtures", "saves", self.SAVE,
+                            "persistent.sfs")
+        with open(path, "rb") as fh:
+            return fh.read().decode("utf-8")
+
+    def test_it_rewrites_exactly_the_vessels_own_type_line(self):
+        before = self._text()
+        after, notes = savepatch.apply_live_state(
+            before, [{"pid": self.ROVER, "vesselType": "Debris"}],
+            save_name=self.SAVE)
+        diff = _diff_lines(before, after)
+        self.assertEqual(1, len(diff), diff)
+        _i, old, new = diff[0]
+        self.assertEqual("\t\t\ttype = Probe", old)
+        self.assertEqual("\t\t\ttype = Debris", new)
+        self.assertEqual(["pid=1871615455 name=rover fuel 0 resources=[-] "
+                          "inventory=keep vesselType=Probe->Debris"], notes)
+
+    def test_a_vessel_that_already_is_debris_is_refused(self):
+        once, _ = savepatch.apply_live_state(
+            self._text(), [{"pid": self.ROVER, "vesselType": "Debris"}],
+            save_name=self.SAVE)
+        with self.assertRaises(savepatch.LiveStatePatchError) as ctx:
+            savepatch.apply_live_state(
+                once, [{"pid": self.ROVER, "vesselType": "Debris"}],
+                save_name=self.SAVE)
+        self.assertIn("patches nothing", str(ctx.exception))
+
+    def test_only_debris_is_accepted(self):
+        for bad in ("DroppedPart", "Probe", "debris", True, 1):
+            errs = savepatch.validate_live_state(
+                {"liveState": [{"pid": 1, "vesselType": bad}]})
+            self.assertTrue(errs, "vesselType=%r was accepted" % (bad,))
+        self.assertEqual([], savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "vesselType": "Debris"}]}))
+
+    def test_it_alone_is_a_patch(self):
+        errs = savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "vesselType": "Debris"}]})
+        self.assertFalse(any("patches nothing" in e for e in errs), errs)
+
+    def test_it_cannot_be_combined_with_remove(self):
+        errs = savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "remove": True, "vesselType": "Debris"}]})
+        self.assertTrue(any("cannot be combined" in e for e in errs), errs)
+
+
 class CommittedSpecUsageTests(unittest.TestCase):
     """Every committed spec that declares liveState must declare it against a
     fixture whose vessel vocabulary someone has actually derived, and every pid
@@ -1424,6 +1481,11 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # pad craft (2905720181, activeVessel = 1) is the only vessel the rig's legs see.
         "b1-pad-craft": (
             2774188063,   # `Ast. OTI-107`, FLIGHTSTATE index 0
+        ),
+        # EVA-20 retypes the crewless rover Debris (`vesselType = "Debris"`) so stock's
+        # EVA construction PickupPart will take a leaf off it.
+        "eva-construct-pad": (
+            1871615455,   # `rover fuel 0`, 16 parts, LANDED ~153 m from the pad
         ),
     }
 

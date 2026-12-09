@@ -105,6 +105,11 @@ forbidden = [
   "PostWalk summary: reservations=[0-9]+ permanent=[1-9]",
   "endUT=INDEFINITE \\(Dead\\)",
   "Optimization pass: split ([02-9]|[1-9][0-9]+) recording\\(s\\)",
+  # The host's point rp_4788f26a... is a PLAIN <rpId>.sfs written before compressed points
+  # (design-recorder-format-step.md 8.6, 10.4): the cold load's sweep must still find it, so
+  # no slot of it is concluded and nothing is expanded (this lane re-flies nothing).
+  "Missing rewind-point quicksave",
+  "Rewind point expanded: ",
 ]
 
 [expectations.rewind]
