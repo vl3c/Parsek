@@ -1,0 +1,70 @@
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH, owner ruling 2026-12-09): the engine
+    // stamps every ghost state of a looping index (unit member, standalone loop, loop-synced
+    // debris) with the loop's surface-coupled bodies and the frame's live UT before anything
+    // positions it; every other index is stamped null, so non-loop playback is unchanged. The
+    // positioner reads the stamp at each entry (GhostPlaybackLogic.BeginLoopTurnBackPlacement).
+    internal partial class GhostPlaybackEngine
+    {
+        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache loopTurnBackCache =
+            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+
+        // The scope of the entry UpdatePlaybackEntry is driving: the bodies a state created during
+        // its dispatch (CreatePendingSpawnState) is stamped with, and the live UT.
+        private GhostPlaybackLogic.LoopTurnBackBodies loopTurnBackScopeBodies;
+        private double loopTurnBackScopeLiveUT;
+
+        /// <summary>
+        /// True when index <paramref name="i"/> replays on a loop clock this frame: a Mission
+        /// loop unit member, a standalone (Recordings-tab) loop, or a loop-synced debris whose
+        /// parent loops either way. The same three gates UpdatePlaybackEntry dispatches on.
+        /// </summary>
+        private bool IsLoopDrivenIndex(int i, IPlaybackTrajectory traj, IReadOnlyList<IPlaybackTrajectory> trajectories)
+        {
+            if (traj == null)
+                return false;
+            if (currentLoopUnits.IsMember(i) || ShouldLoopPlayback(traj))
+                return true;
+            int parentIdx = traj.LoopSyncParentIdx;
+            if (trajectories == null || parentIdx < 0 || parentIdx >= trajectories.Count)
+                return false;
+            return ShouldLoopPlayback(trajectories[parentIdx])
+                || currentLoopUnits.OwnerByIndex.ContainsKey(parentIdx);
+        }
+
+        /// <summary>
+        /// Opens the turn-back scope of one entry and stamps the index's live states (primary and
+        /// overlap copies). Called once per entry before anything positions a ghost of it.
+        /// </summary>
+        private void BeginLoopTurnBackScope(
+            int i, IPlaybackTrajectory traj, IReadOnlyList<IPlaybackTrajectory> trajectories, double liveUT)
+        {
+            loopTurnBackScopeBodies = IsLoopDrivenIndex(i, traj, trajectories)
+                ? loopTurnBackCache.Resolve(i, trajectories, currentLoopUnits)
+                : null;
+            loopTurnBackScopeLiveUT = liveUT;
+
+            if (ghostStates.TryGetValue(i, out GhostPlaybackState primary))
+                GhostPlaybackLogic.StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT);
+            if (overlapGhosts.TryGetValue(i, out List<GhostPlaybackState> copies) && copies != null)
+            {
+                for (int k = 0; k < copies.Count; k++)
+                    GhostPlaybackLogic.StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT);
+            }
+        }
+
+        private void EndLoopTurnBackScope()
+        {
+            loopTurnBackScopeBodies = null;
+        }
+
+        /// <summary>Stamps a state created inside the current entry's scope.</summary>
+        private void StampNewStateLoopTurnBack(GhostPlaybackState state)
+        {
+            GhostPlaybackLogic.StampLoopTurnBack(state, loopTurnBackScopeBodies, loopTurnBackScopeLiveUT);
+        }
+    }
+}

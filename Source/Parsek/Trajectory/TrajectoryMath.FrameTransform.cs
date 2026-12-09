@@ -231,7 +231,7 @@ namespace Parsek
                 }
             }
 
-            private static double ResolveRotationPeriod(CelestialBody body)
+            internal static double ResolveRotationPeriod(CelestialBody body)
             {
                 var seam = RotationPeriodForTesting;
                 if (seam != null)

@@ -126,17 +126,6 @@ namespace Parsek
             }
 
             /// <summary>
-            /// <see cref="ShiftFor(string, double)"/> for a point that may come from a Relative
-            /// section (its body-fixed shadow substituted by the flat-point dispatch): such a point
-            /// is placed relative to its anchor and is never turned back, so it keeps the knob
-            /// shift. Pure.
-            /// </summary>
-            internal double ShiftFor(string bodyName, double knobShiftSeconds, bool fromRelativeSection)
-            {
-                return fromRelativeSection ? knobShiftSeconds : ShiftFor(bodyName, knobShiftSeconds);
-            }
-
-            /// <summary>
             /// The turn-back alone (no knob): the replay offset for an orbit-only body, else 0.
             /// For placements the phasing knob never shifted (checkpoint frames, a tail's
             /// continuity anchor), so knob loops keep today's behaviour there. Pure.
@@ -186,6 +175,38 @@ namespace Parsek
                 return 0.0;
             return ResolveLoopBodyFixedShiftSeconds(
                 bodyName, state.bodyFixedShiftSeconds, state.loopReplayOffsetSeconds, state.loopTurnBackBodies);
+        }
+
+        /// <summary>
+        /// A positioner entry drawing <paramref name="state"/> at <paramref name="drawnUT"/>:
+        /// writes the placement's replay offset (the engine-stamped live UT minus the drawn UT;
+        /// 0 outside a loop, where the engine stamps no bodies) on the state and returns the
+        /// turn-back inputs. Pure over the state.
+        /// </summary>
+        internal static LoopTurnBack BeginLoopTurnBackPlacement(GhostPlaybackState state, double drawnUT)
+        {
+            if (state == null)
+                return default(LoopTurnBack);
+            double offset = 0.0;
+            if (state.loopTurnBackBodies != null
+                && !double.IsNaN(drawnUT) && !double.IsInfinity(drawnUT))
+                offset = state.loopTurnBackLiveUT - drawnUT;
+            state.loopReplayOffsetSeconds = offset;
+            return new LoopTurnBack(offset, state.loopTurnBackBodies);
+        }
+
+        /// <summary>
+        /// The engine's stamp of one driven ghost: the loop's surface-coupled bodies (null for a
+        /// ghost that is not looping this frame) and the frame's live UT. A null state is a no-op.
+        /// </summary>
+        internal static void StampLoopTurnBack(GhostPlaybackState state, LoopTurnBackBodies bodies, double liveUT)
+        {
+            if (state == null)
+                return;
+            state.loopTurnBackBodies = bodies;
+            state.loopTurnBackLiveUT = liveUT;
+            if (bodies == null)
+                state.loopReplayOffsetSeconds = 0.0;
         }
 
         /// <summary>The state's stamped turn-back inputs (default for a null state). Pure.</summary>
@@ -293,6 +314,19 @@ namespace Parsek
         internal static void CollectLoopReplayedSet(
             int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units, List<int> into)
         {
+            CollectLoopReplayedSet(index, trajectories, units, into, null);
+        }
+
+        /// <summary>
+        /// <see cref="CollectLoopReplayedSet(int, IReadOnlyList{IPlaybackTrajectory}, LoopUnitSet, List{int})"/>
+        /// with the loop-synced children read from <paramref name="childrenByParent"/> (parent
+        /// index -> the indices whose LoopSyncParentIdx names it, built over the same list) instead
+        /// of a scan of the whole list. Null scans. Pure.
+        /// </summary>
+        internal static void CollectLoopReplayedSet(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units, List<int> into,
+            Dictionary<int, List<int>> childrenByParent)
+        {
             if (into == null)
                 return;
             into.Clear();
@@ -322,6 +356,18 @@ namespace Parsek
             }
 
             int baseCount = into.Count;
+            if (childrenByParent != null)
+            {
+                for (int k = 0; k < baseCount; k++)
+                {
+                    if (!childrenByParent.TryGetValue(into[k], out List<int> children))
+                        continue;
+                    for (int c = 0; c < children.Count; c++)
+                        if (!into.Contains(children[c]))
+                            into.Add(children[c]);
+                }
+                return;
+            }
             for (int j = 0; j < trajectories.Count; j++)
             {
                 IPlaybackTrajectory t = trajectories[j];
@@ -362,25 +408,36 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Per-consumer cache of <see cref="LoopTurnBackBodies"/> by replay-set root, so a
-        /// per-frame loop placement reads a dictionary instead of walking sections. Cleared when
-        /// the trajectory list, its count or the unit set changes; an entry is re-validated
-        /// against its members' ids and section lists before use. Not thread-safe (main thread).
+        /// Per-consumer cache of <see cref="LoopTurnBackBodies"/> by committed index, so a
+        /// per-frame loop placement reads a dictionary instead of walking sections. An entry is
+        /// re-validated against its replay set's ids and section lists on every read (a member
+        /// that changed rebuilds it); the loop-synced children map is rebuilt once per
+        /// <see cref="BeginFrame"/> on the first read. Cleared when the unit set or the list
+        /// changes. Not thread-safe (main thread).
         /// </summary>
         internal sealed class LoopTurnBackBodiesCache
         {
             private IReadOnlyList<IPlaybackTrajectory> source;
             private int sourceCount = -1;
             private LoopUnitSet sourceUnits;
+            private bool childrenStale = true;
             private readonly Dictionary<int, LoopTurnBackBodies> byIndex = new Dictionary<int, LoopTurnBackBodies>();
+            private readonly Dictionary<int, List<int>> childrenByParent = new Dictionary<int, List<int>>();
             private readonly List<int> scratch = new List<int>();
 
             /// <summary>Number of cached entries (tests).</summary>
             internal int Count => byIndex.Count;
 
+            /// <summary>Marks the loop-synced children map stale (once per playback frame).</summary>
+            internal void BeginFrame()
+            {
+                childrenStale = true;
+            }
+
             /// <summary>
             /// The turn-back bodies of the loop replay set <paramref name="index"/> belongs to
-            /// (<see cref="CollectLoopReplayedSet"/>); null for an index outside the list.
+            /// (<see cref="CollectLoopReplayedSet(int, IReadOnlyList{IPlaybackTrajectory}, LoopUnitSet, List{int})"/>);
+            /// null for an index outside the list.
             /// </summary>
             internal LoopTurnBackBodies Resolve(
                 int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
@@ -394,9 +451,15 @@ namespace Parsek
                     source = trajectories;
                     sourceCount = trajectories.Count;
                     sourceUnits = units;
+                    childrenStale = true;
+                }
+                if (childrenStale)
+                {
+                    RebuildChildren(trajectories);
+                    childrenStale = false;
                 }
 
-                CollectLoopReplayedSet(index, trajectories, units, scratch);
+                CollectLoopReplayedSet(index, trajectories, units, scratch, childrenByParent);
                 if (byIndex.TryGetValue(index, out LoopTurnBackBodies cached)
                     && cached.Matches(scratch, trajectories))
                     return cached;
@@ -405,12 +468,33 @@ namespace Parsek
                 return built;
             }
 
+            private void RebuildChildren(IReadOnlyList<IPlaybackTrajectory> trajectories)
+            {
+                foreach (var list in childrenByParent.Values)
+                    list.Clear();
+                for (int j = 0; j < trajectories.Count; j++)
+                {
+                    IPlaybackTrajectory t = trajectories[j];
+                    int parent = t != null ? t.LoopSyncParentIdx : -1;
+                    if (parent < 0 || parent >= trajectories.Count)
+                        continue;
+                    if (!childrenByParent.TryGetValue(parent, out List<int> children))
+                    {
+                        children = new List<int>();
+                        childrenByParent[parent] = children;
+                    }
+                    children.Add(j);
+                }
+            }
+
             internal void Clear()
             {
                 byIndex.Clear();
+                childrenByParent.Clear();
                 source = null;
                 sourceCount = -1;
                 sourceUnits = null;
+                childrenStale = true;
             }
         }
 

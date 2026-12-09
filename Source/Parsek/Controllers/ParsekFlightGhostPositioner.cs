@@ -29,6 +29,17 @@ namespace Parsek
         // non-knob caller.
         private double activeBodyFixedShiftSeconds;
 
+        // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the turn-back inputs of the
+        // positioning call on the stack, set at the same entries as activeBodyFixedShiftSeconds
+        // (and at PositionFromOrbit) from the engine's stamp on the state
+        // (GhostPlaybackLogic.BeginLoopTurnBackPlacement); default (nothing turned) for every
+        // non-loop caller. An Absolute body-fixed point resolves its longitude shift through
+        // ResolveBodyFixedShiftSeconds, which keeps the knob shift for every body but an
+        // orbit-only body of the loop.
+        private GhostPlaybackLogic.LoopTurnBack activeLoopTurnBack;
+        private GhostPlaybackLogic.LoopTurnBackBodies activeLoopTurnBackLogBodies;
+        private string activeLoopTurnBackRecordingId;
+
         // Per-member last re-aim ghost frame, for seam-teleport detection (segment change -> log the jump).
         private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT)> reaimLastGhostFrame
             = new Dictionary<int, (int, Vector3, double)>();
@@ -76,6 +87,7 @@ namespace Parsek
         {
             if (state?.ghost == null || traj?.Points == null) return;
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            BeginLoopTurnBack(state, ut, traj.RecordingId);
             try
             {
                 InterpolateAndPositionEntryCore(index, traj, state, ut);
@@ -83,7 +95,65 @@ namespace Parsek
             finally
             {
                 activeBodyFixedShiftSeconds = 0.0;
+                EndLoopTurnBack();
             }
+        }
+
+        // Opens the loop turn-back ambient of one positioning call (see activeLoopTurnBack).
+        private void BeginLoopTurnBack(GhostPlaybackState state, double drawnUT, string recordingId)
+        {
+            activeLoopTurnBack = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, drawnUT);
+            activeLoopTurnBackLogBodies = activeLoopTurnBack.Bodies;
+            activeLoopTurnBackRecordingId = recordingId;
+        }
+
+        private void EndLoopTurnBack()
+        {
+            activeLoopTurnBack = default(GhostPlaybackLogic.LoopTurnBack);
+            activeLoopTurnBackLogBodies = null;
+            activeLoopTurnBackRecordingId = null;
+        }
+
+        /// <summary>
+        /// The longitude shift (seconds) an Absolute body-fixed point on <paramref name="body"/>
+        /// resolves with in the call on the stack: the knob shift, or the loop's replay offset for
+        /// an orbit-only body (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds). Logs the
+        /// turn-back (rate-limited) when it applies.
+        /// </summary>
+        private double ResolveBodyFixedShiftSeconds(CelestialBody body)
+        {
+            double knob = activeBodyFixedShiftSeconds;
+            if (!activeLoopTurnBack.IsActive || body == null)
+                return knob;
+            double shift = activeLoopTurnBack.ShiftFor(body.bodyName, knob);
+            if (shift != knob)
+                LogLoopTurnBack(body, shift);
+            return shift;
+        }
+
+        /// <summary>
+        /// The turn-back alone (no knob shift) for a body-fixed placement the knob never shifted
+        /// (checkpoint frames, a predicted tail's continuity anchor): the loop's replay offset for
+        /// an orbit-only body, else 0.
+        /// </summary>
+        private double ResolveBodyFixedTurnBackOnlySeconds(CelestialBody body)
+        {
+            if (!activeLoopTurnBack.IsActive || body == null)
+                return 0.0;
+            double shift = activeLoopTurnBack.TurnBackOnlyFor(body.bodyName);
+            if (shift != 0.0)
+                LogLoopTurnBack(body, shift);
+            return shift;
+        }
+
+        private void LogLoopTurnBack(CelestialBody body, double shiftSeconds)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            GhostPlaybackLogic.LogLoopTurnBackApplied(activeLoopTurnBackLogBodies, "flight",
+                activeLoopTurnBackRecordingId, body.bodyName, shiftSeconds,
+                GhostPlaybackLogic.LoopTurnBackDegrees(
+                    shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
         }
 
         private void InterpolateAndPositionEntryCore(int index, IPlaybackTrajectory traj,
@@ -200,6 +270,7 @@ namespace Parsek
             }
 
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            BeginLoopTurnBack(state, point.ut, traj?.RecordingId);
             try
             {
                 PositionGhostAt(state.ghost, positioned, traj?.RecordingId, altitudeAuthoritative);
@@ -207,6 +278,7 @@ namespace Parsek
             finally
             {
                 activeBodyFixedShiftSeconds = 0.0;
+                EndLoopTurnBack();
             }
 
             // Keep the watch-mode overlay + diagnostics consistent with the

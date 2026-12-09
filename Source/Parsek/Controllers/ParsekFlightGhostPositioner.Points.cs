@@ -97,17 +97,21 @@ namespace Parsek
             // M4b body-fixed derotation (identity when activeBodyFixedShiftSeconds == 0, every
             // non-knob path): resolve at the shifted longitude so a vacuum point replayed off the
             // rotation-aligned grid lands at its recorded INERTIAL position instead of riding the
-            // planet's extra rotation.
+            // planet's extra rotation. In a loop, a point on an orbit-only body is turned back by
+            // the whole replay offset instead (ResolveBodyFixedShiftSeconds), so it joins its
+            // conic. The shifted longitudes and rotation are what the LateUpdate re-apply reads.
+            double shiftBefore = ResolveBodyFixedShiftSeconds(bodyBefore);
+            double shiftAfter = ReferenceEquals(bodyAfter, bodyBefore)
+                ? shiftBefore
+                : ResolveBodyFixedShiftSeconds(bodyAfter);
+            double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                before.longitude, shiftBefore, bodyBefore);
+            double lonAfterShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                after.longitude, shiftAfter, bodyAfter);
             Vector3d posBefore = bodyBefore.GetWorldSurfacePosition(
-                before.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    before.longitude, activeBodyFixedShiftSeconds, bodyBefore),
-                effectiveAltBefore);
+                before.latitude, lonBeforeShifted, effectiveAltBefore);
             Vector3d posAfter = bodyAfter.GetWorldSurfacePosition(
-                after.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    after.longitude, activeBodyFixedShiftSeconds, bodyAfter),
-                effectiveAltAfter);
+                after.latitude, lonAfterShifted, effectiveAltAfter);
 
             Vector3d rawLerpPos = Vector3d.Lerp(posBefore, posAfter, t);
             Vector3d interpolatedPos = rawLerpPos;
@@ -220,10 +224,10 @@ namespace Parsek
             if (hasAnchorEps)
                 interpolatedPos += anchorEps;
 
+            interpolatedRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                interpolatedRot, shiftBefore, bodyBefore);
             ghost.transform.position = interpolatedPos;
-            ghost.transform.rotation = bodyBefore.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    interpolatedRot, activeBodyFixedShiftSeconds, bodyBefore);
+            ghost.transform.rotation = bodyBefore.bodyTransform.rotation * interpolatedRot;
 
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : targetUT;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
@@ -275,8 +279,8 @@ namespace Parsek
                 recordingId = recordingId,
                 bodyBefore = bodyBefore,
                 bodyAfter = bodyAfter,
-                latBefore = before.latitude, lonBefore = before.longitude, altBefore = effectiveAltBefore,
-                latAfter = after.latitude, lonAfter = after.longitude, altAfter = effectiveAltAfter,
+                latBefore = before.latitude, lonBefore = lonBeforeShifted, altBefore = effectiveAltBefore,
+                latAfter = after.latitude, lonAfter = lonAfterShifted, altAfter = effectiveAltAfter,
                 t = t,
                 pointUT = targetUT,
                 pointDeltaTimeSeconds = after.ut - before.ut,
@@ -474,19 +478,19 @@ namespace Parsek
                     point.recordedGroundClearance, ReferenceFrame.Absolute,
                     point.ut, recordingId);
 
-            // M4b body-fixed derotation (identity at shift 0): see InterpolateAndPosition.
+            // M4b body-fixed derotation and the loop turn-back (identity at shift 0): see
+            // InterpolateAndPosition.
+            double shift = ResolveBodyFixedShiftSeconds(body);
+            double lonShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                point.longitude, shift, body);
             Vector3d worldPos = body.GetWorldSurfacePosition(
-                point.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    point.longitude, activeBodyFixedShiftSeconds, body),
-                effectiveAltitude);
+                point.latitude, lonShifted, effectiveAltitude);
 
-            Quaternion sanitized = TrajectoryMath.SanitizeQuaternion(point.rotation);
+            Quaternion sanitized = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                TrajectoryMath.SanitizeQuaternion(point.rotation), shift, body);
 
             ghost.transform.position = worldPos;
-            ghost.transform.rotation = body.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    sanitized, activeBodyFixedShiftSeconds, body);
+            ghost.transform.rotation = body.bodyTransform.rotation * sanitized;
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : point.ut;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
             {
@@ -513,7 +517,7 @@ namespace Parsek
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
                 recordingId = recordingId,
                 bodyBefore = body,
-                latBefore = point.latitude, lonBefore = point.longitude, altBefore = effectiveAltitude,
+                latBefore = point.latitude, lonBefore = lonShifted, altBefore = effectiveAltitude,
                 pointUT = point.ut,
                 interpolatedRot = sanitized,
             });

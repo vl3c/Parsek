@@ -163,6 +163,8 @@ namespace Parsek
                             out worldPos))
                     {
                         LogCheckpointPointPlayback(traj, sectionIdx, section, playbackUT, worldPos);
+                        worldPos = TurnLoopWorldPositionBack(state, playbackUT, section.frames[0].bodyName,
+                            worldPos);
                         return true;
                     }
                     else if (ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
@@ -176,21 +178,40 @@ namespace Parsek
                         // adjacent Relative metre-offset samples; interpreting
                         // those as lat/lon/alt causes planet-scale spikes.
                         int sectionCachedIndex = 0;
-                        return TryResolvePointWorldPosition(
-                            bodyFixedFrames,
-                            ref sectionCachedIndex,
-                            playbackUT,
-                            out worldPos);
+                        if (!TryResolvePointWorldPosition(
+                                bodyFixedFrames,
+                                ref sectionCachedIndex,
+                                playbackUT,
+                                out worldPos))
+                            return false;
+                        if (bodyFixedFrames.Count > 0)
+                            worldPos = TurnLoopWorldPositionBack(state, playbackUT, bodyFixedFrames[0].bodyName,
+                                worldPos);
+                        return true;
                     }
                 }
             }
 
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
+            if (!surfaceSkip
+                && TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000, out worldPos))
+            {
+                return true;
+            }
+            int flatCachedIndex = cachedIndex;
             if (TryResolveInterpolatedWorldPosition(
                     traj.Points, traj.OrbitSegments, ref cachedIndex,
-                    playbackUT, index * 10000, surfaceSkip, out worldPos,
+                    playbackUT, index * 10000, true, out worldPos,
                     traj.TrackSections))
             {
+                if (state != null && state.loopTurnBackBodies != null
+                    && traj.Points != null && traj.Points.Count > 0)
+                {
+                    TrajectoryMath.InterpolatePoints(traj.Points, ref flatCachedIndex, playbackUT,
+                        out TrajectoryPoint flatBefore, out _, out _);
+                    worldPos = TurnLoopWorldPositionBack(state, playbackUT, flatBefore.bodyName,
+                        worldPos);
+                }
                 return true;
             }
 
@@ -198,6 +219,29 @@ namespace Parsek
                 return TryResolveSurfaceWorldPosition(traj.SurfacePos.Value, out worldPos);
 
             return false;
+        }
+
+        /// <summary>
+        /// The world position of a body-fixed sample on an orbit-only body of a looping ghost,
+        /// turned back about the body's spin axis by the replay offset, as the positioner draws
+        /// it (the loop turn-back). Identity for a null state, a state the engine did not stamp
+        /// as looping, and every other body (this resolver never applied the phasing knob).
+        /// </summary>
+        private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
+            string bodyName, Vector3d worldPos)
+        {
+            if (state == null || state.loopTurnBackBodies == null)
+                return worldPos;
+            double offset = state.loopTurnBackLiveUT - playbackUT;
+            double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
+                bodyName, 0.0, offset, state.loopTurnBackBodies);
+            if (shift == 0.0)
+                return worldPos;
+            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
+            if (body == null
+                || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
+                return worldPos;
+            return turn.Apply(body.position, worldPos);
         }
 
         bool TryResolveInterpolatedWorldPosition(

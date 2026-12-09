@@ -338,6 +338,7 @@ namespace Parsek
             expected = Quaternion.identity;
             rotRef = "unresolved";
             double shiftSeconds = state != null ? state.bodyFixedShiftSeconds : 0.0;
+            GhostPlaybackLogic.LoopTurnBack turnBack = GhostPlaybackLogic.StateLoopTurnBack(state);
             List<TrackSection> sections = traj.TrackSections;
             int sectionIdx = sections != null && sections.Count > 0
                 ? TrajectoryMath.FindTrackSectionForUT(sections, playbackUT)
@@ -362,7 +363,7 @@ namespace Parsek
                         SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, checkpoint),
                         out expected, out rotRef);
                 return TryResolveSurfaceAttitudeForTrace(
-                    section.frames, playbackUT, shiftSeconds, "checkpoint-points", out expected, out rotRef);
+                    section.frames, playbackUT, shiftSeconds, turnBack, "checkpoint-points", out expected, out rotRef);
             }
 
             // 2. Body-fixed primary surface (parent-anchored debris).
@@ -374,7 +375,7 @@ namespace Parsek
                     return false;
                 }
                 return TryResolveSurfaceAttitudeForTrace(
-                    section.bodyFixedFrames, playbackUT, shiftSeconds, "body-fixed", out expected, out rotRef);
+                    section.bodyFixedFrames, playbackUT, shiftSeconds, default(GhostPlaybackLogic.LoopTurnBack), "body-fixed", out expected, out rotRef);
             }
 
             // 3. RELATIVE sections: recorded anchor only.
@@ -389,7 +390,7 @@ namespace Parsek
                         sections, sectionIdx, out List<TrajectoryPoint> bridged, out _))
                     sectionFrames = bridged;
                 return TryResolveSurfaceAttitudeForTrace(
-                    sectionFrames, playbackUT, shiftSeconds, "surface", out expected, out rotRef);
+                    sectionFrames, playbackUT, shiftSeconds, turnBack, "surface", out expected, out rotRef);
             }
 
             // 5. Flat recording: orbit segments first unless the UT is a surface span,
@@ -406,7 +407,7 @@ namespace Parsek
             }
 
             return TryResolveSurfaceAttitudeForTrace(
-                traj.Points, playbackUT, shiftSeconds, "points", out expected, out rotRef);
+                traj.Points, playbackUT, shiftSeconds, turnBack, "points", out expected, out rotRef);
         }
 
         private static Quaternion SignedAlignedOfrForTrace(GhostAttitudeSeams seams, IPlaybackTrajectory traj,
@@ -472,6 +473,7 @@ namespace Parsek
             List<TrajectoryPoint> points,
             double ut,
             double shiftSeconds,
+            GhostPlaybackLogic.LoopTurnBack turnBack,
             string refToken,
             out Quaternion expected,
             out string rotRef)
@@ -499,7 +501,8 @@ namespace Parsek
             }
 
             expected = body.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(srfRel, shiftSeconds, body);
+                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                    srfRel, turnBack.ShiftFor(body.bodyName, shiftSeconds), body);
             return true;
         }
 

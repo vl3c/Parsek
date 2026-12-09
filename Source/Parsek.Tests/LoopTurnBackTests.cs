@@ -332,14 +332,37 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RelativeSectionPoint_IsNeverTurnedBack()
+        public void TurnBackStruct_ShiftsOnlyOrbitOnlyBodies()
         {
             var turnBack = new GhostPlaybackLogic.LoopTurnBack(LoopOffsetSeconds, BodiesOf(Ga2LikeRecording()));
             Assert.True(turnBack.IsActive);
-            Assert.Equal(-50.0, turnBack.ShiftFor("Minmus", -50.0, fromRelativeSection: true));
-            Assert.Equal(LoopOffsetSeconds, turnBack.ShiftFor("Minmus", -50.0, fromRelativeSection: false));
+            Assert.Equal(LoopOffsetSeconds, turnBack.ShiftFor("Minmus", -50.0));
+            Assert.Equal(-50.0, turnBack.ShiftFor("Kerbin", -50.0));
             Assert.Equal(LoopOffsetSeconds, turnBack.TurnBackOnlyFor("Minmus"));
             Assert.Equal(0.0, turnBack.TurnBackOnlyFor("Kerbin"));
+        }
+
+        [Fact]
+        public void PlacementBegin_WritesTheOffsetOnlyForAStampedLoopState()
+        {
+            var bodies = BodiesOf(Ga2LikeRecording());
+            var state = new GhostPlaybackState();
+            // Not stamped (a non-loop ghost): offset 0, nothing turned.
+            var none = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, RecordedWarpOutUT);
+            Assert.False(none.IsActive);
+            Assert.Equal(0.0, state.loopReplayOffsetSeconds);
+
+            GhostPlaybackLogic.StampLoopTurnBack(state, bodies, RecordedWarpOutUT + LoopOffsetSeconds);
+            var tb = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, RecordedWarpOutUT);
+            Assert.True(tb.IsActive);
+            Assert.Equal(LoopOffsetSeconds, state.loopReplayOffsetSeconds, 6);
+            Assert.Equal(LoopOffsetSeconds, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Minmus"), 6);
+            Assert.Equal(0.0, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Kerbin"));
+
+            // The next frame drives it as a non-loop ghost: the stamp clears the offset.
+            GhostPlaybackLogic.StampLoopTurnBack(state, null, RecordedWarpOutUT + LoopOffsetSeconds);
+            Assert.Equal(0.0, state.loopReplayOffsetSeconds);
+            Assert.False(GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, RecordedWarpOutUT).IsActive);
         }
 
         [Fact]
