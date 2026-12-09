@@ -41,7 +41,8 @@ namespace Parsek.Patches
         {
             if (recordingIndex < 0)
                 return GhostMapWatchAction.Unavailable;
-            // In a Mission Rewatch only [ or ] leave (owner ruling 2026-12-01 15:34Z): the
+            // In a Mission Rewatch only the pause menu leaves (owner rulings 2026-12-01 15:34Z,
+            // 2026-12-09 22:50Z): the
             // watched ghost's entry refreshes the focus instead of stopping the watch.
             if (watchedRecordingIndex == recordingIndex)
                 return toggleIfAlreadyWatching && !rewatching

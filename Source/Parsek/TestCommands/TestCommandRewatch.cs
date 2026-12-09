@@ -63,8 +63,12 @@ namespace Parsek.TestCommands
         MapTab,
         /// <summary>The Parsek ghost icon menu on the watched ghost's map vessel (GhostIconClickPatch.OpenGhostIconMenu).</summary>
         GhostMenu,
-        /// <summary>The [ key's body in the visit (FarWatchController.OnCycleKey): the leave confirmation.</summary>
-        LeaveKey,
+        /// <summary>The ] key's body in the visit (FarWatchController.OnCycleKey): the next vessel of the mission.</summary>
+        NextKey,
+        /// <summary>The [ key's body in the visit (FarWatchController.OnCycleKey): the previous vessel of the mission.</summary>
+        PrevKey,
+        /// <summary>The pause menu's Space Center button pressed (its wrapped click): the leave confirmation.</summary>
+        PauseExit,
         /// <summary>The standing leave confirmation's Cancel (RewatchLeaveConfirmDialog.TryPress).</summary>
         LeaveCancel,
         /// <summary>The standing leave confirmation's Leave (RewatchLeaveConfirmDialog.TryPress).</summary>
@@ -173,7 +177,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "leavekey", "leavecancel", "leaveconfirm" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -619,7 +623,9 @@ namespace Parsek.TestCommands
                 case "mapmenu": args.Check = RewatchProbeCheck.MapMenu; break;
                 case "maptab": args.Check = RewatchProbeCheck.MapTab; break;
                 case "ghostmenu": args.Check = RewatchProbeCheck.GhostMenu; break;
-                case "leavekey": args.Check = RewatchProbeCheck.LeaveKey; break;
+                case "nextkey": args.Check = RewatchProbeCheck.NextKey; break;
+                case "prevkey": args.Check = RewatchProbeCheck.PrevKey; break;
+                case "pauseexit": args.Check = RewatchProbeCheck.PauseExit; break;
                 case "leavecancel": args.Check = RewatchProbeCheck.LeaveCancel; break;
                 case "leaveconfirm": args.Check = RewatchProbeCheck.LeaveConfirm; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;

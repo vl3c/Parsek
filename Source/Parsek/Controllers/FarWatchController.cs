@@ -497,47 +497,19 @@ namespace Parsek
 
         /// <summary>
         /// [ or ] while the far watch runs (12.2): ends it, the camera back on the ship. In a
-        /// rewatch that is Watching it asks first (design-mission-rewatch.md 11.17).
+        /// rewatch it never leaves: ] and [ step through the mission's vessels
+        /// (design-mission-rewatch.md 2; the pause menu's exits are the way out, 11.17).
         /// </summary>
         internal void OnCycleKey(bool prev)
         {
             if (rewatch)
             {
-                string key = prev ? "[" : "]";
-                RewatchKeyLeaveStep step = RewatchDecisions.DecideKeyLeave(
-                    RewatchSession.State, RewatchLeaveConfirmDialog.IsOpen);
-                if (step == RewatchKeyLeaveStep.AlreadyAsking)
-                {
-                    ParsekLog.Verbose(RewatchDecisions.Tag,
-                        "Cycle key " + key + " pressed while the leave confirmation stands: nothing more");
-                    return;
-                }
-                if (step == RewatchKeyLeaveStep.AskFirst)
-                {
-                    ParsekLog.Info(RewatchDecisions.Tag,
-                        "Cycle key " + key + " asks to leave the rewatch: confirm dialog shown");
-                    RewatchLeaveConfirmDialog.Show(false,
-                        () =>
-                        {
-                            // The state can change while the dialog stands: read it again.
-                            if (!IsRunning || !rewatch || !RewatchHooks.CallIsInVisitFlight())
-                            {
-                                ParsekLog.Info(RewatchDecisions.Tag, "Cycle key " + key
-                                    + " leave confirmed but the rewatch visit is over: nothing to leave");
-                                return;
-                            }
-                            ParsekLog.Info(RewatchDecisions.Tag, "Cycle key " + key
-                                + " leave confirmed: ending the rewatch");
-                            RequestEnd(FarWatchEndReason.PlayerStop);
-                        },
-                        () => ParsekLog.Info(RewatchDecisions.Tag, "Cycle key " + key
-                            + " leave cancelled: the rewatch goes on"));
-                    return;
-                }
-                ParsekLog.Info(Tag, string.Format(ic,
-                    "cycle key {0} pressed in a rewatch: ending the rewatch (the countdown, or at once when it already runs)",
-                    prev ? "[" : "]"));
-                RequestEnd(FarWatchEndReason.PlayerStop);
+                // A rewatch is left only through the pause menu (owner ruling 2026-12-09 22:50Z):
+                // ] steps to the next vessel of the mission, [ to the previous one.
+                bool stepped = host != null && host.StepRewatchMemberByKey(prev);
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "cycle key {0} pressed in a rewatch state={1}: {2}", prev ? "[" : "]", state,
+                    stepped ? "stepped to another vessel of the mission" : "no step, the watch goes on"));
                 return;
             }
             ParsekLog.Info(Tag, string.Format(ic, "cycle key {0} pressed state={1}; ending the far watch",

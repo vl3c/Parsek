@@ -2518,15 +2518,16 @@ namespace Parsek
         internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false,
             string endReason = null)
         {
-            // Mission Rewatch (owner ruling 2026-12-01 15:34Z): only [ ] leave a rewatch, so a
-            // player's watch exit (Stop Watching, a W* toggle, Watch on the watched ghost) is
-            // refused; the far watch's own exits carry other reasons and pass.
+            // Mission Rewatch (owner rulings 2026-12-01 15:34Z, 2026-12-09 22:50Z): only the
+            // pause menu's exits leave a rewatch, so a player's watch exit (Stop Watching, a W*
+            // toggle, Watch on the watched ghost) is refused; the far watch's own exits carry
+            // other reasons and pass.
             if (watchedRecordingIndex >= 0 && RewatchMissionOnly.RefusesWatchExit(
                     host != null && host.IsRewatchForWatch && RewatchHooks.CallIsInVisitFlight(),
                     string.Equals(endReason, WatchEndWarp.ReasonPlayerStop, StringComparison.Ordinal)))
             {
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Watch exit refused rec=#{0}: only [ or ] leave a rewatch", watchedRecordingIndex));
+                    "Watch exit refused rec=#{0}: only the pause menu leaves a rewatch", watchedRecordingIndex));
                 return;
             }
             // The Watching box stops drawing with watch mode: free its click block and drop
@@ -2632,21 +2633,21 @@ namespace Parsek
         {
             if (!IsWatchingGhost)
                 return;
+            // Mission Rewatch (owner ruling 2026-12-09 22:50Z, design-mission-rewatch.md 2): W
+            // does nothing; [ and ] step through the mission's vessels (StepRewatchMember).
+            if (host != null && host.IsRewatchForWatch && RewatchHooks.CallVisitMissionTreeId() != null)
+            {
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "W does nothing in a rewatch (rec=#{0}): [ or ] step through the mission's vessels",
+                    watchedRecordingIndex));
+                return;
+            }
             if (TryCycleToNewerMissionCopyInFarWatch())
                 return;
             if (TryCycleToNewerOverlapCopyInFarWatch(RecordingStore.CommittedRecordings))
                 return;
 
             var committed = RecordingStore.CommittedRecordings;
-            // Mission Rewatch (design-mission-rewatch.md 2, owner ruling 2026-12-01 15:53Z): W
-            // steps between the rewatched mission's vessels and EVA kerbals only (debris
-            // skipped), at any body and range (the far watch follows a member anywhere).
-            string rewatchTreeId = host != null && host.IsRewatchForWatch ? RewatchHooks.CallVisitMissionTreeId() : null;
-            if (rewatchTreeId != null)
-            {
-                CycleToNextRewatchMember(committed, rewatchTreeId);
-                return;
-            }
             Func<int, bool> isEligible = idx =>
             {
                 if (idx < 0 || idx >= committed.Count) return false;
@@ -2717,11 +2718,28 @@ namespace Parsek
         }
 
         /// <summary>
-        /// W in a Mission Rewatch (design-mission-rewatch.md 2): the next flying vessel or EVA
-        /// kerbal of the rewatched mission, in committed order (debris skipped, any body, any
-        /// range: the far watch moves the drone to it); a no-op, logged, when there is no other.
+        /// [ or ] in a Mission Rewatch (design-mission-rewatch.md 2, owner ruling 2026-12-09
+        /// 22:50Z): ] the next, [ the previous flying vessel or EVA kerbal of the rewatched
+        /// mission, in launch order from the watched one (debris skipped, any body, any range:
+        /// the far watch moves the drone to it), wrapping; a no-op, logged, when there is no
+        /// other. Returns true when it stepped. Outside a rewatch's visit it does nothing.
         /// </summary>
-        private void CycleToNextRewatchMember(IReadOnlyList<Recording> committed, string rewatchTreeId)
+        internal bool StepRewatchMember(bool backward)
+        {
+            string key = backward ? "[" : "]";
+            string rewatchTreeId = IsWatchingGhost && host != null && host.IsRewatchForWatch
+                ? RewatchHooks.CallVisitMissionTreeId() : null;
+            if (rewatchTreeId == null)
+            {
+                ParsekLog.Verbose(RewatchDecisions.Tag, "Cycle key " + key
+                    + " pressed with no rewatch ghost watched: nothing to step");
+                return false;
+            }
+            return CycleToNextRewatchMember(RecordingStore.CommittedRecordings, rewatchTreeId, backward, key);
+        }
+
+        private bool CycleToNextRewatchMember(IReadOnlyList<Recording> committed, string rewatchTreeId,
+            bool backward, string key)
         {
             Func<int, bool> isEligible = idx =>
             {
@@ -2732,20 +2750,25 @@ namespace Parsek
                 return RewatchMissionOnly.IsCycleCandidate(member, r.IsDebris,
                     member && HasActiveGhost(idx), member && IsGhostCoverageRetired(idx));
             };
+            // The step is from the watched vessel (the far watch can move on along a chain by
+            // itself), so ] and [ are each other's undo.
+            string watchedId = watchedRecordingIndex >= 0 && watchedRecordingIndex < committed.Count
+                ? committed[watchedRecordingIndex]?.RecordingId : null;
             CycleResolution resolution = ResolveCycleTarget(
-                committed, isEligible, watchedRecordingIndex, watchCycleCursorRecordingId);
+                committed, isEligible, watchedRecordingIndex, watchedId ?? watchCycleCursorRecordingId, backward);
             if (!resolution.HasTarget)
             {
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
-                    "W: no other vessel of the mission is flying (from rec=#{0}, flying={1})",
-                    watchedRecordingIndex, resolution.TotalEligible));
-                return;
+                    "Cycle key {0}: no other vessel of the mission is flying (from rec=#{1}, flying={2})",
+                    key, watchedRecordingIndex, resolution.TotalEligible));
+                return false;
             }
             watchCycleCursorRecordingId = resolution.NextRecordingId;
             ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
-                "Step from=#{0} to=#{1} via=W (pos={2}/{3})", watchedRecordingIndex, resolution.NextIndex,
-                resolution.Position, resolution.TotalEligible));
+                "Step from=#{0} to=#{1} via={2} (pos={3}/{4}, wrap={5})", watchedRecordingIndex, resolution.NextIndex,
+                key, resolution.Position, resolution.TotalEligible, resolution.IsWrap));
             host.EnterWatchMode(resolution.NextIndex);
+            return true;
         }
 
         /// <summary>

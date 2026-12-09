@@ -5474,7 +5474,8 @@ REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 # that name one (a body name or a vessel's persistent id).
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
-                                          "ghostmenu", "leavekey", "leavecancel", "leaveconfirm")
+                                          "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
+                                          "leaveconfirm")
 REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"

@@ -4,8 +4,8 @@ namespace Parsek
 {
     /// <summary>
     /// The one "Confirm: Leave Rewatch" dialog (docs/dev/design-mission-rewatch.md 11.17): the
-    /// pause menu's exits (owner request 2026-12-03) and the [ or ] key (owner request
-    /// 2026-12-09) ask through it before the rewatch starts its leave. Leave runs the caller's
+    /// pause menu's exits (owner request 2026-12-03; since owner ruling 2026-12-09 22:50Z the
+    /// only way a player leaves) ask through it before the rewatch starts its leave. Leave runs the caller's
     /// leave, Cancel lets the rewatch go on. At most one stands at a time.
     /// </summary>
     internal static class RewatchLeaveConfirmDialog

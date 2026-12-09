@@ -145,7 +145,7 @@ namespace Parsek
 
             // The rewatched mission's button in the visit's flight is a plain Watch for the
             // mission's vessels, never W* and never an exit (owner ruling 2026-12-01 15:34Z:
-            // only [ or ] leave a rewatch). Other missions' buttons are greyed by the far
+            // only the pause menu leaves a rewatch). Other missions' buttons are greyed by the far
             // watch's mission-only refusal ("Not available while rewatching").
             bool rewatchedMission = RewatchHooks.CallIsWatchingMission(mission?.TreeId);
 
@@ -298,7 +298,7 @@ namespace Parsek
                 default:
                     if (rewatchedMission)
                         ParsekLog.Info(RewatchLogTag, $"Watch pressed for the rewatched mission '{mission.Name}': " +
-                            $"already on rec=#{flight.WatchedRecordingIndex}, nothing to do (only [ or ] leave)");
+                            $"already on rec=#{flight.WatchedRecordingIndex}, nothing to do (only the pause menu leaves)");
                     break;
             }
         }

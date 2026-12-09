@@ -59,7 +59,7 @@ namespace Parsek
         Restore,
     }
 
-    /// <summary>What an end request (a far-watch end, [ or ], the W* button, the seam) does now (design 4, 6.1).</summary>
+    /// <summary>What an end request (a far-watch end, a pause-menu exit, the seam) does now (design 4, 6.1).</summary>
     internal enum RewatchEndRequestStep
     {
         /// <summary>Not in the visit's flight, or the mission's end while already counting down.</summary>
@@ -68,17 +68,6 @@ namespace Parsek
         StartCountdown,
         /// <summary>Leave from the session's next Update (the restore message, then the restore).</summary>
         LeaveNow,
-    }
-
-    /// <summary>What [ or ] does in a rewatch's far watch (design 11.17, owner request 2026-12-09).</summary>
-    internal enum RewatchKeyLeaveStep
-    {
-        /// <summary>Watching: the leave confirmation asks first; nothing ends until Leave.</summary>
-        AskFirst,
-        /// <summary>The confirmation already stands: the key does nothing more.</summary>
-        AlreadyAsking,
-        /// <summary>Any other state (the countdown runs, the entry): the end request as before.</summary>
-        EndNow,
     }
 
     /// <summary>One Update of the Ending countdown (design 4).</summary>
@@ -183,7 +172,7 @@ namespace Parsek
 
         /// <summary>
         /// The Ending countdown (owner request 2026-12-01 17:06Z): real seconds counted at 1x
-        /// between the mission's end (or [ ] / W*) and the leave.
+        /// between the mission's end (or a confirmed pause-menu exit) and the leave.
         /// </summary>
         internal const int EndCountdownSeconds = 5;
         /// <summary>
@@ -470,14 +459,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// An end request (design 4, 6.1; owner requests 2026-12-01 17:06Z / 17:11Z): in
-        /// Watching the mission's end, [ or ] and the W* button start the Ending countdown and
-        /// every other reason (the seam's stop, an abort, a scene load, the pause menu) leaves at
-        /// once; in Ending a second [ ] or W* leaves at once (skips the rest), the mission's end
-        /// again is ignored, any other reason leaves; in Entering (before the adoption) every
-        /// request leaves (the leave itself defers until the flight's first save).
-        /// </summary>
-        /// <summary>
         /// Pure (5.2, 11.19): a pressed start's tick. The first tick reads the gate; a pass puts
         /// up the preparing message, and the start runs once <paramref name="queueTicks"/> ticks
         /// have passed since it (so the message's frame renders before the copy holds the game).
@@ -491,19 +472,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: [ or ] in a rewatch (owner request 2026-12-09: "we should display a
-        /// confirmation dialog so the player does not exit the mode by mistake"). While Watching
-        /// the key asks first, the same dialog as the pause menu's exits; a second press while
-        /// it stands does nothing. In Ending the player is already leaving (the mission ended,
-        /// or the leave was confirmed), so the key skips the rest of the count as before.
+        /// An end request (design 4, 6.1; owner requests 2026-12-01 17:06Z / 17:11Z): in
+        /// Watching the mission's end and a confirmed pause-menu exit start the Ending countdown
+        /// and every other reason (the seam's stop, an abort, a scene load) leaves at once; in
+        /// Ending a second pause-menu exit leaves at once (skips the rest), the mission's end
+        /// again is ignored, any other reason leaves; in Entering (before the adoption) every
+        /// request leaves (the leave itself defers until the flight's first save). [ and ] never
+        /// ask to leave (owner ruling 2026-12-09 22:50Z: they step through the mission's vessels).
         /// </summary>
-        internal static RewatchKeyLeaveStep DecideKeyLeave(RewatchState state, bool confirmOpen)
-        {
-            if (confirmOpen)
-                return RewatchKeyLeaveStep.AlreadyAsking;
-            return state == RewatchState.Watching ? RewatchKeyLeaveStep.AskFirst : RewatchKeyLeaveStep.EndNow;
-        }
-
         internal static RewatchEndRequestStep DecideEndRequest(RewatchState state, RewatchLeaveReason reason)
         {
             if (!IsInVisitFlight(state))
@@ -522,9 +498,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The reasons that count down in Watching (design 4, 6.1): the mission's end, [ or ],
-        /// the W* button and a pause-menu exit (step 3: the pause menu's Space Center, Tracking
-        /// Station and Main Menu take the same path as [ or ], a second press skips the count).
+        /// The reasons that count down in Watching (design 4, 6.1): the mission's end and a
+        /// pause-menu exit (step 3: the pause menu's Space Center, Tracking Station and Main Menu,
+        /// a second press skips the count); PlayerStop and MissionButton count down too, though no
+        /// player control raises them in a rewatch any more.
         /// </summary>
         internal static bool IsCountdownReason(RewatchLeaveReason reason)
         {
@@ -619,12 +596,12 @@ namespace Parsek
         }
 
         /// <summary>The hint line under the rewatch title.</summary>
-        internal const string OverlayHintText = "[ ] leave  |  V camera  |  W next vessel  |  F forward";
+        internal const string OverlayHintText = "[ ] vessel  |  V camera  |  F forward  |  Esc leave";
 
         /// <summary>
         /// The hint line of the Watching box in a rewatch (design 11.21): while the end approach
         /// holds the warp at 1x (the settle before the countdown) it says why and how long,
-        /// <c>warp held: mission ends in N s  |  [ ] leave</c> (whole seconds, rounded up);
+        /// <c>warp held: mission ends in N s  |  Esc leave</c> (whole seconds, rounded up);
         /// otherwise <see cref="OverlayHintText"/>.
         /// </summary>
         internal static string OverlayHint(bool warpHeld, double secondsToEnd)
@@ -634,7 +611,7 @@ namespace Parsek
             double s = Math.Ceiling(Math.Max(0.0, secondsToEnd));
             if (s > 99999.0)
                 s = 99999.0;
-            return "warp held: mission ends in " + ((long)s).ToString(CultureInfo.InvariantCulture) + " s  |  [ ] leave";
+            return "warp held: mission ends in " + ((long)s).ToString(CultureInfo.InvariantCulture) + " s  |  Esc leave";
         }
 
         /// <summary>

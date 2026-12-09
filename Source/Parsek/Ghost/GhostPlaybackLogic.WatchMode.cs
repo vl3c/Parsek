@@ -67,13 +67,17 @@ namespace Parsek
         /// <see cref="GroupWatchAdvanceResult.IsToggleOff"/> = true and
         /// <see cref="GroupWatchAdvanceResult.NextRecordingId"/> set to the watched
         /// id, so the caller can detect the identity and invoke ExitWatchMode.
+        ///
+        /// <paramref name="backward"/> walks the same list one step back (wrapping) instead:
+        /// the previous entry, a cursor not in the list reading as after-last.
         /// </summary>
         internal static GroupWatchAdvanceResult AdvanceGroupWatchCursor(
             HashSet<int> descendants,
             IReadOnlyList<Recording> committed,
             Func<int, bool> isEligible,
             string cursorRecordingId,
-            string currentlyWatchedRecId)
+            string currentlyWatchedRecId,
+            bool backward = false)
         {
             if (descendants == null || committed == null || isEligible == null || descendants.Count == 0)
                 return GroupWatchAdvanceResult.Empty;
@@ -116,19 +120,25 @@ namespace Parsek
                 }
             }
 
-            // 4. Walk forward, wrapping, skipping the currently-watched id.
+            // Backward: a cursor not in the list reads as after-last, so the first probe is the last entry.
+            if (backward && cursorPos < 0)
+                cursorPos = count;
+
+            // 4. Walk forward (or back), wrapping, skipping the currently-watched id.
             for (int step = 1; step <= count; step++)
             {
                 // (((cursorPos + step) % count) + count) % count handles the
                 // cursorPos=-1 "before-first" sentinel: with step=1 the first
-                // probe is 0 (first eligible entry). The double-mod is
-                // defensive against any future negative inputs.
-                int probe = ((cursorPos + step) % count + count) % count;
+                // probe is 0 (first eligible entry). The double-mod also keeps
+                // a backward probe below 0 in range.
+                int probe = (((backward ? cursorPos - step : cursorPos + step) % count) + count) % count;
                 var candidate = eligible[probe];
                 if (candidate.RecordingId != currentlyWatchedRecId)
                 {
-                    // stepping wrapped past end: probe index is at or before cursorPos.
-                    bool wrap = cursorPos >= 0 && probe <= cursorPos;
+                    // stepping wrapped past the end (or, backward, past the start).
+                    bool wrap = backward
+                        ? cursorPos < count && probe >= cursorPos
+                        : cursorPos >= 0 && probe <= cursorPos;
                     return new GroupWatchAdvanceResult(candidate.RecordingId, probe + 1, count, toggleOff: false, wrap: wrap);
                 }
             }

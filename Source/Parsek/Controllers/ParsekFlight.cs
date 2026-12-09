@@ -2109,6 +2109,15 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// [ or ] in a Mission Rewatch (<see cref="FarWatchController.OnCycleKey"/>): ] the next,
+        /// [ the previous vessel of the rewatched mission. True when the watch stepped.
+        /// </summary>
+        internal bool StepRewatchMemberByKey(bool previous)
+        {
+            return watchMode.StepRewatchMember(previous);
+        }
+
         /// <summary>HandoverOut -> Following: the ship's recorder is backgrounded (or there is none).</summary>
         internal bool IsRecorderBackgroundedOrIdleForFarWatch()
         {
@@ -2806,7 +2815,8 @@ namespace Parsek
 
             // [ or ] during a far watch (design-far-watch.md 12.2): the watch ends and the camera
             // returns to the ship, in a follow watch and a hold watch alike (stock's own vessel
-            // cycling is input-locked while the drone holds focus).
+            // cycling is input-locked while the drone holds focus). In a Mission Rewatch they
+            // step through the mission's vessels instead (FarWatchController.OnCycleKey).
             // [ or ] during the watch-end countdown ends the watch at once, an end spawn's
             // hand-off included (todo WATCH-END-COUNTDOWN).
             if ((leftBracket || rightBracket) && watchMode.TrySkipEndCountdownByKey())
@@ -2830,7 +2840,8 @@ namespace Parsek
                 watchMode.ToggleCameraMode();
             }
 
-            // W — Cycle through watchable ghosts. Stock pitch-down (W) is blocked
+            // W — Cycle through watchable ghosts (nothing in a Mission Rewatch, where [ and ]
+            // step instead; CycleToNextWatchable logs it). Stock pitch-down (W) is blocked
             // by PITCH in WatchModeLockMask so the unattended active vessel does
             // not receive the keypress. The raw Unity Input poll here is
             // unaffected by the input lock.
