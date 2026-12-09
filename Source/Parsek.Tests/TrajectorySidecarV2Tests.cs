@@ -776,8 +776,31 @@ namespace Parsek.Tests
             TrajectorySidecarV2.ParseBody(flipped, probeBody); // still parses
             byte[] file = TrajectorySidecarV2.AssembleFile(3, c.Rec.RecordingId, c.Plan.HeaderFlags, flipped);
             int crcOffset = TrajectorySidecarV2.ParseHeader(file, TrajectorySidecarV2.MaxBodyBytes).BodyOffset - 4;
-            Array.Copy(BitConverter.GetBytes(Crc32.Compute(c.Body)), 0, file, crcOffset, 4);
+            Array.Copy(BitConverter.GetBytes(TrajectorySidecarV2.ComputeChecksum(c.Plan.HeaderFlags, c.Body)), 0, file, crcOffset, 4);
             ReadCraftedExpectingFailure(file, TrajectorySidecarV2.ReasonCrcMismatch);
+        }
+
+        [Fact]
+        public void Integrity_HeaderFlagFlip_IsCaughtByTheCrc()
+        {
+            // The flags byte sits outside the body, so the CRC must cover it: a flipped
+            // bit 0 or bit 1 on an otherwise valid file must not decode.
+            foreach (byte bit in new byte[] { 0x01, 0x02 })
+            {
+                Crafted c = CraftValid();
+                int flagsOffset = FindHeaderFlagsOffset(c);
+                c.File[flagsOffset] ^= bit;
+                ReadCraftedExpectingFailure(c.File, TrajectorySidecarV2.ReasonCrcMismatch);
+            }
+        }
+
+        private static int FindHeaderFlagsOffset(Crafted c)
+        {
+            // flags, codec (1), raw length (4), stored length (4), crc (4), then the body.
+            int offset = c.BodyOffset - 14;
+            Assert.Equal(c.Plan.HeaderFlags, c.File[offset]);
+            Assert.Equal(TrajectorySidecarV2.CodecDeflate, c.File[offset + 1]);
+            return offset;
         }
 
         [Fact]

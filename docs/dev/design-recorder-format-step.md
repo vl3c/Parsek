@@ -403,7 +403,7 @@ All integers little-endian (as `BinaryWriter` writes them). Strings are `BinaryW
 | +1 | 1 | codec | `1` = raw Deflate (RFC 1951, the `DeflateStream` format PSN0 uses); anything else is unsupported |
 | +2 | 4 | uncompressedLength | body length, 0 < n <= 256 MiB |
 | +6 | 4 | compressedLength | must equal the bytes left in the file, exactly |
-| +10 | 4 | crc32 | CRC-32 (IEEE 802.3, the PSN0 table, `SnapshotSidecarCodec.cs:414-432`) of the uncompressed body |
+| +10 | 4 | crc32 | CRC-32 (IEEE 802.3, the shared `Core/Crc32.cs` table) of the headerFlags byte followed by the uncompressed body, so a flipped flag bit fails the check |
 | +14 | m | body | one Deflate stream |
 
 The first 16 bytes plus the id are byte-for-byte the v1 header, so every build's `TryProbe`
@@ -513,7 +513,7 @@ original):
 
 ### 5.3 Compression block boundary and integrity
 
-**One Deflate stream per file, one CRC-32 over the whole uncompressed body.** Per-list
+**One Deflate stream per file, one CRC-32 over the flags byte and the whole uncompressed body.** Per-list
 blocks, each with its own CRC, measured 35.8% (heads) and 45.2% (versions) against 35.0% and
 42.1%: they would only let a reader skip a damaged list, and a recording with one list
 missing is not playable anyway (section 9, scenario h). The 256 MiB cap is about 1,000 times
@@ -622,7 +622,7 @@ are, with no new field and no format bump.
 | Where to compress | whole body, one stream | Deflate the v1 file: 68.1% vs 35.0% |
 | Layout | columns + predictors + shuffle | rows (v1) deflated: see above |
 | Block boundary | one per file | one per list: +0.8 points (heads), +3.1 (versions) |
-| Checksum | CRC-32 of the body | none (v1): a flip that parses is read as data |
+| Checksum | CRC-32 of the flags byte and the body | none (v1): a flip that parses is read as data |
 | When to use v2 | every new recording, any size | size threshold: two writers for new recordings and a mode to test, with no measured reason for it |
 | Level | Optimal | level 1 (zlib): 37.5% vs 35.0% (heads), 44.9% vs 42.1% (versions) |
 

@@ -244,7 +244,7 @@ namespace Parsek
         }
 
         /// <summary>The whole file for a body: header, Deflate stream of the body, CRC of the
-        /// body.</summary>
+        /// header flags byte and the body.</summary>
         internal static byte[] AssembleFile(int sidecarEpoch, string recordingId, byte headerFlags, byte[] body)
         {
             byte[] compressed = Compress(body);
@@ -256,7 +256,7 @@ namespace Parsek
                 writer.Write(CodecDeflate);
                 writer.Write(body.Length);
                 writer.Write(compressed.Length);
-                writer.Write(Crc32.Compute(body));
+                writer.Write(ComputeChecksum(headerFlags, body));
                 writer.Write(compressed);
                 writer.Flush();
                 return stream.ToArray();
@@ -337,6 +337,15 @@ namespace Parsek
 
         /// <summary>Inflates the body, never past one byte over the declared length, and checks
         /// the length and the CRC.</summary>
+        /// <summary>CRC-32 over the header flags byte followed by the uncompressed body. The
+        /// flags decide which flat lists the reader rebuilds, so a flipped flag bit must fail
+        /// the check like a flipped body bit, never decode as a file with an empty list.</summary>
+        internal static uint ComputeChecksum(byte headerFlags, byte[] body)
+        {
+            uint state = Crc32.Append(Crc32.Start, headerFlags);
+            return Crc32.Finish(Crc32.Append(state, body, 0, body.Length));
+        }
+
         internal static byte[] InflateAndVerify(byte[] file, V2Header header)
         {
             byte[] body;
@@ -360,7 +369,7 @@ namespace Parsek
                     (body.Length > header.UncompressedLength ? ">" : "=") + body.Length);
             }
 
-            uint crc = Crc32.Compute(body);
+            uint crc = ComputeChecksum(header.Flags, body);
             if (crc != header.Crc)
             {
                 throw Invalid(ReasonCrcMismatch,

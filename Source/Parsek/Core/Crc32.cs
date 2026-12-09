@@ -17,11 +17,29 @@ namespace Parsek
 
         internal static uint Compute(byte[] data, int offset, int count)
         {
-            uint crc = 0xFFFFFFFFu;
+            return Finish(Append(Start, data, offset, count));
+        }
+
+        /// <summary>Running state before any byte; feed it through <see cref="Append"/>
+        /// and close it with <see cref="Finish"/> to checksum several pieces as one.</summary>
+        internal const uint Start = 0xFFFFFFFFu;
+
+        internal static uint Append(uint state, byte value)
+        {
+            return (state >> 8) ^ Table[(state ^ value) & 0xFF];
+        }
+
+        internal static uint Append(uint state, byte[] data, int offset, int count)
+        {
             int end = offset + count;
             for (int i = offset; i < end; i++)
-                crc = (crc >> 8) ^ Table[(crc ^ data[i]) & 0xFF];
-            return ~crc;
+                state = (state >> 8) ^ Table[(state ^ data[i]) & 0xFF];
+            return state;
+        }
+
+        internal static uint Finish(uint state)
+        {
+            return ~state;
         }
 
         private static uint[] BuildTable()
