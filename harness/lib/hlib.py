@@ -1088,6 +1088,10 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     confirmed=false` at once; confirm=1 presses Teleport and is TWO-PHASE, 240 s: OK
     #     `confirmed=true outcome=replayed vessel= ut=` once the replay ran off the timeline.
     #     World-mutating (it writes the return save and reloads the flight).
+    #     op=orbit-direct (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, lane CHEAT-3): the
+    #     same call OUTSIDE the player scope (another mod's direct call): stock moves the active
+    #     vessel on the timeline and the recorder sees it; single-phase OK `op= body= sma=
+    #     vessel= from= to= ut=`; confirm=1 refused.
     "CheatTeleport",
 )
 
@@ -6137,13 +6141,15 @@ CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
 
 
 # CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
-# (CheatTeleportSourceSyncTests). `op=orbit`, `body=` and `sma=` REQUIRED; `confirm=` 0 or 1.
+# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct`, `body=` and `sma=` REQUIRED;
+# `confirm=` 0 or 1 (`orbit-direct`: 0 only, it opens no dialog).
 CHEATTELEPORT_VERB = "CheatTeleport"
 CHEATTELEPORT_OP_KEY = "op"
 CHEATTELEPORT_BODY_KEY = "body"
 CHEATTELEPORT_SMA_KEY = "sma"
 CHEATTELEPORT_CONFIRM_KEY = "confirm"
-CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit",)
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
+CHEATTELEPORT_DIRECT_OP = "orbit-direct"
 CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
 CHEATTELEPORT_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
@@ -6161,9 +6167,9 @@ CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
 
 
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
-    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit``, a non-blank
-    ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present, and
-    no other key."""
+    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
+    non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
+    (``orbit-direct``: 0 only), and no other key."""
     errors: List[str] = []
     op = step_args.get(CHEATTELEPORT_OP_KEY)
     if op is None or str(op) == "":
@@ -6196,6 +6202,10 @@ def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     if confirm is not None and str(confirm) not in ("0", "1"):
         errors.append("driver.steps[%d].args.%s: %r is not 0 or 1; the seam answers REJECTED "
                       "cheatteleport-confirm-arg-invalid" % (index, CHEATTELEPORT_CONFIRM_KEY, confirm))
+    elif confirm is not None and str(confirm) == "1" and str(op) == CHEATTELEPORT_DIRECT_OP:
+        errors.append("driver.steps[%d].args.%s: op=%s opens no dialog to confirm; the seam "
+                      "answers REJECTED cheatteleport-confirm-arg-invalid"
+                      % (index, CHEATTELEPORT_CONFIRM_KEY, CHEATTELEPORT_DIRECT_OP))
     known = CHEATTELEPORT_ARG_KEYS
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:

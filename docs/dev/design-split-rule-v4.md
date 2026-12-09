@@ -555,7 +555,7 @@ explain an old coast. The design closes that case by rule, not by measurement:
   wired call will sit in `CommittedListOptimizer.cs`, already allowlisted
   (`scripts/ers-els-audit-allowlist.txt`).
 - FENCE: an instant on the line after which the future may not be read by a decision before it.
-  Four kinds:
+  Six kinds (the commit end and the organized end since revision 5, the teleport since 2026-12-09):
   - a structural split at which a rewind point can be authored: a split of a type other than EVA
     with at least two non-debris vessels after it (the line's own continuation counts). These are
     the splits `ParsekFlightSplitBrancher` and `BackgroundRecorder` hand to `RewindPointAuthor`
@@ -620,6 +620,31 @@ explain an old coast. The design closes that case by rule, not by measurement:
     organized HEAD saw the separation there, not a line end (so the fork's first coast and HEAD's
     last maneuver read the separation's snapshot, as the whole line does).
     After either kind the line reads as after any fence.
+  - a TELEPORT (amendment 2026-12-09, todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, owner choice
+    "Fix it with a teleport marker"): a `SegmentEventType.CrossBodyTeleport` segment event on any
+    piece of the line (`SplitRuleV4.TeleportFences`, one fence per marker instant, read whatever
+    `Options.IgnoreFences` says because it is recorded data, not a tree decision boundary; Verbose
+    `[SplitRuleV4] Teleport fence:` per fence). The recorder writes the marker on every recorded
+    teleport of the active vessel to another body (`CrossBodyTeleportMarker`,
+    `FlightRecorder.CheatTeleport.cs`: a stock `FlightGlobals.SetShipOrbit*` call outside the
+    teleport test mode's player scope, in practice another mod's), on rails and off. A Real Spawn
+    Control placement never writes it: `TimeJumpPlacement.EvaluateGates` refuses a body change
+    at the click, and the placement hands the recorder the reference body it has already set on
+    the orbit as the old body, so no body change reaches the recorder. A teleport
+    spans no flown time, so its body change has exactly the shape of an on-rails SOI change and
+    nothing else in the data tells them apart; the seam section the off-rails outcome writes is
+    read by the version-1 / 2 boundary predicate only. Read as a fence, the body change is not an
+    SOI event of either coast beside it (no `ApplySoiEvents` reach, no excluded-parent encounter),
+    and no tier reads across it, so a burn before a teleport is judged on its own coasts and is
+    never a transfer the vessel did not fly. The fence reads nothing and carries no snapshot;
+    `FenceKind.Teleport` sorts last at one instant, so the order of every existing cluster is
+    unchanged. No recording made before the marker carries one, so no committed row's judgment
+    moves (the row pins `SplitRulePins/rows-v4.txt` and every fixture cell unchanged); versions 1
+    to 3 never read it (cell `OptimizerBurnCutsTests.CrossBodyTeleportMarker_DoesNotChangeVersion3`).
+    A new fence kind inside version 4 does not breach "a rule change is a new version": it acts
+    only on a marker no earlier build wrote, so the judgment of every existing recording is
+    byte-identical (and version 4 was not yet released when the kind was added).
+    Cells: `SplitRuleV4JudgmentTests.Teleport.cs`.
   A fence is a decision boundary, not a row boundary: the line's recording may continue through it.
 - BURN: a run of physics-frame `ExoPropulsive` sections on one body, engine-off gaps up to 10 s
   merged, firings under 0.5 s dropped as taps (version 4's own copies of the run builder and the
