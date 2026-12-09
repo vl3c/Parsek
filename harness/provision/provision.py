@@ -248,6 +248,43 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _git_isolated_env(repo_dir: str) -> Dict[str, str]:
+    """Environment for a git command aimed at ``repo_dir``. GIT_CEILING_DIRECTORIES
+    stops git's repository discovery at ``repo_dir``'s parent: a cache folder
+    whose ``.git`` is missing, empty or broken makes the command FAIL instead of
+    git walking up into the enclosing Parsek worktree (the cache lives under
+    ``harness/provision/.cache``) and reading, re-pointing and fetching into the
+    shared Parsek repository (todo PROVISION-GIT-CACHE-WALKS-UP)."""
+    env = dict(os.environ)
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"):
+        env.pop(key, None)
+    env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(os.path.abspath(repo_dir))
+    return env
+
+
+def _git_in(repo_dir: str, args: Sequence[str], **kwargs) -> subprocess.CompletedProcess:
+    """Run ``git -C repo_dir <args>`` confined to ``repo_dir``'s own repository."""
+    return subprocess.run(["git", "-C", repo_dir] + list(args),
+                          env=_git_isolated_env(repo_dir), **kwargs)
+
+
+def _git_is_own_repo(repo_dir: str) -> bool:
+    """Read-only: True only when ``repo_dir`` is itself the root of a git work
+    tree with its own ``.git`` directory. A ``.git`` folder left empty by an
+    interrupted clone or a partial copy is NOT a repository: the caller then
+    re-clones instead of running git there."""
+    if not os.path.isdir(os.path.join(repo_dir, ".git")):
+        return False
+    out = _git_in(repo_dir, ["rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if out.returncode != 0:
+        return False
+    top = (out.stdout or "").strip()
+    if not top:
+        return False
+    norm = lambda p: os.path.normcase(os.path.realpath(p))
+    return norm(top) == norm(repo_dir)
+
+
 def git_peel_commit(clone_dir: str, tag: str) -> str:
     """Return the commit sha an (possibly annotated) tag peels to, read-only.
 
@@ -255,8 +292,8 @@ def git_peel_commit(clone_dir: str, tag: str) -> str:
     resolves to the underlying commit, not the tag object (GT-1). Never checks
     the clone out to a different ref.
     """
-    out = subprocess.run(
-        ["git", "-C", clone_dir, "rev-parse", "%s^{commit}" % tag],
+    out = _git_in(
+        clone_dir, ["rev-parse", "%s^{commit}" % tag],
         capture_output=True, text=True,
     )
     return (out.stdout or "").strip()
@@ -279,8 +316,8 @@ def _git_has_commit(clone_dir: str, commit: str) -> bool:
     blobless clone keeps every commit; only blobs are fetched lazily)."""
     if not commit:
         return False
-    out = subprocess.run(
-        ["git", "-C", clone_dir, "rev-parse", "--verify", "--quiet", "%s^{commit}" % commit],
+    out = _git_in(
+        clone_dir, ["rev-parse", "--verify", "--quiet", "%s^{commit}" % commit],
         capture_output=True, text=True,
     )
     return out.returncode == 0
@@ -305,8 +342,8 @@ def _git_origin_matches(clone_dir: str, repo_url: str) -> bool:
     EC-4 fail-loud (delete the cache dir to recover)."""
     if not repo_url:
         return True  # no pin to compare against; EC-4 aborts later anyway
-    out = subprocess.run(
-        ["git", "-C", clone_dir, "config", "--get", "remote.origin.url"],
+    out = _git_in(
+        clone_dir, ["config", "--get", "remote.origin.url"],
         capture_output=True, text=True,
     )
     if out.returncode != 0:
@@ -345,8 +382,8 @@ def _fetch_source_commit(ctx: ProvisionContext, comp: str, cache_dir: str,
     if repo_url and not _git_origin_matches(cache_dir, repo_url):
         log(ctx, "Info", "Source",
             "%s origin re-pointed to %s (fork re-pin; stale cache origin)" % (comp, repo_url))
-        res = subprocess.run(
-            ["git", "-C", cache_dir, "remote", "set-url", "origin", repo_url],
+        res = _git_in(
+            cache_dir, ["remote", "set-url", "origin", repo_url],
             capture_output=True, text=True,
         )
         if res.returncode != 0:
@@ -362,8 +399,8 @@ def _fetch_source_commit(ctx: ProvisionContext, comp: str, cache_dir: str,
     # aborting a repair that should converge (Fable review NIT-8). Forcing is
     # safe here: the pinned remote is the identity authority and PIN
     # peel-verifies the tag afterwards.
-    res = subprocess.run(
-        ["git", "-C", cache_dir, "fetch", "--filter=blob:none", "--tags", "--force", "origin"],
+    res = _git_in(
+        cache_dir, ["fetch", "--filter=blob:none", "--tags", "--force", "origin"],
         capture_output=True, text=True,
     )
     if res.returncode != 0:
@@ -400,7 +437,7 @@ def _ensure_git_source(ctx: ProvisionContext, comp: str,
     repo_url = pin.get("sourceRepo", "")
     cache_dir = _git_source_cache_dir(comp)
     override_present = bool(override) and os.path.isdir(os.path.join(override, ".git"))
-    cache_has_git = os.path.isdir(os.path.join(cache_dir, ".git"))
+    cache_has_git = _git_is_own_repo(cache_dir)
     cache_has_commit = cache_has_git and _git_has_commit(cache_dir, commit)
     cache_origin_matches = (not cache_has_git) or _git_origin_matches(cache_dir, repo_url)
     decision = provlib.resolve_git_source(
@@ -2578,8 +2615,8 @@ def _cached_zip_path(ctx: ProvisionContext, comp: str, url_key: str) -> Optional
 def _git_show_file(clone_dir: str, ref: str, repo_path: str) -> Optional[bytes]:
     """Read one file's bytes at a git ref, read-only (never checks the clone
     out). ``git show <ref>:<path>``; returns None on failure."""
-    out = subprocess.run(
-        ["git", "-C", clone_dir, "show", "%s:%s" % (ref, repo_path)],
+    out = _git_in(
+        clone_dir, ["show", "%s:%s" % (ref, repo_path)],
         capture_output=True,
     )
     if out.returncode != 0:
