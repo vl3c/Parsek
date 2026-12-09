@@ -670,7 +670,10 @@ namespace Parsek
                         continue;
                     }
                     bool inRange = currentUT >= rec.StartUT && currentUT <= rec.EndUT;
-                    UpdateSingleGhostKsc(i, rec, currentUT, currentUT, 0, inRange, false,
+                    // A ghost on the real clock carries no loop cycle, as in flight: when its mission's
+                    // loop goes live, the handover tells it from cycle 0 (HandOverFirstRunKsc).
+                    UpdateSingleGhostKsc(i, rec, currentUT, currentUT,
+                        GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,
                         warpRate, suppressGhosts, suppressVisualFx);
                 }
             }

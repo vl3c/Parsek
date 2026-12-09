@@ -343,6 +343,50 @@ namespace Parsek.Tests
                 now, firstRun, 1, false, duration, 0.0, CoreStart, double.NaN, unit));
         }
 
+        // ---- the first run's fall at the unit's handover ----
+
+        [Fact]
+        public void FirstRun_OrdinaryGhost_IsTheDefaultCycle_AndIsKeptWhileItsRecordingRuns()
+        {
+            Assert.Equal(GhostPlaybackLogic.OrdinaryGhostCycleIndex, new GhostPlaybackState().loopCycleIndex);
+            var ordinary = new GhostPlaybackState { loopCycleIndex = GhostPlaybackLogic.OrdinaryGhostCycleIndex };
+            Assert.True(GhostPlaybackEngine.ShouldRetireOrdinaryStateAtUnitHandover(ordinary));
+            Assert.True(GhostPlaybackEngine.ShouldKeepFirstRunFall(ordinary, CoreEnd - 1, CoreEnd));
+            Assert.True(GhostPlaybackEngine.ShouldKeepFirstRunFall(ordinary, CoreEnd, CoreEnd));
+            Assert.False(GhostPlaybackEngine.ShouldKeepFirstRunFall(ordinary, CoreEnd + 0.01, CoreEnd));
+            // cycle 0's copy (what the old KSC stamp made of the first run) is never handed over
+            var cycle0 = new GhostPlaybackState { loopCycleIndex = 0 };
+            Assert.False(GhostPlaybackEngine.ShouldRetireOrdinaryStateAtUnitHandover(cycle0));
+            Assert.False(GhostPlaybackEngine.ShouldKeepFirstRunFall(cycle0, CoreStart, CoreEnd));
+            Assert.False(GhostPlaybackEngine.ShouldKeepFirstRunFall(null, CoreStart, CoreEnd));
+        }
+
+        [Fact]
+        public void FirstRun_KeptFall_PlaysOnTheRealClock_BesideCycleZero_ToItsOwnEnd()
+        {
+            var unit = Unit();
+            double scheduleStart = GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(
+                unit.PhaseAnchorUT, unit.SpanStartUT, CoreStart);
+            double duration = CoreEnd - CoreStart;
+            // At the anchor the first run's core (recorded on the real clock, [119, 332.4]) still falls.
+            double now = Anchor + 5;
+            Assert.True(now < CoreEnd && now < scheduleStart);
+            double phase = GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                now, GhostPlaybackLogic.FirstRunFallCycleIndex, scheduleStart, 150, CoreStart);
+            Assert.Equal(now - CoreStart, phase, 9);
+            // cycle 0's copy is drawn at its own clock, not at the first run's
+            double cycle0 = GhostPlaybackLogic.OverlapCopyPhaseSeconds(scheduleStart + 10, 0, scheduleStart, 150, CoreStart);
+            Assert.Equal(10, cycle0, 9);
+            Assert.True(GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                CoreEnd + 0.5, GhostPlaybackLogic.FirstRunFallCycleIndex, scheduleStart, 150, CoreStart) > duration);
+            // the cap counts it as the oldest copy
+            Assert.False(GhostPlaybackLogic.IsFallCopyPastCap(
+                GhostPlaybackLogic.FirstRunFallCycleIndex, GhostPlaybackLogic.OldestDrawnFallCycle(0)));
+            Assert.True(GhostPlaybackLogic.IsFallCopyPastCap(
+                GhostPlaybackLogic.FirstRunFallCycleIndex,
+                GhostPlaybackLogic.OldestDrawnFallCycle(GhostPlayback.MaxOverlapGhostsPerRecording - 1)));
+        }
+
         private static string Body(string src, string signature, string nextSignature)
         {
             int start = src.IndexOf(signature, StringComparison.Ordinal);
@@ -393,6 +437,43 @@ namespace Parsek.Tests
             Assert.Contains("GhostPlaybackLogic.OverlapCopyPhaseSeconds(\n                    currentUT, cycle, scheduleStartUT, cycleDuration, playbackStartUT, fallUnit)",
                 copies.Replace("\r\n", "\n"));
             Assert.DoesNotContain("currentUT - (scheduleStartUT + cycle * cycleDuration)", copies);
+        }
+
+        [Fact]
+        public void KscHost_FirstRunFall_IsHandedOverOnEveryUnitPath_AndKeptBeforeTheFirstCopy()
+        {
+            string src = ReadKscSource();
+            // The ordinary (non-loop) ghost carries no loop cycle, as flight's does, so the handover sees
+            // it; stamped 0 it was read as cycle 0's copy and the first run's fall was never kept.
+            string flat = src.Replace("\r\n", "\n");
+            Assert.Contains("UpdateSingleGhostKsc(i, rec, currentUT, currentUT,\n                        GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,", flat);
+            Assert.DoesNotContain("UpdateSingleGhostKsc(i, rec, currentUT, currentUT, 0,", flat);
+            string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
+            AssertInOrder(member,
+                "HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: memberHasFall)",
+                "UpdateOverlapKsc(",
+                "HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: false)",
+                "UpdateSingleGhostKsc(i, rec, currentUT, spanLoopUT, unitCycle,");
+            string sched = Body(src, "void UpdateUnitMemberFallScheduleKsc(", "void TryEndSingleFallCopyKsc(");
+            AssertInOrder(sched, "HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: true)", "UpdateOverlapKsc(");
+
+            string handover = Body(src, "bool HandOverFirstRunKsc(", "/// <summary>");
+            AssertInOrder(handover,
+                "GhostPlaybackEngine.ShouldRetireOrdinaryStateAtUnitHandover(state)",
+                "GhostPlaybackEngine.ShouldKeepFirstRunFall(state, currentUT, rec.EndUT)",
+                "DestroyKscGhost(state, i)",
+                "state.loopCycleIndex = GhostPlaybackLogic.FirstRunFallCycleIndex;",
+                "overlaps.Add(state);");
+
+            string overlap = Body(src, "void UpdateOverlapKsc(", "bool UpdateFirstRunFallBeforeFirstCopyKsc(");
+            AssertInOrder(overlap,
+                "if (currentUT < scheduleStartUT)",
+                "UpdateFirstRunFallBeforeFirstCopyKsc(",
+                "DestroyAllKscOverlapGhosts(recIdx);");
+            string before = Body(src, "bool UpdateFirstRunFallBeforeFirstCopyKsc(", "void DestroyStaleFallCopyKsc(");
+            AssertInOrder(before,
+                "copy.loopCycleIndex == GhostPlaybackLogic.FirstRunFallCycleIndex",
+                "UpdateKscOverlapCopies(");
         }
 
         private static int CountOf(string text, string needle)
