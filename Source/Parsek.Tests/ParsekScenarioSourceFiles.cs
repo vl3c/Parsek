@@ -37,6 +37,7 @@ namespace Parsek.Tests
             "ParsekScenario.InertPassthrough.cs",
             "ParsekScenario.LoadLedgerRecalc.cs",
             "ParsekScenario.LoadSteps.cs",
+            "ParsekScenario.OffTimeline.cs",
             "ParsekScenario.QuickloadDiscard.cs",
             "ParsekScenario.RewindLoad.cs",
             "ParsekScenario.RewindStaging.cs",

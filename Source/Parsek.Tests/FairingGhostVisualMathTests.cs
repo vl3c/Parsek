@@ -120,5 +120,64 @@ namespace Parsek.Tests
             Assert.Equal(2.0 * 1.3125 + 1.2, FairingGhostVisualMath.GhostSideOffset(1.3125, 1.2), 9);
             Assert.Equal(0.0, FairingGhostVisualMath.GhostSideOffset(-1.0, -5.0), 9);
         }
+
+        // ---- the panel render dump (todo GHOST-FAIRING-OPEN-TOP-SEAM) ----
+
+        [Fact]
+        public void Digest_AgreesWithinThePrecision_AndFoldsNegativeZero()
+        {
+            var a = new List<float> { 0.1f, -0.00001f, 1f };
+            var b = new List<float> { 0.10002f, 0f, 1.00001f };
+            Assert.Equal(FairingGhostVisualMath.DigestFloats(a, 4), FairingGhostVisualMath.DigestFloats(b, 4));
+            Assert.StartsWith("n=3:", FairingGhostVisualMath.DigestFloats(a, 4));
+        }
+
+        [Fact]
+        public void Digest_SeparatesAOneVertexNormalChange_AndOrder()
+        {
+            // A seam vertex whose normal moved by 0.01 must not digest like the original.
+            var a = new List<float> { 0f, 0f, 1f, 0f, 1f, 0f };
+            var moved = new List<float> { 0f, 0.01f, 1f, 0f, 1f, 0f };
+            var swapped = new List<float> { 0f, 1f, 0f, 0f, 0f, 1f };
+            Assert.NotEqual(FairingGhostVisualMath.DigestFloats(a, 4), FairingGhostVisualMath.DigestFloats(moved, 4));
+            Assert.NotEqual(FairingGhostVisualMath.DigestFloats(a, 4), FairingGhostVisualMath.DigestFloats(swapped, 4));
+            Assert.Equal("none", FairingGhostVisualMath.DigestFloats(null, 4));
+        }
+
+        [Fact]
+        public void FirstDifference_FindsTheIndex_LengthAndNulls()
+        {
+            var a = new List<float> { 1f, 2f, 3f, 4f };
+            Assert.Equal(-1, FairingGhostVisualMath.FirstDifferenceIndex(a, new List<float> { 1f, 2f, 3.00001f, 4f }, 4));
+            Assert.Equal(2, FairingGhostVisualMath.FirstDifferenceIndex(a, new List<float> { 1f, 2f, 3.1f, 4f }, 4));
+            Assert.Equal(3, FairingGhostVisualMath.FirstDifferenceIndex(a, new List<float> { 1f, 2f, 3f }, 4));
+            Assert.Equal(-1, FairingGhostVisualMath.FirstDifferenceIndex(null, null, 4));
+            Assert.Equal(0, FairingGhostVisualMath.FirstDifferenceIndex(a, null, 4));
+        }
+
+        [Fact]
+        public void PanelFieldDiffs_ListsChangedAndOneSidedKeys_SkipsIgnored()
+        {
+            var real = new Dictionary<string, string>
+            {
+                { "mat.name", "FairingsFlightMat" }, { "mat.shader", "KSP/Bumped Specular Opaque (Cutoff)" },
+                { "mpb.has", "1" }, { "mesh.normals", "n=384:aa" },
+            };
+            var ghost = new Dictionary<string, string>
+            {
+                { "mat.name", "ParsekGhostFairing_x" }, { "mat.shader", "KSP/Bumped Specular Opaque (Cutoff)" },
+                { "mpb.has", "0" }, { "mesh.tangents", "n=0:bb" },
+            };
+            List<string> diffs = FairingGhostVisualMath.PanelFieldDiffs(real, ghost, new[] { "mat.name" });
+            Assert.Equal(new List<string> { "mesh.normals", "mesh.tangents", "mpb.has" }, diffs);
+            Assert.Empty(FairingGhostVisualMath.PanelFieldDiffs(real, real, null));
+        }
+
+        [Fact]
+        public void FormatFields_IsOrdinalSorted()
+        {
+            var f = new Dictionary<string, string> { { "mat.b", "2" }, { "mat.B", "1" }, { "go.layer", "0" } };
+            Assert.Equal("go.layer=0 mat.B=1 mat.b=2", FairingGhostVisualMath.FormatFields(f));
+        }
     }
 }

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Parsek.Tests.Generators;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -110,6 +112,38 @@ namespace Parsek.Tests
             Assert.Equal(2, groups.Length);
             Assert.Equal("Alpha", groups[0]);
             Assert.Equal("Beta", groups[1]);
+        }
+
+        // A builder whose trajectory is all track sections leaves the recording's explicit start
+        // unset, so the recording starts at its first sample (as production's finalizer sets
+        // it), not at UT 0 before anything it recorded.
+        [Fact]
+        public void MaterializeTree_SectionOnlyBuilder_StartsAtItsFirstSection()
+        {
+            var frames = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 1000.0, latitude = 0, longitude = 0, altitude = 80000, bodyName = "Kerbin", rotation = Quaternion.identity },
+                new TrajectoryPoint { ut = 1010.0, latitude = 0, longitude = 1, altitude = 80000, bodyName = "Kerbin", rotation = Quaternion.identity },
+            };
+            RecordingBuilder b = new RecordingBuilder("Sections Only").WithRecordingId("sections-only")
+                .AddTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute,
+                    TrackSectionSource.Active, 1000.0, 1010.0, frames);
+            Assert.Equal(0, b.GetPointCount());
+
+            Recording rec = ScenarioWriter.MaterializeTree(new[] { b }).Recordings["sections-only"];
+            Assert.True(double.IsNaN(rec.ExplicitStartUT));
+            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(b.BuildTrajectoryNode(), rec);
+            Assert.Equal(1000.0, rec.StartUT, 6);
+        }
+
+        [Fact]
+        public void MaterializeTree_PointBuilder_KeepsItsFirstPointAsTheExplicitStart()
+        {
+            RecordingBuilder b = new RecordingBuilder("Points").WithRecordingId("points")
+                .AddPoint(500.0, 0, 0, 100).AddPoint(510.0, 0, 0.1, 200);
+
+            Recording rec = ScenarioWriter.MaterializeTree(new[] { b }).Recordings["points"];
+            Assert.Equal(500.0, rec.ExplicitStartUT, 6);
         }
     }
 }

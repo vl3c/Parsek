@@ -688,7 +688,8 @@ namespace Parsek
         // two-position solve once, with its flown physics points on its body (an Absolute
         // section's frames, a Relative section's body-fixed frames, never its anchor-local
         // frames; never an on-rails or predicted span), each section's points clipped to the
-        // span the line's de-duplication kept, and the line's engine and RCS events around it.
+        // span the line's de-duplication kept, and the line's engine, RCS, separation and dock
+        // events around it.
         // A refusal leaves the coast to the held altitude and the structural tier.
         private static void MeasureCoast(Ctx ctx, Item c)
         {
@@ -730,7 +731,7 @@ namespace Parsek
             c.MeasuredLast = m.HasLast ? m.Last : m.First;
         }
 
-        // The line's engine and RCS part events within the usable-point clearance of
+        // The line's engine, RCS, separation and dock part events within the usable-point clearance of
         // [start, end], from one sorted list built on first use (binary search, no rescan).
         private static List<double> ThrustEventsNear(Ctx ctx, double start, double end)
         {
@@ -755,10 +756,14 @@ namespace Parsek
             return near;
         }
 
+        // An event that can move the vessel off its coast's conic (4.8.1): engine and RCS
+        // events, and the separation and dock events whose impulse does the same (a decoupler's
+        // ejection force, a port's push, the mass a dock joins).
         private static bool IsThrustEvent(PartEventType t)
             => t == PartEventType.EngineIgnited || t == PartEventType.EngineShutdown
                || t == PartEventType.EngineThrottle || t == PartEventType.RCSActivated
-               || t == PartEventType.RCSStopped || t == PartEventType.RCSThrottle;
+               || t == PartEventType.RCSStopped || t == PartEventType.RCSThrottle
+               || t == PartEventType.Decoupled || t == PartEventType.Undocked || t == PartEventType.Docked;
 
         // The line ends on the ground (Destroyed, Landed, Splashed) at the end of this coast,
         // and the predicted conic in it has its periapsis under the atmosphere top or, on an
@@ -944,7 +949,11 @@ namespace Parsek
         /// radius margin (<see cref="MeasuredOrbit.CompareRadius"/>): bound when closed and the
         /// apoapsis is inside the SOI, escaping when open or the apoapsis is past it; the
         /// periapsis under the surface, in the air, or clear of the floor. A reading inside the
-        /// margin leaves that axis unknown.
+        /// margin leaves that axis unknown, except a periapsis inside the surface's margin on a
+        /// body with air, which is under the floor either way (UnderFloor: falling, depth
+        /// unknown). Near a parabola the sign of 1 / a is noise: inside the band the radius
+        /// floor carries to 1 / a (<see cref="NearParabolicInvSmaBand"/>) the orbit is escaping
+        /// only when even the band's closed end puts the apoapsis past the SOI, else unknown.
         /// </summary>
         internal static ProfileOrbit FromMeasured(MeasuredOrbit.Elements m, RecordingOptimizer.BodyFacts f, string body)
         {
@@ -962,9 +971,7 @@ namespace Parsek
             o.PeriapsisAltitude = m.PeriapsisRadius - radius;
             if (!f.Known) return o;
             double soi = double.IsNaN(f.SoiRadius) || f.SoiRadius <= 0 ? double.PositiveInfinity : f.SoiRadius;
-            MeasuredOrbit.MarginReading apVsSoi = MeasuredOrbit.CompareRadius(m.ApoapsisRadius, soi);
-            if (!m.Closed || apVsSoi == MeasuredOrbit.MarginReading.Above) o.Energy = ProfileOrbitEnergy.Escaping;
-            else if (apVsSoi == MeasuredOrbit.MarginReading.Below) o.Energy = ProfileOrbitEnergy.Bound;
+            o.Energy = MeasuredEnergy(m, soi);
             double floor = f.Radius + Math.Max(0, f.AtmosphereDepth);
             MeasuredOrbit.MarginReading peVsSurface = MeasuredOrbit.CompareRadius(m.PeriapsisRadius, f.Radius);
             MeasuredOrbit.MarginReading peVsFloor = MeasuredOrbit.CompareRadius(m.PeriapsisRadius, floor);
@@ -972,7 +979,40 @@ namespace Parsek
             else if (peVsFloor == MeasuredOrbit.MarginReading.Above) o.Periapsis = ProfilePeriapsis.Clear;
             else if (peVsSurface == MeasuredOrbit.MarginReading.Above && peVsFloor == MeasuredOrbit.MarginReading.Below)
                 o.Periapsis = ProfilePeriapsis.InAir;
+            else if (f.AtmosphereDepth > 0 && peVsFloor == MeasuredOrbit.MarginReading.Below)
+                o.Periapsis = ProfilePeriapsis.UnderFloor;
             return o;
+        }
+
+        /// <summary>The half-width of the band around 1 / a = 0 inside which a measured orbit's
+        /// open or closed sign is noise: the radius floor <see cref="MeasuredOrbit.MarginFloorMeters"/>
+        /// carried to 1 / a by vis-viva at the periapsis (1 / a = 2 / r - v^2 / mu moves by
+        /// 2 dr / r^2 for a radius error dr), read at the periapsis radius, the smallest radius
+        /// of the orbit and so the widest band.</summary>
+        internal static double NearParabolicInvSmaBand(double periapsisRadius)
+            => periapsisRadius > 0 ? 2 * MeasuredOrbit.MarginFloorMeters / (periapsisRadius * periapsisRadius) : 0;
+
+        // The energy axis of a measured orbit (4.8.1). Outside the near-parabolic band: escaping
+        // when open or the apoapsis is past the SOI with its margin, bound when closed and the
+        // apoapsis is inside it, else unknown. Inside the band: escaping only when the band's
+        // closed end (the most bound 1 / a the noise allows) still puts the apoapsis past the
+        // SOI, else unknown.
+        private static ProfileOrbitEnergy MeasuredEnergy(MeasuredOrbit.Elements m, double soi)
+        {
+            double rp = m.PeriapsisRadius;
+            double invA = double.IsInfinity(m.SemiMajorAxis) || m.SemiMajorAxis == 0 ? 0 : 1.0 / m.SemiMajorAxis;
+            double band = NearParabolicInvSmaBand(rp);
+            if (band > 0 && !double.IsNaN(invA) && Math.Abs(invA) <= band)
+            {
+                double hi = invA + band;
+                double apMin = hi > 0 ? 2.0 / hi - rp : double.PositiveInfinity;
+                return MeasuredOrbit.CompareRadius(apMin, soi) == MeasuredOrbit.MarginReading.Above
+                    ? ProfileOrbitEnergy.Escaping : ProfileOrbitEnergy.Unknown;
+            }
+            MeasuredOrbit.MarginReading apVsSoi = MeasuredOrbit.CompareRadius(m.ApoapsisRadius, soi);
+            if (!m.Closed || apVsSoi == MeasuredOrbit.MarginReading.Above) return ProfileOrbitEnergy.Escaping;
+            if (apVsSoi == MeasuredOrbit.MarginReading.Below) return ProfileOrbitEnergy.Bound;
+            return ProfileOrbitEnergy.Unknown;
         }
 
         /// <summary>The two-axis orbit facts of stored elements around a body (the axes through

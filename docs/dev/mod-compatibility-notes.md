@@ -136,6 +136,16 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   `GhostFxEmissionProbe.cs` logs the MEASURED mean particle velocity direction of every cloned ghost
   engine FX instance (`[FxEmissionProbe] measured:`) - transform-axis assumptions were proven unreliable
   for smokeTrail prefabs; showroom fixtures stand upright, so angleFromDown ~0 = correct, ~180 = inverted.
+- Light effects (GHOST-WATERFALL-LIGHT-FX-MISSING): Waterfall builds a part's effects only in a
+  FLIGHT part's Start, so a prefab has none. `GhostVisualBuilder.WaterfallLightFx.cs` rebuilds the
+  LIGHT-driven ones (a lamp's flare and beam) on a ghost lamp from the part's ModuleWaterfallFX config
+  and the `EFFECTTEMPLATE` library, behind `PartHasWaterfallModule`; the pure parse / integrator is
+  `WaterfallLightFxPlan.cs`. Only light and atmosphere-density controllers are modelled: an effect that
+  needs another controller, randomness, particles or a non-float modifier is left out with a logged
+  reason (an engine plume is never built this way). The shader comes through reflection on
+  `Waterfall.ShaderLoader.GetShader`, no compile-time reference. The effects are written only when the
+  lamp's level or, for a beam, the ghost's air density moves; reentry FX and ghost length skip
+  `Waterfall_FX_` subtrees.
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)
 

@@ -14481,6 +14481,8 @@ log or it reds on the absence.
 
 ## ~~DISASSEMBLED-VESSEL-TERMINAL-STATE: a vessel whose last part is pocketed in EVA construction ends its recording as `TerminalState.Destroyed`, indistinguishable from a crash~~ [RAISED 2026-09-02 alongside the inventory KIND ruling. APPROVED IN PRINCIPLE by the operator. BLOCKED 2026-09-06 on a fixture-corpus ruling; RULED and FIXED 2026-09-06 on branch `disassembled-terminal-state` - shipped at generation 4, no bump]
 
+**REOPENED AND RE-FIXED 2026-12-08** (branch `claude/project-thread-8o36ux-eva-multipart-pickup`, PR #3082; live todo SEALED-FATE-RULINGS-2026-11-30, the multi-part pick-up bullet). The in-tree pocket stamp below was never reached in a game: The pocket classifier's witness, a dying part whose `protoPartSnapshot.partRef` is the held `CurrentCargoPart`, is FALSE at `onVesselWillDestroy` for every pick-up (KSP 1.12.5 IL): `PickupPart` builds the cargo part from a fresh snapshot S of the hovered part, but its `BackupPart(hoveredPart, null, true)` then runs `new ProtoPartSnapshot(part, ...)`, whose constructor points `hoveredPart.protoPartSnapshot` at a snapshot whose `partRef` is the hovered part itself, all before `Die()`. So this fix was inert in a live game (its xUnit cells drove the pure decision with the witness set by hand), and every pick-up still read Destroyed. The witness is now a Harmony scope around `PickupPart` (`EvaConstructionPickupScope`, `EvaConstructionPickupScopePatch`).
+
 **FIXED 2026-09-06. The ruling, first.** The operator ruled: **no schema
 generation bump.** A purely additive enum member renames no key, adds no field
 and changes no binary layout, so it is NOT a schema change - a gen-4 recording is

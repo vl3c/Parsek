@@ -191,8 +191,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The terminal reason of a foreign vessel whose last part the recorded kerbal picked up in
-        /// EVA construction (archived todo CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED).
+        /// The terminal reason of a foreign vessel stock removed because the recorded kerbal picked
+        /// one of its parts up in EVA construction (archived todo
+        /// CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED).
         /// </summary>
         internal const string ConstructionPickupTerminalReason = "ForeignConstructionPickup";
 
@@ -200,8 +201,8 @@ namespace Parsek
         internal const string ConstructionPickupLogReason = "foreign-part-picked-up";
 
         /// <summary>
-        /// The pick-up of a foreign loose part in EVA construction: the vessel's last part went
-        /// into the kerbal's hand and stock killed the vessel. A
+        /// The pick-up of a foreign loose part in EVA construction: the part went into the
+        /// kerbal's hand and stock killed its vessel (with any other parts it had). A
         /// <see cref="SegmentEventType.PartRemoved"/> like a detach; only the action differs.
         /// </summary>
         internal static SegmentEvent BuildConstructionPickupSegmentEvent(

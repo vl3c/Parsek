@@ -16048,6 +16048,89 @@ namespace Parsek.InGameTests
                 "TerminalOrbitBody stale-cache heal verified: body Mun -> Kerbin");
         }
 
+        [InGameTest(Category = "FinalizeBackfill", Scene = GameScenes.FLIGHT,
+            Description = "TERMINAL-ORBIT-OLDER-THAN-LAST-BURN: an Orbiting leaf whose last orbit segment precedes a burn keeps no pre-burn terminal orbit")]
+        public void TerminalOrbitBackfill_BurnAfterLastSegment_LeftUnknown()
+        {
+            // ike-orbit-recorded's shape: an on-rails Ike hyperbola, then a capture burn and a
+            // park flown in points, ending Orbiting with no live vessel to capture.
+            var rec = new Recording
+            {
+                RecordingId = "runtime-burn-after-last-segment",
+                VesselName = "TestBurnAfterLastSegment",
+                VesselPersistentId = 0,
+                TerminalStateValue = TerminalState.Orbiting,
+                ExplicitStartUT = 1000,
+                ExplicitEndUT = 2200,
+            };
+            var seg = new OrbitSegment
+            {
+                startUT = 1000,
+                endUT = 2000,
+                bodyName = "Ike",
+                eccentricity = 1.138,
+                semiMajorAxis = -1230685,
+                epoch = 1000
+            };
+            rec.OrbitSegments.Add(seg);
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                startUT = 1000,
+                endUT = 2000,
+                checkpoints = new List<OrbitSegment> { seg }
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoPropulsive,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 2000,
+                endUT = 2020
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 2020,
+                endUT = 2200
+            });
+            rec.Points.Add(new TrajectoryPoint { ut = 2000, bodyName = "Ike", altitude = 40000 });
+            rec.Points.Add(new TrajectoryPoint { ut = 2200, bodyName = "Ike", altitude = 40000 });
+
+            var captured = new List<string>();
+            var priorSink = ParsekLog.TestSinkForTesting;
+            try
+            {
+                ParsekLog.TestSinkForTesting = line =>
+                {
+                    captured.Add(line);
+                    priorSink?.Invoke(line);
+                };
+
+                ParsekFlight.FinalizeIndividualRecording(rec, 2200, isSceneExit: false);
+            }
+            finally
+            {
+                ParsekLog.TestSinkForTesting = priorSink;
+            }
+
+            InGameAssert.IsTrue(string.IsNullOrEmpty(rec.TerminalOrbitBody),
+                $"A segment a burn follows must not become the terminal orbit, got body={rec.TerminalOrbitBody ?? "(null)"} sma={rec.TerminalOrbitSemiMajorAxis}");
+            InGameAssert.IsTrue(captured.Any(line => line.Contains("[INFO][TerminalOrbit]")
+                    && line.Contains("runtime-burn-after-last-segment")
+                    && line.Contains("lastBurnEndUT=2020.00")
+                    && line.Contains("left unknown")),
+                "Expected the TerminalOrbit decline line");
+            InGameAssert.IsFalse(captured.Any(line => line.Contains("[WARN]")
+                    && line.Contains("terminal orbit refresh declined")
+                    && line.Contains("runtime-burn-after-last-segment")),
+                "A designed unknown end orbit must not Warn");
+
+            ParsekLog.Verbose("TestRunner",
+                "TerminalOrbit burn-after-last-segment decline verified");
+        }
+
         // ======================= BackgroundRecorderSeedSkip (#265) =======================
 
         [InGameTest(Category = "BackgroundSeeder", Scene = GameScenes.FLIGHT,

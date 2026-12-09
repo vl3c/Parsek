@@ -587,6 +587,14 @@ namespace Parsek.Tests
                         if (l.Plan == null) continue;
                         if (l.ExcludedSpans.Count == 0 && !MissionPhaseAnalyzer.PhasesTile(l.Plan, out string why))
                             problems.Add(fixture + "/" + l.LineId + ": " + why);
+                        // The phases reach both ends of the line (a child line's first half
+                        // second before its first section included).
+                        if (l.ExcludedSpans.Count == 0 && l.Plan.Phases.Count > 0
+                            && (Math.Abs(l.Plan.Phases[0].StartUT - l.Plan.StartUT) > 1e-6
+                                || Math.Abs(l.Plan.Phases[l.Plan.Phases.Count - 1].EndUT - l.Plan.EndUT) > 1e-6))
+                            problems.Add(fixture + "/" + l.LineId + string.Format(CultureInfo.InvariantCulture,
+                                ": phases span {0:F2}..{1:F2}, line {2:F2}..{3:F2}", l.Plan.Phases[0].StartUT,
+                                l.Plan.Phases[l.Plan.Phases.Count - 1].EndUT, l.Plan.StartUT, l.Plan.EndUT));
                     }
                     foreach (MissionProfileLine l in MissionProfileLineBuilder.All(b.Profile.Lines))
                         if (l.Plan != null)

@@ -22,18 +22,23 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    the stock Cancel button say why.
 4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
    removes that kerbal, unless a committed flight carried them; then they come back exactly as made
-   (trait, level, courage, stupidity, veteran, badass).
+   (trait, level, courage, stupidity, veteran, badass), also when stock's applicant pool has since
+   offered someone with the same name: that applicant becomes the made kerbal.
 5. **Hack Gravity is not available in a Parsek game.** The toggle and slider do nothing and a
    screen message says so; gravity that was already hacked when the game loads is put back.
 6. **`/switch <name>` follows the same rules as every other way to change vessel:** it never
    opens a ghost or the camera drone, never opens a vessel a committed future flight claims,
-   opens the vessel you named, and in flight asks Merge / Discard first when you are recording.
+   opens the vessel you named, and in flight asks Merge / Discard first when you are recording,
+   whatever the far-switch option says (the alarm Jump the same). In the moments while a flight
+   loads or switches, `/switch` says to try again instead of reloading the flight.
 7. **Rendezvous never parks you beside a ghost or the camera drone.** Real targets work as in
    stock.
 8. **Kill all comets leaves alone any comet a committed future flight grabs.**
-9. **A Set Orbit, Set Position or Rendezvous to another planet is marked in the recording** the
-   way a same-planet teleport already is, so the recording never reads the jump as a transfer
-   and never cuts inside it.
+9. **A player's Set Orbit, Set Position or Rendezvous (and the console `/rendezvous`) asks
+   first and takes the game off the Parsek timeline** (owner request 2026-12-08,
+   `design-teleport-test-mode.md`): nothing after it is recorded, and loading the return save
+   comes back. A teleport another caller makes (a mod, Parsek's own tools) is still marked in
+   the recording, so the recording never reads the jump as a transfer and never cuts inside it.
 10. Every other action of the menu is allowed as stock does it (section 3).
 
 ## 2. Traced scenarios
@@ -54,6 +59,27 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
   vessel by its index in the live list (which does). Two ghosts listed before the target used to
   open the vessel two places later. Now the ghosts are stripped before stock takes the index, the
   Fly intent is armed and a claimed vessel is refused, as for the alarm Jump (GC-13).
+- **Create kerbal, rewind, applicant with the same name.** Day 10: the menu makes Jeb2 Kerman
+  (Pilot, level 3); a flight on day 12 carries him and is committed. Rewind to day 5: Jeb2 is not
+  on the loaded roster, so stock's applicant generator, which shares the Create screen's name
+  generator and avoids only names on the roster now, may offer an Engineer level 0 Jeb2. When the
+  clock reaches day 10 the reached-hire pass promotes that applicant and gives him the creation
+  row's stats (`KerbalsModule.PromoteReachedCommittedHires`, `restoreMadeStats`), so the day-12
+  flight's Jeb2 is the Pilot he was made as. If the player hires that applicant before day 10 the
+  hire is a live action by name: the later-captured hire owns the name (`PurchaseStateRule`), the
+  day-10 row is "already owned" and charges and makes nothing. The made stats go only to the row
+  the clock reached when that row is the creation row (`KerbalsModule.ReachedCreationRow`; the
+  crossing hands the reached rows, not their names, to the hire pass), so a load of a day-6 save
+  that crosses the player's day-7 hire keeps his Engineer, never the made Pilot.
+- **Mining with Infinite propellant on, then a supply route.** Stock's `ResourceConverter`
+  skips its whole input check under Infinite propellant (and the ElectricCharge input under
+  Infinite electricity), so an ISRU makes fuel from no ore. The recorder marks every harvest
+  window open while either cheat is on (`RouteHarvestWindow.FreeInputsCheat`, sparse key
+  `freeInputsCheat`, not hashed), and the route analysis credits none of that window's harvest
+  nor a boundary it bridges (`RouteHarvestAnalysis.ComputeHarvestedTotals`). The gain then has no
+  witnessed source, so the route is refused as cargo gained with no recorded source, the detail
+  saying a harvest made with the cheat on is not counted. The flight, its ghost and its
+  recording are untouched.
 - **Kill all comets at the Space Center.** A committed flight grabs comet C on day 30; it is
   still live in its pre-claim form today. Killing it would destroy C and the day-30 spawn would
   bring it back: a time paradox. Now C is kept (`ClaimedVesselDisposalGate.IsHeldLive`, the GC-2
@@ -76,11 +102,14 @@ Reset weights (allowed; Clear current heals at the next ledger pass), Regenerate
 
 Flight, recording, ghosts and saves: Pause on unpack (does nothing outside the Unity editor),
 Unbreakable joints / No crash damage / Ignore max temperature / Infinite propellant / Infinite
-electricity (allowed: a ghost replays what was recorded), biomes / part clipping / loose
-attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (seam,
-rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
+electricity (allowed: a ghost replays what was recorded; a harvest made with either on is not
+credited to a supply route, section 2), biomes / part clipping / loose
+attachment / EVA construction and inventory limits (allowed), Set Orbit / Set Position (player
+presses: the teleport test mode, rule 9), Rendezvous (rule 7, rule 9), Hack Gravity (rule 5), spawn comet and comet visuals
 (allowed), Kill all comets (rule 8), Object thrower (allowed: not vessels), physics sliders
-(allowed), Database reload (allowed; button disabled in flight and the editor), Missions screens
+(allowed), Database reload (allowed; button disabled in flight and the editor; at the Space
+Center live KSC ghosts survive the prefab rebuild and later ghosts build from the new prefabs,
+proven live by lane `CHEATDB-1` `2026-12-08_2155`, section 5), Missions screens
 (Parsek is off in mission mode), `/switch` (rule 6), `/targetv` (allowed: ghosts are targetable
 by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment` `/stacktrace`
 `/settingsload` `/settingssave` (read-only).
@@ -93,10 +122,11 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
 | Max tech | `Patches/FreeTechUnlockCapturePatch.cs` (`BuildPrefixState`, `RestorePurchasedParts`) |
 | 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`, `EvaluateRebuildReserve`) |
-| 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys) |
-| 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake` |
+| 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys), `Crew/KerbalsModule.Roster.cs` (`PromoteReachedCommittedHires`: made again, or a same-named applicant given the made stats) |
+| 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake`; gravity changed by another path: `GravityHackDetector.CheckBodyGravity` at every recording start (`FlightRecorder.StartRecording`), log only |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
-| 9 | `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`) |
+| 3 (Infinite propellant / electricity) | `Recording/FlightRecorder.cs` (`MarkOpenHarvestWindowIfFreeInputsCheat`), `Logistics/RouteHarvestCapture.cs` (`ShouldMarkFreeInputsCheat`), `Logistics/RouteHarvestAnalysis.cs` (`ComputeHarvestedTotals`, `FreeInputsCheatDetailNote`) |
+| 9 | `Controllers/CheatTeleportTestMode.cs`, `Patches/CheatTeleportTestModePatches.cs` (player teleports); `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`, other callers) |
 
 Parsek's own automation uses some of the same stock entry points and stays working: the
 `PlaceBeside` verb calls `SetShipOrbitRendezvous` with real targets only (RSQ-5), the part-parity
@@ -112,14 +142,26 @@ xUnit: `CheatCurrencyLedgerTests`, `LiveOnlyIncomeTests`, `CheatKerbalCreationTe
 (every patch bound on real KSP, funds / science / reputation cheats each file one live-only row
 and no adjustment, the Hack Gravity widget leaves gravity alone, the Regenerate decision over the
 live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-cheat-menu-blocks`.
+In game, category `CheatMenuFollowUps` (SPACECENTER): a home-body `GeeASL` changed outside Hack
+Gravity is reported by the recording-start check, and stock's Database reload run step for step
+with a KSC ghost alive raises no Parsek exception, error or warning, keeps every ghost renderer's
+mesh and material, and the KSC ghosts rebuild after a teardown; flown by lane
+`CHEATDB-1-database-reload-ksc-ghosts` (live-proven 2026-12-08, `2026-12-08_2155` PASS 2 / 0
+after the first flight's PARSEK-FAIL on the cell's own problem count; todo
+CHEAT-DATABASE-RELOAD-KSC-GHOSTS closed). The Infinite propellant / electricity
+route refusal has no lane yet: it needs a harvest flight (a MINE-5a / MINE-5b or H38 host) flown
+with the cheat on, then a route analysis that reads `harvest-free-inputs-cheat`.
 
 ## 6. Known limits
 
 - An on-rails coast-to-coast teleport to another body (`CrossBodyHandledBySoi`) spans zero time,
   so it writes no seam; split rules 1 and 2 keep it one row, but rules 3 and 4 read the body change
   as an SOI reach (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
-- `/switch` in flight with stock's `CanSwitchVesselsFar = false`, or in the frames before
-  `FlightGlobals.ready`, can reach stock's forced switch without the Merge / Discard question, as
-  the alarm Jump can.
-- Infinite propellant / electricity during a flight a supply route is built from may let the
-  route repeat converter output its inputs never paid for (inferred, not traced).
+- Gravity changed by something other than Hack Gravity (a mod writing a body's `GeeASL` or
+  `PhysicsGlobals.GravitationalAcceleration`, or stock's legacy IMGUI debug toolbar, which sets the
+  current body's `GeeASL` to 0.01 but is added to no scene) is not refused, since it may be a
+  mod's own design: each recording start compares every body's `GeeASL` with the planetary
+  system prefab's and the constant with stock's 9.80665, and logs one `[GravityHack]` WRN per
+  distinct change (`Gravity differs from the stock planetary system`). A planet pack that edits
+  the prefab at load reads as unchanged. Stock's physics cfg cannot change gravity: `gravParameter`
+  is recomputed from those two every frame and the constant is never read from a cfg.

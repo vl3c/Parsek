@@ -790,6 +790,13 @@ the updates below record how each verb arrived.
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
 
+> Update (CheatTeleport, 2026-12-08): one ADDITIVE verb, `CheatTeleport op=orbit body= sma=
+> [confirm=]`, taking the table to **74 implemented / 4 reserved** (FrameProbe took it to 73). A player's Set Orbit teleport
+> through the teleport test mode's player scope and intercept, so its confirm dialog opens as for
+> the Alt+F12 button; `confirm=1` presses Teleport and answers once the replay ran off the
+> timeline (todo CHEAT-TELEPORT-TEST-MODE, lane CHEAT-2). Full contract below
+> (`#### CheatTeleport`).
+
 > Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
 > table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
 > named non-active, unloaded vessel on the home world in FLIGHT: the one recovery a game makes
@@ -5772,6 +5779,47 @@ Pure half `TestCommandCleanVessel`, applier `ParsekTestCommandAddon.CleanVessel.
 `TestCommandCleanVesselTests`, mirrored by `CleanVesselSourceSyncTests`
 (`CLEANVESSEL_REASONS`, `validate_clean_vessel_step`).
 
+#### CheatTeleport (additive; a player Set Orbit teleport through the teleport test mode)
+
+**Why.** The teleport test mode (`docs/dev/design-teleport-test-mode.md`) takes over a teleport
+only when a stock player entry point called it: the Alt+F12 Set Orbit / Rendezvous / Set Position
+buttons and the console's `/rendezvous` open a player scope around their own body, and the
+`FlightGlobals` intercepts act only inside it. A direct `SetShipOrbit` (PlaceBeside) stays outside
+it on purpose. A lane needs the player path to drive the dialog, the entry, the inert reload, the
+replay and the return.
+
+**Grammar.** `cmd=CheatTeleport op=orbit body=<body name> sma=<metres> [confirm=0|1]`, issued in
+FLIGHT. `op=orbit` is the Set Orbit page with eccentricity, inclination and the angles 0 (a
+circular equatorial orbit). Arg reasons (deterministic): `cheatteleport-op-arg-missing` /
+`-op-arg-invalid`, `-body-arg-missing`, `-sma-arg-missing` / `-sma-arg-invalid` (not a positive
+finite invariant-culture number), `-confirm-arg-invalid`. `confirm` defaults to 0.
+
+**Behavior.** Refuses, gate-class, before any side effect: no active vessel
+(`cheatteleport-no-active-vessel`), no body of that `bodyName` / `name` (`-body-not-found`), an
+`sma` not above the radius plus the atmosphere depth (`-sma-below-surface`), Parsek inert in this
+game (`-not-intercepted`: the intercept would let stock teleport at once). Otherwise opens
+`CheatTeleportPlayerScope` with the label `Set Orbit button (seam)` and calls
+`FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0, sma, 0, 0, 0, 0, 0)` in a try / finally that
+closes it. A refusal at the intercept (rule 7) answers REJECTED `cheatteleport-refused`; a call
+that opened no dialog `-not-intercepted`. It logs `cheatteleport intercepted: dialog=shown vessel=
+op= body= bodyIndex= sma= confirm= ut=`. `confirm=0` answers OK at once with the dialog left open.
+`confirm=1` finds `ParsekCheatTeleportConfirm`, presses its `Teleport` button through
+`DialogGUIButton.OptionSelected` (`cheatteleport confirm pressed: button= outcomeSeq=`) and polls
+`CheatTeleportTestMode.OutcomeSeq` / `LastOutcome`: `replayed` answers OK; `refused:<reason>`
+ERROR `cheatteleport-entry-refused`; `entry-failed:<what>` or `intent-dropped:<verdict>`
+`-entry-failed`; `replay-failed:<why>` or `replay-gave-up` `-replay-failed`; the main menu
+`-returned-to-menu`; the budget `-timeout`. A dialog or button not found is ERROR
+`-dialog-missing` (the dialog is dismissed).
+
+**Phases.** TWO-PHASE with `confirm=1` (single-phase with `confirm=0`), `RequiresFlight`, 240 s
+(`TestCommandCheatTeleport.BudgetSeconds`, unmeasured), refused while a load or a merge journal
+is in flight, world-mutating tail role, `recording` post-mission role. OK payload in this order:
+`op body sma dialog confirmed`, plus `outcome vessel ut` when confirmed. Lines `cheatteleport
+complete: outcome= vessel= ut= elapsed=` / `cheatteleport failed: reason= ...` (Error),
+`cheatteleport rejected reason=` (Warn). Pure half `TestCommandCheatTeleport`, applier
+`ParsekTestCommandAddon.CheatTeleport.cs`, xUnit `TestCommandCheatTeleportTests`, mirrored by
+`CheatTeleportSourceSyncTests` (`CHEATTELEPORT_REASONS`, `validate_cheat_teleport_step`).
+
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
 **Why.** Owner ruling 2026-10-24: a kerbal leaving an external command seat ends as a vehicle and
@@ -6480,6 +6528,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `RealSpawn` | 120 s | TWO-PHASE, the `TimeJump` size: the row press runs the epoch-shift jump synchronously and the wait is the playback loop's spawn at the new UT; NOT a `DEFERRED_SEAM_VERB` |
 | `Recover` | 120 s | TWO-PHASE, the `ExitToSpaceCenter` size: stock's save, the Space Center load and the 8-frame delay before `VesselRetrieval.recoverVessels`; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
+| `CheatTeleport` | 240 s | TWO-PHASE with `confirm=1`: the return save's write, the entry reload's flight start, stock's PostInit and the unpack wait (at most 10 s); unmeasured; NOT a `DEFERRED_SEAM_VERB` |
 | `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |

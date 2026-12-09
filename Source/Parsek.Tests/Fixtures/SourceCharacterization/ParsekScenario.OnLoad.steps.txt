@@ -1,6 +1,7 @@
 ## Cold
 classified early=Cold refined=Cold
 call ParsekScenario.ShouldKeepBackupHold
+call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
@@ -30,6 +31,7 @@ call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
 call ParsekScenario.ConsumeRewatchColdReturn
+call ParsekScenario.ConsumeOffTimelineColdReturn
 call LoadReconcilePolicy.ResolveColdReason
 call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
@@ -161,11 +163,13 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=completed
 
 ## PlainRewind
 classified early=PlainRewind refined=PlainRewind
 call ParsekScenario.ShouldKeepBackupHold
+call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
@@ -195,6 +199,7 @@ call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
 call ParsekScenario.ConsumeRewatchColdReturn
+call ParsekScenario.ConsumeOffTimelineColdReturn
 call LoadReconcilePolicy.ResolveColdReason
 call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
@@ -253,11 +258,13 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned
 
 ## ReFlyStart
 classified early=ReFlyStart refined=ReFlyStart
 call ParsekScenario.ShouldKeepBackupHold
+call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
@@ -287,6 +294,7 @@ call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
 call ParsekScenario.ConsumeRewatchColdReturn
+call ParsekScenario.ConsumeOffTimelineColdReturn
 call LoadReconcilePolicy.ResolveColdReason
 call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
@@ -409,11 +417,13 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 
 ## DiscardReFly
 classified early=DiscardReFly refined=DiscardReFly
 call ParsekScenario.ShouldKeepBackupHold
+call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
@@ -443,6 +453,7 @@ call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
 call ParsekScenario.ConsumeRewatchColdReturn
+call ParsekScenario.ConsumeOffTimelineColdReturn
 call LoadReconcilePolicy.ResolveColdReason
 call RewatchSession.OnScenarioLoad
 call LoadReconcilePolicy.ToLoadKind
@@ -570,11 +581,13 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 
 ## StockRevert
 classified early=InSession refined=StockRevert
 call ParsekScenario.ShouldKeepBackupHold
+call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
@@ -604,6 +617,7 @@ call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
 call ParsekScenario.ConsumeRewatchColdReturn
+call ParsekScenario.ConsumeOffTimelineColdReturn
 call LoadReconcilePolicy.ResolveColdReason
 call RewatchSession.OnScenarioLoad
 call KerbalLoadRepairDiagnostics.Begin
@@ -743,11 +757,13 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-revert
 
 ## QuickloadFlight
 classified early=InSession refined=QuickloadFlight
 call ParsekScenario.ShouldKeepBackupHold
+call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
@@ -777,6 +793,7 @@ call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
 call ParsekScenario.ConsumeRewatchColdReturn
+call ParsekScenario.ConsumeOffTimelineColdReturn
 call LoadReconcilePolicy.ResolveColdReason
 call RewatchSession.OnScenarioLoad
 call KerbalLoadRepairDiagnostics.Begin
@@ -900,11 +917,13 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 
 ## InSessionOther
 classified early=InSession refined=InSessionOther
 call ParsekScenario.ShouldKeepBackupHold
+call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
@@ -934,6 +953,7 @@ call SaveFileLoadIntent.TryConsume
 call InSessionStagedStateHandoff.DescribeForClassification
 call LoadReconcilePolicy.ClassifyEarly
 call ParsekScenario.ConsumeRewatchColdReturn
+call ParsekScenario.ConsumeOffTimelineColdReturn
 call LoadReconcilePolicy.ResolveColdReason
 call RewatchSession.OnScenarioLoad
 call KerbalLoadRepairDiagnostics.Begin
@@ -1055,5 +1075,6 @@ call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
+call ParsekScenario.LogOffTimelineReturnCheckIfPending
 timing phase=vessel-names-apply status=returned-scene-change
 

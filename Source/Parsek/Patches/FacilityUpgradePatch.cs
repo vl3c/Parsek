@@ -78,10 +78,11 @@ namespace Parsek.Patches
         /// (<see cref="FacilityUpgradeSpendPatch"/>) before stock's debit: blocked while a
         /// committed future level change that holds the Upgrade is ahead (a Rebuild, or an
         /// upgrade row with no capture number; an ordinary numbered upgrade ahead is left to
-        /// the purchase state rule, owner ruling 2026-12-06), or a committed future
+        /// the purchase state rule, owner ruling 2026-12-06), or a paid committed future
         /// repair covers the current destruction of one of its buildings, because the
         /// upgrade's free <c>ResetStructures</c> would repair it now and rewrite that repair
-        /// (FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR). It reads
+        /// (FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR); a free covering repair is
+        /// left to the walk's intact rule (owner ruling 2026-12-08). It reads
         /// <see cref="StockUiReservationPredicates.FacilityUpgradeBlockers"/>, the rows the
         /// facility menu's greyed Upgrade button reads through
         /// <see cref="StockUiDecorationQuery.ForFacilityMenu"/> (the pairing rule), and shows
@@ -108,6 +109,22 @@ namespace Parsek.Patches
             int leftToRule = StockUiReservationPredicates.FacilityUpgradesLeftToPurchaseRule(index, facilityId, nowUT);
             if (blockers.Count == 0)
             {
+                var freeRepairs = StockUiReservationPredicates.FreeRepairsLeftToFacilityUpgrade(index, buildings, nowUT);
+                if (freeRepairs.Count > 0)
+                {
+                    // A wrecked building whose only covering repairs are free (owner ruling
+                    // 2026-12-08): the upgrade's structure reset repairs it now and the walk
+                    // finds it intact at each of them, so nothing is charged twice.
+                    var firstFree = freeRepairs[0];
+                    ParsekLog.Info(Tag,
+                        $"Allowing facility upgrade: '{facilityId}' - {leftToRule.ToString(ic)} committed future " +
+                        $"upgrade row(s) left to the purchase state rule and {freeRepairs.Count.ToString(ic)} free " +
+                        "committed future repair(s) covering the destruction left to the intact rule (the upgrade's " +
+                        "structure reset repairs it now; the later repair finds it intact), first building=" +
+                        $"'{firstFree.Key}' ut={firstFree.UT.ToString("F0", ic)}; no committed future Rebuild, " +
+                        $"unnumbered upgrade or paid covering repair (nowUT={nowUT.ToString("F0", ic)})");
+                    return false;
+                }
                 if (leftToRule > 0)
                 {
                     // An upgrade earlier than the timeline's (owner ruling 2026-12-06): charged
@@ -160,7 +177,7 @@ namespace Parsek.Patches
                 var lastRepair = repairs[repairs.Count - 1];
                 ParsekLog.Info(Tag,
                     $"Blocking facility upgrade: '{facilityId}' - no committed future level change holds the upgrade; " +
-                    $"{repairs.Count.ToString(ic)} committed future repair(s) cover a destruction the upgrade's free " +
+                    $"{repairs.Count.ToString(ic)} paid committed future repair(s) cover a destruction the upgrade's free " +
                     $"structure reset would repair now, first building='{first.Key}' ut={first.UT.ToString("F0", ic)} " +
                     $"last ut={lastRepair.UT.ToString("F0", ic)} nowUT={nowUT.ToString("F0", ic)} " +
                     $"repairs={repairs.Count.ToString(ic)} leftToPurchaseRule={leftToRule.ToString(ic)}");

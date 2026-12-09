@@ -77,6 +77,51 @@ namespace Parsek
             }
         }
 
+        /// <summary>The live KSC ghost GameObjects, primary plus overlap (in-game tests only).</summary>
+        internal List<GameObject> LiveGhostObjectsForTesting()
+        {
+            var objects = new List<GameObject>();
+            if (kscGhosts != null)
+                foreach (var state in kscGhosts.Values)
+                    if (state != null && state.ghost != null)
+                        objects.Add(state.ghost);
+            if (kscOverlapGhosts != null)
+                foreach (var list in kscOverlapGhosts.Values)
+                    if (list != null)
+                        foreach (var state in list)
+                            if (state != null && state.ghost != null)
+                                objects.Add(state.ghost);
+            return objects;
+        }
+
+        /// <summary>
+        /// Tears down every KSC ghost, primary and overlap, the way an inactive timeline
+        /// does, so the next playback frame builds each one again from the current part
+        /// prefabs (in-game tests only: the Database reload cell, todo
+        /// CHEAT-DATABASE-RELOAD-KSC-GHOSTS). Returns how many primary ghosts it removed.
+        /// </summary>
+        internal int DestroyAllGhostsForRebuildForTesting()
+        {
+            var indices = new List<int>(kscGhosts.Keys);
+            for (int k = 0; k < indices.Count; k++)
+            {
+                int i = indices[k];
+                DestroyKscGhost(kscGhosts[i], i);
+                kscGhosts.Remove(i);
+                loggedGhostSpawn.Remove(i);
+            }
+            var overlapIndices = new List<int>(kscOverlapGhosts.Keys);
+            for (int k = 0; k < overlapIndices.Count; k++)
+            {
+                DestroyAllKscOverlapGhosts(overlapIndices[k]);
+                kscOverlapGhosts.Remove(overlapIndices[k]);
+            }
+            ParsekLog.Info("KSCGhost",
+                $"Test teardown: destroyed {indices.Count.ToString(CultureInfo.InvariantCulture)} KSC ghost(s) " +
+                $"and the overlap sets of {overlapIndices.Count.ToString(CultureInfo.InvariantCulture)} recording(s) for a rebuild");
+            return indices.Count;
+        }
+
         // Reusable scratch buffer for ReapOrphanedKscGhosts so the per-frame
         // reconciliation does not allocate in the steady (nothing-to-reap) state.
         private readonly List<int> orphanGhostScratch = new List<int>();

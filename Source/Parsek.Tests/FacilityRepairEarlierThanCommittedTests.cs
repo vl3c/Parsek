@@ -199,41 +199,190 @@ namespace Parsek.Tests
             Assert.Equal(96000.0, WalkFunds(ledger).GetRunningBalance(), 3);
         }
 
-        // The free repair stock's Upgrade makes (ResetStructures) on the committed timeline:
-        // the player may now repair first (paying), after which the building is intact, the
-        // covering repair no longer covers anything and an Upgrade is no longer held by it
-        // (todo FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR stays open for the
-        // upgrade straight away).
+        // The free repair stock's Upgrade makes (ResetStructures) on the committed timeline
+        // holds neither Repair nor Upgrade (owner ruling 2026-12-08). Repairing first is still
+        // allowed: it is paid now, the later free repair is then not counted, and the later
+        // upgrade stays counted until the player buys it.
         [Fact]
-        public void AFreeRepairThatCameWithALevelChange_RepairFirst_ThenTheUpgradeIsNoLongerHeldByIt()
+        public void AFreeRepairThatCameWithALevelChange_RepairFirst_IsAllowed_AndTheUpgradeStaysCounted()
         {
             var ledger = Seeds(500000f);
             ledger.Add(Destroy(0.5 * Year, 5));
             var freeRepair = Repair(3 * Year, 9, 0f);
-            var upgrade = new GameAction
-            {
-                UT = 3 * Year, CaptureSequence = 10, Type = GameActionType.FacilityUpgrade,
-                FacilityId = Vab, ToLevel = 2, FacilityCost = 150000f
-            };
+            var upgrade = UpgradeRow(3 * Year, 10);
             ledger.Add(freeRepair);
             ledger.Add(upgrade);
             double now = 1 * Year;
             var index = IndexOf(ledger);
 
-            Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Down(), now));
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Down(), now));
             Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(index, now, Vab, Down(), false, Fmt).Blocked);
 
             ledger.Add(Repair(now, 20, 4000f));
-            var intact = new List<FacilityRepairCapture.BuildingRepairInput>
-            {
-                new FacilityRepairCapture.BuildingRepairInput { BuildingId = VabBuilding, IsDestroyed = false, RepairCost = 4000f }
-            };
             index = IndexOf(ledger);
-            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, intact, now));
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Intact(), now));
             WalkFunds(ledger);
             Assert.Equal(GameActionNotCountedReason.FacilityAlreadyIntact, freeRepair.NotCountedReason);
             Assert.True(upgrade.Effective);
             Assert.Equal(500000.0 - 4000.0 - 150000.0, WalkFunds(ledger).GetRunningBalance(), 3);
+        }
+
+        // ================================================================
+        // Owner ruling 2026-12-08: an upgrade earlier than the committed one, over a free
+        // covering repair (todo FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
+        // ================================================================
+
+        private static GameAction UpgradeRow(double ut, long cseq, float cost = 150000f) => new GameAction
+        {
+            UT = ut, CaptureSequence = cseq, Type = GameActionType.FacilityUpgrade,
+            FacilityId = Vab, ToLevel = 2, FacilityCost = cost
+        };
+
+        private static List<FacilityRepairCapture.BuildingRepairInput> Intact() =>
+            new List<FacilityRepairCapture.BuildingRepairInput>
+            {
+                new FacilityRepairCapture.BuildingRepairInput { BuildingId = VabBuilding, IsDestroyed = false, RepairCost = 4000f }
+            };
+
+        // catches: the Upgrade held by its own later free repair (the old rule held it for a
+        // covering repair of any cost), a walk that charges the early upgrade and the old one,
+        // or a later free repair the walk counts again after the early upgrade repaired the
+        // building. Stock's UpgradeFacility runs ResetStructures (DestructibleBuilding.Reset:
+        // intact, not destroyed) before SetLevel, so the early click writes a free repair row
+        // and the upgrade row together, as the recorder does.
+        [Theory]
+        [InlineData(4.0, 4.0, "Upgraded to level 2 on D40 and repaired on D40")]
+        [InlineData(3.0, 4.0, "Repaired on D30 and upgraded to level 2 on D40")]
+        public void UpgradedEarly_OverAFreeCoveringRepair_IsAllowed_PaidOnce_TheLaterRowsAreNotCounted(
+            double repairYear, double upgradeYear, string fact)
+        {
+            double repairUT = repairYear * Year, upgradeUT = upgradeYear * Year;
+            var ledger = Seeds(500000f);
+            ledger.Add(Destroy(0.5 * Year, 5));
+            var laterRepair = Repair(repairUT, 9, 0f);
+            var laterUpgrade = UpgradeRow(upgradeUT, 10);
+            ledger.Add(laterRepair);
+            ledger.Add(laterUpgrade);
+            double now = 1 * Year;
+            var index = IndexOf(ledger);
+
+            // One predicate: the menu, the UpgradeFacility refusal and its text read the blockers.
+            Assert.Empty(StockUiReservationPredicates.FacilityUpgradeBlockers(index, Vab, Down(), now));
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Down(), now));
+            Assert.Single(StockUiReservationPredicates.FreeRepairsLeftToFacilityUpgrade(index, Down(), now));
+            // Rebuild stays held as before (every level change and every covering repair).
+            Assert.True(StockUiReservationPredicates.IsFacilityRebuildBlocked(index, Vab, Down(), now));
+            var d = StockUiDecorationQuery.ForFacilityMenu(index, now, Vab, Down(), replaying: false, formatDate: Fmt);
+            Assert.False(d.Marked || d.Blocked);
+            Assert.Equal(StockUiDecorationKind.None, d.Kind);
+            Assert.Equal(fact + " on timeline. You can upgrade earlier: it repairs the building now, and the later "
+                + "upgrade and repair are then not charged.", d.Note);
+            Assert.StartsWith(fact, StockUiReservationPredicates.NoteFacilityUpgrade(index, Vab, Down(), now, Fmt));
+            // Free money now: the 150k reserved for the later upgrade cannot pay for the early one.
+            Assert.Equal(500000.0, WalkFunds(ledger, now).GetRunningBalance(), 3);
+            Assert.Equal(350000.0, WalkFunds(ledger, now).GetAvailableFunds(), 3);
+
+            // The player upgrades now: stock's reset repairs the building (a free repair row),
+            // then the level change, both captured after the committed rows.
+            var earlyRepair = Repair(now, 20, 0f);
+            var earlyUpgrade = UpgradeRow(now, 21);
+            ledger.Add(earlyRepair);
+            ledger.Add(earlyUpgrade);
+
+            WalkFunds(ledger);
+            Assert.True(earlyRepair.Effective);
+            Assert.True(earlyUpgrade.Effective);
+            Assert.False(laterRepair.Effective);
+            Assert.Equal(GameActionNotCountedReason.FacilityAlreadyIntact, laterRepair.NotCountedReason);
+            Assert.False(laterUpgrade.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, laterUpgrade.NotCountedReason);
+
+            // Funds at each step: before the early upgrade, after it, past the old repair, past
+            // the old upgrade, and at the end; the upgrade is charged once, nothing else moves.
+            Assert.Equal(500000.0, WalkFunds(ledger, now - 1).GetRunningBalance(), 3);
+            Assert.Equal(350000.0, WalkFunds(ledger, now).GetRunningBalance(), 3);
+            Assert.Equal(350000.0, WalkFunds(ledger, repairUT - 1).GetRunningBalance(), 3);
+            Assert.Equal(350000.0, WalkFunds(ledger, repairUT).GetRunningBalance(), 3);
+            Assert.Equal(350000.0, WalkFunds(ledger, upgradeUT).GetRunningBalance(), 3);
+            Assert.Equal(350000.0, WalkFunds(ledger, 10 * Year).GetRunningBalance(), 3);
+            Assert.Equal(350000.0, WalkFunds(ledger).GetRunningBalance(), 3);
+            // Nothing is reserved past the early upgrade: free money equals the balance.
+            Assert.Equal(350000.0, WalkFunds(ledger, now).GetAvailableFunds(), 3);
+
+            // Not counted, not named: both later rows leave the note; the owned upgrade still
+            // holds the Rebuild until its date.
+            index = IndexOf(ledger);
+            Assert.True(index.FirstFuture(CommittedFutureKind.FacilityRepair, VabBuilding, now).OwnedNotCounted);
+            Assert.Null(StockUiReservationPredicates.NoteFacilityUpgrade(index, Vab, Intact(), now, Fmt));
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Intact(), now));
+            Assert.True(StockUiReservationPredicates.IsFacilityRebuildBlocked(index, Vab, Intact(), now));
+        }
+
+        // catches: the free-repair release spreading to a paid covering repair (the upgrade's
+        // free reset would then leave the recorded paid repair uncharged). A paid covering
+        // repair holds Upgrade and Rebuild beside a free one and an ordinary upgrade, and the
+        // refusal names only the paid repair.
+        [Fact]
+        public void APaidCoveringRepair_StillHoldsTheUpgrade_BesideAFreeOne_AndOnlyItIsNamed()
+        {
+            var ledger = Seeds(500000f);
+            ledger.Add(Destroy(0.5 * Year, 5));
+            ledger.Add(Destroy(0.5 * Year, 6, VabTower));
+            ledger.Add(Repair(3 * Year, 9, 4000f));
+            ledger.Add(Repair(4 * Year, 10, 0f, VabTower));
+            ledger.Add(UpgradeRow(4 * Year, 11));
+            var both = new List<FacilityRepairCapture.BuildingRepairInput>
+            {
+                new FacilityRepairCapture.BuildingRepairInput { BuildingId = VabBuilding, IsDestroyed = true, RepairCost = 4000f },
+                new FacilityRepairCapture.BuildingRepairInput { BuildingId = VabTower, IsDestroyed = true, RepairCost = 1000f }
+            };
+            var index = IndexOf(ledger);
+            double now = 1 * Year;
+
+            var blockers = StockUiReservationPredicates.FacilityUpgradeBlockers(index, Vab, both, now);
+            Assert.Single(blockers);
+            Assert.Equal(VabBuilding, blockers[0].Key);
+            Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, both, now));
+            Assert.True(StockUiReservationPredicates.IsFacilityRebuildBlocked(index, Vab, both, now));
+            var d = StockUiDecorationQuery.ForFacilityMenu(index, now, Vab, both, replaying: false, formatDate: Fmt);
+            Assert.True(d.Marked && d.Blocked);
+            Assert.Null(d.Note);
+            Assert.StartsWith("Repaired on D30", d.Why);
+            Assert.DoesNotContain("D40", d.Why);
+            Assert.Equal(d.Why, StockUiReservationPredicates.ExplainFacilityUpgrade(index, Vab, both, now, Fmt).Body);
+        }
+
+        // The backstop the click runs (UpgradeFacility prefix) reads the same predicate: a free
+        // covering repair is allowed with an Info line naming it, a paid one refused with the
+        // dialog.
+        [Fact]
+        public void Backstop_AFreeCoveringRepairIsAllowed_APaidOneIsRefused()
+        {
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 1 * Year;
+            Ledger.AddAction(Destroy(0.5 * Year, 0));
+            Ledger.AddAction(Repair(4 * Year, 0, 0f));
+            Ledger.AddAction(UpgradeRow(4 * Year, 0));
+
+            Assert.False(FacilityUpgradePatch.TryBlockFacilityUpgradeFor(Vab, Down()));
+            Assert.Empty(dialogs);
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityUpgradePatch]")
+                && l.Contains("Allowing facility upgrade: '" + Vab + "' - 1 committed future upgrade row(s) left to the "
+                    + "purchase state rule and 1 free committed future repair(s) covering the destruction left to the "
+                    + "intact rule")
+                && l.Contains("first building='" + VabBuilding + "' ut=4000"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Blocking facility upgrade"));
+
+            Ledger.ResetForTesting();
+            CommittedFutureIndexCache.ResetForTesting();
+            logLines.Clear();
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 1 * Year;
+            Ledger.AddAction(Destroy(0.5 * Year, 0));
+            Ledger.AddAction(Repair(3 * Year, 0, 4000f));
+            Ledger.AddAction(UpgradeRow(4 * Year, 0));
+            Assert.True(FacilityUpgradePatch.TryBlockFacilityUpgradeFor(Vab, Down()));
+            Assert.Single(dialogs);
+            Assert.Contains(logLines, l => l.Contains("Blocking facility upgrade: '" + Vab + "'")
+                && l.Contains("1 paid committed future repair(s) cover a destruction"));
         }
 
         // Some covering repairs free, some paid: the note says the player pays now and no later
@@ -255,15 +404,14 @@ namespace Parsek.Tests
                 StockUiReservationPredicates.NoteFacilityRepair(IndexOf(ledger), both, 1 * Year, Fmt));
         }
 
-        // Upgrade and Rebuild repair the building for free (ResetStructures), so a covering
-        // repair of any cost still holds both.
-        [Theory]
-        [InlineData(4000f)]
-        [InlineData(0f)]
-        public void ACoveringRepairOfAnyCost_StillHoldsUpgradeAndRebuild(float cost)
+        // Upgrade and Rebuild repair the building for free (ResetStructures), so a paid
+        // covering repair still holds both: the walk would leave the recorded paid repair
+        // uncharged.
+        [Fact]
+        public void APaidCoveringRepair_StillHoldsUpgradeAndRebuild()
         {
             GameAction committed;
-            var ledger = OldTimeline(out committed, cost: cost);
+            var ledger = OldTimeline(out committed, cost: 4000f);
             var index = IndexOf(ledger);
 
             Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Down(), 1 * Year));
@@ -271,6 +419,24 @@ namespace Parsek.Tests
             var up = StockUiDecorationQuery.ForFacilityMenu(index, 1 * Year, Vab, Down(), false, Fmt);
             Assert.True(up.Marked && up.Blocked);
             Assert.Null(up.Note);
+        }
+
+        // A free covering repair (no upgrade ahead) still holds the Rebuild, but not the
+        // Upgrade (owner ruling 2026-12-08): it moves no money, so the upgrade's reset repairs
+        // the building now and the walk finds it intact at the later repair.
+        [Fact]
+        public void AFreeCoveringRepair_HoldsTheRebuild_ButLeavesTheUpgradeWithTheNote()
+        {
+            GameAction committed;
+            var ledger = OldTimeline(out committed, cost: 0f);
+            var index = IndexOf(ledger);
+
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, Vab, Down(), 1 * Year));
+            Assert.True(StockUiReservationPredicates.IsFacilityRebuildBlocked(index, Vab, Down(), 1 * Year));
+            var up = StockUiDecorationQuery.ForFacilityMenu(index, 1 * Year, Vab, Down(), false, Fmt);
+            Assert.False(up.Marked || up.Blocked);
+            Assert.Equal("Repaired on D30 on timeline at no cost. You can upgrade earlier: it repairs the building now, "
+                + "and the later repair is then not counted.", up.Note);
         }
 
         // catches: a second rewind to before the early repair naming the not-counted repair.
