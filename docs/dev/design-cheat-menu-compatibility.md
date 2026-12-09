@@ -17,9 +17,9 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    contract whose result your timeline already holds (completed, failed or cancelled by a
    committed flight later) cannot be completed from the debug menu.
 3. **Regenerate contracts does nothing while an Active contract has a result your timeline
-   already holds,** or while the cancel penalties of all your Active contracts together would
-   spend money or reputation a committed later cost needs. The same blocked dialog and reason as
-   the stock Cancel button say why.
+   already holds.** The same blocked dialog and reason as the stock Cancel button say why. Its
+   cancels are not judged against the money held for later costs (owner ruling 2026-12-09, as for
+   the Cancel button): a penalty that takes money a later cost needs is carried as a debt.
 4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
    removes that kerbal, unless a committed flight carried them; then they come back exactly as made
    (trait, level, courage, stupidity, veteran, badass), also when stock's applicant pool has since

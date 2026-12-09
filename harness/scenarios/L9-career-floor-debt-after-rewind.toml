@@ -92,13 +92,11 @@ tier = "nightly"
 #   A DLL without phase 3 reds: no `cseq=` on the AddEvent / Added action lines, no plan, no
 #   `Floor settle`, and PatchFunds keeps the -4882.0 (AllowNegativeCurrency keeps a deficit).
 #
-# PHASE 4 LEAVES THIS CANCEL ALLOWED. Phase 4 (plan 2.5, ClickReservation.EvaluateContractClick)
-# refuses a Mission Control click when spendable + delta - addedReserve < min(0, spendable) in a
-# pool with a cost ahead. Here both Active contracts count in openRes (07c8e34d 27225 + 8a2b7d40
-# 9000 = 36225), spendable = 4117.97 - 36225 = -32107.03; the cancel charges Lerp(9000, 9000, t)
-# = 9000 and releases its own counted 9000 reserve, so after = spendable, not below it: allowed
-# (`allowing cancel ... no committed resolution after now` still prints). Reputation has no cost
-# ahead (the strategies' setupRep is 0). L10 pins the clicks phase 4 does refuse beside this one.
+# THE CLICK RESERVATION LEAVES THIS CANCEL ALLOWED. A Cancel is never refused for its penalty
+# (owner ruling 2026-12-09, todo CONTRACT-PENALTY-HOLD-REMOVED): its charge lands on the pool
+# like a failure and the walk floors it into debt, which is what this lane reads. Open
+# contracts' fail penalties hold no money either (`allowing cancel ... no committed resolution
+# after now` still prints). L10 pins the clicks after the same rewind on the same host.
 #
 # NOT COVERED: the `Debt:` tooltip line itself (stock's currency widget has no seam hover; it
 # is pinned by `CurrencyReservationOverlayTests`), and no ledger oracle block (the oracle
