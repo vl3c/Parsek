@@ -18,6 +18,38 @@ namespace Parsek
         internal const long FirstRunFallCycleIndex = -3;
 
         /// <summary>
+        /// The cycle index of a ghost no loop path created (a first run's ordinary ghost):
+        /// <see cref="GhostPlaybackState.loopCycleIndex"/>'s default. A scene host stamps it on the
+        /// ghosts it draws on the real clock, so the loop's first-run handover tells them from cycle 0.
+        /// </summary>
+        internal const long OrdinaryGhostCycleIndex = -1;
+
+        /// <summary>
+        /// A unit whose cycles are not uniform: true when the slot's copy (of cycle
+        /// <paramref name="slotCycle"/>) is read on the fall clock this frame, an older cycle's, or this
+        /// cycle's in the wait between cycles. Before that the span clock draws it. Pure.
+        /// </summary>
+        internal static bool NonUniformSlotFalls(long slotCycle, long unitCycle, bool inWait)
+        {
+            return slotCycle < unitCycle || (inWait && slotCycle == unitCycle);
+        }
+
+        /// <summary>
+        /// A unit whose cycles are not uniform: true when the slot's copy moves into the fall copies,
+        /// where it plays its fall to its own end beside the next launch: an older cycle's fall, or this
+        /// cycle's fall already past its end in the wait (<paramref name="decisionAfterFall"/> is the
+        /// decision after <see cref="TryExtendRenderIntoFall"/>), which the copies expire with its ending.
+        /// A ghost of no cycle never moves. Pure.
+        /// </summary>
+        internal static bool NonUniformSlotJoinsFallCopies(
+            long slotCycle, long unitCycle, bool inWait, UnitMemberRenderDecision decisionAfterFall)
+        {
+            return slotCycle >= 0
+                && (slotCycle < unitCycle
+                    || (inWait && decisionAfterFall != UnitMemberRenderDecision.Render));
+        }
+
+        /// <summary>
         /// True when a member's drawn window outlasts its unit's timing span, which only a predicted
         /// tail can do (<see cref="LoopUnit.SpanEndUT"/> is the latest RECORDED member end). False on
         /// every unit with no such member, whose handling is then unchanged. Pure.
