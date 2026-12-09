@@ -9,7 +9,7 @@ namespace Parsek.Tests
     /// The Recordings tab has no manual folders (owner ruling 2026-12-09): a cold load folds the
     /// folders a player made by hand back into the missions' own folders
     /// (<see cref="ManualFolderFoldBack"/>, the live wrapper
-    /// <see cref="GroupHierarchyStore.ApplyManualFolderFoldBack"/>).
+    /// <see cref="ParsekScenario.ApplyManualFolderFoldBack"/>).
     /// </summary>
     [Collection("Sequential")]
     public class ManualFolderFoldBackTests : IDisposable
@@ -332,7 +332,7 @@ namespace Parsek.Tests
             GroupHierarchyStore.retainedFolderMembership["unloaded-rec"] =
                 new List<string> { GroupHierarchyStore.folderIdsByName["Kept for unloaded"] };
 
-            var result = GroupHierarchyStore.ApplyManualFolderFoldBack(new[] { tree }, null, "test");
+            var result = ParsekScenario.ApplyManualFolderFoldBack(new[] { tree }, null, "test");
 
             Assert.Equal(new[] { "Mun 1", "Kept for unloaded" }, main.RecordingGroups);
             Assert.Empty(GroupHierarchyStore.GroupParents);
@@ -347,7 +347,7 @@ namespace Parsek.Tests
         {
             var tree = Tree("t", "Mun 1", Rec("m", "Mun 1"));
 
-            GroupHierarchyStore.ApplyManualFolderFoldBack(new[] { tree }, null, "test");
+            ParsekScenario.ApplyManualFolderFoldBack(new[] { tree }, null, "test");
 
             Assert.DoesNotContain(logLines, l => l.Contains("Manual folders folded back"));
             Assert.Contains(logLines, l => l.Contains("Manual folder fold-back: nothing to fold reason=test"));

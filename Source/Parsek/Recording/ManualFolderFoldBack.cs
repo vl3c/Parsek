@@ -51,6 +51,25 @@ namespace Parsek
 
         private static readonly StringComparer NameComparer = StringComparer.OrdinalIgnoreCase;
 
+        // The working state of one fold-back, shared by its passes.
+        private sealed class Work
+        {
+            internal readonly Result Result = new Result();
+            internal readonly HashSet<string> ProtectedSet = new HashSet<string>(NameComparer);
+            // Every folder name named before, so the dropped set can be reported.
+            internal readonly HashSet<string> NamedBefore = new HashSet<string>(NameComparer);
+            internal readonly List<RecordingTree> Trees = new List<RecordingTree>();
+            internal readonly List<Recording> AllRecordings = new List<Recording>();
+            internal readonly List<Recording> OtherRecordings = new List<Recording>();
+            // Auto folder name (any case) -> its own spelling.
+            internal readonly Dictionary<string, string> AutoNames =
+                new Dictionary<string, string>(NameComparer);
+            // Auto child folder -> its root, for the nesting pass.
+            internal readonly Dictionary<string, string> AutoParentOf =
+                new Dictionary<string, string>(NameComparer);
+            internal readonly HashSet<string> RootNames = new HashSet<string>(NameComparer);
+        }
+
         /// <param name="trees">Every tree in memory (committed, pending, parked); null entries skipped.</param>
         /// <param name="otherRecordings">Recordings in none of <paramref name="trees"/>.</param>
         /// <param name="groupParents">Folder nesting, child name -> parent name (mutated).</param>
@@ -63,110 +82,135 @@ namespace Parsek
             ICollection<string> hiddenGroups,
             IEnumerable<string> protectedNames)
         {
-            var result = new Result();
-            var protectedSet = new HashSet<string>(NameComparer);
+            var work = new Work();
             if (protectedNames != null)
             {
                 foreach (string name in protectedNames)
-                    if (!string.IsNullOrEmpty(name)) protectedSet.Add(name);
+                    if (!string.IsNullOrEmpty(name)) work.ProtectedSet.Add(name);
             }
 
-            // Every folder name named before, so the dropped set can be reported.
-            var namedBefore = new HashSet<string>(NameComparer);
-            var treeList = new List<RecordingTree>();
+            CollectInputs(work, trees, otherRecordings);
+            AddNestingNames(work.NamedBefore, groupParents);
+            if (hiddenGroups != null)
+                AddNames(work.NamedBefore, hiddenGroups);
+
+            CollectAutoFolders(work);
+            FoldMemberships(work);
+            FoldNesting(groupParents, work.AutoParentOf, work.RootNames, work.ProtectedSet, work.Result);
+
+            HashSet<string> keptNames = CollectKeptNames(work, groupParents);
+            DropStaleHiddenFlags(hiddenGroups, keptNames, work.Result);
+            foreach (string name in work.NamedBefore)
+            {
+                if (!keptNames.Contains(name))
+                    work.Result.DroppedFolders.Add(name);
+            }
+            return work.Result;
+        }
+
+        // The trees (each once) and every recording, with every folder name they name.
+        private static void CollectInputs(
+            Work work, IEnumerable<RecordingTree> trees, IEnumerable<Recording> otherRecordings)
+        {
             var seenTrees = new HashSet<RecordingTree>();
-            var allRecordings = new List<Recording>();
             if (trees != null)
             {
                 foreach (RecordingTree tree in trees)
                 {
                     if (tree == null || !seenTrees.Add(tree)) continue;
-                    treeList.Add(tree);
+                    work.Trees.Add(tree);
                     if (tree.Recordings == null) continue;
                     foreach (Recording rec in tree.Recordings.Values)
                     {
                         if (rec == null) continue;
-                        allRecordings.Add(rec);
-                        AddNames(namedBefore, rec.RecordingGroups);
+                        work.AllRecordings.Add(rec);
+                        AddNames(work.NamedBefore, rec.RecordingGroups);
                     }
                 }
             }
-            var otherList = new List<Recording>();
-            if (otherRecordings != null)
+            if (otherRecordings == null)
+                return;
+            foreach (Recording rec in otherRecordings)
             {
-                foreach (Recording rec in otherRecordings)
-                {
-                    if (rec == null) continue;
-                    otherList.Add(rec);
-                    allRecordings.Add(rec);
-                    AddNames(namedBefore, rec.RecordingGroups);
-                }
+                if (rec == null) continue;
+                work.OtherRecordings.Add(rec);
+                work.AllRecordings.Add(rec);
+                AddNames(work.NamedBefore, rec.RecordingGroups);
             }
-            if (groupParents != null)
-            {
-                foreach (var kvp in groupParents)
-                {
-                    if (!string.IsNullOrEmpty(kvp.Key)) namedBefore.Add(kvp.Key);
-                    if (!string.IsNullOrEmpty(kvp.Value)) namedBefore.Add(kvp.Value);
-                }
-            }
-            if (hiddenGroups != null)
-                AddNames(namedBefore, hiddenGroups);
+        }
 
-            // Pass 1: the trees' own auto folder names (filled in where a tree has debris or
-            // crew recordings and no name yet), the folders of rootless trees (protected), and
-            // every recording's standalone auto folder.
-            // Auto folder name (any case) -> its own spelling.
-            var autoNames = new Dictionary<string, string>(NameComparer);
-            // Auto child folder -> its root, for the nesting pass.
-            var autoParentOf = new Dictionary<string, string>(NameComparer);
-            var rootNames = new HashSet<string>(NameComparer);
-            for (int t = 0; t < treeList.Count; t++)
+        private static void AddNestingNames(
+            ICollection<string> target, IDictionary<string, string> groupParents)
+        {
+            if (groupParents == null)
+                return;
+            foreach (var kvp in groupParents)
             {
-                RecordingTree tree = treeList[t];
+                if (!string.IsNullOrEmpty(kvp.Key) && !target.Contains(kvp.Key)) target.Add(kvp.Key);
+                if (!string.IsNullOrEmpty(kvp.Value) && !target.Contains(kvp.Value)) target.Add(kvp.Value);
+            }
+        }
+
+        // Pass 1: the trees' own auto folder names (filled in where a tree has debris or crew
+        // recordings and no name yet), the folders of rootless trees (protected), and every
+        // recording's standalone auto folder.
+        private static void CollectAutoFolders(Work work)
+        {
+            for (int t = 0; t < work.Trees.Count; t++)
+            {
+                RecordingTree tree = work.Trees[t];
                 string root = tree.AutoGeneratedRootGroupName;
                 if (string.IsNullOrEmpty(root))
                 {
-                    // No mission folder: nothing to fold into, so its folders pass through.
-                    if (tree.Recordings == null) continue;
-                    foreach (Recording rec in tree.Recordings.Values)
-                    {
-                        if (rec == null) continue;
-                        result.RecordingsLeftAsIs++;
-                        AddNames(protectedSet, rec.RecordingGroups);
-                    }
+                    ProtectRootlessTree(work, tree);
                     continue;
                 }
-
-                if (tree.Recordings != null)
-                {
-                    foreach (Recording rec in tree.Recordings.Values)
-                    {
-                        if (rec == null) continue;
-                        if (rec.IsDebris && string.IsNullOrEmpty(tree.AutoGeneratedDebrisGroupName))
-                            tree.AutoGeneratedDebrisGroupName = root + RecordingGroupStore.DebrisSubgroupSuffix;
-                        else if (!rec.IsDebris && !string.IsNullOrEmpty(rec.EvaCrewName)
-                            && string.IsNullOrEmpty(tree.AutoGeneratedCrewGroupName))
-                            tree.AutoGeneratedCrewGroupName = root + RecordingGroupStore.CrewSubgroupSuffix;
-                    }
-                }
-
-                autoNames[root] = root;
-                rootNames.Add(root);
-                AddAutoChild(tree.AutoGeneratedDebrisGroupName, root, autoNames, autoParentOf);
-                AddAutoChild(tree.AutoGeneratedCrewGroupName, root, autoNames, autoParentOf);
+                FillMissingAutoChildNames(tree, root);
+                work.AutoNames[root] = root;
+                work.RootNames.Add(root);
+                AddAutoChild(tree.AutoGeneratedDebrisGroupName, root, work.AutoNames, work.AutoParentOf);
+                AddAutoChild(tree.AutoGeneratedCrewGroupName, root, work.AutoNames, work.AutoParentOf);
             }
-            for (int i = 0; i < allRecordings.Count; i++)
+            for (int i = 0; i < work.AllRecordings.Count; i++)
             {
-                string own = allRecordings[i].AutoAssignedStandaloneGroupName;
-                if (!string.IsNullOrEmpty(own) && !autoNames.ContainsKey(own))
-                    autoNames[own] = own;
+                string own = work.AllRecordings[i].AutoAssignedStandaloneGroupName;
+                if (!string.IsNullOrEmpty(own) && !work.AutoNames.ContainsKey(own))
+                    work.AutoNames[own] = own;
             }
+        }
 
-            // Pass 2: memberships.
-            for (int t = 0; t < treeList.Count; t++)
+        // No mission folder: nothing to fold into, so its folders pass through.
+        private static void ProtectRootlessTree(Work work, RecordingTree tree)
+        {
+            if (tree.Recordings == null) return;
+            foreach (Recording rec in tree.Recordings.Values)
             {
-                RecordingTree tree = treeList[t];
+                if (rec == null) continue;
+                work.Result.RecordingsLeftAsIs++;
+                AddNames(work.ProtectedSet, rec.RecordingGroups);
+            }
+        }
+
+        private static void FillMissingAutoChildNames(RecordingTree tree, string root)
+        {
+            if (tree.Recordings == null) return;
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (rec == null) continue;
+                if (rec.IsDebris && string.IsNullOrEmpty(tree.AutoGeneratedDebrisGroupName))
+                    tree.AutoGeneratedDebrisGroupName = root + RecordingGroupStore.DebrisSubgroupSuffix;
+                else if (!rec.IsDebris && !string.IsNullOrEmpty(rec.EvaCrewName)
+                    && string.IsNullOrEmpty(tree.AutoGeneratedCrewGroupName))
+                    tree.AutoGeneratedCrewGroupName = root + RecordingGroupStore.CrewSubgroupSuffix;
+            }
+        }
+
+        // Pass 2: every recording's memberships.
+        private static void FoldMemberships(Work work)
+        {
+            for (int t = 0; t < work.Trees.Count; t++)
+            {
+                RecordingTree tree = work.Trees[t];
                 string root = tree.AutoGeneratedRootGroupName;
                 if (string.IsNullOrEmpty(root) || tree.Recordings == null) continue;
                 var ownAuto = new HashSet<string>(NameComparer) { root };
@@ -178,56 +222,55 @@ namespace Parsek
                 foreach (Recording rec in tree.Recordings.Values)
                 {
                     if (rec == null) continue;
-                    string target = root;
-                    if (rec.IsDebris)
-                        target = tree.AutoGeneratedDebrisGroupName;
-                    else if (!string.IsNullOrEmpty(rec.EvaCrewName))
-                        target = tree.AutoGeneratedCrewGroupName;
-                    FoldRecording(rec, target, ownAuto, autoNames, protectedSet, result);
+                    FoldRecording(rec, TargetFolder(tree, rec), ownAuto, work.AutoNames,
+                        work.ProtectedSet, work.Result);
                 }
             }
-            for (int i = 0; i < otherList.Count; i++)
+            for (int i = 0; i < work.OtherRecordings.Count; i++)
             {
-                Recording rec = otherList[i];
-                FoldRecording(rec, rec.AutoAssignedStandaloneGroupName, null, autoNames,
-                    protectedSet, result);
+                Recording rec = work.OtherRecordings[i];
+                FoldRecording(rec, rec.AutoAssignedStandaloneGroupName, null, work.AutoNames,
+                    work.ProtectedSet, work.Result);
             }
+        }
 
-            FoldNesting(groupParents, autoParentOf, rootNames, protectedSet, result);
+        // Debris in / Debris, an EVA kerbal in / Crew, everything else in the root.
+        private static string TargetFolder(RecordingTree tree, Recording rec)
+        {
+            if (rec.IsDebris)
+                return tree.AutoGeneratedDebrisGroupName;
+            if (!string.IsNullOrEmpty(rec.EvaCrewName))
+                return tree.AutoGeneratedCrewGroupName;
+            return tree.AutoGeneratedRootGroupName;
+        }
 
-            // The folders still named after the fold.
-            var keptNames = new HashSet<string>(autoNames.Values, NameComparer);
-            for (int i = 0; i < allRecordings.Count; i++)
-                AddNames(keptNames, allRecordings[i].RecordingGroups);
-            AddNames(keptNames, protectedSet);
-            if (groupParents != null)
+        // The folders still named after the fold.
+        private static HashSet<string> CollectKeptNames(
+            Work work, IDictionary<string, string> groupParents)
+        {
+            var keptNames = new HashSet<string>(work.AutoNames.Values, NameComparer);
+            for (int i = 0; i < work.AllRecordings.Count; i++)
+                AddNames(keptNames, work.AllRecordings[i].RecordingGroups);
+            AddNames(keptNames, work.ProtectedSet);
+            AddNestingNames(keptNames, groupParents);
+            return keptNames;
+        }
+
+        // A hidden flag stays only on a folder that is still named.
+        private static void DropStaleHiddenFlags(
+            ICollection<string> hiddenGroups, HashSet<string> keptNames, Result result)
+        {
+            if (hiddenGroups == null || hiddenGroups.Count == 0)
+                return;
+            var drop = new List<string>();
+            foreach (string name in hiddenGroups)
             {
-                foreach (var kvp in groupParents)
-                {
-                    if (!string.IsNullOrEmpty(kvp.Key)) keptNames.Add(kvp.Key);
-                    if (!string.IsNullOrEmpty(kvp.Value)) keptNames.Add(kvp.Value);
-                }
+                if (string.IsNullOrEmpty(name) || !keptNames.Contains(name))
+                    drop.Add(name);
             }
-
-            if (hiddenGroups != null && hiddenGroups.Count > 0)
-            {
-                var drop = new List<string>();
-                foreach (string name in hiddenGroups)
-                {
-                    if (string.IsNullOrEmpty(name) || !keptNames.Contains(name))
-                        drop.Add(name);
-                }
-                for (int i = 0; i < drop.Count; i++)
-                    hiddenGroups.Remove(drop[i]);
-                result.DroppedHidden = drop.Count;
-            }
-
-            foreach (string name in namedBefore)
-            {
-                if (!keptNames.Contains(name))
-                    result.DroppedFolders.Add(name);
-            }
-            return result;
+            for (int i = 0; i < drop.Count; i++)
+                hiddenGroups.Remove(drop[i]);
+            result.DroppedHidden = drop.Count;
         }
 
         private static void AddAutoChild(

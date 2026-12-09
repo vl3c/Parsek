@@ -4174,15 +4174,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Recorder format step 1: the PSK0 reader / writer dispatches format 2 to
         # TrajectorySidecarV2, which calls the v1 row helpers back and reads
         # RecordingStore and TrajectoryTextSidecarCodec, so it joins: 461.
-        # Removing the manual folders deletes GroupPickerUI and GroupPickerPresentation
-        # (both on the cycle) and adds ManualFolderFoldBack, which reads the stores and
-        # the trees and is read from the scenario load, so it joins: 460.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [460, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [461, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4395,13 +4392,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # uncut side of the first four cuts, each three higher (460 -> 426, 426 -> 403,
         # 403 -> 385, 385 -> 368). TrajectorySidecarV2 (see the knot sizes above) sits on
         # the uncut side of the first four cuts, each one higher (461 -> 427, 427 -> 404,
-        # 404 -> 386, 386 -> 369). Removing the manual folders takes the knot back to 460,
-        # each of the first four cuts one lower (460 -> 426, 426 -> 403, 403 -> 385,
-        # 385 -> 368).
+        # 404 -> 386, 386 -> 369).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 460)
-        self.assertEqual(first["sizeAfter"], 426)
+        self.assertEqual(first["sizeBefore"], 461)
+        self.assertEqual(first["sizeAfter"], 427)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4409,8 +4404,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 426)
-        self.assertEqual(second["sizeAfter"], 403)
+        self.assertEqual(second["sizeBefore"], 427)
+        self.assertEqual(second["sizeAfter"], 404)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4433,15 +4428,20 @@ class RealTreeSmokeTests(unittest.TestCase):
         # 383 -> 364 after W6's window set; 383 -> 365 after item 25).
         # Far watch step 2: the route stays third (392 -> 374, the two far-watch types on its
         # uncut side) and the recorder cut is fourth (374 -> 357).
-        self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 403)
+        # Removing the manual folders (2026-12-09) deletes GroupPickerUI and
+        # GroupPickerPresentation from the knot and adds ManualFolderFoldBack and its Work
+        # type, reached only from the scenario's cold load, so the scenario cut takes them
+        # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
+        self.assertEqual(third["sink"], "ParsekScenario")
+        self.assertEqual(third["sizeBefore"], 404)
         self.assertEqual(third["sizeAfter"], 385)
-        self.assertEqual(
-            third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+        self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
-        self.assertEqual(fourth["sink"], "FlightRecorder")
+        self.assertEqual(fourth["sink"], "Route")
         self.assertEqual(fourth["sizeBefore"], 385)
-        self.assertEqual(fourth["sizeAfter"], 368)
+        self.assertEqual(fourth["sizeAfter"], 367)
+        self.assertEqual(
+            fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

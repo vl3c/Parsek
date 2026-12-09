@@ -91,7 +91,7 @@ namespace Parsek
         /// The Recordings tab has no manual folders (owner ruling 2026-12-09): once the cold load's
         /// trees and their save membership are in memory, every recording goes back into its
         /// mission's own folder and the folders a player made by hand are dropped
-        /// (<see cref="GroupHierarchyStore.ApplyManualFolderFoldBack"/>).
+        /// (<see cref="ApplyManualFolderFoldBack"/>).
         /// </summary>
         internal static void FoldBackManualFoldersAfterColdLoad(RecordingTree parked)
         {
@@ -121,7 +121,53 @@ namespace Parsek
                     continue;
                 others.Add(rec);
             }
-            GroupHierarchyStore.ApplyManualFolderFoldBack(trees, others, "cold-load");
+            ApplyManualFolderFoldBack(trees, others, "cold-load");
+        }
+
+        /// <summary>
+        /// Folds the folders a player made by hand back into the missions' own folders (owner
+        /// ruling 2026-12-09, <see cref="ManualFolderFoldBack"/>): run once a cold load has every
+        /// tree in memory. <paramref name="trees"/> are every tree in memory,
+        /// <paramref name="otherRecordings"/> the known recordings in none of them. The folders
+        /// a recording this build did not load names, and an inert tree's folders, pass through.
+        /// One Info line when anything changed. It lives here, not on the folder store, so the
+        /// floor-layer store names no tree or model type.
+        /// </summary>
+        internal static ManualFolderFoldBack.Result ApplyManualFolderFoldBack(
+            IEnumerable<RecordingTree> trees,
+            IEnumerable<Recording> otherRecordings,
+            string reason)
+        {
+            var protectedNames = new List<string>(GroupHierarchyStore.CollectRetainedFolderNames());
+            InertRecordingTrees.AddGroupNamesTo(protectedNames);
+            ManualFolderFoldBack.Result result = ManualFolderFoldBack.Apply(
+                trees, otherRecordings, GroupHierarchyStore.groupParents, GroupHierarchyStore.hiddenGroups,
+                protectedNames);
+            if (result.Changed || result.DroppedFolders.Count > 0)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                var names = new List<string>(result.DroppedFolders);
+                string shown = names.Count <= 20
+                    ? string.Join(", ", names.ToArray())
+                    : string.Join(", ", names.GetRange(0, 20).ToArray()) + ", ...";
+                ParsekLog.Info("GroupHierarchy",
+                    $"Manual folders folded back into mission folders reason={reason ?? "<none>"}: " +
+                    $"droppedFolders={result.DroppedFolders.Count.ToString(ic)} " +
+                    $"droppedMemberships={result.DroppedMemberships.ToString(ic)} " +
+                    $"addedMemberships={result.AddedMemberships.ToString(ic)} " +
+                    $"respelledMemberships={result.RespelledMemberships.ToString(ic)} " +
+                    $"droppedNestings={result.DroppedNestings.ToString(ic)} " +
+                    $"addedNestings={result.AddedNestings.ToString(ic)} " +
+                    $"droppedHidden={result.DroppedHidden.ToString(ic)} " +
+                    $"recordingsLeftAsIs={result.RecordingsLeftAsIs.ToString(ic)} " +
+                    $"protected={protectedNames.Count.ToString(ic)} folders=[{shown}]");
+            }
+            else
+            {
+                ParsekLog.Verbose("GroupHierarchy",
+                    $"Manual folder fold-back: nothing to fold reason={reason ?? "<none>"}");
+            }
+            return result;
         }
 
         /// <summary>
