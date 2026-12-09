@@ -94,6 +94,8 @@ Not released yet.
 
 ### Fixed
 
+- **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
+  phase instead of stretching the last one. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
   only the ground below differs. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **A kerbal left floating on EVA when you leave the flight is no longer deleted at the next**

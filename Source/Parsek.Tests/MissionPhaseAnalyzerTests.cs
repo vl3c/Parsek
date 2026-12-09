@@ -331,6 +331,119 @@ namespace Parsek.Tests
                 10.0, 10.52, new List<ProfileSpan> { new ProfileSpan(10.1, 10.3) }));
         }
 
+        // A launch to a low Kerbin orbit whose last section (the parking conic) ends at 2000,
+        // then flat points with no section from 2000 + firstGap to tailEnd (todo
+        // PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL).
+        internal static Recording LaunchWithPointsTail(double firstGap, double tailEnd)
+        {
+            Recording r = Launch().Ends(TerminalState.Orbiting, "Kerbin", LkoSma, LkoEcc, 2000).Build();
+            var uts = new List<double>();
+            for (double ut = 2000 + firstGap; ut < tailEnd - 1e-9; ut += 100) uts.Add(ut);
+            uts.Add(tailEnd);
+            foreach (double ut in uts)
+                r.Points.Add(new TrajectoryPoint
+                {
+                    ut = ut, altitude = 80000, bodyName = "Kerbin", rotation = UnityEngine.Quaternion.identity,
+                });
+            return r;
+        }
+
+        private static PhasePlan AnalyzeExcluding(Recording r, params ProfileSpan[] spans)
+        {
+            var input = new VesselLineInput
+            {
+                LineId = r.RecordingId, LaunchBodyName = "Kerbin", BodyFacts = RecordingOptimizer.StockBodyFacts,
+            };
+            input.Pieces.Add(r);
+            input.ExcludedSpans.AddRange(spans);
+            return MissionPhaseAnalyzer.Analyze(input);
+        }
+
+        // catches (todo PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL, the mirror of
+        // FRM-2-FIRST-ORBIT-GROUP-START-MOVED): flown points past the last section (600 s with
+        // no section) folded into the last phase, the Orbit reaching on to 2600; they are now
+        // their own "In space" phase, and the phases still tile the whole line.
+        [Fact]
+        public void LastPhase_DoesNotSwallowAPointsOnlyTail()
+        {
+            var end = new List<ProfileAnchorInput> { new ProfileAnchorInput { Kind = ProfileEventKind.End, UT = 2600 } };
+            PhasePlan plan = Analyze(end, LaunchWithPointsTail(100, 2600));
+            Assert.Equal(2600, plan.EndUT, 6);
+            ProfilePhase orbit = plan.Phases.Last(p => p.Kind == ProfilePhaseKind.Orbit);
+            Assert.Equal(2000, orbit.EndUT, 6);
+            ProfilePhase tail = plan.Phases[plan.Phases.Count - 1];
+            Assert.Equal(ProfilePhaseKind.Unclassified, tail.Kind);
+            Assert.Equal(MissionPhaseAnalyzer.ReasonNoRuleClaimedIt, tail.UnclassifiedReason);
+            Assert.Equal(2000, tail.StartUT, 6);
+            Assert.Equal(2600, tail.EndUT, 6);
+            Assert.Equal("Kerbin", tail.Body);
+            Assert.Contains(tail.Events, e => e.Kind == ProfileEventKind.End);
+            Assert.Equal(plan.StartUT, plan.Phases[0].StartUT, 6);
+        }
+
+        // catches: the tail rule cutting the last phase short over a recorder end gap (the last
+        // boundary sample a second and a half after the last section).
+        [Fact]
+        public void LastPhase_ReachesTheLineEnd_OverARecorderEndGap()
+        {
+            PhasePlan plan = Analyze(LaunchWithPointsTail(1.5, 2001.5));
+            Assert.Equal(2001.5, plan.EndUT, 6);
+            ProfilePhase last = plan.Phases[plan.Phases.Count - 1];
+            Assert.Equal(ProfilePhaseKind.Orbit, last.Kind);
+            Assert.Equal(2001.5, last.EndUT, 6);
+        }
+
+        // catches: the tail rule bounding by length alone. A line's end stamped past its data
+        // (destroyed while on rails, a landed chain piece with no samples; 233 to 360 s on three
+        // committed fixture recordings) is the vessel still on its last section's course, so the
+        // last phase keeps it however long it is.
+        [Fact]
+        public void LastPhase_KeepsAStampedEndWithNoData()
+        {
+            Recording r = Launch().Ends(TerminalState.Destroyed, "Kerbin").Build();
+            r.ExplicitEndUT = 2400;
+            PhasePlan plan = Analyze(r);
+            Assert.Equal(2400, plan.EndUT, 6);
+            ProfilePhase last = plan.Phases[plan.Phases.Count - 1];
+            Assert.Equal(ProfilePhaseKind.Orbit, last.Kind);
+            Assert.Equal(2400, last.EndUT, 6);
+            Assert.DoesNotContain(plan.Phases, p => p.Kind == ProfilePhaseKind.Unclassified);
+        }
+
+        // catches: a tail reaching over the include set's cut. The tail is given before the
+        // include set clips the phases: a points tail under an excluded span is dropped (no
+        // phase claims it), and a stamped tail under one is clipped back to the last section.
+        [Fact]
+        public void Tail_NeverReachesOverAnExcludedSpan()
+        {
+            PhasePlan points = AnalyzeExcluding(LaunchWithPointsTail(100, 2600), new ProfileSpan(2000, 2600));
+            Assert.Equal(2000, points.Phases[points.Phases.Count - 1].EndUT, 6);
+            Assert.False(points.Phases[points.Phases.Count - 1].Clipped, Trace(points));
+            Assert.Equal(1, points.DroppedByInclude);
+
+            Recording stamped = Launch().Ends(TerminalState.Destroyed, "Kerbin").Build();
+            stamped.ExplicitEndUT = 2400;
+            PhasePlan plan = AnalyzeExcluding(stamped, new ProfileSpan(2000, 2400));
+            ProfilePhase last = plan.Phases[plan.Phases.Count - 1];
+            Assert.Equal(ProfilePhaseKind.Orbit, last.Kind);
+            Assert.Equal(2000, last.EndUT, 6);
+            Assert.True(last.Clipped, Trace(plan));
+        }
+
+        // catches: the tail predicate: flown data at most a recorder end gap past the last
+        // section keeps the last phase reaching the line's end, any later sample does not.
+        [Theory]
+        [InlineData(2000.0, double.NegativeInfinity, true)]
+        [InlineData(2000.0, 1990.0, true)]
+        [InlineData(2000.0, 2000.0, true)]
+        [InlineData(2000.0, 2002.0, true)]
+        [InlineData(2000.0, 2002.01, false)]
+        [InlineData(2000.0, 2600.0, false)]
+        public void TailReachesLineEnd_OnlyOverARecorderEndGap(double lastSectionEnd, double lastFlown, bool expected)
+        {
+            Assert.Equal(expected, MissionPhaseAnalyzer.TailReachesLineEnd(lastSectionEnd, lastFlown));
+        }
+
         // catches: a launch to orbit read as anything but Prelaunch -> Ascent -> Circularization
         // -> Orbit, with the circularization burn timed by its engine.
         [Fact]

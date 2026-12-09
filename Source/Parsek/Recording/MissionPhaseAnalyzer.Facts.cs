@@ -363,12 +363,40 @@ namespace Parsek
             }
             plan.StartUT = double.IsInfinity(start) ? double.NaN : start;
             plan.EndUT = double.IsInfinity(end) ? double.NaN : end;
+            ctx.PhasesEndUT = plan.EndUT;
+            if (ctx.Secs.Count > 0 && !double.IsNaN(plan.EndUT))
+            {
+                double lastSectionEnd = double.NegativeInfinity;
+                foreach (Sec s in ctx.Secs) lastSectionEnd = Math.Max(lastSectionEnd, s.End);
+                if (!TailReachesLineEnd(lastSectionEnd, LastFlownSampleUT(pieces, plan.EndUT)))
+                    ctx.PhasesEndUT = lastSectionEnd;
+            }
             Recording last = pieces[pieces.Count - 1];
             plan.Terminal = last?.TerminalStateValue;
             plan.EndBody = !string.IsNullOrEmpty(last?.TerminalOrbitBody) ? last.TerminalOrbitBody
                 : ctx.Secs.Count > 0 ? ctx.Secs[ctx.Secs.Count - 1].Body : last?.StartBodyName;
             if (merged != null) ctx.Snapshots.AddRange(merged);
             plan.HasSnapshots = ctx.Snapshots.Count > 0;
+        }
+
+        /// <summary>The last flown sample of the line's pieces at or before
+        /// <paramref name="lineEndUT"/>: its last point or the end of its last recorded (not
+        /// predicted) conic, whichever is later; NegativeInfinity when it has neither.</summary>
+        internal static double LastFlownSampleUT(List<Recording> pieces, double lineEndUT)
+        {
+            double last = double.NegativeInfinity;
+            if (pieces == null) return last;
+            foreach (Recording r in pieces)
+            {
+                if (r == null) continue;
+                if (r.Points != null)
+                    for (int i = r.Points.Count - 1; i >= 0; i--)
+                        if (r.Points[i].ut <= lineEndUT + 1e-6) { last = Math.Max(last, r.Points[i].ut); break; }
+                if (r.OrbitSegments != null)
+                    foreach (OrbitSegment seg in r.OrbitSegments)
+                        if (!seg.isPredicted && seg.endUT <= lineEndUT + 1e-6) last = Math.Max(last, seg.endUT);
+            }
+            return last;
         }
 
         // ------------------------------------------------------------------ engines

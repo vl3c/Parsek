@@ -461,7 +461,7 @@ namespace Parsek
 
         private static void BuildPhasesFromMarks(Ctx ctx, List<Mark> marks)
         {
-            double lineEnd = ctx.Plan.EndUT;
+            double lineEnd = ctx.PhasesEndUT;
             for (int i = 0; i < marks.Count; i++)
             {
                 Mark m = marks[i];
@@ -487,6 +487,17 @@ namespace Parsek
                 ReadPhaseNumbers(ctx, p);
                 ctx.Plan.Phases.Add(p);
             }
+            // Flown data past the last section (CheckTotality's comment): the stretch from the
+            // last phase's end to the line's end is its own phase, so the phases still tile the
+            // line and the line's end event lands in it.
+            List<ProfilePhase> phases = ctx.Plan.Phases;
+            double tailStart = phases.Count > 0 ? Math.Max(lineEnd, phases[phases.Count - 1].EndUT) : lineEnd;
+            if (phases.Count > 0 && tailStart < ctx.Plan.EndUT - 1e-6)
+                phases.Add(new ProfilePhase
+                {
+                    Kind = ProfilePhaseKind.Unclassified, StartUT = tailStart, EndUT = ctx.Plan.EndUT,
+                    Body = ctx.Secs[ctx.Secs.Count - 1].Body, UnclassifiedReason = ReasonNoRuleClaimedIt,
+                });
         }
 
         private static string ArrivalBody(Ctx ctx, ProfilePhase p)
@@ -618,7 +629,7 @@ namespace Parsek
             if (first == null || last == null) return;
             if (last.End - first.Start <= DriveMinSeconds) return;
             bool atStart = first.Start <= p.StartUT + 1.0 && p.StartUT > ctx.Plan.StartUT + 1.0;
-            bool atEnd = last.End >= p.EndUT - 1.0 && p.EndUT < ctx.Plan.EndUT - 1.0;
+            bool atEnd = last.End >= p.EndUT - 1.0 && p.EndUT < ctx.PhasesEndUT - 1.0;
             if (atStart || atEnd) return;
             double meters = SurfaceDistance(ctx, first, last);
             if (double.IsNaN(meters) || meters <= DriveMinMeters) return;
