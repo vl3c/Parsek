@@ -9,7 +9,8 @@ namespace Parsek
     /// Adds a hover tooltip to the stock funds and science currency widgets explaining how
     /// Parsek's committed-future reservation produces the displayed value: the bar already
     /// shows Available = Total - Reserved, and the tooltip surfaces the Total and Reserved
-    /// components.
+    /// components. While open contract penalties are held (funds only), two more lines say
+    /// how much of the bar they hold and what is left free to spend.
     ///
     /// Hover is detected by a screen-space rectangle test in <see cref="OnGUI"/> against each
     /// widget's world rect, NOT via UGUI pointer handlers. The stock funds widget renders its
@@ -174,8 +175,11 @@ namespace Parsek
             using (ParsekUiScale.BeginHost("CurrencyOverlay"))
             {
                 var content = new GUIContent(text);
-                float height = style.CalcHeight(content, TooltipWidth);
-                GUI.Box(PlaceTooltip(mouse, Screen.width, Screen.height, TooltipWidth, height,
+                // Never wrapped: a line longer than the default width (the contract
+                // penalties line) widens the box instead of running past its edge.
+                float width = Mathf.Max(TooltipWidth, style.CalcSize(content).x);
+                float height = style.CalcHeight(content, width);
+                GUI.Box(PlaceTooltip(mouse, Screen.width, Screen.height, width, height,
                     ParsekUiScale.ActiveScale), content, style);
             }
         }
@@ -264,13 +268,22 @@ namespace Parsek
             double reserved = total - available;
             if (reserved < 0.0)
                 reserved = 0.0;
-            // Open contracts' fail penalties held while a committed cost lies ahead
-            // (design 3.13 rule 2): reserved too, though stock's pool still holds them.
-            if (openRes > 0.0)
-                reserved += openRes;
 
             string text = "Total: " + total.ToString(format, IC) + "\n"
                 + "Reserved: " + reserved.ToString(format, IC);
+            // Open contracts' fail penalties held while a committed cost lies ahead
+            // (design 3.13 rule 2). Stock's pool still holds them, so they stay inside the
+            // bar and out of Reserved (Total - Reserved is still the bar); their own line
+            // and the free remainder say what a purchase can spend, the number a refused
+            // click names.
+            if (openRes > 0.0)
+            {
+                double free = available - openRes;
+                if (free < 0.0)
+                    free = 0.0;
+                text += "\nContract penalties: " + openRes.ToString(format, IC)
+                    + "\nFree: " + free.ToString(format, IC);
+            }
             if (minProjected < 0.0)
                 text += "\nShort by: " + (-minProjected).ToString(format, IC);
             return text;
@@ -328,8 +341,9 @@ namespace Parsek
         ///
         /// <para><paramref name="openRes"/> is the open contracts' fail penalties the click
         /// reservation holds (design 3.13 rule 2, counted only while a committed cost lies
-        /// ahead): added to Reserved, the Total unchanged, so Total - Reserved is what a
-        /// purchase can spend.</para>
+        /// ahead). Stock's pool keeps them, so they stay inside the bar and out of Reserved
+        /// (Total - Reserved is the bar); a <c>Contract penalties:</c> line names them and a
+        /// <c>Free:</c> line gives the bar minus them, what a purchase can spend.</para>
         /// </summary>
         internal static string BuildTooltipFromLedger(
             double runningBalance, double available, double minProjected, double displayed, string format,
