@@ -357,9 +357,8 @@ not the raw pool. Hover a widget at the Space Center, in the VAB / SPH or in fli
 the breakdown as **Total** and **Reserved**, plus **Short by** when the committed future needs
 more than you have and **Debt** while one is outstanding.
 
-After a rewind, while a committed purchase or strategy cost still lies ahead, the fail
-penalties of your open contracts are held back too, so a later committed purchase can always
-be paid. A career that never rewinds plays exactly like stock. A loss you cannot plan for
+Only costs your committed future actually pays are held back; the fail penalties of open
+contracts are not, and a contract that fails pays its penalty when it fails. A career that never rewinds plays exactly like stock. A loss you cannot plan for
 (a crew death, a failed contract) never pushes a pool below what later committed costs need:
 the part below that is kept as a **Debt** and paid from your next gains. Flights and launches
 are never blocked for the risk they carry, only for their own cost.

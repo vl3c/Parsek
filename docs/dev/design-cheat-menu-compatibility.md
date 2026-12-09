@@ -121,7 +121,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
 | Max tech | `Patches/FreeTechUnlockCapturePatch.cs` (`BuildPrefixState`, `RestorePurchasedParts`) |
-| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`, `EvaluateRebuildReserve`) |
+| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys), `Crew/KerbalsModule.Roster.cs` (`PromoteReachedCommittedHires`: made again, or a same-named applicant given the made stats) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake`; gravity changed by another path: `GravityHackDetector.CheckBodyGravity` at every recording start (`FlightRecorder.StartRecording`), log only |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
