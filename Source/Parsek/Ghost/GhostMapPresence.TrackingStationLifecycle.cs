@@ -1654,7 +1654,7 @@ namespace Parsek
                 autoLoopIntervalSeconds,
                 bodyInfo,
                 tbrMode,
-                forceFaithful).WithFallCopies().WithStandaloneLoopSource(committed);
+                forceFaithful).WithStandaloneLoopSource(committed);
         }
 
         internal static int CreateGhostVesselsFromCommittedRecordings()

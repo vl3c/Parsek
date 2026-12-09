@@ -697,18 +697,16 @@ namespace Parsek
                 forceFaithful);
             if (!string.Equals(signature, lastLoopUnitSignature, System.StringComparison.Ordinal))
             {
-                // A looped fall is drawn one map vessel / marker per launch, as on the flight map
-                // (LoopUnitSet.DrawsFallCopies, read only by the per-instance overlap path).
                 builtLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful).WithFallCopies();
+                    forceFaithful);
                 lastLoopUnitSignature = signature;
                 // Drop cached per-window re-aim adapters so a stale window transfer can't survive a
                 // recording / mission edit made from the Tracking Station (mirrors ParsekFlight).
                 Parsek.Reaim.ReaimPlaybackResolver.Shared.Clear();
                 ParsekLog.Verbose("Mission",
                     $"TS Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
-                    $"routeMissions={routeMissions.Count} fallCopies={builtLoopUnits.DrawsFallCopies}");
+                    $"routeMissions={routeMissions.Count}");
             }
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekKSC). Every frame so
             // the recorder holds the live unit set; the plan RECORD is signature-deduped inside

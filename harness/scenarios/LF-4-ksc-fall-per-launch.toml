@@ -6,7 +6,6 @@ tier = "operator"
 # TO ITS OWN IMPACT WITH ITS EXPLOSION, AS IN FLIGHT.
 # AUTHORED 2026-12-08; first flight `2026-12-08_1945` INVALID on a spec premise (MissionConfig sent
 # at the Space Center); LIVE-PROVEN `2026-12-08_2018` PASS attempt 1 on the fixed route.
-# 2026-12-09: stage C (the Tracking Station) added, predicted from the code, NOT FLOWN.
 # =====================================================================================
 #
 # WHAT IT PROVES (todo LOOP-FALL-KSC-TS-SINGLE-COPY, first two bullets; owner ruling R4c
@@ -22,11 +21,6 @@ tier = "operator"
 #   2. stage B, a 15 s period under the fall: several copies of each half are in the air at
 #      once and each ends at its impact (two expiries of different cycles per half). The old
 #      build never drew an overlap copy for a unit that does not overlap itself.
-#   3. stage C (2026-12-09), the same 15 s loop in the Tracking Station: a falling half is
-#      drawn one marker per launch (`TS overlap per-instance markers: ... liveCycles=N`, N >= 2),
-#      as on the flight map. The Tracking Station now builds its loop units with fall copies
-#      (`LoopUnitSet.WithFallCopies`); before, no per-instance line printed for a unit that does
-#      not overlap itself, and the fall was one marker on the span clock.
 #
 # THE HOST AND THE RECORDING: LF-3's, verbatim up to the pad warp (ASR-8's
 # `gs1-armed-chute-drop`, the probe-cored GS1 booster dropped 62 km above the pad, both
@@ -47,9 +41,6 @@ tier = "operator"
 #     WarpToUT 320 later, never past ~460 (the second launch).
 #   - an explosion missing but the expiry present: read `Explosion skipped for ghost` (warp
 #     above 10x) and `KSC explosion using last valid ghost pose` (no pose at the end).
-#   - stage C's per-instance line missing: read `TS Mission loop units rebuilt` (its
-#     `fallCopies=True` token) and the `MissionLoopUnit:` line; a half the recording marks as
-#     debris is skipped by the Tracking Station marker pass by design.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) LF-3's flight is
 # reused step for step; its stages run in FLIGHT, so the Space Center half cannot ride in it
@@ -59,7 +50,7 @@ tier = "operator"
 # tightened after the first flight; (8) operator until flown; (9) flight_efficiency.py after
 # the first green flight.
 # =====================================================================================
-description = "Todo LOOP-FALL-KSC-TS-SINGLE-COPY: on gs1-armed-chute-drop a probe-cored booster is dropped 62 km above the pad and committed while both halves fall (LF-3's recording); back at the Space Center the mission is looped at 300 s (each half's copy ends at its impact with its explosion before the next launch) and at 15 s (several copies of each half fall at once, each to its own impact): the Space Center draws a fall per launch, as flight does. Stage C (2026-12-09, not flown) holds the 15 s loop in the Tracking Station, which draws one marker per launch for a falling half."
+description = "Todo LOOP-FALL-KSC-TS-SINGLE-COPY: on gs1-armed-chute-drop a probe-cored booster is dropped 62 km above the pad and committed while both halves fall (LF-3's recording); back at the Space Center the mission is looped at 300 s (each half's copy ends at its impact with its explosion before the next launch) and at 15 s (several copies of each half fall at once, each to its own impact): the Space Center draws a fall per launch, as flight does."
 instanceProfile = "stock-minimal"
 tags = ["LF", "LF-4", "loop-playback", "predicted-tail", "controlled-child", "scene-ksc",
         "kerbin", "sandbox", "pending-flight", "reading-run"]
@@ -120,13 +111,6 @@ steps = [
   { cmd = "MissionMark",       args = { label = "lf4-stage-b" },                        expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "500", maxRate = "10" },                   expect = "OK", budget = 240 },
   { cmd = "MissionMark",       args = { label = "lf4-end" },                            expect = "OK" },
-
-  # ---- stage C: the same loop in the Tracking Station, the falls still in the air ----
-  { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
-  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  { cmd = "MissionMark",       args = { label = "lf4-ts" },                             expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "530", maxRate = "10" },                   expect = "OK", budget = 120 },
-  { cmd = "MissionMark",       args = { label = "lf4-ts-end" },                         expect = "OK" },
   { cmd = "FlushAndQuit",                                                               expect = "OK" },
 ]
 
@@ -134,7 +118,7 @@ steps = [
 D5  = ["controlled-decoupled-child"]
 D6  = ["basic-playback"]
 D11 = ["whole-mission-loop"]
-D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 
 [expectations]
 allowedAnomalies = []
@@ -162,8 +146,6 @@ required = [
   "MISSIONMARK label=lf4-stage-b(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Ghost #([0-9]+) overlap cycle=([0-9]+) expired, destroying(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Ghost #\\1 overlap cycle=(?!\\2 )[0-9]+ expired, destroying",
   "MISSIONMARK label=lf4-stage-b(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Explosion for ghost #[0-9]+ \"GS1 Auto-Chute Booster Probe\" vesselLength=(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?MISSIONMARK label=lf4-end",
   "MISSIONMARK label=lf4-stage-b(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?\\[KSCGhost\\] Explosion for ghost #[0-9]+ \"GS1 Auto-Chute Booster\" vesselLength=(?:(?!MISSIONMARK label=lf4-end)[\\s\\S])*?MISSIONMARK label=lf4-end",
-  # STAGE C (predicted, not flown): the Tracking Station draws a falling half once per launch.
-  "MISSIONMARK label=lf4-end(?:(?!MISSIONMARK label=lf4-ts-end)[\\s\\S])*?TS overlap per-instance markers: rec=[0-9]+ vessel=GS1 Auto-Chute Booster[^\\r\\n]* liveCycles=(?:[2-9]|1[0-9]|20) drawn=[0-9]+(?:(?!MISSIONMARK label=lf4-ts-end)[\\s\\S])*?MISSIONMARK label=lf4-ts-end",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -188,8 +170,7 @@ tombstones    = { max = 0 }
 
 [runtime]
 # LF-3's budget (5900) covers the same flight; this lane has one stage fewer and six more
-# short UI / setting steps. Measured 184 s before stage C; stage C adds a scene change and
-# 30 s of game time at 10x, about 30 s.
+# short UI / setting steps. Expected wall ~150 s.
 budgetSeconds = 5900
 
 [retry]
