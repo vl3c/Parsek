@@ -106,10 +106,10 @@ Not released yet.
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
-- **A refused Mission Control Accept now says the failure penalty is more than free funds,**
-  instead of claiming money is already reserved. (CONTRACT-ACCEPT-REFUSAL-WORDING)
-- **The funds hover now adds up to the bar:** held contract penalties get their own line, then
-  the funds free to spend. (FUNDS-TOOLTIP-DOES-NOT-ADD-UP)
+- **Open contracts no longer hold back funds:** only committed future costs are reserved; a
+  failed contract's penalty is paid when it happens. (CONTRACT-PENALTY-HOLD-REMOVED)
+- **The funds and science hover is easier to read:** it has Parsek's solid window background,
+  and Total minus Reserved is the number on the bar. (FUNDS-TOOLTIP-DOES-NOT-ADD-UP)
 - **A flight saved just before leaving the scene is no longer stored twice on disk,** unless it
   was left still falling; new flights only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
 - **An EVA from a high orbit no longer logs a false position-jump warning** for the ship and the
@@ -141,8 +141,6 @@ Not released yet.
 - **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
   (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
-- **Regenerate contracts is refused when its cancel penalties would spend money a later flight
-  needs,** like the Cancel button. (CHEAT-REGENERATE-SKIPS-FUNDS-RESERVATION)
 - **The debug menu's Max tech no longer makes you buy again the parts you had already bought.**
   (CHEAT-MAX-TECH-PRELEDGER-PARTS)
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the

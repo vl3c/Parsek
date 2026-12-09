@@ -134,6 +134,7 @@ is protected by nothing: a player may spend the money a later fail needs, and st
 forgives the rest of that fail (below).
 
 **Built in phase 4:** the open penalties are protected at the click, not in the pool.
+(Superseded by owner ruling 2026-12-09: `OpenReserve` is deleted and open penalties hold nothing; todo CONTRACT-PENALTY-HOLD-REMOVED.)
 `ClickReservation.OpenReserve` sums, per pool, the fail penalty of every Active contract with no
 committed resolution after now (`CommittedContractResolutionAfter`), and counts it only in a pool
 with a committed cost ahead; reputation penalties go through `ApplyReputationCurve` at the current
