@@ -1,0 +1,325 @@
+version = 2
+recordingSchemaGeneration = 4
+recordingId = c50d0000000000000000000000000052
+sidecarEpoch = 2
+sectionAuthoritative = False
+POINT
+{
+	ut = 724
+	lat = -0.0951
+	lon = -74.552
+	alt = 9800
+	rotX = 0
+	rotY = 0
+	rotZ = 0
+	rotW = 1
+	body = Kerbin
+	velX = 0
+	velY = 410
+	velZ = 0
+	funds = 0
+	science = 0
+	rep = 0
+	clearance = 0
+}
+POINT
+{
+	ut = 726
+	lat = -0.095
+	lon = -74.5517
+	alt = 10300
+	rotX = 0
+	rotY = 0
+	rotZ = 0
+	rotW = 1
+	body = Kerbin
+	velX = 0
+	velY = 380
+	velZ = 0
+	funds = 0
+	science = 0
+	rep = 0
+	clearance = 0
+}
+POINT
+{
+	ut = 730
+	lat = -0.0946
+	lon = -74.5509
+	alt = 11200
+	rotX = 0
+	rotY = 0
+	rotZ = 0
+	rotW = 1
+	body = Kerbin
+	velX = 0
+	velY = 300
+	velZ = 0
+	funds = 0
+	science = 0
+	rep = 0
+	clearance = 0
+}
+POINT
+{
+	ut = 732
+	lat = -0.0945
+	lon = -74.5505
+	alt = 11500
+	rotX = 0
+	rotY = 0
+	rotZ = 0
+	rotW = 1
+	body = Kerbin
+	velX = 0
+	velY = 240
+	velZ = 0
+	funds = 0
+	science = 0
+	rep = 0
+	clearance = 0
+}
+POINT
+{
+	ut = 736
+	lat = -0.0943
+	lon = -74.5501
+	alt = 11900
+	rotX = 0
+	rotY = 0
+	rotZ = 0
+	rotW = 1
+	body = Kerbin
+	velX = 0
+	velY = 150
+	velZ = 0
+	funds = 0
+	science = 0
+	rep = 0
+	clearance = 0
+}
+TRACK_SECTION
+{
+	env = 0
+	ref = 0
+	startUT = 724
+	endUT = 726
+	sampleRate = 5
+	src = 1
+	minAlt = 9800
+	maxAlt = 10300
+	POINT
+	{
+		ut = 724
+		lat = -0.0951
+		lon = -74.552
+		alt = 9800
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 410
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+	POINT
+	{
+		ut = 726
+		lat = -0.095
+		lon = -74.5517
+		alt = 10300
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 380
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+}
+TRACK_SECTION
+{
+	env = 0
+	ref = 1
+	startUT = 726
+	endUT = 732
+	sampleRate = 5
+	src = 1
+	minAlt = 10300
+	maxAlt = 11500
+	anchorRecordingId = c50d0000000000000000000000000051
+	anchorPid = 3400000
+	POINT
+	{
+		ut = 726
+		lat = 0
+		lon = -1.2
+		alt = 0.1
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 0
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+	POINT
+	{
+		ut = 730
+		lat = 1.5
+		lon = -30
+		alt = -900
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 0
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+	POINT
+	{
+		ut = 732
+		lat = 2.5
+		lon = -55
+		alt = -1400
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 0
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+	BODY_FIXED_POINT
+	{
+		ut = 726
+		lat = -0.095
+		lon = -74.5517
+		alt = 10300
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 380
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+	BODY_FIXED_POINT
+	{
+		ut = 730
+		lat = -0.0946
+		lon = -74.5509
+		alt = 11200
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 300
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+	BODY_FIXED_POINT
+	{
+		ut = 732
+		lat = -0.0945
+		lon = -74.5505
+		alt = 11500
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 240
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+}
+TRACK_SECTION
+{
+	env = 0
+	ref = 0
+	startUT = 732
+	endUT = 736
+	sampleRate = 5
+	src = 1
+	minAlt = 11500
+	maxAlt = 11900
+	POINT
+	{
+		ut = 732
+		lat = -0.0945
+		lon = -74.5505
+		alt = 11500
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 240
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+	POINT
+	{
+		ut = 736
+		lat = -0.0943
+		lon = -74.5501
+		alt = 11900
+		rotX = 0
+		rotY = 0
+		rotZ = 0
+		rotW = 1
+		body = Kerbin
+		velX = 0
+		velY = 150
+		velZ = 0
+		funds = 0
+		science = 0
+		rep = 0
+		clearance = 0
+	}
+}

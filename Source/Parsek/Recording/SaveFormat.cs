@@ -144,6 +144,33 @@ namespace Parsek
                         UpgradeNode = RecordingGroupStore.UpgradeScenarioNodeToFolders,
                     },
                 },
+                // Recording format and PSK0 trajectory 1 -> 2 (design-recorder-format-step.md 6.2):
+                // the column layout. Both are decode branches (the RECORDING node keeps its shape,
+                // TrajectorySidecarBinary.Read dispatches on the header), so the delegates are null.
+                // A layout step keeps the recording's own layout: a v1 recording is read through
+                // the v1 branch and written back in v1, never upgraded (owner rulings 2026-12-01:
+                // old recordings are immutable), except that an optimizer merge with a newer-layout
+                // recording writes the merged recording in the newer layout.
+                ["recording-format"] = new List<SaveFormatUpgradeStep>
+                {
+                    new SaveFormatUpgradeStep
+                    {
+                        From = 1,
+                        Description = "column trajectory layout; a v1 recording keeps its own layout "
+                            + "(decode branch, no node change)",
+                        UpgradeNode = null,
+                    },
+                },
+                ["trajectory-binary"] = new List<SaveFormatUpgradeStep>
+                {
+                    new SaveFormatUpgradeStep
+                    {
+                        From = 1,
+                        Description = "PSK0 column layout (TrajectorySidecarV2); a header-1 file is "
+                            + "read through the v1 branch and kept",
+                        UpgradeNode = null,
+                    },
+                },
             };
 
         private static readonly Dictionary<string, int> currentOverridesForTesting =
@@ -224,10 +251,12 @@ namespace Parsek
                 failure = "no-upgrade-path";
                 return false;
             }
+            int nodeSteps = 0;
             for (int i = 0; i < path.Count; i++)
             {
                 if (path[i].UpgradeNode == null)
                     continue;
+                nodeSteps++;
                 bool ok;
                 try
                 {
@@ -247,6 +276,17 @@ namespace Parsek
                         $"{(path[i].From + 1).ToString(CultureInfo.InvariantCulture)}: {failure}");
                     return false;
                 }
+            }
+            if (nodeSteps == 0)
+            {
+                // Every step is a decode branch (a layout the reader keeps, e.g. a v1 recording's
+                // trajectory layout): the node is unchanged and the data keeps its own number, so
+                // nothing was upgraded. Verbose, since it fires once per such recording per load.
+                ParsekLog.Verbose(Tag,
+                    $"Kept {format.Name} {context ?? ""} at {from.ToString(CultureInfo.InvariantCulture)} " +
+                    $"(current {format.Current.ToString(CultureInfo.InvariantCulture)}): " +
+                    $"{path.Count.ToString(CultureInfo.InvariantCulture)} decode-branch step(s), no node change");
+                return true;
             }
             ParsekLog.Info(Tag,
                 $"Upgraded {format.Name} {context ?? ""} from {from.ToString(CultureInfo.InvariantCulture)} " +

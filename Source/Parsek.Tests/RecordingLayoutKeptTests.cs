@@ -11,10 +11,10 @@ namespace Parsek.Tests
     /// The layout follows the recording (design-recorder-format-step.md 4.1, 4.3, 6.3, 10.2):
     /// <see cref="Recording.RecordingFormatVersion"/> names the trajectory layout a recording is
     /// written in, set at creation and never relabelled by a save, a load, a sidecar write, a
-    /// split or an append. The cells that need a build whose current layout is 2 raise the
-    /// current number through the <see cref="SaveFormat"/> test seams and register the two
-    /// decode-branch steps, the shape build step 3 ships; the rest run at today's current 1 with
-    /// in-memory recordings stamped 2.
+    /// split or an append. Written in build step 2 at current 1 with the step 3 shape simulated
+    /// through the <see cref="SaveFormat"/> test seams; since step 3 (current 2, the two
+    /// decode-branch steps registered) the cells run on the production registry, which
+    /// <see cref="RequireLayoutTwoBuild"/> asserts.
     /// </summary>
     [Collection("Sequential")]
     public class RecordingLayoutKeptTests : IDisposable
@@ -52,16 +52,14 @@ namespace Parsek.Tests
 
         // ---- fixtures ----
 
-        /// <summary>The shape of build step 3: current layout 2, a registered 1 -> 2 step on
+        /// <summary>The shape build step 3 ships: current layout 2 and a registered 1 -> 2 step on
         /// both rows (a null node delegate, a decode branch in the reader).</summary>
-        internal static void SimulateLayoutTwoBuild()
+        internal static void RequireLayoutTwoBuild()
         {
-            SaveFormat.SetCurrentForTesting(SaveFormat.RecordingFormat, 2);
-            SaveFormat.SetCurrentForTesting(SaveFormat.TrajectoryBinary, 2);
-            SaveFormat.RegisterStepForTesting(SaveFormat.RecordingFormat,
-                new SaveFormatUpgradeStep { From = 1, Description = "test: column trajectory layout" });
-            SaveFormat.RegisterStepForTesting(SaveFormat.TrajectoryBinary,
-                new SaveFormatUpgradeStep { From = 1, Description = "test: column trajectory layout" });
+            Assert.Equal(2, SaveFormat.RecordingFormat.Current);
+            Assert.Equal(2, SaveFormat.TrajectoryBinary.Current);
+            Assert.True(SaveFormat.HasUpgradePath(SaveFormat.RecordingFormat, 1));
+            Assert.True(SaveFormat.HasUpgradePath(SaveFormat.TrajectoryBinary, 1));
         }
 
         internal static Recording BuildRecording(string id, int layout, double startUT = 1000.0)
@@ -132,7 +130,7 @@ namespace Parsek.Tests
         [InlineData(2)]
         public void SavedThreeTimes_OnALayoutTwoBuild_KeepsItsNumberAndEveryPrecByte(int layout)
         {
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Recording rec = BuildRecording("kept" + layout, layout);
             Assert.True(RecordingSidecarStore.SaveRecordingFiles(rec));
             string prec = PrecPath(rec);
@@ -157,7 +155,7 @@ namespace Parsek.Tests
         [Fact]
         public void V1Recording_LoadedOnALayoutTwoBuild_KeepsLayoutOne()
         {
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Recording rec = BuildRecording("load1", 1);
             Assert.True(RecordingSidecarStore.SaveRecordingFiles(rec));
             var node = new ConfigNode("RECORDING");
@@ -179,7 +177,7 @@ namespace Parsek.Tests
         [Fact]
         public void V1FileUnderV2Metadata_OnALayoutTwoBuild_IsASidecarLoadFailure()
         {
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Recording rec = BuildRecording("mixed", 1);
             Assert.True(RecordingSidecarStore.SaveRecordingFiles(rec));
             var node = new ConfigNode("RECORDING");
@@ -194,21 +192,23 @@ namespace Parsek.Tests
             Assert.Equal("format-version-mismatch", loaded.SidecarLoadFailureReason);
         }
 
-        // ---- today's build (current 1) with in-memory v2 recordings ----
+        // ---- each layout on today's build (current 2) ----
 
         // catches (mutation 3): the metadata save or the sidecar writer stamping the build's
-        // current number on a recording of another layout.
-        [Fact]
-        public void V2Recording_OnTodaysBuild_MetadataAndSidecarKeepTwo()
+        // current number on a recording of another layout (a v1 recording relabelled to 2).
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void OwnLayout_OnTodaysBuild_MetadataAndSidecarKeepIt(int layout)
         {
-            Assert.Equal(1, RecordingStore.CurrentRecordingFormatVersion);
-            Recording rec = BuildRecording("own2", 2);
-            Assert.Equal("2", SavedFormatValue(rec));
-            Assert.Equal(2, rec.RecordingFormatVersion);
+            Assert.Equal(2, RecordingStore.CurrentRecordingFormatVersion);
+            Recording rec = BuildRecording("own" + layout, layout);
+            Assert.Equal(layout.ToString(), SavedFormatValue(rec));
+            Assert.Equal(layout, rec.RecordingFormatVersion);
 
             Assert.True(RecordingSidecarStore.SaveRecordingFiles(rec));
-            Assert.Equal(2, rec.RecordingFormatVersion);
-            Assert.Equal(2, HeaderFormat(PrecPath(rec)));
+            Assert.Equal(layout, rec.RecordingFormatVersion);
+            Assert.Equal(layout, HeaderFormat(PrecPath(rec)));
         }
 
         // catches: the currency check accepting a file whose layout is not the recording's (a
@@ -218,7 +218,7 @@ namespace Parsek.Tests
         public void V1FileUnderAV2Recording_IsNotCurrent_AndIsRewrittenInLayoutTwo()
         {
             // A build that reads layout 2 (the rewritten file must pass the gate's re-check).
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Recording rec = BuildRecording("lift", 1);
             Assert.True(RecordingSidecarStore.SaveRecordingFiles(rec));
             string prec = PrecPath(rec);
@@ -254,7 +254,7 @@ namespace Parsek.Tests
         public void TheV1Writer_WritesHeaderOne_WhateverTheCurrentNumber()
         {
             Assert.Equal(1, TrajectorySidecarBinary.V1FormatVersion);
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Recording rec = BuildRecording("hdr1", 1);
             string path = Path.Combine(saveRoot, "hdr1.prec");
             TrajectorySidecarBinary.Write(path, rec, 1);
@@ -412,7 +412,7 @@ namespace Parsek.Tests
         [InlineData(2)]
         public void VerifiedStamp_OnALayoutTwoBuild_IsAcceptedForEachRecordingsOwnLayout(int layout)
         {
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Recording rec = BuildRecording("stamp" + layout, layout);
             Assert.True(RecordingSidecarStore.SaveRecordingFiles(rec));
             var p = Paths(rec);
@@ -445,7 +445,7 @@ namespace Parsek.Tests
             int gen = RecordingStore.CurrentRecordingSchemaGeneration;
             Assert.True(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(1, gen, 1, gen));
             Assert.True(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(2, gen, 2, gen));
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Assert.False(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(1, gen, 2, gen));
             Assert.False(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(2, gen, 1, gen));
             Assert.True(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(1, gen, 1, gen));
@@ -454,7 +454,7 @@ namespace Parsek.Tests
         [Fact]
         public void ProbeContract_OnALayoutTwoBuild_AcceptsEachSupportedLayoutUnderItsOwnRecording()
         {
-            SimulateLayoutTwoBuild();
+            RequireLayoutTwoBuild();
             Assert.True(RecordingSidecarStore.IsAcceptableSidecarVersionLag(1, 1));
             Assert.True(RecordingSidecarStore.IsAcceptableSidecarVersionLag(2, 2));
             Assert.False(RecordingSidecarStore.IsAcceptableSidecarVersionLag(1, 2));

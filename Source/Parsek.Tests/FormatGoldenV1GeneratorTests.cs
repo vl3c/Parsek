@@ -58,6 +58,14 @@ namespace Parsek.Tests
         internal const uint LanderPid = 3100000u;
         internal const uint RoverPid = 3200000u;
 
+        // The v3 golden's new tree, recorded at recording format 2 (the column trajectory layout).
+        internal const string LayoutTreeId = "c50d0000000000000000000000000001";
+        internal const string LayoutTreeName = "Golden Layout Probe";
+        internal const string LayoutRootId = "c50d0000000000000000000000000051";
+        internal const string LayoutProbeId = "c50d0000000000000000000000000052";
+        internal const string LayoutSeparationBpId = "c50d00000000000000000000000000b1";
+        internal const uint LayoutPid = 3400000u;
+
         private readonly List<string> logLines = new List<string>();
         private readonly GameScenes originalScene;
         private readonly string staging;
@@ -136,6 +144,17 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>Set PARSEK_WRITE_FORMAT_GOLDEN=v3 to write the v3 golden (once; it is frozen).</summary>
+        internal sealed class WriteFormatGoldenV3FactAttribute : FactAttribute
+        {
+            public WriteFormatGoldenV3FactAttribute()
+            {
+                if (Environment.GetEnvironmentVariable(FormatGolden.WriteEnvVar) != "v3")
+                    Skip = "set " + FormatGolden.WriteEnvVar + "=v3 to write Fixtures/FormatGolden/v3 "
+                           + "(frozen once written; a format bump adds a new vN folder instead)";
+            }
+        }
+
         // ---------------------------------------------------------------- the writer
 
         [Trait("Category", "Manual")]
@@ -157,12 +176,49 @@ namespace Parsek.Tests
             WriteGolden(2, copyCareer: false);
         }
 
+        /// <summary>
+        /// The recording-format-2 golden (design-recorder-format-step.md 6.2; recording format and
+        /// PSK0 trajectory 2, 2026-12-09): the frozen <c>v1/</c> save loaded and saved by the build
+        /// whose new recordings take the column trajectory layout, plus one new committed tree
+        /// recorded through the generators at format 2 (a section-authoritative root, so rule A
+        /// fires, and a separated probe with a Relative section, so rule B fires). It is the
+        /// mixed-layout save: the v1 recordings keep their row-layout <c>.prec</c> files byte for
+        /// byte, the new tree's are column layout. No <c>career/</c> copy.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [WriteFormatGoldenV3Fact]
+        public void WriteV3()
+        {
+            WriteGolden(3, copyCareer: false, buildState: () =>
+            {
+                FormatGoldenV1Tests.StageFrom(1, "", staging);
+                ParsekScenario loaded = FormatGoldenV1Tests.LoadSave(
+                    staging, FormatGoldenV1Tests.ScenarioOf(staging), SaveUT);
+                RecordingTree layout = BuildLayoutTree();
+                TreeCommitService.CommitTree(layout);
+                MissionStore.EnsureDefaultsForTrees(new[] { layout });
+                // The commit's session merge rebuilds the probe's flat list from its frames
+                // (anchor-local metres across the Relative span). Put back the body-fixed walk, the
+                // flat list the load heal leaves for such a recording, so the writer's rule B fires
+                // on a committed recording as it does on real saves.
+                Recording probe = RecordingStore.CommittedRecordings.Single(r => r.RecordingId == LayoutProbeId);
+                probe.Points = LayoutProbeFlatPoints();
+                probe.MarkFilesDirty();
+                return loaded;
+            });
+        }
+
         private void WriteGolden(int version, bool copyCareer)
+        {
+            WriteGolden(version, copyCareer, BuildState);
+        }
+
+        private void WriteGolden(int version, bool copyCareer, Func<ParsekScenario> buildState)
         {
             string repo = SyntheticRecordingTests.ResolveProjectRoot();
             RecordingPaths.SaveRootOverrideForTesting = staging;
 
-            ParsekScenario scenario = BuildState();
+            ParsekScenario scenario = buildState();
             ConfigNode parsek = RunSaveWriters(scenario);
 
             // The KSP save around the PARSEK node: a stock career save (no Parsek footprint).
@@ -180,7 +236,7 @@ namespace Parsek.Tests
             // copies it under Parsek/RewindPoints/.
             string rpDir = Path.Combine(staging, "Parsek", "RewindPoints");
             Directory.CreateDirectory(rpDir);
-            File.Copy(sfs, Path.Combine(rpDir, RewindPointId + ".sfs"));
+            File.Copy(sfs, Path.Combine(rpDir, RewindPointId + ".sfs"), overwrite: true);
 
             File.WriteAllText(Path.Combine(staging, FormatGolden.ManifestFileName),
                 FormatGolden.BuildManifestText(SaveFormat.All));
@@ -612,6 +668,126 @@ namespace Parsek.Tests
             tree.TreeName = RoverTreeName;
             FinishTree(tree, builders);
             return tree;
+        }
+
+        /// <summary>
+        /// The v3 golden's new tree, every recording at the current format (2): a root whose
+        /// Absolute sections carry exactly its flat points (section-authoritative, rule A) and a
+        /// separated probe whose flat points are the body-fixed walk of an Absolute, a Relative and
+        /// an Absolute section (the flat list is rebuilt from them, rule B).
+        /// </summary>
+        internal static RecordingTree BuildLayoutTree()
+        {
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(LayoutRootId);
+            TrajectoryPoint p0 = Pt(700, -0.0972, -74.5575, 77, velY: 5f, funds: 24300);
+            TrajectoryPoint p1 = Pt(712, -0.0969, -74.5568, 1450, velY: 180f, rotZ: 0.05f, rotW: 0.998f, funds: 24300);
+            TrajectoryPoint p2 = Pt(724, -0.0951, -74.5520, 9800, velY: 420f, rotZ: 0.21f, rotW: 0.977f, funds: 24300);
+            TrajectoryPoint p3 = Pt(736, -0.0921, -74.5466, 24100, velY: 760f, rotZ: 0.33f, rotW: 0.944f, funds: 24300);
+            var root = new RecordingBuilder(LayoutTreeName)
+                .WithRecordingId(LayoutRootId)
+                .WithRecordedVesselGuid(guid)
+                .WithVesselPersistentId(LayoutPid)
+                .WithLaunchIdentity("LaunchPad", "Prelaunch")
+                .AddPoint(p0.ut, p0.latitude, p0.longitude, p0.altitude, funds: p0.funds)
+                .AddPoint(p1.ut, p1.latitude, p1.longitude, p1.altitude, rotZ: 0.05f, rotW: 0.998f, funds: p1.funds)
+                .AddPoint(p2.ut, p2.latitude, p2.longitude, p2.altitude, rotZ: 0.21f, rotW: 0.977f, funds: p2.funds)
+                .AddPoint(p3.ut, p3.latitude, p3.longitude, p3.altitude, rotZ: 0.33f, rotW: 0.944f, funds: p3.funds)
+                .AddPartEvent(701, LayoutPid + 2, (int)PartEventType.EngineIgnited, "liquidEngine", value: 1f)
+                .AddPartEvent(724, LayoutPid + 1, (int)PartEventType.Decoupled, "Decoupler.1")
+                .AddTrackSection(new TrackSection
+                {
+                    environment = SegmentEnvironment.Atmospheric, referenceFrame = ReferenceFrame.Absolute,
+                    source = TrackSectionSource.Active, startUT = 700, endUT = 724, sampleRateHz = 10f,
+                    minAltitude = 77f, maxAltitude = 9800f,
+                    frames = new List<TrajectoryPoint> { p0, p1, p2 }, checkpoints = new List<OrbitSegment>(),
+                })
+                .AddTrackSection(new TrackSection
+                {
+                    environment = SegmentEnvironment.Atmospheric, referenceFrame = ReferenceFrame.Absolute,
+                    source = TrackSectionSource.Active, startUT = 724, endUT = 736, sampleRateHz = 10f,
+                    minAltitude = 9800f, maxAltitude = 24100f,
+                    frames = new List<TrajectoryPoint> { p2, p3 }, checkpoints = new List<OrbitSegment>(),
+                })
+                .WithVesselSnapshot(VesselSnapshotBuilder.CrewedShip(LayoutTreeName, Pilot, LayoutPid)
+                    .WithLaunchGuid(guid).AsFlyingAtSurface(-0.0921, -74.5466, 24100))
+                .WithRecordingGroup(LayoutTreeName);
+
+            // The separated probe: an Absolute leg, a Relative leg anchored to the root (its frames
+            // are anchor-local metres, its body-fixed frames the same instants on the body), and
+            // an Absolute leg again. Its flat list is the body-fixed view, which differs from the
+            // frames rebuild, so it is not section-authoritative.
+            List<TrajectoryPoint> walk = LayoutProbeFlatPoints();
+            TrajectoryPoint a0 = walk[0], a1 = walk[1], b1 = walk[2], b2 = walk[3], c1 = walk[4];
+            var probe = new RecordingBuilder(LayoutTreeName + " Probe")
+                .WithRecordingId(LayoutProbeId)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(LayoutProbeId))
+                .WithParentRecordingId(LayoutRootId)
+                .AddPoint(a0.ut, a0.latitude, a0.longitude, a0.altitude)
+                .AddPoint(c1.ut, c1.latitude, c1.longitude, c1.altitude)
+                .AddTrackSection(new TrackSection
+                {
+                    environment = SegmentEnvironment.Atmospheric, referenceFrame = ReferenceFrame.Absolute,
+                    source = TrackSectionSource.Background, startUT = 724, endUT = 726, sampleRateHz = 5f,
+                    minAltitude = 9800f, maxAltitude = 10300f,
+                    frames = new List<TrajectoryPoint> { a0, a1 }, checkpoints = new List<OrbitSegment>(),
+                })
+                .AddTrackSection(new TrackSection
+                {
+                    environment = SegmentEnvironment.Atmospheric, referenceFrame = ReferenceFrame.Relative,
+                    source = TrackSectionSource.Background, startUT = 726, endUT = 732, sampleRateHz = 5f,
+                    anchorVesselId = LayoutPid, anchorRecordingId = LayoutRootId,
+                    minAltitude = 10300f, maxAltitude = 11500f,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        Pt(726, 0.0, -1.2, 0.1), Pt(730, 1.5, -30.0, -900.0), Pt(732, 2.5, -55.0, -1400.0),
+                    },
+                    bodyFixedFrames = new List<TrajectoryPoint> { a1, b1, b2 },
+                    checkpoints = new List<OrbitSegment>(),
+                })
+                .AddTrackSection(new TrackSection
+                {
+                    environment = SegmentEnvironment.Atmospheric, referenceFrame = ReferenceFrame.Absolute,
+                    source = TrackSectionSource.Background, startUT = 732, endUT = 736, sampleRateHz = 5f,
+                    minAltitude = 11500f, maxAltitude = 11900f,
+                    frames = new List<TrajectoryPoint> { b2, c1 }, checkpoints = new List<OrbitSegment>(),
+                })
+                .WithTerminalState((int)TerminalState.Destroyed)
+                .WithRecordingGroup(LayoutTreeName);
+
+            var builders = new[] { root, probe };
+            BranchPoint sep = ScenarioWriter.SeparationBranch(
+                LayoutSeparationBpId, LayoutRootId, new[] { LayoutProbeId }, 724.0, parentContinues: true);
+            sep.DecouplerPartId = LayoutPid + 1;
+            RecordingTree tree = ScenarioWriter.MaterializeTree(builders, null, new[] { sep });
+            tree.Id = LayoutTreeId;
+            tree.TreeName = LayoutTreeName;
+            FinishTree(tree, builders);
+            // The flat lists, exactly the samples the sections carry (the builder's AddPoint keeps
+            // no velocity or rotation): the root's equal its Absolute frames, so the writer stores
+            // no flat list (rule A); the probe's equal the body-fixed walk of its sections, so the
+            // writer rebuilds it from them (rule B).
+            tree.Recordings[LayoutRootId].Points = new List<TrajectoryPoint> { p0, p1, p2, p3 };
+            tree.Recordings[LayoutProbeId].Points = LayoutProbeFlatPoints();
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, rec.RecordingFormatVersion);
+                rec.CrewEndStates = new Dictionary<string, KerbalEndState>();
+            }
+            return tree;
+        }
+
+        /// <summary>The v3 probe's body-fixed walk: its Absolute frames, its Relative section's
+        /// body-fixed frames and its last Absolute frames, boundary copies once.</summary>
+        internal static List<TrajectoryPoint> LayoutProbeFlatPoints()
+        {
+            return new List<TrajectoryPoint>
+            {
+                Pt(724, -0.0951, -74.5520, 9800, velY: 410f),
+                Pt(726, -0.0950, -74.5517, 10300, velY: 380f),
+                Pt(730, -0.0946, -74.5509, 11200, velY: 300f),
+                Pt(732, -0.0945, -74.5505, 11500, velY: 240f),
+                Pt(736, -0.0943, -74.5501, 11900, velY: 150f),
+            };
         }
 
         /// <summary>Hydrates each recording's trajectory from its builder and re-stamps the tree id.</summary>

@@ -906,47 +906,50 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Dispatch_ThisBuildRejectsAFormat2FileAsNewer()
+        public void Dispatch_ThisBuildReadsFormat2_AndRejectsAFormat3FileAsNewer()
         {
-            // Current stays 1 in this step: a header-2 file is the newer format today's gates
-            // already refuse, before any byte of its body is read.
-            Assert.Equal(1, RecordingStore.CurrentRecordingFormatVersion);
-            Assert.Equal(1, SaveFormat.TrajectoryBinary.Current);
+            // Current is 2 since build step 3 (the bump): a header-2 file reads; a header-3 file is
+            // the newer format the gates refuse before any byte of its body is read.
+            Assert.Equal(2, RecordingStore.CurrentRecordingFormatVersion);
+            Assert.Equal(2, SaveFormat.TrajectoryBinary.Current);
             Recording rec = BuildFlatWithEvents();
             string v2 = WriteAt(rec, 2, "");
-            Assert.True(TrajectorySidecarBinary.TryProbe(v2, out TrajectorySidecarProbe probe));
+            Assert.True(TrajectorySidecarBinary.TryProbe(v2, out TrajectorySidecarProbe current));
+            Assert.True(current.Supported, current.FailureReason);
+            Assert.Equal(SaveFormatClass.Current, SaveFormat.TrajectoryBinary.Classify(2));
+            Assert.True(RecordingSidecarStore.LoadTrajectorySidecarForTesting(v2, new Recording { RecordingFormatVersion = 2 }));
+
+            // The same file stamped 3 in its header (the int after the 4-byte magic).
+            byte[] bytes = File.ReadAllBytes(v2);
+            byte[] three = BitConverter.GetBytes(3);
+            Array.Copy(three, 0, bytes, 4, 4);
+            string v3 = v2 + ".v3";
+            File.WriteAllBytes(v3, bytes);
+            Assert.True(TrajectorySidecarBinary.TryProbe(v3, out TrajectorySidecarProbe probe));
             Assert.True(probe.Success);
+            Assert.Equal(3, probe.FormatVersion);
             Assert.False(probe.Supported);
             Assert.Equal(TrajectorySidecarEncoding.UnknownBinary, probe.Encoding);
             Assert.Equal("format-version-mismatch", probe.FailureReason);
-            Assert.Equal(SaveFormatClass.Newer, SaveFormat.TrajectoryBinary.Classify(2));
-            Assert.False(RecordingSidecarStore.LoadTrajectorySidecarForTesting(v2, new Recording()));
-            Assert.Throws<InvalidOperationException>(() => TrajectorySidecarBinary.Read(v2, new Recording(), probe));
+            Assert.Equal(SaveFormatClass.Newer, SaveFormat.TrajectoryBinary.Classify(3));
+            Assert.False(RecordingSidecarStore.LoadTrajectorySidecarForTesting(v3, new Recording()));
+            Assert.Throws<InvalidOperationException>(() => TrajectorySidecarBinary.Read(v3, new Recording(), probe));
         }
 
         [Fact]
-        public void Dispatch_ABuildThatReadsFormat2_ReadsThroughTheSharedEntryPoints()
+        public void Dispatch_AFormat2File_ReadsThroughTheSharedEntryPoints()
         {
-            SaveFormat.SetCurrentForTesting(SaveFormat.TrajectoryBinary, 2);
-            try
-            {
-                Recording rec = BuildRelativeRuleB(withTail: true);
-                string v2 = WriteAt(rec, 2, "");
-                Assert.True(TrajectorySidecarBinary.TryProbe(v2, out TrajectorySidecarProbe probe));
-                Assert.True(probe.Supported, probe.FailureReason);
-                var loaded = new Recording();
-                Assert.True(RecordingSidecarStore.LoadTrajectorySidecarForTesting(v2, loaded));
-                Assert.Equal(2, loaded.RecordingFormatVersion);
-                Assert.True(TrajectorySidecarBinary.TryValidatePayload(v2, probe, out string reason), reason);
+            Recording rec = BuildRelativeRuleB(withTail: true);
+            string v2 = WriteAt(rec, 2, "");
+            Assert.True(TrajectorySidecarBinary.TryProbe(v2, out TrajectorySidecarProbe probe));
+            Assert.True(probe.Supported, probe.FailureReason);
+            var loaded = new Recording();
+            Assert.True(RecordingSidecarStore.LoadTrajectorySidecarForTesting(v2, loaded));
+            Assert.Equal(2, loaded.RecordingFormatVersion);
+            Assert.True(TrajectorySidecarBinary.TryValidatePayload(v2, probe, out string reason), reason);
 
-                SaveFormat.SetCurrentForTesting(SaveFormat.TrajectoryBinary, null);
-                Recording reference = ReadV1(WriteAt(BuildRelativeRuleB(withTail: true), 1, "-ref"));
-                AssertSameTrajectory(reference, loaded);
-            }
-            finally
-            {
-                SaveFormat.SetCurrentForTesting(SaveFormat.TrajectoryBinary, null);
-            }
+            Recording reference = ReadV1(WriteAt(BuildRelativeRuleB(withTail: true), 1, "-ref"));
+            AssertSameTrajectory(reference, loaded);
         }
 
         // ------------------------------------------------------------------ logging

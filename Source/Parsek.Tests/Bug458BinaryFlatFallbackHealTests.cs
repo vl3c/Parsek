@@ -93,7 +93,9 @@ namespace Parsek.Tests
             var rec = new Recording
             {
                 RecordingId = "bug458-malformed-binary-flat-fallback",
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                // The heal serves row-layout (PSK0 v1) files written before the fix; such a
+                // recording keeps its layout, so the malformed file is written in it.
+                RecordingFormatVersion = TrajectorySidecarBinary.V1FormatVersion,
                 RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration
             };
 

@@ -165,7 +165,19 @@ namespace Parsek.Tests.SaveRoundTrip
 
         // ------------------------------------------------------------------ codecs
 
+        /// <summary>
+        /// The binary codec at format 1 (the row layout every recording committed before the
+        /// column layout keeps). A new recording is stamped 2, so the cell stamps the written
+        /// recording 1 for the layout it covers.
+        /// </summary>
         private Recording ThroughBinary(Recording written, int epoch, out TrajectorySidecarProbe probe,
+            out bool sectionAuthoritative)
+        {
+            written.RecordingFormatVersion = TrajectorySidecarBinary.V1FormatVersion;
+            return ThroughBinaryAsStamped(written, epoch, out probe, out sectionAuthoritative);
+        }
+
+        private Recording ThroughBinaryAsStamped(Recording written, int epoch, out TrajectorySidecarProbe probe,
             out bool sectionAuthoritative)
         {
             string path = Path.Combine(tempDir, written.RecordingId + ".prec");
@@ -179,24 +191,14 @@ namespace Parsek.Tests.SaveRoundTrip
         }
 
         /// <summary>
-        /// The binary codec at format 2 (the column codec inside one Deflate body). This build
-        /// writes format 2 only for a recording stamped 2 and reads it only while the
-        /// trajectory format's current number is raised, so the cell raises it for the read.
-        /// The header-flags byte sits where format 1's flag byte does.
+        /// The binary codec at format 2 (the column codec inside one Deflate body), the layout a
+        /// new recording takes. The header-flags byte sits where format 1's flag byte does.
         /// </summary>
         private Recording ThroughBinaryV2(Recording written, int epoch, out TrajectorySidecarProbe probe,
             out bool sectionAuthoritative)
         {
             written.RecordingFormatVersion = TrajectorySidecarV2.FormatVersion;
-            SaveFormat.SetCurrentForTesting(SaveFormat.TrajectoryBinary, TrajectorySidecarV2.FormatVersion);
-            try
-            {
-                return ThroughBinary(written, epoch, out probe, out sectionAuthoritative);
-            }
-            finally
-            {
-                SaveFormat.SetCurrentForTesting(SaveFormat.TrajectoryBinary, null);
-            }
+            return ThroughBinaryAsStamped(written, epoch, out probe, out sectionAuthoritative);
         }
 
         /// <summary>The flag byte that follows the .prec header (magic, 3 ints, recording id).</summary>
@@ -265,7 +267,7 @@ namespace Parsek.Tests.SaveRoundTrip
 
                 Assert.Equal(written.RecordingId, probe.RecordingId);
                 Assert.Equal(7, probe.SidecarEpoch);
-                Assert.Equal(TrajectorySidecarBinary.CurrentBinaryVersion, probe.FormatVersion);
+                Assert.Equal(TrajectorySidecarBinary.V1FormatVersion, probe.FormatVersion);
                 Assert.Equal(RecordingStore.CurrentRecordingSchemaGeneration, probe.SchemaGeneration);
                 Assert.Equal(probe.FormatVersion, read.RecordingFormatVersion);
                 Assert.Equal(probe.SchemaGeneration, read.RecordingSchemaGeneration);
