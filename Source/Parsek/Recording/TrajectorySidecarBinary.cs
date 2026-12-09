@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -30,6 +31,9 @@ namespace Parsek
     {
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("PSK0");
         internal const int CurrentBinaryVersion = RecordingStore.CurrentRecordingFormatVersion;
+        // The header number of the row-per-point layout below. The v1 path writes it whatever
+        // the build's current number is, so a v1 recording keeps its own layout after a bump.
+        internal const int V1FormatVersion = 1;
         private const byte FlagSectionAuthoritative = 1 << 0;
         private const byte OrbitSegmentFlagPredicted = 1 << 0;
         private const byte SparsePointListFlagEnabled = 1 << 0;
@@ -247,7 +251,7 @@ namespace Parsek
                 flatFallbackPoints != null && !ReferenceEquals(flatFallbackPoints, rec.Points);
             int flatFallbackPointCount = flatFallbackPoints != null ? flatFallbackPoints.Count : 0;
             var table = BuildStringTable(rec);
-            int binaryVersion = CurrentBinaryVersion;
+            int binaryVersion = V1FormatVersion;
             SparsePointWriteStats stats = default(SparsePointWriteStats);
 
             using (var stream = new MemoryStream())
@@ -486,9 +490,40 @@ namespace Parsek
             return table;
         }
 
+        /// <summary>
+        /// True when <see cref="Write"/> has a writer for <paramref name="formatVersion"/>: the
+        /// row-per-point layout (1) or the column layout (2). A recording is written in its own
+        /// layout (design-recorder-format-step.md 4.1).
+        /// </summary>
+        internal static bool IsWritableLayout(int formatVersion)
+        {
+            return formatVersion == V1FormatVersion || formatVersion == TrajectorySidecarV2.FormatVersion;
+        }
+
+        /// <summary>
+        /// Keeps a recording's own layout for a write. A number that names no layout this build
+        /// writes (0 or -1: a hand-built recording, never one the load gate passed) has no layout to
+        /// keep, so it is stamped the current number, as every write did before the layout became
+        /// the recording's own. Returns true when the number changed.
+        /// </summary>
+        internal static bool EnsureWritableLayout(Recording rec, string context)
+        {
+            if (rec == null || IsWritableLayout(rec.RecordingFormatVersion))
+                return false;
+            int was = rec.RecordingFormatVersion;
+            rec.RecordingFormatVersion = CurrentBinaryVersion;
+            if (!RecordingStore.SuppressLogging)
+            {
+                ParsekLog.Verbose("RecordingStore",
+                    $"{context}: recording={rec.RecordingId ?? "<no-id>"} format={was.ToString(CultureInfo.InvariantCulture)} " +
+                    $"names no layout; stamped current {CurrentBinaryVersion.ToString(CultureInfo.InvariantCulture)}");
+            }
+            return true;
+        }
+
         // Current, or Upgradable with a registered step: a binary layout step is a decode branch
         // in this reader (keyed on probe.FormatVersion), registered with a null node delegate.
-        private static bool IsSupportedBinaryVersion(int version)
+        internal static bool IsSupportedBinaryVersion(int version)
         {
             return SaveFormat.GateReason(SaveFormat.TrajectoryBinary, version, zeroIsMissing: false,
                 "format-version-mismatch", "format-version-mismatch", "format-version-mismatch", out _) == null;

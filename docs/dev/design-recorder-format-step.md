@@ -273,6 +273,13 @@ carry a nonzero flags byte.
   `MergeInto: layout lifted 1 -> 2 for '<target>' (absorbed '<absorbed>' is 2)`. This is the one
   place old data is written in the new layout.
 - A split (`SplitAtSection`, `:1882`) keeps the parent's layout, unchanged.
+- A number that names no layout (0 or a negative number; only a hand-built test recording
+  carries one, since every creation site stamps Current) is stamped Current at the first write
+  that needs a layout, the metadata save or the sidecar write
+  (`TrajectorySidecarBinary.EnsureWritableLayout`, one Verbose line). Every number a save or a
+  creation site gives (1 or 2) is left as it is.
+- The v1 writer stamps header 1 (`TrajectorySidecarBinary.V1FormatVersion`), never Current, so a
+  v1 recording written after the bump still gets a header-1 file.
 
 Why rewriting a v1 recording for its own reasons does not break R1: the paths that rewrite a
 recording today (the optimizer's split and trim, the Re-Fly splitter, the quickload-resume trim,
@@ -732,13 +739,13 @@ bytes, became 12,313). Decided, not an open question.
 
 | Path | What it writes | Why R1 holds |
 |---|---|---|
-| Save-time currency check (`AreRecordingFilesCurrentAtPaths`, `RecordingSidecarStore.cs:1084-1167`) | compares the `.prec` header with `rec.RecordingFormatVersion` and the recording's generation (was: with Current, `:1121-1126`); a v1 file under a v1 recording is current; a mismatch is `trajectory-layout-mismatch` | old files are never selected for rewrite by version alone |
+| Save-time currency check (`AreRecordingFilesCurrentAtPaths`, `RecordingSidecarStore.cs:1084-1167`) | compares the `.prec` header with `rec.RecordingFormatVersion` and the recording's generation (was: with Current, `:1121-1126`); a v1 file under a v1 recording is current; a layout mismatch is `trajectory-layout-mismatch`, a generation mismatch keeps `trajectory-schema-mismatch`. The load-side stamp agreement (`SidecarStampsAgreeWithMetadata`) likewise requires the file's layout to equal the recording's | old files are never selected for rewrite by version alone |
 | Its full-payload validation (`TryValidatePayload`, `:1139`) | v1 branch as today; v2 adds inflate + CRC | read only |
 | Metadata save (`SaveExistingRecordingMetadata`, codec `:121-135`) | writes the recording's own number; the `= Current` assignment at `:124` goes | the number is never relabelled |
 | Load (`codec :583-592`) | keeps the stored number after a successful classification; the `= Current` at `:592` goes | same |
 | Sidecar write (`WriteTrajectorySidecar`, `:2020-2033`) | dispatches on `rec.RecordingFormatVersion`; the stamp at `:2024` goes | v1 recordings get today's writer |
 | Content hashes, retained versions (`design-load-restores-the-save.md` 4.4) | hash of the raw file bytes, layout-neutral; a v2 head hashes its compressed bytes | unchanged (R4) |
-| A future save-time validation cache (another thread's work; not in this tree) | must key on the file's hash and length, so a layout cannot change under a cached "valid" | interface note only |
+| Save-time verified stamps (`SidecarVerifiedStamps`, captured in `RecordingSidecarStore.AreRecordingFilesCurrentAtPathsStamped`; landed on main after this doc was first written) | a stamp keys on the file sizes and write times and records the accepted format; that format is the recording's own number, never Current, so a lifted merge target (1 -> 2) misses the stamp its v1 file earned and is deep-checked, which rewrites it | a stamp never answers "current" for a file the deep check would rewrite |
 | Readable `.txt` mirror (`WriteReadableTrajectoryMirror`, `:1850-1862`) | text from memory, `version` = the recording's own number | layout-neutral; harness readers (`samplingq`, `endingsq`) read no version |
 | `.pann` cache | key includes `SourceRecordingFormatVersion` = the recording's own number | old `.pann` stay valid (3.2, item 4); a lifted merge target's is rebuilt once (4.4) |
 | Route proof of source (`RouteStore.cs:2245`) | unchanged | old numbers never move, and route sources are never merged (4.5), so no route pauses |
@@ -753,7 +760,7 @@ bytes, became 12,313). Decided, not an open question.
 | Recorder Relative-anchor log lines (`FlightRecorder.RelativeAnchors.cs:695`, `:759`; `BackgroundRecorder.RelativeAnchors.cs:717`, `:809`) | print the recording's own number instead of Current (3.2 item 8) | log text only; lanes RL-1 and LT-2 re-pinned (10.4) |
 | Analyzer INV10 (`Analyzer/Rules/Inv10CodecRoundtrip.cs:108-125`) | round-trips each recording in its own layout | extended to assert `PointBitsEqual` on both layouts |
 | Fixture builder `harness/tools/build_duna_one_recorded.py` (`:475-495`, a Python PSK0 v1 walker) | must refuse a format-2 file by name | its committed inputs are v1 |
-| In-game cells `RuntimeTests.cs:8432`, `:8457` | read "format == Current" | change to "a supported layout" |
+| In-game cells `RuntimeTests.cs:8432`, `:8457` (step 2: `:8809`, `:8838`) | read "format == Current" | change to "a supported layout" |
 
 ## 8. Rewind file compression
 
@@ -1469,7 +1476,9 @@ rebased onto a later main, re-check before merging:
    `MergeInto` lift (a no-op while every recording is 1; its cells construct in-memory
    recordings stamped 2), switch the recorder log lines to the recording's own number, fix the
    two in-game cells, the Python fixture walker's refusal. No behaviour change while every
-   recording is 1; tests and mutation checks 3-7, including the equivalence cell.
+   recording is 1; tests and mutation checks 3-7, including the equivalence cell. Built
+   2026-12-09 on branch `claude/recorder-layout` (stacked on step 1); it also keys
+   `SidecarVerifiedStamps` on the recording's own number (section 7).
 3. **The bump.** Current 2, two registered steps, the v2 golden folder and generator, the
    policy amendment, INV10, the save-format paragraph of `.claude/CLAUDE.md` (recording format
    2, PSK0 trajectory 2, the kept layout and the merge lift; then `AGENTS.md`), the lanes in
