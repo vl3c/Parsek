@@ -12,6 +12,8 @@ Not released yet.
 
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
+- **A ghost's map icon menu no longer offers Set As Target in a rewatch**: there is no ship of yours
+  to target from. (REWATCH-GHOST-MENU-NO-TARGET)
 
 ### Changed
 
