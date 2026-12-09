@@ -657,11 +657,22 @@ namespace Parsek
             return r.Charged > 0.0 ? r.Charged : r.Cost;
         }
 
-        /// <summary>The reason for a refused Mission Control click.</summary>
-        internal static string ContractReason(ContractClickRefusal r)
+        /// <summary>
+        /// The reason for a refused Mission Control click: the click's own sentence (Accept
+        /// names the contract's failure penalty, Decline and Cancel their penalty) and the
+        /// shortfall. <paramref name="several"/> is the contract regenerate, which cancels
+        /// every Active contract as one click.
+        /// </summary>
+        internal static string ContractReason(ContractClickRefusal r, ContractClick click, bool several = false)
         {
-            return ReservationExplanation.ClickReserve().Body + " "
-                + ReservationExplanation.ClickReserveShortDetail(r.Pool, r.Shortfall);
+            string fact;
+            switch (click)
+            {
+                case ContractClick.Accept: fact = ReservationExplanation.ContractAcceptReserve(r.Pool); break;
+                case ContractClick.Decline: fact = ReservationExplanation.ContractDeclineReserve(r.Pool); break;
+                default: fact = ReservationExplanation.ContractCancelReserve(r.Pool, several); break;
+            }
+            return fact + " " + ReservationExplanation.ClickReserveShortDetail(r.Pool, r.Shortfall);
         }
 
         /// <summary>The click-reservation input of one live contract's Mission Control

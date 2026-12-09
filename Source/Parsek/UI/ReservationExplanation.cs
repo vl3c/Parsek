@@ -817,9 +817,12 @@ namespace Parsek
         /// <summary>
         /// The click-reservation refusal (committed-value rule, design 3.13 rule 3): the
         /// click would spend what a later cost on the timeline, or an open contract's fail
-        /// penalty while such a cost lies ahead, needs. One sentence for every purchase and
-        /// every Mission Control button it greys, shown by the greyed control and by the
-        /// refused-click dialog alike. No date: the whole timeline holds the pool, not one row.
+        /// penalty while such a cost lies ahead, needs. One sentence for every purchase it
+        /// greys, shown by the greyed control and by the refused-click dialog alike; Mission
+        /// Control's Accept, Decline and Cancel name their own penalty instead
+        /// (<see cref="ContractAcceptReserve"/>, <see cref="ContractDeclineReserve"/>,
+        /// <see cref="ContractCancelReserve"/>). No date: the whole timeline holds the pool,
+        /// not one row.
         /// </summary>
         internal static ReservationText ClickReserve()
         {
@@ -842,6 +845,34 @@ namespace Parsek
         internal static string ClickReserveShortDetail(StockPool pool, double shortfall)
         {
             return "Short by " + ClickReservation.FormatAmount(pool, shortfall) + " " + ClickReservation.UnitOf(pool) + ".";
+        }
+
+        /// <summary>
+        /// A refused Accept: the penalty the accepted contract would add to the reservation
+        /// is more than what is free plus what its advance pays (the advance is funds only).
+        /// Nothing need be reserved yet for this to refuse, so the sentence names the
+        /// contract's own penalty, never money already held.
+        /// <c>Failure penalty is more than free funds plus the advance, blocked by timeline.</c>
+        /// </summary>
+        internal static string ContractAcceptReserve(StockPool pool)
+        {
+            return "Failure penalty is more than free " + ClickReservation.UnitOf(pool)
+                + (pool == StockPool.Funds ? " plus the advance" : "") + BlockedEnd;
+        }
+
+        /// <summary>A refused Decline: its reputation penalty would spend what is reserved.</summary>
+        internal static string ContractDeclineReserve(StockPool pool)
+        {
+            return "Decline penalty would spend " + ClickReservation.UnitOf(pool)
+                + " reserved for later costs and contract penalties" + BlockedEnd;
+        }
+
+        /// <summary>A refused Cancel (one contract, or the cancels of a contract regenerate
+        /// when <paramref name="several"/>): the penalty would spend what is reserved.</summary>
+        internal static string ContractCancelReserve(StockPool pool, bool several)
+        {
+            return (several ? "Cancel penalties would spend " : "Cancel penalty would spend ")
+                + ClickReservation.UnitOf(pool) + " reserved for later costs and contract penalties" + BlockedEnd;
         }
 
         private static bool IsFinite(double ut)

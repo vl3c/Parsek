@@ -383,6 +383,26 @@ namespace Parsek.Tests
             Assert.True(t.Body.All(c => c < 128));
         }
 
+        [Fact]
+        public void ReasonText_MissionControlClicksNameTheirOwnPenalty()
+        {
+            // A refused Accept may find nothing reserved at all (the free pool is the whole
+            // live pool): the sentence names the contract's own failure penalty, never money held.
+            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline.",
+                ReservationExplanation.ContractAcceptReserve(StockPool.Funds));
+            Assert.Equal("Failure penalty is more than free reputation, blocked by timeline.",
+                ReservationExplanation.ContractAcceptReserve(StockPool.Reputation));
+            Assert.Equal("Decline penalty would spend reputation reserved for later costs and contract penalties, blocked by timeline.",
+                ReservationExplanation.ContractDeclineReserve(StockPool.Reputation));
+            Assert.Equal("Cancel penalty would spend funds reserved for later costs and contract penalties, blocked by timeline.",
+                ReservationExplanation.ContractCancelReserve(StockPool.Funds, false));
+            Assert.Equal("Cancel penalties would spend funds reserved for later costs and contract penalties, blocked by timeline.",
+                ReservationExplanation.ContractCancelReserve(StockPool.Funds, true));
+            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 2,500 funds.",
+                ClickReservationGate.ContractReason(new ContractClickRefusal
+                    { Refused = true, Pool = StockPool.Funds, Shortfall = 2500 }, ContractClick.Accept));
+        }
+
         // ------------------------------------------------------------------ the gate over the ledger
 
         [Fact]
@@ -543,8 +563,40 @@ namespace Parsek.Tests
             Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
             Assert.False(MissionControlStockAnnotation.BlocksDecline(d));
             Assert.Equal(MissionControlStockAnnotation.SlotDetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
-            Assert.StartsWith(ReservationExplanation.ClickReserve().Body, d.Why);
-            Assert.Contains("Short by 5,000 funds.", d.Why);
+            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 5,000 funds.",
+                d.Why);
+        }
+
+        [Fact]
+        public void McDecide_AnAcceptWithNothingReserved_NamesItsOwnPenalty()
+        {
+            // The case that read wrong in play: 70,813 funds all free, no Active contract, a
+            // committed cost ahead; the offer pays 31,429 up front and fails for 135,000.
+            // 70,813 + 31,429 - 135,000 = -32,758.
+            var money = new ContractMoney { FundsAdvance = 31429, FundsFailure = 135000 };
+            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
+                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
+                Input(Snap(70813, true), money));
+            Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
+            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 32,758 funds.",
+                d.Why);
+            Assert.DoesNotContain(ReservationExplanation.ClickReserve().Body, d.Why);
+        }
+
+        [Fact]
+        public void McDecide_AcceptAndDeclineBothRefused_GiveBothReasons()
+        {
+            var money = new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000 };
+            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
+                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
+                Input(Snap(20000, true, 0.5, true), money));
+            Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
+            Assert.True(MissionControlStockAnnotation.BlocksDecline(d));
+            Assert.Equal(MissionControlStockAnnotation.DetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
+            Assert.StartsWith("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 5,000 funds. "
+                + "Decline penalty would spend reputation reserved for later costs and contract penalties, blocked by timeline. Short by ",
+                d.Why);
+            Assert.EndsWith(" reputation.", d.Why);
         }
 
         [Fact]
@@ -639,6 +691,8 @@ namespace Parsek.Tests
             Assert.False(MissionControlStockAnnotation.BlocksAccept(d));
             Assert.True(MissionControlStockAnnotation.BlocksDecline(d));
             Assert.Equal(MissionControlStockAnnotation.DeclineDetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
+            Assert.StartsWith("Decline penalty would spend reputation reserved for later costs and contract penalties, "
+                + "blocked by timeline. Short by ", d.Why);
             bool accept, decline, cancel;
             MissionControlStockAnnotation.GreyedButtons(d, out accept, out decline, out cancel);
             Assert.False(accept);
@@ -655,6 +709,8 @@ namespace Parsek.Tests
             Assert.Equal(StockUiDecorationKind.ContractReserve, d.Kind);
             Assert.True(MissionControlStockAnnotation.BlocksCancel(d));
             Assert.Equal(MissionControlStockAnnotation.CancelDetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
+            Assert.StartsWith("Cancel penalty would spend funds reserved for later costs and contract penalties, "
+                + "blocked by timeline. Short by ", d.Why);
         }
 
         [Fact]
@@ -1116,7 +1172,8 @@ namespace Parsek.Tests
             Assert.False(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
             Assert.Equal(1, dialogCount);
             Assert.Equal("Cannot regenerate contracts", dialogAction);
-            Assert.Equal("Reserved for later costs and contract penalties, blocked by timeline. Short by 2,500 funds.",
+            Assert.Equal("Cancel penalties would spend funds reserved for later costs and contract penalties, "
+                + "blocked by timeline. Short by 2,500 funds.",
                 dialogReason);
             Assert.Equal("", dialogDetail);
             Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
