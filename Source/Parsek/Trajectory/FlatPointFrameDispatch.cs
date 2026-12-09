@@ -100,20 +100,7 @@ namespace Parsek
         /// Resolves both interpolation endpoints of a flat-points read. Returns false when
         /// either endpoint is a Relative offset with no shadow (the read must be refused);
         /// otherwise replaces Relative endpoints with their shadows in place and reports how
-        /// many it replaced.
-        /// </summary>
-        internal static bool TryDispatchEndpoints(
-            IList<TrackSection> sections,
-            ref TrajectoryPoint before,
-            ref TrajectoryPoint after,
-            out int substituted)
-        {
-            return TryDispatchEndpoints(sections, ref before, ref after, out substituted, out _, out _);
-        }
-
-        /// <summary>
-        /// <see cref="TryDispatchEndpoints(IList{TrackSection}, ref TrajectoryPoint, ref TrajectoryPoint, out int)"/>
-        /// that also reports, per endpoint, the index of the Relative section whose shadow
+        /// many it replaced and, per endpoint, the index of the Relative section whose shadow
         /// replaced it (-1 for an endpoint left as is).
         /// </summary>
         internal static bool TryDispatchEndpoints(

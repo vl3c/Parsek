@@ -136,7 +136,7 @@ namespace Parsek.Tests
             Assert.Equal(-501.25, before.latitude);
             Assert.Equal(30.0, after.ut);
 
-            Assert.True(FlatPointFrameDispatch.TryDispatchEndpoints(sections, ref before, ref after, out int substituted));
+            Assert.True(FlatPointFrameDispatch.TryDispatchEndpoints(sections, ref before, ref after, out int substituted, out _, out _));
             Assert.Equal(1, substituted);
             Assert.Equal(-0.12, before.latitude);
             Assert.Equal(72000, before.altitude);
@@ -150,7 +150,7 @@ namespace Parsek.Tests
             List<TrajectoryPoint> flat = Flat(sections);
             int cached = 0;
             TrajectoryMath.InterpolatePoints(flat, ref cached, 25.0, out var before, out var after, out _);
-            Assert.False(FlatPointFrameDispatch.TryDispatchEndpoints(sections, ref before, ref after, out _));
+            Assert.False(FlatPointFrameDispatch.TryDispatchEndpoints(sections, ref before, ref after, out _, out _, out _));
         }
 
         [Fact]
@@ -160,7 +160,7 @@ namespace Parsek.Tests
             List<TrajectoryPoint> flat = Flat(sections);
             int cached = 0;
             TrajectoryMath.InterpolatePoints(flat, ref cached, 35.0, out var before, out var after, out _);
-            Assert.True(FlatPointFrameDispatch.TryDispatchEndpoints(sections, ref before, ref after, out int substituted));
+            Assert.True(FlatPointFrameDispatch.TryDispatchEndpoints(sections, ref before, ref after, out int substituted, out _, out _));
             Assert.Equal(0, substituted);
             Assert.Equal(-0.14, before.latitude);
         }
