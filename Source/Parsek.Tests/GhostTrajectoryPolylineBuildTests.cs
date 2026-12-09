@@ -2000,6 +2000,55 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// The mirror of todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7, step 7's purpose
+        /// kept: the head's arc of a map vessel still waits in the draw pass, and a conic whose low
+        /// point is under the ground with no clip this frame (line rule held-underground, the frame
+        /// off the conic) gets it drawn by the forward pass; a conic above the surface or clipped
+        /// leaves it to the stock line.
+        /// </summary>
+        [Fact]
+        public void HeadArcOfAMapVessel_DrawnOnlyWhenTheLineRuleHoldsTheStockLine()
+        {
+            const uint pid = 91_011u;
+            uint pending = GhostTrajectoryPolylineRenderer.DecidePendingCurrentArcPid(pid, 100.0, 200.0, 150.0);
+            Assert.Equal(pid, pending);
+            Assert.False(GhostTrajectoryPolylineRenderer.IsRunArcDecidedAtSelection(pending));
+
+            GhostStockLineRule under = GhostIconPlacement.ResolveLineRule(
+                conicBranch: true, lowPointAboveSurface: false, clipThisFrame: false);
+            Assert.Equal(GhostStockLineRule.HeldUnderground, under);
+            Assert.False(GhostIconPlacement.IsConicAfterLineRule(true, under));
+            GhostStockLineRule above = GhostIconPlacement.ResolveLineRule(true, true, false);
+            GhostStockLineRule clipped = GhostIconPlacement.ResolveLineRule(true, false, true);
+            Assert.True(GhostIconPlacement.IsConicAfterLineRule(true, above));
+            Assert.True(GhostIconPlacement.IsConicAfterLineRule(true, clipped));
+
+            GhostIconPlacement.ResetForTesting();
+            try
+            {
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 30, Mode = GhostIconMode.Placed, LineRule = under,
+                });
+                Assert.True(DrawKeyFromRecord(pending, 30));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 31, Mode = GhostIconMode.Conic, LineRule = above,
+                });
+                Assert.False(DrawKeyFromRecord(pending, 31));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 32, Mode = GhostIconMode.Conic, LineRule = clipped,
+                });
+                Assert.False(DrawKeyFromRecord(pending, 32));
+            }
+            finally
+            {
+                GhostIconPlacement.ResetForTesting();
+            }
+        }
+
+        /// <summary>
         /// catches (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7): the pending pid and the
         /// decide-time count. Only the head's arc of a member with a map vessel waits on the draw
         /// pass; an arc ahead, and the head's arc of a member with no map vessel (pid 0 at

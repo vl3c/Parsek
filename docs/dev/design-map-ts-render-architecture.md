@@ -1138,6 +1138,11 @@ or `TracedPathTreatment`.
   the draw at `onPreCull` reads this frame's record (`IsStockLineShownByPlacement`: no record or
   `Conic` means shown) and skips the arc when stock shows the line. A ghost with no map vessel
   (pid 0) keeps the terminal-eligibility key. The stay test's `NoMapVesselEver` read is unchanged.
+  The decide pass neither counts that tagged arc in the `Render run:` line's `runArcs+=` nor logs
+  its `Forward arc clipped:` nor publishes it as painted (`DecidePendingCurrentArcPid`,
+  `IsRunArcDecidedAtSelection`): the draw pass does all three, and only on a frame it draws the arc.
+  Counted at selection, a transfer coast whose line stock draws read as a run arc on every frame
+  (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7, lane FRM-3).
 
 ### Whole-life ghost map vessels (map icons step 8, 2026-12-08)
 

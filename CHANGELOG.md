@@ -102,6 +102,8 @@ Not released yet.
 
 ### Fixed
 
+- **Dev: the map log no longer reports a ghost's transfer orbit as a Parsek-drawn line** when
+  the stock orbit line draws it. (MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
