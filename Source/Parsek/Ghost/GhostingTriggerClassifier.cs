@@ -150,6 +150,7 @@ namespace Parsek
                 case SegmentEventType.CrewTransfer:
                 case SegmentEventType.TimeJump:  // recording discontinuity marker, not a physical state change
                 case SegmentEventType.FlagPickedUp:  // the kerbal's own shape does not change; the flag is its own vessel
+                case SegmentEventType.CrossBodyTeleport:  // a split-rule fence, not a change of the vessel's shape
                     return false;
 
                 default:

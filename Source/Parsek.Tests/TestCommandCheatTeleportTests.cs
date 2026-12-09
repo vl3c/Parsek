@@ -100,6 +100,10 @@ namespace Parsek.Tests
         [InlineData("orbit", "Kerbin", "NaN", null, TestCommandCheatTeleport.SmaArgInvalidReason)]
         [InlineData("orbit", "Kerbin", "900000", "yes", TestCommandCheatTeleport.ConfirmArgInvalidReason)]
         [InlineData("orbit", "Kerbin", "900000", "2", TestCommandCheatTeleport.ConfirmArgInvalidReason)]
+        // op=orbit-direct has no dialog to press.
+        [InlineData("orbit-direct", "Mun", "300000", "1", TestCommandCheatTeleport.ConfirmArgInvalidReason)]
+        [InlineData("Orbit-Direct", "Mun", "300000", null, TestCommandCheatTeleport.OpArgInvalidReason)]
+        [InlineData("orbit-direct", null, "300000", null, TestCommandCheatTeleport.BodyArgMissingReason)]
         public void ParseArgs_RefusesWithItsReason(string op, string body, string sma, string confirm, string reason)
         {
             Assert.Equal(reason, TestCommandCheatTeleport.ParseArgs(op, body, sma, confirm,
@@ -117,6 +121,22 @@ namespace Parsek.Tests
             Assert.Equal("Mun", body);
             Assert.Equal(250000.5, sma);
             Assert.Equal(expected, parsed);
+        }
+
+        // catches: the direct op refused, or read as a confirmed (dialog-pressing) teleport.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("0")]
+        public void ParseArgs_AcceptsTheDirectOp_NeverConfirmed(string confirm)
+        {
+            Assert.Null(TestCommandCheatTeleport.ParseArgs("orbit-direct", "Mun", "300000", confirm,
+                out string body, out double sma, out bool parsed));
+            Assert.Equal("Mun", body);
+            Assert.Equal(300000.0, sma);
+            Assert.False(parsed);
+            Assert.True(TestCommandCheatTeleport.IsDirect("orbit-direct"));
+            Assert.False(TestCommandCheatTeleport.IsDirect("orbit"));
+            Assert.False(TestCommandCheatTeleport.IsDirect(null));
         }
 
         [Fact]
@@ -220,6 +240,38 @@ namespace Parsek.Tests
             Assert.Equal("replayed", Value(p, "outcome"));
             Assert.Equal("Probe", Value(p, "vessel"));
             Assert.Equal("1234.6", Value(p, "ut"));
+        }
+
+        [Fact]
+        public void DirectOkPayload_NamesBothBodiesVesselAndUt()
+        {
+            var p = TestCommandCheatTeleport.BuildDirectOkPayload("Mun", 300000.0, "Kerbal X", "Kerbin", "Mun", 425.04);
+            Assert.Equal(new[] { "op", "body", "sma", "vessel", "from", "to", "ut" }, p.Select(kv => kv.Key).ToArray());
+            Assert.Equal("orbit-direct", Value(p, "op"));
+            Assert.Equal("300000", Value(p, "sma"));
+            Assert.Equal("Kerbin", Value(p, "from"));
+            Assert.Equal("Mun", Value(p, "to"));
+            Assert.Equal("425.0", Value(p, "ut"));
+        }
+
+        [Fact]
+        public void DirectLine_CarriesItsAnchor_AndIsInvariant()
+        {
+            var prior = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+                Assert.Equal("cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=Kerbal X "
+                    + "from=Kerbin to=Mun bodyIndex=2 sma=300000.5 ut=425.0",
+                    TestCommandCheatTeleport.FormatDirectLine("Kerbal X", "Kerbin", "Mun", 2, 300000.5, 425.04));
+                Assert.Contains("from=(null) to=(null)",
+                    TestCommandCheatTeleport.FormatDirectLine(null, null, null, 0, 1.0, 0.0));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = prior;
+            }
         }
 
         [Fact]

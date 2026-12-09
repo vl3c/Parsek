@@ -255,7 +255,7 @@ def sha256_bytes(data: bytes) -> str:
 # for every `git -C <cache>` call (todo PROVISION-GIT-CACHE-WALKS-UP).
 _GIT_REPO_ENV_KEYS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
                       "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-                      "GIT_NAMESPACE", "GIT_PREFIX")
+                      "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CONFIG")
 
 
 def _git_env_without_repo_overrides() -> Dict[str, str]:
@@ -299,7 +299,17 @@ def _git_is_own_repo(repo_dir: str) -> bool:
     if not top:
         return False
     norm = lambda p: os.path.normcase(os.path.realpath(p))
-    return norm(top) == norm(repo_dir)
+    if norm(top) != norm(repo_dir):
+        return False
+    # A ``.git`` directory may still borrow another repository's config and refs
+    # through a ``commondir`` file (a copied linked-worktree admin folder); a
+    # write would then land in that repository, so its common dir must be its own.
+    common = _git_in(repo_dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+                     capture_output=True, text=True)
+    if common.returncode != 0:
+        return False
+    common_dir = (common.stdout or "").strip()
+    return bool(common_dir) and norm(common_dir) == norm(os.path.join(repo_dir, ".git"))
 
 
 def git_peel_commit(clone_dir: str, tag: str) -> str:
