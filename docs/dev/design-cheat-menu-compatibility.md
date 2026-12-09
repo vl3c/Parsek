@@ -43,7 +43,8 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    across bodies, a `CrossBodyTeleport` segment event, so split rule 4 never reads the body
    change as a transfer (section 6). Only another mod's direct call can move the recorded
    vessel to another body: Parsek's own movers (`PlaceBeside`, a Real Spawn Control placement)
-   stay on one body.
+   stay on one body; the automation seam's `CheatTeleport op=orbit-direct` stands in for such a
+   mod (lane CHEAT-3).
 10. Every other action of the menu is allowed as stock does it (section 3).
 
 ## 2. Traced scenarios
@@ -157,6 +158,10 @@ after the first flight's PARSEK-FAIL on the cell's own problem count; todo
 CHEAT-DATABASE-RELOAD-KSC-GHOSTS closed). The Infinite propellant / electricity
 route refusal has no lane yet: it needs a harvest flight (a MINE-5a / MINE-5b or H38 host) flown
 with the cheat on, then a route analysis that reads `harvest-free-inputs-cheat`.
+The recorded cross-body teleport (rule 9, the `CrossBodyTeleport` marker): lane
+`CHEAT-3-crossbody-teleport-marker` (authored 2026-12-09, never flown) moves the recorded vessel
+from Kerbin orbit to a Mun orbit with `CheatTeleport op=orbit-direct` and gates the marker on the
+active tree recording and the commit pass's `Teleport fence:` line.
 
 ## 6. Known limits
 
