@@ -661,13 +661,23 @@ PSN0 (0) do not move: no node shape and no snapshot changes.
   2026-12-01: old recordings are immutable; optimizer logical compatibility)." Section 1's table
   gains a note that `recordingFormatVersion` is the recording's own layout. The amendment ships
   in the same PR as the bump.
-- **Golden folder:** `Source/Parsek.Tests/Fixtures/FormatGolden/v2/`, written once by a new
-  `FormatGoldenV2GeneratorTests.WriteV2` (`PARSEK_WRITE_FORMAT_GOLDEN=v2`): the v1 golden save
-  loaded and saved by the new build, plus one new committed tree recorded through the
-  generators (a Relative section, so rule B fires, and a section-authoritative recording, so rule
-  A fires). It is the mixed-layout save. `formats.txt` names `recording-format=2` and
-  `trajectory-binary=2`; `checksums.txt` gains its lines, older lines untouched. The `v1` folder
-  stays frozen and must keep loading (`FormatGoldenV1Tests`).
+- **Golden folder (as built):** `Source/Parsek.Tests/Fixtures/FormatGolden/v3/`, written once by
+  `FormatGoldenV1GeneratorTests.WriteV3` (`PARSEK_WRITE_FORMAT_GOLDEN=v3`). Not `v2`: golden
+  folders take the next free number, not a format's number (`design-save-format-policy.md`
+  section 5 step 3), and `FormatGolden/v2/` with `FormatGoldenV2Tests` already holds the
+  save-format-2 (folders by id) save; naming the folder after the recording format would collide
+  with it. The save is the frozen v1 golden loaded and saved by the new build, plus one new
+  committed tree, "Golden Layout Probe", recorded through the generators: a root whose two
+  Absolute sections carry its whole flat list (rule A) and a separated probe (not debris, so the
+  parent-anchored debris path does not take the frames first) whose Absolute / Relative /
+  Absolute sections rebuild its flat list from the Relative section's body-fixed frames (rule B).
+  The commit's session merge rebuilds the probe's flat list from its frames, so the generator
+  puts the body-fixed walk back after `CommitTree` (the flat list a load leaves for such a
+  recording). It is the mixed-layout save. `formats.txt` names `recording-format=2` and
+  `trajectory-binary=2`; `checksums.txt` gains its lines, older lines untouched. `v1` and `v2`
+  stay frozen and must keep loading. `FormatGoldenV3Tests` pin the v1 `.prec` bytes against `v1/`
+  (header 1), the new files' header 2 and both flat rules, a bit-for-bit read of the new tree and a
+  load-save-reload that keeps each recording's layout.
 
 ### 6.3 Classify, per combination
 
@@ -1483,7 +1493,19 @@ rebased onto a later main, re-check before merging:
    policy amendment, INV10, the save-format paragraph of `.claude/CLAUDE.md` (recording format
    2, PSK0 trajectory 2, the kept layout and the merge lift; then `AGENTS.md`), the lanes in
    10.4 that concern recordings (RL-1 / LT-2 re-pin included; DG-1 excepted), and the CHANGELOG
-   entry of 9.1, which states the R6 loss. This is the PR a player notices.
+   entry of 9.1, which states the R6 loss. This is the PR a player notices. Built 2026-12-09 on
+   branch `claude/recorder-bump` (stacked on step 2). As built: the two steps are decode
+   branches (null node delegate), so `SaveFormat.TryUpgradeNode` changes no node and logs Verbose
+   `Kept recording-format <context> at 1 (current 2): 1 decode-branch step(s), no node change`
+   instead of `Upgraded`; the golden folder is `v3` (6.2); INV10 round-trips each recording in its
+   own layout (a `layout-drift` finding when the file's header differs) and cross-checks the two
+   layouts bit for bit on a copy (`INV10 layouts ... v1-v2-*`); the per-save summary of 9 (a) is
+   the Info line `Recording layouts: v1=<n> v2=<n> rewritten=<n>` from the save gate's counters;
+   `RecordingLayoutFixtureSweepTests` loads every committed fixture recording (all format 1
+   except the v3 golden's new tree), runs it through the save gate and asserts it stays 1 with
+   its `.prec` bytes unchanged. Lanes: RL-1 and LT-2 re-pinned to `version=[12]`; the logContracts
+   10.4 names for RW-3, QL-13, QL-4c and B1 and QR-1's `bytesFreed` re-derivation wait for the
+   first flight on the built DLL (a never-flown pin is not added blind).
 4. **Rewind-to-Launch container.** `RewindFileContainer`, the launch resolver, write, expand,
    collector, Timeline, INV9, the R9 message and the GUI inventory count, tests, mutation check
    8, the `RFF-3` contract. CHANGELOG: `- **Rewind-to-Launch saves made from now on take about a

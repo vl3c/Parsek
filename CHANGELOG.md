@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
+  them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
 - **Cheat teleports now ask first and take the game off the Parsek timeline;** load the return
   save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)

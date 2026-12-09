@@ -271,7 +271,7 @@ required  = [
   "TrimBoringTail: trimmed 'Persistence Smoke Grazing Probe' \\(rec_persistence_smoke_grazing\\) from endUT=21580\\.0 to 20080\\.0 \\(removed 1500\\.0s, 5 points; trimUT=20090\\.0 lastInterestingUT=20080\\.0\\)",
   "BgOnRailsNoEnvSectionsWitness: on-rails BG vessel emitted no env-classified TrackSections across 50 orbits pid=8888001 perFrameEnvSections=0 checkpointSections=50 orbitSegments=50",
   "KSC relative runtime probe resolved anchorRec=runtime-ksc-recorded-anchor error=0\\.[0-9]{3}m",
-  "RELATIVE KSC playback resolved: recording=rec\\[runtime-\\|Runtime KSC Relative Probe\\|tree\\|-\\] contract=anchor-local version=1 dx=15\\.00 dy=25\\.00 dz=35\\.00 anchorRec=runtime-ksc-recorded-anchor \\|offset\\|=45\\.55m",
+  "RELATIVE KSC playback resolved: recording=rec\\[runtime-\\|Runtime KSC Relative Probe\\|tree\\|-\\] contract=anchor-local version=[12] dx=15\\.00 dy=25\\.00 dz=35\\.00 anchorRec=runtime-ksc-recorded-anchor \\|offset\\|=45\\.55m",
   # D4 `persistence-graze-suppression`, added 2026-09-15 (ruling B1). The production
   # Optimizer summary of the pass EccentricGrazing_StaysOneSegment_InGame drives,
   # pinned WHOLE off `2026-09-10_1957`'s bytes so the step-7 counters cannot read

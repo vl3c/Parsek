@@ -141,7 +141,14 @@ namespace Parsek.Tests
             for (int save = 0; save < 3; save++)
             {
                 logLines.Clear();
+                long rowBefore = ParsekScenario.SidecarGateLayoutRow;
+                long columnBefore = ParsekScenario.SidecarGateLayoutColumn;
+                long rewritesBefore = ParsekScenario.SidecarGateRewrites;
                 Assert.True(ParsekScenario.EnsureRecordingFilesCurrentForSave(rec, ParsekScenario.CommittedTreeKind));
+                // The save's layout summary counts it under its own layout, never as rewritten.
+                Assert.Equal(layout == 1 ? 1 : 0, ParsekScenario.SidecarGateLayoutRow - rowBefore);
+                Assert.Equal(layout == 2 ? 1 : 0, ParsekScenario.SidecarGateLayoutColumn - columnBefore);
+                Assert.Equal(0, ParsekScenario.SidecarGateRewrites - rewritesBefore);
                 Assert.Equal(first, File.ReadAllBytes(prec));
                 Assert.Equal(epoch, rec.SidecarEpoch);
                 Assert.DoesNotContain(logLines, l => l.Contains("rewriting sidecars"));
@@ -229,10 +236,21 @@ namespace Parsek.Tests
             Assert.Equal("trajectory-layout-mismatch", reason);
 
             logLines.Clear();
+            long columnBefore = ParsekScenario.SidecarGateLayoutColumn;
+            long rewritesBefore = ParsekScenario.SidecarGateRewrites;
             Assert.True(ParsekScenario.EnsureRecordingFilesCurrentForSave(rec, ParsekScenario.CommittedTreeKind));
             Assert.Equal(2, HeaderFormat(prec));
             Assert.Equal(2, rec.RecordingFormatVersion);
             Assert.Contains(logLines, l => l.Contains("rewriting sidecars") && l.Contains("reason=trajectory-layout-mismatch"));
+            Assert.Equal(1, ParsekScenario.SidecarGateLayoutColumn - columnBefore);
+            Assert.Equal(1, ParsekScenario.SidecarGateRewrites - rewritesBefore);
+        }
+
+        [Fact]
+        public void LayoutSummary_NamesEachLayoutAndTheRewrites()
+        {
+            Assert.Equal("Recording layouts: v1=12 v2=3 rewritten=1",
+                ParsekScenario.FormatRecordingLayoutSummary(12, 3, 1));
         }
 
         [Fact]
