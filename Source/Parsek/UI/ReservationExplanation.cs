@@ -853,11 +853,18 @@ namespace Parsek
         /// Nothing need be reserved yet for this to refuse, so the sentence names the
         /// contract's own penalty, never money already held.
         /// <c>Failure penalty is more than free funds plus the advance, blocked by timeline.</c>
+        /// When the pool is already short (<paramref name="alreadyShort"/>), the click is
+        /// refused because it would make it shorter, and the shortfall is by how much:
+        /// <c>Funds are already short and the failure penalty is more than the advance, blocked by timeline.</c>
         /// </summary>
-        internal static string ContractAcceptReserve(StockPool pool)
+        internal static string ContractAcceptReserve(StockPool pool, bool alreadyShort = false)
         {
+            bool funds = pool == StockPool.Funds;
+            if (alreadyShort)
+                return (funds ? "Funds are" : "Reputation is") + " already short and the failure penalty "
+                    + (funds ? "is more than the advance" : "adds to it") + BlockedEnd;
             return "Failure penalty is more than free " + ClickReservation.UnitOf(pool)
-                + (pool == StockPool.Funds ? " plus the advance" : "") + BlockedEnd;
+                + (funds ? " plus the advance" : "") + BlockedEnd;
         }
 
         /// <summary>A refused Decline: its reputation penalty would spend what is reserved.</summary>

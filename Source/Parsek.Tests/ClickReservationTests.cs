@@ -392,6 +392,10 @@ namespace Parsek.Tests
                 ReservationExplanation.ContractAcceptReserve(StockPool.Funds));
             Assert.Equal("Failure penalty is more than free reputation, blocked by timeline.",
                 ReservationExplanation.ContractAcceptReserve(StockPool.Reputation));
+            Assert.Equal("Funds are already short and the failure penalty is more than the advance, blocked by timeline.",
+                ReservationExplanation.ContractAcceptReserve(StockPool.Funds, true));
+            Assert.Equal("Reputation is already short and the failure penalty adds to it, blocked by timeline.",
+                ReservationExplanation.ContractAcceptReserve(StockPool.Reputation, true));
             Assert.Equal("Decline penalty would spend reputation reserved for later costs and contract penalties, blocked by timeline.",
                 ReservationExplanation.ContractDeclineReserve(StockPool.Reputation));
             Assert.Equal("Cancel penalty would spend funds reserved for later costs and contract penalties, blocked by timeline.",
@@ -581,6 +585,20 @@ namespace Parsek.Tests
             Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 32,758 funds.",
                 d.Why);
             Assert.DoesNotContain(ReservationExplanation.ClickReserve().Body, d.Why);
+        }
+
+        [Fact]
+        public void McDecide_AnAcceptIntoAnAlreadyShortPool_SaysSo()
+        {
+            // Spendable already below 0: Accept is refused whenever the penalty is above the
+            // advance, and the shortfall is penalty - advance, not the gap to free funds.
+            var money = new ContractMoney { FundsAdvance = 5000, FundsFailure = 6000 };
+            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
+                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
+                Input(Snap(-10000, true), money));
+            Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
+            Assert.Equal("Funds are already short and the failure penalty is more than the advance, blocked by timeline. "
+                + "Short by 1,000 funds.", d.Why);
         }
 
         [Fact]
