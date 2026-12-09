@@ -102,6 +102,8 @@ Not released yet.
 
 ### Fixed
 
+- **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
+  phase instead of stretching the last one. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **The map's curve that joins a ghost's burn line to its next orbit shows again** when the ghost
