@@ -293,8 +293,99 @@ namespace Parsek
             if (cache.TryGet(index, out LoopTurnBackBodies cached) && cached.Matches(scratch, trajectories))
                 return cached;
             LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
+            int[] members = scratch.ToArray();
+            // Stored before the anchors resolve, so an anchor whose own set names this one back
+            // (two vessels recorded relative to each other) reads it instead of recursing.
             cache.Store(index, built);
+            FillLoopTurnBackDrawnWith(built, members, cache, trajectories, units);
             return built;
+        }
+
+        /// <summary>
+        /// True when index <paramref name="i"/> is drawn on a loop clock: a Mission loop unit
+        /// member, a standalone (Recordings-tab) loop, or a loop-synced debris whose parent loops
+        /// either way. The engine's own dispatch gates (GhostPlaybackEngine.IsLoopDrivenIndex);
+        /// the map, Tracking Station and Space Center sample a recording onto a loop clock under
+        /// the same rules. Pure.
+        /// </summary>
+        internal static bool IsLoopDrawnIndex(
+            int i, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            if (trajectories == null || i < 0 || i >= trajectories.Count)
+                return false;
+            IPlaybackTrajectory traj = trajectories[i];
+            if (traj == null)
+                return false;
+            if ((units != null && units.IsMember(i)) || GhostPlaybackEngine.ShouldLoopPlayback(traj))
+                return true;
+            int parentIdx = traj.LoopSyncParentIdx;
+            if (parentIdx < 0 || parentIdx >= trajectories.Count)
+                return false;
+            return GhostPlaybackEngine.ShouldLoopPlayback(trajectories[parentIdx])
+                || (units != null && units.OwnerByIndex.ContainsKey(parentIdx));
+        }
+
+        /// <summary>
+        /// Fills <paramref name="built"/>'s recording id -> drawn-with map (owner ruling 2026-12-09,
+        /// "a Relative placement turns iff its anchor is drawn turned"): every member maps to the
+        /// set; every recording a member's Relative section names as its anchor maps to the set
+        /// that anchor is itself drawn with (its own replay set when it is drawn on a loop clock,
+        /// <see cref="IsLoopDrawnIndex"/>; null when it plays on the live clock or is not in the
+        /// list), and that set's members map to it too (a continuation an anchor pose walks
+        /// into). Build time only (the answer is cached with the set).
+        /// </summary>
+        internal static void FillLoopTurnBackDrawnWith(
+            LoopTurnBackBodies built, int[] members, LoopTurnBackBodiesCache cache,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            if (built == null)
+                return;
+            var map = new Dictionary<string, LoopTurnBackBodies>(StringComparer.Ordinal);
+            IReadOnlyList<string> ids = built.MemberIds;
+            for (int k = 0; k < ids.Count; k++)
+                if (!string.IsNullOrEmpty(ids[k]))
+                    map[ids[k]] = built;
+            built.SetDrawnWith(map);
+            if (members == null || trajectories == null)
+                return;
+            for (int k = 0; k < members.Length; k++)
+            {
+                int idx = members[k];
+                if (idx < 0 || idx >= trajectories.Count)
+                    continue;
+                IPlaybackTrajectory t = UnwrapForTurnBack(trajectories[idx]);
+                List<TrackSection> sections = t?.TrackSections;
+                if (sections == null)
+                    continue;
+                for (int s = 0; s < sections.Count; s++)
+                {
+                    if (sections[s].referenceFrame != ReferenceFrame.Relative)
+                        continue;
+                    string anchorId = NormalizeTurnBackAnchorId(sections[s].anchorRecordingId);
+                    if (anchorId.Length == 0 || map.ContainsKey(anchorId))
+                        continue;
+                    LoopTurnBackBodies anchorBodies = null;
+                    int anchorIdx = cache != null ? cache.IndexOfRecording(anchorId, trajectories) : -1;
+                    if (anchorIdx >= 0 && IsLoopDrawnIndex(anchorIdx, trajectories, units))
+                        anchorBodies = ResolveLoopTurnBackBodies(cache, anchorIdx, trajectories, units);
+                    map[anchorId] = anchorBodies;
+                    if (anchorBodies == null || ReferenceEquals(anchorBodies, built))
+                        continue;
+                    IReadOnlyList<string> anchorMembers = anchorBodies.MemberIds;
+                    for (int a = 0; a < anchorMembers.Count; a++)
+                        if (!string.IsNullOrEmpty(anchorMembers[a]) && !map.ContainsKey(anchorMembers[a]))
+                            map[anchorMembers[a]] = anchorBodies;
+                }
+            }
+        }
+
+        /// <summary>A Relative section's anchor recording id as the turn-back keys it: trimmed,
+        /// "" for none (a live loop anchor). Pure.</summary>
+        internal static string NormalizeTurnBackAnchorId(string anchorRecordingId)
+        {
+            if (string.IsNullOrWhiteSpace(anchorRecordingId))
+                return string.Empty;
+            return anchorRecordingId.Trim();
         }
 
 

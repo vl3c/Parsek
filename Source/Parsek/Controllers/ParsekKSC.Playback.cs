@@ -8,14 +8,22 @@ namespace Parsek
     {
         internal struct KscAnchorFrame
         {
-            internal KscAnchorFrame(Vector3d worldPos, Quaternion worldRot)
+            internal KscAnchorFrame(Vector3d worldPos, Quaternion worldRot,
+                string bodyFixedRecordingId = null, string bodyFixedBodyName = null)
             {
                 WorldPos = worldPos;
                 WorldRot = worldRot;
+                BodyFixedRecordingId = bodyFixedRecordingId;
+                BodyFixedBodyName = bodyFixedBodyName;
             }
 
             internal Vector3d WorldPos;
             internal Quaternion WorldRot;
+            // The recording whose body-fixed samples built the anchor pose, and their body
+            // (AnchorPose.BodyFixedRecordingId): the loop turn-back turns the pose with that
+            // recording as drawn. Null for an inertial or live anchor.
+            internal string BodyFixedRecordingId;
+            internal string BodyFixedBodyName;
         }
 
         internal struct KscPoseResolution
@@ -26,6 +34,12 @@ namespace Parsek
             internal string Branch;
             internal string FailureReason;
             internal string AnchorRecordingId;
+            // The recording a Relative pose is tied to for the loop turn-back (todo
+            // LOOP-BODY-FIXED-PHASE-MISMATCH): the anchor whose body-fixed samples built the
+            // anchor pose, or the section's anchor for a body-fixed primary; and its body. Null
+            // for an Absolute pose and for an inertial or live anchor.
+            internal string TurnSourceRecordingId;
+            internal string TurnSourceBodyName;
 
             internal static KscPoseResolution Success(
                 Vector3d worldPos,
@@ -252,10 +266,27 @@ namespace Parsek
             LoopTurnBack loopTurnBack,
             KscBodyStateLookup bodyStateLookup, KscTailTurnLookup tailTurnLookup)
         {
-            if (section.HasValue && section.Value.referenceFrame != ReferenceFrame.Absolute)
+            GhostPlaybackLogic.TailPlanetTurn turn;
+            double seconds;
+            if (section.HasValue && section.Value.referenceFrame == ReferenceFrame.Relative)
+            {
+                // A Relative pose (anchor-resolved or its body-fixed primary) follows the recording
+                // it is tied to: turned iff that anchor is drawn turned.
+                if (string.IsNullOrEmpty(pose.TurnSourceRecordingId))
+                    return true;
+                if (!string.IsNullOrEmpty(pose.TurnSourceBodyName))
+                    bodyName = pose.TurnSourceBodyName;
+                turn = ResolveKscAnchoredLoopTurnBack(
+                    pose.TurnSourceRecordingId, bodyName, loopTurnBack, tailTurnLookup, out seconds);
+            }
+            else if (section.HasValue && section.Value.referenceFrame != ReferenceFrame.Absolute)
+            {
                 return true;
-            GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscLoopTurnBack(
-                bodyName, loopTurnBack, tailTurnLookup, out double seconds);
+            }
+            else
+            {
+                turn = ResolveKscLoopTurnBack(bodyName, loopTurnBack, tailTurnLookup, out seconds);
+            }
             if (!turn.Active || bodyStateLookup == null
                 || !bodyStateLookup(bodyName, out Vector3d bodyPos, out _))
                 return true;
@@ -266,6 +297,23 @@ namespace Parsek
                     rec != null ? rec.RecordingId : null, bodyName, seconds,
                     turn.AngleRad * (180.0 / Math.PI));
             return true;
+        }
+
+        /// <summary>The anchored loop turn-back (a placement tied to
+        /// <paramref name="anchorRecordingId"/>, LoopTurnBack.AnchoredTurnBackFor) as a rigid planet
+        /// turn.</summary>
+        internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscAnchoredLoopTurnBack(
+            string anchorRecordingId, string bodyName, LoopTurnBack loopTurnBack,
+            KscTailTurnLookup tailTurnLookup, out double seconds)
+        {
+            seconds = loopTurnBack.AnchoredTurnBackFor(anchorRecordingId, bodyName);
+            if (seconds == 0.0 || tailTurnLookup == null
+                || !tailTurnLookup(bodyName, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
+            {
+                seconds = 0.0;
+                return default(GhostPlaybackLogic.TailPlanetTurn);
+            }
+            return turn;
         }
 
         /// <summary>The loop turn-back of <paramref name="bodyName"/> as a rigid planet turn:
@@ -660,6 +708,8 @@ namespace Parsek
                 worldRot,
                 DescribeKscBranch(section, useBodyFixedPrimary),
                 null);
+            if (useBodyFixedPrimary)
+                StampKscBodyFixedPrimaryTurnSource(ref pose, section.Value, point.bodyName);
             // Own rate-limit key per emitter: the point and segment paths used to share
             // one, so whichever fired first inside the window silenced the other.
             ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-surface-point-{rec.RecordingId}",
@@ -774,6 +824,8 @@ namespace Parsek
                 worldRot,
                 DescribeKscBranch(section, useBodyFixedPrimary),
                 null);
+            if (useBodyFixedPrimary)
+                StampKscBodyFixedPrimaryTurnSource(ref pose, section.Value, before.bodyName);
             ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-surface-segment-{rec.RecordingId}",
                 $"KSC SURFACE playback resolved: recording={rec.DebugName} " +
                 $"targetUT={FormatUt(targetUT)} body={before.bodyName} branch={pose.Branch}",
@@ -837,6 +889,8 @@ namespace Parsek
                 anchor.WorldRot,
                 storedRot);
             pose = KscPoseResolution.Success(worldPos, worldRot, "relative", anchorRecordingId);
+            pose.TurnSourceRecordingId = anchor.BodyFixedRecordingId;
+            pose.TurnSourceBodyName = anchor.BodyFixedBodyName;
             ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-relative-position-{rec.RecordingId}",
                 $"RELATIVE KSC playback resolved: recording={rec.DebugName} " +
                 $"contract=anchor-local " +
@@ -844,6 +898,15 @@ namespace Parsek
                 $"anchorRec={anchorRecordingId} |offset|={FormatUt(Math.Sqrt(dx * dx + dy * dy + dz * dz))}m",
                 2.0);
             return true;
+        }
+
+        // A body-fixed primary pose is the Relative section's shadow: it follows the section's
+        // anchor in a loop.
+        private static void StampKscBodyFixedPrimaryTurnSource(
+            ref KscPoseResolution pose, TrackSection section, string bodyName)
+        {
+            pose.TurnSourceRecordingId = NormalizeKscAnchorRecordingId(section);
+            pose.TurnSourceBodyName = bodyName;
         }
 
         private static string NormalizeKscAnchorRecordingId(TrackSection section)
@@ -887,7 +950,9 @@ namespace Parsek
 
             anchorFrame = new KscAnchorFrame(
                 pose.WorldPos,
-                pose.WorldRotation);
+                pose.WorldRotation,
+                pose.BodyFixedRecordingId,
+                pose.BodyFixedBodyName);
             return true;
         }
 

@@ -12,8 +12,9 @@ namespace Parsek.Tests
     /// Todo LOOP-BODY-FIXED-PHASE-MISMATCH, owner ruling 2026-12-09 "Burn stays with its orbit":
     /// the turn-back reaches every surface that draws a body-fixed sample (flight ghost, map
     /// marker and icon, map polyline and its published head, Tracking Station, Space Center),
-    /// leaves Relative sections and their body-fixed shadows alone, and is the identity for a
-    /// non-loop replay. Pure cells over the shared seams plus source gates over the wiring.
+    /// turns a Relative section's placements with their anchor (LoopTurnBackAnchoredTests), and
+    /// is the identity for a non-loop replay. Pure cells over the shared seams plus source gates
+    /// over the wiring.
     /// </summary>
     [Collection("Sequential")]
     public class LoopTurnBackParityTests : IDisposable
@@ -148,22 +149,35 @@ namespace Parsek.Tests
         public void Polyline_LegDrawLongitude_ZeroIsTheRecordedLongitude_ElseTheTurnedOne()
         {
             CelestialBody body = FakeBody();
-            Assert.Equal(37.25, GhostTrajectoryPolylineRenderer.LegDrawLongitude(37.25, null, 0, 0.0, body));
-            double turned = GhostTrajectoryPolylineRenderer.LegDrawLongitude(37.25, null, 0, LoopOffsetSeconds, body);
+            Assert.Equal(37.25, GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+                37.25, null, 0, 0.0, default(LoopTurnBack), "Kerbin", body));
+            double turned = GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+                37.25, null, 0, LoopOffsetSeconds, default(LoopTurnBack), "Kerbin", body);
             Assert.Equal(
                 TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(37.25, LoopOffsetSeconds, body), turned);
             Assert.NotEqual(37.25, turned);
         }
 
         [Fact]
-        public void Polyline_RelativeShadowSample_KeepsItsLongitude()
+        public void Polyline_RelativeShadowSample_FollowsItsAnchor_NotTheLegsTurn()
         {
+            // The anchor is not in the replay set: its shadow sample keeps its longitude even
+            // though the leg's own samples turn; a live loop anchor ("") never turns.
             CelestialBody body = FakeBody();
-            var mask = new[] { false, true };
-            Assert.Equal(0.0, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(mask, 1, LoopOffsetSeconds));
-            Assert.Equal(LoopOffsetSeconds,
-                GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(mask, 0, LoopOffsetSeconds));
-            Assert.Equal(12.0, GhostTrajectoryPolylineRenderer.LegDrawLongitude(12.0, mask, 1, LoopOffsetSeconds, body));
+            var mask = new[] { null, "other-tree-station", "" };
+            LoopTurnBack turnBack = TurnBackFor(KerbinOrbitOnlyRecording(), LoopOffsetSeconds);
+            Assert.Equal(0.0, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
+                mask, 1, LoopOffsetSeconds, turnBack, "Kerbin"));
+            Assert.Equal(0.0, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
+                mask, 2, LoopOffsetSeconds, turnBack, "Kerbin"));
+            Assert.Equal(LoopOffsetSeconds, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
+                mask, 0, LoopOffsetSeconds, turnBack, "Kerbin"));
+            Assert.Equal(12.0, GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+                12.0, mask, 1, LoopOffsetSeconds, turnBack, "Kerbin", body));
+            // An anchor inside the replay set (here the recording itself) turns with it.
+            var self = new[] { "orbit-piece" };
+            Assert.Equal(LoopOffsetSeconds, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
+                self, 0, 0.0, turnBack, "Kerbin"));
         }
 
         [Fact]
@@ -173,15 +187,19 @@ namespace Parsek.Tests
             {
                 Section(SegmentEnvironment.ExoPropulsive, "Minmus", 0, 10),
                 Section(SegmentEnvironment.ExoPropulsive, "Minmus", 10, 20, ReferenceFrame.Relative),
+                Section(SegmentEnvironment.ExoPropulsive, "Minmus", 20, 30, ReferenceFrame.Relative),
             };
+            TrackSection anchored = sections[1];
+            anchored.anchorRecordingId = " station ";
+            sections[1] = anchored;
             var legs = new List<GhostTrajectoryPolylineRenderer.LegPolyline>
             {
-                new GhostTrajectoryPolylineRenderer.LegPolyline { recordedUTs = new[] { 5.0, 10.0, 15.0, 20.0 } },
+                new GhostTrajectoryPolylineRenderer.LegPolyline { recordedUTs = new[] { 5.0, 10.0, 15.0, 20.0, 25.0 } },
                 new GhostTrajectoryPolylineRenderer.LegPolyline { recordedUTs = new[] { 1.0, 2.0 } },
             };
             GhostTrajectoryPolylineRenderer.StampRelativeShadowMasks(legs, sections);
-            Assert.Equal(new[] { false, false, true, true }, legs[0].relativeShadow);
-            Assert.Null(legs[1].relativeShadow);
+            Assert.Equal(new[] { null, null, "station", "station", "" }, legs[0].relativeShadowAnchor);
+            Assert.Null(legs[1].relativeShadowAnchor);
 
             // No Relative section anywhere: no mask.
             var absoluteOnly = new List<GhostTrajectoryPolylineRenderer.LegPolyline>
@@ -190,13 +208,13 @@ namespace Parsek.Tests
             };
             GhostTrajectoryPolylineRenderer.StampRelativeShadowMasks(
                 absoluteOnly, new List<TrackSection> { sections[0] });
-            Assert.Null(absoluteOnly[0].relativeShadow);
+            Assert.Null(absoluteOnly[0].relativeShadowAnchor);
         }
 
         // ---- map marker / icon / Tracking Station placement ----
 
         [Fact]
-        public void MapPlacement_OrbitOnlySamplesTakeTheOffset_ShadowAndLandingKeepTheKnob()
+        public void MapPlacement_OrbitOnlySamplesTakeTheOffset_UnturnedAnchorShadowAndLandingKeepTheKnob()
         {
             var rec = KerbinOrbitOnlyRecording();
             LoopTurnBack turnBack = TurnBackFor(rec, LoopOffsetSeconds);
@@ -210,9 +228,16 @@ namespace Parsek.Tests
             Assert.Equal(LoopOffsetSeconds,
                 GhostMapPlacementResolver.ResolvePlacementShiftSeconds(samples, knob, turnBack));
 
+            // A shadow placement follows its anchor: a live loop anchor or one outside the replay
+            // set keeps the knob, an anchor drawn turned takes the offset.
             var shadow = samples;
             shadow.FromRelativeShadow = true;
             Assert.Equal(knob, GhostMapPlacementResolver.ResolvePlacementShiftSeconds(shadow, knob, turnBack));
+            shadow.ShadowAnchorRecordingId = "other-tree-station";
+            Assert.Equal(knob, GhostMapPlacementResolver.ResolvePlacementShiftSeconds(shadow, knob, turnBack));
+            shadow.ShadowAnchorRecordingId = "orbit-piece";
+            Assert.Equal(LoopOffsetSeconds,
+                GhostMapPlacementResolver.ResolvePlacementShiftSeconds(shadow, knob, turnBack));
 
             var tail = samples;
             tail.Source = GhostMapPlacementResolver.PlacementSource.OrbitTail;
@@ -273,7 +298,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Ksc_LoopPose_LandingBodyAndRelativeSection_AreUntouched()
+        public void Ksc_LoopPose_LandingBodyAndUnsourcedRelativePose_AreUntouched()
         {
             var landing = KerbinOrbitOnlyRecording();
             landing.TrackSections.Insert(0, Section(SegmentEnvironment.SurfaceStationary, "Kerbin", 0, 100));
@@ -314,22 +339,34 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Gate_FlightPositionerEntries_OpenTheTurnBackScope_RelativeFilesNeverReadIt()
+        public void Gate_FlightPositionerEntries_OpenTheTurnBackScope_RelativePlacementsFollowTheirAnchor()
         {
-            Assert.Equal(2, Count(Src("Controllers", "ParsekFlightGhostPositioner.cs"), "BeginLoopTurnBack(state,"));
+            Assert.Equal(3, Count(Src("Controllers", "ParsekFlightGhostPositioner.cs"), "BeginLoopTurnBack(state,"));
             Assert.Equal(1, Count(Src("Controllers", "ParsekFlightGhostPositioner.Loop.cs"), "BeginLoopTurnBack(state,"));
             Assert.Equal(1, Count(Src("Controllers", "ParsekFlightGhostPositioner.Orbit.cs"), "BeginLoopTurnBack(state,"));
-            foreach (string file in new[]
-            {
-                "ParsekFlightGhostPositioner.RecordedRelative.cs",
-                "ParsekFlightGhostPositioner.RelativeAnchor.cs",
-                "ParsekFlightGhostPositioner.BodyFixedPrimary.cs",
-            })
-            {
-                string text = Src("Controllers", file);
-                Assert.DoesNotContain("LoopTurnBack", text);
-                Assert.DoesNotContain("loopReplayOffset", text);
-            }
+
+            // Recorded-anchor Relative: the scope opens around the composition, the pose is turned
+            // with its anchor, and the LateUpdate re-apply carries the same turn-back.
+            string recorded = Src("Controllers", "ParsekFlightGhostPositioner.RecordedRelative.cs");
+            Assert.Contains("BeginLoopTurnBack(state, ut, traj.RecordingId)", recorded);
+            Assert.Equal(2, Count(recorded, "relativeLoopTurnBack = activeLoopTurnBack"));
+            Assert.Contains("activeRelativeAnchorRecordingId =\n                GhostPlaybackLogic.NormalizeTurnBackAnchorId(target.Section.anchorRecordingId);", recorded.Replace("\r\n", "\n"));
+            string anchor = Src("Controllers", "ParsekFlightGhostPositioner.RelativeAnchor.cs");
+            Assert.Contains("TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,", anchor);
+            Assert.Contains("e.relativeLoopTurnBack", Src("Controllers", "ParsekFlightPlaybackHost.cs"));
+
+            // Body-fixed primary: the shadow is placed under its section's anchor decision.
+            Assert.Contains("BeginRelativeLoopTurnBack(state, playbackUT, target.RecordingId, target.Section)",
+                Src("Controllers", "ParsekFlightGhostPositioner.BodyFixedPrimary.cs"));
+
+            // The live-anchor loop path (LoopAnchorVesselId) rides a real vessel: never turned.
+            string loop = Src("Controllers", "ParsekFlightGhostPositioner.Loop.cs");
+            int liveStart = loop.IndexOf("void InterpolateAndPositionLoopRelative(", StringComparison.Ordinal);
+            Assert.True(liveStart >= 0);
+            string livePath = loop.Substring(liveStart);
+            Assert.DoesNotContain("TurnRecordedAnchorPoseBack", livePath);
+            Assert.DoesNotContain("BeginRelativeLoopTurnBack", livePath);
+            Assert.DoesNotContain("AnchoredShiftFor", livePath);
         }
 
         [Fact]
@@ -346,15 +383,19 @@ namespace Parsek.Tests
         public void Gate_PolylineDrawsEveryLegSampleThroughTheTurnBack()
         {
             string legDraw = Src("Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs");
-            Assert.Equal(2, Count(legDraw, "LegDrawLongitude(leg.lons[i], leg.relativeShadow, i, turnBackSeconds, body)"));
+            Assert.Equal(2, Count(legDraw, "LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body)"));
             Assert.Equal(0, Count(legDraw, "leg.lats[i], leg.lons[i], leg.alts[i]"));
             string main = Src("Display", "GhostTrajectoryPolylineRenderer.cs");
             Assert.Equal(3, Count(main, "turnBackSeconds = ResolveLegTurnBackSeconds("));
-            Assert.Equal(2, Count(main, "turnBackSeconds: p.turnBackSeconds"));
-            Assert.Contains("p.turnBackSeconds)", Src("Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs"));
+            Assert.Equal(3, Count(main, "turnBack = ResolveLegLoopTurnBack("));
+            Assert.Equal(2, Count(main, "turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack"));
+            string head = Src("Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
+            Assert.Contains("p.turnBackSeconds, p.turnBack)", head);
+            Assert.Contains("LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body)", head);
             Assert.Contains("StampRelativeShadowMasks(legs, rec.TrackSections)",
                 Src("Display", "GhostTrajectoryPolylineRenderer.Builder.cs"));
-            Assert.Contains("turnBackSeconds: turnBackSeconds", Src("MapRender", "TracedPathTreatment.cs"));
+            Assert.Contains("turnBackSeconds: turnBackSeconds,", Src("MapRender", "TracedPathTreatment.cs"));
+            Assert.Contains("turnBack: turnBack", Src("MapRender", "TracedPathTreatment.cs"));
         }
 
         [Fact]

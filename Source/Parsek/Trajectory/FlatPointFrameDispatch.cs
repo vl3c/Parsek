@@ -52,7 +52,22 @@ namespace Parsek
             TrajectoryPoint point,
             out TrajectoryPoint bodyFixed)
         {
+            return Classify(sections, point, out bodyFixed, out _);
+        }
+
+        /// <summary>
+        /// <see cref="Classify(IList{TrackSection}, TrajectoryPoint, out TrajectoryPoint)"/>
+        /// that also reports the index of the authoring Relative section (-1 for
+        /// <see cref="FlatPointFrame.BodyFixed"/>), so a caller can read that section's anchor.
+        /// </summary>
+        internal static FlatPointFrame Classify(
+            IList<TrackSection> sections,
+            TrajectoryPoint point,
+            out TrajectoryPoint bodyFixed,
+            out int sectionIndex)
+        {
             bodyFixed = point;
+            sectionIndex = -1;
             if (sections == null || sections.Count == 0)
                 return FlatPointFrame.BodyFixed;
 
@@ -69,6 +84,7 @@ namespace Parsek
                 if (!ContainsFrame(section.frames, point))
                     continue;
 
+                sectionIndex = i;
                 if (TryFindAtUT(section.bodyFixedFrames, point.ut, out TrajectoryPoint shadow))
                 {
                     bodyFixed = shadow;
@@ -92,12 +108,30 @@ namespace Parsek
             ref TrajectoryPoint after,
             out int substituted)
         {
+            return TryDispatchEndpoints(sections, ref before, ref after, out substituted, out _, out _);
+        }
+
+        /// <summary>
+        /// <see cref="TryDispatchEndpoints(IList{TrackSection}, ref TrajectoryPoint, ref TrajectoryPoint, out int)"/>
+        /// that also reports, per endpoint, the index of the Relative section whose shadow
+        /// replaced it (-1 for an endpoint left as is).
+        /// </summary>
+        internal static bool TryDispatchEndpoints(
+            IList<TrackSection> sections,
+            ref TrajectoryPoint before,
+            ref TrajectoryPoint after,
+            out int substituted,
+            out int beforeShadowSection,
+            out int afterShadowSection)
+        {
             substituted = 0;
+            beforeShadowSection = -1;
+            afterShadowSection = -1;
             if (sections == null || sections.Count == 0)
                 return true;
 
-            FlatPointFrame beforeFrame = Classify(sections, before, out TrajectoryPoint beforeFixed);
-            FlatPointFrame afterFrame = Classify(sections, after, out TrajectoryPoint afterFixed);
+            FlatPointFrame beforeFrame = Classify(sections, before, out TrajectoryPoint beforeFixed, out int beforeIdx);
+            FlatPointFrame afterFrame = Classify(sections, after, out TrajectoryPoint afterFixed, out int afterIdx);
             if (beforeFrame == FlatPointFrame.RelativeNoShadow
                 || afterFrame == FlatPointFrame.RelativeNoShadow)
             {
@@ -107,11 +141,13 @@ namespace Parsek
             if (beforeFrame == FlatPointFrame.RelativeWithShadow)
             {
                 before = beforeFixed;
+                beforeShadowSection = beforeIdx;
                 substituted++;
             }
             if (afterFrame == FlatPointFrame.RelativeWithShadow)
             {
                 after = afterFixed;
+                afterShadowSection = afterIdx;
                 substituted++;
             }
             return true;

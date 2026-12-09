@@ -38,6 +38,38 @@ namespace Parsek
             return !string.IsNullOrEmpty(bodyName) && !surfaceCoupled.Contains(bodyName);
         }
 
+        // Recording id -> the turn-back bodies that recording is drawn with: every member of this
+        // set maps to this set; every anchor a member's Relative section names (and the members of
+        // that anchor's own set) maps to the set it replays in, or to null when it is not drawn on
+        // a loop clock. Filled once by GhostPlaybackLogic.ResolveLoopTurnBackBodies after the build.
+        private Dictionary<string, LoopTurnBackBodies> drawnWith;
+
+        /// <summary>Installs the recording id -> drawn-with map (build time only).</summary>
+        internal void SetDrawnWith(Dictionary<string, LoopTurnBackBodies> map)
+        {
+            drawnWith = map;
+        }
+
+        /// <summary>The member recording ids of this set (build order).</summary>
+        internal IReadOnlyList<string> MemberIds => memberIds;
+
+        /// <summary>
+        /// The turn-back bodies <paramref name="recordingId"/> is drawn with, as this set knows
+        /// it: this set for a member, the anchor's own set for an anchor drawn on a loop clock,
+        /// null for a recording drawn on the live clock or one this set never names. Pure.
+        /// </summary>
+        internal LoopTurnBackBodies DrawnBodiesFor(string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId))
+                return null;
+            if (drawnWith != null)
+                return drawnWith.TryGetValue(recordingId, out LoopTurnBackBodies bodies) ? bodies : null;
+            for (int k = 0; k < memberIds.Length; k++)
+                if (string.Equals(memberIds[k], recordingId, StringComparison.Ordinal))
+                    return this;
+            return null;
+        }
+
         private Dictionary<(string, string, string), string> logKeys;
 
         /// <summary>The composed rate-limit key of one turn-back log triple (cached).</summary>
@@ -147,6 +179,41 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The longitude shift for a placement tied to recording <paramref name="anchorRecordingId"/>
+        /// on <paramref name="bodyName"/> (a Relative section's body-fixed shadow or primary, whose
+        /// anchor is that recording; or the body-fixed points of that recording an anchor pose
+        /// reads): the whole replay offset when that recording is drawn turned (it replays on a loop
+        /// clock and <paramref name="bodyName"/> is orbit-only for ITS replay set), otherwise
+        /// <paramref name="knobShiftSeconds"/>. A placement follows the anchor as drawn: an anchor on
+        /// the live clock, a live loop anchor (no recording id) or an unknown id is never turned.
+        /// Pure.
+        /// </summary>
+        internal static double ResolveAnchoredShiftSeconds(
+            string anchorRecordingId, string bodyName, double knobShiftSeconds,
+            double loopReplayOffsetSeconds, LoopTurnBackBodies bodies)
+        {
+            if (bodies == null || !IsUsableOffset(loopReplayOffsetSeconds))
+                return knobShiftSeconds;
+            LoopTurnBackBodies drawn = bodies.DrawnBodiesFor(anchorRecordingId);
+            return drawn != null && drawn.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
+        }
+
+        /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back. Pure.</summary>
+        internal double AnchoredShiftFor(string anchorRecordingId, string bodyName, double knobShiftSeconds)
+        {
+            return ResolveAnchoredShiftSeconds(
+                anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
+        }
+
+        /// <summary>The anchored turn-back alone (no knob): the replay offset when
+        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>,
+        /// else 0. Pure.</summary>
+        internal double AnchoredTurnBackFor(string anchorRecordingId, string bodyName)
+        {
+            return ResolveAnchoredShiftSeconds(anchorRecordingId, bodyName, 0.0, ReplayOffsetSeconds, Bodies);
+        }
+
+        /// <summary>
         /// The turn-back alone (no knob): the replay offset for an orbit-only body, else 0.
         /// For placements the phasing knob never shifted (checkpoint frames, a tail's
         /// continuity anchor), so knob loops keep today's behaviour there. Pure.
@@ -173,6 +240,8 @@ namespace Parsek
         private readonly Dictionary<int, LoopTurnBackBodies> byIndex = new Dictionary<int, LoopTurnBackBodies>();
         private readonly Dictionary<int, List<int>> childrenByParent = new Dictionary<int, List<int>>();
         private readonly List<int> scratch = new List<int>();
+        private readonly Dictionary<string, int> indexById = new Dictionary<string, int>(StringComparer.Ordinal);
+        private bool indexByIdStale = true;
 
         /// <summary>The replay-set scratch list the resolver fills.</summary>
         internal List<int> Scratch => scratch;
@@ -195,7 +264,36 @@ namespace Parsek
                 sourceCount = trajectories?.Count ?? -1;
                 sourceUnits = units;
                 childrenStale = true;
+                indexByIdStale = true;
             }
+        }
+
+        /// <summary>
+        /// The index of the recording <paramref name="recordingId"/> in
+        /// <paramref name="trajectories"/> (a re-aim window reads its inner recording's id), or
+        /// -1. The id map is rebuilt after <see cref="Validate"/> changed the source, and on a
+        /// stale hit.
+        /// </summary>
+        internal int IndexOfRecording(string recordingId, IReadOnlyList<IPlaybackTrajectory> trajectories)
+        {
+            if (string.IsNullOrEmpty(recordingId) || trajectories == null)
+                return -1;
+            if (!indexByIdStale && indexById.TryGetValue(recordingId, out int hit)
+                && hit >= 0 && hit < trajectories.Count
+                && string.Equals(LoopTurnBackBodies.Unwrap(trajectories[hit])?.RecordingId, recordingId,
+                    StringComparison.Ordinal))
+                return hit;
+            if (!indexByIdStale && !indexById.ContainsKey(recordingId))
+                return -1;
+            indexById.Clear();
+            for (int j = 0; j < trajectories.Count; j++)
+            {
+                string id = LoopTurnBackBodies.Unwrap(trajectories[j])?.RecordingId;
+                if (!string.IsNullOrEmpty(id) && !indexById.ContainsKey(id))
+                    indexById[id] = j;
+            }
+            indexByIdStale = false;
+            return indexById.TryGetValue(recordingId, out int found) ? found : -1;
         }
 
         /// <summary>Parent index -> the indices whose LoopSyncParentIdx names it, rebuilt on
@@ -241,6 +339,8 @@ namespace Parsek
             sourceCount = -1;
             sourceUnits = null;
             childrenStale = true;
+            indexById.Clear();
+            indexByIdStale = true;
         }
     }
 }

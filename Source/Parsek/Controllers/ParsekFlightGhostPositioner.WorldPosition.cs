@@ -102,13 +102,15 @@ namespace Parsek
                             traj.RecordingId,
                             sectionIdx,
                             section);
+                        LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT);
                         if (!skipRecordedRelativeResolverForAuthoredFrameGap
                             && TryResolveRelativeWorldPosition(
                                 section.frames ?? traj.Points,
                                 playbackUT,
                                 target,
                                 traj.RecordingFormatVersion,
-                                out worldPos))
+                                out worldPos,
+                                relativeTurnBack))
                         {
                             return true;
                         }
@@ -123,6 +125,10 @@ namespace Parsek
                                 ref absoluteCachedIndex,
                                 playbackUT,
                                 out worldPos);
+                            if (bodyFixedResolved && section.bodyFixedFrames.Count > 0)
+                                worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
+                                    section.bodyFixedFrames[0].bodyName, worldPos,
+                                    GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId));
                             if (!bodyFixedResolved && skipRecordedRelativeResolverForAuthoredFrameGap)
                             {
                                 LogPlaybackWorldPositionParentAnchoredDebrisBodyFixedFailClosed(
@@ -235,6 +241,37 @@ namespace Parsek
             double offset = state.loopTurnBackLiveUT - playbackUT;
             double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
                 bodyName, 0.0, offset, state.loopTurnBackBodies);
+            return TurnWorldPositionAboutBody(bodyName, shift, worldPos);
+        }
+
+        /// <summary>
+        /// The world position of a Relative section's body-fixed sample turned back as the
+        /// positioner draws it: by the replay offset when the section's anchor
+        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>
+        /// (LoopTurnBack.AnchoredTurnBackFor), identity otherwise.
+        /// </summary>
+        private static Vector3d TurnLoopWorldPositionBack(LoopTurnBack turnBack, string bodyName,
+            Vector3d worldPos, string anchorRecordingId)
+        {
+            if (!turnBack.IsActive)
+                return worldPos;
+            return TurnWorldPositionAboutBody(
+                bodyName, turnBack.AnchoredTurnBackFor(anchorRecordingId, bodyName), worldPos);
+        }
+
+        /// <summary>The loop turn-back a world-position read of <paramref name="state"/> at
+        /// <paramref name="playbackUT"/> uses (default outside a loop). Pure over the state; it
+        /// does not write the state's placement offset.</summary>
+        private static LoopTurnBack WorldPositionLoopTurnBack(GhostPlaybackState state, double playbackUT)
+        {
+            if (state == null || state.loopTurnBackBodies == null
+                || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT))
+                return default(LoopTurnBack);
+            return new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
+        }
+
+        private static Vector3d TurnWorldPositionAboutBody(string bodyName, double shift, Vector3d worldPos)
+        {
             if (shift == 0.0)
                 return worldPos;
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
@@ -435,7 +472,8 @@ namespace Parsek
             double targetUT,
             RelativeSectionPlaybackTarget target,
             int recordingFormatVersion,
-            out Vector3d worldPos)
+            out Vector3d worldPos,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             worldPos = Vector3d.zero;
             if (!TrySelectRelativeOffset(frames, targetUT, out double dx, out double dy, out double dz))
@@ -447,7 +485,8 @@ namespace Parsek
                 target,
                 targetUT,
                 recordingFormatVersion,
-                out worldPos);
+                out worldPos,
+                turnBack);
         }
 
         /// <summary>
@@ -491,15 +530,19 @@ namespace Parsek
             RelativeSectionPlaybackTarget target,
             double targetUT,
             int recordingFormatVersion,
-            out Vector3d worldPos)
+            out Vector3d worldPos,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             worldPos = Vector3d.zero;
             ParsekFlight.RelativeAnchorPose anchorPose;
             if (!TryResolveRecordedRelativeAnchorPose(
-                    target,
+                    target.RecordingId,
+                    target.AnchorRecordingId,
+                    target.SectionIndex,
                     targetUT,
                     out anchorPose,
-                    out RelativeAnchorResolveFailure failure))
+                    out RelativeAnchorResolveFailure failure,
+                    turnBack))
             {
                 string reason = RelativeAnchorResolveFailure.ReasonOrFallback(
                     failure,

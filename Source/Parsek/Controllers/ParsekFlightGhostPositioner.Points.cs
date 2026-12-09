@@ -26,13 +26,16 @@ namespace Parsek
             // Without a segment only `before` is meaningful (`after` is default).
             if (!hasSegment)
                 after = before;
-            int relativeShadowEndpoints = 0;
+            // The anchor of the Relative section whose body-fixed shadow replaced an endpoint
+            // (null for an endpoint left as is): such a point follows its anchor in a loop.
+            string beforeShadowAnchor = null;
+            string afterShadowAnchor = null;
             if (flatPointSections != null
                 && points != null
                 && points.Count > 0
                 && !TryDispatchFlatPointEndpoints(
                     flatPointSections, ref before, ref after, targetUT, recordingId, pointFrameSource,
-                    out relativeShadowEndpoints))
+                    out beforeShadowAnchor, out afterShadowAnchor))
             {
                 interpResult = InterpolationResult.Zero;
                 ghost.SetActive(false);
@@ -48,7 +51,7 @@ namespace Parsek
                     ghost.SetActive(false);
                     return;
                 }
-                PositionGhostAtFlatEndpoint(ghost, before, recordingId, relativeShadowEndpoints > 0);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, beforeShadowAnchor);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -56,7 +59,7 @@ namespace Parsek
             // Degenerate segment (t == 0 from zero-duration segment)
             if (t == 0f && before.ut == after.ut)
             {
-                PositionGhostAtFlatEndpoint(ghost, before, recordingId, relativeShadowEndpoints > 0);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, beforeShadowAnchor);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -102,15 +105,14 @@ namespace Parsek
             // planet's extra rotation. In a loop, a point on an orbit-only body is turned back by
             // the whole replay offset instead (ResolveBodyFixedShiftSeconds), so it joins its
             // conic. The shifted longitudes and rotation are what the LateUpdate re-apply reads.
-            // A bracket the flat-point dispatch filled from a Relative section's body-fixed shadow
-            // keeps the knob shift alone: Relative-frame data is never turned back.
-            bool fromRelativeShadow = relativeShadowEndpoints > 0;
-            double shiftBefore = fromRelativeShadow
-                ? activeBodyFixedShiftSeconds
+            // An endpoint the flat-point dispatch filled from a Relative section's body-fixed
+            // shadow follows that section's anchor: turned iff the anchor is drawn turned.
+            double shiftBefore = beforeShadowAnchor != null
+                ? ResolveAnchoredBodyFixedShiftSeconds(bodyBefore, beforeShadowAnchor)
                 : ResolveBodyFixedShiftSeconds(bodyBefore);
-            double shiftAfter = fromRelativeShadow
-                ? activeBodyFixedShiftSeconds
-                : ReferenceEquals(bodyAfter, bodyBefore)
+            double shiftAfter = afterShadowAnchor != null
+                ? ResolveAnchoredBodyFixedShiftSeconds(bodyAfter, afterShadowAnchor)
+                : ReferenceEquals(bodyAfter, bodyBefore) && beforeShadowAnchor == null
                     ? shiftBefore
                     : ResolveBodyFixedShiftSeconds(bodyAfter);
             double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
@@ -600,24 +602,24 @@ namespace Parsek
         /// endpoint has no body-fixed reading. Both outcomes are logged rate-limited.
         /// </summary>
         // A single flat endpoint: one the dispatch took from a Relative section's body-fixed
-        // shadow is placed with the knob shift alone (Relative-frame data is never turned back).
+        // shadow (shadowAnchor non-null) follows that section's anchor in a loop.
         private void PositionGhostAtFlatEndpoint(
-            GameObject ghost, TrajectoryPoint point, string recordingId, bool fromRelativeShadow)
+            GameObject ghost, TrajectoryPoint point, string recordingId, string shadowAnchor)
         {
-            if (!fromRelativeShadow)
+            if (shadowAnchor == null)
             {
                 PositionGhostAt(ghost, point, recordingId);
                 return;
             }
-            LoopTurnBack saved = activeLoopTurnBack;
-            activeLoopTurnBack = default(LoopTurnBack);
+            string saved = activeRelativeAnchorRecordingId;
+            activeRelativeAnchorRecordingId = shadowAnchor;
             try
             {
                 PositionGhostAt(ghost, point, recordingId);
             }
             finally
             {
-                activeLoopTurnBack = saved;
+                activeRelativeAnchorRecordingId = saved;
             }
         }
 
@@ -630,7 +632,7 @@ namespace Parsek
             string pointFrameSource)
         {
             return TryDispatchFlatPointEndpoints(
-                sections, ref before, ref after, targetUT, recordingId, pointFrameSource, out _);
+                sections, ref before, ref after, targetUT, recordingId, pointFrameSource, out _, out _);
         }
 
         private static bool TryDispatchFlatPointEndpoints(
@@ -640,11 +642,21 @@ namespace Parsek
             double targetUT,
             string recordingId,
             string pointFrameSource,
-            out int substituted)
+            out string beforeShadowAnchor,
+            out string afterShadowAnchor)
         {
+            beforeShadowAnchor = null;
+            afterShadowAnchor = null;
             if (FlatPointFrameDispatch.TryDispatchEndpoints(
-                    sections, ref before, ref after, out substituted))
+                    sections, ref before, ref after, out int substituted,
+                    out int beforeShadowSection, out int afterShadowSection))
             {
+                if (beforeShadowSection >= 0)
+                    beforeShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
+                        sections[beforeShadowSection].anchorRecordingId);
+                if (afterShadowSection >= 0)
+                    afterShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
+                        sections[afterShadowSection].anchorRecordingId);
                 if (substituted > 0)
                 {
                     ParsekLog.VerboseRateLimited("Playback",

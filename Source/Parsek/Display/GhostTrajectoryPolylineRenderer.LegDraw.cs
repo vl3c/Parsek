@@ -162,17 +162,36 @@ namespace Parsek.Display
         /// anchor re-captures from the raw longitudes, so an anchored leg ignores this.
         /// </summary>
         internal static double LegDrawLongitude(
-            double lonDeg, bool[] relativeShadow, int i, double turnBackSeconds, CelestialBody body)
-            => LegPointTurnBackSeconds(relativeShadow, i, turnBackSeconds) == 0.0
+            double lonDeg, string[] relativeShadowAnchor, int i, double turnBackSeconds,
+            LoopTurnBack turnBack, string bodyName, CelestialBody body)
+        {
+            double seconds = LegPointTurnBackSeconds(relativeShadowAnchor, i, turnBackSeconds, turnBack, bodyName);
+            return seconds == 0.0
                 ? lonDeg
-                : TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, turnBackSeconds, body);
+                : TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, seconds, body);
+        }
 
-        /// <summary>The turn-back one leg sample takes: the leg's, or 0 for a Relative-section
-        /// shadow sample. Pure.</summary>
-        internal static double LegPointTurnBackSeconds(bool[] relativeShadow, int i, double turnBackSeconds)
-            => relativeShadow != null && i >= 0 && i < relativeShadow.Length && relativeShadow[i]
-                ? 0.0
-                : turnBackSeconds;
+        /// <summary><see cref="LegDrawLongitude(double, string[], int, double, LoopTurnBack, string, CelestialBody)"/>
+        /// for sample <paramref name="i"/> of <paramref name="leg"/>.</summary>
+        internal static double LegDrawLongitude(
+            LegPolyline leg, int i, double turnBackSeconds, LoopTurnBack turnBack, CelestialBody body)
+            => LegDrawLongitude(leg.lons[i], leg.relativeShadowAnchor, i, turnBackSeconds, turnBack,
+                leg.bodyName, body);
+
+        /// <summary>
+        /// The turn-back one leg sample takes: the leg's own <paramref name="turnBackSeconds"/>,
+        /// or, for a Relative-section shadow sample, the turn of that section's anchor as drawn
+        /// (<see cref="LoopTurnBack.AnchoredTurnBackFor"/>: the replay offset when the anchor is
+        /// drawn turned on the leg's body, else 0). Pure.
+        /// </summary>
+        internal static double LegPointTurnBackSeconds(
+            string[] relativeShadowAnchor, int i, double turnBackSeconds, LoopTurnBack turnBack, string bodyName)
+        {
+            string anchor = relativeShadowAnchor != null && i >= 0 && i < relativeShadowAnchor.Length
+                ? relativeShadowAnchor[i]
+                : null;
+            return anchor == null ? turnBackSeconds : turnBack.AnchoredTurnBackFor(anchor, bodyName);
+        }
 
         /// <summary>
         /// Builds (lazily, once), positions, fills, conic-anchors, and draws a
@@ -198,7 +217,8 @@ namespace Parsek.Display
             int targetLayer, int drawFrame, string recordingId, int legIndex,
             bool requireConicAnchor = false,
             double clipFromUT = double.NaN, double clipToUT = double.NaN,
-            double turnBackSeconds = 0.0)
+            double turnBackSeconds = 0.0,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             int m = leg.PointCount;
             if (m < 2) return false;
@@ -271,7 +291,7 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], LegDrawLongitude(leg.lons[i], leg.relativeShadow, i, turnBackSeconds, body), leg.alts[i]);
+                        leg.lats[i], LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body), leg.alts[i]);
                     Vector3d rel = world - bodyPos;
                     leg.scratchScaledSpace[i] = bodyCentreScaled + (Vector3)(rel * invScale);
                     if (parityRel != null)
@@ -297,7 +317,7 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], LegDrawLongitude(leg.lons[i], leg.relativeShadow, i, turnBackSeconds, body), leg.alts[i]);
+                        leg.lats[i], LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body), leg.alts[i]);
                     leg.scratchScaledSpace[i] =
                         (Vector3)ScaledSpace.LocalToScaledSpace(world);
                 }

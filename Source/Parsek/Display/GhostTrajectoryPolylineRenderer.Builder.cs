@@ -379,10 +379,11 @@ namespace Parsek.Display
 
         /// <summary>
         /// Marks, per leg, the samples that came from a Relative section's body-fixed shadow
-        /// (inside a Relative section's span and outside every Absolute one), so the loop turn-back
-        /// (todo LOOP-BODY-FIXED-PHASE-MISMATCH) leaves them where the flight marker leaves its
-        /// shadow placements: the RELATIVE contract is never re-derived from a turned shadow. A leg
-        /// with no such sample keeps a null mask. Pure.
+        /// (inside a Relative section's span and outside every Absolute one) with that section's
+        /// anchor recording id ("" for a live loop anchor), so the loop turn-back (todo
+        /// LOOP-BODY-FIXED-PHASE-MISMATCH) turns them iff the anchor is drawn turned, the flight
+        /// marker's rule for its shadow placements. A leg with no such sample keeps a null mask.
+        /// Pure.
         /// </summary>
         internal static void StampRelativeShadowMasks(List<LegPolyline> legs, List<TrackSection> sections)
         {
@@ -405,34 +406,37 @@ namespace Parsek.Display
                 double[] uts = leg.recordedUTs;
                 if (uts == null)
                     continue;
-                bool[] mask = null;
+                string[] mask = null;
                 for (int i = 0; i < uts.Length; i++)
                 {
-                    if (!IsRelativeShadowUT(uts[i], sections))
+                    string anchor = RelativeShadowAnchorAtUT(uts[i], sections);
+                    if (anchor == null)
                         continue;
                     if (mask == null)
-                        mask = new bool[uts.Length];
-                    mask[i] = true;
+                        mask = new string[uts.Length];
+                    mask[i] = anchor;
                 }
-                leg.relativeShadow = mask;
+                leg.relativeShadowAnchor = mask;
                 legs[li] = leg;
             }
         }
 
-        private static bool IsRelativeShadowUT(double ut, List<TrackSection> sections)
+        // The anchor id of the Relative section whose shadow a sample at ut came from, or null
+        // when an Absolute section holds ut or no Relative section does.
+        private static string RelativeShadowAnchorAtUT(double ut, List<TrackSection> sections)
         {
-            bool inRelative = false;
+            string anchor = null;
             for (int s = 0; s < sections.Count; s++)
             {
                 TrackSection section = sections[s];
                 if (ut < section.startUT || ut > section.endUT)
                     continue;
                 if (section.referenceFrame == ReferenceFrame.Absolute)
-                    return false;
-                if (section.referenceFrame == ReferenceFrame.Relative)
-                    inRelative = true;
+                    return null;
+                if (section.referenceFrame == ReferenceFrame.Relative && anchor == null)
+                    anchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
             }
-            return inRelative;
+            return anchor;
         }
 
         /// <summary>
