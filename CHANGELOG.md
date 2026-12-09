@@ -102,6 +102,8 @@ Not released yet.
 
 - **A refused Mission Control Accept now says the failure penalty is more than free funds,**
   instead of claiming money is already reserved. (CONTRACT-ACCEPT-REFUSAL-WORDING)
+- **The funds hover now adds up to the bar:** held contract penalties get their own line, then
+  the funds free to spend. (FUNDS-TOOLTIP-DOES-NOT-ADD-UP)
 - **A flight saved just before leaving the scene is no longer stored twice on disk,** unless it
   was left still falling; new flights only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
 - **An EVA from a high orbit no longer logs a false position-jump warning** for the ship and the

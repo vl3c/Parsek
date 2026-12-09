@@ -120,7 +120,7 @@ class LiveStatePatchError(Exception):
 LIVE_STATE_KEY = "liveState"
 
 ENTRY_KEYS = ("pid", "resources", "partResources", "inventory", "remove", "fill",
-              "situation")
+              "situation", "vesselType")
 
 # `partResources` - the PER-PART form of `resources`, for a vessel that carries a
 # resource in more than one tank (where `resources` refuses, see `_set_resource`):
@@ -201,6 +201,20 @@ REMOVE_KEY = "remove"
 SITUATION_KEY = "situation"
 SITUATION_VALUES = ("LANDED",)
 SITUATION_SOURCE = "PRELAUNCH"
+
+# `vesselType = "Debris"` rewrites the VESSEL node's own `type` to Debris, and does
+# nothing else. It exists for ONE stock gate: EVA construction's `PickupPart`
+# (decompiled KSP 1.12.5 `EVAConstructionModeEditor`) picks a part up only off a
+# `Debris` or `DroppedPart` vessel, and then calls `Die()` on that WHOLE vessel. A
+# multi-part loose vessel is what a player gets by setting a wreck's or a rover's
+# type to Debris in stock's own vessel-type dialog (lane EVA-20, todo
+# EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE, over `eva-construct-pad`'s 16-part rover).
+# The one accepted value is "Debris", and a vessel that already is Debris is a
+# REFUSAL (the declaration would patch nothing). The patch touches no part, crew or
+# orbit line. Composable with the resource / inventory / situation keys; exclusive
+# with `remove = true`. The note gains `vesselType=<old>->Debris`.
+VESSEL_TYPE_KEY = "vesselType"
+VESSEL_TYPE_VALUES = ("Debris",)
 
 # The inventory modes. `keep` is the DEFAULT (an absent key changes nothing), so
 # a spec that only wants a tank number writes only `resources`.
@@ -406,6 +420,12 @@ def validate_live_state(fixture: Any) -> List[str]:
                             "from %s only)"
                             % (where, SITUATION_KEY, sit, list(SITUATION_VALUES),
                                SITUATION_SOURCE))
+        if VESSEL_TYPE_KEY in entry:
+            vtype = entry[VESSEL_TYPE_KEY]
+            if vtype not in VESSEL_TYPE_VALUES:
+                errs.append("%s.%s: %r is not an accepted value (accepted: %s)"
+                            % (where, VESSEL_TYPE_KEY, vtype,
+                               list(VESSEL_TYPE_VALUES)))
         if REMOVE_KEY in entry:
             remove = entry[REMOVE_KEY]
             if not isinstance(remove, bool):
@@ -419,22 +439,23 @@ def validate_live_state(fixture: Any) -> List[str]:
                             % (where, REMOVE_KEY))
             elif (("resources" in entry) or (PART_RESOURCES_KEY in entry)
                     or ("inventory" in entry) or (FILL_KEY in entry)
-                    or (SITUATION_KEY in entry)):
+                    or (SITUATION_KEY in entry) or (VESSEL_TYPE_KEY in entry)):
                 errs.append(
                     "%s: `%s = true` cannot be combined with `resources` / `%s` / "
-                    "`inventory` / `%s` / `%s` - those would patch a VESSEL node "
-                    "this entry then deletes, so the declaration reads as two "
+                    "`inventory` / `%s` / `%s` / `%s` - those would patch a VESSEL "
+                    "node this entry then deletes, so the declaration reads as two "
                     "different intentions"
                     % (where, REMOVE_KEY, PART_RESOURCES_KEY, FILL_KEY,
-                       SITUATION_KEY))
+                       SITUATION_KEY, VESSEL_TYPE_KEY))
         if (("resources" not in entry) and (PART_RESOURCES_KEY not in entry)
                 and ("inventory" not in entry) and (FILL_KEY not in entry)
-                and (REMOVE_KEY not in entry) and (SITUATION_KEY not in entry)):
+                and (REMOVE_KEY not in entry) and (SITUATION_KEY not in entry)
+                and (VESSEL_TYPE_KEY not in entry)):
             errs.append(
-                "%s: declares none of `resources`, `%s`, `inventory`, `%s`, `%s` "
-                "or `%s`, so it patches nothing"
+                "%s: declares none of `resources`, `%s`, `inventory`, `%s`, `%s`, "
+                "`%s` or `%s`, so it patches nothing"
                 % (where, PART_RESOURCES_KEY, FILL_KEY, SITUATION_KEY,
-                   REMOVE_KEY))
+                   VESSEL_TYPE_KEY, REMOVE_KEY))
     return errs
 
 
@@ -1731,6 +1752,28 @@ def _set_situation(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
     return out, "%s->%s" % (current, target)
 
 
+def _set_vessel_type(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
+                     target: str) -> Tuple[List[str], str]:
+    """Rewrite the VESSEL node's own `type` to ``target``.
+
+    Refuses (LiveStatePatchError) when the vessel carries no `type` line at its own
+    depth or already carries ``target``: the declaration would patch nothing."""
+    current = get_value(lines, vessel, "type")
+    if current is None:
+        raise LiveStatePatchError(
+            "liveState: vesselType=%s on vessel %r found no type line"
+            % (target, vessel_name))
+    if current.strip() == target:
+        raise LiveStatePatchError(
+            "liveState: vesselType=%s on vessel %r patches nothing, it already "
+            "carries type = %s" % (target, vessel_name, current.strip()))
+    out = list(lines)
+    if not set_value(out, vessel, "type", target):
+        raise LiveStatePatchError(
+            "liveState: could not rewrite type on vessel %r" % (vessel_name,))
+    return out, "%s->%s" % (current.strip(), target)
+
+
 def apply_live_state(text: str, entries: Sequence[Dict],
                      save_name: str = "") -> Tuple[str, List[str]]:
     """Apply every declared liveState entry to a save's text. Pure.
@@ -1819,6 +1862,14 @@ def apply_live_state(text: str, entries: Sequence[Dict],
             lines, sit_note = _set_situation(lines, span, vessel_name,
                                              entry[SITUATION_KEY])
             note = "%s situation=%s" % (note, sit_note)
+
+        # `vesselType` likewise appended only when declared.
+        if entry.get(VESSEL_TYPE_KEY):
+            span = [s for n, vpid, s in flightstate_vessels(lines)
+                    if vpid == pid][0]
+            lines, type_note = _set_vessel_type(lines, span, vessel_name,
+                                                entry[VESSEL_TYPE_KEY])
+            note = "%s vesselType=%s" % (note, type_note)
 
         # `fill` LAST, and the segment is APPENDED only when the key is declared:
         # every note a spec authored before this key existed must read exactly as

@@ -287,6 +287,8 @@ namespace Parsek.TestCommands
 
             if (action == EvaGroundScienceAction.Attach)
                 StartConstructionAttach(cmd, active, inv, part);
+            else if (action == EvaGroundScienceAction.Swap)
+                StartConstructionSwap(cmd, active, inv, part);
             else if (action == EvaGroundScienceAction.Detach)
                 StartConstructionDetach(cmd, active, inv);
             else if (action == EvaGroundScienceAction.Place)
@@ -955,7 +957,8 @@ namespace Parsek.TestCommands
         private void TryCompleteEvaGroundScience(double now)
         {
             if (groundSciAction == EvaGroundScienceAction.Attach
-                || groundSciAction == EvaGroundScienceAction.Detach)
+                || groundSciAction == EvaGroundScienceAction.Detach
+                || groundSciAction == EvaGroundScienceAction.Swap)
                 TryCompleteConstruction(now);
             else if (groundSciAction == EvaGroundScienceAction.Place)
                 TryCompleteGroundPlace(now);

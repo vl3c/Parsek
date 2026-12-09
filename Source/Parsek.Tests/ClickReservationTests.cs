@@ -1105,13 +1105,28 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ tooltip
 
         [Fact]
-        public void Tooltip_ReservedIncludesTheOpenPenalties_TotalUnchanged()
+        public void Tooltip_OpenPenaltiesGetTheirOwnLine_TotalMinusReservedStaysTheBar()
         {
+            // Worked ruling L1.2: the bar shows 20k, the 50k penalty is more than the bar,
+            // so nothing is free (floored at 0, never a negative "Free").
             string withOpen = CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0", 0, 50000);
-            Assert.Equal("Total: 120,000\nReserved: 150,000", withOpen);
+            Assert.Equal("Total: 120,000\nReserved: 100,000\nContract penalties: 50,000\nFree: 0", withOpen);
             string without = CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0");
             Assert.Equal("Total: 120,000\nReserved: 100,000", without);
             Assert.Equal(without, CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0", 0, 0));
+        }
+
+        [Fact]
+        public void Tooltip_OwnersSteamCareer_LinesAddUpToTheBarAndTheRefusal()
+        {
+            // The owner's career of 2026-12-09 (todo FUNDS-TOOLTIP-DOES-NOT-ADD-UP): ledger
+            // balance 248,321, later committed costs 169,981, bar 78,340, two open contracts'
+            // penalties 65,987, and the editor Launch refusal "Needs 16,159 funds, 12,353 free".
+            string text = CurrencyReservationOverlay.BuildTooltipFromLedger(
+                runningBalance: 248321.0, available: 78340.004272461, minProjected: 78340.004272461,
+                displayed: 78340.004327774, format: "N0", debt: 0, openRes: 65987.2479929924);
+            Assert.Equal(
+                "Total: 248,321\nReserved: 169,981\nContract penalties: 65,987\nFree: 12,353", text);
         }
 
         // ------------------------------------------------------------------ Regenerate contracts

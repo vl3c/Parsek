@@ -68,7 +68,7 @@ namespace Parsek.TestCommands
     /// attributed class at startup, and these patches must exist only while a seam command
     /// is pressing.
     /// </summary>
-    internal static class EvaConstructionInputInjection
+    internal static partial class EvaConstructionInputInjection
     {
         internal const string HarmonyId = "com.parsek.testseam.evaconstruction";
         internal const string AttachInputName = "AttachInput";
@@ -93,6 +93,7 @@ namespace Parsek.TestCommands
         internal static int PaneAnswered;
         internal static int HoverAnswered;
         internal static int HoveredPartAnswered;
+        internal static int KeyUpAnswered;
 
         private static readonly FieldInfo AttachmentField =
             AccessTools.Field(typeof(EVAConstructionModeEditor), "attachment");
@@ -216,6 +217,7 @@ namespace Parsek.TestCommands
             PaneAnswered = 0;
             HoverAnswered = 0;
             HoveredPartAnswered = 0;
+            KeyUpAnswered = 0;
             ParsekLog.Info("TestCommands", "evagroundscience construction injection installed id="
                 + HarmonyId + " method=" + (attach ? AttachInputName : DetachInputName)
                 + " sites=" + counts + " postfix=" + (attach ? "true" : "false"));
@@ -227,6 +229,7 @@ namespace Parsek.TestCommands
             ArmedFrame = -1;
             HoverTarget = null;
             Pose = null;
+            SwapPose = null;
             if (!Installed) return;
             try
             {
@@ -237,7 +240,8 @@ namespace Parsek.TestCommands
                     + " pointer=" + PointerAnswered.ToString(CultureInfo.InvariantCulture)
                     + " pane=" + PaneAnswered.ToString(CultureInfo.InvariantCulture)
                     + " hover=" + HoverAnswered.ToString(CultureInfo.InvariantCulture)
-                    + " hoveredPart=" + HoveredPartAnswered.ToString(CultureInfo.InvariantCulture));
+                    + " hoveredPart=" + HoveredPartAnswered.ToString(CultureInfo.InvariantCulture)
+                    + " keyUp=" + KeyUpAnswered.ToString(CultureInfo.InvariantCulture));
             }
             catch (Exception ex)
             {
@@ -288,6 +292,7 @@ namespace Parsek.TestCommands
             else if (siteName == TestCommandEvaConstruction.CursorOverPaneSite.Name) name = nameof(CursorOverPaneShim);
             else if (siteName == TestCommandEvaConstruction.PanelHoverSite.Name) name = nameof(PanelHoverShim);
             else if (siteName == TestCommandEvaConstruction.HoveredPartSite.Name) name = nameof(HoveredPartShim);
+            else if (siteName == TestCommandEvaConstructionSwap.KeyUpSite.Name) name = nameof(KeyUpShim);
             else return null;
             return typeof(EvaConstructionInputInjection).GetMethod(name, BindingFlags.Static | BindingFlags.Public);
         }
@@ -532,6 +537,7 @@ namespace Parsek.TestCommands
             constructionFollowUp = DetachFollowUp.Stow;
             constructionVesselsBeforeDrop = null;
             constructionDroppedVesselPid = 0u;
+            ResetSwapState();
             EvaConstructionInputInjection.Remove();
         }
 
@@ -549,7 +555,7 @@ namespace Parsek.TestCommands
         /// <summary>The checks both construction actions share before anything is opened:
         /// an Engineer on EVA (stock's own panel gate), the panel controller, the stock IL
         /// the press swaps. Refuses and returns false.</summary>
-        private bool ConstructionPreconditions(Vessel kerbal, bool attach)
+        private bool ConstructionPreconditions(Vessel kerbal, bool attach, bool swap = false)
         {
             EVAConstructionModeController controller = EVAConstructionModeController.Instance;
             if (controller == null || controller.evaEditor == null)
@@ -578,6 +584,8 @@ namespace Parsek.TestCommands
                     return false;
                 }
             }
+            if (swap)
+                return SwapPreconditions();
             MethodInfo input = EvaConstructionInputInjection.Method(attach
                 ? EvaConstructionInputInjection.AttachInputName
                 : EvaConstructionInputInjection.DetachInputName);
@@ -838,7 +846,8 @@ namespace Parsek.TestCommands
             double elapsed = now - completionStartedAt;
             double budget = DeferralBudget.BudgetSeconds("EvaGroundScience");
             bool attach = groundSciAction == EvaGroundScienceAction.Attach;
-            string verb = attach ? "attach" : "detach";
+            bool swap = groundSciAction == EvaGroundScienceAction.Swap;
+            string verb = TestCommandEvaGroundScience.ActionToken(groundSciAction);
             Vessel kerbal = groundSciKerbal;
             ModuleInventoryPart inv = groundSciInventory;
             EVAConstructionModeController controller = EVAConstructionModeController.Instance;
@@ -856,6 +865,7 @@ namespace Parsek.TestCommands
             try
             {
                 if (attach) StepAttach(controller, editor, kerbal, inv, elapsed, budget);
+                else if (swap) StepSwap(controller, editor, kerbal, inv, elapsed, budget);
                 else StepDetach(controller, editor, kerbal, inv, elapsed, budget);
             }
             catch (Exception ex)
