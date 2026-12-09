@@ -100,6 +100,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ship left orbiting while you fly another keeps its orbit recorded after you load a save**
+  made mid-flight. (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
