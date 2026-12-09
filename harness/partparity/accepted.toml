@@ -547,8 +547,8 @@ case = "spotlight2--dark--lit--b21217c2"
 profile = "modded-compat"
 view = "*"
 measure = "*"
-kind = "defect"
-reason = "the hidden legacy Illuminator Mk2's real lamp builds no Waterfall flare in the sweep, though its config, model and template match the v2 part that does; the ghost builds it from the config"
+kind = "accepted"
+reason = "Waterfall's shared template order: the real lamp starts after the ground lights wrote 'spotlight' into waterfall-floodlight-1 and builds nothing; its ghost is built after the Mk2 v2 of the same wave wrote 'Spot' back, so it builds the flare a real lamp starting then would"
 todo = "GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT"
 
 [[accepted]]

@@ -88,6 +88,12 @@ namespace Parsek
     {
         public string name = "";
         public string parentName = "";
+        /// <summary>The template this effect came from (null for a module EFFECT).</summary>
+        public string templateName;
+        /// <summary>Its EFFECT node's place in that template (-1 for a module EFFECT).</summary>
+        public int templateEffectIndex = -1;
+        /// <summary>Its TEMPLATE set <c>overrideParentTransform</c>.</summary>
+        public bool parentOverridden;
         public string modelPath;
         public Vector3 modelPosition = Vector3.zero;
         public Vector3 modelRotation = Vector3.zero;
@@ -228,7 +234,7 @@ namespace Parsek
 
             foreach (ConfigNode effectNode in module.GetNodes("EFFECT"))
                 AddEffect(plan, effectNode, controllers, relative, null,
-                    Vector3.zero, Vector3.zero, Vector3.one);
+                    Vector3.zero, Vector3.zero, Vector3.one, null, -1);
 
             foreach (ConfigNode templateNode in module.GetNodes("TEMPLATE"))
             {
@@ -245,9 +251,10 @@ namespace Parsek
                 Vector3 rotation = ParseVector3(templateNode.GetValue("rotation"), Vector3.zero);
                 Vector3 scale = ParseVector3(templateNode.GetValue("scale"), Vector3.zero);
                 string overrideParent = templateNode.GetValue("overrideParentTransform");
-                foreach (ConfigNode effectNode in library.GetNodes("EFFECT"))
-                    AddEffect(plan, effectNode, controllers, relative, overrideParent,
-                        position, rotation, scale);
+                ConfigNode[] libraryEffects = library.GetNodes("EFFECT");
+                for (int i = 0; i < libraryEffects.Length; i++)
+                    AddEffect(plan, libraryEffects[i], controllers, relative, overrideParent,
+                        position, rotation, scale, templateName, i);
             }
             return plan;
         }
@@ -255,7 +262,8 @@ namespace Parsek
         private static void AddEffect(
             WaterfallLightFxPartPlan plan, ConfigNode effectNode,
             Dictionary<string, WaterfallControllerKind> controllers, bool relative,
-            string overrideParent, Vector3 templatePosition, Vector3 templateRotation, Vector3 templateScale)
+            string overrideParent, Vector3 templatePosition, Vector3 templateRotation, Vector3 templateScale,
+            string templateName, int templateEffectIndex)
         {
             string skipReason;
             WaterfallEffectPlan effect = ParseEffect(effectNode, controllers, overrideParent, out skipReason);
@@ -264,11 +272,43 @@ namespace Parsek
                 plan.skipped.Add(skipReason);
                 return;
             }
+            effect.templateName = templateName;
+            effect.templateEffectIndex = templateEffectIndex;
+            effect.parentOverridden = !string.IsNullOrEmpty(overrideParent);
             effect.useRelativeScaling = relative;
             effect.templatePosition = templatePosition;
             effect.templateRotation = templateRotation;
             effect.templateScale = templateScale;
             plan.effects.Add(effect);
+        }
+
+        /// <summary>
+        /// Pure: the transform name Waterfall attaches an effect under when a part starts now.
+        /// Waterfall shares each template's EFFECT node (the game database's own node) between
+        /// every part that uses the template, and a part whose TEMPLATE sets
+        /// <c>overrideParentTransform</c> writes that name into the shared node when it starts
+        /// (decompiled <c>WaterfallEffect(WaterfallEffect, WaterfallEffectTemplate)</c>:
+        /// <c>fx.savedNode.SetValue("parentName", ...)</c>). A part with no override then reads
+        /// whatever name the last such part wrote, so the legacy Illuminator Mk2 started after a
+        /// ground light attaches under its <c>spotlight</c>, a transform the Mk2 model lacks, and
+        /// builds nothing until an Illuminator Mk2 v2 writes <c>Spot</c> back (todo
+        /// GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT). The ghost takes the name a real part
+        /// starting at its build would. An overridden or module effect, or a template the
+        /// library lacks, keeps its planned name.
+        /// </summary>
+        internal static string ResolveLiveParentName(
+            WaterfallEffectPlan effect, Func<string, ConfigNode> findTemplate)
+        {
+            if (effect == null) return null;
+            if (effect.parentOverridden || string.IsNullOrEmpty(effect.templateName)
+                || effect.templateEffectIndex < 0 || findTemplate == null)
+                return effect.parentName;
+            ConfigNode library = findTemplate(effect.templateName);
+            if (library == null) return effect.parentName;
+            ConfigNode[] nodes = library.GetNodes("EFFECT");
+            if (effect.templateEffectIndex >= nodes.Length) return effect.parentName;
+            string live = nodes[effect.templateEffectIndex]?.GetValue("parentName");
+            return string.IsNullOrEmpty(live) ? effect.parentName : live;
         }
 
         /// <summary>

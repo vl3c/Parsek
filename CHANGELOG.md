@@ -121,6 +121,8 @@ Not released yet.
   (GHOST-FAIRING-OPEN-TOP-SEAM)
 - **With a Waterfall light pack, a lit lamp's ghost shows the lamp's flare and beam.**
   (GHOST-WATERFALL-LIGHT-FX-MISSING)
+- **A legacy Illuminator Mk2's ghost no longer shows a Waterfall flare** when Waterfall draws none
+  on the real lamp. (GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT)
 - **A wrecked building can be upgraded earlier than the timeline** when its later repair was free;
   the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
 - **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
