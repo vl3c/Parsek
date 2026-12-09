@@ -21,7 +21,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, FrameContext ctx, double anchorUT,
             ref GhostPlaybackState state, ref bool ghostActive)
         {
-            if (!ShouldRetireOrdinaryStateAtUnitHandover(state) || ctx.currentUT > traj.EndUT)
+            if (!ShouldKeepFirstRunFall(state, ctx.currentUT, traj.EndUT))
                 return false;
 
             ParsekLog.Info("Engine",
@@ -213,8 +213,9 @@ namespace Parsek
             overlaps.RemoveAt(k);
         }
 
-        // Whether one fall copy is stale this frame; stamps the clock of a copy that is not.
-        private static bool IsStaleFallCopyNow(
+        // Whether one fall copy is stale this frame; stamps the clock of a copy that is not. The Space
+        // Center's non-uniform fall copies read it too (ParsekKSC.UpdateNonUniformFallKsc).
+        internal static bool IsStaleFallCopyNow(
             double currentUT, GhostPlaybackState copy, long newestCycle, bool inSlot, double duration,
             double cycleDuration, double playbackStartUT, double scheduleStartUT,
             GhostPlaybackLogic.LoopUnit? fallUnit)
@@ -437,7 +438,7 @@ namespace Parsek
             bool firstRunKept = TryKeepFirstRunFall(
                 i, traj, ctx, unit.PhaseAnchorUT, ref state, ref ghostActive);
             bool slotFalls = state != null
-                && (state.loopCycleIndex < unitCycle || (inWait && state.loopCycleIndex == unitCycle));
+                && GhostPlaybackLogic.NonUniformSlotFalls(state.loopCycleIndex, unitCycle, inWait);
             GhostPlaybackState keptSlot = DropStaleFallCopies(
                 i, traj, f, ctx, slotFalls ? state : null, unitCycle, memberEndUT - memberStartUT, 0.0,
                 memberStartUT, double.NaN, fallUnit: unit);
@@ -451,9 +452,9 @@ namespace Parsek
                 state.fallClockOffsetUT = spanEndLiveUT - unit.SpanEndUT;
 
             if (!firstRunKept
-                && state != null && state.loopCycleIndex >= 0
-                && (state.loopCycleIndex < unitCycle
-                    || (inWait && decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)))
+                && state != null
+                && GhostPlaybackLogic.NonUniformSlotJoinsFallCopies(
+                    state.loopCycleIndex, unitCycle, inWait, decision))
             {
                 // An older cycle's fall, or this cycle's fall past its end: the overlap list plays the
                 // one out and expires the other with its ending.

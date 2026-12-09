@@ -228,6 +228,37 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Split summary") && l.Contains("burnKindKept=1"));
         }
 
+        // Todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4: the cross-body teleport marker is read
+        // by version 4 only. Version 3 is frozen (a rule change is a new version), and every new
+        // recording is stamped 4, so a version-3 row never carries the marker; this pins that
+        // version 3 judges the teleport shape the same with or without it.
+        // catches: a version-3 path (BurnCuts) starting to read the marker.
+        [Fact]
+        public void CrossBodyTeleportMarker_DoesNotChangeVersion3()
+        {
+            Func<string, bool, bool, Recording> make = (id, marker, ellipse) =>
+            {
+                Recording r = ellipse
+                    ? Build(id, 0, Lko(3000), BurnS(120), MunTransferEllipse(20000), MunArrival(3000))
+                    : Build(id, 0, Lko(3000), BurnS(60), Lko(3000), MunOrbit(3000));
+                double jump = ellipse ? 23120 : 6060;
+                if (marker)
+                    r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(jump, "Kerbin", "Mun", TeleportCause.CheatMenu));
+                return r;
+            };
+            foreach (bool ellipse in new[] { false, true })
+            {
+                string k = ellipse ? "e" : "l";
+                var plain = Optimize(make("v3-tp-plain-" + k, false, ellipse));
+                var marked = Optimize(make("v3-tp-marked-" + k, true, ellipse));
+                Assert.Equal(Starts(plain), Starts(marked));
+                Assert.Equal(Roles(plain), Roles(marked));
+                // The frozen readings: an LKO kept after the burn is one row; a transfer
+                // ellipse whose recording changes body later is a departure either way.
+                Assert.Equal(ellipse ? new[] { 0.0, 3000.0 } : new[] { 0.0 }, Starts(marked));
+            }
+        }
+
         [Fact]
         public void Case4_DirectAscentToATransfer_AscentInjectionTransfer()
         {

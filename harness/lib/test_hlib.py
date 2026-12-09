@@ -11923,7 +11923,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SOI-1-mun-exit-physics-burn.toml": "tier=operator by the calibration discipline, NOT debt; AUTHORED 2026-11-04, LIVE-PROVEN 2026-11-04_1851 - R3 of the replay-theory audit (an off-rails SOI change splits the open TrackSection), a 1x burn through the Mun SOI exit on `mun-park-kerbalx` with its outcomes pre-registered in the header; its pre-fix negative control flew red 2026-11-04_2231, nothing open",
         "BAY-1-runway-cargo-bays.toml": "calibration-discipline - AUTHORED 2026-09-26 (coverage wave 7, D7 `bays`: the stock Mallard staged in place on the Runway, its three Mk3 cargo bays cycled, committed, Rewound-to-Launch and replayed as a Space Center ghost); operator tier is the calibration discipline for a new lane (reading 1 `2026-09-25_2214` red on the filed deploy-limit gap, reading 2 `_2218` PASS, armed `_2230` PASS, negative controls offline; the stock 44/45/51 deploy limits restored 2026-09-27 with the fix, per-bay limit tokens read PASS on `2026-09-27_1029`), and its status row records what has flown, not a debt",
         "LF-3-predicted-fall-outlasts-loop-period.toml": "tier=operator by the calibration discipline (the recorded span, the fall length and the number of impacts per stage ride the seam's own clock, first run is a calibration reading), NOT debt; todo LOOP-TIMING-READ-THE-PREDICTED-FALL (owner ruling R4c, 2026-11-24): a probe-cored booster dropped 62 km above the pad (`gs1-armed-chute-drop`) and looped at 300 s, above its ~121 s predicted fall (each copy ends at its impact, before the next launch), then at 15 s and 5 s, below it: the cadence reads the recorded span, each copy falls to its explosion, the copies past the 20 cap end quietly; AUTHORED 2026-11-24, never flown (tag `pending-flight`); what is open is the flight, not a human review call",
-        "LF-4-ksc-fall-per-launch.toml": "tier=operator by the calibration discipline (LF-3's host flight, then the same booster watched at the Space Center at 300 s and 15 s, where the copy count and the explosions per stage ride the seam's own clock), NOT debt; todo LOOP-FALL-KSC-TS-SINGLE-COPY: at the Space Center each launch's copy now falls to its own end beside the next launch and a fall ending in the wait explodes; AUTHORED 2026-12-08, LIVE-PROVEN 2026-12-08 (`2026-12-08_2018`, PASS attempt 1); owed: the ordinary promotion call",
+        "LF-4-ksc-fall-per-launch.toml": "tier=operator by the calibration discipline (LF-3's host flight, then the same booster watched at the Space Center at 300 s and 15 s, where the copy count and the explosions per stage ride the seam's own clock), NOT debt; todo LOOP-FALL-KSC-TS-SINGLE-COPY: at the Space Center each launch's copy now falls to its own end beside the next launch and a fall ending in the wait explodes; AUTHORED 2026-12-08, LIVE-PROVEN 2026-12-08 (`2026-12-08_2018`, PASS attempt 1); stage C (the Tracking Station, one marker per launch) added 2026-12-09, not flown; owed: its re-flight, then the ordinary promotion call",
         "SPL-1-ghost-splash-mallard.toml": "tier=operator by the calibration discipline (first flight 2026-11-28_1642 red on a Parsek defect, the afloat row's waterline re-splashes, fixed by the re-arm hysteresis; the splash UT rides the PhaseLock anchor WRC-1 measured), NOT debt; part parity P9 Y6 (design-part-ghost-parity.md G.10, todo GHOST-NO-WATER-SPLASH), authored 2026-11-28 on branch `p9-splash` over WRC-1's steps on `air-circuit-recorded`; LIVE-PROVEN 2026-11-28 (run 2026-11-28_1711, PASS, 134 s, second flight); owed: the ordinary promotion call",
         "WRC-1-watch-row-change-overlap-loop.toml": "tier=operator by the calibration discipline (the loop anchor and with it the UT of the watched row change are predicted from the PhaseLock rule, first run is a calibration reading), NOT debt; todo OVERLAP-PRIMARY-HELD-PAST-ITS-RECORDED-END (owner ruling 2026-11-24, branch `loop-own-end`): AIR-1's harvest `air-circuit-recorded` (the Mallard's circuit cut into a 362 s flight row and a 34 s afloat row) looped at 120 s and one launch watched across its row change at 1x, the hand-off landing on the same launch's copy of the next row; AUTHORED 2026-11-26, LIVE-PROVEN 2026-11-26 (run 2026-11-26_2012, PASS attempt 1, 175 s, second flight); owed: the ordinary promotion call",
         "GS-12-kerbalx-loop-cycles.toml": "calibration-discipline - AUTHORED 2026-09-24 (ghost-replay Tier C item 12: GS-4's flight, then the committed mission looped in three stages through the kx machine's loopStages opt-in); operator tier is GS-4's cadence plus the warped loop block, and its status row records what has flown, not a debt",
@@ -19603,7 +19603,8 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string BodyKey = "%s";' % hlib.CHEATTELEPORT_BODY_KEY, text)
         self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
         self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
-        self.assertEqual(("orbit",), hlib.CHEATTELEPORT_OPS)
+        self.assertEqual(("orbit", "orbit-direct"), hlib.CHEATTELEPORT_OPS)
+        self.assertIn('internal const string DirectOrbitOp = "%s";' % hlib.CHEATTELEPORT_DIRECT_OP, text)
         self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
                           hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY),
                          hlib.CHEATTELEPORT_ARG_KEYS)
@@ -19632,6 +19633,10 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn("FindPopupByName(CheatTeleportTestMode.ConfirmDialogName)", applier)
         self.assertIn("FindButtonByText(popup, CheatTeleportTestMode.ConfirmButton)", applier)
         self.assertIn("DialogGuiButtonOptionSelectedMethod.Invoke(button, null);", applier)
+        # op=orbit-direct: the same call with no scope, answered before the scope opens.
+        direct = applier.index("if (TestCommandCheatTeleport.IsDirect(opArg))")
+        self.assertLess(direct, applier.index("CheatTeleportPlayerScope.Open("))
+        self.assertIn("FlightGlobals.fetch.SetShipOrbit(", applier[direct:applier.index("CheatTeleportPlayerScope.Open(")])
 
     def test_the_verb_is_registered_on_every_axis(self):
         verb = hlib.CHEATTELEPORT_VERB
@@ -19659,6 +19664,10 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
                               v(0, {"op": "orbit", "body": "Kerbin", "sma": bad})[0])
         self.assertIn("cheatteleport-confirm-arg-invalid",
                       v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "confirm": "yes"})[0])
+        self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000"}))
+        self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "0"}))
+        self.assertIn("cheatteleport-confirm-arg-invalid",
+                      v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "1"})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
@@ -20469,7 +20478,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
         needs = text[text.index("internal static bool CheckNeedsTarget("):]
         needs = needs[:needs.index("}")]
         named = {"mapfocus": "MapFocus", "mapmenu": "MapMenu", "switch": "Switch", "cycle": "Cycle",
-                 "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab"}
+                 "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
+                 "ghostmenu": "GhostMenu"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)

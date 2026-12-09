@@ -97,8 +97,10 @@ carries its own `GAME_STATE` node. That downgrade is not supported and nothing i
   `ConsoleCommands.OnRendezvousCommand` open a scope; a prefix on `FlightGlobals.SetShipOrbit` /
   `SetShipOrbitRendezvous` / `SetVesselPosition` inside that scope captures the arguments stock
   validated, skips the call and opens the dialog. Direct callers (Parsek's `PlaceBeside` verb,
-  `TimeJumpManager`, other mods) are outside the scope and keep today's recorded-seam behaviour
-  (`CheatTeleportDecision`).
+  `TimeJumpManager`, other mods) are outside the scope and keep the recorded behaviour
+  (`CheatTeleportDecision`: a seam section where the teleport waits for the unpack, and since
+  2026-12-09 a `CrossBodyTeleport` segment event on every teleport to another body, which split
+  rule 4 reads as a fence, `design-cheat-menu-compatibility.md` section 6).
 - **Entry:** Teleport -> refusal gates (rule 7) -> `GamePersistence.SaveGame` of the return save
   (a full on-timeline OnSave; a failure refuses the teleport and stays on the timeline) -> arm the
   entry intent (save folder, captured arguments, target vessel by `Vessel.id`) -> load the return
