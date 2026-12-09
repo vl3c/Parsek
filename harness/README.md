@@ -3185,6 +3185,12 @@ inventory = "clear"                  # and empty both containers
   with `landed = True` the only accepted source; anything else is refused at staging.
   The note gains `situation=PRELAUNCH->LANDED`. Exclusive with `remove = true`. TSS-1
   uses it on `pad-runway-pair`'s runway rover.
+* `vesselType = "Debris"` - rewrite the vessel's own `type` to Debris and nothing
+  else, so stock's EVA construction `PickupPart` (which picks up only off a Debris or
+  DroppedPart vessel) will take a leaf off a multi-part vessel, the state a player
+  reaches through stock's own vessel-type dialog. "Debris" is the only value; a vessel
+  already Debris is refused at staging. The note gains `vesselType=<old>->Debris`.
+  Exclusive with `remove = true`. EVA-20 uses it on `eva-construct-pad`'s rover.
 * `remove = true` - DELETE the vessel's whole `VESSEL` node, the only way to author
   "the endpoint this route names is no longer in the save" without a second harvest.
   Exclusive with `resources` / `partResources` / `inventory` / `fill` (each would
