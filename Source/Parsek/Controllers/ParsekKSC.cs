@@ -1152,8 +1152,7 @@ namespace Parsek
                 double memberScheduleStartUT = GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(
                     unit.PhaseAnchorUT, unit.SpanStartUT, memberStartUT);
                 bool memberHasFall = GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT);
-                if (memberHasFall)
-                    RetireFirstRunFallKsc(i, rec, unit, currentUT);
+                HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: memberHasFall);
                 ParsekLog.VerboseRateLimited(
                     "KSCGhost", unitKey + "-self-overlap-" + i.ToString(CultureInfo.InvariantCulture),
                     "Mission self-overlap unit owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
@@ -1205,10 +1204,16 @@ namespace Parsek
                 return;
             }
 
-            // Any other unit: the fall plays on through the wait between cycles as one copy, which the
-            // next relaunch cuts; a fall that reaches its impact inside the wait ends there.
-            GhostPlaybackLogic.TryExtendRenderIntoFall(
-                unit, i, currentUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref spanLoopUT);
+            // A unit whose cycles are not uniform: the fall plays on through the wait between cycles,
+            // and a launch's fall still in the air at the next relaunch is kept as a copy to its own end
+            // (the flight engine's UpdateNonUniformFall). With the launch alignment engaged, or at high
+            // warp, one copy, cut at the next relaunch; a fall that reaches its impact inside the wait
+            // ends there.
+            bool keepFallCopies = decision != GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved
+                && GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT)
+                && UpdateNonUniformFallKsc(
+                    i, rec, currentUT, unit, unitKey, unitCycle, memberStartUT, memberEndUT,
+                    suppressGhosts, suppressVisualFx, ref decision, ref spanLoopUT);
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail)
                 TryEndSingleFallCopyKsc(
                     i, rec, unit, currentUT, memberEndUT, unitCycle, warpRate, suppressVisualFx);
@@ -1252,7 +1257,7 @@ namespace Parsek
                             + "," + rec.EndUT.ToString("F2", CultureInfo.InvariantCulture) + "]",
                         5.0);
                 }
-                DestroyUnitMemberKscGhostIfActive(i, rec);
+                DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies);
                 return;
             }
 
@@ -1271,14 +1276,20 @@ namespace Parsek
                         + " hidden: spanLoopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
                         + " below member activation UT=" + memberActivationStartUT.ToString("F2", CultureInfo.InvariantCulture),
                     5.0);
-                DestroyUnitMemberKscGhostIfActive(i, rec);
+                DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies);
                 return;
             }
 
-            // The shared clock never produces overlap cycles (one cycle live), so a unit member never
-            // carries overlap ghosts. Clear any stale ones left from a prior standalone overlap-loop
-            // life (e.g. the member was just toggled into the unit), mirroring the flight path.
-            DestroyAllKscOverlapGhosts(i);
+            // The shared clock never produces overlap cycles (one cycle live), so a unit member carries
+            // no overlap ghosts but its own earlier launches' falls (keepFallCopies). Clear any stale ones
+            // left from a prior standalone overlap-loop life (e.g. the member was just toggled into the
+            // unit), mirroring the flight path.
+            if (!keepFallCopies)
+                DestroyAllKscOverlapGhosts(i);
+
+            // The first run's ordinary ghost still in the slot is not this cycle's copy: it ends quietly,
+            // as the flight engine's cycle rebuild ends it (no endpoint explosion at the handover).
+            HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: false);
 
             // This member renders: render it at the span loopUT through the normal single-ghost path.
             // inRange=true / inPauseWindow=false drives the in-range render branch, which owns the
@@ -1299,7 +1310,7 @@ namespace Parsek
             double memberStartUT, double memberEndUT, float warpRate,
             bool suppressGhosts, bool suppressVisualFx)
         {
-            RetireFirstRunFallKsc(i, rec, unit, currentUT);
+            HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: true);
             double cadence = GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
             double memberDuration = memberEndUT - memberStartUT;
             double scheduleStartUT = GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(
@@ -1380,22 +1391,161 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Ends the first run's ordinary KSC ghost still falling when its self-overlapping unit goes
-        /// live: the overlap path would otherwise replay it as a copy of a cycle the loop never has.
+        /// The first run's ordinary KSC ghost (a ghost of no loop cycle,
+        /// <see cref="GhostPlaybackEngine.ShouldRetireOrdinaryStateAtUnitHandover"/>) when its unit goes
+        /// live. A falling member's (<paramref name="keepFall"/>) whose recording has not ended keeps
+        /// falling beside the loop copies, on the real clock, as the copy of
+        /// <see cref="GhostPlaybackLogic.FirstRunFallCycleIndex"/> (the flight engine's
+        /// <c>TryKeepFirstRunFall</c>), so the loop's first copy never cuts it; any other ends quietly.
+        /// Returns true when it was kept.
         /// </summary>
-        void RetireFirstRunFallKsc(int i, Recording rec, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        bool HandOverFirstRunKsc(
+            int i, Recording rec, GhostPlaybackLogic.LoopUnit unit, double currentUT, bool keepFall)
         {
-            if (!kscGhosts.TryGetValue(i, out var state) || state == null || state.loopCycleIndex >= 0)
-                return;
+            if (!kscGhosts.TryGetValue(i, out var state)
+                || !GhostPlaybackEngine.ShouldRetireOrdinaryStateAtUnitHandover(state))
+                return false;
+            kscGhosts.Remove(i);
+            loggedGhostSpawn.Remove(i);
+            bool keep = keepFall && state.ghost != null
+                && GhostPlaybackEngine.ShouldKeepFirstRunFall(state, currentUT, rec.EndUT);
             ParsekLog.Info("KSCGhost",
                 "Loop first-run handover: #" + i.ToString(CultureInfo.InvariantCulture)
                 + " \"" + (rec.VesselName ?? "?") + "\" UT="
                 + currentUT.ToString("F2", CultureInfo.InvariantCulture)
                 + " anchor=" + unit.PhaseAnchorUT.ToString("F2", CultureInfo.InvariantCulture)
-                + " - the first run's fall ends at the first relaunch (one copy here)");
-            DestroyKscGhost(state, i);
-            kscGhosts.Remove(i);
-            loggedGhostSpawn.Remove(i);
+                + " endUT=" + rec.EndUT.ToString("F2", CultureInfo.InvariantCulture)
+                + (keep
+                    ? " - the first run's fall keeps playing beside the loop copies"
+                    : " - retiring the first run's ordinary ghost"));
+            if (!keep)
+            {
+                DestroyKscGhost(state, i);
+                return false;
+            }
+            state.loopCycleIndex = GhostPlaybackLogic.FirstRunFallCycleIndex;
+            state.fallClockOffsetUT = 0.0; // the real clock
+            if (!kscOverlapGhosts.TryGetValue(i, out var overlaps))
+            {
+                overlaps = new List<GhostPlaybackState>();
+                kscOverlapGhosts[i] = overlaps;
+            }
+            overlaps.Add(state);
+            return true;
+        }
+
+        /// <summary>
+        /// A falling member of a unit whose cycles are not uniform (a relaunch schedule, loiter cuts,
+        /// holds, the descent trigger), the flight engine's <c>UpdateNonUniformFall</c>: the slot's
+        /// span-clock copy plays on into its fall through the wait between cycles
+        /// (<see cref="GhostPlaybackLogic.TryExtendRenderIntoFall"/>), and a copy still falling when the
+        /// next cycle takes the slot moves into <c>kscOverlapGhosts</c>, where it plays on the fall clock
+        /// to its own end and ends there with its explosion. The first run's fall is kept beside them. A
+        /// descent-driven member, an engaged launch alignment and high warp keep the single copy, which the
+        /// next relaunch cuts. Returns true while fall copies live in the overlap list (the caller must
+        /// not clear it).
+        /// </summary>
+        bool UpdateNonUniformFallKsc(
+            int i, Recording rec, double currentUT, GhostPlaybackLogic.LoopUnit unit, string unitKey,
+            long unitCycle, double memberStartUT, double memberEndUT,
+            bool suppressGhosts, bool suppressVisualFx,
+            ref GhostPlaybackLogic.UnitMemberRenderDecision decision, ref double spanLoopUT)
+        {
+            if (GhostPlaybackLogic.IsDescentDrivenMember(unit, i))
+                return false;
+            bool inWait = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
+            GhostPlaybackLogic.TryExtendRenderIntoFall(
+                unit, i, currentUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref spanLoopUT);
+            if (unit.LaunchHoldEngaged)
+                return false;
+            kscGhosts.TryGetValue(i, out var state);
+            if (suppressGhosts)
+            {
+                // High warp hides every fall: the copies go, and so does a slot copy of an older cycle,
+                // which would be given its ending after the warp, long after its impact.
+                DestroyAllKscOverlapGhosts(i);
+                if (state != null && state.loopCycleIndex >= 0 && state.loopCycleIndex < unitCycle)
+                {
+                    ParsekLog.VerboseRateLimited("KSCGhost",
+                        "fall-warp-ended-" + i.ToString(CultureInfo.InvariantCulture),
+                        "Ghost #" + i.ToString(CultureInfo.InvariantCulture) + " fall copy cycle="
+                            + state.loopCycleIndex.ToString(CultureInfo.InvariantCulture)
+                            + " ended quietly under high warp");
+                    DestroyKscGhost(state, i);
+                    kscGhosts.Remove(i);
+                    loggedGhostSpawn.Remove(i);
+                }
+                return false;
+            }
+
+            bool firstRunKept = HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: true);
+            kscGhosts.TryGetValue(i, out state);
+            double duration = memberEndUT - memberStartUT;
+
+            // A copy of a schedule the unit no longer flies (an edit moved its fall clock) ends quietly;
+            // the slot's copy is read on the fall clock only once its fall began, and stamped before.
+            bool slotFalls = state != null
+                && GhostPlaybackLogic.NonUniformSlotFalls(state.loopCycleIndex, unitCycle, inWait);
+            if (slotFalls && GhostPlaybackEngine.IsStaleFallCopyNow(
+                    currentUT, state, unitCycle, true, duration, 0.0, memberStartUT, double.NaN, unit))
+            {
+                DestroyStaleFallCopyKsc(i, state);
+                kscGhosts.Remove(i);
+                loggedGhostSpawn.Remove(i);
+                state = null;
+            }
+            else if (!slotFalls && state != null && state.loopCycleIndex == unitCycle
+                && GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, unitCycle, out double spanEndLiveUT))
+            {
+                state.fallClockOffsetUT = spanEndLiveUT - unit.SpanEndUT;
+            }
+            kscOverlapGhosts.TryGetValue(i, out var overlaps);
+            if (overlaps != null)
+                for (int k = overlaps.Count - 1; k >= 0; k--)
+                    if (overlaps[k] != null && GhostPlaybackEngine.IsStaleFallCopyNow(
+                            currentUT, overlaps[k], unitCycle, false, duration, 0.0, memberStartUT,
+                            double.NaN, unit))
+                    {
+                        DestroyStaleFallCopyKsc(i, overlaps[k]);
+                        overlaps.RemoveAt(k);
+                    }
+
+            if (!firstRunKept && state != null
+                && GhostPlaybackLogic.NonUniformSlotJoinsFallCopies(
+                    state.loopCycleIndex, unitCycle, inWait, decision))
+            {
+                // An older cycle's fall, or this cycle's fall past its end: the copies play the one out
+                // and expire the other with its ending.
+                kscGhosts.Remove(i);
+                loggedGhostSpawn.Remove(i);
+                if (overlaps == null)
+                {
+                    overlaps = new List<GhostPlaybackState>();
+                    kscOverlapGhosts[i] = overlaps;
+                }
+                overlaps.Add(state);
+                ParsekLog.Verbose("KSCGhost",
+                    "Ghost #" + i.ToString(CultureInfo.InvariantCulture) + " \"" + (rec.VesselName ?? "?")
+                        + "\" fall of cycle=" + state.loopCycleIndex.ToString(CultureInfo.InvariantCulture)
+                        + " kept as a copy at cycle=" + unitCycle.ToString(CultureInfo.InvariantCulture)
+                        + " - it falls to its own end");
+            }
+
+            if (overlaps == null || overlaps.Count == 0)
+                return false;
+            ParsekLog.VerboseRateLimited(
+                "KSCGhost", unitKey + "-fall-copies-" + i.ToString(CultureInfo.InvariantCulture),
+                "Mission fall copies owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
+                    + " member #" + i.ToString(CultureInfo.InvariantCulture)
+                    + " cycle=" + unitCycle.ToString(CultureInfo.InvariantCulture)
+                    + " copies=" + overlaps.Count.ToString(CultureInfo.InvariantCulture)
+                    + " (cycles not uniform) - each launch's fall to its own end",
+                5.0);
+            UpdateKscOverlapCopies(
+                i, rec, currentUT, overlaps, duration, 0.0, memberStartUT, double.NaN, suppressVisualFx,
+                GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle),
+                new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false), unit);
+            return overlaps.Count > 0;
         }
 
         /// <summary>
@@ -1403,8 +1553,10 @@ namespace Parsek
         /// hidden / pre-activation member for the frame. Direct teardown, NOT the
         /// <see cref="UpdateSingleGhostKsc"/> exit-range path, so a loop cycle never fires the
         /// terminal-spawn (<c>TrySpawnAtRecordingEnd</c>) that path runs on timeline completion.
+        /// <paramref name="keepFallCopies"/> spares the overlap list while it holds the member's own
+        /// earlier launches' falls (<see cref="UpdateNonUniformFallKsc"/>).
         /// </summary>
-        void DestroyUnitMemberKscGhostIfActive(int i, Recording rec)
+        void DestroyUnitMemberKscGhostIfActive(int i, Recording rec, bool keepFallCopies = false)
         {
             if (kscGhosts.TryGetValue(i, out var state) && state != null)
             {
@@ -1414,7 +1566,8 @@ namespace Parsek
                 kscGhosts.Remove(i);
                 loggedGhostSpawn.Remove(i);
             }
-            DestroyAllKscOverlapGhosts(i);
+            if (!keepFallCopies)
+                DestroyAllKscOverlapGhosts(i);
         }
 
         /// <summary>
@@ -1514,7 +1667,13 @@ namespace Parsek
             if (currentUT < scheduleStartUT)
             {
                 if (primaryActive) { DestroyKscGhost(primaryState, recIdx); kscGhosts.Remove(recIdx); }
-                DestroyAllKscOverlapGhosts(recIdx);
+                // Before a falling member's first loop copy starts, its only copy can be the first run's
+                // kept fall (the flight engine's UpdateFirstRunFallBeforeFirstCopy).
+                if (!keepCadence || suppressGhosts
+                    || !UpdateFirstRunFallBeforeFirstCopyKsc(
+                        recIdx, rec, currentUT, duration, playbackStartUT, scheduleStartUT,
+                        suppressVisualFx, ends))
+                    DestroyAllKscOverlapGhosts(recIdx);
                 return;
             }
 
@@ -1697,6 +1856,34 @@ namespace Parsek
                 keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue, ends);
         }
 
+        /// <summary>
+        /// Before a falling member's first loop copy starts: drives the first run's kept fall, the only
+        /// copy there can be, and ends any other. False when there is none, so the caller clears the
+        /// overlap list as before.
+        /// </summary>
+        bool UpdateFirstRunFallBeforeFirstCopyKsc(
+            int recIdx, Recording rec, double currentUT, double duration, double playbackStartUT,
+            double scheduleStartUT, bool suppressVisualFx, in GhostPlaybackLogic.OverlapCopyEnds ends)
+        {
+            if (!kscOverlapGhosts.TryGetValue(recIdx, out var overlaps) || overlaps == null)
+                return false;
+            for (int k = overlaps.Count - 1; k >= 0; k--)
+            {
+                var copy = overlaps[k];
+                if (copy != null && copy.loopCycleIndex == GhostPlaybackLogic.FirstRunFallCycleIndex)
+                    continue;
+                if (copy != null)
+                    DestroyKscGhost(copy, recIdx);
+                overlaps.RemoveAt(k);
+            }
+            if (overlaps.Count == 0)
+                return false;
+            UpdateKscOverlapCopies(
+                recIdx, rec, currentUT, overlaps, duration, 0.0, playbackStartUT, scheduleStartUT,
+                suppressVisualFx, long.MinValue, ends);
+            return true;
+        }
+
         void DestroyStaleFallCopyKsc(int recIdx, GhostPlaybackState copy)
         {
             ParsekLog.VerboseRateLimited("KSCGhost",
@@ -1725,11 +1912,15 @@ namespace Parsek
         }
 
         /// <summary>The overlap ghosts of <see cref="UpdateOverlapKsc"/> (older cycles, reverse iterate):
-        /// expires a copy past its window, ends one past the fall copy cap, positions the rest.</summary>
+        /// expires a copy past its window, ends one past the fall copy cap, positions the rest. Each
+        /// copy's clock is the flight engine's (<see cref="GhostPlaybackLogic.OverlapCopyPhaseSeconds"/>):
+        /// the uniform launch schedule, the first run's kept fall on the real clock, or, with
+        /// <paramref name="fallUnit"/> (a unit whose cycles are not uniform), the fall clock.</summary>
         void UpdateKscOverlapCopies(
             int recIdx, Recording rec, double currentUT, List<GhostPlaybackState> overlaps,
             double duration, double cycleDuration, double playbackStartUT, double scheduleStartUT,
-            bool suppressVisualFx, long oldestDrawnCycle, in GhostPlaybackLogic.OverlapCopyEnds ends)
+            bool suppressVisualFx, long oldestDrawnCycle, in GhostPlaybackLogic.OverlapCopyEnds ends,
+            GhostPlaybackLogic.LoopUnit? fallUnit = null)
         {
             for (int j = overlaps.Count - 1; j >= 0; j--)
             {
@@ -1750,7 +1941,8 @@ namespace Parsek
                     overlaps.RemoveAt(j);
                     continue;
                 }
-                double phase = currentUT - (scheduleStartUT + cycle * cycleDuration);
+                double phase = GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                    currentUT, cycle, scheduleStartUT, cycleDuration, playbackStartUT, fallUnit);
 
                 if (phase > duration)
                 {

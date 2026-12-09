@@ -239,15 +239,169 @@ namespace Parsek.Tests
             int body = src.IndexOf("void UpdateUnitMemberKsc(", StringComparison.Ordinal);
             Assert.True(body > 0);
             int route = src.IndexOf("GhostPlaybackLogic.MemberFallUsesOverlapSchedule(unit, memberEndUT)", body, StringComparison.Ordinal);
-            int single = src.IndexOf("GhostPlaybackLogic.TryExtendRenderIntoFall(", body, StringComparison.Ordinal);
+            int nonUniform = src.IndexOf("UpdateNonUniformFallKsc(", body, StringComparison.Ordinal);
             int ending = src.IndexOf("TryEndSingleFallCopyKsc(", body, StringComparison.Ordinal);
-            Assert.True(route > body && single > route && ending > single);
+            Assert.True(route > body && nonUniform > route && ending > nonUniform);
+            // the non-uniform path still reads the single-copy extension first, as flight's does
+            int nonUniformBody = src.IndexOf("bool UpdateNonUniformFallKsc(", StringComparison.Ordinal);
+            Assert.True(nonUniformBody > 0);
+            Assert.True(src.IndexOf("GhostPlaybackLogic.TryExtendRenderIntoFall(", nonUniformBody, StringComparison.Ordinal) > nonUniformBody);
             int sched = src.IndexOf("void UpdateUnitMemberFallScheduleKsc(", StringComparison.Ordinal);
             Assert.True(sched > 0);
             string schedBody = src.Substring(sched, src.IndexOf("void TryEndSingleFallCopyKsc(", sched, StringComparison.Ordinal) - sched);
             Assert.Contains("GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit)", schedBody);
             Assert.Contains("keepCadence: true", schedBody);
             Assert.Contains("new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false)", schedBody);
+        }
+
+        // ---- a unit whose cycles are not uniform: each launch's fall to its own end ----
+
+        // A 150 s period with a 20 s loiter cut: the cut shortens the live span, so launch n reaches
+        // the span end at Anchor + 150 n + SpanLen - 20, and the core falls on for CoreEnd - SpanEnd.
+        private static GhostPlaybackLogic.LoopUnit CutUnit() =>
+            Unit(cadence: 150, cuts: new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } });
+
+        [Fact]
+        public void NonUniform_SlotFalls_OnlyForAnOlderCycle_OrThisCyclesInTheWait()
+        {
+            Assert.True(GhostPlaybackLogic.NonUniformSlotFalls(0, 1, inWait: false));
+            Assert.True(GhostPlaybackLogic.NonUniformSlotFalls(1, 1, inWait: true));
+            Assert.False(GhostPlaybackLogic.NonUniformSlotFalls(1, 1, inWait: false));
+            Assert.False(GhostPlaybackLogic.NonUniformSlotFalls(2, 1, inWait: true));
+        }
+
+        [Theory]
+        [InlineData(0L, 1L, false, "HiddenOutsideWindow", true)]
+        [InlineData(0L, 1L, false, "Render", true)]
+        [InlineData(1L, 1L, true, "HiddenInterCycleTail", true)]
+        [InlineData(1L, 1L, true, "Render", false)]
+        [InlineData(1L, 1L, false, "HiddenOutsideWindow", false)]
+        [InlineData(-1L, 1L, false, "HiddenOutsideWindow", false)]
+        [InlineData(-3L, 1L, true, "HiddenInterCycleTail", false)]
+        public void NonUniform_SlotJoinsTheFallCopies_ForAnOlderFall_OrOnePastItsEnd(
+            long slotCycle, long unitCycle, bool inWait, string decision, bool expected)
+        {
+            var parsed = (GhostPlaybackLogic.UnitMemberRenderDecision)Enum.Parse(
+                typeof(GhostPlaybackLogic.UnitMemberRenderDecision), decision);
+            Assert.Equal(expected,
+                GhostPlaybackLogic.NonUniformSlotJoinsFallCopies(slotCycle, unitCycle, inWait, parsed));
+        }
+
+        [Fact]
+        public void NonUniform_LaunchZerosFall_OutlivesTheRelaunch_AndEndsAtItsOwnImpact()
+        {
+            var unit = CutUnit();
+            Assert.False(GhostPlaybackLogic.UnitHasUniformCycles(unit));
+            Assert.False(GhostPlaybackLogic.MemberFallUsesOverlapSchedule(unit, CoreEnd));
+            Assert.True(GhostPlaybackLogic.MemberHasLoopFall(unit, CoreEnd));
+            double duration = CoreEnd - CoreStart;
+            double spanEnd0 = Anchor + SpanLen - 20;
+            double impact0 = spanEnd0 + (CoreEnd - SpanEnd);
+
+            // 30 s after launch 1: the single copy (the old reading) follows launch 1 and draws nothing.
+            double now = Anchor + 150 + 30;
+            Assert.True(now < impact0);
+            Assert.NotEqual(GhostPlaybackLogic.UnitMemberRenderDecision.Render,
+                SingleCopyReading(unit, now, out _, out long cycle));
+            Assert.Equal(1, cycle);
+
+            // The KSC now moves launch 0's copy into the fall copies (an older cycle) ...
+            Assert.True(GhostPlaybackLogic.NonUniformSlotJoinsFallCopies(
+                0, cycle, false, GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow));
+            // ... where it plays on the fall clock, inside its own window ...
+            double phase = GhostPlaybackLogic.OverlapCopyPhaseSeconds(now, 0, double.NaN, 0.0, CoreStart, unit);
+            Assert.True(GhostPlaybackLogic.TryComputeFallLoopUT(unit, 0, now, out double fallUT));
+            Assert.Equal(fallUT - CoreStart, phase, 9);
+            Assert.True(phase > 0 && phase <= duration);
+            // ... and expires (placed at its end, its explosion) once its fall passes its impact.
+            Assert.True(GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                impact0 + 0.5, 0, double.NaN, 0.0, CoreStart, unit) > duration);
+            Assert.True(GhostPlaybackLogic.OverlapCopyExplodes(
+                new GhostPlaybackLogic.OverlapCopyEnds(CoreEnd, recorded: false), DestroyedCore()));
+            // One launch's copies are capped like flight's: launch 0 is drawn while launch 1 is newest.
+            Assert.False(GhostPlaybackLogic.IsFallCopyPastCap(0, GhostPlaybackLogic.OldestDrawnFallCycle(cycle)));
+        }
+
+        [Fact]
+        public void NonUniform_FallCopy_StampedOnItsOwnClock_IsNotStale_AndAMovedClockIs()
+        {
+            var unit = CutUnit();
+            double duration = CoreEnd - CoreStart;
+            Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, 0, out double spanEndLive0));
+            double now = Anchor + 150 + 30;
+            var copy = new GhostPlaybackState { loopCycleIndex = 0, fallClockOffsetUT = spanEndLive0 - SpanEnd };
+            Assert.False(GhostPlaybackEngine.IsStaleFallCopyNow(
+                now, copy, 1, false, duration, 0.0, CoreStart, double.NaN, unit));
+            // a period edit moves cycle 0's span end: the copy ends quietly
+            copy.fallClockOffsetUT += 30;
+            Assert.True(GhostPlaybackEngine.IsStaleFallCopyNow(
+                now, copy, 1, false, duration, 0.0, CoreStart, double.NaN, unit));
+            // the first run's kept fall is never stale
+            var firstRun = new GhostPlaybackState
+                { loopCycleIndex = GhostPlaybackLogic.FirstRunFallCycleIndex, fallClockOffsetUT = 0.0 };
+            Assert.False(GhostPlaybackEngine.IsStaleFallCopyNow(
+                now, firstRun, 1, false, duration, 0.0, CoreStart, double.NaN, unit));
+        }
+
+        private static string Body(string src, string signature, string nextSignature)
+        {
+            int start = src.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start > 0, signature);
+            int stop = src.IndexOf(nextSignature, start + signature.Length, StringComparison.Ordinal);
+            Assert.True(stop > start, nextSignature);
+            return src.Substring(start, stop - start);
+        }
+
+        private static void AssertInOrder(string body, params string[] needles)
+        {
+            int at = -1;
+            foreach (string needle in needles)
+            {
+                int next = body.IndexOf(needle, at + 1, StringComparison.Ordinal);
+                Assert.True(next > at, "out of order or missing: " + needle);
+                at = next;
+            }
+        }
+
+        [Fact]
+        public void KscHost_NonUniformFall_KeepsEachLaunchsCopy_OnFlightsDecisions()
+        {
+            string src = ReadKscSource();
+            string body = Body(src, "bool UpdateNonUniformFallKsc(", "/// <summary>");
+            AssertInOrder(body,
+                "GhostPlaybackLogic.IsDescentDrivenMember(unit, i)",
+                "GhostPlaybackLogic.TryExtendRenderIntoFall(",
+                "if (unit.LaunchHoldEngaged)",
+                "if (suppressGhosts)",
+                "HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: true)",
+                "GhostPlaybackLogic.NonUniformSlotFalls(state.loopCycleIndex, unitCycle, inWait)",
+                "GhostPlaybackEngine.IsStaleFallCopyNow(",
+                "GhostPlaybackLogic.NonUniformSlotJoinsFallCopies(",
+                "GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle)",
+                "new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false), unit);");
+
+            // The member's hide and render paths spare the fall copies while they live.
+            string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
+            Assert.Equal(2, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies)"));
+            Assert.Contains("if (!keepFallCopies)\n                DestroyAllKscOverlapGhosts(i);",
+                member.Replace("\r\n", "\n"));
+            string hide = Body(src, "void DestroyUnitMemberKscGhostIfActive(", "/// <summary>");
+            Assert.Contains("if (!keepFallCopies)", hide);
+
+            // Every KSC overlap copy reads the flight engine's copy clock (fall clock included).
+            string copies = Body(src, "void UpdateKscOverlapCopies(", "bool PositionGhostAtLoopEndpoint(");
+            Assert.Contains("GhostPlaybackLogic.OverlapCopyPhaseSeconds(\n                    currentUT, cycle, scheduleStartUT, cycleDuration, playbackStartUT, fallUnit)",
+                copies.Replace("\r\n", "\n"));
+            Assert.DoesNotContain("currentUT - (scheduleStartUT + cycle * cycleDuration)", copies);
+        }
+
+        private static int CountOf(string text, string needle)
+        {
+            int n = 0;
+            for (int at = text.IndexOf(needle, StringComparison.Ordinal); at >= 0;
+                 at = text.IndexOf(needle, at + needle.Length, StringComparison.Ordinal))
+                n++;
+            return n;
         }
     }
 }
