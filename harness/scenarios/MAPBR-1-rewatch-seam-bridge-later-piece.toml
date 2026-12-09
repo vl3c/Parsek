@@ -1,0 +1,134 @@
+schema = 1
+id = "MAPBR-1-rewatch-seam-bridge-later-piece"
+# =====================================================================================
+# MAP SEAM BRIDGE ON A LATER CHAIN PIECE: IN A MISSION REWATCH'S MAP VIEW, THE BRIDGE CURVE
+# JOINS THE BURN LINE THE GHOST IS ON TO THE NEXT ORBIT WHEN THAT BURN OPENS A LATER PIECE
+# OF THE MISSION'S CHAIN.
+#
+# AUTHORED 2026-12-09 (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE; owner report 2026-12-09
+# 21:55Z from his Steam rewatch of "Minmus 8 - CL2"). NOT YET FLOWN: every token below is
+# read from the code, none from a flight.
+#
+# HOST: MRW-5's, verbatim (b2-lko-craft, mission b4_reentry: ascent, circularization,
+# deorbit, reentry, splashdown, recorded with its launch save). Under split rules version 4
+# the deorbit burn leaves an orbit, so it opens its own chain piece, whose first leg is the
+# burn (no conic before it in that piece: one-sided, drawn body-fixed at today's rotation,
+# so its drawn end sits a planet turn away from the next conic). A non-loop chain's map run
+# is driven by its FIRST piece, so before the fix the leg the ghost rode on a later piece
+# was never a bridge candidate and the gap showed with no curve.
+#
+# STEPS: the flight, Space Center, Rewatch op=start, the map view, then op=jump to=next
+# four times (the next moments ahead on the watched line; MRW-5 measured the first as the
+# stage separation at 49.6; a jump arrives at 1x 10 s before its row) and 40 s at 1x after
+# each, so the ghost rides the deorbit burn in map view.
+#
+# WHAT IT PROVES: the head-leg candidate came from a later member
+# (`Seam bridge head leg on chain member: run=R member=M`, M != R) and a bridge was DRAWN
+# from that member's leg (`Seam bridge drawn: rec=M`). Negative control owed: the same lane
+# on a build before the fix lacks both lines.
+#
+# FAST-LANE CHECKLIST: 1 reuse - MRW-5's flight shape (a picture of the map needs its own
+# rewatch, MRW-5's contract is left unchanged); 2 no idle waits - explicit-UT WarpToUT at 1x;
+# 3 minimal dwells - 40 s per burn; 6 fail fast - retry none; 8 tier operator (MRW family).
+# =====================================================================================
+tier = "operator"
+description = "Map seam bridge on a later chain piece (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE): MRW-5's B4 reentry flight on b2-lko-craft, then a Mission Rewatch in map view jumping to the next four moments; the burn leg the ghost rides opens a later chain piece and the bridge curve to the next conic is drawn from it (Seam bridge head leg on chain member, Seam bridge drawn on that member); op=stop restores the save."
+instanceProfile = "stock-minimal"
+tags = ["MAPBR-1", "rewatch", "far-watch", "map", "map-render", "seam-bridge", "kerbin", "mechjeb", "save-compare"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b2-lko-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b4_reentry"
+
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 1900 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "mapbr1-ref" },                             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "jump", to = "next" },       label = "j1",    expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",          args = { ut = "${j1.ut+40}", maxRate = "1" },              expect = "OK", budget = 90 },
+  { cmd = "Rewatch",           args = { op = "jump", to = "next" },       label = "j2",    expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+40}", maxRate = "1" },              expect = "OK", budget = 90 },
+  { cmd = "Rewatch",           args = { op = "jump", to = "next" },       label = "j3",    expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",          args = { ut = "${j3.ut+40}", maxRate = "1" },              expect = "OK", budget = 90 },
+  { cmd = "Rewatch",           args = { op = "jump", to = "next" },       label = "j4",    expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",          args = { ut = "${j4.ut+40}", maxRate = "1" },              expect = "OK", budget = 90 },
+  { cmd = "ExitMapView",                                                                   expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "mapbr1-after" },                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[driver.missionParams]
+targetApoapsisMeters      = 80000
+targetPeriapsisMeters     = 80000
+apoErrorMeters            = 5000
+periErrorMeters           = 5000
+ascentTimeoutSeconds      = 420
+circularizeTimeoutSeconds = 300
+deorbitPeriapsisMeters    = 25000
+retroSettleSeconds        = 10
+warpAboveAltMeters        = 70000
+warpHopSeconds            = 120
+chuteDeployAltMeters      = 12000
+reentryStageCount         = 3
+deorbitTimeoutSeconds     = 600
+reentryTimeoutSeconds     = 3600
+descentTimeoutSeconds     = 900
+landedSituations          = ["LANDED", "SPLASHED"]
+
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mapbr1-ref", candidate = "mapbr1-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.recordings.structure]
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # The head leg came from a later chain piece, and a bridge was drawn from that piece's leg.
+  "\\[GhostMap\\] Seam bridge head leg on chain member: run=([0-9a-f]+) member=(?!\\1 )[0-9a-f]+ headUT=[0-9.]+",
+  "(?s)\\[GhostMap\\] Seam bridge head leg on chain member: run=[0-9a-f]+ member=([0-9a-f]+) .*?\\[GhostMap\\] Seam bridge drawn: rec=\\1 leg=[0-9]+ side=(start|end) [^\\n]*shape=hermite",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=b2-lko-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Jump cancelled",
+  "\\[Rewatch\\] Jump refused",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 4800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
