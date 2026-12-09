@@ -12,6 +12,8 @@ Not released yet.
 
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
+- **[ or ] now asks before leaving a rewatch** (Leave / Cancel), so a stray key press no longer
+  ends it. (REWATCH-KEY-LEAVE-CONFIRM)
 
 ### Changed
 

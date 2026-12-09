@@ -449,6 +449,29 @@ namespace Parsek.TestCommands
                     payload.Add(new KeyValuePair<string, string>("activeAfter", ActiveVesselPidOrZero().ToString(ic)));
                     break;
                 }
+                case RewatchProbeCheck.LeaveKey:
+                {
+                    // The [ key's own body (ParsekFlight hands [ ] to the far watch while it runs).
+                    FarWatchController fw = flight.FarWatch;
+                    if (fw == null || !fw.IsRunning)
+                    {
+                        RejectRewatch(TestCommandRewatch.NoFlightReason, "farWatchRunning=false");
+                        return;
+                    }
+                    fw.OnCycleKey(true);
+                    payload.Add(new KeyValuePair<string, string>("dialog", RewatchLeaveConfirmDialog.IsOpen ? "open" : "closed"));
+                    payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
+                case RewatchProbeCheck.LeaveCancel:
+                case RewatchProbeCheck.LeaveConfirm:
+                {
+                    bool pressed = RewatchLeaveConfirmDialog.TryPress(args.Check == RewatchProbeCheck.LeaveConfirm);
+                    payload.Add(new KeyValuePair<string, string>("pressed", pressed ? "true" : "false"));
+                    payload.Add(new KeyValuePair<string, string>("dialog", RewatchLeaveConfirmDialog.IsOpen ? "open" : "closed"));
+                    payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
                 case RewatchProbeCheck.Gates:
                 {
                     Recording root = RewatchSession.ResolveRoot(RewatchSession.MissionTreeId);

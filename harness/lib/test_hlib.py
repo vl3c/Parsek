@@ -20469,7 +20469,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
         needs = text[text.index("internal static bool CheckNeedsTarget("):]
         needs = needs[:needs.index("}")]
         named = {"mapfocus": "MapFocus", "mapmenu": "MapMenu", "switch": "Switch", "cycle": "Cycle",
-                 "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab"}
+                 "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
+                 "leavekey": "LeaveKey", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)

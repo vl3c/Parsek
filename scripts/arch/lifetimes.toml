@@ -754,6 +754,14 @@ openedDialog = "scene: what the open ghost rename dialog was seeded with, consum
 lastAccept = "scene: the outcome of the last ghost accept, read back by the seam's RenameVessel rec= press; report-only, and the seam clears it before each press"
 
 [[type]]
+name = "Parsek.RewatchLeaveConfirmDialog"
+reason = "the one standing Confirm: Leave Rewatch dialog (design-mission-rewatch.md 11.17)"
+[type.fields]
+current = "scene: the standing dialog (not persistent across scenes); Unity's null check reads a dismissed one as closed, and every button press and the next Show clears it"
+currentLeave = "scene: the standing dialog's Leave button, cleared with the dialog"
+currentCancel = "scene: the standing dialog's Cancel button, cleared with the dialog"
+
+[[type]]
 name = "Parsek.Patches.PhysicsFramePatch"
 reason = "the physics-frame Harmony patch"
 [type.fields]

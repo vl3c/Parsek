@@ -495,11 +495,45 @@ namespace Parsek
             }
         }
 
-        /// <summary>[ or ] while the far watch runs (12.2): ends it, the camera back on the ship.</summary>
+        /// <summary>
+        /// [ or ] while the far watch runs (12.2): ends it, the camera back on the ship. In a
+        /// rewatch that is Watching it asks first (design-mission-rewatch.md 11.17).
+        /// </summary>
         internal void OnCycleKey(bool prev)
         {
             if (rewatch)
             {
+                string key = prev ? "[" : "]";
+                RewatchKeyLeaveStep step = RewatchDecisions.DecideKeyLeave(
+                    RewatchSession.State, RewatchLeaveConfirmDialog.IsOpen);
+                if (step == RewatchKeyLeaveStep.AlreadyAsking)
+                {
+                    ParsekLog.Verbose(RewatchDecisions.Tag,
+                        "Cycle key " + key + " pressed while the leave confirmation stands: nothing more");
+                    return;
+                }
+                if (step == RewatchKeyLeaveStep.AskFirst)
+                {
+                    ParsekLog.Info(RewatchDecisions.Tag,
+                        "Cycle key " + key + " asks to leave the rewatch: confirm dialog shown");
+                    RewatchLeaveConfirmDialog.Show(false,
+                        () =>
+                        {
+                            // The state can change while the dialog stands: read it again.
+                            if (!IsRunning || !rewatch || !RewatchHooks.CallIsInVisitFlight())
+                            {
+                                ParsekLog.Info(RewatchDecisions.Tag, "Cycle key " + key
+                                    + " leave confirmed but the rewatch visit is over: nothing to leave");
+                                return;
+                            }
+                            ParsekLog.Info(RewatchDecisions.Tag, "Cycle key " + key
+                                + " leave confirmed: ending the rewatch");
+                            RequestEnd(FarWatchEndReason.PlayerStop);
+                        },
+                        () => ParsekLog.Info(RewatchDecisions.Tag, "Cycle key " + key
+                            + " leave cancelled: the rewatch goes on"));
+                    return;
+                }
                 ParsekLog.Info(Tag, string.Format(ic,
                     "cycle key {0} pressed in a rewatch: ending the rewatch (the countdown, or at once when it already runs)",
                     prev ? "[" : "]"));

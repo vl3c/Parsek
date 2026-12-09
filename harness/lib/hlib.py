@@ -5469,7 +5469,8 @@ REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 # its real code in the visit's flight: check=<one of these>, a target exactly for the three
 # that name one (a body name or a vessel's persistent id).
 REWATCH_PROBE_OP = "probe"
-REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab")
+REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
+                                          "leavekey", "leavecancel", "leaveconfirm")
 REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"

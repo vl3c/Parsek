@@ -70,6 +70,17 @@ namespace Parsek
         LeaveNow,
     }
 
+    /// <summary>What [ or ] does in a rewatch's far watch (design 11.17, owner request 2026-12-09).</summary>
+    internal enum RewatchKeyLeaveStep
+    {
+        /// <summary>Watching: the leave confirmation asks first; nothing ends until Leave.</summary>
+        AskFirst,
+        /// <summary>The confirmation already stands: the key does nothing more.</summary>
+        AlreadyAsking,
+        /// <summary>Any other state (the countdown runs, the entry): the end request as before.</summary>
+        EndNow,
+    }
+
     /// <summary>One Update of the Ending countdown (design 4).</summary>
     internal enum RewatchEndingStep
     {
@@ -477,6 +488,20 @@ namespace Parsek
             if (!messageShown)
                 return idle && gateAllowed ? RewatchPendingStartStep.ShowMessage : RewatchPendingStartStep.Refuse;
             return ticksSinceShown >= queueTicks ? RewatchPendingStartStep.Start : RewatchPendingStartStep.Wait;
+        }
+
+        /// <summary>
+        /// Pure: [ or ] in a rewatch (owner request 2026-12-09: "we should display a
+        /// confirmation dialog so the player does not exit the mode by mistake"). While Watching
+        /// the key asks first, the same dialog as the pause menu's exits; a second press while
+        /// it stands does nothing. In Ending the player is already leaving (the mission ended,
+        /// or the leave was confirmed), so the key skips the rest of the count as before.
+        /// </summary>
+        internal static RewatchKeyLeaveStep DecideKeyLeave(RewatchState state, bool confirmOpen)
+        {
+            if (confirmOpen)
+                return RewatchKeyLeaveStep.AlreadyAsking;
+            return state == RewatchState.Watching ? RewatchKeyLeaveStep.AskFirst : RewatchKeyLeaveStep.EndNow;
         }
 
         internal static RewatchEndRequestStep DecideEndRequest(RewatchState state, RewatchLeaveReason reason)

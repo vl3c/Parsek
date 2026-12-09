@@ -263,6 +263,10 @@ namespace Parsek.Tests
         [InlineData("probe", null, "cycle", null, null)]
         [InlineData("probe", null, "gates", null, null)]
         [InlineData("probe", null, "maptab", null, null)]
+        [InlineData("probe", null, "leavekey", null, null)]
+        [InlineData("probe", null, "leavecancel", null, null)]
+        [InlineData("probe", null, "leaveconfirm", null, null)]
+        [InlineData("probe", null, "leavekey", "Mun", "arg-unread")]
         [InlineData("probe", null, "exitwatch", null, null)]
         [InlineData("probe", null, "mapfocus", "Mun", null)]
         [InlineData("probe", null, "mapmenu", "123", null)]
@@ -290,8 +294,8 @@ namespace Parsek.Tests
                 RewatchState.Watching, "t", "r", true, 11.5, 2774188063u));
             Assert.EndsWith("otherVesselPid=2774188063", status);
             Assert.Contains("probe", TestCommandRewatch.OpValues);
-            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab" },
-                TestCommandRewatch.CheckValues);
+            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
+                "leavekey", "leavecancel", "leaveconfirm" }, TestCommandRewatch.CheckValues);
         }
 
         // ------------------------------------------------------------------ wiring
@@ -344,6 +348,55 @@ namespace Parsek.Tests
             string fly = ReadSource("Rewind", "RewindInvoker.Gate.cs");
             Assert.Contains("CameraDroneIdentity.BlockedHoverText", fly);
             Assert.DoesNotContain("NotWhileWatchingFarText", fly);
+        }
+
+        // ------------------------------------------------------------------ [ or ] asks first
+
+        // catches: [ or ] leaving a rewatch with no confirmation (owner request 2026-12-09), a
+        // second press stacking dialogs, or the countdown's skip losing its key.
+        [Theory]
+        [InlineData((int)RewatchState.Watching, false, (int)RewatchKeyLeaveStep.AskFirst)]
+        [InlineData((int)RewatchState.Watching, true, (int)RewatchKeyLeaveStep.AlreadyAsking)]
+        [InlineData((int)RewatchState.Ending, false, (int)RewatchKeyLeaveStep.EndNow)]
+        [InlineData((int)RewatchState.Ending, true, (int)RewatchKeyLeaveStep.AlreadyAsking)]
+        [InlineData((int)RewatchState.Entering, false, (int)RewatchKeyLeaveStep.EndNow)]
+        [InlineData((int)RewatchState.Idle, false, (int)RewatchKeyLeaveStep.EndNow)]
+        public void DecideKeyLeave_AsksFirstOnlyWhileWatching(int state, bool open, int expected)
+        {
+            Assert.Equal((RewatchKeyLeaveStep)expected, RewatchDecisions.DecideKeyLeave((RewatchState)state, open));
+        }
+
+        [Fact]
+        public void LeaveConfirm_IsThePauseMenusDialog()
+        {
+            Assert.Equal("ParsekRewatchLeaveConfirm", RewatchLeaveConfirmDialog.DialogName);
+            Assert.Equal(RewatchLeaveConfirmDialog.DialogName, FarWatchPauseMenuPatch.LeaveRewatchConfirmDialogName);
+            Assert.Equal("Confirm: Leave Rewatch", RewatchLeaveConfirmDialog.Title);
+            Assert.Equal(RewatchLeaveConfirmDialog.BuildMessage(false),
+                RewatchLeaveConfirmDialog.BuildMessage(false));
+            Assert.Contains("the Space Center", RewatchLeaveConfirmDialog.BuildMessage(false));
+            Assert.False(RewatchLeaveConfirmDialog.TryPress(true), "no dialog stands, nothing to press");
+        }
+
+        // catches: the key's rewatch branch ending the visit before it asks, or Leave not
+        // re-reading the visit before the end request.
+        [Fact]
+        public void Wiring_TheCycleKeyAsksBeforeLeavingARewatch()
+        {
+            string far = ReadSource("Controllers", "FarWatchController.cs");
+            int key = far.IndexOf("internal void OnCycleKey(bool prev)", StringComparison.Ordinal);
+            int decide = far.IndexOf("RewatchDecisions.DecideKeyLeave(", key, StringComparison.Ordinal);
+            int show = far.IndexOf("RewatchLeaveConfirmDialog.Show(false,", key, StringComparison.Ordinal);
+            int recheck = far.IndexOf("RewatchHooks.CallIsInVisitFlight()", show, StringComparison.Ordinal);
+            int confirmedEnd = far.IndexOf("RequestEnd(FarWatchEndReason.PlayerStop)", show, StringComparison.Ordinal);
+            int askReturn = far.IndexOf("return;", confirmedEnd, StringComparison.Ordinal);
+            int oldEnd = far.IndexOf("RequestEnd(FarWatchEndReason.PlayerStop)", askReturn, StringComparison.Ordinal);
+            Assert.True(key >= 0 && decide > key && show > decide, "the key decides, then asks");
+            Assert.True(recheck > show && confirmedEnd > recheck, "Leave re-reads the visit before the end request");
+            Assert.True(oldEnd > askReturn, "only EndNow reaches the unconfirmed end request");
+            string seam = ReadSource("TestCommands", "ParsekTestCommandAddon.Rewatch.cs");
+            Assert.Contains("fw.OnCycleKey(true)", seam);
+            Assert.Contains("RewatchLeaveConfirmDialog.TryPress(", seam);
         }
 
         private static int CountOf(string text, string token)

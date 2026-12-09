@@ -104,7 +104,9 @@ STRUCTURAL CHANGE 2026-12-03 (owner request: "buttons that change scene should e
 require confirmation", `docs/dev/design-mission-rewatch.md` 11.17): the leave-rewatch confirm
 (`ParsekRewatchLeaveConfirm`, "Confirm: Leave Rewatch", `Leave` / `Cancel`) is ADDED, opened by
 the flight pause menu's Space Center, Tracking Station, Main Menu or scenario Quit during a
-Mission Rewatch visit (`FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation`). So the dialog
+Mission Rewatch visit (`FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation`), and since
+2026-12-09 also by `[` or `]` while the visit is Watching (`FarWatchController.OnCycleKey`; one
+spawn site, `RewatchLeaveConfirmDialog.Show`, serves both). So the dialog
 population is **22** (was 21), from 20 production spawn sites for 21 production dialogs. It is
 the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent. The tallies
 below keep the historical 21.
@@ -1609,7 +1611,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Fast-Forward` | `ParsekFastForwardConfirm` | `RecordingsTableUI.ShowFastForwardConfirmation` | `FF` / `Forward` on a row, folder, block or mission | 2: `Fast-Forward`, `Cancel` |
 | `Confirm: Warp to Launch` | `ParsekMissionWarpToWindowConfirm` | `MissionsWindowUI.ShowMissionWarpToWindowConfirmation` | an enabled mission `Warp to...` | 2: `Warp`, `Cancel` |
 | `Confirm: Rewatch Mission` (owner ruling 2026-12-01) | `ParsekMissionRewatchConfirm` | `MissionsWindowUI.ShowMissionRewatchConfirmation` | an enabled mission `Rewatch` at the Space Center (never the seam's `Rewatch op=start`, which presses past it) | 2: `Rewatch` (reads the entry gate again, then queues the start), `Cancel` |
-| `Confirm: Leave Rewatch` (owner request 2026-12-03) | `ParsekRewatchLeaveConfirm` | `FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation` | the pause menu's Space Center, Tracking Station, Main Menu or scenario Quit in a rewatch visit | 2: `Leave` (reads the visit again, then starts the leave the button used to start at once), `Cancel` |
+| `Confirm: Leave Rewatch` (owner requests 2026-12-03, 2026-12-09) | `ParsekRewatchLeaveConfirm` | `RewatchLeaveConfirmDialog.Show` (from `FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation` and `FarWatchController.OnCycleKey`) | the pause menu's Space Center, Tracking Station, Main Menu or scenario Quit in a rewatch visit, or `[` / `]` while it is Watching | 2: `Leave` (reads the visit again, then starts the leave the button used to start at once), `Cancel` |
 | `Teleport and leave the Parsek timeline?` (owner request 2026-12-08) | `ParsekCheatTeleportConfirm` | `CheatTeleportTestMode.ShowConfirmDialog` | a player's Set Orbit, Set Position or Rendezvous in the Alt+F12 cheat menu, or the console `/rendezvous`, in a Parsek game on the timeline (`docs/dev/design-teleport-test-mode.md`) | 2: `Teleport` (reads the refusal gates again, writes the return save, reloads it off the timeline, replays the teleport), `Cancel` |
 | `Confirm: Delete Route` | `ParsekLogisticsDeleteRouteConfirm` | `LogisticsWindowUI` | Delete on an Active or Paused route | 2: `Delete`, `Cancel` |
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
