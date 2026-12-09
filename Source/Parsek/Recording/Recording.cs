@@ -66,6 +66,11 @@ namespace Parsek
         // UI grouping tags (e.g. "Synthetic", "Part Showcase") — multi-group membership
         public List<string> RecordingGroups;
         public string AutoAssignedStandaloneGroupName;
+        // Set when a load folded a hand-made folder away from this recording
+        // (ManualFolderFoldBack): different folders used to keep RecordingOptimizer.CanAutoMerge
+        // from joining it with a neighbour, so the fold must not let a merge happen that the
+        // player's folders refused. Saved as the optional key folderMergeHold.
+        public bool FolderMergeHold;
 
         // Dirty flag: true when sidecar file data (trajectory, events, sections) has changed
         // since last SaveRecordingFiles call. Checked in OnSave to skip unchanged recordings.
@@ -1380,6 +1385,7 @@ namespace Parsek
             ExplicitEndUT = source.ExplicitEndUT;
             RecordingGroups = source.RecordingGroups != null
                 ? new List<string>(source.RecordingGroups) : null;
+            FolderMergeHold = source.FolderMergeHold;
             StartResources = source.StartResources;
             EndResources = source.EndResources;
             StartInventory = source.StartInventory;
@@ -1518,6 +1524,7 @@ namespace Parsek
             clone.ProvisionalForRpId = source.ProvisionalForRpId;
             clone.SwitchSegmentSessionId = source.SwitchSegmentSessionId;
             clone.AutoAssignedStandaloneGroupName = source.AutoAssignedStandaloneGroupName;
+            clone.FolderMergeHold = source.FolderMergeHold;
 
             clone.Points = source.Points != null
                 ? new List<TrajectoryPoint>(source.Points)

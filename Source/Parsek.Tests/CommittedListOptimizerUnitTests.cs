@@ -55,6 +55,7 @@ namespace Parsek.Tests
             PreLaunchScience = 12.25,
             PreLaunchReputation = 3.5f,
             RecordingGroups = new List<string> { "A", "B" },
+            FolderMergeHold = true,
             CreatingSessionId = "sess-1",
             ProvisionalForRpId = "rp-1",
             SupersedeTargetId = "sup-1",
@@ -82,6 +83,7 @@ namespace Parsek.Tests
             Assert.Equal(3.5f, second.PreLaunchReputation);
             Assert.Equal(new[] { "A", "B" }, second.RecordingGroups);
             Assert.NotSame(original.RecordingGroups, second.RecordingGroups);
+            Assert.True(second.FolderMergeHold);
             Assert.Equal("sess-1", second.CreatingSessionId);
             Assert.Equal("rp-1", second.ProvisionalForRpId);
             Assert.Equal("sup-1", second.SupersedeTargetId);

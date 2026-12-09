@@ -42,6 +42,8 @@ namespace Parsek
             internal int AddedNestings;
             internal int DroppedHidden;
             internal int RecordingsLeftAsIs;
+            /// <summary>Recordings whose folders changed, now held from the optimizer's merge.</summary>
+            internal int HeldFromMerge;
 
             internal bool Changed =>
                 DroppedMemberships > 0 || AddedMemberships > 0 || RespelledMemberships > 0
@@ -335,6 +337,13 @@ namespace Parsek
             if (before != null && SameList(before, after))
                 return;
             rec.RecordingGroups = after;
+            // Different folders kept this row from merging with a neighbour; the fold must
+            // not let a merge happen the player's folders refused (RecordingOptimizer.CanAutoMerge).
+            if (!rec.FolderMergeHold)
+            {
+                rec.FolderMergeHold = true;
+                result.HeldFromMerge++;
+            }
         }
 
         private static void FoldNesting(

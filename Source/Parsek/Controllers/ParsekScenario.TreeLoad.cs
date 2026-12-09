@@ -160,6 +160,7 @@ namespace Parsek
                     $"addedNestings={result.AddedNestings.ToString(ic)} " +
                     $"droppedHidden={result.DroppedHidden.ToString(ic)} " +
                     $"recordingsLeftAsIs={result.RecordingsLeftAsIs.ToString(ic)} " +
+                    $"heldFromMerge={result.HeldFromMerge.ToString(ic)} " +
                     $"protected={protectedNames.Count.ToString(ic)} folders=[{shown}]");
             }
             else

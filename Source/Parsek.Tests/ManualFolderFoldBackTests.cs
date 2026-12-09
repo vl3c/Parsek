@@ -99,6 +99,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TwoPiecesOfOneFlightInDifferentFolders_StayApartFromTheMergePass()
+        {
+            // Before the fold the different folders refused RecordingOptimizer.CanAutoMerge;
+            // after it both pieces sit in "Mun 1", so the hold must refuse it instead.
+            var a = Rec("a", "Mun 1");
+            var b = Rec("b", "Landers");
+            var tree = Tree("t", "Mun 1", a, b);
+
+            var result = Fold(new[] { tree }, null, new Dictionary<string, string>(), new HashSet<string>());
+
+            Assert.Equal(new[] { "Mun 1" }, a.RecordingGroups);
+            Assert.Equal(new[] { "Mun 1" }, b.RecordingGroups);
+            Assert.False(a.FolderMergeHold);
+            Assert.True(b.FolderMergeHold);
+            Assert.Equal(1, result.HeldFromMerge);
+        }
+
+        [Fact]
+        public void ARecordingWhoseFoldersDidNotChange_IsNotHeld()
+        {
+            var main = Rec("m", "Kerbal X");
+            var tree = Tree("t", "Kerbal X", main);
+
+            var result = Fold(new[] { tree }, null, new Dictionary<string, string>(), new HashSet<string>());
+
+            Assert.False(main.FolderMergeHold);
+            Assert.Equal(0, result.HeldFromMerge);
+        }
+
+        [Fact]
         public void ARecordingInSeveralFolders_LosesThePlayerFolder_AndKeepsAnotherMissionsFolder()
         {
             // Another mission's folder is an auto folder: orphan adoption puts recordings there,

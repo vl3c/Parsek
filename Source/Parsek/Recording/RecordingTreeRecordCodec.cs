@@ -423,6 +423,8 @@ namespace Parsek
             // edits a recording entry. The legacy standalone-adoption marker stays as written.
             if (!string.IsNullOrEmpty(rec.AutoAssignedStandaloneGroupName))
                 recNode.AddValue("autoAssignedStandaloneGroup", rec.AutoAssignedStandaloneGroupName);
+            if (rec.FolderMergeHold)
+                recNode.AddValue("folderMergeHold", rec.FolderMergeHold.ToString());
         }
 
         private static void SaveControllerInfo(ConfigNode recNode, Recording rec)
@@ -1028,6 +1030,7 @@ namespace Parsek
                 rec.RecordingGroups = new List<string>(recGroups);
             }
             rec.AutoAssignedStandaloneGroupName = recNode.GetValue("autoAssignedStandaloneGroup");
+            rec.FolderMergeHold = ParseBoolOr(recNode, "folderMergeHold", false);
 
             // Controller info
             ConfigNode[] ctrlNodes = recNode.GetNodes("CONTROLLER");
