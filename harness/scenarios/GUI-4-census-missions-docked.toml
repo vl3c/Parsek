@@ -399,6 +399,11 @@ required = [
   # --- the two gallery states, each applied with a draw-produced read-back and cleared ---
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock applied state=profile.mission.mun-return nodes=[0-9]+ readback=ok witness=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock clear cleared=true window=profile state=profile.mission.mun-return",
+  # The gallery Mun Return runs the real builder, and its phases with no events lose their
+  # caret (todo PROFILE-CARET-ON-CHILDLESS-ROW; xUnit `MissionProfileWindowTests.
+  # DropChildlessCarets_KeepsCaretsOnlyWhereRowsHangUnder` and the fixture sweep). The
+  # committed host's Kerbal X #2 profile has no childless row, so only the gallery build logs it.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Profile\\] Profile rows: dropped [1-9][0-9]* caret\\(s\\) on rows with no children",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock applied state=profile.mission.empty nodes=[0-9]+ readback=ok witness=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock clear cleared=true window=profile state=profile.mission.empty",
   # --- both group-picker titles ---

@@ -20,6 +20,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PROFILE-CARET-ON-CHILDLESS-ROW~~: Mission Profile rows with nothing under them drew a fold triangle that did nothing [FILED 2026-12-09 from the owner's screenshot ("leaf elements which don't contain children should not have the collapse triangle, it does nothing"); FIXED 2026-12-09, branch `claude/project-thread-2hi5hq` (1.0.5); xUnit `MissionProfileWindowTests.DropChildlessCarets_KeepsCaretsOnlyWhereRowsHangUnder`, `MissionProfileFixtureTests.EveryCommittedFixture_BuildsWithoutThrow_TilesAndMatchesTheTabRows` (a caret exactly where rows hang under it; 60 childless carets on the committed fixtures without the fix); lane GUI-4 (one new Verbose clause on the gallery Mun Return); UI, low]
+
+What: the builder set the caret on every phase row and line header, and on an event with a child line, whether or not any row ended up under it, so a phase with no events (`Kerbin orbit`) or a dock event whose child line drew nothing carried a triangle a click could not fold.
+
+Fix: after the rows are emitted, `MissionProfileBuilder.DropChildlessCarets` clears the caret (and the start-closed flag) on every row no other row names as its parent; the window already draws the empty caret slot for a caret-less row, so the label stays aligned. One Verbose line per build that drops any: `Profile rows: dropped N caret(s) on rows with no children` (tag `Profile`).
+
 ## ~~PARTPARITY-MEDIUMDISH-SIDEB-BAND-TIGHTER-THAN-ITS-SPREAD~~: the deployed Communotron DTS-M1's side-b IoU band was narrower than the case moves run to run, so PP-4 redded by chance [FILED 2026-12-09 from PP-4 `2026-12-09_1740` (modded-compat, copy 1); FIXED 2026-12-09 by re-pinning the PP-4 bands (owner ruling 2026-12-09 20:58 Romania: re-pin the bands from clean runs), branch `claude/project-thread-sgp9wu-pp4-bands`; automated testing, low]
 
 What: `mediumdishantenna--default--deployed--c21599da` side-b IoU 0.9893 on the event and start routes against the pinned band [0.9998, 0.9999] (drift limit 0.9898), the run's only two reds. The case's lowest view over the archived PP-4 runs spans 0.9893 to 1.0 (0.9917 on `2026-11-22_2359`, 0.9909 on `2026-12-09_1612`, 0.995x on runs of several builds); the old band came from reading runs that happened to read near 1.0.
