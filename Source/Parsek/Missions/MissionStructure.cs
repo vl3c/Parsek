@@ -409,6 +409,18 @@ namespace Parsek
                         if (cid != null) pleg.NonContinuingChildIds.Add(cid);
                 }
 
+                // A kerbal's recording does not end at a placed ground part or a foreign
+                // inventory transfer: the child is another vessel, never the kerbal going on.
+                // Without this the first such child (child[0], so IsBranchContinuation) became
+                // the kerbal's through-line, and its own end (a placed part Landed seconds
+                // later) read as the kerbal's end (a Mission Rewatch ended there).
+                if (IsMidRecordingOffshoot(bp.Type))
+                {
+                    foreach (var pleg in controlledParents)
+                        foreach (var cid in bp.ChildRecordingIds)
+                            if (cid != null) pleg.NonContinuingChildIds.Add(cid);
+                }
+
                 // The recorder lists the CONTINUING vessel first in ChildRecordingIds (the
                 // active vessel a split follows, or the single merged child of a Dock/Board),
                 // so mark it as the branch continuation. ContinuationSuccessor consults this
@@ -442,5 +454,12 @@ namespace Parsek
             }
             return edges;
         }
+
+        /// <summary>
+        /// A branch point whose parent recording goes on past it (BranchPoint.cs): its
+        /// children are never the parent's continuation.
+        /// </summary>
+        internal static bool IsMidRecordingOffshoot(BranchPointType type)
+            => type == BranchPointType.GroundPartPlaced || type == BranchPointType.InventoryTransfer;
     }
 }
