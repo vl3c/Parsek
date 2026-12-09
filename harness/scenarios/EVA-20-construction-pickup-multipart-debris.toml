@@ -1,10 +1,10 @@
 schema = 1
 id = "EVA-20-construction-pickup-multipart-debris"
-# NIGHTLY (seam lane on a derived fixture). NEVER FLOWN: authored 2026-12-09 (branch
+# NIGHTLY (seam lane on a derived fixture). LIVE-PROVEN on its first flight: `2026-12-09_1847`
+# PASS attempt 1 (106 s, stock-minimal copy lease). Authored 2026-12-09 (branch
 # `claude/project-thread-sgp9wu-eva-pickup-lane`) as the end-to-end proof of PR #3082 (todo
-# EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE). Its first flight is a READING run: the WarpToUT
-# target, the recording count and the hold-ghost lines are guesses to tighten off the
-# measured flight.
+# EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE). The reading flight met every authored window (the
+# WarpToUT target, the recording count, the hold-ghost lines), so nothing was re-pinned.
 #
 # WHAT IT PROVES. In EVA construction a kerbal HOLDING a part who clicks a leaf of a
 # multi-part loose (Debris / DroppedPart) vessel drops what he holds and picks the leaf up,
