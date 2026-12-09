@@ -476,7 +476,7 @@ namespace Parsek.Tests
         }
 
         // catches: the deferred write not consulting the slot layout resolver (ruling R10): an
-        // all-current point must land as <rpId>.sfs.gz, a point with an old-layout slot as <rpId>.sfs.
+        // all-layout-2 point must land as <rpId>.sfs.gz, a point with a layout-1 slot as <rpId>.sfs.
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -490,9 +490,10 @@ namespace Parsek.Tests
             var recMap = new Dictionary<string, uint> { { "rec0", 100u }, { "rec1", 200u } };
 
             var (_, rp, bp, ctx) = PrepareDeferredBodyFixture(vessels, recMap);
-            int current = RecordingSchema.CurrentRecordingFormatVersion;
+            // Real layouts: 1 is the layout older builds load (plain), 2 the first they hold
+            // inert (compressed), whatever this build's Current is.
             ctx.SlotRecordingLayoutResolver = id =>
-                id == "rec0" && slotZeroOld ? current - 1 : (int?)current;
+                id == "rec0" && slotZeroOld ? 1 : (int?)2;
             try
             {
                 RewindPointAuthor.ExecuteDeferredBody(rp, bp, ctx);

@@ -7,16 +7,18 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Ruling R10 (design-recorder-format-step.md 8.6.3, 8.6.4): a Re-Fly point whose slots name
-    /// a recording of an older layout is stored plain, so an older build keeps it open; every
-    /// other point is stored compressed. The pure rule, its wiring into the writer, the slot
+    /// a layout-1 recording (below the first layout older builds hold inert) is stored plain, so
+    /// an older build keeps it open; every other point is stored compressed. The pure rule, its wiring into the writer, the slot
     /// builder that feeds it the layouts, and the 8.6.4 replay (an older build reading the
     /// plain point concludes nothing).
     /// </summary>
     [Collection("Sequential")]
     public class RewindPointPlainRuleTests : IDisposable
     {
-        private const int Current = RecordingSchema.CurrentRecordingFormatVersion;
-        private const int Old = RecordingSchema.CurrentRecordingFormatVersion - 1;
+        // Real layouts, never derived from Current: the rule compares against the fixed
+        // first layout older builds hold inert (2), so layout 1 is the old one at every Current.
+        private const int Layout1 = 1;
+        private const int Layout2 = 2;
 
         private readonly List<string> logLines = new List<string>();
         private readonly string tempDir;
@@ -38,6 +40,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            RewindFileContainer.AfterCompressedWriteForTesting = null;
             RewindPointReaper.ResetTestOverrides();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -70,11 +73,11 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------- the pure rule
 
-        // catches: a point whose slots all name current-layout recordings kept plain (no space saved).
+        // catches: a point whose slots all name layout-2 recordings kept plain (no space saved).
         [Fact]
-        public void AllSlotsCurrent_Compressed()
+        public void AllSlotsLayout2_Compressed()
         {
-            var layouts = Layouts(new Dictionary<string, int> { { "a", Current }, { "b", Current }, { "c", Current } });
+            var layouts = Layouts(new Dictionary<string, int> { { "a", Layout2 }, { "b", Layout2 }, { "c", Layout2 } });
             Assert.False(RewindPointPlainRule.MustWritePlain(RewindPointAuthor.SlotOriginRecordingIds(Rp("a", "b", "c")), layouts,
                 out string reason, out int slot, out string rec));
             Assert.Null(reason);
@@ -92,8 +95,8 @@ namespace Parsek.Tests
         public void OneOldLayoutSlot_AnywhereInTheList_KeepsThePointPlain(int oldIndex, bool disabled)
         {
             var ids = new[] { "a", "b", "c" };
-            var map = new Dictionary<string, int> { { "a", Current }, { "b", Current }, { "c", Current } };
-            map[ids[oldIndex]] = Old;
+            var map = new Dictionary<string, int> { { "a", Layout2 }, { "b", Layout2 }, { "c", Layout2 } };
+            map[ids[oldIndex]] = Layout1;
             var rp = Rp(ids);
             rp.ChildSlots[oldIndex].Disabled = disabled;
 
@@ -108,7 +111,7 @@ namespace Parsek.Tests
         [Fact]
         public void UnresolvedSlot_EmptyId_UnknownId_NullResolver_AllPlain()
         {
-            var layouts = Layouts(new Dictionary<string, int> { { "a", Current } });
+            var layouts = Layouts(new Dictionary<string, int> { { "a", Layout2 } });
 
             Assert.True(RewindPointPlainRule.MustWritePlain(RewindPointAuthor.SlotOriginRecordingIds(Rp("a", "")), layouts,
                 out string reason, out int slot, out _));
@@ -128,16 +131,46 @@ namespace Parsek.Tests
             Assert.True(PlainOf(RewindPointAuthor.SlotOriginRecordingIds(null), layouts));
         }
 
-        // catches: `<` widened to `<=` (every current point kept plain) or the comparison inverted.
+        // catches: `<` widened to `<=` (every layout-2 point kept plain) or the comparison inverted.
         [Fact]
-        public void LayoutComparison_IsStrictlyBelowCurrent()
+        public void LayoutComparison_IsStrictlyBelowTheFirstInertLayout()
         {
+            Assert.Equal(2, RewindPointPlainRule.FirstLayoutOlderBuildsHoldInert);
             Assert.False(PlainOf(RewindPointAuthor.SlotOriginRecordingIds(Rp("a")),
-                Layouts(new Dictionary<string, int> { { "a", Current } })));
+                Layouts(new Dictionary<string, int> { { "a", Layout2 } })));
             Assert.False(PlainOf(RewindPointAuthor.SlotOriginRecordingIds(Rp("a")),
-                Layouts(new Dictionary<string, int> { { "a", Current + 1 } })));
+                Layouts(new Dictionary<string, int> { { "a", Layout2 + 1 } })));
             Assert.True(PlainOf(RewindPointAuthor.SlotOriginRecordingIds(Rp("a")),
-                Layouts(new Dictionary<string, int> { { "a", Old } })));
+                Layouts(new Dictionary<string, int> { { "a", Layout1 } })));
+        }
+
+        // catches: the rule compared with RecordingSchema.CurrentRecordingFormatVersion again.
+        // At Current 1 (this step before the bump) no recording reads as old against Current,
+        // so every point would compress and a 1.0.4 build, which loads layout-1 recordings,
+        // would sweep each one as missing and seal the flight. Layout-1 slots stay plain at
+        // every Current, Current 1 included; the authoring path is driven with real layout-1
+        // recordings so the resolver the writer reads is the production one.
+        [Fact]
+        public void AllLayout1Slots_StayPlain_AtEveryCurrent_IncludingCurrent1()
+        {
+            Assert.True(RecordingSchema.CurrentRecordingFormatVersion >= 1);
+            var a = new Recording { RecordingId = "rec_a", RecordingFormatVersion = Layout1 };
+            var b = new Recording { RecordingId = "rec_b", RecordingFormatVersion = Layout1 };
+            var slots = RewindPointAuthor.BuildSlotsFromRecordings(
+                new List<(uint, Recording)> { (10u, a), (20u, b) }, null, out var ctx);
+            var rp = new RewindPoint { RewindPointId = "rp_v1", ChildSlots = slots };
+
+            Assert.True(RewindPointPlainRule.MustWritePlain(RewindPointAuthor.SlotOriginRecordingIds(rp),
+                ctx.SlotRecordingLayoutResolver, out string reason, out int slot, out string rec));
+            Assert.Equal(RewindPointPlainRule.ReasonOldLayoutSlot, reason);
+            Assert.Equal(0, slot);
+            Assert.Equal("rec_a", rec);
+
+            a.RecordingFormatVersion = Layout2;
+            b.RecordingFormatVersion = Layout2;
+            RewindPointAuthor.BuildSlotsFromRecordings(
+                new List<(uint, Recording)> { (10u, a), (20u, b) }, null, out var ctxV2);
+            Assert.False(PlainOf(RewindPointAuthor.SlotOriginRecordingIds(rp), ctxV2.SlotRecordingLayoutResolver));
         }
 
         // ------------------------------------------------------------- the writer
@@ -167,7 +200,7 @@ namespace Parsek.Tests
             var rp = Rp("rec_old", "rec_new");
             string src = WriteRootQuicksave("Parsek_TempRP_rp_r10", QuicksaveBody);
             string dst = DestinationPath(rp.RewindPointId);
-            var layouts = Layouts(new Dictionary<string, int> { { "rec_old", Old }, { "rec_new", Current } });
+            var layouts = Layouts(new Dictionary<string, int> { { "rec_old", Layout1 }, { "rec_new", Layout2 } });
 
             Assert.True(RewindPointAuthor.TryStoreRootQuicksave(rp, src, dst, tempDir, "Parsek_TempRP_rp_r10",
                 layouts, out string written, out long stored, out long raw));
@@ -184,13 +217,13 @@ namespace Parsek.Tests
 
         // catches: a current point stored plain, or the root copy / .loadmeta left behind.
         [Fact]
-        public void Writer_AllSlotsCurrent_StoresCompressed_RecordKeepsTheLogicalName()
+        public void Writer_AllSlotsLayout2_StoresCompressed_RecordKeepsTheLogicalName()
         {
             var rp = Rp("rec_a", "rec_b");
             rp.QuicksaveFilename = "Parsek/RewindPoints/rp_r10.sfs";
             string src = WriteRootQuicksave("Parsek_TempRP_rp_r10", QuicksaveBody);
             string dst = DestinationPath(rp.RewindPointId);
-            var layouts = Layouts(new Dictionary<string, int> { { "rec_a", Current }, { "rec_b", Current } });
+            var layouts = Layouts(new Dictionary<string, int> { { "rec_a", Layout2 }, { "rec_b", Layout2 } });
 
             Assert.True(RewindPointAuthor.TryStoreRootQuicksave(rp, src, dst, tempDir, "Parsek_TempRP_rp_r10",
                 layouts, out string written, out long stored, out long raw));
@@ -221,7 +254,7 @@ namespace Parsek.Tests
             File.WriteAllText(existing, "older point");
 
             Assert.False(RewindPointAuthor.TryStoreRootQuicksave(rp, src, dst, tempDir, "Parsek_TempRP_rp_r10",
-                Layouts(new Dictionary<string, int> { { "rec_a", Current } }), out _, out _, out _));
+                Layouts(new Dictionary<string, int> { { "rec_a", Layout2 } }), out _, out _, out _));
 
             Assert.Equal("older point", File.ReadAllText(existing));
             Assert.True(File.Exists(src));
@@ -239,12 +272,39 @@ namespace Parsek.Tests
             Directory.CreateDirectory(RewindFileContainer.CompressedPathFor(dst) + FileIOUtils.SafeWriteTempSuffix);
 
             Assert.True(RewindPointAuthor.TryStoreRootQuicksave(rp, src, dst, tempDir, "Parsek_TempRP_rp_r10",
-                Layouts(new Dictionary<string, int> { { "rec_a", Current } }), out string written, out _, out _));
+                Layouts(new Dictionary<string, int> { { "rec_a", Layout2 } }), out string written, out _, out _));
 
             Assert.Equal(dst, written);
             Assert.Equal(QuicksaveBody, File.ReadAllText(dst));
             Assert.False(File.Exists(RewindFileContainer.CompressedPathFor(dst)));
             Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Rewind point compression failed")
+                && l.Contains("kept plain: rp=rp_r10"));
+        }
+
+        // catches: the point writer deleting the root copy after a compressed copy that does not
+        // read back as the plain bytes (the shared helper's read-back must cover this writer too).
+        [Fact]
+        public void Writer_CompressedCopyFailsReadBack_DeletesItAndFallsBackToPlain()
+        {
+            var rp = Rp("rec_a");
+            string src = WriteRootQuicksave("Parsek_TempRP_rp_r10", QuicksaveBody);
+            string dst = DestinationPath(rp.RewindPointId);
+            RewindFileContainer.AfterCompressedWriteForTesting = path =>
+            {
+                byte[] stored = File.ReadAllBytes(path);
+                stored[RewindFileContainer.HeaderLength + 2] ^= 0x55;
+                File.WriteAllBytes(path, stored);
+            };
+
+            Assert.True(RewindPointAuthor.TryStoreRootQuicksave(rp, src, dst, tempDir, "Parsek_TempRP_rp_r10",
+                Layouts(new Dictionary<string, int> { { "rec_a", Layout2 } }), out string written, out _, out _));
+
+            Assert.Equal(dst, written);
+            Assert.Equal(QuicksaveBody, File.ReadAllText(dst));
+            Assert.False(File.Exists(RewindFileContainer.CompressedPathFor(dst)));
+            Assert.False(File.Exists(src));
+            Assert.Contains(logLines, l => l.Contains("[WARN][RewindFile]") && l.Contains("failed its read-back"));
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Rewind point compression failed (verify-failed: ")
                 && l.Contains("kept plain: rp=rp_r10"));
         }
 
@@ -255,8 +315,8 @@ namespace Parsek.Tests
         [Fact]
         public void BuildSlotsFromRecordings_CarriesEachSlotsLayout_AndPid()
         {
-            var parent = new Recording { RecordingId = "rec_parent", RecordingFormatVersion = Old };
-            var child = new Recording { RecordingId = "rec_child" };
+            var parent = new Recording { RecordingId = "rec_parent", RecordingFormatVersion = Layout1 };
+            var child = new Recording { RecordingId = "rec_child", RecordingFormatVersion = Layout2 };
             var skipped = new Recording { RecordingId = "rec_skipped" };
             var pairs = new List<(uint, Recording)> { (10u, parent), (20u, child), (30u, skipped), (40u, null) };
 
@@ -270,8 +330,8 @@ namespace Parsek.Tests
             Assert.Equal(10u, ctx.RecordingResolver("rec_parent"));
             Assert.Equal(20u, ctx.RecordingResolver("rec_child"));
             Assert.Null(ctx.RecordingResolver("rec_skipped"));
-            Assert.Equal(Old, ctx.SlotRecordingLayoutResolver("rec_parent"));
-            Assert.Equal(Current, ctx.SlotRecordingLayoutResolver("rec_child"));
+            Assert.Equal(Layout1, ctx.SlotRecordingLayoutResolver("rec_parent"));
+            Assert.Equal(Layout2, ctx.SlotRecordingLayoutResolver("rec_child"));
             Assert.Null(ctx.SlotRecordingLayoutResolver("rec_skipped"));
 
             var rp = new RewindPoint { RewindPointId = "rp_built", ChildSlots = slots };
@@ -280,7 +340,7 @@ namespace Parsek.Tests
             Assert.Equal(RewindPointPlainRule.ReasonOldLayoutSlot, reason);
             Assert.Equal(0, slot);
 
-            parent.RecordingFormatVersion = Current;
+            parent.RecordingFormatVersion = Layout2;
             RewindPointAuthor.BuildSlotsFromRecordings(pairs, null, out var ctxAll);
             Assert.False(PlainOf(RewindPointAuthor.SlotOriginRecordingIds(rp), ctxAll.SlotRecordingLayoutResolver));
         }
@@ -297,7 +357,7 @@ namespace Parsek.Tests
             {
                 RecordingId = "rec_open",
                 MergeState = MergeState.CommittedProvisional,
-                RecordingFormatVersion = Old,
+                RecordingFormatVersion = Layout1,
             };
             RecordingStore.AddCommittedInternal(tip);
             var rp = Rp("rec_open");

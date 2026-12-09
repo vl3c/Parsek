@@ -10,7 +10,9 @@ tier = "nightly"
 # save root and stores the file compressed as Parsek/RewindPoints/<rpId>.sfs.gz (the record keeps
 # the logical <rpId>.sfs; design-recorder-format-step.md 8.6), logging
 # `[RewindSave] Wrote rp=... path=....sfs.gz bytes=N raw=M`. Both slots record in this run at
-# the current layout, so ruling R10 never keeps this point plain: the lane proves compression. Then RunTests drives the `Storage` category,
+# the current layout; with recording layout 2 under it (step 3, PR 3103) ruling R10 never keeps
+# this point plain and the lane proves compression (on the step 5 branch alone, where Current
+# is 1, R10 keeps it plain). Then RunTests drives the `Storage` category,
 # whose RewindPointQuicksavesOnDisk cell reads every live RP's quicksave back through the stored
 # file resolver (either name): present, non-empty, parses as a KSP save with a GAME / FLIGHTSTATE and at least one
 # VESSEL, its UT within 5 s of the RP's UT, and no `Parsek_TempRP_<id>.sfs` left in the save
@@ -89,6 +91,11 @@ required = [
   "Controllable split children: \\[[0-9]+,[0-9]+\\]",
   "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
   # Compressed (design-recorder-format-step.md 8.6, 10.4): the stored name and both sizes.
+  # NEEDS RECORDING LAYOUT 2 UNDER IT: ruling R10 keeps a point plain while any slot names a
+  # layout-1 recording (RewindPointPlainRule.FirstLayoutOlderBuildsHoldInert = 2), and before
+  # step 3 (the bump, PR 3103) every new recording is layout 1, so on the step 5 branch alone
+  # this point is written `kept plain`. The pin stays compressed: the lane is flown on main,
+  # where step 3 lands first.
   "\\[RewindSave\\] Wrote rp=rp_[0-9a-f]{32} path=Parsek/RewindPoints[\\\\/]rp_[0-9a-f]{32}\\.sfs\\.gz bytes=[1-9][0-9]* raw=[1-9][0-9]*",
   "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=Storage scene=FLIGHT",
   # vessels=4, re-pinned 2026-10-09 (branch `release-check-final`): the automation instance runs
