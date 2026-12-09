@@ -328,6 +328,82 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Rewind save written compressed"));
         }
 
+        // A random name that collides with an older launch's save must never replace it or
+        // stand beside it (the resolver prefers .gz): the new launch gets no rewind save, as a
+        // colliding plain move always gave it.
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        public void StoreCapturedRewindSave_NameCollision_KeepsTheOlderSave_NamesNothing(
+            bool existingCompressed, bool compressionFails)
+        {
+            string saveDir = SaveDir();
+            const string name = "parsek_rw_c1";
+            string dest = StoredPlain(saveDir, name);
+            byte[] olderBytes = existingCompressed
+                ? RewindFileContainer.Encode(Encoding.UTF8.GetBytes(SaveText + "older"))
+                : Encoding.UTF8.GetBytes(SaveText + "older");
+            string existingPath = existingCompressed ? dest + ".gz" : dest;
+            File.WriteAllBytes(existingPath, olderBytes);
+            if (compressionFails)
+                Directory.CreateDirectory(dest + ".gz.tmp"); // forces the plain fallback
+            byte[] newerBytes = Encoding.UTF8.GetBytes(SaveText + "newer launch");
+            string root = Path.Combine(saveDir, name + ".sfs");
+            File.WriteAllBytes(root, newerBytes);
+
+            bool stored = FlightRecorder.TryStoreCapturedRewindSave(saveDir, root, dest, name);
+
+            Assert.False(stored);
+            Assert.Equal(olderBytes, File.ReadAllBytes(existingPath));
+            Assert.Equal(existingPath, RewindFileContainer.ResolveExisting(dest));
+            Assert.False(File.Exists(existingCompressed ? dest : dest + ".gz"), "a second stored file was written");
+            Assert.Equal(newerBytes, File.ReadAllBytes(root));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Recorder]")
+                && l.Contains("Rewind save name collides with an existing save, not overwritten: name=" + name
+                    + " existing=" + Path.GetFileName(existingPath)));
+            Assert.Contains(logLines, l => l.Contains("[ERROR][Recorder]")
+                && l.Contains("Failed to capture rewind save:"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind save written compressed"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind save compression failed"));
+        }
+
+        [Fact]
+        public void StoreCapturedRewindSave_NoCollision_ReturnsTrue()
+        {
+            string saveDir = SaveDir();
+            string root = Path.Combine(saveDir, "parsek_rw_c2.sfs");
+            File.WriteAllBytes(root, Encoding.UTF8.GetBytes(SaveText));
+
+            Assert.True(FlightRecorder.TryStoreCapturedRewindSave(
+                saveDir, root, StoredPlain(saveDir, "parsek_rw_c2"), "parsek_rw_c2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[ERROR][Recorder]"));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TryWriteCompressedFromPlain_DestinationExists_RefusesAndWritesNothing(bool existingCompressed)
+        {
+            string source = Path.Combine(tempDir, "src.sfs");
+            File.WriteAllBytes(source, Encoding.UTF8.GetBytes(SaveText + "new"));
+            string dest = Path.Combine(tempDir, "d.sfs");
+            byte[] older = Encoding.UTF8.GetBytes("older bytes");
+            string existingPath = existingCompressed ? dest + ".gz" : dest;
+            File.WriteAllBytes(existingPath, older);
+
+            bool ok = RewindFileContainer.TryWriteCompressedFromPlain(
+                source, dest, out RewindFileStats stats, out string reason);
+
+            Assert.False(ok);
+            Assert.Equal(RewindFileContainer.ReasonDestinationExists, reason);
+            Assert.False(stats.Compressed);
+            Assert.Equal(older, File.ReadAllBytes(existingPath));
+            if (!existingCompressed)
+                Assert.False(File.Exists(dest + ".gz"));
+        }
+
         [Fact]
         public void TryWriteCompressedFromPlain_MissingSource_ReturnsFalseWithAReason()
         {
@@ -397,9 +473,11 @@ namespace Parsek.Tests
             File.WriteAllBytes(gz, bytes);
             var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_f2" };
 
-            bool loaded = RewindLauncher.InitiateRewind(rec);
+            bool loaded = RewindLauncher.InitiateRewind(rec, out bool damagedSaveAnnounced);
 
             Assert.False(loaded);
+            Assert.True(damagedSaveAnnounced);
+            Assert.False(RewatchSession.ShouldPostRewindRefusedMessage(damagedSaveAnnounced));
             Assert.False(RewindContext.IsRewinding);
             string message = Assert.Single(screenMessages);
             Assert.Equal(RewindLauncher.RewindSaveDamagedMessage, message);
@@ -417,8 +495,10 @@ namespace Parsek.Tests
             SaveDir();
             var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_f3" };
 
-            Assert.False(RewindLauncher.InitiateRewind(rec));
+            Assert.False(RewindLauncher.InitiateRewind(rec, out bool damagedSaveAnnounced));
 
+            Assert.False(damagedSaveAnnounced);
+            Assert.True(RewatchSession.ShouldPostRewindRefusedMessage(damagedSaveAnnounced));
             Assert.Empty(screenMessages);
             Assert.Contains(logLines, l => l.Contains("[ERROR][Rewind]") && l.Contains("Rewind failed:"));
         }

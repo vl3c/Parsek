@@ -424,6 +424,17 @@ namespace Parsek
         /// </summary>
         internal static bool InitiateRewind(Recording rec)
         {
+            return InitiateRewind(rec, out _);
+        }
+
+        /// <summary>
+        /// <see cref="InitiateRewind(Recording)"/>, also telling the caller whether a failure
+        /// already posted the damaged-save screen message (<see cref="RewindSaveDamagedMessage"/>),
+        /// so a caller with its own failure message shows one message per click (ruling R9).
+        /// </summary>
+        internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced)
+        {
+            damagedSaveAnnounced = false;
             // Resolve the rewind save owner — may be the tree root for branch recordings.
             // All save-related fields (filename, resources, UT) come from the owner,
             // since the quicksave was captured at the owner's launch.
@@ -474,7 +485,8 @@ namespace Parsek
                 owner.RewindSaveFileName,
                 preProcessOwner: owner,
                 supersedeAuditOwner: owner,
-                messageLabel: "Rewind");
+                messageLabel: "Rewind",
+                damagedSaveAnnounced: out damagedSaveAnnounced);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Rewind");
             return loaded;
@@ -560,12 +572,16 @@ namespace Parsek
         /// relation exists).</param>
         /// <param name="messageLabel">Message-text prefix for the adjusted-UT / failure logs
         /// ("Rewind" vs "Warp-to-game-start"); the subsystem tag stays "Rewind" either way.</param>
+        /// <param name="damagedSaveAnnounced">True only when the load failed on a damaged
+        /// compressed save and <see cref="RewindSaveDamagedMessage"/> was posted.</param>
         private static bool ExecuteRewindSaveLoad(
             string saveFileName,
             Recording preProcessOwner,
             Recording supersedeAuditOwner,
-            string messageLabel)
+            string messageLabel,
+            out bool damagedSaveAnnounced)
         {
+            damagedSaveAnnounced = false;
             string tempCopyName = null;
             double rewindSaveOwnUT = double.NaN;
             // The OnLoad this load leads to does NOT read the rewind save's scenario node:
@@ -701,6 +717,7 @@ namespace Parsek
                         $"Rewind save damaged: name={saveFileName} reason={damaged.Reason}. {messageLabel} not started; " +
                         $"the file is kept. Flags reset: IsRewinding={RewindContext.IsRewinding}");
                 ParsekLog.ScreenMessage(RewindSaveDamagedMessage, 5f);
+                damagedSaveAnnounced = true;
                 return false;
             }
             catch (Exception ex)
@@ -782,7 +799,8 @@ namespace Parsek
                 saveFileName,
                 preProcessOwner: null,
                 supersedeAuditOwner: null,
-                messageLabel: "Warp-to-game-start");
+                messageLabel: "Warp-to-game-start",
+                damagedSaveAnnounced: out _);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Warp-to-game-start");
             return loaded;

@@ -856,6 +856,17 @@ tool readability.
   the plain file, so the launch stays rewindable on every build. As built:
   `FlightRecorder.StoreRootRewindSave` (headless-testable); a failed delete of the root `.sfs`
   after the compressed write is a Warn, left to the first-load sweep.
+- **Name collision:** the name is `parsek_rw_` + 6 random hex digits, so a new launch can draw
+  the name of an older launch's save. Nothing overwrites it: when `<name>.sfs.gz` or
+  `<name>.sfs` already exists, `StoreRootRewindSave` logs Warn
+  `Rewind save name collides with an existing save, not overwritten: name=<n> existing=<file>`
+  and throws, and `CaptureRewindSave` reports the capture failed (Error
+  `Failed to capture rewind save: ...`, no rewind save for the new launch, the root copy left
+  to the first-load sweep): the outcome the old `File.Move` gave when its destination existed.
+  The check runs before both the compressed write and the plain fallback (a plain `<name>.sfs`
+  beside an older `<name>.sfs.gz` would rewind into the older launch, the resolver preferring
+  `.gz`). `TryWriteCompressedFromPlain` itself refuses an existing destination of either
+  suffix (`ReasonDestinationExists`), so the Re-Fly point writer (8.6) cannot overwrite either.
 - **Expand** (`ExecuteRewindSaveLoad`, replacing the `File.Copy` at `:585`): `ExpandTo` the
   resolved file into the same root temp path today's copy uses (`BuildRewindTempSavePath`,
   `:791-794`); everything after (`PreProcessRewindSave`, `LoadGame`, temp delete) is
@@ -917,7 +928,11 @@ tool readability.
   Test: `RewindSaveContainerTests.DamagedSave_PostsOneMessage_AndKeepsTheFile` installs
   `ParsekLog.ScreenMessageSinkForTesting`, points a recording at a `.sfs.gz` with a flipped CRC
   byte, calls the load, and asserts exactly one message equal to the constant, the Error line,
-  a false return, reset flags, no root temp and the `.gz` byte-identical. The GUI inventory
+  a false return, reset flags, no root temp and the `.gz` byte-identical. A Mission Rewatch
+  whose rewind fails this way shows only the R9 message: `InitiateRewind(rec, out
+  damagedSaveAnnounced)` tells `RewatchSession.TryStart` the message was posted, and it skips
+  its own `Rewatch could not start: the launch save did not load` (kept for every other
+  refused rewind; `RewatchSession.ShouldPostRewindRefusedMessage`). The GUI inventory
   (`docs/dev/design-gui-inventory.md`) counts the new message in the same PR (90 -> 91 when this
   was written; 99 -> 100 at the build, 2026-12-09).
 - **Disk full on write:** `SafeWriteBytes` leaves the destination untouched and throws; the

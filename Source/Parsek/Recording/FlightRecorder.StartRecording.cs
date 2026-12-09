@@ -72,11 +72,8 @@ namespace Parsek
                 }
 
                 string destPath = System.IO.Path.Combine(rewindDir, saveFileName + ".sfs");
-                StoreRootRewindSave(rootPath, destPath, saveFileName);
-
-                // SaveGame also wrote a .loadmeta sidecar to the root; only the .sfs
-                // moves, so delete the orphan instead of leaving it to litter the save folder.
-                FileIOUtils.DeleteSaveSidecarLoadMeta(savesDir, saveFileName, "Recorder");
+                if (!TryStoreCapturedRewindSave(savesDir, rootPath, destPath, saveFileName))
+                    return;
 
                 RewindSaveFileName = saveFileName;
             }
@@ -95,17 +92,55 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Stores the root rewind save under <c>Parsek/Saves/</c> (<see cref="StoreRootRewindSave"/>)
+        /// and deletes the root <c>.loadmeta</c> sidecar. False, with the capture-failure Error,
+        /// when the store threw: the launch then has no rewind save and the recording must not
+        /// name one.
+        /// </summary>
+        internal static bool TryStoreCapturedRewindSave(
+            string savesDir, string rootPath, string destPlainPath, string saveFileName)
+        {
+            try
+            {
+                StoreRootRewindSave(rootPath, destPlainPath, saveFileName);
+
+                // SaveGame also wrote a .loadmeta sidecar to the root; only the .sfs
+                // moves, so delete the orphan instead of leaving it to litter the save folder.
+                FileIOUtils.DeleteSaveSidecarLoadMeta(savesDir, saveFileName, "Recorder");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error("Recorder", $"Failed to capture rewind save: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Puts the rewind save <c>GamePersistence.SaveGame</c> wrote at the save root
         /// (<paramref name="rootPath"/>) into <c>Parsek/Saves/</c> under the logical name
         /// <paramref name="destPlainPath"/> (design-recorder-format-step.md 8.3): compressed as
         /// <c>&lt;name&gt;.sfs.gz</c>, then the root file deleted; when compression fails, the
         /// plain file is moved there as before, so the launch stays rewindable on every build.
-        /// A failed delete of the root copy is left to the first-load stale-temp sweep. Throws
-        /// when the plain fallback's move fails (the caller's catch reports the capture failed).
+        /// A failed delete of the root copy is left to the first-load stale-temp sweep. Never
+        /// overwrites: when a stored file of the same name already exists (either suffix; the
+        /// random name collided with an older launch, whose save still names it), it logs a Warn
+        /// and throws before writing, leaving the older file and the root copy as they are, the
+        /// outcome a colliding plain move always had. Throws too when the plain fallback's move
+        /// fails (the caller reports the capture failed).
         /// </summary>
         internal static void StoreRootRewindSave(string rootPath, string destPlainPath, string saveFileName)
         {
             var ic = CultureInfo.InvariantCulture;
+            string existing = RewindFileContainer.ResolveExisting(destPlainPath);
+            if (existing != null)
+            {
+                ParsekLog.Warn("Recorder",
+                    $"Rewind save name collides with an existing save, not overwritten: name={saveFileName} " +
+                    $"existing={System.IO.Path.GetFileName(existing)}");
+                throw new System.IO.IOException(
+                    $"rewind save '{System.IO.Path.GetFileName(existing)}' already exists");
+            }
             if (RewindFileContainer.TryWriteCompressedFromPlain(
                     rootPath, destPlainPath, out RewindFileStats stats, out string failureReason))
             {

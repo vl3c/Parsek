@@ -52,6 +52,9 @@ namespace Parsek
         internal const string ReasonCrcMismatch = "crc-mismatch";
         internal const string ReasonLengthMismatch = "length-mismatch";
 
+        /// <summary>The write refusal: a file already stands under the destination's name.</summary>
+        internal const string ReasonDestinationExists = "destination-exists";
+
         private const string Tag = "RewindFile";
 
         /// <summary>The stored name of a compressed file for <paramref name="plainPath"/>.</summary>
@@ -227,8 +230,11 @@ namespace Parsek
 
         /// <summary>
         /// Reads <paramref name="plainSource"/>, gzips it and safe-writes it (temp then rename)
-        /// to <paramref name="plainDestination"/> + <c>.gz</c>. Any failure returns false with
-        /// the reason and leaves the destination as it was; the source is never touched.
+        /// to <paramref name="plainDestination"/> + <c>.gz</c>. Never overwrites: when either
+        /// stored name of the destination already exists (<see cref="ResolveExisting"/>), it
+        /// returns false with <see cref="ReasonDestinationExists"/> and writes nothing, because
+        /// that file belongs to another save that names it. Any other failure returns false
+        /// with the reason and leaves the destination as it was; the source is never touched.
         /// </summary>
         internal static bool TryWriteCompressedFromPlain(
             string plainSource, string plainDestination, out RewindFileStats stats, out string failureReason)
@@ -237,6 +243,11 @@ namespace Parsek
             failureReason = null;
             try
             {
+                if (ResolveExisting(plainDestination) != null)
+                {
+                    failureReason = ReasonDestinationExists;
+                    return false;
+                }
                 byte[] plain = File.ReadAllBytes(plainSource);
                 byte[] stored = Encode(plain);
                 FileIOUtils.SafeWriteBytes(stored, CompressedPathFor(plainDestination), Tag);
