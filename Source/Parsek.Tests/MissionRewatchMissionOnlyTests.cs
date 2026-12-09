@@ -393,6 +393,8 @@ namespace Parsek.Tests
             Assert.Equal(1, CountOf(patch, "SetAsTargetLabel, () =>"));
             string seam = ReadSource("TestCommands", "ParsekTestCommandAddon.Rewatch.cs");
             Assert.Contains("GhostIconClickPatch.OpenGhostIconMenu(ghost, \"seam\")", seam);
+        }
+
         // ------------------------------------------------------------------ [ or ] asks first
 
         // catches: [ or ] leaving a rewatch with no confirmation (owner request 2026-12-09), a
@@ -415,8 +417,6 @@ namespace Parsek.Tests
             Assert.Equal("ParsekRewatchLeaveConfirm", RewatchLeaveConfirmDialog.DialogName);
             Assert.Equal(RewatchLeaveConfirmDialog.DialogName, FarWatchPauseMenuPatch.LeaveRewatchConfirmDialogName);
             Assert.Equal("Confirm: Leave Rewatch", RewatchLeaveConfirmDialog.Title);
-            Assert.Equal(RewatchLeaveConfirmDialog.BuildMessage(false),
-                RewatchLeaveConfirmDialog.BuildMessage(false));
             Assert.Contains("the Space Center", RewatchLeaveConfirmDialog.BuildMessage(false));
             Assert.False(RewatchLeaveConfirmDialog.TryPress(true), "no dialog stands, nothing to press");
         }

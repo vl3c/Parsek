@@ -469,6 +469,8 @@ namespace Parsek.TestCommands
                     }
                     Parsek.Patches.GhostIconClickPatch.DismissCurrentMenu();
                     TestCommandRewatch.AddGhostMenuPayload(payload, watched, labels, Parsek.Patches.GhostIconClickPatch.SetAsTargetLabel);
+                    break;
+                }
                 case RewatchProbeCheck.LeaveKey:
                 {
                     // The [ key's own body (ParsekFlight hands [ ] to the far watch while it runs).
