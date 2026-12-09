@@ -18,6 +18,9 @@ namespace Parsek.Tests
     /// their VesselLoss event, strategy conversion rows folded from the ledger (scoped and
     /// unscoped) and null rows. It records every field of the returned struct, the totals
     /// as bit patterns, and every log line.
+    /// The sub-point reputation legs of E03 / E05 (the 0.25 parameter reward, the -0.125
+    /// fail penalty) have no store event, so they are left off the emitted side and counted
+    /// in <c>UnobservableRepLegsSkipped</c>.
     /// </summary>
     [Collection("Sequential")]
     public class EarningsWindowEmittedDeltasCharacterizationTests : IDisposable
@@ -225,6 +228,8 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=0",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
             "== E02 empty rows",
             "ContractAcceptCount=0",
             "EffectiveScienceActions=[]",
@@ -237,11 +242,13 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=0",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
             "== E03 every arm effective",
             "ContractAcceptCount=1",
             "EffectiveScienceActions=[se]",
             "EmittedFundsDelta=d:40C5478000000000",
-            "EmittedRepDelta=d:40EF038400000000",
+            "EmittedRepDelta=d:40EF038000000000",
             "EmittedSciDelta=d:4136010088000000",
             "FacilityRepairCount=1",
             "FacilityUpgradeCount=1",
@@ -249,6 +256,8 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=0",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=2",
+            "UnobservableRepSkipped=d:3FC0000000000000",
             "== E04 every arm not effective",
             "ContractAcceptCount=1",
             "EffectiveScienceActions=[]",
@@ -261,11 +270,13 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=0",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
             "== E05 null rows inside the list",
             "ContractAcceptCount=1",
             "EffectiveScienceActions=[se]",
             "EmittedFundsDelta=d:40C5478000000000",
-            "EmittedRepDelta=d:40EF038400000000",
+            "EmittedRepDelta=d:40EF038000000000",
             "EmittedSciDelta=d:4136010088000000",
             "FacilityRepairCount=1",
             "FacilityUpgradeCount=1",
@@ -273,6 +284,8 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=0",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=2",
+            "UnobservableRepSkipped=d:3FC0000000000000",
             "== E06 rows inside the reputation seed",
             "ContractAcceptCount=0",
             "EffectiveScienceActions=[]",
@@ -285,6 +298,8 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=0",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
             "== E07 kerbal-death penalties",
             "ContractAcceptCount=0",
             "EffectiveScienceActions=[]",
@@ -297,6 +312,8 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=1",
             "StrategyConversionRowsFolded=0",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
             "== E08 conversion rows, scoped",
             "ContractAcceptCount=0",
             "EffectiveScienceActions=[]",
@@ -309,6 +326,8 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=4",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
             "== E09 conversion rows, unscoped",
             "ContractAcceptCount=0",
             "EffectiveScienceActions=[]",
@@ -321,6 +340,8 @@ namespace Parsek.Tests
             "KerbalDeathPairedSkipped=0",
             "StrategyConversionRowsFolded=6",
             "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
         }) + "\n";
     }
 }
