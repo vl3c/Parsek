@@ -6,13 +6,16 @@ id = "RW-19-tight-funds-launch"
 #
 # THE RULING UNDER TEST: committed costs are reserved, and a launch is refused only for its own
 # cost, when that cost is above the funds the committed timeline leaves spendable now (design 3.13
-# rule 3, `LaunchReservation`). No lane flies this half: L9 and L10 read the floor, the debt and the
-# clicks after a rewind and launch nothing, and `Purchase refused ... launch` appears in no spec.
+# rule 3, `LaunchReservation`). Open contracts' fail penalties are not held (owner ruling
+# 2026-12-09, todo CONTRACT-PENALTY-HOLD-REMOVED), so on this host both launches fit: the lane now
+# proves that a launch the committed timeline can afford is allowed with committed costs ahead and
+# an open contract's penalty outstanding. The refusal for a launch's own cost is held by the unit
+# suite (`ClickReservationTests`); no committed lane flies it.
 #
 # WHAT THIS LANE DOES NOT FLY, AND WHY. The plan row also expects `FundsSpending NOT affordable`, a
 # committed purchase charged anyway. No click can reach it: the click reservation refuses any
-# purchase or launch that would take the walk below what the committed costs need, a cancel is
-# refused the same way, and a loss stops at the floor as a debt. L9 is the live proof of that line
+# purchase or launch that would take the walk below what the committed costs need, and a loss
+# (a cancel or a failure included) stops at the floor as a debt. L9 is the live proof of that line
 # (`FundsSpending NOT affordable ... source=StrategyConverter`, a strategy's cut of a later earning,
 # which no click controls). This lane therefore pins its absence: a launch that fits leaves the
 # walk able to pay every committed cost.
@@ -22,11 +25,10 @@ id = "RW-19-tight-funds-launch"
 #   committed earnings ahead           88404.76  accepts f1fb89dc 37500, 01b55b74 41904.76, 8ea47e1c 9000
 #   committed cost ahead             -225000     the VAB, more than today's funds
 #   pool the rewind shows              20950.94  the projected minimum
-#   open penalty reserved              -9000     1a9762e8, Active, fail 9000, a committed cost ahead
-#   spendable                          11950.94
-# The Jumping Flea rolls out for 2932, so it launches. The CS Mun Lander is worth 13757 or more, so
-# its Launch button greys and the click reservation refuses it. Neither is a matter of risk: the
-# lander is refused for its own cost, nothing else.
+#   spendable                          20950.94  1a9762e8 (Active, fail 9000) holds nothing
+# The Jumping Flea rolls out for 2932 and the CS Mun Lander for 13742; both fit, so the lander's
+# Launch button stays live and the Flea launches. Until 2026-12-09 the open penalty was held
+# (spendable 11950.94) and the lander was refused.
 #
 # PLAN (UTs are the plan):
 #   boot       LoadGame persistent at the Space Center; warp to 185800.
@@ -34,7 +36,7 @@ id = "RW-19-tight-funds-launch"
 #   rows       185900 accept f1fb89dc, 185920 accept 01b55b74, 185940 accept 8ea47e1c,
 #              185960 VAB upgrade (the earnings first, so the purchase was affordable when made).
 #   rewind     Rewind-to-Launch onto H: clock ~185785, the four rows committed future.
-#   refused    the CS Mun Lander opened in the VAB: its Launch button greys, cost above spendable.
+#   allowed    the CS Mun Lander opened in the VAB: its Launch button stays live, cost inside spendable.
 #   allowed    the Jumping Flea launched (the stand-in aboard), then recovered at its marker.
 #   crossing   warp to 186000: the rows apply once and the VAB upgrade is paid in full.
 #   check      an unrecorded Flea onto the pad, the default save, LedgerGroundTruth.
@@ -46,9 +48,12 @@ id = "RW-19-tight-funds-launch"
 # `NOT affordable`, no pool adjustment; LedgerGroundTruth 3/3 hardFailures=0; ledger_audit PASS. One reading to
 # watch: the lander's first check in the editor read spendable 20950.95 and allowed it for 0.5 s before the
 # snapshot took the open penalty; the Launch button greyed at 04:49:49.076, before any click a player could make.
+# SPEC CHANGED 2026-12-09, RE-FLIGHT OWED (owner ruling 2026-12-09, todo CONTRACT-PENALTY-HOLD-REMOVED): the open
+# penalty is no longer held, so the lander's check reads spendable 20950.9 and allows it; its refusal pins became an
+# allowed pin and forbidden refusal / disable lines. The re-flight must settle the allowed line's spendable.
 # =====================================================================================
 tier = "operator"
-description = "Rewind ledger campaign, a launch when committed costs exceed today's funds (plan row 18): on cs-career-mun4 a committed pad Flea, three contract accepts and a VAB upgrade above the funds held, a Rewind-to-Launch before them; the Mun Lander's Launch button greys for its own cost, the cheaper Flea launches, the committed upgrade is paid in full when the clock reaches it, the pools end where the rewind began and LedgerGroundTruth closes the career."
+description = "Rewind ledger campaign, a launch when committed costs exceed today's funds (plan row 18): on cs-career-mun4 a committed pad Flea, three contract accepts and a VAB upgrade above the funds held, a Rewind-to-Launch before them; the Mun Lander's Launch button stays live (an open contract's fail penalty holds nothing), the Flea launches, the committed upgrade is paid in full when the clock reaches it, the pools end where the rewind began and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["RW-19", "career", "ledger", "rewind", "rewind-to-launch", "click-reservation", "launch",
         "facility-upgrade", "contracts", "ksc-marker", "editor", "ground-truth", "ingame-batch",
@@ -144,9 +149,8 @@ required = [
   "kscaction action=upgrade-facility target=SpaceCenter/VehicleAssemblyBuilding applied=true",
   "MISSIONMARK label=rw19-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw19-rewound ut=1857[0-9]{2}\\.",
 
-  # ---- the refusal: the lander's Launch button greys, for its own cost ----
-  "MISSIONMARK label=rw19-rewound ut=(?:(?!MISSIONMARK label=rw19-lander-open )[\\s\\S])*?Purchase refused, reserved for later costs: launch pool=Funds cost=1[0-9]{4}(?:\\.[0-9]+)? charged=\\S+ spendable=11950\\.[0-9]+ refused=true",
-  "MISSIONMARK label=rw19-rewound ut=(?:(?!MISSIONMARK label=rw19-lander-closed )[\\s\\S])*?\\[LaunchReserve\\] Editor Launch button disabled",
+  # ---- the lander's Launch: allowed, the open contract's fail penalty holds nothing ----
+  "MISSIONMARK label=rw19-rewound ut=(?:(?!MISSIONMARK label=rw19-lander-closed )[\\s\\S])*?Purchase allowed under the click reservation: launch pool=Funds cost=1[0-9]{4}(?:\\.[0-9]+)? charged=\\S+ spendable=20950\\.[0-9]+ refused=false",
 
   # ---- the launch that fits: the Flea's cost is inside the same spendable ----
   "MISSIONMARK label=rw19-lander-closed ut=(?:(?!MISSIONMARK label=rw19-flea-launched )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea",
@@ -174,8 +178,10 @@ forbidden = [
   # ---- a launch that fits never leaves a committed cost unpaid, and never runs a debt ----
   "FundsSpending NOT affordable",
   "Debt charge:",
-  # ---- the Flea's own launch is not refused ----
-  "Purchase refused, reserved for later costs: launch pool=Funds cost=2[0-9]{3}(?:\\.[0-9]+)? ",
+  # ---- neither launch is refused, and nothing is held for the open contract ----
+  "Purchase refused, reserved for later costs: launch ",
+  "\\[LaunchReserve\\] Editor Launch button disabled",
+  "\\[ClickReserve\\] [^\\r\\n]*(openRes=|openContracts=)",
 ]
 
 [runtime]

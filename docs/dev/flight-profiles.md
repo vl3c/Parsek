@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 171 |
 | seam-only lanes | 630 |
-| LIVE-PROVEN date in status row | 683 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 684 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -48,7 +48,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | BDOCK | 2 | - | 1 | 1 | - | 2 | 2 |
 | BOAT | 1 | - | - | 1 | - | 1 | 1 |
 | CA | 1 | - | 1 | - | - | 1 | 1 |
-| CHEAT | 3 | - | 3 | - | - | - | 2 |
+| CHEAT | 3 | - | 3 | - | - | - | 3 |
 | CHEATDB | 1 | - | - | 1 | - | - | 1 |
 | CI | 12 | 1 | 7 | 4 | - | 2 | 11 |
 | CL | 2 | - | 1 | 1 | - | 2 | 2 |
@@ -400,8 +400,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 527 | 139 | 457 | RF 30, RW 27, FW 26, V 26, B 24, QL 23, EVA 20, GUI 19 +114 |
-| Mun | 84 | 15 | 73 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +21 |
+| Kerbin | 527 | 139 | 458 | RF 30, RW 27, FW 26, V 26, B 24, QL 23, EVA 20, GUI 19 +114 |
+| Mun | 84 | 15 | 74 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +21 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -713,7 +713,7 @@ Lanes per family (rows) per timeline operation (columns).
 | PartAction | 88 | LAB 17, MINE 14, RW 9, ASR 5, VN 5, RF 4, CX 3, SRV 3, AST 2, LF 2 +21 |
 | KscAction | 75 | RW 20, L 10, CS 7, RSQ 5, KB 4, PADX 3, QL 3, STR 3, CT 2, GUI 2 +13 |
 | InvokeRewind | 74 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +14 |
-| UiAction | 70 | GUI 28, VN 11, RFF 6, KB 4, RW 4, RSC 3, L 2, LF 2, WTT 2, EVA 1 +7 |
+| UiAction | 69 | GUI 28, VN 11, RFF 6, KB 4, RW 4, RSC 3, LF 2, WTT 2, EVA 1, KD 1 +7 |
 | CaptureScreenshot | 62 | GUI 28, TP 9, KB 4, RSC 3, WL 3, FW 2, L 2, RW 2, KD 1, LAB 1, LH 1 +6 |
 | AnswerMergeDialog | 59 | RF 18, S 5, CI 4, QL 4, RW 4, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +15 |
 | EvaExit | 54 | EVA 20, CX 4, RW 4, SEAT 4, RF 3, FLG 2, QL 2, SAVE 2, CI 1, FAR 1 +11 |
@@ -741,7 +741,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MapCamera | 10 | TP 9, WL 1 |
 | AlarmJump | 9 | FLY 2, AJ 1, ASR 1, FW 1, LS 1, MRW 1, S 1, SAVE 1 |
 | RevertToLaunch | 9 | IR 2, FAR 1, LAB 1, REV 1, RW 1, SR 1, STR 1, VN 1 |
-| GoToTrackingStation | 7 | RFF 6, LS 1 |
+| GoToTrackingStation | 8 | RFF 6, LF 1, LS 1 |
 | PlantFlag | 7 | FLG 2, SAVE 2, CX 1, EVA 1, WF 1 |
 | TrackingStationRecover | 7 | RW 2, CI 1, EVA 1, L 1, RF 1, STR 1 |
 | DriveVessel | 6 | MINE 2, RSF 1, RVC 1, RVR 1, TSS 1 |
@@ -1124,7 +1124,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | CHEAT-1-cheat-menu-blocks | nightly | fresh-career | seam | Kerbin | - | CheatMenuBlocks | LIVE-PROVEN 2026-12-07 |
 | CHEAT-2-teleport-round-trip | nightly | ike-orbit-recorded | seam | Kerbin, Ike | reload, scene-change | - | LIVE-PROVEN 2026-12-08 |
-| CHEAT-3-crossbody-teleport-marker | nightly | eva2-lko-crewed | seam | Kerbin, Mun | warp, scene-change | - | stock-minimal; NEVER FLOWN |
+| CHEAT-3-crossbody-teleport-marker | nightly | eva2-lko-crewed | seam | Kerbin, Mun | warp, scene-change | - | LIVE-PROVEN 2026-12-09 |
 
 ### CHEATDB (1)
 

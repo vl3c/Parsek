@@ -17,11 +17,12 @@ id = "RW-27-facility-upgrade-earlier"
 # THE HOST AND THE PREFIX (RE-HOSTED 2026-12-07 after the first flight): L8's, verbatim up to
 # its first rewind (career-pad-craft, stock-minimal: funds 500000, no open contract, the Runway
 # at level 0, the Jumping Flea on the pad at UT 9.06, pid 2905720181). The first host,
-# cs-career-mun4 (RW-1's), could not carry the early buy: the click reserve keeps the money the
-# timeline holds for row A AND the open PartTest contract's 9000 fail penalty (design 3.13),
-# so the free money after row A was 73546 against the 75000 Runway upgrade (runs
-# 2026-12-07_0001 / _0003, `Purchase refused, reserved for later costs: ... spendable=73546`),
-# and no contract on that host pays more than its own fail penalty reserves.
+# cs-career-mun4 (RW-1's), could not carry the early buy at the time: the click reserve then
+# kept the money the timeline holds for row A AND the open PartTest contract's 9000 fail
+# penalty, so the free money after row A was 73546 against the 75000 Runway upgrade (runs
+# 2026-12-07_0001 / _0003, `Purchase refused, reserved for later costs: ... spendable=73546`).
+# Open contracts' fail penalties are no longer held (owner ruling 2026-12-09, todo
+# CONTRACT-PENALTY-HOLD-REMOVED); the lane stays on career-pad-craft.
 #
 # PLAN (UTs are the plan):
 #   H          warp the pad to 60, StartRecording, warp in flight to 1000, stop, CommitTree,
@@ -66,7 +67,7 @@ id = "RW-27-facility-upgrade-earlier"
 #     lost its capture number (an unnumbered row still holds the Upgrade, rule 3).
 #   - `kscaction refused action=upgrade-facility reason=insufficient-funds` or a
 #     `Reserved for later costs` refusal: live funds after the rewind were below 75000; read
-#     the post-rewind PatchFunds target (expected ~429182) and the ClickReserve `openRes=` /
+#     the post-rewind PatchFunds target (expected ~429182) and the ClickReserve `target=` /
 #     `spendable=` values.
 #   - `GUARDED UPLIFT clamped` or `filed StockPoolAdjustment` after the early buy: the funds
 #     patch did not read row A's release (A not counted) as explained by the ledger; a product

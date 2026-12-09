@@ -319,11 +319,34 @@ namespace Parsek
         // so the totality holds by construction and the tests can assert it. The line's start
         // before its first section (a decoupled child line starts at the separation, about half
         // a second before the background recorder's first sample) belongs to the first phase,
-        // as the line's end after its last section belongs to the last, unless an excluded span
-        // covers any of that stretch (the include set's cut is never reached over) or the
-        // stretch is longer than a recorder start gap: a longer lead is flown time no section
-        // carries (a points-only ascent before the first conic), never the first phase's.
+        // unless an excluded span covers any of that stretch (the include set's cut is never
+        // reached over) or the stretch is longer than a recorder start gap: a longer lead is
+        // flown time no section carries (a points-only ascent before the first conic), never
+        // the first phase's.
+        //
+        // The line's end after its last section belongs to the last phase unless flown data
+        // lies in it more than a recorder end gap past the last section: that is flown time no
+        // section carries, and the stretch from the last section's end becomes its own
+        // "In space" phase (BuildTailPhases; a dock there still opens a Docked phase). A
+        // recorded conic with no section of its own is never such data: the section builder
+        // has already read it as an on-rails coast section (AppendRecordedConicTail, a takeover's
+        // kept coast), so in practice the evidence is flat points. A tail with no data stays the
+        // last phase's however long it is: the line's end is often stamped past its data
+        // (destroyed while on rails, a landed chain piece with no samples, a dock after the
+        // coast a takeover kept), and the vessel was still doing what its last section shows.
+        // The tail is given before the include set clips the phases, so an excluded span there
+        // clips it like any other.
         internal const double LineStartGapMaxSeconds = 2.0;
+
+        /// <summary>How far past the last section the line's flown data may reach and the last
+        /// phase still reach the line's end (a recorder's last boundary sample).</summary>
+        internal const double LineEndGapMaxSeconds = 2.0;
+
+        /// <summary>True when the last phase, ending at the last section, reaches on to the
+        /// line's end: no flown sample lies more than <see cref="LineEndGapMaxSeconds"/> past
+        /// the last section's end.</summary>
+        internal static bool TailReachesLineEnd(double lastSectionEndUT, double lastFlownSampleUT)
+            => !(lastFlownSampleUT - lastSectionEndUT > LineEndGapMaxSeconds);
 
         /// <summary>True when the first phase, starting at the first section, reaches back to the
         /// line's start: the gap is a recorder start gap (at most

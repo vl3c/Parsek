@@ -299,24 +299,51 @@ namespace Parsek.Tests
                 schedule.FirstLaunchUT + span - 1, 0, double.NaN, 0, 0, unit)));
         }
 
-        // ---- the map: per launch in flight, one copy in the Tracking Station ----
+        // ---- the map: per launch in flight and the Tracking Station (sets with fall copies) ----
 
         [Fact]
-        public void Map_DrawsAFallPerLaunch_InFlightOnly()
+        public void Map_DrawsAFallPerLaunch_OnlyInASetWithFallCopies()
         {
             var committed = new List<Recording> { MapRec("a", SpanStart, SpanEnd), MapRec("b", CoreStart, CoreEnd) };
-            var ts = SetOf(Unit());
-            var flight = ts.WithFallCopies();
-            Assert.False(GhostMapPresence.IsOverlapRecording(committed[1], 1, committed, ts));
-            Assert.True(GhostMapPresence.IsOverlapRecording(committed[1], 1, committed, flight));
-            Assert.False(GhostMapPresence.IsOverlapRecording(committed[0], 0, committed, flight));
+            var plain = SetOf(Unit());
+            var map = plain.WithFallCopies();
+            Assert.False(GhostMapPresence.IsOverlapRecording(committed[1], 1, committed, plain));
+            Assert.True(GhostMapPresence.IsOverlapRecording(committed[1], 1, committed, map));
+            Assert.False(GhostMapPresence.IsOverlapRecording(committed[0], 0, committed, map));
             Assert.True(GhostMapPresence.ResolveOverlapSchedule(
-                committed[1], 1, committed, flight, out double playbackStart, out double scheduleStart,
+                committed[1], 1, committed, map, out double playbackStart, out double scheduleStart,
                 out double duration, out double cadence, out _));
             Assert.Equal(CoreStart, playbackStart);
             Assert.Equal(Anchor + (CoreStart - SpanStart), scheduleStart);
             Assert.Equal(CoreEnd - CoreStart, duration, 9);
             Assert.Equal(150, cadence);
+        }
+
+        [Fact]
+        public void Map_NonUniformUnitsFall_StaysOneCopy_EvenWithFallCopies()
+        {
+            var committed = new List<Recording> { MapRec("a", SpanStart, SpanEnd), MapRec("b", CoreStart, CoreEnd) };
+            var cut = new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } };
+            var map = SetOf(Unit(cuts: cut)).WithFallCopies();
+            Assert.False(GhostMapPresence.IsOverlapRecording(committed[1], 1, committed, map));
+        }
+
+        // The scenes that draw a map (flight, Tracking Station) build their set with fall copies; the
+        // Space Center has no map and builds it plain.
+        [Fact]
+        public void MapScenes_BuildTheirLoopUnits_WithFallCopies_TheSpaceCenterDoesNot()
+        {
+            string Read(string folder, string file) => System.IO.File.ReadAllText(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", folder, file)).Replace("\r\n", "\n");
+            string ts = Read("Controllers", "ParsekTrackingStation.cs");
+            Assert.Contains("forceFaithful).WithFallCopies();\n                lastLoopUnitSignature = signature;", ts);
+            // The Tracking Station's one-shot startup set matches its per-frame set.
+            string tsStartup = Read("Ghost", "GhostMapPresence.TrackingStationLifecycle.cs");
+            Assert.Contains("forceFaithful).WithFallCopies().WithStandaloneLoopSource(committed);", tsStartup);
+            string flight = Read("Controllers", "ParsekFlightPlaybackHost.cs");
+            Assert.Contains("DockEventGraphCache.GetOrBuild()).WithFallCopies();", flight);
+            Assert.DoesNotContain("WithFallCopies", Read("Controllers", "ParsekKSC.cs"));
         }
 
         [Fact]

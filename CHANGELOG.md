@@ -12,6 +12,8 @@ Not released yet.
 
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
+- **A ghost's map icon menu no longer offers Set As Target in a rewatch**: there is no ship of yours
+  to target from. (REWATCH-GHOST-MENU-NO-TARGET)
 
 ### Changed
 
@@ -102,14 +104,16 @@ Not released yet.
 
 - **Mission Profile rows with nothing under them no longer show a fold triangle** that did
   nothing when clicked. (PROFILE-CARET-ON-CHILDLESS-ROW)
+- **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
+  phase instead of stretching the last one. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
-- **A refused Mission Control Accept now says the failure penalty is more than free funds,**
-  instead of claiming money is already reserved. (CONTRACT-ACCEPT-REFUSAL-WORDING)
-- **The funds hover now adds up to the bar:** held contract penalties get their own line, then
-  the funds free to spend. (FUNDS-TOOLTIP-DOES-NOT-ADD-UP)
+- **Open contracts no longer hold back funds:** only committed future costs are reserved; a
+  failed contract's penalty is paid when it happens. (CONTRACT-PENALTY-HOLD-REMOVED)
+- **The funds and science hover is easier to read:** it has Parsek's solid window background,
+  and Total minus Reserved is the number on the bar. (FUNDS-TOOLTIP-DOES-NOT-ADD-UP)
 - **A flight saved just before leaving the scene is no longer stored twice on disk,** unless it
   was left still falling; new flights only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
 - **An EVA from a high orbit no longer logs a false position-jump warning** for the ship and the
@@ -128,8 +132,10 @@ Not released yet.
   the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
 - **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
   earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
-- **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
-  launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **At the Space Center each launch of a looped mission keeps its falling stage to its impact,**
+  where it explodes, the first flight's too; no launch cuts it. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **The Tracking Station shows a looped mission's falling stage once per launch,**
+  as the flight map does, not one marker for all launches. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**
@@ -141,8 +147,6 @@ Not released yet.
 - **Reverting a flight also undoes its stock rename on a ship that undocked from the renamed one.**
   (VN-REVERT-UNDO-ROW-ON-SPLIT-OFF-GUID)
 - **Regenerate contracts no longer cancels a contract that a committed later flight completes.**
-- **Regenerate contracts is refused when its cancel penalties would spend money a later flight
-  needs,** like the Cancel button. (CHEAT-REGENERATE-SKIPS-FUNDS-RESERVATION)
 - **The debug menu's Max tech no longer makes you buy again the parts you had already bought.**
   (CHEAT-MAX-TECH-PRELEDGER-PARTS)
 - **The debug console's /switch never opens a ghost and asks Merge or Discard first,** like the
