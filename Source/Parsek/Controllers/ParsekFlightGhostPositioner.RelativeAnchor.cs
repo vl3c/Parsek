@@ -19,23 +19,8 @@ namespace Parsek
                 target.SectionIndex,
                 targetUT,
                 out pose,
-                out failure);
-        }
-
-        internal bool TryResolveRecordedRelativeAnchorPose(
-            string recordingId,
-            string anchorRecordingId,
-            int sectionIndex,
-            double targetUT,
-            out ParsekFlight.RelativeAnchorPose pose)
-        {
-            return TryResolveRecordedRelativeAnchorPose(
-                recordingId,
-                anchorRecordingId,
-                sectionIndex,
-                targetUT,
-                out pose,
-                out _);
+                out failure,
+                activeLoopTurnBack);
         }
 
         internal bool TryResolveRecordedRelativeAnchorPose(
@@ -44,7 +29,32 @@ namespace Parsek
             int sectionIndex,
             double targetUT,
             out ParsekFlight.RelativeAnchorPose pose,
-            out RelativeAnchorResolveFailure failure)
+            LoopTurnBack turnBack = default(LoopTurnBack))
+        {
+            return TryResolveRecordedRelativeAnchorPose(
+                recordingId,
+                anchorRecordingId,
+                sectionIndex,
+                targetUT,
+                out pose,
+                out _,
+                turnBack);
+        }
+
+        /// <summary>
+        /// The recorded anchor pose of a Relative section at <paramref name="targetUT"/>. In a loop
+        /// (<paramref name="turnBack"/> active) the pose is turned back with its body's spin when
+        /// the recording whose body-fixed samples built it is drawn turned, so the placement sits
+        /// beside its anchor as drawn (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
+        /// </summary>
+        internal bool TryResolveRecordedRelativeAnchorPose(
+            string recordingId,
+            string anchorRecordingId,
+            int sectionIndex,
+            double targetUT,
+            out ParsekFlight.RelativeAnchorPose pose,
+            out RelativeAnchorResolveFailure failure,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             pose = default(ParsekFlight.RelativeAnchorPose);
             failure = default;
@@ -178,6 +188,8 @@ namespace Parsek
 
             pose.worldPos = anchorPose.WorldPos;
             pose.worldRotation = anchorPose.WorldRotation;
+            TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,
+                ref pose.worldPos, ref pose.worldRotation);
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(
                 recordingId,

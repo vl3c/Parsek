@@ -119,6 +119,7 @@ namespace Parsek
             // the loop-playback path. Same rationale as in
             // IGhostPositioner.InterpolateAndPositionRelative above.
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            BeginLoopTurnBack(state, ut, traj.RecordingId);
             try
             {
                 PositionLoopGhost(state.ghost, traj, ref playbackIdx, ut,
@@ -128,6 +129,7 @@ namespace Parsek
             finally
             {
                 activeBodyFixedShiftSeconds = 0.0;
+                EndLoopTurnBack();
             }
             state.SetInterpolated(interpResult);
             state.playbackIndex = playbackIdx;

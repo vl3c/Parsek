@@ -11,17 +11,28 @@ namespace Parsek
         public readonly Quaternion WorldRotation;
         public readonly int ResolvedSectionIndex;
         public readonly string ResolvedRecordingId;
+        // The recording whose body-fixed (lat/lon/alt) samples the pose was built from, and
+        // their body: the pose rides that body's CURRENT rotation, so a looped replay that draws
+        // that recording turned back with its orbit turns this pose with it (todo
+        // LOOP-BODY-FIXED-PHASE-MISMATCH). Null for a pose from an inertial (orbital checkpoint)
+        // section or a live vessel; a Relative composition carries its parent's.
+        public readonly string BodyFixedRecordingId;
+        public readonly string BodyFixedBodyName;
 
         public AnchorPose(
             Vector3d worldPos,
             Quaternion worldRotation,
             int resolvedSectionIndex,
-            string resolvedRecordingId = null)
+            string resolvedRecordingId = null,
+            string bodyFixedRecordingId = null,
+            string bodyFixedBodyName = null)
         {
             WorldPos = worldPos;
             WorldRotation = TrajectoryMath.SanitizeQuaternion(worldRotation);
             ResolvedSectionIndex = resolvedSectionIndex;
             ResolvedRecordingId = resolvedRecordingId;
+            BodyFixedRecordingId = bodyFixedRecordingId;
+            BodyFixedBodyName = bodyFixedBodyName;
         }
     }
 
@@ -1504,7 +1515,9 @@ namespace Parsek
                 Vector3d.Lerp(beforeWorld, afterWorld, t),
                 worldRotation,
                 resolvedSectionIndex,
-                resolvedRecordingId);
+                resolvedRecordingId,
+                resolvedRecordingId,
+                before.bodyName);
             if (IsFinite(pose.WorldPos) && IsFinite(pose.WorldRotation))
                 return true;
 
@@ -1589,7 +1602,8 @@ namespace Parsek
                 return false;
             }
 
-            pose = new AnchorPose(worldPos, worldRotation, sectionIndex, recording.RecordingId);
+            pose = new AnchorPose(worldPos, worldRotation, sectionIndex, recording.RecordingId,
+                parentPose.BodyFixedRecordingId, parentPose.BodyFixedBodyName);
             return true;
         }
 
@@ -1855,7 +1869,9 @@ namespace Parsek
                 Vector3d.Lerp(beforeWorld, afterWorld, t),
                 worldRotation,
                 resolvedSectionIndex,
-                resolvedRecordingId);
+                resolvedRecordingId,
+                resolvedRecordingId,
+                before.bodyName);
             if (IsFinite(pose.WorldPos) && IsFinite(pose.WorldRotation))
                 return true;
 
@@ -1896,7 +1912,8 @@ namespace Parsek
             Quaternion bodyRotation = ResolveBodyWorldRotation(context, point);
             Quaternion surfaceRotation = TrajectoryMath.SanitizeQuaternion(point.rotation);
             Quaternion worldRotation = TrajectoryMath.PureMultiply(bodyRotation, surfaceRotation);
-            pose = new AnchorPose(worldPos, worldRotation, resolvedSectionIndex, resolvedRecordingId);
+            pose = new AnchorPose(worldPos, worldRotation, resolvedSectionIndex, resolvedRecordingId,
+                resolvedRecordingId, point.bodyName);
             if (IsFinite(pose.WorldPos) && IsFinite(pose.WorldRotation))
                 return true;
 

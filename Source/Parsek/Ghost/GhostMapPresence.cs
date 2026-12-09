@@ -1244,6 +1244,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The loop turn-back of the ghost map vessel's recording sampled at
+        /// <paramref name="sampleUT"/> (<see cref="GhostPlaybackLogic.ResolveSampleLoopTurnBack"/>
+        /// over the committed list, the index space this class keys on). Default (nothing turned)
+        /// for a recording sampled at the live UT.
+        /// </summary>
+        internal static LoopTurnBack ResolveCommittedSampleLoopTurnBack(
+            int index, double liveUT, double sampleUT, GhostPlaybackLogic.LoopUnitSet units,
+            LoopTurnBackBodiesCache cache)
+        {
+            return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                index, liveUT, sampleUT, RecordingStore.CommittedRecordings, units, cache);
+        }
+
+        /// <summary>
         /// Map icons step 10: the icon-carrier view of one ghost map vessel
         /// (<see cref="GhostIconCarrier.Member"/>): its committed index, the replayed vessel it
         /// shares its icon with (a looped recording's chain, or a mission loop unit's descent set)

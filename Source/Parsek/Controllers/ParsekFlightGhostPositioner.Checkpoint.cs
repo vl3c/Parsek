@@ -150,10 +150,21 @@ namespace Parsek
             if (allowActivation && !ghost.activeSelf)
                 ghost.SetActive(true);
 
+            // Loop turn-back only (the phasing knob never shifted checkpoint frames): a frame on
+            // an orbit-only body is turned back by the replay offset so it sits on the conic the
+            // same section draws from its orbit. Identity outside a loop.
+            double shiftBefore = ResolveBodyFixedTurnBackOnlySeconds(bodyBefore);
+            double shiftAfter = ReferenceEquals(bodyAfter, bodyBefore)
+                ? shiftBefore
+                : ResolveBodyFixedTurnBackOnlySeconds(bodyAfter);
+            double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                before.longitude, shiftBefore, bodyBefore);
+            double lonAfterShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                after.longitude, shiftAfter, bodyAfter);
             Vector3d posBefore = bodyBefore.GetWorldSurfacePosition(
-                before.latitude, before.longitude, before.altitude);
+                before.latitude, lonBeforeShifted, before.altitude);
             Vector3d posAfter = bodyAfter.GetWorldSurfacePosition(
-                after.latitude, after.longitude, after.altitude);
+                after.latitude, lonAfterShifted, after.altitude);
             Vector3d interpolatedPos = Vector3d.Lerp(posBefore, posAfter, t);
             if (double.IsNaN(interpolatedPos.x) || double.IsNaN(interpolatedPos.y) || double.IsNaN(interpolatedPos.z))
                 interpolatedPos = posBefore;
@@ -221,7 +232,8 @@ namespace Parsek
             }
 
             Quaternion pointRot = Quaternion.Slerp(before.rotation, after.rotation, t);
-            pointRot = TrajectoryMath.SanitizeQuaternion(pointRot);
+            pointRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                TrajectoryMath.SanitizeQuaternion(pointRot), shiftBefore, bodyBefore);
             host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
             {
                 ghost = ghost,
@@ -232,10 +244,10 @@ namespace Parsek
                 bodyBefore = bodyBefore,
                 bodyAfter = bodyAfter,
                 latBefore = before.latitude,
-                lonBefore = before.longitude,
+                lonBefore = lonBeforeShifted,
                 altBefore = before.altitude,
                 latAfter = after.latitude,
-                lonAfter = after.longitude,
+                lonAfter = lonAfterShifted,
                 altAfter = after.altitude,
                 t = t,
                 pointUT = playbackUT,

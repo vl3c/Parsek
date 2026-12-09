@@ -85,18 +85,30 @@ namespace Parsek
                     "first debris ghost render recId=" + (target.RecordingId ?? "<null>"));
             }
             // ---- /Trace-Sep ----
-            InterpolateAndPosition(
-                state.ghost,
-                target.Section.bodyFixedFrames,
-                null,
-                ref absolutePlaybackIdx,
-                playbackUT,
-                index * 10000,
-                out InterpolationResult interpResult,
-                allowActivation: ParsekFlight.ShouldAutoActivateGhost(state),
-                skipOrbitSegments: true,
-                recordingId: target.RecordingId,
-                sectionIndex: target.SectionIndex);
+            // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the primary is the Relative
+            // section's body-fixed shadow, so it turns iff the section's anchor (the parent) is
+            // drawn turned, and the debris stays beside its parent.
+            InterpolationResult interpResult;
+            BeginRelativeLoopTurnBack(state, playbackUT, target.RecordingId, target.Section);
+            try
+            {
+                InterpolateAndPosition(
+                    state.ghost,
+                    target.Section.bodyFixedFrames,
+                    null,
+                    ref absolutePlaybackIdx,
+                    playbackUT,
+                    index * 10000,
+                    out interpResult,
+                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state),
+                    skipOrbitSegments: true,
+                    recordingId: target.RecordingId,
+                    sectionIndex: target.SectionIndex);
+            }
+            finally
+            {
+                EndLoopTurnBack();
+            }
             state.playbackIndex = absolutePlaybackIdx;
             // ---- Trace-Sep: log debris playback positioning + bracketing samples ----
             if (traceEnabled

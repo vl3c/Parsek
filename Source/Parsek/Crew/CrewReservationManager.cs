@@ -138,7 +138,7 @@ namespace Parsek
                 ParsekLog.Info("CrewReservation",
                     $"SwapReservedCrewInFlight skipped: active vessel pid={activePid} " +
                     "is a Parsek-spawned vessel (crew already set by spawn path)");
-                RemoveReservedEvaVessels(spawnedPids);
+                RemoveReservedEvaVessels(ers, spawnedPids);
                 return 0;
             }
 
@@ -274,7 +274,7 @@ namespace Parsek
                 ParsekLog.ScreenMessage(swapMessage, ReservedCrewSwapMessageSeconds);
             }
 
-            RemoveReservedEvaVessels(spawnedPids);
+            RemoveReservedEvaVessels(ers, spawnedPids);
 
             return swapCount;
         }
@@ -739,17 +739,27 @@ namespace Parsek
         /// <summary>
         /// Removes EVA vessels whose crew is reserved (in the replacements dict).
         /// Reserved crew on EVA are separate vessels, not in ActiveVessel.parts.
-        /// Removing them prevents duplicates at ghost EndUT spawn.
+        /// Removing them prevents duplicates at ghost EndUT spawn: a stale EVA vessel a
+        /// revert or rewind save still carries, while the recording that will spawn the
+        /// kerbal at its end has not ended yet (bug #26). An EVA vessel that is the live
+        /// continuation of a committed recording that has already ended (the kerbal left
+        /// floating when the player went to the Space Center) is the kerbal himself, not a
+        /// duplicate, and is kept (todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA).
         /// </summary>
-        private static void RemoveReservedEvaVessels(HashSet<uint> spawnedPids = null)
+        private static void RemoveReservedEvaVessels(
+            IReadOnlyList<Recording> ers = null, HashSet<uint> spawnedPids = null)
         {
+            // [Phase 3] ERS-routed: see Phase 3 comment on BuildSpawnedVesselPidSet
+            // usage above; same reasoning applies here.
+            if (ers == null)
+                ers = EffectiveState.ComputeERS();
             // Bug #233: build set of PIDs spawned by committed recordings so we
             // don't delete EVA vessels that Parsek intentionally created.
             // Accept pre-built set to avoid redundant iteration when caller already has one.
             if (spawnedPids == null)
-                // [Phase 3] ERS-routed: see Phase 3 comment on BuildSpawnedVesselPidSet
-                // usage above; same reasoning applies here.
-                spawnedPids = BuildSpawnedVesselPidSet(EffectiveState.ComputeERS());
+                spawnedPids = BuildSpawnedVesselPidSet(ers);
+            double currentUT = Planetarium.GetUniversalTime();
+            int liveContinuationKept = 0;
 
             int evaRemoved = 0;
             int loadedKept = 0;
@@ -778,9 +788,25 @@ namespace Parsek
                 }
 
                 string evaCrewName = GetEvaCrewName(vessel);
-                if (!ShouldRemoveEvaVessel(true, evaCrewName, crewReplacements,
-                    vessel.persistentId, spawnedPids))
+                string evaGuid = vessel.id != Guid.Empty ? vessel.id.ToString("N") : null;
+                bool liveContinuation = false;
+                if (crewReplacements.ContainsKey(evaCrewName ?? "")
+                    && IsLiveContinuationOfEndedRecording(
+                        ers, vessel.persistentId, evaGuid, currentUT,
+                        out string continuedRecordingId, out double continuedEndUT))
                 {
+                    liveContinuation = true;
+                    liveContinuationKept++;
+                    CrewLog($"Kept reserved EVA vessel '{evaCrewName}' (pid={vessel.persistentId}) - " +
+                        $"live continuation of committed recording {continuedRecordingId} " +
+                        $"(ended UT={continuedEndUT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}, " +
+                        $"now UT={currentUT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)})");
+                }
+                if (!ShouldRemoveEvaVessel(true, evaCrewName, crewReplacements,
+                    vessel.persistentId, spawnedPids, liveContinuation))
+                {
+                    if (liveContinuation)
+                        continue;
                     if (crewReplacements.ContainsKey(evaCrewName ?? ""))
                         pidKept++;
                     continue;
@@ -810,6 +836,8 @@ namespace Parsek
                 CrewLog($"Kept {loadedKept} loaded EVA vessel(s) (in physics bubble)");
             if (pidKept > 0)
                 CrewLog($"Kept {pidKept} EVA vessel(s) (matched committed recording PID)");
+            if (liveContinuationKept > 0)
+                CrewLog($"Kept {liveContinuationKept} reserved EVA vessel(s) (live continuation of an ended committed recording)");
 
             if (evaRemoved > 0)
             {

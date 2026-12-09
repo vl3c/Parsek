@@ -309,6 +309,28 @@ namespace Parsek.Tests
             Assert.Equal(expected, MissionPhaseAnalyzer.ExcludedSpanOverlaps(spans, 10.0, 10.52));
         }
 
+        // catches (todo FRM-2-FIRST-ORBIT-GROUP-START-MOVED): the first phase reaching back over
+        // more than a recorder start gap (a points-only ascent before the first conic), or not
+        // reaching back over a child line's half-second separation gap.
+        [Theory]
+        [InlineData(10.0, 10.52, true)]
+        [InlineData(10.0, 12.0, true)]
+        [InlineData(10.0, 12.01, false)]
+        [InlineData(81.16, 281.16, false)]
+        [InlineData(10.52, 10.52, false)]
+        public void HeadReachesLineStart_OnlyOverARecorderStartGap(double lineStart, double headStart, bool expected)
+        {
+            Assert.Equal(expected, MissionPhaseAnalyzer.HeadReachesLineStart(
+                lineStart, headStart, new List<ProfileSpan>()));
+        }
+
+        [Fact]
+        public void HeadReachesLineStart_NotOverAnExcludedSpan()
+        {
+            Assert.False(MissionPhaseAnalyzer.HeadReachesLineStart(
+                10.0, 10.52, new List<ProfileSpan> { new ProfileSpan(10.1, 10.3) }));
+        }
+
         // catches: a launch to orbit read as anything but Prelaunch -> Ascent -> Circularization
         // -> Orbit, with the circularization burn timed by its engine.
         [Fact]

@@ -1829,8 +1829,9 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   decouple is now refused, 30 -> 28 measured of 77 coasts over the fixtures), revolutions on
   flown time on every tier, (iv)'s ground ends equal to (iii)'s, the free return rule of 4.8.4,
   the partner's line read through the effective state and the launch guid (4.5), and the first
-  phase reaching back to the line's start (a child line's first half second before its first
-  section). `BodyFactsRotationPeriodGateTests` reads the compiled IL.
+  phase reaching back to the line's start over a recorder start gap of at most 2 s (a child
+  line's first half second before its first section; a longer lead, such as a points-only ascent
+  before the first conic, stays outside the first phase, todo FRM-2-FIRST-ORBIT-GROUP-START-MOVED). `BodyFactsRotationPeriodGateTests` reads the compiled IL.
 
 ## 11. Tests
 

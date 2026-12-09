@@ -475,6 +475,7 @@ namespace Parsek
                 || ctx.activeReFlyMarker != null;
 
             frameFlags = flags;
+            loopTurnBackCache.BeginFrame();
             for (int i = 0; i < trajectories.Count; i++)
             {
                 trajectoriesIterated++;
@@ -482,6 +483,7 @@ namespace Parsek
                     i, trajectories[i], flags[i], trajectories, ctx,
                     suppressGhosts, suppressVisualFx, ref ghostsProcessed);
             }
+            EndLoopTurnBackScope();
             frameFlags = null;
 
             CompletePlaybackFrame(
@@ -505,6 +507,7 @@ namespace Parsek
             bool suppressVisualFx,
             ref int ghostsProcessed)
         {
+            EndLoopTurnBackScope();
             // Disabled/suppressed: destroy any active ghost before skipping.
             // Bug #433: only the PlaybackEnabled=false cause is career-neutral, so
             // only that cause must still fire PlaybackCompleted at past-end — the
@@ -588,6 +591,7 @@ namespace Parsek
 
             GhostPlaybackState state;
             ghostStates.TryGetValue(i, out state);
+            BeginLoopTurnBackScope(i, traj, trajectories, ctx.currentUT);
             bool ghostActive = HasLoadedGhostVisuals(state);
             if (ghostActive) ghostsProcessed++;
 

@@ -85,6 +85,10 @@ namespace Parsek
         private readonly GhostMapPlacementResolver placementResolver =
             new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
 
+        // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
+        private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
+            new LoopTurnBackBodiesCache();
+
         // Slice (iii) TS port: reusable per-recording head-UT buffer for the per-instance overlap marker
         // branch (mirror of ParsekFlightMapMarkers.overlapHeadUtBuffer). Cleared (not reallocated) per overlap recording inside
         // GhostMapPresence.TryGetLiveOverlapHeadUTs, so drawing N markers on the one shared polyline in the
@@ -780,6 +784,7 @@ namespace Parsek
             // Phase F: the per-frame cached Mission loop-unit set (built by DriveMissionLoopUnits in
             // Update, never rebuilt here). Empty => the substitution below is inert.
             var loopUnits = cachedLoopUnits;
+            markerLoopTurnBackCache.BeginFrame();
 
             bool traceOn = MapRenderTrace.IsEnabled;
             for (int i = 0; i < committed.Count; i++)
@@ -859,7 +864,7 @@ namespace Parsek
                     for (int hi = 0; hi < tsOverlapHeadUtBuffer.Count; hi++)
                     {
                         var (cycle, headUT) = tsOverlapHeadUtBuffer[hi];
-                        if (DrawOneTsOverlapInstanceMarker(i, committed, rec, headUT, cycle))
+                        if (DrawOneTsOverlapInstanceMarker(i, committed, rec, headUT, cycle, currentUT))
                             instancesDrawn++;
                     }
                     summary.Candidates += instancesDrawn > 1 ? instancesDrawn - 1 : 0;
@@ -894,7 +899,7 @@ namespace Parsek
                         true, rec, i, currentUT, loopUnits,
                         out double tsBoundarySecondaryUT, out long tsBoundarySecondaryCycle)
                     && DrawOneTsOverlapInstanceMarker(
-                        i, committed, rec, tsBoundarySecondaryUT, tsBoundarySecondaryCycle))
+                        i, committed, rec, tsBoundarySecondaryUT, tsBoundarySecondaryCycle, currentUT))
                 {
                     summary.Drawn++;
                 }
@@ -1006,7 +1011,9 @@ namespace Parsek
                         out sampledPoint,
                         out resolveReason,
                         out GhostMapPlacementResolver.PlacementRefusal tsRefusal,
-                        tsBodyFixedShift);
+                        tsBodyFixedShift,
+                        GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                            i, currentUT, effUT, committed, loopUnits, markerLoopTurnBackCache));
                     if (resolved)
                     {
                         atmosCachedIndices[i] = cached;
@@ -1416,7 +1423,7 @@ namespace Parsek
         /// </summary>
         private bool DrawOneTsOverlapInstanceMarker(
             int recordingIndex, IReadOnlyList<Recording> committed, Recording rec,
-            double headUT, long cycle)
+            double headUT, long cycle, double currentUT)
         {
             if (rec == null || committed == null
                 || recordingIndex < 0 || recordingIndex >= committed.Count)
@@ -1438,7 +1445,11 @@ namespace Parsek
             int cached = -1;
             if (!TryResolveRecordingWorldPosition(
                     rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
-                    out GhostMapPlacementResolver.PlacementRefusal refusal)
+                    out GhostMapPlacementResolver.PlacementRefusal refusal,
+                    0.0,
+                    GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                        recordingIndex, currentUT, headUT, committed,
+                        cachedLoopUnits, markerLoopTurnBackCache))
                 && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(refusal, polylineOwnsPhase: true))
                 return false;
 
@@ -2048,11 +2059,12 @@ namespace Parsek
             out TrajectoryPoint sampledPoint,
             out string reason,
             out GhostMapPlacementResolver.PlacementRefusal refusal,
-            double bodyFixedShiftSeconds = 0.0)
+            double bodyFixedShiftSeconds = 0.0,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             bool placed = placementResolver.TryResolve(
                 recording, recordingIndex, currentUT, bodyFixedShiftSeconds, ref cachedIndex,
-                out GhostMapPlacementResolver.GhostMapPlacement placement);
+                out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
             worldPos = placement.WorldPos;
             body = placement.Body;
             sampledPoint = placement.Sampled;

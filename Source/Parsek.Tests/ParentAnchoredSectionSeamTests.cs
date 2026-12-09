@@ -144,7 +144,7 @@ namespace Parsek.Tests
             TrajectoryPoint after = traj.Points[2];
 
             Assert.True(FlatPointFrameDispatch.TryDispatchEndpoints(
-                traj.TrackSections, ref before, ref after, out int substituted));
+                traj.TrackSections, ref before, ref after, out int substituted, out _, out _));
             Assert.Equal(1, substituted);
             Assert.Equal(1.0, before.latitude);
             Assert.Equal(2.0, before.longitude);

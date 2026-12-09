@@ -262,6 +262,7 @@ namespace Parsek
                 spawnedAtSeatDismount = ShouldMarkSpawnedAtChainSeam(flags.isSeatDismountSuccessor, lifecycle),
                 audioPaused = ghostAudioPaused
             };
+            StampNewStateLoopTurnBack(state);
 
             if (state.spawnedAtChainSeam)
             {
