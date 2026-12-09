@@ -141,15 +141,17 @@ namespace Parsek
 
         /// <summary>
         /// The click-reservation layer of the decision (committed-value rule, design 3.13 rule
-        /// 3, ruling L1.3): Accept / Decline of an Offered contract and Cancel of an Active one
-        /// are refused when, in a pool with a committed cost ahead, the click would leave the
-        /// spendable amount below <c>min(0, spendable)</c> (<see cref="ClickReservation"/>). A
-        /// committed accept or resolution keeps precedence (its block already covers the
-        /// buttons); a slot block keeps its kind and gains a refused Decline. Stock first, as
-        /// for purchases: a click stock itself refuses (Accept at the active-contract limit,
-        /// a contract that cannot be declined or cancelled) is left to stock, with no Parsek
-        /// heading or reason. Blocked, never marked: the detail-panel reason is the
-        /// annotation. A null or inert reserve input changes nothing.
+        /// 3, ruling L1.3): Decline of an Offered contract is refused when, in a pool with a
+        /// committed cost ahead, its penalty would leave the spendable amount below
+        /// <c>min(0, spendable)</c> (<see cref="ClickReservation"/>). Accept and Cancel are
+        /// never refused here (owner ruling 2026-12-09): Accept only pays an advance, open
+        /// contracts' fail penalties are not held, and a Cancel's charge lands on the pool like
+        /// a failure and is floored into debt by the walk (design 3.13 part 4). A committed
+        /// accept or resolution keeps precedence (its block already covers the buttons); a
+        /// slot block keeps its kind and gains a refused Decline. Stock first, as for
+        /// purchases: a Decline stock itself refuses is left to stock, with no Parsek heading
+        /// or reason. Blocked, never marked: the detail-panel reason is the annotation. A null
+        /// or inert reserve input changes nothing.
         /// </summary>
         internal static StockUiDecoration ApplyClickReserve(StockUiDecoration d, string contractKey,
             Contract.State state, double currentUT, ContractReserveInput reserve)
@@ -160,46 +162,18 @@ namespace Parsek
                               || d.Kind == StockUiDecorationKind.ContractResolution))
                 return d;
 
-            double rep = reserve.CurrentReputation;
-            if (state == Contract.State.Offered)
+            if (state != Contract.State.Offered || !reserve.StockAllowsDecline)
+                return d;
+            var decline = ClickReservation.EvaluateContractClick(reserve.Snapshot,
+                ClickReservation.DeclineEffect(reserve.RepLossDeclined, reserve.CurrentReputation));
+            if (!decline.Refused) return d;
+            if (d.Blocked && d.Kind == StockUiDecorationKind.ContractSlot)
             {
-                var accept = reserve.StockAllowsAccept
-                    ? ClickReservation.EvaluateContractClick(reserve.Snapshot, ClickReservation.EffectOf(
-                        ContractClick.Accept, reserve.Money, currentUT, reserve.RepLossDeclined, rep, false))
-                    : default(ContractClickRefusal);
-                var decline = reserve.StockAllowsDecline
-                    ? ClickReservation.EvaluateContractClick(reserve.Snapshot, ClickReservation.EffectOf(
-                        ContractClick.Decline, reserve.Money, currentUT, reserve.RepLossDeclined, rep, false))
-                    : default(ContractClickRefusal);
-                if (d.Blocked && d.Kind == StockUiDecorationKind.ContractSlot)
-                {
-                    if (!decline.Refused) return d;
-                    d.ReserveButtons |= StockUiReserveButtons.Decline;
-                    d.Why = (d.Why ?? "") + " " + ClickReservationGate.ContractReason(decline, ContractClick.Decline);
-                    return d;
-                }
-                if (!accept.Refused && !decline.Refused) return d;
-                var buttons = StockUiReserveButtons.None;
-                if (accept.Refused) buttons |= StockUiReserveButtons.Accept;
-                if (decline.Refused) buttons |= StockUiReserveButtons.Decline;
-                string why = accept.Refused ? ClickReservationGate.ContractReason(accept, ContractClick.Accept) : null;
-                if (decline.Refused)
-                {
-                    string declineWhy = ClickReservationGate.ContractReason(decline, ContractClick.Decline);
-                    why = why == null ? declineWhy : why + " " + declineWhy;
-                }
-                return ReserveDecoration(d, buttons, why);
+                d.ReserveButtons |= StockUiReserveButtons.Decline;
+                d.Why = (d.Why ?? "") + " " + ClickReservationGate.DeclineReason(decline);
+                return d;
             }
-            if (state == Contract.State.Active)
-            {
-                if (!reserve.StockAllowsCancel) return d;
-                bool counted = !string.IsNullOrEmpty(contractKey) && reserve.Snapshot.CountedContractKeys.Contains(contractKey);
-                var cancel = ClickReservation.EvaluateContractClick(reserve.Snapshot, ClickReservation.EffectOf(
-                    ContractClick.Cancel, reserve.Money, currentUT, reserve.RepLossDeclined, rep, counted));
-                if (!cancel.Refused) return d;
-                return ReserveDecoration(d, StockUiReserveButtons.Cancel, ClickReservationGate.ContractReason(cancel, ContractClick.Cancel));
-            }
-            return d;
+            return ReserveDecoration(d, StockUiReserveButtons.Decline, ClickReservationGate.DeclineReason(decline));
         }
 
         private static StockUiDecoration ReserveDecoration(StockUiDecoration d, StockUiReserveButtons buttons, string why)
@@ -227,13 +201,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when the decision refuses Accept, for either reason: the greyed Accept, the
-        /// <c>Contract.Accept</c> backstop and Contract Configurator's <c>CanAccept</c> all read this.
+        /// True when the decision refuses Accept, for either reason (a committed accept, or a
+        /// slot the committed timeline needs): the greyed Accept, the <c>Contract.Accept</c>
+        /// backstop and Contract Configurator's <c>CanAccept</c> all read this. The click
+        /// reservation never refuses an Accept (owner ruling 2026-12-09).
         /// </summary>
         internal static bool BlocksAccept(StockUiDecoration decoration)
         {
-            return BlocksAcceptAndDecline(decoration) || BlocksAcceptForSlot(decoration)
-                || (decoration.Blocked && (decoration.ReserveButtons & StockUiReserveButtons.Accept) != 0);
+            return BlocksAcceptAndDecline(decoration) || BlocksAcceptForSlot(decoration);
         }
 
         /// <summary>
@@ -246,12 +221,11 @@ namespace Parsek
                 || (decoration.Blocked && (decoration.ReserveButtons & StockUiReserveButtons.Decline) != 0);
         }
 
-        /// <summary>True when the decision greys out Cancel (a committed resolution, or the
-        /// click reservation).</summary>
+        /// <summary>True when the decision greys out Cancel (a committed resolution). The click
+        /// reservation never refuses a Cancel (owner ruling 2026-12-09).</summary>
         internal static bool BlocksCancel(StockUiDecoration decoration)
         {
-            return decoration.Blocked && (decoration.Kind == StockUiDecorationKind.ContractResolution
-                || (decoration.ReserveButtons & StockUiReserveButtons.Cancel) != 0);
+            return decoration.Blocked && decoration.Kind == StockUiDecorationKind.ContractResolution;
         }
 
         /// <summary>
@@ -412,21 +386,15 @@ namespace Parsek
     }
 
     /// <summary>What the click-reservation layer of a Mission Control decision reads for
-    /// one contract: the snapshot at now, the contract's stock money, stock's
-    /// <c>RepLossDeclined</c> and the reputation the curve is applied at.</summary>
+    /// one contract: the snapshot at now, stock's <c>RepLossDeclined</c> and the reputation
+    /// the curve is applied at.</summary>
     internal sealed class ContractReserveInput
     {
         internal ClickReservationSnapshot Snapshot;
-        internal ContractMoney Money;
         internal double RepLossDeclined;
         internal double CurrentReputation;
-        /// <summary>Stock itself allows Accept now (<c>MissionControl.RefreshUIControls</c>: the
-        /// active-contract count is under the limit). Stock first: the reservation refuses only
-        /// a click stock would allow.</summary>
-        internal bool StockAllowsAccept = true;
-        /// <summary>Stock's <c>Contract.CanBeDeclined()</c>.</summary>
+        /// <summary>Stock's <c>Contract.CanBeDeclined()</c>. Stock first: the reservation
+        /// refuses only a Decline stock would allow.</summary>
         internal bool StockAllowsDecline = true;
-        /// <summary>Stock's <c>Contract.CanBeCancelled()</c>.</summary>
-        internal bool StockAllowsCancel = true;
     }
 }

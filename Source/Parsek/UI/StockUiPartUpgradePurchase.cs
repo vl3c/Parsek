@@ -13,8 +13,8 @@ namespace Parsek
     /// -> <c>PartUpgradeHandler.SetUnlocked</c> + <c>GameEvents.OnPartUpgradePurchased</c>,
     /// on which stock's Funding charges the upgrade's <c>entryCost</c>. Two refusals, one
     /// decision: an upgrade the committed timeline buys later (the walk would charge it
-    /// twice), and an upgrade whose price would dig into what later costs and open contract
-    /// penalties need (committed-value rule 3). The tooltip greys its purchase button and
+    /// twice), and an upgrade whose price would dig into what later costs need
+    /// (committed-value rule 3). The tooltip greys its purchase button and
     /// says why; the backstop on <c>onPurchaseUpgrade</c> refuses with the same text. The
     /// state half is <c>KspStatePatcher.PatchUnlockedUpgrades</c>.
     /// </summary>
@@ -64,7 +64,7 @@ namespace Parsek
         /// <summary>
         /// Pure: the click-reservation layer (committed-value rule 3), as for a part: an
         /// upgrade no committed purchase blocks is refused when buying it now would spend funds
-        /// a later cost, or an open contract's penalty while such a cost lies ahead, needs.
+        /// a later cost needs.
         /// </summary>
         internal static Decision LayerReserve(Decision d, PurchaseRefusal r)
         {

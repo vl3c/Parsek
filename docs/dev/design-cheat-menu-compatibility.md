@@ -17,9 +17,9 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    contract whose result your timeline already holds (completed, failed or cancelled by a
    committed flight later) cannot be completed from the debug menu.
 3. **Regenerate contracts does nothing while an Active contract has a result your timeline
-   already holds,** or while the cancel penalties of all your Active contracts together would
-   spend money or reputation a committed later cost needs. The same blocked dialog and reason as
-   the stock Cancel button say why.
+   already holds.** The same blocked dialog and reason as the stock Cancel button say why. Its
+   cancels are not judged against the money held for later costs (owner ruling 2026-12-09, as for
+   the Cancel button): a penalty that takes money a later cost needs is carried as a debt.
 4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
    removes that kerbal, unless a committed flight carried them; then they come back exactly as made
    (trait, level, courage, stupidity, veteran, badass), also when stock's applicant pool has since
@@ -127,7 +127,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
 | Max tech | `Patches/FreeTechUnlockCapturePatch.cs` (`BuildPrefixState`, `RestorePurchasedParts`) |
-| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`, `EvaluateRebuildReserve`) |
+| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys), `Crew/KerbalsModule.Roster.cs` (`PromoteReachedCommittedHires`: made again, or a same-named applicant given the made stats) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake`; gravity changed by another path: `GravityHackDetector.CheckBodyGravity` at every recording start (`FlightRecorder.StartRecording`), log only |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |

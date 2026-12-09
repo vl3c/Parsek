@@ -454,6 +454,22 @@ that covers their UT. Phases tile the line at each level. Endings that are not a
 destroyed during ascent or descent ends that phase with `End: Destroyed` (and an `Impact` phase when
 it fell from space); a breakup with survivors is an event whose survivors' lines open there.
 
+The line's two ends. The first phase reaches back to the line's start only over a recorder start gap
+of at most 2 s (a child line's first half second before its first section); a longer lead, such as a
+points-only ascent before the first conic, stays outside it. A recorded conic past the last section
+with no section of its own (the coast a takeover made recorded history when a later mission docked
+with the vessel) is read as an on-rails coast section, as its predicted conic was before the takeover:
+only an on-rails vessel follows a conic. The last phase then reaches on to the line's end unless flown
+data (in practice flat points) lies more than 2 s past the last section: such a tail is flown time no
+section carries and becomes its own `In space` phase, and its own map line group, so a stretch flown
+after the parking orbit is never shown as part of the orbit. A dock inside that tail still opens a
+`Docked` phase up to its undock or the line's end, and a `Docked` phase begun before the tail runs on
+to its undock; the rest of the tail is `In space`. A tail with no data stays the last phase's however
+long it is: a line's end is often stamped past its data (a vessel destroyed while on rails, a landed
+chain piece with no samples), and the vessel was still doing what its last section shows. Neither end
+reaches over an excluded span (todo FRM-2-FIRST-ORBIT-GROUP-START-MOVED,
+PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL).
+
 EVA lines skip strata (c) and (d): a kerbal is not a vessel the orbit rules describe (versions 2 and
 3 of the split rules exclude EVA for the same reason). Their own rules: `EVA` in space, `On the
 surface (EVA)` from a touchdown, `Jetpack flight` for a surface-to-surface hop, then `Boarded:
@@ -1831,7 +1847,11 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   the partner's line read through the effective state and the launch guid (4.5), and the first
   phase reaching back to the line's start over a recorder start gap of at most 2 s (a child
   line's first half second before its first section; a longer lead, such as a points-only ascent
-  before the first conic, stays outside the first phase, todo FRM-2-FIRST-ORBIT-GROUP-START-MOVED). `BodyFactsRotationPeriodGateTests` reads the compiled IL.
+  before the first conic, stays outside the first phase, todo FRM-2-FIRST-ORBIT-GROUP-START-MOVED),
+  and its mirror at the line's end: flown data more than 2 s past the last section is its own `In
+  space` phase, while a tail with no data stays the last phase's and a recorded conic with no
+  section (a takeover's kept coast) is read as a coast section (4.3, "The line's two ends"; todo
+  PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL). `BodyFactsRotationPeriodGateTests` reads the compiled IL.
 
 ## 11. Tests
 
