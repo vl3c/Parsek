@@ -41,7 +41,9 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    the recording: a seam section where it leaves the vessel without a recorded state until the
    unpack, so no split lands inside the jump and split rules 1 and 2 never cut beside it; and,
    across bodies, a `CrossBodyTeleport` segment event, so split rule 4 never reads the body
-   change as a transfer (section 6).
+   change as a transfer (section 6). Only another mod's direct call can move the recorded
+   vessel to another body: Parsek's own movers (`PlaceBeside`, a Real Spawn Control placement)
+   stay on one body.
 10. Every other action of the menu is allowed as stock does it (section 3).
 
 ## 2. Traced scenarios
@@ -169,7 +171,11 @@ with the cheat on, then a route analysis that reads `harvest-free-inputs-cheat`.
   CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, owner choice "Fix it with a teleport marker") the
   recorder writes a `SegmentEventType.CrossBodyTeleport` marker on every recorded cross-body
   outcome (`CrossBodyTeleportMarker`, on rails and off), and rule 4 reads it as a teleport fence
-  (`design-split-rule-v4.md` 3.1 FENCE): no SOI reach, no fact read across it. Rule 3 is frozen
+  (`design-split-rule-v4.md` 3.1 FENCE): no SOI reach, no fact read across it. The writer in
+  practice is another mod calling `FlightGlobals.SetShipOrbit*` on the active vessel. A Real
+  Spawn Control placement never writes it: `TimeJumpPlacement.EvaluateGates` refuses a body change
+  at the click, and `TimeJumpManager.Placement` passes the reference body it has already set on
+  the orbit as `oldBody`, so the recorder never sees a body change there. Rule 3 is frozen
   and every new recording is stamped 4, so it never sees the marker; recordings made before the
   marker carry none and keep their judgment. Still open: the Mission Profile and the map line
   groups read the marked body change as an SOI change (todo

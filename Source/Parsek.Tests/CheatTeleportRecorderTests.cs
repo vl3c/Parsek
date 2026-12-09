@@ -464,7 +464,8 @@ namespace Parsek.Tests
 
         // catches: the off-rails teleport's marker left in the recorder buffer while an active
         // tree recording exists (the mid-flight serialization flush does not move segment
-        // events, so an F5 would miss it), or written unsorted / not marked dirty.
+        // events, so an F5 would miss it), or written unsorted / not marked dirty. The
+        // time-jump cause pins the defensive token only: no placement crosses bodies.
         [Fact]
         public void CrossBodyMarker_OffRails_GoesStraightOntoTheActiveTreeRecording()
         {

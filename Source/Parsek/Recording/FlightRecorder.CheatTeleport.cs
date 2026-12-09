@@ -169,7 +169,11 @@ namespace Parsek
     /// SOI crossing; only this marker tells them apart. Split rule version 4 reads it as a
     /// teleport fence (SplitRuleV4.TeleportFences), so the body change is never read
     /// as a transfer (docs/dev/design-split-rule-v4.md 3.1, todo
-    /// CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4). Same-body teleports write none.
+    /// CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4). Same-body teleports write none. The writer in
+    /// practice is another mod's direct <c>FlightGlobals.SetShipOrbit*</c> call: a Real Spawn
+    /// Control placement never crosses bodies (<see cref="TimeJumpPlacement.EvaluateGates"/>
+    /// refuses a body change, and the placement passes the reference body it already set on the
+    /// orbit as the old body).
     /// </summary>
     internal static class CrossBodyTeleportMarker
     {
@@ -192,6 +196,9 @@ namespace Parsek
             }
         }
 
+        /// <summary>The marker's details. The <c>time-jump</c> cause is defensive: no placement
+        /// reaches a body change today (see the class comment), but a cause the recorder was
+        /// handed is never written as another.</summary>
         internal static string FormatDetails(string fromBody, string toBody, TeleportCause cause)
         {
             return "from=" + (fromBody ?? string.Empty)

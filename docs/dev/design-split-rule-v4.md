@@ -626,8 +626,11 @@ explain an old coast. The design closes that case by rule, not by measurement:
     `Options.IgnoreFences` says because it is recorded data, not a tree decision boundary; Verbose
     `[SplitRuleV4] Teleport fence:` per fence). The recorder writes the marker on every recorded
     teleport of the active vessel to another body (`CrossBodyTeleportMarker`,
-    `FlightRecorder.CheatTeleport.cs`: a cheat-menu call outside the player scope, another mod's
-    `FlightGlobals.SetShipOrbit*`, a Real Spawn Control placement), on rails and off. A teleport
+    `FlightRecorder.CheatTeleport.cs`: a stock `FlightGlobals.SetShipOrbit*` call outside the
+    teleport test mode's player scope, in practice another mod's), on rails and off. A Real Spawn
+    Control placement never writes it: `TimeJumpPlacement.EvaluateGates` refuses a body change
+    at the click, and the placement hands the recorder the reference body it has already set on
+    the orbit as the old body, so no body change reaches the recorder. A teleport
     spans no flown time, so its body change has exactly the shape of an on-rails SOI change and
     nothing else in the data tells them apart; the seam section the off-rails outcome writes is
     read by the version-1 / 2 boundary predicate only. Read as a fence, the body change is not an
@@ -638,6 +641,9 @@ explain an old coast. The design closes that case by rule, not by measurement:
     unchanged. No recording made before the marker carries one, so no committed row's judgment
     moves (the row pins `SplitRulePins/rows-v4.txt` and every fixture cell unchanged); versions 1
     to 3 never read it (cell `OptimizerBurnCutsTests.CrossBodyTeleportMarker_DoesNotChangeVersion3`).
+    A new fence kind inside version 4 does not breach "a rule change is a new version": it acts
+    only on a marker no earlier build wrote, so the judgment of every existing recording is
+    byte-identical (and version 4 was not yet released when the kind was added).
     Cells: `SplitRuleV4JudgmentTests.Teleport.cs`.
   A fence is a decision boundary, not a row boundary: the line's recording may continue through it.
 - BURN: a run of physics-frame `ExoPropulsive` sections on one body, engine-off gaps up to 10 s
