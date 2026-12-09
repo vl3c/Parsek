@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using UnityEngine;
@@ -161,6 +162,54 @@ namespace Parsek
         }
     }
 
+    /// <summary>
+    /// The marker a recorded teleport to another body leaves on the recording: a
+    /// <see cref="SegmentEventType.CrossBodyTeleport"/> segment event at the teleport's UT.
+    /// A teleport spans no flown time, so its body change has the same shape as an on-rails
+    /// SOI crossing; only this marker tells them apart. Split rule version 4 reads it as a
+    /// teleport fence (SplitRuleV4.TeleportFences), so the body change is never read
+    /// as a transfer (docs/dev/design-split-rule-v4.md 3.1, todo
+    /// CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4). Same-body teleports write none.
+    /// </summary>
+    internal static class CrossBodyTeleportMarker
+    {
+        /// <summary>True when a teleport the recorder handled moved the recorded vessel to
+        /// another body: every recorded outcome with a body change (on rails onto a coast, on
+        /// rails onto a non-coast, off rails), never a teleport of another vessel or with no
+        /// live recording.</summary>
+        internal static bool Writes(CheatTeleportAction action, bool bodyChanged)
+        {
+            if (!bodyChanged)
+                return false;
+            switch (action)
+            {
+                case CheatTeleportAction.CrossBodyHandledBySoi:
+                case CheatTeleportAction.OnRailsToAbsolute:
+                case CheatTeleportAction.OffRailsCrossBody:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        internal static string FormatDetails(string fromBody, string toBody, TeleportCause cause)
+        {
+            return "from=" + (fromBody ?? string.Empty)
+                + ";to=" + (toBody ?? string.Empty)
+                + ";cause=" + (cause == TeleportCause.TimeJump ? "time-jump" : "cheat");
+        }
+
+        internal static SegmentEvent Create(double ut, string fromBody, string toBody, TeleportCause cause)
+        {
+            return new SegmentEvent
+            {
+                ut = ut,
+                type = SegmentEventType.CrossBodyTeleport,
+                details = FormatDetails(fromBody, toBody, cause),
+            };
+        }
+    }
+
     public partial class FlightRecorder
     {
         // A same-body teleport armed at PostOrbitSet and finished at the next go-off-rails,
@@ -219,6 +268,8 @@ namespace Parsek
             ParsekLog.Info(CheatTeleportDecision.Tag, CheatTeleportDecision.FormatLogLine(
                 action, v.vesselName, v.persistentId, oldBody?.name, newBody?.name, ut, cause));
 
+            WriteCrossBodyTeleportMarkerIfAny(action, bodyChanged, ut, oldBody?.name, newBody?.name, cause);
+
             if (action == CheatTeleportAction.NoLiveRecording
                 || action == CheatTeleportAction.OtherVessel
                 || action == CheatTeleportAction.CrossBodyHandledBySoi)
@@ -245,6 +296,52 @@ namespace Parsek
             RefreshFinalizationCache(v, cause == TeleportCause.TimeJump ? "time_jump_placement" : "cheat_teleport",
                 force: true);
             return action;
+        }
+
+        /// <summary>
+        /// Vessel-free half of <see cref="OnCheatTeleport"/> for the cross-body marker
+        /// (<see cref="CrossBodyTeleportMarker"/>): writes it when the outcome moved the
+        /// recorded vessel to another body, straight onto the active tree recording when it
+        /// exists (the mid-flight serialization flush does not move
+        /// <see cref="SegmentEvents"/>, so a marker left in the buffer would miss an F5),
+        /// else into the recorder's buffer. Returns true when a marker was written.
+        /// </summary>
+        internal bool WriteCrossBodyTeleportMarkerIfAny(
+            CheatTeleportAction action,
+            bool bodyChanged,
+            double ut,
+            string fromBody,
+            string toBody,
+            TeleportCause cause)
+        {
+            if (!CrossBodyTeleportMarker.Writes(action, bodyChanged))
+                return false;
+            SegmentEvent marker = CrossBodyTeleportMarker.Create(ut, fromBody, toBody, cause);
+            string target;
+            string activeRecId = ActiveTree?.ActiveRecordingId;
+            if (activeRecId != null
+                && ActiveTree.Recordings != null
+                && ActiveTree.Recordings.TryGetValue(activeRecId, out Recording treeRec)
+                && treeRec != null)
+            {
+                if (treeRec.SegmentEvents == null) treeRec.SegmentEvents = new List<SegmentEvent>();
+                treeRec.SegmentEvents.Add(marker);
+                List<SegmentEvent> sorted = StableSortByUT(treeRec.SegmentEvents, e => e.ut);
+                treeRec.SegmentEvents.Clear();
+                treeRec.SegmentEvents.AddRange(sorted);
+                treeRec.MarkFilesDirty();
+                target = "tree recording " + activeRecId;
+            }
+            else
+            {
+                SegmentEvents.Add(marker);
+                target = "recorder buffer";
+            }
+            ParsekLog.Info("Recorder",
+                $"{CheatTeleportDecision.BookkeepingPrefix(cause)}: cross-body teleport marker written " +
+                $"{fromBody ?? "(null)"} -> {toBody ?? "(null)"} at UT={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"action={action} on {target} (split rule 4 reads it as a fence, not a transfer)");
+            return true;
         }
 
         /// <summary>

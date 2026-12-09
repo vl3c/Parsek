@@ -100,6 +100,8 @@ Not released yet.
 
 ### Fixed
 
+- **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
+  new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **A refused Mission Control Accept now says the failure penalty is more than free funds,**
   instead of claiming money is already reserved. (CONTRACT-ACCEPT-REFUSAL-WORDING)
 - **The funds hover now adds up to the bar:** held contract penalties get their own line, then
