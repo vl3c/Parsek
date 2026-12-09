@@ -152,7 +152,7 @@ namespace Parsek.Analyzer.Rules
             }
             finally
             {
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                DeleteScratch(tmp);
             }
         }
 
@@ -211,9 +211,15 @@ namespace Parsek.Analyzer.Rules
             }
             finally
             {
-                try { if (File.Exists(tmp1)) File.Delete(tmp1); } catch { }
-                try { if (File.Exists(tmp2)) File.Delete(tmp2); } catch { }
+                DeleteScratch(tmp1);
+                DeleteScratch(tmp2);
             }
+        }
+
+        // The rule's scratch files live under the system temp directory, never under a save.
+        private static void DeleteScratch(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
         }
 
         private static Recording ReadLayout(string path, int layout, string recId, List<Finding> findings)
