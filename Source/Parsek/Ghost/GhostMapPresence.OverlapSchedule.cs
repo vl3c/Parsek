@@ -109,9 +109,9 @@ namespace Parsek
 
         /// <summary>
         /// Is this unit member drawn as one copy per launch on this set's scene? Yes when the mission
-        /// overlaps itself, and in flight (<see cref="GhostPlaybackLogic.LoopUnitSet.DrawsFallCopies"/>)
-        /// when the member's predicted fall outlasts the recorded span, as the flight engine draws its
-        /// mesh. The Tracking Station draws one copy of such a fall.
+        /// overlaps itself, and in flight and the Tracking Station
+        /// (<see cref="GhostPlaybackLogic.LoopUnitSet.DrawsFallCopies"/>) when the member's predicted
+        /// fall outlasts the recorded span of a uniform unit, as the flight engine draws its mesh.
         /// </summary>
         private static bool IsUnitMemberDrawnPerInstance(
             in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet loopUnits, double memberEndUT)

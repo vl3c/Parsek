@@ -130,8 +130,10 @@ Not released yet.
   the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
 - **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
   earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
-- **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
-  launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **At the Space Center each launch of a looped mission keeps its falling stage to its impact,**
+  where it explodes, the first flight's too; no launch cuts it. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **The Tracking Station shows a looped mission's falling stage once per launch,**
+  as the flight map does, not one marker for all launches. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**
