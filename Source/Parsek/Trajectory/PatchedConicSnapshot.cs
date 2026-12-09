@@ -100,25 +100,33 @@ namespace Parsek
             bool? patchedConicsUnlocked = source.IsAvailable || readPatchedConicsUnlocked == null
                 ? (bool?)null
                 : readPatchedConicsUnlocked();
+            // Stock attaches a solver only in Vessel.MakeActive and detaches it in
+            // MakeInactive (decompiled KSP 1.12.5), so only the active vessel has one.
+            bool? isActiveVessel = source.IsAvailable ? (bool?)null : vessel.isActiveVessel;
             return SnapshotPatchedConicChain(
                 source,
                 snapshotUT,
                 captureLimit,
                 vessel.vesselName,
                 patchedConicsUnlocked,
-                isDebris: vessel.vesselType == VesselType.Debris);
+                isDebris: vessel.vesselType == VesselType.Debris,
+                isActiveVessel: isActiveVessel);
         }
 
         /// <summary>
         /// How a missing solver logs: Warn unless the career has not unlocked patched
         /// conics (<paramref name="patchedConicsUnlocked"/> is false), where stock attaches no
-        /// solver to any vessel, or the vessel is debris (<paramref name="isDebris"/>), which
-        /// stock never gives a solver; in both the live-orbit fallback is the designed path.
-        /// Unknown (null) keeps the Warn for any other vessel. Pure.
+        /// solver to any vessel, the vessel is debris (<paramref name="isDebris"/>), which
+        /// stock never gives a solver, or the vessel is not the active vessel
+        /// (<paramref name="isActiveVessel"/> is false): stock attaches the solver in
+        /// <c>Vessel.MakeActive</c> and removes it in <c>MakeInactive</c>, so a background
+        /// vessel (a decoupled relay or probe that was never flown) has none. In all three the
+        /// live-orbit fallback is the designed path. Unknown (null) keeps the Warn. Pure.
         /// </summary>
-        internal static bool ShouldWarnSolverUnavailable(bool? patchedConicsUnlocked, bool isDebris = false)
+        internal static bool ShouldWarnSolverUnavailable(
+            bool? patchedConicsUnlocked, bool isDebris = false, bool? isActiveVessel = null)
         {
-            return !isDebris && patchedConicsUnlocked != false;
+            return !isDebris && patchedConicsUnlocked != false && isActiveVessel != false;
         }
 
         internal static PatchedConicSnapshotResult SnapshotPatchedConicChain(
@@ -127,7 +135,8 @@ namespace Parsek
             int captureLimit,
             string vesselName = null,
             bool? patchedConicsUnlocked = null,
-            bool isDebris = false)
+            bool isDebris = false,
+            bool? isActiveVessel = null)
         {
             int normalizedLimit = Math.Max(0, captureLimit);
             string safeVesselName = !string.IsNullOrEmpty(vesselName)
@@ -158,11 +167,13 @@ namespace Parsek
                 // piloted craft mid-flight still surfaces immediately, while the
                 // repeating per-debris-vessel floor is absorbed into a single
                 // line per 30 s window with a `suppressed=N` suffix.
-                if (!ShouldWarnSolverUnavailable(patchedConicsUnlocked, isDebris))
+                if (!ShouldWarnSolverUnavailable(patchedConicsUnlocked, isDebris, isActiveVessel))
                 {
                     string why = isDebris
                         ? "debris carries no solver"
-                        : "patched conics not unlocked at this Tracking Station level";
+                        : patchedConicsUnlocked == false
+                            ? "patched conics not unlocked at this Tracking Station level"
+                            : "only the active vessel carries a solver";
                     ParsekLog.VerboseRateLimited("PatchedSnapshot",
                         "solver-unavailable-locked-" + safeVesselName,
                         $"SnapshotPatchedConicChain: vessel={safeVesselName} solver unavailable " +

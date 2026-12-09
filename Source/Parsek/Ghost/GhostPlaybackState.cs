@@ -171,6 +171,9 @@ namespace Parsek
         internal double nozzleGlowStartUT = double.NaN;
         public Dictionary<uint, LightGhostInfo> lightInfos;
         public Dictionary<uint, LightPlaybackState> lightPlaybackStates;
+        // Lamps whose Waterfall light effects read the air (GhostPlaybackLogic.UpdateWaterfallLightFxAir's
+        // work list); 0 on every ghost without one, so the per-frame drive returns at once.
+        internal int waterfallAirLightFxCount;
         public Dictionary<uint, List<ColorChangerGhostInfo>> colorChangerInfos;
         public Dictionary<uint, FairingGhostInfo> fairingInfos;
         // M1 build-time module baselines read from the ghost snapshot, keyed by
@@ -263,6 +266,18 @@ namespace Parsek
         // activation-settle fall-through (the predecessor's continuous terminal pose removes
         // the fresh-spawn race the settle window exists to mask).
         public bool spawnedAtChainSeam;
+        // Set at CreatePendingSpawnState time from flags.isSeatDismountSuccessor: an EVA kerbal
+        // whose parent recording ended on his dismount from a seat, its ghost drawing him in the
+        // seat until that end (GhostPlaybackLogic.ClassifyHeldDismount). Same lifetime
+        // and reset as spawnedAtChainSeam.
+        public bool spawnedAtSeatDismount;
+        // The kerbal part this ghost's recording decouples in its last moments (a seat dismount
+        // the recording ends on), kept drawn until the ghost ends; 0 when none. Set at bind.
+        public uint heldDismountKerbalPartPid;
+
+        /// <summary>The spawn continues a ghost drawn the frame before (a chain seam, a seat
+        /// dismount), so the fresh first-appearance settle has nothing to mask.</summary>
+        internal bool SpawnedAtContinuousSeam => spawnedAtChainSeam || spawnedAtSeatDismount;
 
         /// <summary>Sets the snapshot a joint break's decoupler is read from (where partTree is
         /// set), dropping the topology read from an earlier one.</summary>
@@ -335,8 +350,10 @@ namespace Parsek
             nozzleGlows = null;
             nozzlePoses = null;
             nozzleGlowStartUT = double.NaN;
+            heldDismountKerbalPartPid = 0u;
             lightInfos = null;
             lightPlaybackStates = null;
+            waterfallAirLightFxCount = 0;
             colorChangerInfos = null;
             fairingInfos = null;
             snapshotBaselines = null;
@@ -369,6 +386,7 @@ namespace Parsek
             // skip on the rehydration — that rebuild has no predecessor terminal-pose
             // continuity claim. Reset alongside the other initial-hide state machine fields.
             spawnedAtChainSeam = false;
+            spawnedAtSeatDismount = false;
         }
 
         public void SetInterpolated(InterpolationResult r)

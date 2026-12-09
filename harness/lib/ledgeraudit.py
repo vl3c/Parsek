@@ -117,6 +117,7 @@ SRC_SCENARIO_SPLIT = (
     "ParsekScenario.InertPassthrough.cs",
     "ParsekScenario.LoadLedgerRecalc.cs",
     "ParsekScenario.LoadSteps.cs",
+    "ParsekScenario.OffTimeline.cs",
     "ParsekScenario.QuickloadDiscard.cs",
     "ParsekScenario.RewindLoad.cs",
     "ParsekScenario.RewindStaging.cs",
@@ -1292,6 +1293,12 @@ def split_patch_walks(recs: Sequence[Rec]) -> List[Dict]:
             if cur is not None and cur["state"] == "await" and cur["input"] is None:
                 cur["input"] = r
                 cur["cutoff"] = cutoff
+                val = _num(cutoff)
+                if cur["ahead"] == AHEAD_UNKNOWN and val is not None and val < HORIZON_CUTOFF:
+                    # The walk the decision chose cut at a clock after all (the boot load's
+                    # walk at the loaded save's clock, REPUTATION-UNCUT-WALK-WRITES-FUTURE).
+                    cur["ahead"] = AHEAD_NONE
+                    cur["why"] = cur["why"] + "; its walk cut at cutoffUT=%s" % cutoff
                 continue
             close()
             val = _num(cutoff)

@@ -7,14 +7,15 @@ namespace Parsek
     /// Split rule version 4, the stored state of a row (docs/dev/design-split-rule-v4.md 1.6,
     /// 3.9, 5.4, 6.1): which rows the first stamp flags pending, which row ends are commit
     /// ends, how a later pass reads both back from the rows alone, which rows a pass clears,
-    /// and the linked old tip of 5.4. Pure over the recordings; called only by tests while
-    /// version 3 is current (design 7.3 wires it).
+    /// and the linked old tip of 5.4. Pure over the recordings; the stamps, the commits
+    /// (TreeCommitService), the Re-Fly merge, the optimization pass and the merge guard call it
+    /// (design 7.3 step 4).
     /// </summary>
     internal static partial class SplitRuleV4
     {
         /// <summary>The rule version this judgment implements (the value design 1.5 gives
         /// <c>SplitRuleVersionManeuverCuts</c>).</summary>
-        internal const int Version = 4;
+        internal const int Version = LinkedOldTip.SplitRuleVersion;
 
         /// <summary>The judgment covers a row: neither an EVA kerbal (version 1 rules) nor
         /// debris (the version-2 environment rules only). <see cref="BuildLines"/> starts no
@@ -123,6 +124,15 @@ namespace Parsek
             line.CommitEnds.Sort();
         }
 
+        /// <summary>The direct commit's marker (1.5): a recording committed alone, outside a
+        /// committed tree, ends its own path. Returns 1 when it marked it.</summary>
+        internal static int MarkCommitEndAlone(Recording rec)
+        {
+            if (rec == null || !rec.SplitPending || rec.SplitRuleVersion != Version || rec.SplitCommitEnd) return 0;
+            rec.SplitCommitEnd = true;
+            return 1;
+        }
+
         /// <summary>
         /// The version-4 merge guard (3.9 "The merge guard", revision 7): the pure predicate
         /// <c>CanAutoMerge</c>'s version-4 branch calls for two consecutive chain pieces
@@ -212,21 +222,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The old tip of 5.4: a version-4 recording that has a chain successor (a later piece of
-        /// its <c>ChainId</c> and branch). Its kept terminal fields are commit evidence, not an
-        /// ending: the readers of 5.4 (crew end states, the merge partner finder) read it as a
-        /// chain middle. A version 1 to 3 recording is never one, so those readers stay as they
-        /// are for it (revision 6).
+        /// The old tip of 5.4 (<see cref="LinkedOldTip.Is"/>): a version-4 recording that has a
+        /// chain successor. The readers of 5.4 (crew end states, the merge partner finder) and of
+        /// the 5.4 reader audit read it as a chain middle.
         /// </summary>
         internal static bool IsLinkedOldTip(Recording rec, IEnumerable<Recording> rows)
         {
-            if (rec == null || rec.SplitRuleVersion != Version || string.IsNullOrEmpty(rec.ChainId) || rows == null)
-                return false;
-            foreach (Recording o in rows)
-                if (o != null && o != rec && string.Equals(o.ChainId, rec.ChainId, StringComparison.Ordinal)
-                    && o.ChainBranch == rec.ChainBranch && o.ChainIndex > rec.ChainIndex)
-                    return true;
-            return false;
+            return LinkedOldTip.Is(rec, rows);
         }
     }
 }

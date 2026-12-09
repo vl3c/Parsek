@@ -203,6 +203,11 @@ namespace Parsek.Tests
             Assert.Equal("Mun", ConversionCause.KeyOf(new GameAction { Type = GameActionType.ScienceLabEarning, ScanBodyName = "Mun" }));
             Assert.Null(ConversionCause.KeyOf(new GameAction { Type = GameActionType.ScienceLabEarning }));
             Assert.Null(ConversionCause.KeyOf(new GameAction { Type = GameActionType.FundsEarning }));
+            Assert.Equal("SpaceCenter/VehicleAssemblyBuilding", ConversionCause.KeyOf(new GameAction
+            { Type = GameActionType.FacilityUpgrade, FacilityId = "SpaceCenter/VehicleAssemblyBuilding", ToLevel = 2 }));
+            // A Rebuild opens no scope, so its row is no cause.
+            Assert.Null(ConversionCause.KeyOf(new GameAction
+            { Type = GameActionType.FacilityUpgrade, FacilityId = "SpaceCenter/VehicleAssemblyBuilding", FacilityDowngrade = true }));
             Assert.Null(ConversionCause.ParameterKey("k", null));
         }
 
@@ -819,6 +824,132 @@ namespace Parsek.Tests
                 reputation.GetRunningRep(), 4);
         }
 
+        // catches: a part upgrade bought earlier than the committed one (owner ruling
+        // 2026-12-06) leaving the committed purchase's strategy legs counted, so the discount
+        // and the reputation Add are paid twice.
+        [Fact]
+        public void PartUpgrade_BoughtEarlierThanTheCommittedOne_TheCommittedLegsFollowItUncounted()
+        {
+            Seeds(10000, 0, 50);
+            const string cause = "FundsSpending|Funds|PartUpgrade:engineUpgrade1";
+            Func<string, double, long, GameAction> upgrade = (id, ut, cseq) => new GameAction
+            {
+                ActionId = id, UT = ut, CaptureSequence = cseq, Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.PartUpgrade, DedupKey = "engineUpgrade1", FundsSpent = 1000f,
+            };
+            // The committed purchase at UT 1000 (captured first) with its discount leg.
+            ledger.Add(upgrade("upA", 1000, 10));
+            ledger.Add(FundsCreditLeg("legA", 1000, 11, 300f, cause));
+            // The early purchase after a rewind, at UT 600, captured later, with its own leg.
+            ledger.Add(upgrade("upB", 600, 20));
+            ledger.Add(FundsCreditLeg("legB", 600, 21, 300f, cause));
+
+            Walk();
+
+            GameAction upA = ledger.Single(x => x.ActionId == "upA");
+            GameAction legA = ledger.Single(x => x.ActionId == "legA");
+            GameAction legB = ledger.Single(x => x.ActionId == "legB");
+            Assert.False(upA.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, upA.NotCountedReason);
+            Assert.False(legA.Effective);
+            Assert.Equal(GameActionNotCountedReason.ConversionCauseNotCounted, legA.NotCountedReason);
+            Assert.Equal(0f, legA.ConversionShare);
+            Assert.True(legB.Effective);
+            Assert.Equal(1f, legB.ConversionShare);
+            // Charged once, discounted once: 10000 - 1000 + 300.
+            Assert.Equal(9300.0, funds.GetRunningBalance(), 6);
+        }
+
+        /// <summary>Runs <paramref name="body"/> inside the facility upgrade scope the Harmony
+        /// prefix opens around stock's <c>SpaceCenterBuilding.UpgradeFacility</c>, closed by its
+        /// finalizer.</summary>
+        private static void InsideUpgradeScope(string facilityId, Action body)
+        {
+            var finalizer = typeof(FacilityUpgradeConversionCauseScopePatch).GetMethod("Finalizer", BindingFlags.Static | BindingFlags.NonPublic);
+            int token = FacilityUpgradeConversionCauseScopePatch.OpenFor(facilityId);
+            try { body(); }
+            finally { finalizer.Invoke(null, new object[] { null, token }); }
+        }
+
+        // catches: a facility upgrade's strategy leg naming no cause, so an upgrade bought
+        // earlier than the committed one (owner ruling 2026-12-06) leaves the committed upgrade
+        // not counted but its reputation Add still charged
+        // (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED); and a funds leg on this event-derived
+        // reason, which would count the discount twice.
+        [Fact]
+        public void FacilityUpgrade_BoughtEarlierThanTheCommittedOne_ItsLegFollowsItUncounted()
+        {
+            const string vab = "SpaceCenter/VehicleAssemblyBuilding";
+            // Stock AgressiveNegotiations on a 150000 upgrade: the funds Multiply is inside the
+            // row's observed net cost (105000), the reputation Add -6 rides the same query.
+            var q = new StrategyConversionQuery
+            {
+                InputFunds = -150000.0, DeltaFunds = 45000.0, DeltaReputation = -6.0, Reason = "StructureConstruction"
+            };
+            Func<string, double, long, GameAction> upgrade = (id, ut, cseq) => new GameAction
+            {
+                ActionId = id, UT = ut, CaptureSequence = cseq, Type = GameActionType.FacilityUpgrade,
+                FacilityId = vab, ToLevel = 2, FacilityCost = 105000f,
+            };
+            Seeds(500000, 0, 50);
+            // The committed upgrade at UT 4000 (captured first), then the early one at UT 1000
+            // after a rewind, each with the legs the recorder door writes inside the scope.
+            ledger.Add(upgrade("upA", 4000, 10));
+            InsideUpgradeScope(vab, () => DoorRows("legA", q, 4000, 11));
+            ledger.Add(upgrade("upB", 1000, 20));
+            InsideUpgradeScope(vab, () => DoorRows("legB", q, 1000, 21));
+            Assert.Equal(0, ConversionCauseScope.Depth);
+
+            Walk();
+
+            GameAction upA = ledger.Single(x => x.ActionId == "upA");
+            List<GameAction> legsA = ledger.Where(x => x.ActionId.StartsWith("legA", StringComparison.Ordinal)).ToList();
+            List<GameAction> legsB = ledger.Where(x => x.ActionId.StartsWith("legB", StringComparison.Ordinal)).ToList();
+            // No funds leg: the funds half is the row's own observed net cost.
+            Assert.Single(legsA);
+            Assert.Single(legsB);
+            Assert.Equal(GameActionType.ReputationPenalty, legsA[0].Type);
+            Assert.Equal("FacilityUpgrade|Funds|" + vab, legsA[0].ConversionCause);
+            Assert.False(upA.Effective);
+            Assert.Equal(GameActionNotCountedReason.PurchaseAlreadyOwned, upA.NotCountedReason);
+            Assert.False(legsA[0].Effective);
+            Assert.Equal(GameActionNotCountedReason.ConversionCauseNotCounted, legsA[0].NotCountedReason);
+            Assert.Equal(0f, legsA[0].ConversionShare);
+            Assert.Equal(1f, legsB[0].ConversionShare);
+            // Charged once: 500000 - 105000, and the reputation Add once.
+            Assert.Equal(395000.0, funds.GetRunningBalance(), 6);
+            Assert.Equal(50.0 + ReputationModule.ApplyReputationCurve(-6f, 50f).actualDelta,
+                reputation.GetRunningRep(), 4);
+        }
+
+        // A never-rewound upgrade keeps its leg in full (the cause counts), and a Rebuild,
+        // which opens no scope, writes legs that name no cause.
+        [Fact]
+        public void FacilityUpgrade_Counted_ItsLegWalksAsCaptured_InOneWalk()
+        {
+            const string vab = "SpaceCenter/VehicleAssemblyBuilding";
+            var q = new StrategyConversionQuery
+            {
+                InputFunds = -150000.0, DeltaFunds = 45000.0, DeltaReputation = -6.0, Reason = "StructureConstruction"
+            };
+            Seeds(500000, 0, 50);
+            ledger.Add(new GameAction
+            {
+                ActionId = "up", UT = 4000, CaptureSequence = 10, Type = GameActionType.FacilityUpgrade,
+                FacilityId = vab, ToLevel = 2, FacilityCost = 105000f,
+            });
+            InsideUpgradeScope(vab, () => DoorRows("leg", q, 4000, 11));
+            DoorRows("rebuildLeg", q, 5000, 12);
+            Walk();
+            Assert.False(Rewalked);
+            Assert.Equal(1f, ledger.Single(x => x.ActionId == "leg0").ConversionShare);
+            Assert.Null(ledger.Single(x => x.ActionId == "rebuildLeg0").ConversionCause);
+            // A scope with no facility id names nothing.
+            int token = FacilityUpgradeConversionCauseScopePatch.OpenFor(null);
+            Assert.Null(GameStateRecorder.ResolveConversionCause(q));
+            ConversionCauseScope.Close(token);
+        }
+
         // catches: a repair of a building the walk already has intact keeping its discount
         // (the repair is free, its 1% refund still paid), or one facility debit's discount
         // landing on one building row.
@@ -1007,6 +1138,8 @@ namespace Parsek.Tests
             Assert.NotNull(HarmonyLib.AccessTools.Method(typeof(Funding), "onPartPurchased", new[] { typeof(AvailablePart) }));
             Assert.NotNull(HarmonyLib.AccessTools.Method(typeof(Funding), "onUpgradePurchased",
                 new[] { typeof(PartUpgradeHandler.Upgrade) }));
+            Assert.NotNull(HarmonyLib.AccessTools.Method(typeof(SpaceCenterBuilding), "UpgradeFacility",
+                new[] { typeof(bool) }));
             ConversionCause cause = default(ConversionCause);
             bool resolved = false;
             InsidePurchaseScope("mk1pod", () => resolved = ConversionCauseScope.TryResolve("RnDPartPurchase", StockPool.Funds, out cause));

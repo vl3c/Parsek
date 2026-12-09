@@ -145,8 +145,18 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static void EnsureOrbitLine(OrbitRendererBase renderer)
+        internal static void EnsureOrbitLine(OrbitRendererBase renderer)
         {
+            // A ghost built inside the test's own frame has not run OrbitRendererBase.Start, which
+            // allocates the sample buffer (360 / sampleResolution points) and makes the line; the arc
+            // clip samples into that buffer, so allocate it the way Start does.
+            if (renderer.OrbitPoints == null)
+            {
+                FieldInfo points = AccessTools.Field(typeof(OrbitRendererBase), "orbitPoints");
+                FieldInfo resolution = AccessTools.Field(typeof(OrbitRendererBase), "sampleResolution");
+                int step = (int)(double)resolution.GetValue(null);
+                points.SetValue(renderer, new Vector3d[360 / (step > 0 ? step : 2)]);
+            }
             if (renderer.OrbitLine != null)
                 return;
             FieldInfo field = AccessTools.Field(typeof(OrbitRendererBase), "orbitLine");
@@ -156,7 +166,7 @@ namespace Parsek.InGameTests
             field.SetValue(renderer, args[0]);
         }
 
-        private static OrbitSegment BuildSegment(double effUT)
+        internal static OrbitSegment BuildSegment(double effUT)
         {
             return new OrbitSegment
             {
@@ -176,7 +186,7 @@ namespace Parsek.InGameTests
             };
         }
 
-        private static Recording BuildRecording(OrbitSegment seg)
+        internal static Recording BuildRecording(OrbitSegment seg)
         {
             var rec = new Recording
             {

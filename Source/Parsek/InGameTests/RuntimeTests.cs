@@ -6115,6 +6115,372 @@ namespace Parsek.InGameTests
             }
         }
 
+        private const int GhostPopupWaitFrames = 120;
+
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 4: an orbiting ghost's 'Ghost: <name>' list row click (twice) and its icon click open the ghost popup")]
+        public IEnumerator TrackingStationGhostRowAndIconClick_OpenPopup()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope("popup-click"))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var host = Object.FindObjectOfType<ParsekTrackingStation>();
+                InGameAssert.IsNotNull(host, "ParsekTrackingStation host should exist");
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-start");
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0, "Synthetic orbital TS recording should have a ghost PID");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "Synthetic TS ghost PID should resolve to a live Vessel");
+                InGameAssert.AreEqual(Vessel.Situations.ORBITING, ghost.situation,
+                    "The synthetic 700 km circular ghost should read ORBITING");
+                InGameAssert.IsTrue(
+                    Parsek.Patches.GhostTrackingSetVesselPatch.BuildGhostSelectedMessage(ghost.vesselName, ghost.situation)
+                        .Contains(Parsek.Patches.GhostTrackingSetVesselPatch.OrbitingMessageTail),
+                    "An orbiting ghost's selection message should name its orbit");
+
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                // Row click: the row's own click handler (stock binds it to RequestVessel).
+                TrackingStationWidget row = FindTrackingStationRow(tracking, ghost);
+                if (row == null)
+                {
+                    AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                    yield return null;
+                    row = FindTrackingStationRow(tracking, ghost);
+                }
+                InGameAssert.IsNotNull(row, string.Format(CultureInfo.InvariantCulture,
+                    "The ghost '{0}' should have a Tracking Station list row", ghost.vesselName));
+                InGameAssert.IsTrue(ghost.vesselName.StartsWith(GhostMapPresence.GhostVesselNamePrefix,
+                        System.StringComparison.Ordinal),
+                    "The ghost row should carry the 'Ghost: ' name");
+                InGameAssert.IsNotNull(
+                    AccessTools.Field(typeof(TrackingStationWidget), "onClickEventHandler").GetValue(row),
+                    "The ghost row should have a click handler");
+                ClickTrackingStationRow(row);
+
+                int rowFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
+                {
+                    rowFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A list row click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-row-done");
+                int closeFrames = 0;
+                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
+                {
+                    closeFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid),
+                    "The ghost popup should close when the selection is cleared");
+
+                // Second click on the same row: stock's widget keeps its `selected` flag after
+                // the first click (SetVessel never runs for a ghost), so only the re-click
+                // patch lets a single click reach the handler again.
+                ClickTrackingStationRow(row);
+                int reclickFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && reclickFrames < GhostPopupWaitFrames)
+                {
+                    reclickFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A second click on the same row should open the ghost popup again within {0} frames",
+                    GhostPopupWaitFrames));
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-reclick-done");
+                closeFrames = 0;
+                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
+                {
+                    closeFrames++;
+                    yield return null;
+                }
+
+                // Icon click: stock's own icon click handler.
+                AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")
+                    .Invoke(tracking, new object[] { ghost });
+                int iconFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && iconFrames < GhostPopupWaitFrames)
+                {
+                    iconFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-done");
+                yield return null;
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS ghost row and icon click popup");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3}",
+                        ghostPid, rowFrames, reclickFrames, iconFrames));
+            }
+        }
+
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 9: a landed ghost has a 'Ghost: <name>' Tracking Station row (a Placed map vessel, never a surface situation) whose click opens the ghost popup")]
+        public IEnumerator TrackingStationLandedGhostRowClick_OpensPopup()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope(
+                "landed-row", BuildSyntheticTrackingStationLandedRecording))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var host = Object.FindObjectOfType<ParsekTrackingStation>();
+                InGameAssert.IsNotNull(host, "ParsekTrackingStation host should exist");
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-landed-row-test-start");
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0,
+                    "a landed recording inside its life must have a Tracking Station ghost (map icons step 9)");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "the landed ghost PID should resolve to a live Vessel");
+                InGameAssert.IsTrue(GhostMapPresence.IsPlacedCarrierGhostPid(ghostPid),
+                    "a landed ghost rides a Placed carrier orbit");
+                InGameAssert.IsFalse(GhostMapSituationPolicy.IsSurfaceSituation(ghost.situation),
+                    "a ghost map vessel never holds a surface situation, was " + ghost.situation);
+                InGameAssert.IsTrue(ghost.vesselName.StartsWith(GhostMapPresence.GhostVesselNamePrefix,
+                        System.StringComparison.Ordinal),
+                    "the landed ghost row should carry the 'Ghost: ' name");
+
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                TrackingStationWidget row = FindTrackingStationRow(tracking, ghost);
+                if (row == null)
+                {
+                    AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                    yield return null;
+                    row = FindTrackingStationRow(tracking, ghost);
+                }
+                InGameAssert.IsNotNull(row, string.Format(CultureInfo.InvariantCulture,
+                    "The landed ghost '{0}' should have a Tracking Station list row", ghost.vesselName));
+                ClickTrackingStationRow(row);
+
+                int rowFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
+                {
+                    rowFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A landed ghost's list row click should open the ghost popup within {0} frames",
+                    GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-landed-row-test-done");
+                yield return null;
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS landed ghost row click popup");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid={0} name='{1}' situation={2} rowFrames={3}",
+                        ghostPid, ghost.vesselName, ghost.situation, rowFrames));
+            }
+        }
+
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 10: a looped ghost has its Tracking Station row while its loop replays and none in the pause between runs; its map vessel is kept Hidden through the pause, not torn down")]
+        public IEnumerator TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope(
+                "loop-row", BuildSyntheticTrackingStationShortLoopRecording))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                // The loop must cross its window on the game's own clock: the placement pass, which
+                // decides the list-hidden state, reads the live UT, so the lifecycle does too here.
+                GhostMapPresence.CurrentUTNow = () => Planetarium.GetUniversalTime();
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                double windowEndUT = scope.Recording.EndUT;
+                double liveUT = Planetarium.GetUniversalTime();
+                if (liveUT >= windowEndUT)
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the live clock {0:F1} already passed the first run's end {1:F1} before the ghost was built",
+                        liveUT, windowEndUT));
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0,
+                    "a looped recording inside its window must have a Tracking Station ghost");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "the looped ghost PID should resolve to a live Vessel");
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                yield return null;
+                InGameAssert.IsFalse(GhostIconPlacement.IsListHidden(ghostPid),
+                    "a looped ghost inside its window must not be list-hidden");
+                int rowsInWindow = FindTrackingStationRow(tracking, ghost) != null ? 1 : 0;
+                InGameAssert.AreEqual(1, rowsInWindow,
+                    "a looped ghost inside its window should have exactly one Tracking Station row");
+
+                // Wait for the run to end (the pause lasts LoopIntervalSeconds); the Tracking
+                // Station clock runs at 1x.
+                int waitFrames = 0;
+                while (Planetarium.GetUniversalTime() < windowEndUT + 1.0 && waitFrames < LoopRowWaitFrames)
+                {
+                    waitFrames++;
+                    yield return null;
+                }
+                if (Planetarium.GetUniversalTime() < windowEndUT + 1.0)
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station clock did not reach the pause within {0} frames (UT {1:F1}, end {2:F1})",
+                        LoopRowWaitFrames, Planetarium.GetUniversalTime(), windowEndUT));
+                yield return null;
+                yield return null;
+
+                uint keptPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.AreEqual(ghostPid, keptPid,
+                    "the looped ghost's map vessel must be kept through the pause, not torn down or rebuilt");
+                InGameAssert.IsTrue(GhostIconPlacement.IsListHidden(ghostPid),
+                    "a looped ghost in the pause between runs must be list-hidden");
+                InGameAssert.IsTrue(GhostIconPlacement.TryGetLatest(ghostPid, out GhostIconPlacement placement)
+                        && placement.Mode == GhostIconMode.Hidden,
+                    "a looped ghost in the pause between runs must be Hidden");
+                int rowsOutside = FindTrackingStationRow(tracking, ghost) != null ? 1 : 0;
+                InGameAssert.AreEqual(0, rowsOutside,
+                    "a looped ghost in the pause between runs must have no Tracking Station row");
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS loop ghost row across its window");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid={0} rowsInWindow={1} rowsOutside={2} kept={3} waitFrames={4}",
+                        ghostPid, rowsInWindow, rowsOutside, keptPid == ghostPid, waitFrames));
+            }
+        }
+
+        // Frames the loop-row test waits for an 8 s run to end at 1x (about 30 s at 30 fps).
+        private const int LoopRowWaitFrames = 900;
+
+        // A Recordings-tab loop of a short orbit: an 8 s run from the live UT, repeated every
+        // 600 s, so the run ends a few seconds into the test and the pause outlasts it.
+        private static Recording BuildSyntheticTrackingStationShortLoopRecording(double currentUT, string label)
+        {
+            Recording rec = BuildSyntheticTrackingStationOrbitRecording(currentUT, label);
+            double endUT = currentUT + 8.0;
+            rec.ExplicitEndUT = endUT;
+            if (rec.Points.Count > 1)
+            {
+                TrajectoryPoint last = rec.Points[rec.Points.Count - 1];
+                last.ut = endUT;
+                rec.Points[rec.Points.Count - 1] = last;
+            }
+            for (int i = 0; i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment seg = rec.OrbitSegments[i];
+                seg.endUT = endUT;
+                rec.OrbitSegments[i] = seg;
+            }
+            rec.LoopPlayback = true;
+            rec.LoopTimeUnit = LoopTimeUnit.Sec;
+            rec.LoopIntervalSeconds = 600.0;
+            rec.MarkFilesDirty();
+            return rec;
+        }
+
+        // A landing: three samples down onto the ground west of the KSC, then a surface hold to
+        // its end. The window starts AT the live UT (the BUG-B historical guard, see
+        // BuildSyntheticTrackingStationOrbitRecording).
+        private static Recording BuildSyntheticTrackingStationLandedRecording(double currentUT, string label)
+        {
+            double startUT = currentUT;
+            var rec = new Recording
+            {
+                RecordingId = "ts-runtime-landed-" + System.Guid.NewGuid().ToString("N"),
+                VesselName = SyntheticVesselNamePrefix + " " + (string.IsNullOrEmpty(label) ? "landed" : label),
+                TerminalStateValue = TerminalState.Landed,
+                ExplicitStartUT = startUT,
+                ExplicitEndUT = startUT + 600.0,
+                PlaybackEnabled = true,
+            };
+            double[] alts = { 400.0, 150.0, 70.0 };
+            for (int i = 0; i < alts.Length; i++)
+            {
+                rec.Points.Add(new TrajectoryPoint
+                {
+                    ut = startUT + 30.0 * i,
+                    latitude = -0.0972,
+                    longitude = -74.70 + 0.01 * i,
+                    altitude = alts[i],
+                    rotation = Quaternion.identity,
+                    velocity = new Vector3(0f, i < alts.Length - 1 ? -8f : 0f, 0f),
+                    bodyName = KerbinBodyName,
+                });
+            }
+            rec.MarkFilesDirty();
+            return rec;
+        }
+
+        /// <summary>
+        /// A player's click on a list row as stock's widget sees it: the mouse is over the row
+        /// and its Toggle reports on. Calls the (Harmony-patched) <c>onToggle</c>, so the row's
+        /// <c>selected</c> / <c>hover</c> gates run as in a real click.
+        /// </summary>
+        private static void ClickTrackingStationRow(TrackingStationWidget row)
+        {
+            FieldInfo hover = AccessTools.Field(typeof(TrackingStationWidget), "hover");
+            hover.SetValue(row, true);
+            try
+            {
+                AccessTools.Method(typeof(TrackingStationWidget), "onToggle", new[] { typeof(bool) })
+                    .Invoke(row, new object[] { true });
+            }
+            finally
+            {
+                hover.SetValue(row, false);
+            }
+        }
+
+        private static TrackingStationWidget FindTrackingStationRow(SpaceTracking tracking, Vessel vessel)
+        {
+            var widgets = AccessTools.Field(typeof(SpaceTracking), "vesselWidgets")
+                .GetValue(tracking) as List<TrackingStationWidget>;
+            if (widgets == null)
+                return null;
+            for (int i = 0; i < widgets.Count; i++)
+            {
+                TrackingStationWidget widget = widgets[i];
+                if (widget != null && widget.vessel == vessel)
+                    return widget;
+            }
+            return null;
+        }
+
         [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
             Description = "#1005: MapRenderProbe reads a real orbit-line active truth (True/False) via OrbitRendererBase.OrbitLine, not a broken reflection sentinel")]
         public IEnumerator MapRenderProbe_ReadsRealLineActiveTruth()
@@ -6699,6 +7065,12 @@ namespace Parsek.InGameTests
             internal double CurrentUT { get; private set; }
 
             internal SyntheticTrackingStationRecordingScope(string label)
+                : this(label, null)
+            {
+            }
+
+            internal SyntheticTrackingStationRecordingScope(
+                string label, System.Func<double, string, Recording> build)
             {
                 EnsureTrackingStationScene();
 
@@ -6716,7 +7088,9 @@ namespace Parsek.InGameTests
                     : new List<RecordingTree>();
 
                 CurrentUT = Planetarium.GetUniversalTime();
-                Recording = BuildSyntheticTrackingStationOrbitRecording(CurrentUT, label);
+                Recording = build != null
+                    ? build(CurrentUT, label)
+                    : BuildSyntheticTrackingStationOrbitRecording(CurrentUT, label);
                 RecordingStore.ClearCommittedInternal();
                 RecordingStore.ClearCommittedTreesInternal();
                 RecordingStore.AddCommittedInternal(Recording);
@@ -15672,6 +16046,89 @@ namespace Parsek.InGameTests
 
             ParsekLog.Verbose("TestRunner",
                 "TerminalOrbitBody stale-cache heal verified: body Mun -> Kerbin");
+        }
+
+        [InGameTest(Category = "FinalizeBackfill", Scene = GameScenes.FLIGHT,
+            Description = "TERMINAL-ORBIT-OLDER-THAN-LAST-BURN: an Orbiting leaf whose last orbit segment precedes a burn keeps no pre-burn terminal orbit")]
+        public void TerminalOrbitBackfill_BurnAfterLastSegment_LeftUnknown()
+        {
+            // ike-orbit-recorded's shape: an on-rails Ike hyperbola, then a capture burn and a
+            // park flown in points, ending Orbiting with no live vessel to capture.
+            var rec = new Recording
+            {
+                RecordingId = "runtime-burn-after-last-segment",
+                VesselName = "TestBurnAfterLastSegment",
+                VesselPersistentId = 0,
+                TerminalStateValue = TerminalState.Orbiting,
+                ExplicitStartUT = 1000,
+                ExplicitEndUT = 2200,
+            };
+            var seg = new OrbitSegment
+            {
+                startUT = 1000,
+                endUT = 2000,
+                bodyName = "Ike",
+                eccentricity = 1.138,
+                semiMajorAxis = -1230685,
+                epoch = 1000
+            };
+            rec.OrbitSegments.Add(seg);
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                startUT = 1000,
+                endUT = 2000,
+                checkpoints = new List<OrbitSegment> { seg }
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoPropulsive,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 2000,
+                endUT = 2020
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 2020,
+                endUT = 2200
+            });
+            rec.Points.Add(new TrajectoryPoint { ut = 2000, bodyName = "Ike", altitude = 40000 });
+            rec.Points.Add(new TrajectoryPoint { ut = 2200, bodyName = "Ike", altitude = 40000 });
+
+            var captured = new List<string>();
+            var priorSink = ParsekLog.TestSinkForTesting;
+            try
+            {
+                ParsekLog.TestSinkForTesting = line =>
+                {
+                    captured.Add(line);
+                    priorSink?.Invoke(line);
+                };
+
+                ParsekFlight.FinalizeIndividualRecording(rec, 2200, isSceneExit: false);
+            }
+            finally
+            {
+                ParsekLog.TestSinkForTesting = priorSink;
+            }
+
+            InGameAssert.IsTrue(string.IsNullOrEmpty(rec.TerminalOrbitBody),
+                $"A segment a burn follows must not become the terminal orbit, got body={rec.TerminalOrbitBody ?? "(null)"} sma={rec.TerminalOrbitSemiMajorAxis}");
+            InGameAssert.IsTrue(captured.Any(line => line.Contains("[INFO][TerminalOrbit]")
+                    && line.Contains("runtime-burn-after-last-segment")
+                    && line.Contains("lastBurnEndUT=2020.00")
+                    && line.Contains("left unknown")),
+                "Expected the TerminalOrbit decline line");
+            InGameAssert.IsFalse(captured.Any(line => line.Contains("[WARN]")
+                    && line.Contains("terminal orbit refresh declined")
+                    && line.Contains("runtime-burn-after-last-segment")),
+                "A designed unknown end orbit must not Warn");
+
+            ParsekLog.Verbose("TestRunner",
+                "TerminalOrbit burn-after-last-segment decline verified");
         }
 
         // ======================= BackgroundRecorderSeedSkip (#265) =======================

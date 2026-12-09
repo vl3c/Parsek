@@ -1053,6 +1053,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The real seconds a watched completion holds the camera on the ended ghost: longer for a
+        /// Destroyed end, never for a linked old tip's kept Destroyed (split rule v4 5.4: its end
+        /// is a chain seam, as a version 1 to 3 chain middle's). Pure.
+        /// </summary>
+        internal static float WatchHoldSecondsForEnd(PlaybackCompletedEvent evt)
+        {
+            bool destroyedEnd = evt != null && !evt.Flags.endIsLinkedOldTip
+                && evt.Trajectory?.TerminalStateValue == TerminalState.Destroyed;
+            return destroyedEnd ? 5f : 3f;
+        }
+
+        /// <summary>
         /// A non-tip chain segment's completion that reaches the spawn branch: one that first
         /// fires past the chain end (before it, the mid-chain hold and watch auto-follow run).
         /// Such a completion never spawns, whatever its flags say: only the chain tip spawns,
@@ -1320,8 +1332,7 @@ namespace Parsek
                     // No continuation found — hold ghost for camera (3-5 real seconds).
                     // Pending-activation holds also gate expiry on game UT inside WatchModeController
                     // so warp-rate changes do not expire the hold before the continuation can spawn.
-                    float holdSeconds = evt.Trajectory?.TerminalStateValue == TerminalState.Destroyed
-                        ? 5f : 3f;
+                    float holdSeconds = WatchHoldSecondsForEnd(evt);
                     float holdStartedRealTime = CurrentHoldRealTime();
                     float holdUntilRealTime = holdStartedRealTime + holdSeconds;
                     float holdMaxRealTime = holdUntilRealTime;
@@ -1374,9 +1385,11 @@ namespace Parsek
                     if (countdown)
                         StartEndHoldCountdown(evt);
 
-                    // Trigger explosion if terminal was Destroyed
-                    engine.TriggerExplosionIfDestroyed(evt.State, evt.Trajectory, evt.Index,
-                        EndHoldWarpRate(), isWatched: true);
+                    // Trigger explosion if terminal was Destroyed; a linked old tip's end is a
+                    // chain seam (split rule v4 5.4), whose kept Destroyed plays nothing.
+                    if (!evt.Flags.endIsLinkedOldTip)
+                        engine.TriggerExplosionIfDestroyed(evt.State, evt.Trajectory, evt.Index,
+                            EndHoldWarpRate(), isWatched: true);
 
                     ParsekLog.Info("Policy",
                         $"Watch hold started for #{evt.Index}: {holdSeconds:F0}s " +
@@ -1891,15 +1904,18 @@ namespace Parsek
 
         /// <summary>
         /// Pure gate for the rate-limited map-orbit reseed pass (warp-aware). Proceeds when the real-time
-        /// timer has elapsed (the steady-state path) OR, only while time-warping, when a tracked ghost's
-        /// playback head has left its applied segment (so the reseed keeps up with the fast head through
-        /// short segments and the orbit line stops blinking). At 1x (<paramref name="warpRate"/> &lt;= 1)
-        /// this is exactly the old timer-only gate, so non-warp behavior is byte-identical.
+        /// timer has elapsed (the steady-state path), when the clock jumped, when a tracked ghost's head
+        /// crossed an edge of its applied segment this frame (at any warp: the visible bounds move to the
+        /// next conic on that frame, so the applied orbit must follow before the line draws,
+        /// <see cref="GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge"/>), OR, only while
+        /// time-warping, when a tracked ghost's playback head has left its applied segment (so the reseed
+        /// keeps up with the fast head through short segments and the orbit line stops blinking).
         /// </summary>
         internal static bool ShouldRunMapOrbitReseed(
             bool timerElapsed, float warpRate, bool anyGhostHeadLeftSegment,
-            bool clockJumped = false)
-            => timerElapsed || clockJumped || (warpRate > 1.0f && anyGhostHeadLeftSegment);
+            bool clockJumped = false, bool headCrossedSegmentEdge = false)
+            => timerElapsed || clockJumped || headCrossedSegmentEdge
+               || (warpRate > 1.0f && anyGhostHeadLeftSegment);
 
         /// <summary>
         /// Game seconds one 1x frame may advance the flight map clock before the map counts it a
@@ -2199,7 +2215,17 @@ namespace Parsek
                 return false;
             }
 
-            if (rec.TerminalStateValue != TerminalState.Orbiting)
+            // Map icons step 9: every spawnable ending, not only a stable orbit. An orbiting
+            // ghost waits on its end orbit; a landed or splashed one waits at its touchdown pose
+            // (a Placed vessel), so its icon lasts until its real vessel spawns on the same spot.
+            TerminalState? terminal = rec.TerminalStateValue;
+            bool surfaceEnding = terminal == TerminalState.Landed || terminal == TerminalState.Splashed;
+            if (terminal != TerminalState.Orbiting && !surfaceEnding)
+                return false;
+
+            // A linked old tip (split rule v4 5.4) keeps its ending and its snapshot as commit
+            // evidence, but its spawn stamp moved to the chain's tip: no spawn ever comes for it.
+            if (RecordingChainQueries.IsLinkedOldTip(rec))
                 return false;
 
             if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
@@ -2213,9 +2239,47 @@ namespace Parsek
             if (rec.TerminalSpawnCannotSpawnSafely)
                 return false;
 
+            if (surfaceEnding)
+                return rec.Points != null && rec.Points.Count > 0;
+
             return VesselSpawner.HasRecordedTerminalOrbit(rec)
                 || rec.HasOrbitSegments
                 || TerminalOrbitSpawnSafety.HasActiveHold(rec);
+        }
+
+        /// <summary>
+        /// Pure: is the map vessel kept for a pending terminal real spawn
+        /// (<see cref="ShouldRetainMapPresenceForTerminalRealSpawn"/>) kept on its conic? Only an
+        /// orbiting ending's: the end orbit is where its vessel waits. A landed or splashed
+        /// ending's vessel leaves its orbit segments on the way down (it goes Placed there) and
+        /// waits at its touchdown pose past its end (<see cref="ShouldHoldPlacedForTerminalRealSpawn"/>).
+        /// </summary>
+        internal static bool ShouldRetainMapConicForTerminalRealSpawn(
+            Recording rec,
+            bool hasFutureSegment)
+        {
+            return rec != null
+                && rec.TerminalStateValue == TerminalState.Orbiting
+                && ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment);
+        }
+
+        /// <summary>
+        /// Pure: does a Placed map vessel whose life ended stay, held at its final recorded pose,
+        /// because its real vessel is still to spawn (a warp-deferred or blocked end spawn holds
+        /// the ghost meanwhile)? A landed or splashed ending past its end, not a loop replay, under
+        /// <see cref="ShouldRetainMapPresenceForTerminalRealSpawn"/>. The stock icon then sits on
+        /// the touchdown spot until the real vessel's own icon takes over there.
+        /// </summary>
+        internal static bool ShouldHoldPlacedForTerminalRealSpawn(
+            Recording rec, bool loopReplay, double effUT)
+        {
+            if (rec == null || loopReplay || double.IsNaN(effUT))
+                return false;
+            if (rec.TerminalStateValue != TerminalState.Landed
+                && rec.TerminalStateValue != TerminalState.Splashed)
+                return false;
+            return effUT >= rec.EndUT
+                && ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment: false);
         }
 
         /// <summary>
@@ -2414,7 +2478,9 @@ namespace Parsek
             // Map-presence teardown (Phase 8d.2): the five per-index presence dict removals, the
             // committed vesselPid lookup + terminal-retention log-key drop, and the combined
             // recording-index + chain ghost ProtoVessel removal moved VERBATIM into GhostMapPresence.
-            GhostMapPresence.HandleFlightGhostDestroyedMapPresence(evt.Index);
+            // A loop unit member's window exit keeps its map vessel (map icons step 10).
+            GhostMapPresence.HandleFlightGhostDestroyedMapPresence(
+                evt.Index, evt.LoopHide, engine.CurrentLoopUnits);
         }
 
         private void HandleLoopRestarted(LoopRestartedEvent evt)

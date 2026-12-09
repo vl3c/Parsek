@@ -172,6 +172,10 @@ namespace Parsek
             // its event by capture moment, so it still finds the event at the raw clock.
             LedgerHeldWindow.StampKscOriginRow(action, "OnKscSpending");
 
+            // A contract the debug menu completes files its completion live-only under
+            // Cheating (owner ruling 2026-12-07): a time-travel load to before it drops it.
+            CheatLedgerScope.StampIfActive(action, "OnKscSpending");
+
             // THE DOOR STAMPS, IT DOES NOT SEED. Reviewed 2026-09-15 and corrected: an
             // earlier cut ensured the seed here, before the row reached the ledger. That
             // is unsafe for two of the four sources this door carries, because the live
@@ -493,6 +497,8 @@ namespace Parsek
                 // lead window moves to the held-through UT with the row that caused it, so
                 // the leg still binds to its cause).
                 LedgerHeldWindow.StampKscOriginRow(action, "OnStrategyCurrencyConversion");
+                // A leg diverted from a debug-menu completion's reward is live-only with it.
+                CheatLedgerScope.StampIfActive(action, "OnStrategyCurrencyConversion");
                 // Same contract as the OnKscSpending door: stamp only, never seed. See
                 // StampLiveWriteRowAgainstSeed for the event-ordering reason.
                 StampLiveWriteRowAgainstSeed(action, "strategy conversion " + action.Type);
@@ -542,13 +548,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Live-only income (design 3.15 step 9): files the rows
+        /// Live-only rows (design 3.15 step 9): files the rows
         /// <see cref="LiveOnlyIncome.BuildRows"/> built for an earning stock applied under a
-        /// reason no ledger channel converts, at the earning's own UT, untagged, as stock-applied
-        /// rows, so the next update steps them instead of filing a pool adjustment at its own
-        /// time. A time-travel load to before a row drops it
-        /// (<see cref="LiveOnlyIncome.DropAfterTimeTravelLoad"/>). Recalculates one frame later,
-        /// as the conversion door does: the query is still applying when this runs.
+        /// reason no ledger channel converts, the row <see cref="LiveOnlyIncome.BuildCheatChangeRow"/>
+        /// built for a cheat change (gain or loss, owner ruling 2026-12-07) and a made kerbal's
+        /// hire, at the change's own UT, untagged, as stock-applied rows, so the next update
+        /// steps them instead of filing a pool adjustment at its own time. A time-travel load to
+        /// before a row drops it (<see cref="LiveOnlyIncome.DropAfterTimeTravelLoad"/>).
+        /// Recalculates one frame later, as the conversion door does: a query is still applying
+        /// when the income door runs.
         /// </summary>
         internal static void OnLiveOnlyIncome(double ut, IList<GameAction> rows, string reason)
         {
@@ -567,7 +575,8 @@ namespace Parsek
                 StampLiveWriteRowAgainstSeed(action, "live-only income " + action.Type);
                 Ledger.AddAction(action, LedgerRowWriter.StockApplied);
                 ParsekLog.Info(LiveOnlyIncome.Tag,
-                    $"Live-only income filed: type={action.Type} {LiveOnlyIncome.FormatAmount(action)} " +
+                    $"Live-only {(LiveOnlyIncome.IsLoss(action) ? "loss" : "income")} filed: " +
+                    $"type={action.Type} {LiveOnlyIncome.FormatAmount(action)} " +
                     $"reason={reason ?? "(none)"} ut={ut.ToString("R", CultureInfo.InvariantCulture)} " +
                     $"id={action.ActionId} (kept on this timeline; a rewind to before it drops it)");
             }

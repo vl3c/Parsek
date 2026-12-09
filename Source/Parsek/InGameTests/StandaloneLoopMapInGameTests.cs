@@ -15,8 +15,8 @@ namespace Parsek.InGameTests
     /// <para><b>The property.</b> Past the first run, the map ghost of a non-overlapping
     /// standalone loop must sit where the flight engine's loop clock puts the replay: on the
     /// RECORDED orbit at <c>StartUT + phase</c>, where <c>phase = (liveUT - StartUT) mod
-    /// period</c>, and must not exist at all in the pause between runs
-    /// (<c>phase >= duration</c>). The expectation is derived HERE from the recording's own
+    /// period</c>, and must not be shown in the pause between runs
+    /// (<c>phase >= duration</c>): no map vessel, or one kept Hidden on purpose (map icons step 10). The expectation is derived HERE from the recording's own
     /// fields, independently of <c>GhostPlaybackLogic.ResolveTrackingStationSampleUT</c>, and the
     /// ghost's position is compared against an orbit built from the recorded segment, not the
     /// ghost's own OrbitDriver (which cannot tell a wrong sample UT from a right one). Before the
@@ -135,13 +135,16 @@ namespace Parsek.InGameTests
 
             if (expectedHidden)
             {
-                InGameAssert.IsFalse(hasGhost,
+                // Map icons step 10: a map vessel the replay built is kept through the pause, Hidden
+                // on purpose (no icon, no line, no list row); none is shown.
+                bool keptHidden = hasGhost && ghostPid != 0u && GhostIconPlacement.IsListHidden(ghostPid);
+                InGameAssert.IsTrue(!hasGhost || keptHidden,
                     "a map ghost (pid " + ghostPid.ToString(IC) + ") is shown in the pause between runs "
                     + "(cycle " + cycle.ToString(IC) + ", phase " + phase.ToString("F1", IC) + " s >= duration "
                     + duration.ToString("F1", IC) + " s)");
                 ParsekLog.Info("TestRunner", string.Format(IC,
-                    "StandaloneLoopMap ({0}) PASS: phase=pause cycle={1} loopPhase={2:F1} liveUT={3:F1} mapGhost=no",
-                    sceneName, cycle, phase, liveUT));
+                    "StandaloneLoopMap ({0}) PASS: phase=pause cycle={1} loopPhase={2:F1} liveUT={3:F1} mapGhost=no mapVessel={4}",
+                    sceneName, cycle, phase, liveUT, keptHidden ? "kept-hidden" : "none"));
                 yield break;
             }
 

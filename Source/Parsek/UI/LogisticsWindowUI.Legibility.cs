@@ -22,10 +22,12 @@ namespace Parsek
             // between a frame's Layout and its Repaint would change the control count.
             bool layoutPass = Event.current == null || Event.current.type == EventType.Layout;
             if (layoutPass && (lastCandidateComputeRealtime < 0f
-                || now - lastCandidateComputeRealtime >= CandidateRecomputeIntervalSeconds))
+                || now - lastCandidateComputeRealtime >= CandidateRecomputeIntervalSeconds
+                || candidateDisplayNamesVersion != DisplayNames.Version))
             {
                 cachedCandidates = RouteCandidateFinder.DeriveCandidates();
                 lastCandidateComputeRealtime = now;
+                candidateDisplayNamesVersion = DisplayNames.Version;
                 RebuildCandidateDisplayCache(cachedCandidates);
 
                 // M6: rebuild the Dismissed-subsection display rows on the same

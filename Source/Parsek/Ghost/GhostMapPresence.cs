@@ -733,6 +733,38 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a live map ghost's playback head crossed the end (or, going forward, the
+        /// start) of the segment applied to it between <paramref name="previousUT"/> and
+        /// <paramref name="currentUT"/>: an edge, so a head that stays outside its bounds (past
+        /// its last conic) fires once, never every frame. The visible bounds move to the next
+        /// conic on the frame the head crosses, while the applied orbit waits for the next
+        /// lifecycle tick, so for up to one tick the stock line drew a piece of the old orbit
+        /// clipped to the new window; the flight reseed and the Tracking Station lifecycle run
+        /// in the crossing frame on this signal, before the line patch's LateUpdate (todo
+        /// MAP-GHOST-ORBIT-APPLIED-ON-A-TICK). False with no previous frame or a clock that
+        /// did not move forward (a jump back is the clock-jump path's). Loop-shifted ghosts are
+        /// skipped: their bounds are written in the live frame on every re-apply, so a span
+        /// clock held at a conic's end (an arrival hold, a loiter freeze) moves the applied end
+        /// to the live clock each tick and would read as a crossing on every frame; their lines
+        /// fall back to today's clip anyway (design-map-lines-by-section.md 2.8).
+        /// </summary>
+        internal static bool AnyGhostHeadCrossedAppliedSegmentEdge(double previousUT, double currentUT)
+        {
+            if (double.IsNaN(previousUT) || double.IsNaN(currentUT) || !(currentUT > previousUT))
+                return false;
+            foreach (var kvp in ghostOrbitBounds)
+            {
+                if (ghostOrbitLoopShiftedPids.Contains(kvp.Key))
+                    continue;
+                var b = kvp.Value;
+                if ((previousUT <= b.endUT && currentUT > b.endUT)
+                    || (previousUT < b.startUT && currentUT >= b.startUT))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// O(1) check used by all guard code throughout the codebase.
         /// Returns true if the given persistentId belongs to a ghost map ProtoVessel.
         /// </summary>
@@ -804,20 +836,37 @@ namespace Parsek
         private static int ghostNamesAppliedVersion = int.MinValue;
 
         /// <summary>
-        /// In-place rename of every map / Tracking Station ghost proto (design-vessel-and-mission-names.md
-        /// 7.8) when <see cref="DisplayNames.Version"/> moved: no event, no rebuild (a rebuild
-        /// trips line-blink / icon-jump and drops targets). Stock's list and labels read the
-        /// name live. The recording is resolved by id at apply time (the pid -> recording id
-        /// reverse map, else the index key of this frame); nothing index-keyed is cached.
+        /// The in-place ghost proto refresh (<see cref="RefreshGhostProtoNamesAndTypes"/>) when
+        /// <see cref="DisplayNames.Version"/> moved: the per-tick hosts call this every frame, so
+        /// an unchanged version costs one integer compare.
         /// </summary>
         internal static void RefreshGhostProtoNamesIfDisplayNamesMoved(string scene)
         {
             int version = DisplayNames.Version;
             if (version == ghostNamesAppliedVersion) return;
             ghostNamesAppliedVersion = version;
+            RefreshGhostProtoNamesAndTypes(scene);
+        }
+
+        /// <summary>
+        /// Re-reads every map / Tracking Station ghost proto's name and type from its recording
+        /// and the vessel-name decisions and sets them in place (design-vessel-and-mission-names.md
+        /// 7.8, ruling 11): <c>vesselName</c> to <see cref="GhostVesselNamePrefix"/> + the display
+        /// name, <c>vesselType</c> to the ship's current type
+        /// (<see cref="ResolveVesselType(ConfigNode, string)"/>: the chosen type, else the
+        /// snapshot's), on the Vessel and its ProtoVessel. Name and type only: no event, no
+        /// rebuild (a rebuild trips line-blink / icon-jump and drops targets), no placement or
+        /// orbit change. Stock's list, labels and map icons read both live. The recording is
+        /// resolved by id at apply time (the pid -> recording id reverse map, else the index key
+        /// of this frame); nothing index-keyed is cached. Unconditional: a caller that rebinds a
+        /// ghost proto, or a ghost rename that must show before the stock panel re-reads the
+        /// name, calls it directly. Returns the protos changed.
+        /// </summary>
+        internal static int RefreshGhostProtoNamesAndTypes(string reason)
+        {
             if (vesselsByRecordingIndex.Count == 0 && overlapInstanceVessels.Count == 0
                 && vesselsByChainPid.Count == 0)
-                return;
+                return 0;
 
             IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
             var byId = new Dictionary<string, Recording>(StringComparer.Ordinal);
@@ -825,23 +874,31 @@ namespace Parsek
                 if (committed[i] != null && !string.IsNullOrEmpty(committed[i].RecordingId))
                     byId[committed[i].RecordingId] = committed[i];
 
-            int scanned = 0, renamed = 0, unresolved = 0;
+            int scanned = 0, renamed = 0, retyped = 0, unresolved = 0;
             foreach (KeyValuePair<int, Vessel> kv in vesselsByRecordingIndex)
-                RenameGhostProtoInPlace(kv.Value, kv.Key, committed, byId, ref scanned, ref renamed, ref unresolved);
+                RenameGhostProtoInPlace(kv.Value, kv.Key, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
             foreach (KeyValuePair<(int recIdx, long cycle), Vessel> kv in overlapInstanceVessels)
-                RenameGhostProtoInPlace(kv.Value, kv.Key.recIdx, committed, byId, ref scanned, ref renamed, ref unresolved);
+                RenameGhostProtoInPlace(kv.Value, kv.Key.recIdx, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
             foreach (KeyValuePair<uint, Vessel> kv in vesselsByChainPid)
-                RenameGhostProtoInPlace(kv.Value, -1, committed, byId, ref scanned, ref renamed, ref unresolved);
+                RenameGhostProtoInPlace(kv.Value, -1, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
 
             ParsekLog.Verbose("VesselNames",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Ghost proto rename ({0}): scanned={1} renamed={2} unresolved={3} displayVersion={4}",
-                    scene ?? "?", scanned, renamed, unresolved, version));
+                    "Ghost proto rename ({0}): scanned={1} renamed={2} unresolved={3} displayVersion={4} retyped={5}",
+                    reason ?? "?", scanned, renamed, unresolved, DisplayNames.Version, retyped));
+            return renamed + retyped;
         }
+
+        /// <summary>
+        /// The type a ghost proto currently of <paramref name="currentType"/> takes for a ship
+        /// that shows <paramref name="shipType"/>, or null when nothing changes. Pure.
+        /// </summary>
+        internal static VesselType? ResolveGhostProtoRetype(VesselType currentType, VesselType shipType)
+            => currentType == shipType ? (VesselType?)null : shipType;
 
         private static void RenameGhostProtoInPlace(
             Vessel vessel, int indexKey, IReadOnlyList<Recording> committed,
-            Dictionary<string, Recording> byId, ref int scanned, ref int renamed, ref int unresolved)
+            Dictionary<string, Recording> byId, ref int scanned, ref int renamed, ref int retyped, ref int unresolved)
         {
             if (vessel == null) return;
             scanned++;
@@ -856,10 +913,19 @@ namespace Parsek
                 return;
             }
             string next = ResolveGhostProtoRename(vessel.vesselName, rec.VesselName);
-            if (next == null) return;
-            vessel.vesselName = next;
-            if (vessel.protoVessel != null) vessel.protoVessel.vesselName = next;
-            renamed++;
+            if (next != null)
+            {
+                vessel.vesselName = next;
+                if (vessel.protoVessel != null) vessel.protoVessel.vesselName = next;
+                renamed++;
+            }
+            VesselType? type = ResolveGhostProtoRetype(vessel.vesselType, ResolveVesselType(rec.VesselSnapshot, rec.RecordingId));
+            if (type.HasValue)
+            {
+                vessel.vesselType = type.Value;
+                if (vessel.protoVessel != null) vessel.protoVessel.vesselType = type.Value;
+                retyped++;
+            }
         }
 
         /// <summary>
@@ -1029,14 +1095,40 @@ namespace Parsek
             // The TracedPath disjunct reads the single intent-sourced selector (Phase 5b collapsed the
             // flag-aware selection; the legacy side-channel is gone). Same selector the polyline Driver
             // routes on, so the marker decision never desyncs from the owned draw.
+            int frame = UnityEngine.Time.frameCount;
             directorTracedPathActive = Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(
-                ghostPid, UnityEngine.Time.frameCount);
+                ghostPid, frame);
             polylineOwning = IsPolylineOwningGhostPhase(ghostPid);
             iconSuppressed = IsIconSuppressed(ghostPid);
-            return ResolveMarkerDrawDecision(
+            bool hasPlacement = GhostIconPlacement.TryGetThisFrame(
+                ghostPid, frame, out GhostIconPlacement placement);
+            return ResolveMarkerDrawDecisionWithPlacement(
+                hasPlacement,
+                placement.Mode,
                 directorTracedPathActive,
                 polylineOwning,
                 iconSuppressed);
+        }
+
+        /// <summary>
+        /// PURE (map icons step 6): the plain-marker decision for a ghost with a map vessel. The
+        /// frame's placement record answers when there is one: the marker draws exactly on a
+        /// Fallback frame (<see cref="GhostIconPlacement.ShouldDrawPlainMarker"/>), so the stock icon
+        /// (Conic or Placed) and the plain marker never both draw for one ghost. A ghost the
+        /// placement pass did not see this frame keeps the superset rule
+        /// <see cref="ResolveMarkerDrawDecision"/>.
+        /// </summary>
+        internal static bool ResolveMarkerDrawDecisionWithPlacement(
+            bool hasPlacementThisFrame,
+            GhostIconMode mode,
+            bool directorTracedPathActive,
+            bool polylineOwning,
+            bool iconSuppressedLegacy)
+        {
+            return GhostIconPlacement.ShouldDrawPlainMarker(
+                hasPlacementThisFrame,
+                mode,
+                ResolveMarkerDrawDecision(directorTracedPathActive, polylineOwning, iconSuppressedLegacy));
         }
 
         private static double GetCurrentUTSafe()
@@ -1149,6 +1241,54 @@ namespace Parsek
                 return false;
             trajectory = committed[index];
             return trajectory != null;
+        }
+
+        /// <summary>
+        /// Map icons step 10: the icon-carrier view of one ghost map vessel
+        /// (<see cref="GhostIconCarrier.Member"/>): its committed index, the replayed vessel it
+        /// shares its icon with (a looped recording's chain, or a mission loop unit's descent set)
+        /// and whether the loop clock has it in its window at <paramref name="ut"/>
+        /// (<see cref="GhostPlaybackLogic.ResolveTrackingStationSampleUT"/>, the clock the
+        /// lifecycle and the markers read). Only a recording-index ghost answers: an overlap
+        /// instance (its own replayed copy) or a chain ghost returns false and keeps its own icon.
+        /// The same physical-identity read as <see cref="TryGetCommittedTrajectoryForPid"/>.
+        /// </summary>
+        internal static bool TryDescribeIconCarrierMember(
+            uint pid, double ut, GhostPlaybackLogic.LoopUnitSet units, out GhostIconCarrier.Member member)
+        {
+            member = new GhostIconCarrier.Member { Pid = pid, RecordingIndex = -1, InWindow = true };
+            int idx = FindRecordingIndexByVesselPid(pid);
+            if (idx < 0
+                || !vesselsByRecordingIndex.TryGetValue(idx, out Vessel vessel)
+                || ReferenceEquals(vessel, null)
+                || vessel.persistentId != pid)
+                return false;
+            var committed = RecordingStore.CommittedRecordings;
+            if (committed == null || idx >= committed.Count || committed[idx] == null)
+                return false;
+            Recording rec = committed[idx];
+            member.RecordingIndex = idx;
+            GhostPlaybackLogic.LoopUnit unit = default(GhostPlaybackLogic.LoopUnit);
+            bool unitMember = units != null && units.TryGetUnitForMember(idx, out unit);
+            GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                idx, rec.StartUT, rec.EndUT, ut, units, out bool loopHidden);
+            member.InWindow = !loopHidden;
+            member.GroupKey = GhostIconCarrier.ResolveGroupKey(
+                unitMember || rec.LoopPlayback,
+                rec.ChainId,
+                unitMember && unit.HasDescentTrigger && unit.IsDescentMember(idx),
+                unitMember ? unit.OwnerIndex : -1);
+            return true;
+        }
+
+        /// <summary>
+        /// Map icons step 10: the committed index that carries a mission loop unit's descent icon
+        /// this frame (<see cref="GhostPlaybackLogic.ResolveFlightDescentIconCarrier"/>, the rule the
+        /// plain markers read), or -1.
+        /// </summary>
+        internal static int ResolveIconCarrierDescentIndex(double ut, GhostPlaybackLogic.LoopUnitSet units)
+        {
+            return GhostPlaybackLogic.ResolveFlightDescentIconCarrier(RecordingStore.CommittedRecordings, ut, units);
         }
 
         /// <summary>
@@ -1332,7 +1472,9 @@ namespace Parsek
             ghostTeardownDepth = 0;
             removeAllGhostVesselsDepth = 0;
             ghostMapVesselPids.Clear();
+            ClearSourceDecisionLogKeys();
             ghostsWithSuppressedIcon.Clear();
+            GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
             ghostBodyFrameOrbitBounds.Clear();
@@ -1351,6 +1493,11 @@ namespace Parsek
             vesselPidToRecordingId.Clear();
             ClearParkingConicLineHoldsForTesting();
             ResetCoverageSetsForTesting();
+            placedCarrierGhostPids.Clear();
+            placedFinalPoseHoldPids.Clear();
+            flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
+            trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -1615,12 +1762,15 @@ namespace Parsek
             int reverseCount = vesselPidToRecordingIndex.Count;
             int reverseIdCount = vesselPidToRecordingId.Count;
             int tsStateVectorCount = trackingStationStateVectorOrbitTrajectories.Count;
+            int placedCount = trackingStationPlacedTrajectories.Count + flightPlacedMapVessels.Count
+                + placedCarrierGhostPids.Count + placedFinalPoseHoldPids.Count;
             int tsStateVectorCacheCount = trackingStationStateVectorCachedIndices.Count;
             int noBoundsSuppressStampCount = ghostNoBoundsSuppressLastFrame.Count;
 
             int totalTracked = pidCount + suppressedIconCount + orbitBoundsCount
                 + chainCount + indexCount + overlapInstanceCount + reverseCount + reverseIdCount
-                + tsStateVectorCount + tsStateVectorCacheCount + noBoundsSuppressStampCount;
+                + tsStateVectorCount + tsStateVectorCacheCount + noBoundsSuppressStampCount
+                + placedCount;
 
             if (totalTracked == 0)
             {
@@ -1633,6 +1783,7 @@ namespace Parsek
 
             ghostMapVesselPids.Clear();
             ghostsWithSuppressedIcon.Clear();
+            GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
             ghostBodyFrameOrbitBounds.Clear();
@@ -1649,6 +1800,11 @@ namespace Parsek
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
             ghostParkingConicLineHoldUntilUT.Clear();
+            placedCarrierGhostPids.Clear();
+            placedFinalPoseHoldPids.Clear();
+            flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
+            trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -1660,11 +1816,11 @@ namespace Parsek
                     "ResetBetweenTestRuns: cleared bookkeeping reason={0} " +
                     "pids={1} suppressedIcons={2} orbitBounds={3} chainVessels={4} " +
                     "indexVessels={5} overlapInstances={6} reverseLookup={7} reverseIdLookup={8} " +
-                    "tsStateVectors={9} tsStateVectorCache={10}",
+                    "tsStateVectors={9} tsStateVectorCache={10} placed={11}",
                     reason ?? "(null)",
                     pidCount, suppressedIconCount, orbitBoundsCount,
                     chainCount, indexCount, overlapInstanceCount, reverseCount, reverseIdCount,
-                    tsStateVectorCount, tsStateVectorCacheCount));
+                    tsStateVectorCount, tsStateVectorCacheCount, placedCount));
         }
 
         internal static readonly Dictionary<int, PendingMapVessel> flightPendingMapVessels =
@@ -1695,6 +1851,15 @@ namespace Parsek
         /// Prevents duplicate orbit lines during fast time warp across chain boundaries.
         /// </summary>
         internal static readonly Dictionary<string, int> flightChainMapOwner = new Dictionary<string, int>();
+
+        /// <summary>
+        /// Map icons step 10: the committed indices whose flight map vessel was kept across their
+        /// loop unit member's ghost destroy (a window exit or a cycle rebuild), so no engine ghost
+        /// backs them until the member's next window. Released by the ghost create of that window,
+        /// by a chain re-point that moves the vessel on, or by the kept-vessel sweep when the keep
+        /// no longer holds.
+        /// </summary>
+        internal static readonly HashSet<int> flightLoopKeptMapVessels = new HashSet<int>();
 
         /// <summary>
         /// State-vector orbit tracking: recording indices with physics-only suborbital
@@ -1728,6 +1893,7 @@ namespace Parsek
         {
             bool hadProto = vesselsByRecordingIndex.ContainsKey(index);
             bool hadFlightEntries = flightPendingMapVessels.ContainsKey(index)
+                || flightPlacedMapVessels.ContainsKey(index)
                 || flightLastMapOrbitByIndex.ContainsKey(index)
                 || flightStateVectorOrbitTrajectories.ContainsKey(index)
                 || flightSoiGapStateVectorExpectedBodies.ContainsKey(index)
@@ -1773,10 +1939,13 @@ namespace Parsek
                 IndexShift.DictAfterInsert(trackingStationStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterInsert(trackingStationStateVectorCachedIndices, pivot);
                 IndexShift.DictAfterInsert(flightPendingMapVessels, pivot);
+                IndexShift.DictAfterInsert(flightPlacedMapVessels, pivot);
+                IndexShift.DictAfterInsert(trackingStationPlacedTrajectories, pivot);
                 IndexShift.DictAfterInsert(flightSoiGapStateVectorExpectedBodies, pivot);
                 IndexShift.DictAfterInsert(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterInsert(flightStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterInsert(flightStateVectorCachedIndices, pivot);
+                IndexShift.SetAfterInsert(flightLoopKeptMapVessels, pivot);
             }
             else
             {
@@ -1786,10 +1955,13 @@ namespace Parsek
                 IndexShift.DictAfterDelete(trackingStationStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterDelete(trackingStationStateVectorCachedIndices, pivot);
                 IndexShift.DictAfterDelete(flightPendingMapVessels, pivot);
+                IndexShift.DictAfterDelete(flightPlacedMapVessels, pivot);
+                IndexShift.DictAfterDelete(trackingStationPlacedTrajectories, pivot);
                 IndexShift.DictAfterDelete(flightSoiGapStateVectorExpectedBodies, pivot);
                 IndexShift.DictAfterDelete(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterDelete(flightStateVectorOrbitTrajectories, pivot);
                 IndexShift.DictAfterDelete(flightStateVectorCachedIndices, pivot);
+                IndexShift.SetAfterDelete(flightLoopKeptMapVessels, pivot);
             }
 
             // Overlap instances key on (recIdx, cycle); rebuild the tuple keys.

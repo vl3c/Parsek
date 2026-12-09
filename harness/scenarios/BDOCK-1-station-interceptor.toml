@@ -340,6 +340,12 @@ required = [
   # The debris population's creation line (12 in the reading, 6 per ascent): with
   # the count floor above, it names where the 12 debris members come from.
   "ProcessBreakupEvent: debris child created: pid=",
+  # SPLIT RULE VERSION 4 (PRE-REGISTERED 2026-12-06, design-split-rule-v4.md 7.3 step 5;
+  # NOT FLOWN): a commit's pass judged a version-4 line. Matched by xUnit
+  # `SplitRuleV4FixtureAlignmentTests.LaneLogTokens_PinnedInTheSpecs_MatchTheVersion4PassLog`
+  # against the version-4 pass over this lane's last produced save, `bdock-recorded`, whose
+  # 22 version-4 rows the count window above holds (22 under version 3 too: no cut moves).
+  "Split rules v4: judged lines=[1-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

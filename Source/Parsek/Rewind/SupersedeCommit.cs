@@ -344,6 +344,7 @@ namespace Parsek
             int skippedSelfLink = 0;
             int skippedExtraSelfLink = 0;
             int skippedPreRewindCarveOut = 0;
+            var supersededNow = new List<Recording>();
             if (subtree != null)
             {
                 foreach (string oldId in subtree)
@@ -446,6 +447,7 @@ namespace Parsek
                     };
                     scenario.RecordingSupersedes.Add(rel);
                     added++;
+                    if (rec != null) supersededNow.Add(rec);
                     ParsekLog.Info(Tag,
                         $"rel={rel.RelationId} old={rel.OldRecordingId} new={rel.NewRecordingId}");
                 }
@@ -458,6 +460,13 @@ namespace Parsek
                 $"skippedSelfLink={skippedSelfLink.ToString(ic)} " +
                 $"skippedExtraSelfLink={skippedExtraSelfLink.ToString(ic)} " +
                 $"skippedPreRewindCarveOut={skippedPreRewindCarveOut.ToString(ic)})");
+
+            // Version 4 (design 5.3): no pass judges a superseded row again, so its pending flag
+            // and commit marker are cleared here.
+            int v4Cleared = SplitRuleV4.ClearOnSupersede(supersededNow);
+            if (v4Cleared > 0)
+                ParsekLog.Verbose(Tag,
+                    $"Split rules v4: cleared pending on {v4Cleared.ToString(ic)} superseded row(s)");
 
             // Filter pre-rewind carve-out ids out of the returned subtree so
             // the downstream tombstone scope (CommitTombstones) leaves ledger

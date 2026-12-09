@@ -459,6 +459,10 @@ namespace Parsek
                     continue;
                 if (!string.IsNullOrEmpty(rec.ChildBranchPointId))
                     continue;
+                // Version 4 (design 5.4): an old tip a later flight extended keeps its terminal
+                // fields as commit evidence, not an ending; read as a chain middle, never taken over.
+                if (SplitRuleV4.IsLinkedOldTip(rec, RecordingStore.CommittedRecordings))
+                    continue;
                 if (!VesselLaunchIdentity.CandidateMatchesRecording(
                         rec, bp.TargetVesselPersistentId, bp.TargetVesselGuid, matchSource: true, matchSpawn: true))
                     continue;

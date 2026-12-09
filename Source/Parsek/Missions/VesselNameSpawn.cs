@@ -49,12 +49,67 @@ namespace Parsek
                 return null;
             }
             VesselNameDecision d = VesselNameStore.ResolveDecision(identity);
-            if (d == null) { why = StampNoDecision; return null; }
+            if (d == null || !d.NameChosen) { why = StampNoDecision; return null; }
             if (d.UncoveredLegIds.Contains(source.RecordingId)) { why = StampUncovered; return null; }
             if (!d.CoveredLegIds.Contains(source.RecordingId)) { why = StampUnclassified; return null; }
             why = StampCovered;
             string name = source.VesselName;
             return VesselRenameWriter.IsWritableName(name) ? name : d.Name;
+        }
+
+        /// <summary>
+        /// The type to stamp on the spawn node of <paramref name="source"/> (ruling 11): its
+        /// identity's chosen type when the decision's type row covers the spawning leg, else null
+        /// with <paramref name="why"/> naming the reason. Pure over the resolution and the store.
+        /// </summary>
+        internal static VesselType? ResolveSpawnStampType(
+            VesselIdentity.Resolution res, Recording source, out string why)
+        {
+            if (source == null || string.IsNullOrEmpty(source.RecordingId)) { why = StampNoSource; return null; }
+            if (res == null || !res.TryGetIdentity(source.RecordingId, out VesselIdentity.Identity identity))
+            {
+                why = StampNoIdentity;
+                return null;
+            }
+            VesselTypeRow row = VesselNameStore.ResolveDecision(identity)?.TypeRow;
+            if (row == null) { why = StampNoDecision; return null; }
+            if (row.UncoveredLegIds.Contains(source.RecordingId)) { why = StampUncovered; return null; }
+            if (!row.CoveredLegIds.Contains(source.RecordingId)) { why = StampUnclassified; return null; }
+            why = StampCovered;
+            return row.Type;
+        }
+
+        /// <summary>
+        /// Sets <c>VESSEL.type</c> and the priority PART's <c>VESSELNAMING</c> <c>type</c> (only its
+        /// type) of <paramref name="vesselNode"/> to <paramref name="type"/>, unless the node's own
+        /// type or <paramref name="type"/> is a refused kind (a spawn of debris or a flag is never
+        /// retyped). Returns the PART index written, -1 when no part names the vessel, or -2 when
+        /// refused. Pure.
+        /// </summary>
+        internal static int StampSpawnNodeType(ConfigNode vesselNode, VesselType type)
+        {
+            if (vesselNode == null) return -2;
+            if (VesselNameStore.TryParseSnapshotType(vesselNode, out VesselType own)
+                && !VesselRenameWriter.IsWritableTypeChange(own, type))
+                return -2;
+            if (VesselNameStore.IsRefusedTypeKind(type)) return -2;
+            vesselNode.SetValue("type", type.ToString(), true);
+            ConfigNode[] parts = vesselNode.GetNodes("PART");
+            var namings = new List<VesselNaming>(parts.Length);
+            var namingNodes = new List<ConfigNode>(parts.Length);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                ConfigNode vn = parts[i].GetNode("VESSELNAMING");
+                namingNodes.Add(vn);
+                if (vn == null) { namings.Add(null); continue; }
+                int priority = 0;
+                string raw = vn.GetValue("priority");
+                if (raw != null) int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out priority);
+                namings.Add(new VesselNaming { vesselName = vn.GetValue("name"), namingPriority = priority });
+            }
+            int idx = VesselRenameWriter.FindPriorityNamingIndex(namings);
+            if (idx >= 0) namingNodes[idx].SetValue("type", type.ToString(), true);
+            return idx;
         }
 
         /// <summary>
@@ -119,11 +174,37 @@ namespace Parsek
             return 1;
         }
 
+        // The type half of the spawn stamp (ruling 11): the chosen type on a covered leg's node,
+        // never over a refused-kind node.
+        private static void StampTypeForSpawn(
+            ConfigNode spawnNode, VesselIdentity.Resolution res, Recording source, string context)
+        {
+            VesselType? type = ResolveSpawnStampType(res, source, out string why);
+            if (!type.HasValue)
+            {
+                ParsekLog.Verbose(Tag, "Spawn node type left: rec=" + (source.RecordingId ?? "<null>") +
+                    " reason=" + why + " context=" + (context ?? "<none>"));
+                return;
+            }
+            string from = spawnNode.GetValue("type");
+            int part = StampSpawnNodeType(spawnNode, type.Value);
+            if (part == -2)
+            {
+                ParsekLog.Info(Tag, "Spawn node type left: rec=" + source.RecordingId + " node type '" + (from ?? "") +
+                    "' is a refused kind (chosen " + type.Value + ") context=" + (context ?? "<none>"));
+                return;
+            }
+            ParsekLog.Info(Tag, "Spawn node type stamped: rec=" + source.RecordingId + " '" + (from ?? "") + "' -> " +
+                type.Value + " namingPart=" + (part >= 0 ? "part[" + part.ToString(CultureInfo.InvariantCulture) + "]" : "none") +
+                " context=" + (context ?? "<none>"));
+        }
+
         /// <summary>
         /// Production: stamps <paramref name="spawnNode"/> for a spawn of <paramref name="source"/>
         /// (both the regenerate and the preserve-identity path). Resolves over the live
         /// recordings and the link rows, runs the apply pass (so an unclassified spawning leg is
-        /// classified first), then stamps only a covered leg. Never throws; a null source or an
+        /// classified first), then stamps only a covered leg: its name from the name row and its
+        /// type from the type row, each by its own coverage. Never throws; a null source or an
         /// empty store leaves the node untouched.
         /// </summary>
         internal static string ApplySpawnStamp(ConfigNode spawnNode, Recording source, string context)
@@ -141,6 +222,7 @@ namespace Parsek
                     res = VesselNameStore.ResolveUniverse(trees, loose);
                 }
                 VesselNameStore.ApplyTo(res, "spawn-stamp");
+                StampTypeForSpawn(spawnNode, res, source, context);
                 string name = ResolveSpawnStampName(res, source, out string why);
                 if (name == null)
                 {

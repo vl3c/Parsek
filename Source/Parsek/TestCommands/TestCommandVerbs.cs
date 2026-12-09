@@ -27,7 +27,7 @@ namespace Parsek.TestCommands
     /// </summary>
     internal static class TestCommandVerbs
     {
-        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe + PlaceBeside + Rewatch + CleanVessel): 72 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
+        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe + PlaceBeside + Rewatch + CleanVessel + FrameProbe + CheatTeleport): 74 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
         // the SET below is the authority - test_hlib's
         // test_the_implemented_verb_tuple_mirrors_the_c_sharp_initializer reads that
         // initializer out of this file and pins it against hlib.IMPLEMENTED_SEAM_VERBS as
@@ -322,7 +322,10 @@ namespace Parsek.TestCommands
             // a player. Contract on TestCommandRenameVessel; SINGLE-PHASE, RequiresFlight,
             // default budget. State-mutating (it renames a live vessel and records a decision).
             // Since 2026-10-12 it also runs in the Tracking Station (RequiresVesselScene), on an
-            // unloaded vessel, the TS vessel-info header's rename.
+            // unloaded vessel, the TS vessel-info header's rename. With rec= it renames a
+            // ghost through stock's own UI (focus, the Vessel Info header's double-click, the
+            // dialog's type button, name field and Accept): TWO-PHASE, same default budget, no
+            // verb-count change.
             "RenameVessel",
             // ADDITIVE (48 -> 50 implemented, reserved unchanged at 4): the two stock controls
             // the remaining vessel-name claims need (design-vessel-and-mission-names.md 15.3).
@@ -493,6 +496,20 @@ namespace Parsek.TestCommands
             // session is live (todo ABANDONED-STAGE-REFLY-RECOVERY-LANE). Contract on
             // TestCommandCleanVessel; TWO-PHASE, RequiresFlight, 60 s, world-mutating.
             "CleanVessel",
+            // FrameProbe. ADDITIVE (72 -> 73 implemented, reserved unchanged at 4): N frames
+            // of frame time, ghost map vessel count, engine ghost states and the per-frame
+            // cost of the map presence, map-render Director and icon placement passes,
+            // logged as one `frameprobe` line (map icons plan step 12, lane GUI-9).
+            // Contract on TestCommandFrameProbe; TWO-PHASE, RequiresGameLoaded, 300 s.
+            // NON-mutating (listed in NonMutatingVerbs below).
+            "FrameProbe",
+            // CheatTeleport. ADDITIVE (73 -> 74 implemented, reserved unchanged at 4): a
+            // player's Set Orbit teleport through the teleport test mode's own player scope
+            // and intercept, so the confirm dialog opens as for the Alt+F12 button; confirm=1
+            // presses Teleport and answers once the replay ran off the timeline
+            // (docs/dev/design-teleport-test-mode.md). Contract on TestCommandCheatTeleport;
+            // TWO-PHASE with confirm=1, RequiresFlight, 240 s, world-mutating.
+            "CheatTeleport",
         };
 
         // Reserved (recognized, not implemented in v1): 4 verbs.
@@ -568,6 +585,9 @@ namespace Parsek.TestCommands
             // one line; the garbage collection and the asset unload it runs free only what
             // nothing references (hlib: TAIL_ROLE_INERT).
             "MemoryProbe",           // reads and logs, nothing else (hlib: TAIL_ROLE_INERT)
+            // FrameProbe times frames and three Parsek passes it does not drive and logs one
+            // line (hlib: TAIL_ROLE_INERT).
+            "FrameProbe",            // reads and logs, nothing else (hlib: TAIL_ROLE_INERT)
             "FlushAndQuit",          // the reader of the latch, not a mutator of the world
         };
 

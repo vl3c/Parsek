@@ -203,8 +203,9 @@ class LogScanTests(unittest.TestCase):
 
 class HealthFactSourceSyncTests(unittest.TestCase):
     """Each fact parser is pinned to the C# literal it reads: the fragments are
-    found verbatim in the cited file, on the ``Diagnostics`` tag, and the line
-    they render (format holes filled with the sample values) parses back."""
+    found verbatim in the cited file, on the fact's tag (``Diagnostics``, or the
+    seam's ``TestCommands`` for ``frame``), and the line they render (format holes
+    filled with the sample values) parses back."""
 
     HOLE = re.compile(r"\{(\d+)(?::[^}]*)?\}")
 
@@ -220,18 +221,57 @@ class HealthFactSourceSyncTests(unittest.TestCase):
                 self.assertIn(literal, text, "%s: %s no longer in %s" % (fact.key, frag, fact.source))
             wfile, wre = fact.writer
             self.assertIsNotNone(wre.search(self._source(wfile)),
-                                 "%s: no ParsekLog call on %r in %s" % (fact.key, runindex.FACT_TAG, wfile))
-            self.assertIn('"%s"' % runindex.FACT_TAG, wre.pattern, fact.key)
+                                 "%s: no ParsekLog call on %r in %s" % (fact.key, fact.tag, wfile))
+            if fact.tag_decl is None:
+                self.assertEqual(runindex.FACT_TAG, fact.tag, fact.key)
+                self.assertIn('"%s"' % fact.tag, wre.pattern, fact.key)
+            else:
+                dfile, decl = fact.tag_decl
+                self.assertIn(decl, self._source(dfile), fact.key)
+                self.assertIn('"%s"' % fact.tag, decl, fact.key)
+
+    def test_the_frame_template_is_the_csharp_key_table(self):
+        """The ``frame`` line is built from ``TestCommandFrameProbe.LineKeys``, so its
+        template must name exactly those keys, in order, after the prefix."""
+        fact = runindex.FACTS_BY_KEY["frame"]
+        text = self._source(fact.source)
+        self.assertIn('internal const string LinePrefix = "frameprobe";', text)
+        m = re.search(r"LineKeys\s*=\s*\{(.*?)\};", text, re.S)
+        self.assertIsNotNone(m, "TestCommandFrameProbe.LineKeys moved")
+        cs_keys = re.findall(r'"([A-Za-z0-9]+)"', m.group(1))
+        tokens = fact.template.split(" ")
+        self.assertEqual("frameprobe", tokens[0])
+        self.assertEqual(cs_keys, [t.split("=", 1)[0] for t in tokens[1:]])
+        self.assertEqual(("frameprobe",) + tuple(cs_keys), fact.fragments)
 
     def test_the_rendered_line_parses_back(self):
         for fact in runindex.HEALTH_FACTS:
-            fmt = "".join(fact.fragments).replace('\\"', '"')
+            fmt = fact.template.replace('\\"', '"')
             message = self.HOLE.sub(lambda m: fact.sample_args[m.group(1)], fmt)
             m = fact.regex.match(message)
             self.assertIsNotNone(m, "%s: %r" % (fact.key, message))
             self.assertEqual(fact.expected, m.groups(), fact.key)
-            h = runindex.scan_lines([_pline("VERBOSE", runindex.FACT_TAG, message)]).compact()
+            level = "INFO" if fact.tag != runindex.FACT_TAG else "VERBOSE"
+            h = runindex.scan_lines([_pline(level, fact.tag, message)]).compact()
             self.assertIn(fact.key, h, fact.key)
+
+    def test_frame_lines_fold_to_count_and_maxima_and_only_on_the_seam_tag(self):
+        a = ("frameprobe label=all-on frames=600 scene=FLIGHT mapView=True frameMsAvg=24.875 "
+             "frameMsP50=16.500 frameMsP95=33.250 frameMsMax=40.125 ghostMapVesselsMax=243 "
+             "ghostStatesMax=12 presenceMsAvg=0.500 presenceMsMax=0.750 directorMsAvg=2.000 "
+             "directorMsMax=2.500 placementMsAvg=n/a placementMsMax=n/a gcGen0=3")
+        b = ("frameprobe label=all-off frames=600 scene=FLIGHT mapView=True frameMsAvg=9.000 "
+             "frameMsP50=8.250 frameMsP95=12.000 frameMsMax=20.000 ghostMapVesselsMax=0 "
+             "ghostStatesMax=0 presenceMsAvg=0.010 presenceMsMax=0.020 directorMsAvg=n/a "
+             "directorMsMax=n/a placementMsAvg=n/a placementMsMax=n/a gcGen0=1")
+        armed = "frameprobe armed label=all-on frames=600 frame=1234"
+        h = runindex.scan_lines([_pline("INFO", "TestCommands", a),
+                                 _pline("INFO", "TestCommands", armed),
+                                 _pline("INFO", "TestCommands", b)]).compact()
+        self.assertEqual([2, 16.5, 33.25, 243], h["frame"])
+        # The same text on another tag is not the probe's line.
+        h = runindex.scan_lines([_pline("INFO", "Diagnostics", a)]).compact()
+        self.assertNotIn("frame", h)
 
     def test_parseklog_line_format_levels_and_suppressed_suffix(self):
         text = self._source("Source/Parsek/LogIO/ParsekLog.cs")

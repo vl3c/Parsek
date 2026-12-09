@@ -149,6 +149,10 @@ namespace Parsek.Tests
         public void Dock_ClaimedPartnerInAnotherTree_PartnerLineFromThatTree()
         {
             List<RecordingTree> trees = OtherMissionDockPair(1000);
+            // Another tree's recording counts as the partner only by its launch guid (a pid
+            // alone repeats on every launch of the craft): the depot and the claim carry it.
+            trees[0].Recordings["depot"].RecordedVesselGuid = PartnerGuid;
+            trees[1].BranchPoints.Single(b => b.Id == "dock").TargetVesselGuid = PartnerGuid;
             MissionProfile p = Build(trees[1], committed: trees);
             ProfileAnchorInput dock = MissionProfileLineBuilder.All(p.Lines).First(l => l.LineId == "freighter")
                 .Anchors.Single(a => a.Kind == ProfileEventKind.Docking);
@@ -262,6 +266,84 @@ namespace Parsek.Tests
         }
 
         private static string MissionOf(string treeId) => treeId == "t-freighter" ? "Cargo Run" : null;
+
+        // ------------------------------------------------------------------ partner pieces
+
+        private const string PartnerGuid = "0b1e2f3a4b5c6d7e8f9a0b1c2d3e4f50";
+        private const string OtherLaunchGuid = "9f8e7d6c5b4a39281706f5e4d3c2b1a0";
+
+        // This mission: the ship (pid 1) and the partner (pid 42, launched in this tree) dock at
+        // 500 (a two-parent dock). Another committed tree holds recordings of pid 42 that start
+        // before the dock, with the given guids; "o-sup" is superseded by "o-fork".
+        private static List<Recording> PartnerPiecesOf(string partnerGuid, out RecordingTree mine,
+            params (string id, string guid)[] otherRecs)
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 500), 0, 500, 1, TerminalState.Docked);
+            Recording partner = Leg(Orbiting("partner", 100, 500), 100, 500, 42, TerminalState.Docked);
+            partner.RecordedVesselGuid = partnerGuid;
+            Recording ownEarlier = Leg(Orbiting("partnerEarly", 50, 100), 50, 100, 42);
+            ownEarlier.RecordedVesselGuid = null;
+            Recording stack = Leg(Orbiting("stack", 500, 600), 500, 600, 1, TerminalState.Orbiting);
+            mine = Tree("ship", new[] { ship, partner, ownEarlier, stack },
+                new[] { BP("dock", BranchPointType.Dock, 500, new[] { "ship", "partner" }, new[] { "stack" }) });
+            var others = new List<Recording>();
+            foreach (var (id, guid) in otherRecs)
+            {
+                Recording r = Leg(Orbiting(id, 10, 90), 10, 90, 42, TerminalState.Orbiting);
+                r.RecordedVesselGuid = guid;
+                others.Add(r);
+            }
+            Recording fork = Leg(Orbiting("o-fork", 10, 90), 10, 90, 777, TerminalState.Orbiting);
+            others.Add(fork);
+            RecordingTree other = Tree(others[0].RecordingId, others, new BranchPoint[0]);
+            var req = new MissionProfileRequest
+            {
+                Tree = mine,
+                CommittedTrees = new List<RecordingTree> { mine, other },
+                SupersedeRelations = new List<RecordingSupersedeRelation>
+                {
+                    new RecordingSupersedeRelation { RelationId = "rel", OldRecordingId = "o-sup", NewRecordingId = "o-fork", UT = 50 },
+                },
+            };
+            List<Recording> pieces = MissionProfileLineBuilder.PartnerPieces(
+                req, mine.BranchPoints[0], "ship", new HashSet<string> { "ship", "stack" });
+            return pieces ?? new List<Recording>();
+        }
+
+        private static string Ids(List<Recording> pieces) => string.Join(",", pieces.Select(r => r.RecordingId).OrderBy(x => x, StringComparer.Ordinal));
+
+        // catches (todo PROFILE-STEP2-REVIEW-LEFTOVERS item 4, supersede half): the partner's
+        // line before a dock read every committed tree with no supersede filter, so a recording
+        // a Re-Fly replaced still fed the rendezvous partner orbit.
+        [Fact]
+        public void PartnerPieces_SupersededRecordingInAnotherTree_Excluded()
+        {
+            List<Recording> pieces = PartnerPiecesOf(PartnerGuid, out _, ("o-same", PartnerGuid), ("o-sup", PartnerGuid));
+            Assert.Equal("o-same,partner,partnerEarly", Ids(pieces));
+        }
+
+        // catches (item 4, identity half): another tree's recording with the partner's pid and
+        // an unknown guid counted as the partner (pid-only), although a pid is baked into the
+        // craft file and repeats on every launch of it. In another tree only a guid that names
+        // the partner's identity counts; in the partner's own tree an unknown guid still does.
+        [Fact]
+        public void PartnerPieces_OtherTree_NeedsThePartnersGuid()
+        {
+            List<Recording> pieces = PartnerPiecesOf(PartnerGuid, out _,
+                ("o-same", PartnerGuid), ("o-unknown", null), ("o-other", OtherLaunchGuid));
+            Assert.Equal("o-same,partner,partnerEarly", Ids(pieces));
+        }
+
+        // catches (item 4, unknown partner): a partner whose own guid is unknown matched every
+        // committed tree's recording of its pid. With no guid to prove identity, another tree's
+        // recordings are left out and the partner's own tree is read alone.
+        [Fact]
+        public void PartnerPieces_PartnerGuidUnknown_ReadsItsOwnTreeOnly()
+        {
+            List<Recording> pieces = PartnerPiecesOf(null, out _,
+                ("o-same", PartnerGuid), ("o-unknown", null), ("o-other", OtherLaunchGuid));
+            Assert.Equal("partner,partnerEarly", Ids(pieces));
+        }
 
         // catches: a dock another mission recorded onto this mission's vessel placed outside the
         // phase covering it, out of UT order with the line's own events, expanded, or missing

@@ -637,6 +637,20 @@ class ParsekSaveSnapshot:
     # the text parse. None => NOT MEASURED (the two file facets are then absent,
     # never zero); () => measured, the folder is empty or missing.
     rewind_point_files: Optional[Tuple[str, ...]] = None
+    # The ``VESSEL_NAMES`` decisions' coverage, as (leg id, decision name) pairs in seq
+    # order: a RECORDING node's ``vesselName`` is the name the leg was RECORDED with
+    # (owner ruling 10, 2026-12-07: a recording never changes after it is made), and the
+    # name Parsek shows for a covered leg is its decision's (display_name).
+    vessel_name_cover: Tuple[Tuple[str, str], ...] = ()
+
+    def display_name(self, rec: "RecordingRow") -> str:
+        """The name Parsek shows for ``rec``: the latest decision covering its id, else
+        the recorded ``vesselName`` (what the C# apply pass derives after a load)."""
+        shown = rec.vessel_name
+        for leg_id, name in self.vessel_name_cover:
+            if leg_id == rec.recording_id:
+                shown = name
+        return shown
 
     @property
     def recordings(self) -> Tuple[RecordingRow, ...]:
@@ -1083,6 +1097,7 @@ def parse_parsek_scenario(text: Optional[str]) -> ParsekSaveSnapshot:
                                      if dormant_parent is not None else ()))
     dismissed = sc.first("DISMISSED_ROUTE_CANDIDATES")
     prompted = sc.first("PROMPTED_ROUTE_CANDIDATES")
+    vessel_name_cover = _parse_vessel_name_cover(sc.first("VESSEL_NAMES"))
 
     return ParsekSaveSnapshot(
         parsed=True, error="", scenario_found=True,
@@ -1095,7 +1110,26 @@ def parse_parsek_scenario(text: Optional[str]) -> ParsekSaveSnapshot:
                                      if prompted is not None else ()),
         ghost_chain_nodes=_count_ghost_chain_nodes(sc),
         flight_vessels=_parse_flight_vessels(res.root),
-        stock_load=stock_load_findings(res.root))
+        stock_load=stock_load_findings(res.root),
+        vessel_name_cover=vessel_name_cover)
+
+
+def _parse_vessel_name_cover(node: Optional[SfsNode]) -> Tuple[Tuple[str, str], ...]:
+    """(covered leg id, decision name) pairs of every ``VESSEL_NAMES/DECISION``, in seq
+    order (an unreadable seq sorts first), so a later decision overrides an earlier one
+    for a leg both list. Absent node = no decision."""
+    if node is None:
+        return ()
+    decisions: List[Tuple[int, str, Tuple[str, ...]]] = []
+    for d in node.nodes_named("DECISION"):
+        name = (d.value("name") or "").strip()
+        if not name:
+            continue
+        seq = _parse_int(d.value("seq"))
+        decisions.append((seq if seq is not None else 0, name,
+                          tuple(v for v in d.values_named("covered") if v)))
+    decisions.sort(key=lambda x: x[0])
+    return tuple((leg, name) for _, name, legs in decisions for leg in legs)
 
 
 def with_rewind_point_files(snapshot: Optional[ParsekSaveSnapshot],
@@ -1179,7 +1213,8 @@ def crew_aboard_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
 
 
 def recording_name_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
-    """COMMITTED recordings per ``vesselName`` (the leg's displayed vessel name). The
+    """COMMITTED recordings per displayed vessel name (``display_name``: the covering
+    decision's name, else the recorded ``vesselName``). The
     vessel-names census (design-vessel-and-mission-names.md 15.3): a player rename
     renames every leg of the vessel's identity, so the old name's count drops to 0 and
     the new one takes every leg, while a leg recorded under a stock automatic name (a
@@ -1190,7 +1225,8 @@ def recording_name_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
         if not t.is_committed:
             continue
         for r in t.recordings:
-            counts[r.vessel_name] = counts.get(r.vessel_name, 0) + 1
+            shown = snapshot.display_name(r)
+            counts[shown] = counts.get(shown, 0) + 1
     return counts
 
 

@@ -1,7 +1,12 @@
 A:keepBackupHold
 C:ShouldKeepBackupHold
+A:offTimelineNode
+A:offTimeline
+C:ApplyOffTimelineStateOnLoad
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnLoad"
+A:timelineAtLoad
+C:StashInertGameModeNode
 C:StashInertGameModeNode
 C:HeldSaveInertReason
 S:"inert game mode"
@@ -13,6 +18,7 @@ S:"inert-game-mode"
 C:RescueAcceptDeferrals.Clear
 S:"inert-game-mode"
 A:inertGameModePassthroughNode
+A:timelineAtLoad
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad
@@ -64,7 +70,13 @@ S:"OnLoad:settings-applied"
 C:CaptureScenarioRecorderState
 A:ctx.Phase
 S:"save-format"
+A:saveFormatClass
 C:SaveFormat.ClassifyLoadedScenarioNode
+A:upgradedNode
+C:SaveFormat.UpgradeScenarioNodeForLoad
+C:object.ReferenceEquals
+C:ctx.UseUpgradedNode
+A:node
 A:recordings
 A:ctx.Recordings
 A:ctx.LoadedRecordingCount
@@ -97,6 +109,8 @@ A:earlyLoadKind
 C:LoadReconcilePolicy.ClassifyEarly
 A:classifyRewatchReturn
 C:ConsumeRewatchColdReturn
+A:classifyOffTimelineReturn
+C:ConsumeOffTimelineColdReturn
 A:coldReason
 C:LoadReconcilePolicy.ResolveColdReason
 A:classification
@@ -114,7 +128,7 @@ S:""
 A:ctx.Phase
 S:"save-scoped-reset"
 A:ctx.ColdLoadNodeCopy
-C:node?.CreateCopy
+C:ctx.OriginalNode?.CreateCopy
 C:ResetSaveScopedSessionState
 C:KerbalLoadRepairDiagnostics.Begin
 A:ctx.Phase
@@ -214,6 +228,10 @@ C:TryRestorePendingTreeNode
 C:RecorderStateLog.RecState
 S:"OnLoad:active-tree-restored"
 C:CaptureScenarioRecorderState
+A:ctx.Phase
+S:"vessel-names-restored-tree-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:restored-trees:in-session"
 A:ctx.Phase
 S:"in-session-handoff-step-b"
 C:ApplyInSessionStagedStateHandoffStepB
@@ -586,6 +604,10 @@ A:ctx.Phase
 S:"recording-trees"
 C:LoadRecordingTrees
 A:ctx.LoadedRecordingCount
+A:ctx.Phase
+S:"vessel-names-load-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:committed-trees"
 A:inertTreeNotice
 C:InertRecordingTrees.TakeLoadNotice
 C:ParsekHarmony.QueueNoticeForSettledScene
@@ -625,6 +647,11 @@ S:"restored as finalized pending"
 C:ParsekLog.Info
 S:"Scenario"
 S:$"OnLoad: cold-start pending tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — "
+C:HandFolderMembershipToLoadedRecordings
+A:ctx.Phase
+S:"vessel-names-restored-tree-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:restored-trees:cold"
 A:ctx.Phase
 S:"milestones"
 C:MilestoneStore.RestoreMutableState
@@ -820,3 +847,4 @@ C:SafeCommittedRecordingCount
 C:WriteLoadTiming
 C:ParsekLog.Verbose
 C:ctx.FormatPhaseTrace
+C:LogOffTimelineReturnCheckIfPending

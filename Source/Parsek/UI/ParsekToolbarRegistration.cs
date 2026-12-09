@@ -12,7 +12,9 @@ namespace Parsek
         {
             if (registered)
             {
-                ParsekLog.Warn("Toolbar", "Toolbar registration skipped: already registered");
+                // Stock's Database reload re-creates every startup addon (StartupAddonDuplicate).
+                StartupAddonDuplicate.Log("Toolbar", "Toolbar registration skipped: already registered");
+                Destroy(gameObject);
                 return;
             }
 

@@ -179,6 +179,14 @@ namespace Parsek.Tests
                 Build = () => { var r = SegmentRecording("landed"); r.TerminalStateValue = TerminalState.Landed; return r; },
                 CurrentUT = 500
             };
+            // Map icons step 9: a landing passes the presence gate (the case above now resolves its
+            // segment); the gate's refusal exit is reached by an ending it still refuses.
+            yield return new Case
+            {
+                Name = "terminal-recovered",
+                Build = () => { var r = SegmentRecording("recovered"); r.TerminalStateValue = TerminalState.Recovered; return r; },
+                CurrentUT = 500
+            };
             yield return new Case
             {
                 Name = "transfer-descent-continuation",
@@ -541,7 +549,7 @@ namespace Parsek.Tests
             {
                 "null trajectory", "isDebris=True", "playbackEnabled=False", "isSuppressed=True",
                 "live-anchor double suppressed", "already spawned", "drawing map ghost alongside",
-                "terminal=Landed", "descent-trigger transfer member handed off",
+                "terminal=Recovered", "descent-trigger transfer member handed off",
                 "source=Segment", "stateVectorSource=OrbitalCheckpoint",
                 "endpointTailOverride=stale-visible-segment", "source=StateVectorSoiGap",
                 "source=StateVector ", "terminalFallback=False",

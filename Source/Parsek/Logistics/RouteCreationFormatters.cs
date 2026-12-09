@@ -7,7 +7,9 @@ namespace Parsek.Logistics
     /// <summary>
     /// Pure string formatters used by the route-creation dialog. Every method
     /// is locale-stable (<see cref="CultureInfo.InvariantCulture"/>), so the
-    /// dialog renders consistently on comma-locale systems.
+    /// dialog renders consistently on comma-locale systems. The one store read is
+    /// the depot's current name in <see cref="ResolveOriginIdentity"/>, so a cache of
+    /// origin text keys on <see cref="DisplayNames.Version"/>.
     /// </summary>
     internal static class RouteCreationFormatters
     {
@@ -51,7 +53,9 @@ namespace Parsek.Logistics
             /// the capture-time identity from the docking-node pair. Zero for a mid-tree
             /// docked origin, which identifies its depot by pid instead.</summary>
             public uint DepotRootPartUId;
-            /// <summary>Start-docked origin depot's pre-dock vessel name, for display.</summary>
+            /// <summary>Start-docked origin depot's name for display: the player's current name
+            /// for the depot (<see cref="VesselNameStore.DecisionNameForVessel"/>), else the
+            /// pre-dock vessel name the proof stored, which is never rewritten.</summary>
             public string DepotVesselName;
         }
 
@@ -144,7 +148,10 @@ namespace Parsek.Logistics
                 id.Kind = RouteOriginKind.Depot;
                 id.DepotVesselPid = originRec.RouteOriginProof.StartDockedOriginVesselPid;
                 id.DepotRootPartUId = originRec.RouteOriginProof.StartDockedOriginRootPartUId;
-                id.DepotVesselName = originRec.RouteOriginProof.StartDockedOriginVesselName;
+                id.DepotVesselName = VesselNameStore.DecisionNameForVessel(
+                        originRec.RouteOriginProof.StartDockedOriginVesselGuid,
+                        originRec.RouteOriginProof.StartDockedOriginRootPartUId)
+                    ?? originRec.RouteOriginProof.StartDockedOriginVesselName;
                 return id;
             }
 
@@ -152,9 +159,10 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Pure. Names a depot origin for display. Prefers the pre-dock vessel NAME the
-        /// docking-node pair recorded, falls back to the root part id (the capture-time
-        /// identity), then to the pid (a mid-tree docked origin carries one and no root id).
+        /// Pure. Names a depot origin for display. Prefers the depot's NAME (its current name,
+        /// else the pre-dock name the docking-node pair recorded), falls back to the root part
+        /// id (the capture-time identity), then to the pid (a mid-tree docked origin carries one
+        /// and no root id).
         /// Never returns an empty string, so a dialog line cannot read "depot ()".
         /// </summary>
         internal static string FormatDepotIdentity(RouteOriginIdentity origin)

@@ -187,6 +187,11 @@ initialLoadDone = "process: the cold-branch selector, false until the first cold
 lastOnSaveScene = "process: scene of the last OnSave"
 lastSaveFolder = "process: folder-change detector owned by DetectSaveFolderChange"
 rewatchColdReturnArmed = "load-transition: Mission Rewatch's cold return, armed before its Space Center load and consumed by that load's classification"
+offTimelineColdReturnArmed = "load-transition: the teleport test mode's return to the timeline, armed by the OnLoad that reads an unmarked node in the off save and consumed by that same load's classification"
+offTimelineEntryRecordings = "process: the committed recording count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
+offTimelineEntryTrees = "process: the committed tree count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
+offTimelineEntryLedgerActions = "process: the ledger row count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
+offTimelineReturnCheckPending = "load-transition: armed by the OnLoad that returns to the timeline and consumed by that same load's finally"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -525,6 +530,7 @@ reason = "the ghost orbit arc-clip Harmony patch"
 [type.fields]
 drawnArcTapArmed = "scoped: armed by the DumpMapGeometry seam verb for one capture, disarmed in its finally and on timeout (ParsekTestCommandAddon.SetMapGeometryTapsArmed)"
 drawnArcClips = "scoped: filled only while the arc tap is armed; SetDrawnArcTapArmed(false) clears it"
+lastClipFrames = "scene: the frame each ghost map vessel's line was last clipped, read by the line Postfix of the same frame (map icons step 7); a frame compare, cleared by the placement pass on a scene change"
 arcLogStates = "process: log-only state per ghost map vessel pid (the arc lines' composed rate-limit keys and the last fallback reason printed), capped at ArcLogStateCap and cleared there; read and written only with verbose logging on"
 
 [[type]]
@@ -644,6 +650,20 @@ seamComdSteadyCount = "process: diagnostic counter, carries no save data"
 lifecycleCreatedThisTick = "process: per-tick diagnostic counter, zeroed by EmitLifecycleSummary"
 lifecycleDestroyedThisTick = "process: per-tick diagnostic counter, zeroed by EmitLifecycleSummary"
 lifecycleUpdatedThisTick = "process: per-tick diagnostic counter, zeroed by EmitLifecycleSummary"
+placedCarrierGhostPids = "scene: map icons step 8, the map vessels on a Placed carrier orbit; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting"
+placedFinalPoseHoldPids = "scene: map icons step 9, the Placed map vessels held at their final pose for a pending real spawn; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting"
+flightPlacedMapVessels = "scene: map icons step 8, the flight map vessels in Placed mode by committed index; cleared with each ghost map vessel, by ClearFlightMapPresenceState and by ResetForTesting, shifted with the committed list"
+flightLoopKeptMapVessels = "scene: map icons step 10, the committed indices whose flight map vessel was kept across a loop unit member's ghost destroy; cleared with each ghost map vessel, by ClearFlightMapPresenceState, RemoveAllGhostVessels and ResetForTesting, shifted with the committed list"
+trackingStationPlacedTrajectories = "scene: map icons step 8, the Tracking Station map vessels in Placed mode by committed index; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting, shifted with the committed list"
+keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
+placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
+
+[[type]]
+name = "Parsek.LogKeyCacheSlots"
+reason = "the LogKeyCache slots and their per-thread tables"
+[type.fields]
+count = "process: the number of LogKeyCache instances made; each takes the next slot once, in its static initialiser"
+t_tables = "process: this thread's composed log key tables, one per LogKeyCache slot; each entry is a pure function of its key (and of the inputs it stores beside a memo), so no load makes one wrong; owners drop entries with their own state, a removed ghost map vessel's pid is dropped by GhostMapPresence.ForgetGhostPidLogKeys, and a table empties itself at LogKeyCache.Capacity"
 
 [[type]]
 name = "Parsek.ParsekSettingsPersistence"
@@ -714,6 +734,21 @@ totalShift = "process: running sum of origin shifts, read only as a difference o
 name = "Parsek.Patches.AlarmAppSwitchToMarkPatch"
 default = "process"
 reason = "the Alarm Clock app's Switch To mark: a decision cache keyed on the selected alarm's vessel pid and RecordingStore.StateVersion, re-decided at least once a second (AlarmAppSwitchTo.NeedsReevaluation), so a load or a commit never reads a stale entry for longer than that second"
+
+[[type]]
+name = "Parsek.Patches.VesselRenameDialogGhostSeedPatch"
+reason = "the ghost rename dialog seed (design-vessel-and-mission-names.md 7.12)"
+[type.fields]
+missLogged = "process: one-shot Warn latch for a missing stock target; the stock assembly does not change while the game runs"
+fieldMissLogged = "process: one-shot Warn latch for a missing stock dialog field; the stock assembly does not change while the game runs"
+seededGhostDialog = "scene: the ghost dialog Spawn seeded, consumed by that dialog's Start one frame later; a stale entry matches no other dialog (reference compare) and the next seed replaces it"
+
+[[type]]
+name = "Parsek.VesselNameGhostRename"
+reason = "the ghost rename accept (design-vessel-and-mission-names.md 7.12, ruling 11)"
+[type.fields]
+openedDialog = "scene: what the open ghost rename dialog was seeded with, consumed by that dialog's accept; a stale entry matches only the same ghost pid and recording id, and the next seed replaces it"
+lastAccept = "scene: the outcome of the last ghost accept, read back by the seam's RenameVessel rec= press; report-only, and the seam clears it before each press"
 
 [[type]]
 name = "Parsek.Patches.PhysicsFramePatch"
@@ -843,6 +878,9 @@ animationRestSampleCache = "process: prefab-derived animation rest-state sample 
 nozzleGlowSampleCache = "process: prefab-derived nozzle glow clip sample cache, cleared with ClearAnimateHeatCache"
 colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSPCommunityFixes patches ModuleColorChanger.Update"
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
+waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
+waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 
 [[type]]
 name = "Parsek.CameraDroneIdentity"
@@ -935,8 +973,82 @@ reason = "the progress-node detail sync of the milestone patch; only the static 
 refFieldsByType = "process: reflection cache per stock node type"
 
 [[type]]
+name = "Parsek.SplitRuleV4"
+reason = "the version-4 split rules; only the static below is tagged"
+[type.fields]
+activePass = "scoped: set by BeginPass at the start of one RunOptimizationPass and cleared by EndPass and the pass's finally (ForgetPass)"
+
+[[type]]
 name = "Parsek.PreParsekBackup"
 reason = "the save hold; only the statics below are tagged (heldSaveFolder stays in the pinned untagged set)"
 [type.fields]
 heldKind = "process: why the held save is held (failed backup or cold-load fault), set and cleared with heldSaveFolder; a held save stays held across its scene changes until a load from the main menu clears it"
 automationLoadFaultPhase = "load-transition: the command seam's one-shot load fault (LoadGame loadFault=<phase>), armed before a load and taken by the next OnLoad's context, or dropped by an inert one"
+
+[[type]]
+name = "Parsek.CheatLedgerScope"
+default = "scoped"
+reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
+
+[[type]]
+name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"
+default = "scoped"
+reason = "opened around one debug-menu contract handler call, closed by its Finalizer"
+
+[[type]]
+name = "Parsek.GhostIconPlacement"
+default = "scene"
+reason = "map icons step 6: the latest placement per ghost map vessel; cleared by the placement pass on a scene change, with the ghost map vessels and by GhostMapPresence.ResetForTesting"
+
+[[type]]
+name = "Parsek.GhostIconPlacedWriter"
+default = "scene"
+reason = "map icons step 6: the Placed writer's per-ghost pose and held conic, and the pid the pass is classifying; cleared by the placement pass on a scene change"
+
+[[type]]
+name = "Parsek.GhostIconPlacementPass"
+default = "process"
+reason = "the DontDestroyOnLoad placement pass singleton (KSPAddon once)"
+
+[[type]]
+name = "Parsek.FrameCostProbe"
+default = "scoped"
+reason = "map icons step 12: armed by one FrameProbe seam step for its window and disarmed with the per-frame accumulators cleared at its completion, its timeout and the addon's two-phase clear (ParsekTestCommandAddon.ResetFrameProbeState); between windows Armed is false and the accumulators are zero"
+
+
+[[type]]
+name = "Parsek.Patches.GhostOrbitLinePatch"
+reason = "the ghost orbit line Postfix"
+[type.fields]
+passDecisions = "scene: the placement pass's line-branch decision of this frame per ghost, read back by the Postfix of the same frame; cleared by the pass on a scene change"
+
+[[type]]
+name = "Parsek.OffTimelineMode"
+default = "process"
+reason = "the teleport test mode's off-timeline state (design-teleport-test-mode.md 5): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
+
+[[type]]
+name = "Parsek.CheatTeleportTestMode"
+reason = "the teleport test mode's entry and replay (design-teleport-test-mode.md 4)"
+[type.fields]
+pendingConfirm = "scene: the confirmed teleport, run by the next scenario Update of the scene that confirmed it"
+entryIntent = "load-transition: armed before the entry reload's flight start and consumed by the next OnLoad"
+pendingReplay = "scene: set by the entry load and replayed once by that flight's scenario Update; cleared by the main menu and the return"
+pendingReplayWaitedSeconds = "scene: the replay's wait for the reloaded flight, reset with pendingReplay"
+dialogsShown = "process: count of confirm dialogs opened (read by the in-game test)"
+postInitStateAtEntry = "scene: the previous flight's revert snapshot when the entry reload handed over the replay, reset with pendingReplay"
+postInitCaptureLogged = "scene: the replay's once-only line for stock's revert snapshot, reset with pendingReplay"
+outcomeSeq = "process: count of teleport outcomes recorded (the automation seam's CheatTeleport poll reads it)"
+lastOutcome = "process: the last teleport outcome token (the automation seam's CheatTeleport poll reads it)"
+RealtimeForTesting = "test-hook"
+PostInitStateForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.Patches.CheatTeleportPlayerScope"
+default = "scoped"
+reason = "opened by a stock player entry point's Prefix and closed by its Finalizer; the replay bypass is set and cleared in a try/finally"
+
+[[type]]
+name = "Parsek.EvaConstructionPickupScope"
+default = "scoped"
+reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"

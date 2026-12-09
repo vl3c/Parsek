@@ -329,7 +329,7 @@ def observed_endings_facets(block: Optional[Dict],
     vessels = block.get(VESSELS_KEY) if isinstance(block.get(VESSELS_KEY), dict) else {}
     per_vessel: Dict[str, Any] = {}
     for name in sorted(vessels):
-        rows = [r for r in census if r.vessel_name == name]
+        rows = [r for r in census if snapshot.display_name(r) == name]
         ended = [r for r in rows if r.terminal_state is not None]
         terminals: Dict[str, int] = {}
         for r in ended:

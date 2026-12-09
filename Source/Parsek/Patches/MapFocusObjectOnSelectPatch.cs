@@ -192,18 +192,24 @@ namespace Parsek.Patches
         /// when stock must not run (a refused switch, or a dialog whose buttons now own the
         /// switch). <paramref name="armedIntentId"/> is the intent armed for stock's own switch,
         /// or empty; the caller's Postfix hands it to <see cref="ClearUnconsumedIntent"/>.
+        /// <paramref name="stockFarSwitchRule"/> says whether the stock control behind the
+        /// switch reads the game's CanSwitchVesselsFar rule; null derives it from the path
+        /// (<see cref="StockReadsFarSwitchRule"/>). A replay passes its own: an outside switch
+        /// the far-watch token refused replays on the map path but never read the rule.
         /// </summary>
         internal static bool PrepareOwnedVesselSwitch(
-            Vessel vessel, string reFlyPath, string label, out Guid armedIntentId)
+            Vessel vessel, string reFlyPath, string label, out Guid armedIntentId,
+            bool? stockFarSwitchRule = null)
         {
             armedIntentId = default(Guid);
             if (vessel == null)
                 return true;
+            bool readsFarSwitchRule = stockFarSwitchRule ?? StockReadsFarSwitchRule(reFlyPath);
 
             // A far watch runs (design-far-watch.md 8.5, ruled): the drone holds focus, so no
             // gate below may read it as the active vessel. Hand back first; the same gates and
             // switch run once the ship is active again (ReplayOwnedVesselSwitch).
-            if (TryDeferSwitchUntilFarWatchEnds(vessel, reFlyPath, label))
+            if (TryDeferSwitchUntilFarWatchEnds(vessel, reFlyPath, label, readsFarSwitchRule))
                 return false;
 
             // Design section 2.12 Rule 3: during a Re-Fly session only the re-flown vessel
@@ -214,29 +220,36 @@ namespace Parsek.Patches
             if (ReFlySwitchGate.IsRefused(vessel.persistentId, reFlyPath))
                 return false;
 
-            // Stock will refuse the switch if CanSwitchVesselsFar is off (the
-            // OwnedVessel branch is gated on it). Do not arm.
-            bool canSwitchVesselsFar = true;
-            try
+            // Stock's map Switch To refuses the switch when CanSwitchVesselsFar is off (the
+            // OwnedVessel branch is gated on it): do not arm, stock posts its own refusal.
+            // The alarm Jump and the console /switch never read the rule (they call
+            // SetActiveVessel / ForceSetActiveVessel directly), nor does an outside switch the
+            // far-watch token refused and replays, so for them the gates below always run
+            // (todo CHEAT-CONSOLE-SWITCH-EDGES).
+            if (readsFarSwitchRule)
             {
-                if (HighLogic.CurrentGame != null
-                    && HighLogic.CurrentGame.Parameters != null
-                    && HighLogic.CurrentGame.Parameters.Flight != null)
+                bool canSwitchVesselsFar = true;
+                try
                 {
-                    canSwitchVesselsFar = HighLogic.CurrentGame.Parameters.Flight.CanSwitchVesselsFar;
+                    if (HighLogic.CurrentGame != null
+                        && HighLogic.CurrentGame.Parameters != null
+                        && HighLogic.CurrentGame.Parameters.Flight != null)
+                    {
+                        canSwitchVesselsFar = HighLogic.CurrentGame.Parameters.Flight.CanSwitchVesselsFar;
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn("SwitchIntentPatch",
-                    $"{label} intent not armed: CanSwitchVesselsFar read failed: {ex.GetType().Name}: {ex.Message}");
-                return true;
-            }
-            if (!canSwitchVesselsFar)
-            {
-                ParsekLog.Verbose("SwitchIntentPatch",
-                    $"{label} intent not armed: CanSwitchVesselsFar=false targetPid={vessel.persistentId}");
-                return true;
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("SwitchIntentPatch",
+                        $"{label} intent not armed: CanSwitchVesselsFar read failed: {ex.GetType().Name}: {ex.Message}");
+                    return true;
+                }
+                if (!ReplayMaySwitch(true, canSwitchVesselsFar))
+                {
+                    ParsekLog.Verbose("SwitchIntentPatch",
+                        $"{label} intent not armed: CanSwitchVesselsFar=false targetPid={vessel.persistentId}");
+                    return true;
+                }
             }
 
             var scenario = ParsekScenario.Instance;
@@ -295,7 +308,8 @@ namespace Parsek.Patches
         /// The far-watch step of <see cref="PrepareOwnedVesselSwitch"/>: true when a far watch
         /// runs and took the switch as "end the watch, then switch" (8.5).
         /// </summary>
-        private static bool TryDeferSwitchUntilFarWatchEnds(Vessel vessel, string reFlyPath, string label)
+        private static bool TryDeferSwitchUntilFarWatchEnds(
+            Vessel vessel, string reFlyPath, string label, bool stockFarSwitchRule)
         {
             ParsekFlight flight = ParsekFlight.Instance;
             FarWatchController fw = flight != null ? flight.FarWatch : null;
@@ -306,8 +320,6 @@ namespace Parsek.Patches
                 return false;
             ParsekLog.Info("SwitchIntentPatch",
                 $"{label} during a far watch targetPid={vessel.persistentId}: ending the watch first, the switch runs after the hand-back");
-            // Only stock's map Switch To reads the game's CanSwitchVesselsFar rule.
-            bool stockFarSwitchRule = reFlyPath == ReFlySwitchGate.PathMapSwitchTo;
             if (fw != null)
                 fw.RequestEndThenSwitch(vessel, label,
                     target => ReplayOwnedVesselSwitch(target, reFlyPath, label, stockFarSwitchRule));
@@ -327,6 +339,18 @@ namespace Parsek.Patches
         internal static bool ReplayMaySwitch(bool stockFarSwitchRule, bool canSwitchVesselsFar)
         {
             return canSwitchVesselsFar || !stockFarSwitchRule;
+        }
+
+        /// <summary>
+        /// Pure: whether the stock control behind a switch path reads the game's
+        /// CanSwitchVesselsFar rule. Only the map's Switch To does (FocusObject.OnSelect);
+        /// the alarm Jump (AlarmClockMessageDialog.OnJump: SetActiveVessel) and the console
+        /// /switch (ConsoleCommands.OnSwitchCommand: ForceSetActiveVessel) switch with the
+        /// rule off too, so the Switch-To gates must not stand aside for them on it.
+        /// </summary>
+        internal static bool StockReadsFarSwitchRule(string reFlyPath)
+        {
+            return string.Equals(reFlyPath, ReFlySwitchGate.PathMapSwitchTo, StringComparison.Ordinal);
         }
 
         /// <summary>The game's CanSwitchVesselsFar rule; true when it cannot be read (stock's default).</summary>
@@ -368,7 +392,8 @@ namespace Parsek.Patches
         internal static void ReplayOwnedVesselSwitch(Vessel target, string reFlyPath, string label, bool stockFarSwitchRule)
         {
             Guid intentId;
-            bool runStock = PrepareOwnedVesselSwitch(target, reFlyPath, label + " (after far watch)", out intentId);
+            bool runStock = PrepareOwnedVesselSwitch(
+                target, reFlyPath, label + " (after far watch)", out intentId, stockFarSwitchRule);
             ParsekLog.Info("SwitchIntentPatch",
                 $"{label} replayed after the far watch targetPid={(target != null ? target.persistentId : 0u)} runStock={runStock}");
             if (!runStock || target == null)

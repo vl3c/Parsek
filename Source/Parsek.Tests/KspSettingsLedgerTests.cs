@@ -526,30 +526,70 @@ namespace Parsek.Tests
         // S11 - cheat currency
         // ================================================================
 
+        // catches: a cheat change, up or down, left off the ledger (owner ruling 2026-12-07: a
+        // rewind undoes every cheat change to money, science and reputation).
         [Fact]
-        public void CheatCurrency_LogsOneUnledgeredLinePerEvent()
+        public void CheatCurrency_FilesOneLiveOnlyRowPerChange_GainOrLoss()
         {
-            Assert.True(GameStateRecorder.LogUnledgeredCheatCurrency(
-                TransactionReasons.Cheating, "funds", 100000.0, 125000.0));
-            Assert.True(GameStateRecorder.LogUnledgeredCheatCurrency(
-                TransactionReasons.Cheating, "science", -20.5, 0.0));
+            Assert.True(GameStateRecorder.FileCheatCurrencyChange(
+                TransactionReasons.Cheating, StockPool.Funds, 100000.0, 125000.0, 10.0));
+            Assert.True(GameStateRecorder.FileCheatCurrencyChange(
+                TransactionReasons.Cheating, StockPool.Science, -20.5, 0.0, 11.0));
 
             var lines = logLines.Where(l => l.Contains("[GameStateRecorder]") && l.Contains("Cheat ")).ToList();
             Assert.Equal(2, lines.Count);
-            // A gain is live-only income (3.15 step 9); a loss stays unledgered.
-            Assert.Contains(lines, l => l.Contains("[INFO]") && l.Contains("Cheat funds change +100000")
-                && l.Contains("is live-only income") && l.Contains("a rewind to before it drops it")
-                && l.Contains("SetFunds / SetScience / SetReputation") && l.Contains("runs no query and is not ledgered"));
-            Assert.Contains(lines, l => l.Contains("Cheat science change -20.5") && l.Contains("is not ledgered")
-                && l.Contains("next rewind"));
+            Assert.Contains(lines, l => l.Contains("[INFO]") && l.Contains("Cheat funds change +100000 (-> 125000)")
+                && l.Contains("is filed as a live-only gain") && l.Contains("to before it undoes it"));
+            Assert.Contains(lines, l => l.Contains("Cheat science change -20.5 (-> 0)")
+                && l.Contains("is filed as a live-only loss"));
+
+            GameAction gain = Ledger.Actions.Single(a => a.Type == GameActionType.FundsEarning);
+            Assert.Equal("Cheating", gain.IncomeReason);
+            Assert.Equal(100000f, gain.FundsAwarded);
+            Assert.Equal(10.0, gain.UT);
+            GameAction loss = Ledger.Actions.Single(a => a.Type == GameActionType.ScienceSpending);
+            Assert.Equal("Cheating", loss.IncomeReason);
+            Assert.Equal(20.5f, loss.Cost);
+            Assert.Null(loss.NodeId);
         }
 
         [Fact]
-        public void NonCheatCurrency_DoesNotLogTheCheatLine()
+        public void NonCheatCurrency_FilesNothingOnTheCheatDoor()
         {
-            Assert.False(GameStateRecorder.LogUnledgeredCheatCurrency(
-                TransactionReasons.ContractReward, "funds", 100.0, 200.0));
-            Assert.DoesNotContain(logLines, l => l.Contains("is not ledgered") || l.Contains("is live-only income"));
+            Assert.False(GameStateRecorder.FileCheatCurrencyChange(
+                TransactionReasons.ContractReward, StockPool.Funds, 100.0, 200.0, 5.0));
+            Assert.DoesNotContain(logLines, l => l.Contains("Cheat funds change"));
+            Assert.DoesNotContain(Ledger.Actions, a => a.IsLiveOnlyIncome);
+        }
+
+        // catches: Parsek's own replay writes being read as the player's cheat.
+        [Fact]
+        public void CheatCurrency_DuringReplay_StandsDown()
+        {
+            using (SuppressionGuard.ResourcesAndReplay())
+                Assert.False(GameStateRecorder.FileCheatCurrencyChange(
+                    TransactionReasons.Cheating, StockPool.Reputation, 5.0, 5.0, 1.0));
+            Assert.DoesNotContain(Ledger.Actions, a => a.IsLiveOnlyIncome);
+            Assert.Contains(logLines, l => l.Contains("Cheat reputation change +5") && l.Contains("not filed"));
+        }
+
+        // catches: a small cheat change dropped under the noise floor and then filed later
+        // as a permanent pool adjustment.
+        [Fact]
+        public void CheatCurrency_IsExemptFromTheNoiseFloors()
+        {
+            Assert.False(GameStateRecorder.IsFundsDeltaBelowThreshold(
+                0.5, TransactionReasons.Cheating, RecoveryPayoutScope.FundsEventSource.Unscoped));
+            Assert.False(GameStateRecorder.IsFundsDeltaBelowThreshold(
+                -0.5, TransactionReasons.Cheating, RecoveryPayoutScope.FundsEventSource.Unscoped));
+            Assert.True(GameStateRecorder.IsFundsDeltaBelowThreshold(
+                0.0, TransactionReasons.Cheating, RecoveryPayoutScope.FundsEventSource.Unscoped));
+            Assert.True(GameStateRecorder.IsFundsDeltaBelowThreshold(
+                0.5, TransactionReasons.ContractReward, RecoveryPayoutScope.FundsEventSource.Unscoped));
+            Assert.False(GameStateRecorder.IsReputationDeltaBelowThreshold(0.25f, TransactionReasons.Cheating));
+            Assert.True(GameStateRecorder.IsReputationDeltaBelowThreshold(0f, TransactionReasons.Cheating));
+            Assert.Equal("a cheat change is filed as its live-only row",
+                GameStateRecorder.DescribeFundsThresholdExemption(TransactionReasons.Cheating));
         }
 
         [Fact]
@@ -569,12 +609,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Recorder_AllThreeCurrencyHandlersLogCheats()
+        public void Recorder_AllThreeCurrencyHandlersFileCheats()
         {
             string source = ReadRecorderSource();
-            Assert.Contains("LogUnledgeredCheatCurrency(reason, \"funds\", delta, newFunds);", source);
-            Assert.Contains("LogUnledgeredCheatCurrency(reason, \"science\", delta, newScience);", source);
-            Assert.Contains("LogUnledgeredCheatCurrency(reason, \"reputation\", delta, newReputation);", source);
+            Assert.Contains("FileCheatCurrencyChange(reason, StockPool.Funds, delta, newFunds, ut);", source);
+            Assert.Contains("FileCheatCurrencyChange(reason, StockPool.Science, delta, newScience, ut);", source);
+            Assert.Contains("FileCheatCurrencyChange(reason, StockPool.Reputation, delta, newReputation, repEvt.ut);", source);
         }
 
         // ================================================================

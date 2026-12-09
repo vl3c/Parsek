@@ -31,6 +31,10 @@ namespace Parsek
     /// entry point that keeps a mission game untouched keeps a held save untouched too, and
     /// the held save's Parsek node round-trips as the empty node KSP injected, which is what
     /// lets the next load from the main menu retry the backup.</para>
+    ///
+    /// <para>Third reason: the save is off the Parsek timeline after a confirmed cheat teleport
+    /// (<see cref="OffTimelineMode"/>, design-teleport-test-mode.md). Keyed by save folder like
+    /// the hold, set and cleared by <c>ParsekScenario.OnLoad</c> and cleared at the main menu.</para>
     /// </summary>
     internal static class ParsekGameModeGate
     {
@@ -147,8 +151,36 @@ namespace Parsek
                     return false;
                 if (!IsActiveMode(mode))
                     return true;
-                return IsBackupHoldActiveForCurrentSave(out _);
+                return IsBackupHoldActiveForCurrentSave(out _)
+                    || IsOffTimelineForCurrentSave(out _);
             }
+        }
+
+        /// <summary>
+        /// True when the current game runs in a mode Parsek runs in (no logging). False with no
+        /// current game.
+        /// </summary>
+        internal static bool IsCurrentGameActiveMode
+        {
+            get
+            {
+                Game.Modes mode;
+                object gameToken;
+                return TryReadCurrentMode(out mode, out gameToken) && IsActiveMode(mode);
+            }
+        }
+
+        /// <summary>
+        /// True when the off-timeline state (teleport test mode) names the current save folder.
+        /// The common case (nothing off) is one null check.
+        /// </summary>
+        internal static bool IsOffTimelineForCurrentSave(out string saveFolder)
+        {
+            saveFolder = null;
+            if (!OffTimelineMode.IsAnyActive)
+                return false;
+            saveFolder = ReadSaveFolder();
+            return OffTimelineMode.IsActiveFor(saveFolder);
         }
 
         /// <summary>
@@ -177,7 +209,7 @@ namespace Parsek
             if (!TryReadCurrentMode(out mode, out gameToken))
                 return false;
             if (IsActiveMode(mode))
-                return CheckBackupHold(site, gameToken);
+                return CheckBackupHold(site, gameToken) || CheckOffTimeline(site, gameToken);
 
             GameScenes scene = ReadLoadedScene();
             if (!anyInertLogged
@@ -216,6 +248,27 @@ namespace Parsek
             return true;
         }
 
+        // Shares the hold's log-once latch: the two reasons never name one save at once (the
+        // hold is checked first), and either one logs once per game instance and scene.
+        private static bool CheckOffTimeline(string site, object gameToken)
+        {
+            string saveFolder;
+            if (!IsOffTimelineForCurrentSave(out saveFolder))
+                return false;
+            GameScenes scene = ReadLoadedScene();
+            if (!anyHoldLogged
+                || !ReferenceEquals(gameToken, lastHoldLoggedGame)
+                || scene != lastHoldLoggedScene)
+            {
+                anyHoldLogged = true;
+                lastHoldLoggedGame = gameToken;
+                lastHoldLoggedScene = scene;
+                ParsekLog.Info(Tag, OffTimelineMode.FormatGateLogLine(
+                    saveFolder, OffTimelineMode.ActiveReturnSave, scene, site));
+            }
+            return true;
+        }
+
         internal static void ResetForTesting()
         {
             ModeOverrideForTesting = null;
@@ -225,6 +278,7 @@ namespace Parsek
             lastHoldLoggedGame = null;
             lastHoldLoggedScene = default(GameScenes);
             PreParsekBackup.ResetHoldForTesting();
+            OffTimelineMode.ResetForTesting();
             anyInertLogged = false;
             lastLoggedGame = null;
             lastLoggedMode = default(Game.Modes);

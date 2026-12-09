@@ -57,8 +57,10 @@ namespace Parsek
         internal static void ClearFlightMapPresenceState()
         {
             flightPendingMapVessels.Clear();
+            flightPlacedMapVessels.Clear();
             flightLastMapOrbitByIndex.Clear();
             flightChainMapOwner.Clear();
+            flightLoopKeptMapVessels.Clear();
             flightStateVectorOrbitTrajectories.Clear();
             flightSoiGapStateVectorExpectedBodies.Clear();
             flightStateVectorCachedIndices.Clear();
@@ -167,6 +169,8 @@ namespace Parsek
 
             RefreshGhostProtoNamesIfDisplayNamesMoved("flight");
             RunFlightMapDeferredCreatePass(currentUT, loopUnits);            // Pass 1 (always runs)
+            RunFlightMapPlacedModePass(currentUT, loopUnits);                // Placed mode (always runs)
+            RunFlightLoopKeptMapVesselSweep(loopUnits);                     // kept loop vessels (always runs)
 
             // Per-instance overlap sweep (slice i). The SOLE create/destroy authority for overlap
             // recordings on the flight map; the three legacy passes below skip overlap indices.
@@ -213,9 +217,20 @@ namespace Parsek
                     "Map orbit reseed forced by a clock jump: {0:F2} -> {1:F2} (warp={2:F1})",
                     previousLifecycleUT, currentUT, TimeWarp.CurrentRate));
             }
+            // A head crossed the edge of its applied conic this frame: the visible bounds already
+            // moved to the next conic, so apply it now, at any warp, before the line patch draws a
+            // piece of the old orbit in the new window (todo MAP-GHOST-ORBIT-APPLIED-ON-A-TICK).
+            bool mapReseedHeadCrossedEdge = !mapReseedTimerElapsed && !mapReseedClockJumped
+                && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleUT, currentUT);
+            if (mapReseedHeadCrossedEdge)
+                ParsekLog.VerboseRateLimited("Policy", "map-reseed-edge",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Map orbit reseed forced by a head crossing its applied conic: {0:F2} -> {1:F2} (warp={2:F1})",
+                        previousLifecycleUT, currentUT, TimeWarp.CurrentRate),
+                    5.0);
             if (!ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(
                     mapReseedTimerElapsed, TimeWarp.CurrentRate, mapReseedHeadLeftSegment,
-                    mapReseedClockJumped))
+                    mapReseedClockJumped, mapReseedHeadCrossedEdge))
                 return;
             nextMapOrbitUpdateTime = UnityEngine.Time.time + mapReseedIntervalSec;
 
@@ -282,7 +297,8 @@ namespace Parsek
                     TrackingStationGhostSource source = ResolvePendingMapCreateSource(
                         idx, pending, traj, effUT, committedForOverlapSkip,
                         acceptTerminalOrbitForLoopSynthesis, isLoopMemberInWindow,
-                        out OrbitSegment segment, out TrajectoryPoint point);
+                        allowPlacedSource: true, operationName: "map-presence-pending-create",
+                        out OrbitSegment segment, out TrajectoryPoint point, out _);
 
                     // Re-aim: swap the recorded covering segment for the re-aimed one at create time so
                     // the orbit line is aimed at the target's CURRENT position from the first frame the
@@ -313,7 +329,17 @@ namespace Parsek
                         if (flightPendingMapVessels.TryGetValue(idx, out var pending))
                         {
                             IPlaybackTrajectory traj = pending.Trajectory;
-                            // Per-chain dedup before deferred creation
+                            // One map vessel per chain (map icons step 9; a loop replay too since
+                            // step 10): re-point the chain's live vessel in place, or wait while it
+                            // is on a later member still in its loop window, else remove it before
+                            // the create.
+                            ChainRepointDecision chainDecision = TryRepointChainMapVessel(
+                                idx, pending, traj, toCreate[i].source, toCreate[i].segment,
+                                toCreate[i].point, toCreate[i].effUT, currentUT - toCreate[i].effUT,
+                                currentUT, loopUnits);
+                            if (chainDecision == ChainRepointDecision.Repoint
+                                || chainDecision == ChainRepointDecision.Wait)
+                                continue;
                             RemovePreviousChainMapVessel(idx);
                             // Create at the loop-mapped effUT so the source/segment/point match the
                             // looped phase (effUT == currentUT off the loop path). Pass the live-frame
@@ -353,7 +379,17 @@ namespace Parsek
 
                             if (ghost != null)
                             {
-                                if (GhostMapPresence.IsStateVectorGhostSource(toCreate[i].source))
+                                if (toCreate[i].source == TrackingStationGhostSource.Placed)
+                                {
+                                    flightPlacedMapVessels[idx] = pending;
+                                    flightSoiGapStateVectorExpectedBodies.Remove(idx);
+                                    ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                                        "Created placed ghost map vessel for #{0} \"{1}\" (whole life, carrier orbit) alt={2:F0} speed={3:F1}",
+                                        idx, traj.VesselName,
+                                        toCreate[i].point.altitude,
+                                        toCreate[i].point.velocity.magnitude));
+                                }
+                                else if (GhostMapPresence.IsStateVectorGhostSource(toCreate[i].source))
                                 {
                                     flightStateVectorOrbitTrajectories[idx] = traj;
                                     if (toCreate[i].source == TrackingStationGhostSource.StateVectorSoiGap)
@@ -410,12 +446,15 @@ namespace Parsek
         }
 
         // Pass 1 helper: resolve the map source of one pending entry at its sample UT, with the
-        // cached state-vector index read before and written back after.
+        // cached state-vector index read before and written back after. allowPlacedSource opts
+        // into the Placed source (map icons step 8); skipReason is the reason the Placed mode
+        // pass removes a vessel with.
         internal static TrackingStationGhostSource ResolvePendingMapCreateSource(
             int idx, PendingMapVessel pending, IPlaybackTrajectory traj, double effUT,
             IReadOnlyList<Recording> committedForOverlapSkip,
             bool acceptTerminalOrbitForLoopSynthesis, bool isLoopMemberInWindow,
-            out OrbitSegment segment, out TrajectoryPoint point)
+            bool allowPlacedSource, string operationName,
+            out OrbitSegment segment, out TrajectoryPoint point, out string skipReason)
         {
             int cachedStateVectorIndex = flightStateVectorCachedIndices.TryGetValue(idx, out int cached)
                 ? cached
@@ -445,17 +484,18 @@ namespace Parsek
                 IsMaterializedForMapPresence(traj),
                 effUT,
                 true,
-                "map-presence-pending-create",
+                operationName,
                 ref cachedStateVectorIndex,
                 out segment,
                 out point,
-                out _,
+                out skipReason,
                 recordingIndex: idx,
                 allowSoiGapStateVectorFallback: pending.AllowSoiGapStateVectorFallback,
                 expectedSoiGapBody: pending.ExpectedSoiGapBody,
                 acceptTerminalOrbitForLoopSynthesis: acceptTerminalOrbitForLoopSynthesis,
                 loopMemberInWindow: isLoopMemberInWindow,
-                liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember);
+                liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
+                allowPlacedSource: allowPlacedSource);
             flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;
             return source;
         }
@@ -485,14 +525,15 @@ namespace Parsek
                     continue;
 
                 // Loop-mapped sample UT + live-frame epoch shift (effUT == currentUT, shift 0 off
-                // the loop path). renderHidden => the member left its loop window this cycle: tear
-                // the orbit ghost down, mirroring the Tracking Station refresh pass.
+                // the loop path). renderHidden => the member left its loop window this cycle: keep
+                // its map vessel (map icons step 10; the placement pass hides it), mirroring the
+                // Tracking Station refresh pass.
                 double effUT = ResolveMapPresenceSampleUT(
                     idx, rec.StartUT, rec.EndUT, currentUT, loopUnits,
                     out bool renderHidden, out double loopEpochShiftSeconds);
                 if (renderHidden)
                 {
-                    TearDownFlightMapGhostOutOfLoopWindow(idx, loopUnits, ref toRemoveFromMap, ref toRequeue);
+                    KeepMapGhostHiddenOutOfLoopWindow(idx, loopUnits, "flight-orbit-reseed");
                     continue;
                 }
 
@@ -625,28 +666,65 @@ namespace Parsek
             ApplyFlightMapOrbitReseedResults(orbitUpdates, toRemoveFromMap, toRequeue, committed);
         }
 
-        // Pass 2 helper: a Mission-loop member left its window this cycle. Tear the orbit ghost
-        // down and re-queue it, so the create pass re-materializes it when the span clock returns.
-        internal static void TearDownFlightMapGhostOutOfLoopWindow(
-            int idx, GhostPlaybackLogic.LoopUnitSet loopUnits,
-            ref List<int> toRemoveFromMap, ref List<(int idx, string expectedBody)> toRequeue)
+        /// <summary>
+        /// Map icons step 10: a loop member outside its window this cycle keeps its map vessel. The
+        /// placement pass (<c>GhostIconPlacementPass</c>) reads the same loop clock and keeps it
+        /// Hidden (no line, no icon, no list row, no focus stop), and the lifecycle passes skip its
+        /// orbit and state-vector updates until the clock is back in its window, where the ordinary
+        /// update re-drives it. The vessel is no longer destroyed and re-created every cycle. The
+        /// line (Verbose, rate-limited per index) keeps the <c>reason=mission-loop-out-of-window</c>
+        /// text the teardown it replaces wrote, with the loop role (<see cref="DescribeKeptHiddenReason"/>).
+        /// Called for every out-of-window member on every lifecycle tick, so a call that does not
+        /// emit allocates nothing: the rate key is cached per index and the message is built only
+        /// when the line is written.
+        /// </summary>
+        internal static void KeepMapGhostHiddenOutOfLoopWindow(
+            int idx, GhostPlaybackLogic.LoopUnitSet loopUnits, string pass)
         {
-            // Enrich the teardown reason with the loop role: a descent member tearing down here is the
-            // descent-revert/finish path (the icon falls back to the loiter conic), so the destroy line
-            // names it for correlation with the [ReaimDescent] DESCENT REVERTED/SKIPPED line. Empty (=>
-            // byte-identical reason) for every non-descent member.
-            GhostMapPresence.RemoveGhostVesselForRecording(idx,
-                "mission-loop-out-of-window"
-                + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits));
-            if (toRemoveFromMap == null) toRemoveFromMap = new List<int>();
-            toRemoveFromMap.Add(idx);
-            // Re-queue to pendingMapVessels so the create pass re-materializes the orbit
-            // ghost when the span clock sweeps back into this member's window next cycle.
-            // Unlike the Tracking Station (which scans all committed indices every frame),
-            // the flight driver only creates from the pending queue, and the ProtoVessel
-            // was just removed, so 2a alone could never bring it back.
-            if (toRequeue == null) toRequeue = new List<(int, string)>();
-            toRequeue.Add((idx, null));
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(Tag,
+                KeptHiddenRateKey(idx),
+                (idx, pass, loopUnits),
+                KeptHiddenFormatter,
+                30.0);
+        }
+
+        /// <summary>
+        /// PURE: the reason a kept-hidden loop member carries, <c>mission-loop-out-of-window</c>
+        /// plus its loop role (a descent member: the descent revert or finish path).
+        /// </summary>
+        internal static string DescribeKeptHiddenReason(int idx, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            return "mission-loop-out-of-window"
+                + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits);
+        }
+
+        // A value tuple, not a nested struct: a new type naming the loop unit set would join the
+        // architecture knot (scripts/arch) for no gain.
+        private static readonly Func<(int idx, string pass, GhostPlaybackLogic.LoopUnitSet units), string>
+            KeptHiddenFormatter = l => string.Format(
+                CultureInfo.InvariantCulture,
+                "Loop member map vessel kept hidden: #{0} pass={1} reason={2}",
+                l.idx, l.pass ?? "(none)", DescribeKeptHiddenReason(l.idx, l.units));
+
+        // The composed rate key of each index's kept-hidden line, built once per index: a pure
+        // function of the index, so a committed-list shift cannot make an entry wrong.
+        private static readonly List<string> keptHiddenRateKeys = new List<string>();
+
+        private static string KeptHiddenRateKey(int idx)
+        {
+            if (idx < 0)
+                return ParsekLog.ComposeKey(Tag, "loop-kept-hidden-" + idx.ToString(CultureInfo.InvariantCulture));
+            while (keptHiddenRateKeys.Count <= idx)
+                keptHiddenRateKeys.Add(null);
+            string key = keptHiddenRateKeys[idx];
+            if (key == null)
+            {
+                key = ParsekLog.ComposeKey(Tag, "loop-kept-hidden-" + idx.ToString(CultureInfo.InvariantCulture));
+                keptHiddenRateKeys[idx] = key;
+            }
+            return key;
         }
 
         // Pass 2 helper: the gap-points glide. Drives the ghost from the recorded point bracketing
@@ -718,7 +796,7 @@ namespace Parsek
             // A pending terminal real spawn past the recording's end (a warp-deferred or blocked
             // end spawn holding the ghost on its end orbit) parks the same way.
             bool endSpawnPark = !continuationHold && ParsekPlaybackPolicy.DecidePendingEndSpawnMapPark(
-                ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegmentEarly),
+                ParsekPlaybackPolicy.ShouldRetainMapConicForTerminalRealSpawn(rec, hasFutureSegmentEarly),
                 loopEpochShiftSeconds != 0.0, effUT, rec.EndUT);
             bool parkHold = continuationHold || endSpawnPark;
             bool needsPark = parkHold && GhostMapPresence.NeedsTerminalOrbitPark(idx);
@@ -775,18 +853,31 @@ namespace Parsek
             bool hasFutureSegment = TryFindFirstFutureOrbitSegmentBody(
                 effectiveSegments, effUT, out string futureSegmentBody);
 
-            if (ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment))
+            if (ParsekPlaybackPolicy.ShouldRetainMapConicForTerminalRealSpawn(rec, hasFutureSegment))
             {
                 LogFlightTerminalMapRetention(rec, idx, currentUT);
                 return;
             }
 
-            GhostMapPresence.RemoveGhostVesselForRecording(idx,
-                hasFutureSegment ? "gap-between-orbit-segments"
-                    : !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId) && effUT >= rec.EndUT
-                        && !double.IsNaN(takeoverUT) && effUT >= takeoverUT
-                        ? "continuation-taken-over"
-                        : "left-orbit-segments");
+            string noSegmentReason = hasFutureSegment ? "gap-between-orbit-segments"
+                : !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId) && effUT >= rec.EndUT
+                    && !double.IsNaN(takeoverUT) && effUT >= takeoverUT
+                    ? "continuation-taken-over"
+                    : "left-orbit-segments";
+
+            // Map icons step 8: inside the ghost's life the vessel stays and goes Placed; only its
+            // conic key leaves (the placed-mode pass hands it back to a conic when one starts).
+            if (TrySwitchFlightGhostToPlaced(
+                    idx, rec, effUT, loopEpochShiftSeconds, noSegmentReason,
+                    allowSoiGapStateVectorFallback: hasFutureSegment,
+                    expectedSoiGapBody: futureSegmentBody))
+            {
+                if (toRemoveFromMap == null) toRemoveFromMap = new List<int>();
+                toRemoveFromMap.Add(idx);
+                return;
+            }
+
+            GhostMapPresence.RemoveGhostVesselForRecording(idx, noSegmentReason);
 
             if (hasFutureSegment)
             {
@@ -928,21 +1019,14 @@ namespace Parsek
 
                     // Loop-mapped sample UT + live-frame epoch shift (effUT == currentUT, shift 0
                     // off the loop path). renderHidden => the member is outside its loop window
-                    // this cycle: tear the ghost down and re-defer so the create pass re-materializes
-                    // it when the span clock sweeps back into its window.
+                    // this cycle: keep its map vessel hidden (map icons step 10) and leave it
+                    // unchanged until the span clock sweeps back into its window.
                     double effUT = ResolveMapPresenceSampleUT(
                         idx, traj.StartUT, traj.EndUT, currentUT, loopUnits,
                         out bool renderHidden, out double loopEpochShiftSeconds);
                     if (renderHidden)
                     {
-                        // Enrich the teardown reason with the loop role (descent member => the descent
-                        // revert/finish path) so the destroy line correlates with the [ReaimDescent] line.
-                        // Empty (byte-identical reason) for every non-descent member.
-                        GhostMapPresence.RemoveGhostVesselForRecording(idx,
-                            "mission-loop-out-of-window"
-                            + GhostPlaybackLogic.DescribeLoopMemberRoleForTeardown(idx, loopUnits));
-                        if (toReDefer == null) toReDefer = new List<int>();
-                        toReDefer.Add(idx);
+                        KeepMapGhostHiddenOutOfLoopWindow(idx, loopUnits, "flight-state-vector");
                         continue;
                     }
 
@@ -1043,6 +1127,15 @@ namespace Parsek
                     if (GhostMapPresence.ShouldRemoveStateVectorOrbitForFrame(
                         inRelativeFrame, pt.Value.altitude, pt.Value.velocity.magnitude, atmosRemove))
                     {
+                        // Map icons step 8: inside the ghost's life the vessel stays and goes Placed.
+                        if (TrySwitchFlightGhostToPlaced(
+                                idx, traj, effUT, loopEpochShiftSeconds, "below-state-vector-threshold",
+                                allowSoiGapStateVectorFallback: false, expectedSoiGapBody: null))
+                        {
+                            if (toExitStateVector == null) toExitStateVector = new List<int>();
+                            toExitStateVector.Add(idx);
+                            continue;
+                        }
                         GhostMapPresence.RemoveGhostVesselForRecording(idx, "below-state-vector-threshold");
                         if (toReDefer == null) toReDefer = new List<int>();
                         toReDefer.Add(idx);
@@ -1249,15 +1342,19 @@ namespace Parsek
                 return;
             }
 
-            // A chain member borrowing its tip's orbit also takes the tip's ending
-            // (PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE).
-            var terminal = ResolveMapPresenceEligibilityTerminal(evt.Trajectory, out string terminalTipId);
-            if (!IsTerminalStateEligibleForMapPresence(terminal))
+            // Map icons step 10: a loop member whose map vessel was kept across its window exit
+            // gets it back; the lifecycle passes re-drive it on the new cycle's clock.
+            if (TryReshowLoopKeptMapVessel(evt.Index))
+                return;
+
+            // The presence gate (map icons step 9): crash, landed and splashed endings keep a
+            // map vessel for their life; only an ending that leaves no flight to show does not.
+            var terminal = ResolveGhostProtoPresenceTerminal(evt.Trajectory);
+            if (!IsTerminalStateEligibleForGhostProtoPresence(terminal))
             {
                 ParsekLog.VerboseRateLimited("Policy", $"skip-map-terminal-{evt.Index}",
                     $"Skipped ghost map for #{evt.Index} \"{evt.Trajectory.VesselName}\" " +
-                    $"rec={evt.Trajectory.RecordingId ?? "(none)"} - terminal={terminal.Value}" +
-                    (string.IsNullOrEmpty(terminalTipId) ? "" : $" chainTip={terminalTipId}"));
+                    $"rec={evt.Trajectory.RecordingId ?? "(none)"} - terminal={terminal.Value}");
                 return;
             }
 
@@ -1289,11 +1386,6 @@ namespace Parsek
                 }
             }
 
-            // Per-chain dedup: if another segment from the same chain already has a ghost
-            // map vessel, remove it before creating the new one. Prevents duplicate orbit
-            // lines during fast time warp across chain boundaries.
-            RemovePreviousChainMapVessel(evt.Index);
-
             // Check whether the ghost starts in a map-visible source. Otherwise,
             // defer — the per-frame shared resolver will create it when it enters
             // an orbital segment or state-vector fallback range.
@@ -1319,7 +1411,8 @@ namespace Parsek
                 out TrajectoryPoint stateVectorPoint,
                 out _,
                 recordingIndex: evt.Index,
-                acceptTerminalOrbitForLoopSynthesis: false);
+                acceptTerminalOrbitForLoopSynthesis: false,
+                allowPlacedSource: true);
             flightStateVectorCachedIndices[evt.Index] = cachedStateVectorIndex;
 
             // Loop-shifted members must be created on a loop-aware per-frame tick
@@ -1340,7 +1433,26 @@ namespace Parsek
             bool deferForLoopAware =
                 ParsekPlaybackPolicy.ShouldDeferLoopShiftedMapPresence(initialLoopShift, initialRenderHidden);
 
-            if (source != TrackingStationGhostSource.None && !deferForLoopAware)
+            // One map vessel per chain (map icons step 9): when an earlier member of the chain owns
+            // a live map vessel and this member resolves a source now, the vessel is re-pointed to
+            // this member in place (icon, target and focus survive). Otherwise the earlier
+            // member's vessel is removed (a loop replay, or this member has no source yet and goes
+            // pending; the pending create re-points then if the vessel is still alive).
+            ChainRepointDecision chainDecision = source != TrackingStationGhostSource.None && !deferForLoopAware
+                ? TryRepointChainMapVessel(
+                    evt.Index, new PendingMapVessel(evt.Trajectory, false, null), evt.Trajectory,
+                    source, segment, stateVectorPoint, startUT, initialLoopShift, initialNowUT, loopUnits)
+                : ChainRepointDecision.Create;
+            if (chainDecision == ChainRepointDecision.Repoint)
+                return;
+            // A later member of the chain still in its loop window keeps the vessel: this member
+            // waits in the pending queue, whose per-frame pass re-points it once that window ends.
+            bool createNow = source != TrackingStationGhostSource.None && !deferForLoopAware
+                && chainDecision != ChainRepointDecision.Wait;
+            if (createNow)
+                RemovePreviousChainMapVessel(evt.Index);
+
+            if (createNow)
             {
                 Vessel ghost = CreateGhostVesselFromSource(
                     evt.Index,
@@ -1348,10 +1460,38 @@ namespace Parsek
                     source,
                     segment,
                     stateVectorPoint,
-                    startUT);
-                if (ghost != null)
+                    startUT,
+                    out bool retryLater);
+                if (ClassifyInitialMapCreate(ghost != null, retryLater) == InitialMapCreateOutcome.QueuedForRetry)
                 {
-                    if (IsStateVectorGhostSource(source))
+                    // A refused create that asked to be retried (a degenerate state-vector seed,
+                    // the active Re-Fly gate) joins the pending queue the deferral branch below
+                    // uses, so the per-frame pass resolves the source again on a later tick
+                    // instead of waiting for another path (todo FLIGHT-GHOST-CREATED-MAP-SEED-NO-RETRY).
+                    flightPendingMapVessels[evt.Index] = new PendingMapVessel(
+                        evt.Trajectory,
+                        allowSoiGapStateVectorFallback: false,
+                        expectedSoiGapBody: null);
+                    ParsekLog.VerboseRateLimited("Policy", $"retry-map-{evt.Index}",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Queued ghost map vessel for #{0} \"{1}\" for retry: initial create refused " +
+                            "with retryLater (source={2})",
+                            evt.Index,
+                            evt.Trajectory.VesselName,
+                            source),
+                        3.0);
+                }
+                else if (ghost != null)
+                {
+                    if (source == TrackingStationGhostSource.Placed)
+                    {
+                        flightPlacedMapVessels[evt.Index] = new PendingMapVessel(
+                            evt.Trajectory,
+                            allowSoiGapStateVectorFallback: false,
+                            expectedSoiGapBody: null);
+                        flightSoiGapStateVectorExpectedBodies.Remove(evt.Index);
+                    }
+                    else if (IsStateVectorGhostSource(source))
                     {
                         flightStateVectorOrbitTrajectories[evt.Index] = evt.Trajectory;
                         if (source != TrackingStationGhostSource.StateVectorSoiGap)
@@ -1381,7 +1521,9 @@ namespace Parsek
                         evt.Trajectory.VesselName,
                         deferForLoopAware
                             ? "loop-shifted member, deferring to loop-aware per-frame create"
-                            : "recording starts pre-orbital",
+                            : chainDecision == ChainRepointDecision.Wait
+                                ? "its chain's map vessel is on a later member still in its loop window"
+                                : "recording starts pre-orbital",
                         source,
                         initialLoopShift,
                         initialRenderHidden),
@@ -1389,18 +1531,199 @@ namespace Parsek
             }
         }
 
-        internal static void HandleFlightGhostDestroyedMapPresence(int index)
+        /// <summary>What the flight ghost-created handler does after its initial map vessel create.</summary>
+        internal enum InitialMapCreateOutcome
+        {
+            /// <summary>The map vessel exists.</summary>
+            Created,
+            /// <summary>The create was refused and asked to be retried: the recording joins the
+            /// pending queue the per-frame pass works through.</summary>
+            QueuedForRetry,
+            /// <summary>The create failed for good: nothing is queued.</summary>
+            Dropped,
+        }
+
+        /// <summary>PURE: the outcome of the ghost-created handler's initial create, from whether a
+        /// vessel came back and whether a refused create asked to be retried
+        /// (todo FLIGHT-GHOST-CREATED-MAP-SEED-NO-RETRY).</summary>
+        internal static InitialMapCreateOutcome ClassifyInitialMapCreate(bool created, bool retryLater)
+        {
+            if (created) return InitialMapCreateOutcome.Created;
+            return retryLater ? InitialMapCreateOutcome.QueuedForRetry : InitialMapCreateOutcome.Dropped;
+        }
+
+        /// <summary>
+        /// Map-presence teardown of a flight ghost destroy. A mission loop unit member whose mesh
+        /// went because it left its window this cycle (or was rebuilt for a new cycle) keeps its
+        /// map vessel (map icons step 10, <see cref="ShouldKeepMapVesselOnGhostDestroyed"/>); every
+        /// other destroy removes it.
+        /// </summary>
+        internal static void HandleFlightGhostDestroyedMapPresence(
+            int index, LoopGhostHide loopHide, GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
             var committed = RecordingStore.CommittedRecordings;
-            uint vesselPid = 0;
-            if (committed != null && index >= 0 && index < committed.Count)
-                vesselPid = committed[index].VesselPersistentId;
+            Recording rec = committed != null && index >= 0 && index < committed.Count
+                ? committed[index]
+                : null;
+            uint vesselPid = rec != null ? rec.VesselPersistentId : 0u;
+            if (loopHide != LoopGhostHide.None && rec != null
+                && TryKeepLoopMemberMapVesselOnGhostDestroyed(index, rec, loopHide, loopUnits))
+                return;
             HandleFlightGhostDestroyedMapPresenceCore(index, vesselPid, "ghost-destroyed");
+        }
+
+        /// <summary>
+        /// PURE (map icons step 10): does a ghost destroy keep the member's map vessel? Only a
+        /// loop unit member's window exit that the map's own loop clock also reads as out of
+        /// window (so the placement pass keeps it Hidden), or the rebuild at a cycle change, and
+        /// only while the recording plays and no Re-Fly session suppresses it.
+        /// </summary>
+        internal static bool ShouldKeepMapVesselOnGhostDestroyed(
+            LoopGhostHide loopHide, bool hasMapVessel, bool playbackEnabled, bool sessionSuppressed,
+            bool mapSampleHidden)
+        {
+            if (!hasMapVessel || !playbackEnabled || sessionSuppressed)
+                return false;
+            switch (loopHide)
+            {
+                case LoopGhostHide.OutOfWindow:
+                    return mapSampleHidden;
+                case LoopGhostHide.CycleRebuild:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool TryKeepLoopMemberMapVesselOnGhostDestroyed(
+            int index, Recording rec, LoopGhostHide loopHide, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            bool hasVessel = vesselsByRecordingIndex.TryGetValue(index, out Vessel vessel) && vessel != null;
+            if (!hasVessel)
+                return false;
+            double nowUT = CurrentUTNow();
+            ResolveMapPresenceSampleUT(
+                index, rec.StartUT, rec.EndUT, nowUT, loopUnits, out bool mapHidden, out _);
+            bool suppressed = IsSuppressedByActiveSession(index);
+            if (!ShouldKeepMapVesselOnGhostDestroyed(loopHide, true, rec.PlaybackEnabled, suppressed, mapHidden))
+            {
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Loop member map vessel not kept at ghost destroy: #{0} pid={1} hide={2} mapHidden={3} " +
+                    "playback={4} suppressed={5} ut={6:F1}",
+                    index, vessel.persistentId, loopHide, mapHidden, rec.PlaybackEnabled, suppressed, nowUT));
+                return false;
+            }
+
+            flightLoopKeptMapVessels.Add(index);
+            flightPendingMapVessels.Remove(index);
+            // The chain-tip vessel keyed by the recorded pid is not the loop's map vessel.
+            if (rec.VesselPersistentId != 0 && vesselsByChainPid.ContainsKey(rec.VesselPersistentId))
+                RemoveGhostVessel(rec.VesselPersistentId, "ghost-destroyed");
+            // A rebuild at a cycle change stays in its window on a new loop epoch: reseed now.
+            if (loopHide == LoopGhostHide.CycleRebuild)
+                nextMapOrbitUpdateTime = 0f;
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Loop member map vessel kept at ghost destroy: #{0} \"{1}\" pid={2} hide={3} mapHidden={4} ut={5:F1}",
+                index, rec.VesselName ?? "(null)", vessel.persistentId, loopHide, mapHidden, nowUT));
+            if (mapHidden)
+                KeepMapGhostHiddenOutOfLoopWindow(index, loopUnits, "flight-ghost-destroyed");
+            return true;
+        }
+
+        /// <summary>
+        /// Map icons step 10: the engine re-created the ghost of a loop member whose map vessel
+        /// was kept across its window exit. The vessel stays (same pid, target and focus); the
+        /// orbit reseed is forced so the next lifecycle tick re-drives it on the new cycle's loop
+        /// epoch. True when the vessel was kept (the caller creates nothing).
+        /// </summary>
+        internal static bool TryReshowLoopKeptMapVessel(int index)
+        {
+            if (!flightLoopKeptMapVessels.Remove(index))
+                return false;
+            if (!vesselsByRecordingIndex.TryGetValue(index, out Vessel vessel) || vessel == null)
+                return false;
+            nextMapOrbitUpdateTime = 0f;
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Loop member map vessel re-shown at ghost create: #{0} pid={1} ut={2:F1}",
+                index, vessel.persistentId, CurrentUTNow()));
+            return true;
+        }
+
+        /// <summary>
+        /// PURE (map icons step 10): the reason a kept loop member's map vessel goes, or null
+        /// while it stays kept. The engine re-creates no ghost for a member whose loop ended, whose
+        /// playback was turned off or that a Re-Fly session suppresses, so no ghost destroy would
+        /// ever remove its vessel.
+        /// </summary>
+        internal static string DecideLoopKeptMapVesselRelease(
+            bool hasMapVessel, bool stillLoopUnitMember, bool playbackEnabled, bool sessionSuppressed)
+        {
+            if (!hasMapVessel)
+                return LoopKeptVesselGoneReason;
+            if (!stillLoopUnitMember)
+                return "loop-ended";
+            if (!playbackEnabled)
+                return "playback-disabled";
+            if (sessionSuppressed)
+                return "session-suppressed subtree";
+            return null;
+        }
+
+        /// <summary>The release reason of a kept entry whose vessel another path removed.</summary>
+        internal const string LoopKeptVesselGoneReason = "kept-vessel-gone";
+
+        /// <summary>
+        /// Flight, every frame: release each kept loop member map vessel whose keep no longer
+        /// holds (<see cref="DecideLoopKeptMapVesselRelease"/>). Empty in every frame without a
+        /// mission loop member between its windows, and allocation-free while nothing is released.
+        /// </summary>
+        internal static void RunFlightLoopKeptMapVesselSweep(GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (flightLoopKeptMapVessels.Count == 0)
+                return;
+            var committed = RecordingStore.CommittedRecordings;
+            List<(int idx, string reason)> release = null;
+            foreach (int idx in flightLoopKeptMapVessels)
+            {
+                Recording rec = committed != null && idx >= 0 && idx < committed.Count ? committed[idx] : null;
+                bool hasVessel = vesselsByRecordingIndex.TryGetValue(idx, out Vessel vessel) && vessel != null;
+                string reason = DecideLoopKeptMapVesselRelease(
+                    hasVessel,
+                    rec != null && loopUnits != null && loopUnits.TryGetUnitForMember(idx, out _),
+                    rec != null && rec.PlaybackEnabled,
+                    rec != null && IsSuppressedByActiveSession(idx));
+                if (reason == null)
+                    continue;
+                if (release == null)
+                    release = new List<(int idx, string reason)>();
+                release.Add((idx, reason));
+            }
+            if (release == null)
+                return;
+            for (int i = 0; i < release.Count; i++)
+            {
+                int idx = release[i].idx;
+                flightLoopKeptMapVessels.Remove(idx);
+                if (release[i].reason == LoopKeptVesselGoneReason)
+                {
+                    ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                        "Kept loop member map vessel entry dropped: #{0} reason={1}", idx, release[i].reason));
+                    continue;
+                }
+                uint recordedPid = committed != null && idx >= 0 && idx < committed.Count && committed[idx] != null
+                    ? committed[idx].VesselPersistentId
+                    : 0u;
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Kept loop member map vessel released: #{0} reason={1}", idx, release[i].reason));
+                HandleFlightGhostDestroyedMapPresenceCore(idx, recordedPid, release[i].reason);
+            }
         }
 
         private static void HandleFlightGhostDestroyedMapPresenceCore(int index, uint vesselPid, string reason)
         {
+            flightLoopKeptMapVessels.Remove(index);
             flightPendingMapVessels.Remove(index);
+            flightPlacedMapVessels.Remove(index);
             flightLastMapOrbitByIndex.Remove(index);
             flightStateVectorOrbitTrajectories.Remove(index);
             flightSoiGapStateVectorExpectedBodies.Remove(index);

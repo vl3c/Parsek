@@ -49,14 +49,16 @@ namespace Parsek
         }
 
         /// <summary>Pure: a row type a strategy leg can follow (a stock award with a
-        /// <see cref="ConversionCauseScope"/> around its payment, or a gross purchase / repair
-        /// row whose discount the leg carries).</summary>
+        /// <see cref="ConversionCauseScope"/> around its payment, a gross purchase / repair
+        /// row whose discount the leg carries, or a facility upgrade whose
+        /// <c>StructureConstruction</c> charge the leg rode on).</summary>
         internal static bool IsCauseType(GameActionType type)
         {
             switch (type)
             {
                 case GameActionType.FundsSpending:
                 case GameActionType.FacilityRepair:
+                case GameActionType.FacilityUpgrade:
                 case GameActionType.MilestoneAchievement:
                 case GameActionType.ContractComplete:
                 case GameActionType.ContractParameterComplete:
@@ -74,9 +76,10 @@ namespace Parsek
         /// Pure: the identity key of a cause row, the same text the capture scope names: the
         /// qualified milestone id, the contract guid (with the parameter path for a parameter),
         /// the science subject id, the surveyed body, the purchased part or upgrade
-        /// (<see cref="PartPurchaseKey"/> / <see cref="PartUpgradeKey"/>) or the repaired
-        /// building. Null for any other row, a strategy leg's own <c>FundsSpending</c> among
-        /// them.
+        /// (<see cref="PartPurchaseKey"/> / <see cref="PartUpgradeKey"/>), the repaired
+        /// building or the upgraded facility. Null for any other row, a strategy leg's own
+        /// <c>FundsSpending</c> and a stock Rebuild (<see cref="GameAction.FacilityDowngrade"/>:
+        /// no scope opens around <c>DowngradeFacility</c>) among them.
         /// </summary>
         internal static string KeyOf(GameAction row)
         {
@@ -92,6 +95,8 @@ namespace Parsek
                     return null;
                 case GameActionType.FacilityRepair:
                     return Empty(row.FacilityId);
+                case GameActionType.FacilityUpgrade:
+                    return row.FacilityDowngrade ? null : Empty(row.FacilityId);
                 case GameActionType.MilestoneAchievement:
                     return Empty(row.MilestoneId);
                 case GameActionType.ContractComplete:
@@ -398,6 +403,7 @@ namespace Parsek
                 case GameActionType.FundsSpending:
                     return pool == StockPool.Funds ? cause.FundsSpent : 0.0;
                 case GameActionType.FacilityRepair:
+                case GameActionType.FacilityUpgrade:
                     return pool == StockPool.Funds ? cause.FacilityCost : 0.0;
                 default:
                     return 0.0;

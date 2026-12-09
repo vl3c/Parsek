@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -679,10 +680,11 @@ namespace Parsek
         /// <summary>
         /// Clears the auto-assigned-standalone-group marker. Must be called from
         /// every group-mutation entry point (AddRecordingToGroup, RemoveRecordingFromGroup,
-        /// AddChainToGroup, RemoveChainFromGroup, RenameGroup,
+        /// AddChainToGroup, RemoveChainFromGroup,
         /// ReplaceGroupOnAll). If a new group-mutation path is added, call this here
         /// too — otherwise a manual edit will silently get re-adopted on the next
-        /// tree commit (bug #265 / #376).
+        /// tree commit (bug #265 / #376). A folder rename (RenameGroup) does not call it:
+        /// it edits no recording entry, and the renamed tag no longer matches the marker.
         /// </summary>
         private static void ClearAutoAssignedStandaloneGroup(Recording rec)
         {
@@ -865,6 +867,27 @@ namespace Parsek
             }
 
             var existing = new HashSet<string>(GetGroupNames(committedRecordings), StringComparer.OrdinalIgnoreCase);
+            // A folder only an unloaded recording names (an inert tree's) is taken too.
+            existing.UnionWith(GroupHierarchyStore.CollectRetainedFolderNames());
+            return GenerateUniqueGroupName(baseName, existing);
+        }
+
+        /// <summary>
+        /// <see cref="GenerateUniqueGroupName(string, IReadOnlyList{Recording})"/> against an
+        /// explicit set of names already taken (compared case-insensitively): the name itself when
+        /// free, else the first free "<paramref name="baseName"/> #N", N from 2.
+        /// </summary>
+        internal static string GenerateUniqueGroupName(string baseName, ISet<string> taken)
+        {
+            if (string.IsNullOrEmpty(baseName))
+            {
+                ParsekLog.Verbose("RecordingStore",
+                    "GenerateUniqueGroupName: baseName is null/empty, returning 'Chain'");
+                baseName = "Chain";
+            }
+            var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (taken != null)
+                existing.UnionWith(taken);
             if (!existing.Contains(baseName))
             {
                 ParsekLog.Verbose("RecordingStore",
@@ -1005,7 +1028,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Renames a group across all committed recordings. Returns false if newName already exists.
+        /// Renames a group across all committed recordings. Returns false if newName already exists,
+        /// on a committed recording or as the folder of a recording this build did not load (an
+        /// inert tree's, whose folder id the rename would otherwise take).
         /// </summary>
         internal static bool RenameGroup(
             string oldName,
@@ -1026,6 +1051,12 @@ namespace Parsek
                     return false;
                 }
             }
+            if (GroupHierarchyStore.IsRetainedFolderName(newName, oldName))
+            {
+                ParsekLog.Warn("RecordingStore",
+                    $"RenameGroup: cannot rename '{oldName}' to '{newName}' - the name is the folder of a recording not loaded (inert tree)");
+                return false;
+            }
 
             int updated = 0;
             for (int i = 0; i < committedRecordings.Count; i++)
@@ -1036,8 +1067,10 @@ namespace Parsek
                     int idx = groups.IndexOf(oldName);
                     if (idx >= 0)
                     {
+                        // The recording's own persisted fields are left alone: a folder rename
+                        // edits no recording entry (owner rule A). The legacy adoption marker
+                        // names the old folder, so it no longer matches the recording's tag.
                         groups[idx] = newName;
-                        ClearAutoAssignedStandaloneGroup(committedRecordings[i]);
                         updated++;
                     }
                 }
@@ -1096,5 +1129,256 @@ namespace Parsek
             ParsekLog.Info("RecordingStore", $"ReplaceGroupOnAll: '{groupName}' → '{dest}' on {updated} recordings");
             return updated;
         }
+
+        #region Folders by id: the save's FOLDERS node
+
+        // The load half of folders by id (owner rules 2026-12-07,
+        // docs/parsek-missions-design.md section 8): applies a save's FOLDERS node to
+        // the trees OnLoad reads from it, and the save-wide upgrade step 1 -> 2 that rewrites an
+        // older PARSEK node (folder names on recordings and trees, GROUP_HIERARCHY,
+        // HIDDEN_GROUPS) into that shape.
+
+        private const string FolderTag = "GroupHierarchy";
+        internal const string LegacyRecordingGroupKey = "recordingGroup";
+        internal const string LegacyHierarchyNodeName = "GROUP_HIERARCHY";
+        internal const string LegacyHiddenNodeName = "HIDDEN_GROUPS";
+
+        /// <summary>
+        /// Gives <paramref name="tree"/>, just read from <paramref name="treeNode"/> inside
+        /// <paramref name="scenarioNode"/>, the folders the save's <c>FOLDERS</c> node lists: each
+        /// recording the node names gets those folders, and each auto folder id on the tree node
+        /// its name. A folder id this session already knows keeps its current name (an in-session
+        /// load keeps memory's folders), else the save's name is used and registered. A save
+        /// without <c>FOLDERS</c> is the older shape: the names the readers took from the node
+        /// stay. Returns the number of recordings given folders.
+        /// </summary>
+        internal static int ApplyFolderMembershipFromSave(
+            RecordingTree tree, ConfigNode treeNode, ConfigNode scenarioNode, string context)
+        {
+            if (tree == null)
+                return 0;
+            ConfigNode foldersNode = scenarioNode?.GetNode(GroupHierarchyStore.FoldersNodeName);
+            if (foldersNode == null)
+                return 0;
+
+            List<GroupHierarchyStore.FolderRecord> folders =
+                GroupHierarchyStore.ParseFoldersNode(foldersNode, out _);
+            var savedNameById = new Dictionary<string, string>(StringComparer.Ordinal);
+            var folderIdsByRecording = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            for (int i = 0; i < folders.Count; i++)
+            {
+                savedNameById[folders[i].Id] = folders[i].Name;
+                for (int r = 0; r < folders[i].RecordingIds.Count; r++)
+                {
+                    string recId = folders[i].RecordingIds[r];
+                    if (!folderIdsByRecording.TryGetValue(recId, out List<string> ids))
+                    {
+                        ids = new List<string>();
+                        folderIdsByRecording[recId] = ids;
+                    }
+                    ids.Add(folders[i].Id);
+                }
+            }
+
+            string Resolve(string id)
+            {
+                if (string.IsNullOrEmpty(id))
+                    return null;
+                savedNameById.TryGetValue(id, out string savedName);
+                return GroupHierarchyStore.ResolveSavedFolderId(id, savedName);
+            }
+
+            int autoNamesResolved = 0;
+            if (treeNode != null)
+            {
+                if (string.IsNullOrEmpty(treeNode.GetValue(RecordingTree.LegacyAutoRootGroupNameKey)))
+                    autoNamesResolved += SetIfResolved(ref tree.AutoGeneratedRootGroupName,
+                        Resolve(treeNode.GetValue(RecordingTree.AutoRootGroupIdKey)));
+                if (string.IsNullOrEmpty(treeNode.GetValue(RecordingTree.LegacyAutoDebrisGroupNameKey)))
+                    autoNamesResolved += SetIfResolved(ref tree.AutoGeneratedDebrisGroupName,
+                        Resolve(treeNode.GetValue(RecordingTree.AutoDebrisGroupIdKey)));
+                if (string.IsNullOrEmpty(treeNode.GetValue(RecordingTree.LegacyAutoCrewGroupNameKey)))
+                    autoNamesResolved += SetIfResolved(ref tree.AutoGeneratedCrewGroupName,
+                        Resolve(treeNode.GetValue(RecordingTree.AutoCrewGroupIdKey)));
+            }
+
+            int recordingsWithFolders = 0;
+            int memberships = 0;
+            if (tree.Recordings != null)
+            {
+                foreach (Recording rec in tree.Recordings.Values)
+                {
+                    if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                        continue;
+                    if (!folderIdsByRecording.TryGetValue(rec.RecordingId, out List<string> ids))
+                        continue;
+                    var names = new List<string>();
+                    for (int i = 0; i < ids.Count; i++)
+                    {
+                        string name = Resolve(ids[i]);
+                        if (!string.IsNullOrEmpty(name) && !names.Contains(name))
+                            names.Add(name);
+                    }
+                    if (names.Count == 0)
+                        continue;
+                    rec.RecordingGroups = names;
+                    recordingsWithFolders++;
+                    memberships += names.Count;
+                }
+            }
+
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Verbose(FolderTag,
+                $"Folders applied from the save context={context ?? "<none>"} tree={tree.Id ?? "<no-id>"} " +
+                $"recordings={recordingsWithFolders.ToString(ic)}/{(tree.Recordings?.Count ?? 0).ToString(ic)} " +
+                $"memberships={memberships.ToString(ic)} autoFolders={autoNamesResolved.ToString(ic)}");
+            return recordingsWithFolders;
+        }
+
+        private static int SetIfResolved(ref string field, string resolved)
+        {
+            if (string.IsNullOrEmpty(resolved))
+                return 0;
+            field = resolved;
+            return 1;
+        }
+
+        // ---------------------------------------------------------------- save-wide upgrade 1 -> 2
+
+        /// <summary>
+        /// Save-wide format step 1 -> 2: rewrites an older PARSEK node in place into the
+        /// <c>FOLDERS</c> shape. Every folder the node names (a RECORDING's <c>recordingGroup</c>, a
+        /// tree's three auto folder names, <c>GROUP_HIERARCHY</c>, <c>HIDDEN_GROUPS</c>) becomes one
+        /// <c>FOLDER</c> with a fresh id, its recording ids, parent and hidden flag; the recordings
+        /// lose their folder names, the trees hold the auto folders' ids, and the two older nodes
+        /// are removed. Runs on a copy (the OnLoad prologue); a folder table already present is
+        /// kept and extended. Returns false only on a null node.
+        /// </summary>
+        internal static bool UpgradeScenarioNodeToFolders(ConfigNode node)
+        {
+            if (node == null)
+                return false;
+
+            var folderIdsByName = new Dictionary<string, string>(StringComparer.Ordinal);
+            var records = new List<GroupHierarchyStore.FolderRecord>();
+            var recordByName = new Dictionary<string, GroupHierarchyStore.FolderRecord>(StringComparer.Ordinal);
+            var recordById = new Dictionary<string, GroupHierarchyStore.FolderRecord>(StringComparer.Ordinal);
+
+            ConfigNode existing = node.GetNode(GroupHierarchyStore.FoldersNodeName);
+            bool hideActive = GroupHierarchyStore.ReadFoldersHideActive(existing);
+            foreach (GroupHierarchyStore.FolderRecord f in GroupHierarchyStore.ParseFoldersNode(existing, out _))
+            {
+                if (recordByName.ContainsKey(f.Name))
+                    continue;
+                records.Add(f);
+                recordByName[f.Name] = f;
+                recordById[f.Id] = f;
+            }
+
+            GroupHierarchyStore.FolderRecord Folder(string name)
+            {
+                if (recordByName.TryGetValue(name, out GroupHierarchyStore.FolderRecord f))
+                    return f;
+                f = new GroupHierarchyStore.FolderRecord { Id = Guid.NewGuid().ToString("N"), Name = name };
+                records.Add(f);
+                recordByName[name] = f;
+                recordById[f.Id] = f;
+                return f;
+            }
+
+            int recordingTags = 0, treeAutoFolders = 0, nested = 0, hidden = 0;
+            ConfigNode[] trees = node.GetNodes("RECORDING_TREE");
+            for (int t = 0; t < trees.Length; t++)
+            {
+                ConfigNode[] recs = trees[t].GetNodes("RECORDING");
+                for (int r = 0; r < recs.Length; r++)
+                {
+                    string[] groups = recs[r].GetValues(LegacyRecordingGroupKey);
+                    if (groups.Length == 0)
+                        continue;
+                    string recId = recs[r].GetValue("recordingId");
+                    for (int g = 0; g < groups.Length; g++)
+                    {
+                        // The codec resolved a localized tag on read; the folder keeps that name.
+                        string name = Recording.ResolveLocalizedName(groups[g]);
+                        if (string.IsNullOrEmpty(name))
+                            continue;
+                        GroupHierarchyStore.FolderRecord f = Folder(name);
+                        if (!string.IsNullOrEmpty(recId) && !f.RecordingIds.Contains(recId))
+                            f.RecordingIds.Add(recId);
+                        recordingTags++;
+                    }
+                    recs[r].RemoveValues(LegacyRecordingGroupKey);
+                }
+
+                treeAutoFolders += MoveAutoFolder(trees[t], RecordingTree.LegacyAutoRootGroupNameKey,
+                    RecordingTree.AutoRootGroupIdKey, Folder);
+                treeAutoFolders += MoveAutoFolder(trees[t], RecordingTree.LegacyAutoDebrisGroupNameKey,
+                    RecordingTree.AutoDebrisGroupIdKey, Folder);
+                treeAutoFolders += MoveAutoFolder(trees[t], RecordingTree.LegacyAutoCrewGroupNameKey,
+                    RecordingTree.AutoCrewGroupIdKey, Folder);
+            }
+
+            ConfigNode hierarchy = node.GetNode(LegacyHierarchyNodeName);
+            if (hierarchy != null)
+            {
+                ConfigNode[] entries = hierarchy.GetNodes("ENTRY");
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    string child = entries[i].GetValue("child");
+                    string parent = entries[i].GetValue("parent");
+                    if (string.IsNullOrEmpty(child) || string.IsNullOrEmpty(parent)
+                        || string.Equals(child, parent, StringComparison.Ordinal))
+                        continue;
+                    Folder(child).ParentId = Folder(parent).Id;
+                    nested++;
+                }
+                node.RemoveNodes(LegacyHierarchyNodeName);
+            }
+
+            ConfigNode hiddenNode = node.GetNode(LegacyHiddenNodeName);
+            if (hiddenNode != null)
+            {
+                string[] names = hiddenNode.GetValues("group");
+                for (int i = 0; i < names.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(names[i]))
+                        continue;
+                    Folder(names[i]).Hidden = true;
+                    hidden++;
+                }
+                string hideActiveRaw = hiddenNode.GetValue("hideActive");
+                if (hideActiveRaw != null && bool.TryParse(hideActiveRaw, out bool parsed))
+                    hideActive = parsed;
+                node.RemoveNodes(LegacyHiddenNodeName);
+            }
+
+            node.RemoveNodes(GroupHierarchyStore.FoldersNodeName);
+            records.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
+            if (records.Count > 0 || !hideActive)
+                node.AddNode(GroupHierarchyStore.BuildFoldersNode(records, hideActive));
+
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(FolderTag,
+                $"Save upgrade 1->2: {records.Count.ToString(ic)} folder(s) from " +
+                $"{recordingTags.ToString(ic)} recording tag(s), {treeAutoFolders.ToString(ic)} tree auto folder(s), " +
+                $"{nested.ToString(ic)} nesting entr(ies), {hidden.ToString(ic)} hidden; hideActive={hideActive}");
+            return true;
+        }
+
+        private static int MoveAutoFolder(
+            ConfigNode treeNode, string nameKey, string idKey,
+            Func<string, GroupHierarchyStore.FolderRecord> folder)
+        {
+            string name = treeNode.GetValue(nameKey);
+            treeNode.RemoveValues(nameKey);
+            if (string.IsNullOrEmpty(name))
+                return 0;
+            treeNode.RemoveValues(idKey);
+            treeNode.AddValue(idKey, folder(name).Id);
+            return 1;
+        }
+
+        #endregion
     }
 }

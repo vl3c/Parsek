@@ -790,11 +790,25 @@ the updates below record how each verb arrived.
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
 
+> Update (CheatTeleport, 2026-12-08): one ADDITIVE verb, `CheatTeleport op=orbit body= sma=
+> [confirm=]`, taking the table to **74 implemented / 4 reserved** (FrameProbe took it to 73). A player's Set Orbit teleport
+> through the teleport test mode's player scope and intercept, so its confirm dialog opens as for
+> the Alt+F12 button; `confirm=1` presses Teleport and answers once the replay ran off the
+> timeline (todo CHEAT-TELEPORT-TEST-MODE, lane CHEAT-2). Full contract below
+> (`#### CheatTeleport`).
+
 > Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
 > table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
 > named non-active, unloaded vessel on the home world in FLIGHT: the one recovery a game makes
 > while a Re-Fly session is live, so a lane can recover a stage during a Re-Fly (todo
 > ABANDONED-STAGE-REFLY-RECOVERY-LANE). Full contract below (`#### CleanVessel`).
+
+> Update (FrameProbe, 2026-12-08): one ADDITIVE verb, `FrameProbe label= [frames=]`, taking
+> the table to **73 implemented / 4 reserved**. N frames of frame time, the ghost map vessel
+> count, the engine ghost states and the per-frame cost of the map presence drive, the
+> map-render Director and the icon placement pass, logged as one `frameprobe` line (map icons
+> plan step 12, the cost check; lane GUI-9, todo MAP-ICON-COST-CHECK). Full contract below
+> (`#### FrameProbe`).
 
 > Update (PlaceBeside, 2026-11-30): one ADDITIVE verb, `PlaceBeside targetPid= | crew=
 > distance=`, taking the table to **70 implemented / 4 reserved**. The active vessel put in
@@ -4935,6 +4949,52 @@ mirrors the reasons (`MEMORYPROBE_REASONS` / `MEMORYPROBE_ERROR_REASONS`) and
 `TestCommandMemoryProbeTests`. The judge over the lines is the harness's `soak` row
 (`harness/README.md` -> "The soak row"); lane `RFF-8-c1-soak-ten-cycles`.
 
+#### FrameProbe (additive; per-frame cost of three map passes over N frames)
+
+**Why.** Map icons plan step 12 compares frame time, the ghost map vessel count and the
+map-render Director's per-frame cost between an old build and today's main on the
+243-recording GUI-9 corpus. The mod logged no per-frame timing: only over-budget frames
+(`harness/lib/runindex.py`, "NOT logged").
+
+**Grammar.** `cmd=FrameProbe label=<label> [frames=<N>]`. `label` is REQUIRED, MemoryProbe's
+rule (`label-arg-missing`, `label-arg-invalid`). `frames` is optional, ASCII digits in
+[30, 3000], default 600 (`frameprobe-frames-invalid`). No other arg.
+
+**Behavior.** Dispatcher class `RequiresGameLoaded`, its own 300 s budget
+(`DeferralBudget.FrameProbeSeconds`: 3000 frames at 10 fps), NOT `DEFERRED_SEAM_VERBS`. The
+applier arms `FrameCostProbe` (`Source/Parsek/Diagnostics/FrameCostProbe.cs`), records the
+`GC.CollectionCount(0)` start and logs `frameprobe armed label= frames= frame=`. Each polled
+frame after that adds one sample: `Time.unscaledDeltaTime` in ms,
+`GhostMapPresence.RegisteredGhostMapVesselCount`, the engine ghost state count (MemoryProbe's
+`ReadGhostStateCount`: FLIGHT engine, Space Center playback, else `-1`) and the frame's timed
+sections, which `FrameCostProbe.TakeFrame` copies and zeroes. Three sections are timed, each
+by a two-line `Begin` / `End` pair around one call: `presence`
+(`MapViewScene.DriveMapPresence` in `ParsekFlightPlaybackHost`), `director`
+(`ShadowRenderDriver.RunFrame`, FLIGHT in `ParsekFlightPlaybackHost` and the Tracking Station
+in `ParsekTrackingStation`) and `placement` (`GhostIconPlacementPass.RunPass`). Unarmed,
+`Begin` is one static bool read and `End` returns on `t0 == 0`; nothing allocates armed or
+not (the sample arrays are sized at arm). A frame the seam does not poll (a scene settle)
+folds its sections into the next sample. When the window is full the pure half summarizes
+(nearest-rank P50 / P95) and the applier logs one Info line on the TestCommands tag,
+invariant culture, ms with 3 decimals:
+`frameprobe label=<l> frames=<N> scene=<scene> mapView=<True|False> frameMsAvg= frameMsP50=
+frameMsP95= frameMsMax= ghostMapVesselsMax= ghostStatesMax= presenceMsAvg= presenceMsMax=
+directorMsAvg= directorMsMax= placementMsAvg= placementMsMax= gcGen0=`
+(`TestCommandFrameProbe.LineKeys`). A section average and maximum are over the frames that
+entered it; a section never entered prints `n/a`, so a build without the placement pass reads
+`placementMsAvg=n/a`. `gcGen0` is the generation-0 collection delta over the window. OK
+payload: the same keys and values. ERROR `frameprobe-timeout` when the budget expires before
+the window fills (a full window on the expiry frame is still OK). The disarm also runs from the
+addon's two-phase clear, so a completion that throws never leaves the timers armed.
+
+**Roles.** NON-mutating (`NonMutatingVerbs`), tail role `inert`, post-mission role
+`recording`; the frames refusal maps to `driver-arg`. hlib mirrors the verb, the frames key and
+range, the reasons and the line keys (`FrameProbeSourceSyncTests`); the run index reads the line
+as its `frame` fact. Pure half `TestCommandFrameProbe` (with `FrameProbeSamples`); applier
+`ParsekTestCommandAddon.FrameProbe.cs`; xUnit `TestCommandFrameProbeTests`. Lane
+`GUI-9-playback-toggle-map-scope` (`all-on` and `all-off`, required by label and frame count
+only).
+
 #### ReFlyRevert (additive; the Esc menu's Revert during a Re-Fly)
 
 **Why.** During a Re-Fly session a player who presses Esc and Revert reaches Parsek's 3-option
@@ -5055,7 +5115,7 @@ decisionName` (`decision=none` when the store holds none). `old` is the live sto
 before the accept, so a rename doubles as a read of what a load or a write-through left on the
 vessel.
 
-**Phases.** SINGLE-PHASE, `RequiresVesselScene` (FLIGHT or the Tracking Station; elsewhere the
+**Phases.** SINGLE-PHASE (the ghost rename below is two-phase), `RequiresVesselScene` (FLIGHT or the Tracking Station; elsewhere the
 bounded DEFER `not-in-vessel-scene`; `RequiresFlight` before 2026-10-12), default budget (60 s).
 **Refusals** (REJECTED): the three arg reasons above and `renamevessel-vessel-not-found` / `-target-is-ghost`
 (arg-class), `renamevessel-no-active-vessel` / `-accept-unavailable` (gate-class). The three
@@ -5092,6 +5152,55 @@ deterministic), then `renamevessel-vessel-unloaded` (gate-class: no part menu on
 vessel), `-part-not-found` / `-part-ambiguous` (arg-class), `-part-naming-unavailable`
 (gate-class: the part's menu shows no naming button) and `-accept-unavailable`. Lane:
 `VN-11-part-naming-accept`.
+
+**Ghost rename** (2026-12-08, additive within the verb, no verb-count change; vessel names
+design ruling 11 and 7.12, todo VN-GHOST-RENAME-TS). `rec=<recording id> [type=<ship type>]`
+renames the ghost of a committed recording through the player's own route, the stock rename
+dialog opened from the Vessel Info panel, in FLIGHT (map view open) or the Tracking Station.
+`rec=` excludes `pid=` (`renamevessel-rec-with-pid`) and the part-naming pair
+(`renamevessel-rec-with-part`); `type=` needs `rec=` (`renamevessel-type-without-rec`) and is one
+of `Ship`, `Plane`, `Lander`, `Probe`, `Relay`, `Rover`, `Station`, `Base`, case-sensitive
+(`renamevessel-type-arg-invalid`; the types whose button a ghost's dialog may show), mirrored by
+`hlib.RENAMEVESSEL_GHOST_TYPES`. All four are arg-class and deterministic. Gate, before any side
+effect (REJECTED, gate-class): `renamevessel-ghost-map-closed` (FLIGHT with the map view
+closed), `-ghost-not-found` (no ghost map vessel with a map object for the recording in this
+scene: the ghost not created yet, or past its window), `-ghost-panel-unavailable` (no stock
+Vessel Info app, or no focus route: no `SpaceTracking` in the Tracking Station, no
+`PlanetariumCamera` in FLIGHT), `-accept-unavailable`.
+
+Phase 1 focuses the ghost as the player does (Tracking Station: `SpaceTracking.SetVessel(v,
+true)`, which Parsek's ghost block turns into the camera focus with Fly / Recover / Delete
+locked; FLIGHT: `PlanetariumCamera.fetch.SetTarget(v.mapObject)`), checks that the Vessel Info
+app (`KbApp_VesselInfo`, in `KnowledgeBase.Instance`'s private `apps`) now holds the ghost in its
+protected `vessel` field, and double-clicks its header (`KbAppVessel.OnPanelHeaderTap` with a
+`PointerEventData` of `clickCount = 2`, which runs `Vessel.RenameVessel`). ERROR
+`renamevessel-ghost-panel-not-showing` when the app does not hold the ghost,
+`-ghost-dialog-not-opened` when the ghost's private `renameDialog` stays null (the line logs
+whether the `EDITOR_EDIT_NAME_FIELDS` control was locked; a `vesselRenameDialog` lock left by a
+throw is removed). Line `renamevessel ghost dialog opened rec= pid= scene= ghost='..'
+panelLive= seedName='..' seedType= allowType=`. Then PENDING.
+
+Phase 2 (completion, default 60 s budget): waits until the dialog's `Start` built its controls
+(its `nameField` shows the seeded name, on a frame after the open); ERROR `-ghost-dialog-lost`
+(the dialog was destroyed first) or `-ghost-timeout`. It checks the seed against the ship
+(`IsGhostSeedOk`: the recording's display name with no `Ghost: ` prefix, and the ship's type
+when `VesselNameStore.TryResolveRowShipType` knows it; else ERROR `-ghost-seed-mismatch`),
+clicks the `type=` button (the `TypeButton` among the dialog's ship toggles whose `type` matches;
+its `toggle.isOn = true` runs stock's `OnToggle`; ERROR `-ghost-type-unavailable` when the type
+buttons are hidden, the button is absent or inactive, or the dialog's `vesselType` did not
+follow), types the name into `nameField` (its change event runs stock's `OnNameFieldModified`;
+called directly if the dialog's `vesselName` did not follow) and presses the dialog's own
+`buttonAccept` (`OnButtonAccept`: the accept callback, then `Terminate`). It then reads back the
+ghost accept's outcome for this ghost (`VesselNameGhostRename.LastAccept`, cleared before the
+press), whether the `vesselRenameDialog` lock is still held, the proto's name and type, the
+identity's decision and, in the Tracking Station, the Fly / Recover / Delete buttons'
+`interactable`. ERROR `-ghost-not-recorded` (outcome not `recorded`), `-ghost-lock-held`,
+`-ghost-stock-actions-unlocked`, `-accept-threw`; a dialog still open on any ERROR or teardown
+is closed the way Cancel closes it (`Terminate`, and the lock removed). OK line `renamevessel
+ghost applied rec= pid= scene= seedName='..' seedType= typeButtons=shown|hidden new='..'
+type=<type|n/a> outcome= proto='..' protoType= lockHeld= decision= decisionName='..'
+decisionType= fly= recover= delete=` (`locked` / `unlocked`, `n/a` in FLIGHT); the payload
+carries the same keys in that order. Lane: `VN-16-ghost-rename-ts-and-map`.
 
 #### PartAction (additive; one button of one part's stock right-click menu)
 
@@ -5669,6 +5778,47 @@ quick= elapsed=`, `cleanvessel rejected reason=` (Warn) / `cleanvessel error rea
 Pure half `TestCommandCleanVessel`, applier `ParsekTestCommandAddon.CleanVessel.cs`, xUnit
 `TestCommandCleanVesselTests`, mirrored by `CleanVesselSourceSyncTests`
 (`CLEANVESSEL_REASONS`, `validate_clean_vessel_step`).
+
+#### CheatTeleport (additive; a player Set Orbit teleport through the teleport test mode)
+
+**Why.** The teleport test mode (`docs/dev/design-teleport-test-mode.md`) takes over a teleport
+only when a stock player entry point called it: the Alt+F12 Set Orbit / Rendezvous / Set Position
+buttons and the console's `/rendezvous` open a player scope around their own body, and the
+`FlightGlobals` intercepts act only inside it. A direct `SetShipOrbit` (PlaceBeside) stays outside
+it on purpose. A lane needs the player path to drive the dialog, the entry, the inert reload, the
+replay and the return.
+
+**Grammar.** `cmd=CheatTeleport op=orbit body=<body name> sma=<metres> [confirm=0|1]`, issued in
+FLIGHT. `op=orbit` is the Set Orbit page with eccentricity, inclination and the angles 0 (a
+circular equatorial orbit). Arg reasons (deterministic): `cheatteleport-op-arg-missing` /
+`-op-arg-invalid`, `-body-arg-missing`, `-sma-arg-missing` / `-sma-arg-invalid` (not a positive
+finite invariant-culture number), `-confirm-arg-invalid`. `confirm` defaults to 0.
+
+**Behavior.** Refuses, gate-class, before any side effect: no active vessel
+(`cheatteleport-no-active-vessel`), no body of that `bodyName` / `name` (`-body-not-found`), an
+`sma` not above the radius plus the atmosphere depth (`-sma-below-surface`), Parsek inert in this
+game (`-not-intercepted`: the intercept would let stock teleport at once). Otherwise opens
+`CheatTeleportPlayerScope` with the label `Set Orbit button (seam)` and calls
+`FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0, sma, 0, 0, 0, 0, 0)` in a try / finally that
+closes it. A refusal at the intercept (rule 7) answers REJECTED `cheatteleport-refused`; a call
+that opened no dialog `-not-intercepted`. It logs `cheatteleport intercepted: dialog=shown vessel=
+op= body= bodyIndex= sma= confirm= ut=`. `confirm=0` answers OK at once with the dialog left open.
+`confirm=1` finds `ParsekCheatTeleportConfirm`, presses its `Teleport` button through
+`DialogGUIButton.OptionSelected` (`cheatteleport confirm pressed: button= outcomeSeq=`) and polls
+`CheatTeleportTestMode.OutcomeSeq` / `LastOutcome`: `replayed` answers OK; `refused:<reason>`
+ERROR `cheatteleport-entry-refused`; `entry-failed:<what>` or `intent-dropped:<verdict>`
+`-entry-failed`; `replay-failed:<why>` or `replay-gave-up` `-replay-failed`; the main menu
+`-returned-to-menu`; the budget `-timeout`. A dialog or button not found is ERROR
+`-dialog-missing` (the dialog is dismissed).
+
+**Phases.** TWO-PHASE with `confirm=1` (single-phase with `confirm=0`), `RequiresFlight`, 240 s
+(`TestCommandCheatTeleport.BudgetSeconds`, unmeasured), refused while a load or a merge journal
+is in flight, world-mutating tail role, `recording` post-mission role. OK payload in this order:
+`op body sma dialog confirmed`, plus `outcome vessel ut` when confirmed. Lines `cheatteleport
+complete: outcome= vessel= ut= elapsed=` / `cheatteleport failed: reason= ...` (Error),
+`cheatteleport rejected reason=` (Warn). Pure half `TestCommandCheatTeleport`, applier
+`ParsekTestCommandAddon.CheatTeleport.cs`, xUnit `TestCommandCheatTeleportTests`, mirrored by
+`CheatTeleportSourceSyncTests` (`CHEATTELEPORT_REASONS`, `validate_cheat_teleport_step`).
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
@@ -6378,6 +6528,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `RealSpawn` | 120 s | TWO-PHASE, the `TimeJump` size: the row press runs the epoch-shift jump synchronously and the wait is the playback loop's spawn at the new UT; NOT a `DEFERRED_SEAM_VERB` |
 | `Recover` | 120 s | TWO-PHASE, the `ExitToSpaceCenter` size: stock's save, the Space Center load and the 8-frame delay before `VesselRetrieval.recoverVessels`; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
+| `CheatTeleport` | 240 s | TWO-PHASE with `confirm=1`: the return save's write, the entry reload's flight start, stock's PostInit and the unpack wait (at most 10 s); unmeasured; NOT a `DEFERRED_SEAM_VERB` |
 | `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |

@@ -447,6 +447,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the KerbalHire rows of <paramref name="reached"/> the walk charges, in order.
+        /// A hire the walk already owns (design 3.15 step 6, judged over
+        /// <paramref name="actions"/>) is not charged, so it makes nobody: a kerbal dismissed
+        /// since the purchase that owns him is not hired for free, and a debug-menu creation
+        /// row owned by a later-captured plain hire of the same name stays that hire's.
+        /// </summary>
+        internal static List<GameAction> CollectChargedHireRows(
+            IList<GameAction> reached, IReadOnlyList<GameAction> actions, out int ownedHires)
+        {
+            ownedHires = 0;
+            var rows = new List<GameAction>();
+            if (reached == null)
+                return rows;
+            HashSet<GameAction> ownedPurchases = null;
+            for (int i = 0; i < reached.Count; i++)
+            {
+                GameAction a = reached[i];
+                if (a == null || a.Type != GameActionType.KerbalHire || string.IsNullOrEmpty(a.KerbalName))
+                    continue;
+                if (ownedPurchases == null)
+                    ownedPurchases = PurchaseStateRule.CollectAlreadyOwned(actions);
+                if (ownedPurchases.Contains(a))
+                    ownedHires++;
+                else
+                    rows.Add(a);
+            }
+            return rows;
+        }
+
+        /// <summary>
         /// For a clock-advance recalc: the committed-future rows (at the last applied patch)
         /// this advance reaches, or null when it reaches none (the guard then runs
         /// unchanged). The pool patches treat such a crossing as authoritative only when live
@@ -466,31 +496,16 @@ namespace Parsek
                 return null;
 
             var crossing = new KspStatePatcher.ClockCrossing { CrossedRows = crossed.Count };
+            int ownedHires;
+            crossing.CrossedHireRows.AddRange(CollectChargedHireRows(crossed, actions, out ownedHires));
             var labels = new List<string>(Math.Min(crossed.Count, 10));
-            // A hire the walk already owns (design 3.15 step 6) is not charged, so it makes
-            // nobody: a kerbal dismissed since the purchase that owns him is not hired for free.
-            HashSet<GameAction> ownedPurchases = null;
-            int ownedHires = 0;
-            for (int i = 0; i < crossed.Count; i++)
-            {
-                if (crossed[i].Type == GameActionType.KerbalHire
-                    && !string.IsNullOrEmpty(crossed[i].KerbalName))
-                {
-                    if (ownedPurchases == null)
-                        ownedPurchases = PurchaseStateRule.CollectAlreadyOwned(actions);
-                    if (ownedPurchases.Contains(crossed[i]))
-                        ownedHires++;
-                    else
-                        crossing.CrossedHireKerbals.Add(crossed[i].KerbalName);
-                }
-                if (i < 10)
-                    labels.Add(crossed[i].Type + "@" + crossed[i].UT.ToString("R", CultureInfo.InvariantCulture));
-            }
+            for (int i = 0; i < crossed.Count && i < 10; i++)
+                labels.Add(crossed[i].Type + "@" + crossed[i].UT.ToString("R", CultureInfo.InvariantCulture));
             ParsekLog.Info(Tag,
                 $"Clock-crossing reached committed-future rows: crossed={crossed.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"[{string.Join(", ", labels.ToArray())}] " +
                 $"cutoff={(utCutoff.HasValue ? utCutoff.Value.ToString("R", CultureInfo.InvariantCulture) : "null")} " +
-                $"hires={crossing.CrossedHireKerbals.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"hires={crossing.CrossedHireRows.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"ownedHiresSkipped={ownedHires.ToString(CultureInfo.InvariantCulture)}");
             return crossing;
         }
@@ -498,11 +513,15 @@ namespace Parsek
         /// <summary>
         /// Post-supersede tombstone refresh. The broad tombstone scope can remove
         /// career effects from the full ELS after the normal commit-time recalc has
-        /// already run, so this path walks the full timeline, bypasses live-tree
-        /// deferral, and still enables an authoritative repeatable-record patch.
-        /// Tech-tree patching stays disabled unless the current tombstone pass
-        /// retired a ScienceSpending row that may need a baseline-seeded unlock
-        /// removed.
+        /// already run, so this path walks the ELS (tombstoned rows already out),
+        /// bypasses live-tree deferral, and still enables an authoritative
+        /// repeatable-record patch. The walk is cut at the live clock when committed
+        /// rows lie past it (<see cref="DecideTombstoneWalkCutoff"/>), so the pools,
+        /// world-firsts and subject science the stock patch writes are the career at
+        /// now, never the committed future (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE:
+        /// Durable Save #1 follows this walk). Tech-tree patching stays disabled unless
+        /// the current tombstone pass retired a ScienceSpending row that may need a
+        /// baseline-seeded unlock removed; its cutoff is separate and unchanged.
         /// </summary>
         internal static void RecalculateAndPatchAfterTombstones(
             IReadOnlyCollection<string> currentTombstonedScienceSpendingNodeIds)
@@ -511,14 +530,50 @@ namespace Parsek
                 currentTombstonedScienceSpendingNodeIds.Count > 0;
             FacilityStatePatcher.ForceDefaultFacilitiesForNextPatch(
                 BuildTombstonedFacilityIdsForPatch());
+
+            bool onLoad = ParsekScenario.IsOnLoadInProgress;
+            bool rewindAdjust = RecordingStore.RewindUTAdjustmentPending;
+            double clockUT = ParsekScenario.GetCurrentTimelineUTForLedgerRecalc();
+            bool clockUsable = ShouldCommitWalkUseLiveClock(onLoad, rewindAdjust)
+                && IsCurrentUtReadyForCutoff(clockUT);
+            double? walkCutoff = DecideTombstoneWalkCutoff(
+                clockUT, clockUsable, clockUsable && HasActionsAfterUT(clockUT));
+            if (walkCutoff.HasValue)
+            {
+                ParsekLog.Info(Tag,
+                    "Tombstone refresh walk cut at the clock: cutoffUT=" +
+                    walkCutoff.Value.ToString("R", CultureInfo.InvariantCulture) +
+                    " (committed rows lie past it and stay out of stock)");
+            }
+            else
+            {
+                ParsekLog.Verbose(Tag,
+                    "Tombstone refresh walk: full replay (cutoffUT=null) - clockUsable=" + clockUsable +
+                    " onLoadInProgress=" + onLoad + " rewindUTAdjustmentPending=" + rewindAdjust);
+            }
+
             RecalculateAndPatchCore(
-                utCutoff: null,
+                utCutoff: walkCutoff,
                 bypassPatchDeferral: true,
                 authoritativeRepeatableRecordState: true,
                 techPatchCutoff: patchTechTree ? double.MaxValue : (double?)null,
                 excludeTombstonedTechFromBaseline: patchTechTree,
                 suppressSuspiciousDrawdownWarnings: false,
                 tombstonePath: true);
+        }
+
+        /// <summary>
+        /// Pure: the cutoff of the post-tombstone refresh walk. The live clock when it is
+        /// usable (not inside OnLoad, no rewind UT adjustment pending, positive) and committed
+        /// rows lie past it; null (the full walk) otherwise, where nothing is ahead of the
+        /// clock to leak or the clock cannot be trusted.
+        /// </summary>
+        internal static double? DecideTombstoneWalkCutoff(
+            double clockUT, bool clockUsable, bool hasActionsAfterClock)
+        {
+            if (!clockUsable || !hasActionsAfterClock)
+                return null;
+            return clockUT;
         }
 
         private static void RecalculateAndPatchCore(
@@ -1016,14 +1071,14 @@ namespace Parsek
             KspStatePatcher.RunPatchStep(Tag, "hires", failedSteps, () =>
             {
                 var crossing = KspStatePatcher.ActiveClockCrossing;
-                List<string> hiresToMake = ResolveCommittedHiresToMake(
+                List<GameAction> hiresToMake = ResolveCommittedHiresToMake(
                     crossing, unappliedHireRows, StockPoolReference.Funds);
-                if (crossing != null && crossing.CrossedHireKerbals.Count > 0 && !crossing.FundsApplied)
+                if (crossing != null && crossing.CrossedHireRows.Count > 0 && !crossing.FundsApplied)
                 {
                     ParsekLog.Warn(Tag,
                         $"Clock-crossing hire(s) not made: the funds patch did not apply the reached rows " +
                         $"({(crossing.NoFundsPool ? "no funds pool" : "skipped; the pass whose funds patch applies them makes them")}); " +
-                        $"kerbals=[{string.Join(", ", crossing.CrossedHireKerbals.ToArray())}]");
+                        $"kerbals=[{string.Join(", ", KerbalsModule.ReachedHireNames(crossing.CrossedHireRows).ToArray())}]");
                 }
                 if (hiresToMake.Count > 0)
                 {
@@ -1426,25 +1481,27 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the kerbals to hire after one pass. A clock crossing's reached hires when its
+        /// Pure: the hire rows to make after one pass. A clock crossing's reached hires when its
         /// funds patch applied them, plus every row
         /// of <paramref name="unappliedBefore"/> that <paramref name="fundsAfter"/> now counts
         /// as applied: a hire whose crossing skipped the funds patch is made by the later pass
-        /// that takes its cost. Ordered, without repeats.
+        /// that takes its cost. Ordered, one row per kerbal (the first reached): the row
+        /// itself, so the hire pass knows whether the row it reached is a debug-menu creation
+        /// row (<see cref="KerbalsModule.ReachedCreationRow"/>) and not only a name.
         /// </summary>
-        internal static List<string> ResolveCommittedHiresToMake(
+        internal static List<GameAction> ResolveCommittedHiresToMake(
             KspStatePatcher.ClockCrossing crossing, IList<GameAction> unappliedBefore,
             StockPoolReferenceState fundsAfter)
         {
-            var names = new List<string>();
+            var rows = new List<GameAction>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             if (crossing != null && crossing.FundsApplied)
             {
-                for (int i = 0; i < crossing.CrossedHireKerbals.Count; i++)
+                for (int i = 0; i < crossing.CrossedHireRows.Count; i++)
                 {
-                    string name = crossing.CrossedHireKerbals[i];
-                    if (!string.IsNullOrEmpty(name) && seen.Add(name))
-                        names.Add(name);
+                    GameAction row = crossing.CrossedHireRows[i];
+                    if (row != null && !string.IsNullOrEmpty(row.KerbalName) && seen.Add(row.KerbalName))
+                        rows.Add(row);
                 }
             }
             if (unappliedBefore != null && fundsAfter != null)
@@ -1458,15 +1515,15 @@ namespace Parsek
                         || double.IsNaN(counted.Effect))
                         continue;
                     applied++;
-                    if (seen.Add(a.KerbalName))
-                        names.Add(a.KerbalName);
+                    if (!string.IsNullOrEmpty(a.KerbalName) && seen.Add(a.KerbalName))
+                        rows.Add(a);
                 }
                 if (applied > 0)
                     ParsekLog.Info(Tag,
                         $"Committed hire row(s) applied by this funds patch: count={applied.ToString(CultureInfo.InvariantCulture)} " +
                         $"crossing={(crossing != null)}");
             }
-            return names;
+            return rows;
         }
 
         /// <summary>

@@ -712,7 +712,7 @@ namespace Parsek.Tests
             new KeyValuePair<string, int>("mapGroup.Group == null)", 1),
             new KeyValuePair<string, int>("mapGroup);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, headUT, drawFrame,\n                    leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);", 1),
-            new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts);", 1),
+            new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts,\n                        stayInitialRotation);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface,", 1),
             new KeyValuePair<string, int>("mapGroup.Group != null, fset.arcs[a].sampleUTs, headUT);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, stayPlan);", 2),
@@ -1056,8 +1056,10 @@ namespace Parsek.Tests
             }
             if (Count(maskedClass, RunLegClip + "(") != 4)
                 bad.Add(RunLegClip + ": expected one definition and three calls (the forward legs, the head legs, the head leg's bridge)");
-            if (Count(maskedClass, LegDrawWindow + "(") != 4)
-                bad.Add(LegDrawWindow + ": expected one definition and three calls (the draw, the clip log, the bridge side)");
+            // The fourth call is the head publish (map icons step 5), which reads the same drawn
+            // window so the published head sits on the drawn range.
+            if (Count(maskedClass, LegDrawWindow + "(") != 5)
+                bad.Add(LegDrawWindow + ": expected one definition and four calls (the draw, the clip log, the bridge side, the head publish)");
 
             string head = MethodBody(maskedClass, HeadLegClips);
             if (head == null) { bad.Add(HeadLegClips + " not found"); return; }
@@ -1081,6 +1083,11 @@ namespace Parsek.Tests
             int stamp = masked.IndexOf("pendingDrawsFrame = drawFrame;", StringComparison.Ordinal);
             if (Count(masked, HeadLegClips + "();") != 1 || !(walkEnd >= 0 && walkEnd < apply && apply < stamp))
                 bad.Add(HeadLegClips + " must run once, after the walk and before the draw handoff");
+            // The head publish (map icons step 5) reads the head clips, so it runs once, after
+            // them and before the draw handoff, on the frame the draw then uses.
+            int publish = masked.IndexOf("PublishPolylineHeads(drawFrame);", StringComparison.Ordinal);
+            if (Count(masked, "PublishPolylineHeads(drawFrame);") != 1 || !(apply < publish && publish < stamp))
+                bad.Add("PublishPolylineHeads must run once, after " + HeadLegClips + " and before the draw handoff");
             // The leg-less recordings (7.4 row 7): collected once, in the walk's no-legs branch,
             // for the primary head only; each enters the forward pass once, after the walk (so a
             // chain member with legs decides its chain first) and before the head clips.
@@ -1098,7 +1105,9 @@ namespace Parsek.Tests
                 bad.Add("forward legs must skip and clip by their run clip (fwdClip), and carry it to their bridge");
             // The head-gated legs are clipped unless they are a deorbit tail (drawn whole, with
             // the loop head the stitcher re-anchors).
-            if (Count(rendererClass, "clipHead = !deorbitTailLeg,") != 1 || Words(maskedClass, "clipHead") != 3)
+            // Four words: the field, its one write, ApplyHeadLegClips' read, and the head publish's read
+            // (map icons step 5: only a head-clipped primary leg publishes its head).
+            if (Count(rendererClass, "clipHead = !deorbitTailLeg,") != 1 || Words(maskedClass, "clipHead") != 4)
                 bad.Add("the head-gated pass must clip every head leg but a deorbit tail (clipHead = !deorbitTailLeg)");
             if (Count(rendererClass, "clipFromUT: clipFrom, clipToUT: clipTo") != 2)
                 bad.Add("the precull draw must pass the clip to both leg draw hosts");
@@ -1119,10 +1128,10 @@ namespace Parsek.Tests
             int cls = maskedPatch.IndexOf("internal static class GhostOrbitArcPatch", StringComparison.Ordinal);
             if (cls < 0) { bad.Add("GhostOrbitArcPatch not found"); return; }
             string arc = SourceScanText.BraceMatchedBlock(maskedPatch, maskedPatch.IndexOf('{', cls));
-            if (Count(arc, "Driver." + ArcAnswer + "(recordingId, Time.frameCount)") != 1 || Count(arc, ArcAnswer + "(") != 1)
+            if (Count(arc, "Driver." + ArcAnswer + "(p.RecordingId, frame)") != 1 || Count(arc, ArcAnswer + "(") != 1)
                 bad.Add("the arc Prefix must read this frame's stored run answer once (" + ArcAnswer + ")");
             if (Count(arc, "MapLineGroups." + ArcPlan + "(") != 1
-                || Count(arc, ArcFacts + "(pid), answer, currentUT,\n                startUT, endUT, orbit.period, hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);") != 1)
+                || Count(arc, ArcFacts + "(pid), p.Answer, currentUT,\n                startUT, endUT, orbit.period, p.Hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);") != 1)
                 bad.Add("the arc Prefix must decide its line once (" + ArcPlan + "), on the stored answer, the vessel's fallback facts, the bounds and the live orbit's shape");
             foreach (string n in new[] { "ArcFallbackReason(", "ResolveGhostArcClip(", "ResolveArcClip(", "IsStayConic(", "StockLinePid" })
                 if (Count(arc, n) != 0) bad.Add("the arc Prefix decides outside " + ArcPlan + ": " + n);
@@ -1164,7 +1173,7 @@ namespace Parsek.Tests
                 || Count(stockStayBody, "read.LiveSma = liveSma;") != 1 || Count(stockStayBody, "read.LiveEcc = liveEcc;") != 1
                 || Count(stockStayBody, "boundsFound, boundsStart, boundsEnd, liveSma, liveEcc),") != 1)
                 bad.Add(StockStay + " must read the live orbit's shape once and hand sma and ecc on in order");
-            if (Count(stockStayBody, "read.NoMapVesselEver = ShouldForwardDrawCurrentArc(\n                        pid, GhostMapPresence.ResolveMapPresenceEligibilityTerminal(member, out _));") != 1)
+            if (Count(stockStayBody, "read.NoMapVesselEver = ShouldForwardDrawCurrentArc(\n                        pid, GhostMapPresence.ResolveGhostProtoPresenceTerminal(member));") != 1)
                 bad.Add(StockStay + " must answer a pid of 0 with the forward pass's current-arc test");
             if (Count(stockStayBody, "read.StockLineShows = !read.FallbackFact && DecideStockLineShowsAtHead(") != 1
                 || Count(stockStayBody, "ReadStockLineShowFacts(pid, member, memberIndex <= walkedThroughIndex, headUT, drawFrame,") != 1
@@ -1179,6 +1188,16 @@ namespace Parsek.Tests
             if (Count(showFactsBody, "f.ParkingHoldActive = GhostMapPresence.TryGetParkingConicLineHold(pid, headUT, out _);") != 1
                 || Count(showFactsBody, "f.LiveOrbitFiniteElliptical = liveSma > 0 && liveEcc >= 0 && liveEcc < 1\n                    && !double.IsInfinity(liveSma);") != 1)
                 bad.Add("ReadStockLineShowFacts must read the parking hold at the head and the live orbit as a finite ellipse");
+            // The Postfix's below-atmosphere hide, read for the map vessel through the one predicate
+            // the Postfix uses, and counted before the early return (todo
+            // MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE).
+            if (Count(showFactsBody, "BelowAtmosphere = GhostMapPresence.IsGhostMapOrbitBelowAtmosphere(pid),") != 1
+                || Count(showFactsBody, "if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere\n") != 1)
+                bad.Add("ReadStockLineShowFacts must read the map vessel's below-atmosphere hide and return on it");
+            // The measured stay ellipse's node rebase reads the live body's initial rotation
+            // (todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): one delegate over the one reader.
+            if (Count(maskedClass, "private readonly Func<string, double> stayInitialRotation = ReadBodyInitialRotationDeg;") != 1)
+                bad.Add("the stay decision's initial rotation must be ReadBodyInitialRotationDeg");
             // The leg-less pass hands the forward pass the recording's map vessel (s5: its gap hold).
             if (Count(maskedClass, "GhostMapPresence.GetGhostVesselPidForRecording(c.Index), drawFrame, surface,") != 1)
                 bad.Add("the leg-less pass must hand the forward pass the recording's map vessel pid");
@@ -1187,7 +1206,7 @@ namespace Parsek.Tests
             if (Count(maskedClass, "if (StayEllipseUpToDate(have, existing, key))") != 1
                 || Count(maskedClass, "StayEllipseUpToDate(") != 2)
                 bad.Add("the stay ellipse must be reused only through StayEllipseUpToDate");
-            if (Count(maskedClass, "TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);") != 1
+            if (Count(maskedClass, "TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);") != 1
                 || Count(maskedClass, "TrimArcUnderBridge(") != 2)
                 bad.Add("a forward arc under a seam bridge must be trimmed through TrimArcUnderBridge");
             if (Count(maskedClass, ArcAnswer + "(") != 1) bad.Add(ArcAnswer + ": expected the definition only");
@@ -1205,21 +1224,34 @@ namespace Parsek.Tests
 
         // The arc Prefix after its plan (3.3, step 6 fix-up): what it samples, logs and taps is the
         // plan's window, never the bounds again; and its log lines build nothing on a frame that
-        // prints nothing (composed keys built once per pid, formatters run only on a print).
+        // prints nothing (composed keys built once per pid, formatters run only on a print). Since
+        // map icons step 7 the plan is PlanArcClip (logs nothing, also asked by the placement pass
+        // through PredictClipThisFrame) and the Prefix draws from it.
         private static void CheckArcPrefixReadsThePlan(string arc, string patch, List<string> bad)
         {
             int pre = arc.IndexOf("static bool Prefix(OrbitRendererBase __instance)", StringComparison.Ordinal);
             if (pre < 0) { bad.Add("arc Prefix not found"); return; }
             string prefix = SourceScanText.BraceMatchedBlock(arc, arc.IndexOf('{', pre));
-            int planAt = prefix.IndexOf("MapLineGroups." + ArcPlan + "(", StringComparison.Ordinal);
+            int planCallAt = prefix.IndexOf("ArcClipPlan clip = PlanArcClip(pid, orbit, currentUT, frame);", StringComparison.Ordinal);
+            int planDef = arc.IndexOf("internal static ArcClipPlan PlanArcClip(", StringComparison.Ordinal);
+            if (planCallAt < 0 || planDef < 0) { bad.Add("arc Prefix lost its plan"); return; }
+            string planBody = SourceScanText.BraceMatchedBlock(arc, arc.IndexOf('{', planDef));
+            int planAt = planBody.IndexOf("MapLineGroups." + ArcPlan + "(", StringComparison.Ordinal);
             if (planAt < 0) { bad.Add("arc Prefix lost its plan"); return; }
-            string afterPlan = prefix.Substring(prefix.IndexOf(';', planAt) + 1);
-            if (Words(afterPlan, "startUT") != 0 || Words(afterPlan, "endUT") != 0)
+            string planAfter = planBody.Substring(planBody.IndexOf(';', planAt) + 1);
+            string afterPlan = prefix.Substring(planCallAt);
+            if (Words(afterPlan, "startUT") != 0 || Words(afterPlan, "endUT") != 0
+                || Words(planAfter, "startUT") != 0 || Words(planAfter, "endUT") != 0)
                 bad.Add("the arc Prefix reads the bounds after its plan (startUT / endUT)");
-            if (Count(afterPlan, "if (plan.Draw != MapLineGroups.MapArcDraw.Sample)") != 1)
+            if (Count(planAfter, "if (p.Plan.Draw != MapLineGroups.MapArcDraw.Sample)") != 1
+                || Count(afterPlan, "if (clip.Outcome != ArcClipOutcome.Sample)") != 1)
                 bad.Add("the arc Prefix must leave every stock draw to stock, on the plan");
-            if (Count(afterPlan, "arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);") != 1
-                || Count(afterPlan, "arcDirectorDrive ? plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(plan.ToUT, arcShift);") != 1
+            if (Count(planBody, "ParsekLog.") != 0)
+                bad.Add("the arc plan (PlanArcClip) must log nothing: the placement pass asks it every frame");
+            if (Count(planAfter, "arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);") != 1
+                || Count(planAfter, "arcDirectorDrive ? p.Plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.ToUT, arcShift);") != 1
+                || Count(afterPlan, "double startUTRaw = clip.FromRaw;") != 1
+                || Count(afterPlan, "double endUTRaw = clip.ToRaw;") != 1
                 || Count(afterPlan, "OrbitArcSampler.SampleSegmentArc(orbit, startUTRaw, endUTRaw, orbitPoints);") != 1)
                 bad.Add("the arc Prefix must sample the plan's window");
             if (Count(afterPlan, "StartUT = plan.FromUT, EndUT = plan.ToUT };") != 1 || Count(arc, "drawnArcClips[") != 1)
@@ -1746,6 +1778,12 @@ namespace Parsek.Tests
                     "chainRunProcessedThisFrame.Clear();\n                runLegClips.Clear();\n                ApplyHeadLegClips();"),
                 "must run once, after the walk");
 
+            // 20b. The head publish run before the head clips it reads (map icons step 5).
+            AssertReds(real, RendererMain, r.Replace("                PublishPolylineHeads(drawFrame);\n", "")
+                .Replace("                ApplyHeadLegClips();\n",
+                    "                PublishPolylineHeads(drawFrame);\n                ApplyHeadLegClips();\n"),
+                "PublishPolylineHeads must run once, after " + HeadLegClips);
+
             // 21. An owned leg drawn whole (the clip not passed through the treatment).
             AssertReds(real, TracedPathFile, real[TracedPathFile].Replace("clipFromUT: clipFromUT, clipToUT: clipToUT", ""),
                 "TracedPathTreatment.TryDrawOwnedLeg must pass the clip");
@@ -1796,7 +1834,7 @@ namespace Parsek.Tests
 
             // 29b. (reviewer mA, Prefix side) the bounds sampled instead of the plan's window.
             AssertReds(real, ArcPatchFile, patch.Replace(
-                "arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);",
+                "arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);",
                 "arcDirectorDrive ? startUT : GhostMapPresence.MapLiveUTToEffUT(startUT, arcShift);"),
                 "reads the bounds after its plan");
 
@@ -1809,8 +1847,15 @@ namespace Parsek.Tests
                 "FromHead = true, ToGroup = plan.ToGroup,"), "the Arc clip line must print the plan's sampled window");
 
             // 29e. A stock draw of the plan other than its stay or full period sampled anyway.
-            AssertReds(real, ArcPatchFile, patch.Replace("if (plan.Draw != MapLineGroups.MapArcDraw.Sample)",
-                "if (plan.Draw == MapLineGroups.MapArcDraw.StockFullPeriod)"), "must leave every stock draw to stock");
+            AssertReds(real, ArcPatchFile, patch.Replace("if (p.Plan.Draw != MapLineGroups.MapArcDraw.Sample)",
+                "if (p.Plan.Draw == MapLineGroups.MapArcDraw.StockFullPeriod)"), "must leave every stock draw to stock");
+            AssertReds(real, ArcPatchFile, patch.Replace("if (clip.Outcome != ArcClipOutcome.Sample)",
+                "if (clip.Outcome == ArcClipOutcome.Stock && false)"), "must leave every stock draw to stock");
+
+            // 29e'. (map icons step 7) the plan, which the placement pass asks every frame, logging.
+            AssertReds(real, ArcPatchFile, patch.Replace("p.RecordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);",
+                "p.RecordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);\n            if (ParsekLog.IsVerboseEnabled) LogNoBounds(pid);"),
+                "the arc plan (PlanArcClip) must log nothing");
 
             // 29f. (fix-up item 3) the stay decision not stored, so the Prefix cannot follow it.
             AssertReds(real, RendererMain, r.Replace("StockLinePid = stayRead.StockLinePid,", "StockLinePid = 0u,"),
@@ -1819,8 +1864,8 @@ namespace Parsek.Tests
             // 29k. (step 6 flight, FRM-2 period=78508.2) the stay conic's shape not stored, or the
             // Prefix comparing the stay with itself instead of the live orbit it hands to stock.
             AssertReds(real, RendererMain, r.Replace("StaySma = stayRead.StaySma,", "StaySma = double.NaN,"), "stockLinePid");
-            AssertReds(real, ArcPatchFile, patch.Replace("hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);",
-                "hyperbolic, answer.StaySma, answer.StayEcc);"), "the live orbit's shape");
+            AssertReds(real, ArcPatchFile, patch.Replace("p.Hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);",
+                "p.Hyperbolic, p.Answer.StaySma, p.Answer.StayEcc);"), "the live orbit's shape");
             AssertReds(real, RendererMain, r.Replace("boundsStart, boundsEnd, stayBodyFacts, out double staySma, out double stayEcc,",
                 "boundsStart, boundsEnd, stayBodyFacts, out _, out double stayEcc,"), "expected one definition and one call");
 
@@ -1865,7 +1910,7 @@ namespace Parsek.Tests
                 "surface,\n                    stockLineFull);"), "must be the window decision's last argument");
             // 33. The stay ellipse decided a second time, or on another group.
             AssertReds(real, RendererMain, r.Replace("if (stayPlan.Draw)\n                    EnqueueStayEllipse(",
-                "if (DecideStayEllipse(null, windowSegs, headUT, stayRead, stayBodyFacts).Draw || stayPlan.Draw)\n                    EnqueueStayEllipse("),
+                "if (DecideStayEllipse(null, windowSegs, headUT, stayRead, stayBodyFacts, stayInitialRotation).Draw || stayPlan.Draw)\n                    EnqueueStayEllipse("),
                 "stayPlan: expected one stay ellipse decision");
             // 34. Same-stay conics selected under a stay ellipse (a double of the stay).
             AssertReds(real, RendererMain, r.Replace("runWindow.StayEllipse && stayPlan.HasStayOrbit, stayPlan.StayOrbit);",
@@ -1937,7 +1982,7 @@ namespace Parsek.Tests
             // 47 (s3, s4, s9). The stay ellipse's reuse and the bridge trim decided inline.
             AssertReds(real, RendererMain, r.Replace("if (StayEllipseUpToDate(have, existing, key))",
                 "if (have && existing.hasStayKey && existing.arcs != null)"), "StayEllipseUpToDate");
-            AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, ref pd.drawStartIndex, ref pd.drawEndIndex);",
+            AssertReds(real, RendererMain, r.Replace("TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);",
                 "pd.drawStartIndex = BridgeMergeSampleCount;"), "TrimArcUnderBridge");
             // 48 (step 8, n8). The parking hold read as always on, or a parabolic live orbit
             // counted as an ellipse.
@@ -1945,6 +1990,18 @@ namespace Parsek.Tests
                 "f.ParkingHoldActive = true;"), "parking hold");
             AssertReds(real, RendererMain, r.Replace("liveEcc >= 0 && liveEcc < 1\n", "liveEcc >= 0 && liveEcc <= 1\n"),
                 "parking hold");
+            // 49 (todo MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE). The below-atmosphere hide not
+            // read, or read and then not returned on.
+            AssertReds(real, RendererMain, r.Replace("BelowAtmosphere = GhostMapPresence.IsGhostMapOrbitBelowAtmosphere(pid),",
+                "BelowAtmosphere = false,"), "below-atmosphere");
+            AssertReds(real, RendererMain, r.Replace("if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere\n",
+                "if (f.TracedPathOwned || f.HeadLegDraws\n"), "below-atmosphere");
+            // 50 (todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT). The stay decision not given the
+            // body's initial rotation (every measured stay refused), or given none to read.
+            AssertReds(real, RendererMain, r.Replace("stayBodyFacts,\n                        stayInitialRotation);",
+                "stayBodyFacts,\n                        null);"), "stayInitialRotation");
+            AssertReds(real, RendererMain, r.Replace("private readonly Func<string, double> stayInitialRotation = ReadBodyInitialRotationDeg;",
+                "private readonly Func<string, double> stayInitialRotation = _ => double.NaN;"), "ReadBodyInitialRotationDeg");
         }
 
         // catches: a gate that reads a Windows (core.autocrlf) checkout differently, on any host:

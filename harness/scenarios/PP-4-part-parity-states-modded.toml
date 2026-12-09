@@ -126,6 +126,9 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp4 elapsed=[0-9.]+s label=pp4 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # A Waterfall-patched lamp's ghost read its light effects (GHOST-WATERFALL-LIGHT-FX-MISSING):
+  # one Info line per part type, from GhostVisualBuilder.GetWaterfallLightFxPlan.
+  "\\[Parsek\\]\\[INFO\\]\\[GhostWaterfallLight\\] Waterfall light FX plan '[^']+': modules=[1-9][0-9]* effects=[1-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -637,8 +637,10 @@ namespace Parsek
 
             /// <summary>
             /// True in the flight scene's set: a member whose fall outlasts the span is drawn there as
-            /// one copy per launch (<see cref="MemberFallUsesOverlapSchedule"/>), map included. KSC and
-            /// the Tracking Station draw one copy and leave it false.
+            /// one copy per launch (<see cref="MemberFallUsesOverlapSchedule"/>), map included. The Space
+            /// Center's and the Tracking Station's sets leave it false; only the ghost map reads it. The
+            /// Space Center host draws the per-launch fall copies of a uniform unit's meshes by asking
+            /// <see cref="MemberFallUsesOverlapSchedule"/> itself, and the Tracking Station draws one copy.
             /// </summary>
             internal bool DrawsFallCopies => drawsFallCopies;
 

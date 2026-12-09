@@ -37,18 +37,44 @@ namespace Parsek
 
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
-        /// <summary>Pure: the label of a live-only income row, e.g. <c>Income (Cheating) +500</c>.</summary>
+        /// <summary>
+        /// Pure: the label of a live-only row, e.g. <c>Income (Cheating) +500</c> or
+        /// <c>Loss (Cheating) -500</c>; null for a row of another shape (a contract a debug
+        /// menu completed, a strategy leg inside that completion), which reads as its usual
+        /// description with the reason appended (<see cref="GetDescription"/>).
+        /// </summary>
         internal static string FormatLiveOnlyIncome(GameAction action)
         {
             string reason = action.IncomeReason ?? "unknown";
             switch (action.Type)
             {
+                case GameActionType.KerbalHire:
+                    // A kerbal the debug menu made (CheatKerbalCreation): free, live-only.
+                    return string.Format(IC, "Hire ({0}): {1}", reason, action.KerbalName ?? "unknown");
                 case GameActionType.ScienceLabEarning:
                     return string.Format(IC, "Income ({0}) +{1:0.#} sci", reason, action.ScienceAwarded);
                 case GameActionType.ReputationEarning:
+                    if (action.RepSource != ReputationSource.Other && action.RepSource != ReputationSource.LiveOnly)
+                        return null;
                     return string.Format(IC, "Income ({0}) +{1:0.#} rep", reason, action.NominalRep);
-                default:
+                case GameActionType.FundsEarning:
+                    if (action.FundsSource != FundsEarningSource.Other)
+                        return null;
                     return string.Format(IC, "Income ({0}) +{1:0}", reason, action.FundsAwarded);
+                case GameActionType.FundsSpending:
+                    if (action.FundsSpendingSource != FundsSpendingSource.LiveOnly)
+                        return null;
+                    return string.Format(IC, "Loss ({0}) -{1:0}", reason, action.FundsSpent);
+                case GameActionType.ScienceSpending:
+                    if (!string.IsNullOrEmpty(action.NodeId))
+                        return null;
+                    return string.Format(IC, "Loss ({0}) -{1:0.#} sci", reason, action.Cost);
+                case GameActionType.ReputationPenalty:
+                    if (action.RepPenaltySource != ReputationPenaltySource.LiveOnly)
+                        return null;
+                    return string.Format(IC, "Loss ({0}) -{1:0.#} rep", reason, action.NominalPenalty);
+                default:
+                    return null;
             }
         }
 
@@ -58,10 +84,19 @@ namespace Parsek
             if (action == null)
                 return "";
 
-            // Live-only income (design 3.15 step 9) names the stock reason it was paid under.
+            // A live-only row (design 3.15 step 9) names the stock reason it was filed under.
             if (action.IsLiveOnlyIncome)
-                return FormatLiveOnlyIncome(action);
+            {
+                string liveOnly = FormatLiveOnlyIncome(action);
+                if (liveOnly != null)
+                    return liveOnly;
+                return GetDescriptionCore(action, currentMode) + " (" + action.IncomeReason + ")";
+            }
+            return GetDescriptionCore(action, currentMode);
+        }
 
+        private static string GetDescriptionCore(GameAction action, Game.Modes? currentMode)
+        {
             switch (action.Type)
             {
                 case GameActionType.ScienceEarning:
@@ -150,10 +185,10 @@ namespace Parsek
                     return "Recovered: " + (action.KerbalName ?? "unknown");
 
                 case GameActionType.VesselRecovered:
-                    return "Vessel recovered: " + (action.RecoveredVesselName ?? "unknown");
+                    return "Vessel recovered: " + ResolveRecoveredVesselDisplayName(action);
 
                 case GameActionType.VesselTerminated:
-                    return "Vessel terminated: " + (action.RecoveredVesselName ?? "unknown");
+                    return "Vessel terminated: " + ResolveRecoveredVesselDisplayName(action);
 
                 case GameActionType.MilestoneKindAchieved:
                     return "Milestone " + (action.MilestoneKind ?? "unknown") + ": " +
@@ -562,6 +597,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The vessel name a <see cref="GameActionType.VesselRecovered"/> /
+        /// <see cref="GameActionType.VesselTerminated"/> row shows: the ship's CURRENT display
+        /// name, read through the row's <see cref="GameAction.RecordingId"/> (the owning
+        /// committed recording's <see cref="Recording.VesselName"/>, which the vessel-name apply
+        /// pass keeps equal to the player's name decision), else the stored
+        /// <see cref="GameAction.RecoveredVesselName"/>, else <c>"unknown"</c>. The stored value
+        /// is never rewritten (design-vessel-and-mission-names.md 7.11), so a cache that bakes
+        /// this text keys on <see cref="DisplayNames.Version"/>.
+        /// </summary>
+        internal static string ResolveRecoveredVesselDisplayName(GameAction action)
+        {
+            if (action == null) return "unknown";
+            Recording owner = string.IsNullOrEmpty(action.RecordingId)
+                ? null
+                : RecordingStore.FindRecordingById(action.RecordingId);
+            if (owner != null && !string.IsNullOrEmpty(owner.VesselName))
+                return owner.VesselName;
+            return action.RecoveredVesselName ?? "unknown";
+        }
+
+        /// <summary>
         /// Suffix appended to <see cref="FundsSpending"/>(VesselBuild) entries that
         /// match <see cref="IsUnclaimedRolloutAction"/>. Shared between the Actions
         /// renderer (<see cref="GetDescription"/>) and the Timeline renderer
@@ -596,6 +652,7 @@ namespace Parsek
                     return "Strategy converter";
                 case FundsSpendingSource.Other:           return "Part";
                 case FundsSpendingSource.PartUpgrade:     return "Part upgrade";
+                case FundsSpendingSource.LiveOnly:        return "Loss";
                 default:                                  return "Expense";
             }
         }
@@ -607,6 +664,7 @@ namespace Parsek
                 case ReputationSource.ContractComplete: return "Contract";
                 case ReputationSource.Milestone:        return "Milestone";
                 case ReputationSource.Strategy:         return "Strategy";
+                case ReputationSource.LiveOnly:         return "Income";
                 default:                                return "Rep";
             }
         }
@@ -621,6 +679,7 @@ namespace Parsek
                 case ReputationPenaltySource.Strategy:        return "Strategy";
                 case ReputationPenaltySource.StrategyConverter:
                     return "Strategy converter";
+                case ReputationPenaltySource.LiveOnly:        return "Loss";
                 default:                                      return "Penalty";
             }
         }

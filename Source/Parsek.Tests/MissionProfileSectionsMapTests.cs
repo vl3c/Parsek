@@ -231,6 +231,168 @@ namespace Parsek.Tests
             Assert.Equal(g[2].EndUT, w.Stop);
         }
 
+        // catches (3.5, todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): mun-landing-recorded's
+        // points-only Mun stay (group 4, measured elements) drawn as its traced line, or as an
+        // ellipse that does not pass through the recorded flight: the lowered orbit must place
+        // the vessel within 2 km of every recorded point of the stay, for any initial rotation
+        // (the recorder's points are body-fixed; the same rotation lifts both sides).
+        [Fact]
+        public void MeasuredStay_MunLanding_EllipsePassesThroughTheRecordedPoints()
+        {
+            FixtureTree f = LoadTree("mun-landing-recorded", MissionProfileFixtureTests.MunLandingTree);
+            MapLineGroup[] g = GroupsOf(LineOf(f.Map, f.Tree.RootRecordingId));
+            MapLineGroup stay = g[4];
+            Assert.Equal(ProfileEvidenceTier.Measured, stay.StartOrbit.Tier);
+            const double initialRotation = 57.3;
+            var read = new GhostTrajectoryPolylineRenderer.StayStockRead
+            {
+                MemberId = "m", Pid = 0u, NoMapVesselEver = true,
+                StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
+            };
+            double head = 0.5 * (stay.StartUT + stay.EndUT);
+            var plan = GhostTrajectoryPolylineRenderer.DecideStayEllipse(stay, new List<OrbitSegment>(), head, read,
+                RecordingOptimizer.StockBodyFacts, _ => initialRotation);
+            Assert.True(plan.Draw, plan.Reason + " " + plan.MeasuredRefusal);
+            Assert.True(plan.Measured);
+            Assert.Equal("Mun", plan.StayOrbit.bodyName);
+
+            RecordingOptimizer.BodyFacts mun = RecordingOptimizer.StockBodyFacts("Mun");
+            double period = MeasuredOrbitTests.StockRotationPeriods["Mun"];
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(plan.StayOrbit,
+                mun.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            int n = 0;
+            double worst = 0;
+            foreach (Recording rec in f.Tree.Recordings.Values)
+                foreach (TrajectoryPoint p in rec.Points)
+                {
+                    if (p.bodyName != "Mun" || p.ut < stay.StartUT + 5 || p.ut > stay.EndUT - 5) continue;
+                    Vector3d recorded = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude,
+                        p.longitude + initialRotation + 360.0 * p.ut / period, p.altitude, mun.Radius);
+                    worst = Math.Max(worst, (orbit.GetPositionAtUT(p.ut) - recorded).magnitude);
+                    n++;
+                }
+            output.WriteLine("measured Mun stay: points=" + n + " worstMiss=" + worst.ToString("F1", CultureInfo.InvariantCulture)
+                + " sma=" + plan.StayOrbit.semiMajorAxis.ToString("F0", CultureInfo.InvariantCulture)
+                + " ecc=" + plan.StayOrbit.eccentricity.ToString("F5", CultureInfo.InvariantCulture));
+            Assert.True(n >= 10, "points " + n);
+            Assert.True(worst <= 2000.0, "worst miss " + worst);
+        }
+
+        // catches (3.5, the FRM-4 pre-registration, todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT): the
+        // measured-stay-map preset's parking stay (physics points only, no stored element) not
+        // drawn as the measured ellipse at the lane's dwell, or drawn as an ellipse that is not
+        // the orbit the points were sampled from. Read off the injected preset with the forward
+        // pass's own stay decision at the dwell's start and end (seconds after the recording's
+        // start; the lane adds 81.16), with the live state the Tracking Station gives a traced
+        // stretch (a map vessel whose stock line the drawn leg hides) and Kerbin's stock initial
+        // rotation (90 deg, the rotation the preset's body-fixed points were written with). The
+        // drawn line is formatted by the production formatter and matched against the lane's
+        // required clause verbatim.
+        [Fact]
+        public void MeasuredStay_Frm4Preset_MarkReadings()
+        {
+            Recording rec = SyntheticRecordingTests.LoadedMeasuredStayMapForTests(out double t0);
+            var tree = new RecordingTree { Id = "t-frm4", RootRecordingId = rec.RecordingId, TreeName = "FRM-4" };
+            rec.TreeId = tree.Id;
+            tree.Recordings[rec.RecordingId] = rec;
+            MapLineGroup[] g = GroupsOf(LineOf(RecordingSections.BuildForTree(
+                new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts }), rec.RecordingId));
+            output.WriteLine(Brief(g));
+            Assert.Equal(new[] { "291.2", "1821.2", "4821.2" }, g.Select(x => F(x.EndUT)).ToArray());
+            MapLineGroup stay = g[1];
+            Assert.Equal(MapGroupRule.Orbit, stay.Rule);
+            Assert.True(stay.StartOrbit.IsMeasuredOnly);
+            Assert.False(stay.StartOrbit.HasElements);
+            Assert.True(stay.HasStayElements);
+
+            OrbitSegment truth = SyntheticRecordingTests.MeasuredStayMapConics(t0)[0];
+            RecordingOptimizer.BodyFacts kerbin = RecordingOptimizer.StockBodyFacts("Kerbin");
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(truth,
+                kerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit truthOrbit));
+            const string laneClause =
+                @"Stay ellipse drawn: rec=frm-measured-stay group=1 piece=-1 tier=measured reason=(?:no-map-vessel|traced-stretch|stock-not-live)";
+            foreach (double rel in new[] { 1000.0, 1012.0 })
+            {
+                double head = t0 + rel;
+                var read = new GhostTrajectoryPolylineRenderer.StayStockRead
+                {
+                    MemberId = rec.RecordingId, Pid = 4242u, StockLineShows = false,
+                    StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
+                };
+                GhostTrajectoryPolylineRenderer.StayEllipsePlan plan = GhostTrajectoryPolylineRenderer.DecideStayEllipse(
+                    stay, rec.OrbitSegments, head, read, RecordingOptimizer.StockBodyFacts, _ => 90.0);
+                string why = "rel=" + F(rel) + " reason=" + plan.Reason + " measured=" + plan.MeasuredRefusal;
+                output.WriteLine("FRM-4 " + why + " sma=" + F(plan.StayOrbit.semiMajorAxis)
+                    + " ecc=" + plan.StayOrbit.eccentricity.ToString("F6", CultureInfo.InvariantCulture)
+                    + " inc=" + plan.StayOrbit.inclination.ToString("F4", CultureInfo.InvariantCulture)
+                    + " lan=" + plan.StayOrbit.longitudeOfAscendingNode.ToString("F4", CultureInfo.InvariantCulture)
+                    + " argPe=" + plan.StayOrbit.argumentOfPeriapsis.ToString("F4", CultureInfo.InvariantCulture));
+                Assert.True(plan.Draw, why);
+                Assert.True(plan.Measured, why);
+                Assert.Equal(-1, plan.PieceIndex);
+                Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseTracedStretch, plan.Reason);
+                Assert.Equal("Kerbin", plan.StayOrbit.bodyName);
+
+                // The ellipse is the orbit the points were sampled from, all the way round.
+                Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(plan.StayOrbit,
+                    kerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit drawn));
+                double worst = 0;
+                for (int k = 0; k < 16; k++)
+                {
+                    double ut = head + k * truthOrbit.Period / 16.0;
+                    worst = Math.Max(worst, (drawn.GetPositionAtUT(ut) - truthOrbit.GetPositionAtUT(ut)).magnitude);
+                }
+                Assert.True(worst <= 100.0, why + " worst miss " + worst.ToString("F1", CultureInfo.InvariantCulture));
+
+                // The run the ellipse rides on: drawn from the head to the group's end (the raise
+                // burn's end), the lane's `Render run:` clause.
+                List<OrbitSegment> segs = TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
+                ForwardRenderWindow.ForwardWindow w = ForwardRenderWindow.ComputeForwardWindow(
+                    segs, head, StockMu, rec.EndUT, rec.StartUT);
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow win = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(
+                    w, stay, segs, head, rec.EndUT, StockSurface(), plan.Draw);
+                int runLegs = 0;
+                foreach (var leg in GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec))
+                {
+                    output.WriteLine("leg " + F(leg.startUT - t0) + ".." + F(leg.endUT - t0));
+                    if (win.Draw && GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                            leg.startUT, leg.endUT, win.From, win.Stop, head))
+                        runLegs++;
+                }
+                output.WriteLine("FRM-4 window draw=" + win.Draw + " from=" + F(win.From) + " stop=" + F(win.Stop)
+                    + " fromProfile=" + win.FromProfile + " stayEllipse=" + win.StayEllipse + " runLegs=" + runLegs);
+                Assert.True(win.Draw, why);
+                Assert.True(win.FromProfile, why);
+                Assert.Equal(head, win.From);
+                Assert.Equal(stay.EndUT, win.Stop);
+                Assert.Equal("1821.2", F(win.Stop));
+
+                string line = GhostTrajectoryPolylineRenderer.FormatStayEllipseDrawnLine(
+                    new GhostTrajectoryPolylineRenderer.StayEllipseLogState
+                    {
+                        RecordingId = rec.RecordingId, GroupIndex = stay.Index, PieceIndex = plan.PieceIndex,
+                        Reason = plan.Reason, Measured = plan.Measured,
+                    });
+                output.WriteLine(line);
+                Assert.Matches(laneClause, line);
+            }
+
+            // The same head with no map vessel while the ending (Orbiting) will have one: the
+            // Tracking Station makes none before the terminal orbit (FRM-4's first flight,
+            // 2026-12-06_1838, source=None reason=before-terminal-orbit), so a measured stay draws
+            // anyway (no-map-vessel); a pending map vessel waits for nothing here.
+            var pending = new GhostTrajectoryPolylineRenderer.StayStockRead
+            {
+                MemberId = rec.RecordingId, Pid = 0u, NoMapVesselEver = false,
+                StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
+            };
+            GhostTrajectoryPolylineRenderer.StayEllipsePlan none = GhostTrajectoryPolylineRenderer.DecideStayEllipse(
+                stay, rec.OrbitSegments, t0 + 1000.0, pending, RecordingOptimizer.StockBodyFacts, _ => 90.0);
+            Assert.True(none.Draw);
+            Assert.True(none.Measured);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.StayEllipseNoMapVessel, none.Reason);
+        }
+
         // catches (4.2, shape B fixture form): cs-career-mun4's Mun orbit cut at each orbit
         // change's end, the return opening the next group; and (8.2 A24) the capture's first
         // conic and the on-rails one after it, which differ only in the argument of periapsis

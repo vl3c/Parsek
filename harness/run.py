@@ -210,6 +210,8 @@ RP_SIDECAR_BY_PRESET = {
     "passed-segments-map": None,
     # FRM-3's Mun flight whose map line follows its profile sections: one committed tree, no RP.
     "profile-sections-map": None,
+    # FRM-4's Kerbin parking orbit flown as physics points only: one committed tree, no RP.
+    "measured-stay-map": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 

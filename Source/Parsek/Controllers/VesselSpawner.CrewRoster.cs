@@ -727,6 +727,7 @@ namespace Parsek
 
             int createdCount = 0;
             int touristCount = 0;
+            IReadOnlyList<GameAction> creations = null;
             for (int i = 0; i < missing.Count; i++)
             {
                 string name = missing[i].Name;
@@ -751,8 +752,16 @@ namespace Parsek
                 if (newCrew != null)
                 {
                     newCrew.ChangeName(name);
+                    // A kerbal the debug menu made comes back with the stats he was made with
+                    // (CheatKerbalCreation), not as a random kerbal carrying his name.
+                    if (creations == null)
+                        creations = EffectiveState.ComputeELS();
+                    GameAction creation = CheatKerbalCreation.FindCreationRow(creations, name);
+                    if (creation != null)
+                        CheatKerbalCreation.ApplyStats(newCrew, creation);
                     newCrew.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
-                    ParsekLog.Info("Spawner", $"Created missing crew '{name}' in roster for vessel spawn");
+                    ParsekLog.Info("Spawner", $"Created missing crew '{name}' in roster for vessel spawn" +
+                        (creation != null ? " (as the debug menu made him)" : ""));
                     createdCount++;
                 }
             }

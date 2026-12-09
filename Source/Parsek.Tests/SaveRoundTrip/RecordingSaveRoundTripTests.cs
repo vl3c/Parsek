@@ -37,6 +37,8 @@ namespace Parsek.Tests.SaveRoundTrip
             .NotPersisted(TrajectorySidecar,
                 "Points", "OrbitSegments", "PartEvents", "FlagEvents", "SegmentEvents", "TrackSections")
             .NotPersisted(SnapshotSidecar, "VesselSnapshot", "GhostVisualSnapshot")
+            .NotPersisted("folder membership lives in the save-wide FOLDERS node, by recording id "
+                          + "(FolderMembershipTests round-trips it)", "RecordingGroups")
             .NotPersisted("index into the committed list, recomputed by every RecordingOptimizer pass",
                 "LoopSyncParentIdx")
             .NotPersisted("dirty flag for the next OnSave sidecar write", "FilesDirty")
@@ -85,6 +87,10 @@ namespace Parsek.Tests.SaveRoundTrip
             .Then(o =>
             {
                 var rec = (Recording)o;
+                // The save writes the RECORDED name under vesselName (ruling 10, 2026-12-07);
+                // the display VesselName is re-derived from the name store after a load, so a
+                // record whose display name differs reads back with the recorded one.
+                rec.VesselName = rec.RecordedVesselName;
                 // SupersedeTargetId is kept on load only on a NotCommitted provisional.
                 rec.MergeState = MergeState.NotCommitted;
                 // The PRE_REFLY_ANCHOR node is written only for the snapshot's own session.

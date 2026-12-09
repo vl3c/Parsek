@@ -306,7 +306,57 @@ namespace Parsek
         public string ChainId;       // null = standalone; shared GUID for chain members
         public int ChainIndex = -1;  // -1 = not chained; 0-based position within chain
         public int ChainBranch;      // 0 = primary path; >0 = parallel continuation (ghost-only, no spawn)
+        /// <summary>
+        /// The DISPLAY name: the vessel identity's current name (a player decision held by
+        /// <c>VesselNameStore</c>) when one covers this leg, else <see cref="RecordedName"/>.
+        /// Memory only in that role: the save writes <see cref="RecordedName"/> under the
+        /// <c>vesselName</c> key (owner rule 2026-12-07: a recording never changes after it is
+        /// made). Change it for display through <see cref="SetDisplayVesselName"/>.
+        /// </summary>
         public string VesselName = "";
+
+        /// <summary>
+        /// The name stock gave the vessel when this leg was recorded (design-vessel-and-mission-names.md
+        /// 6.3, ruling 10). Null means "never set apart from <see cref="VesselName"/>": then
+        /// <see cref="VesselName"/> still holds the recorded name, because every display write
+        /// (<see cref="SetDisplayVesselName"/>) fills this field first. Read it through
+        /// <see cref="RecordedName"/>.
+        /// </summary>
+        public string RecordedVesselName;
+
+        /// <summary>The name this leg was recorded with: <see cref="RecordedVesselName"/>, else <see cref="VesselName"/>.</summary>
+        internal string RecordedName => RecordedVesselName ?? VesselName;
+
+        /// <summary>
+        /// Sets the name at recording time (a leg captured from a live vessel, a codec read, an
+        /// open leg taking stock's automatic name): both the recorded and the display name.
+        /// </summary>
+        internal void SetRecordedVesselName(string name)
+        {
+            VesselName = name;
+            RecordedVesselName = name;
+        }
+
+        /// <summary>
+        /// Sets the display name only (the vessel name apply pass, a revert undo): the recorded
+        /// name is frozen first, so the save keeps writing what the leg was recorded with.
+        /// </summary>
+        internal void SetDisplayVesselName(string name)
+        {
+            if (RecordedVesselName == null) RecordedVesselName = VesselName;
+            VesselName = name;
+        }
+
+        /// <summary>
+        /// A new leg or copy made from <paramref name="source"/> (a clone, a split half, a fork, a
+        /// merge, a repair): it takes both the source's display and recorded names.
+        /// </summary>
+        internal void CopyVesselNamesFrom(Recording source)
+        {
+            if (source == null) return;
+            VesselName = source.VesselName;
+            RecordedVesselName = source.RecordedVesselName;
+        }
 
         // --- Tree linkage (null for legacy/standalone recordings) ---
         public string TreeId;                          // null = standalone (pre-tree recording)
@@ -1288,6 +1338,8 @@ namespace Parsek
             SegmentPhase = source.SegmentPhase;
             SegmentBodyName = source.SegmentBodyName;
             SplitRuleVersion = source.SplitRuleVersion;
+            SplitPending = source.SplitPending;
+            SplitCommitEnd = source.SplitCommitEnd;
             SegmentRole = source.SegmentRole;
             PlaybackEnabled = source.PlaybackEnabled;
             Hidden = source.Hidden;
@@ -1459,7 +1511,7 @@ namespace Parsek
             var clone = new Recording();
             clone.ApplyPersistenceArtifactsFrom(source);
             clone.CopyStartLocationFrom(source);
-            clone.VesselName = source.VesselName;
+            clone.CopyVesselNamesFrom(source);
             clone.MergeState = source.MergeState;
             clone.CreatingSessionId = source.CreatingSessionId;
             clone.SupersedeTargetId = source.SupersedeTargetId;
@@ -1701,6 +1753,7 @@ namespace Parsek
                 VesselPersistentId = VesselPersistentId,
                 RecordedVesselGuid = RecordedVesselGuid,
                 VesselName = VesselName,
+                RecordedVesselName = RecordedVesselName,
                 TreeId = TreeId,
                 ChainId = ChainId,
                 ChainIndex = ChainIndex,

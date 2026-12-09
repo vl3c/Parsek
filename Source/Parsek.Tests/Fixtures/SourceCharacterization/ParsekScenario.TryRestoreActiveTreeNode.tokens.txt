@@ -18,6 +18,8 @@ A:t
 C:IsActiveTreeNode
 A:tree
 C:RecordingTree.Load
+C:RecordingGroupStore.ApplyFolderMembershipFromSave
+S:"active-tree"
 A:pendingActiveTreeResumeRewindSave
 C:ClearPendingQuickloadResumeContext
 C:ParsekLog.Warn

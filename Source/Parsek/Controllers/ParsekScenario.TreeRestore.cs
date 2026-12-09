@@ -85,6 +85,7 @@ namespace Parsek
             }
 
             var tree = RecordingTree.Load(pendingNode);
+            RecordingGroupStore.ApplyFolderMembershipFromSave(tree, pendingNode, node, "pending-tree");
             if (tree.Recordings == null || tree.Recordings.Count == 0)
             {
                 ParsekLog.Warn("Scenario",
@@ -389,6 +390,7 @@ namespace Parsek
                 if (!IsActiveTreeNode(treeNodes[t])) continue;
 
                 var tree = RecordingTree.Load(treeNodes[t]);
+                RecordingGroupStore.ApplyFolderMembershipFromSave(tree, treeNodes[t], node, "active-tree");
                 if (tree.Recordings == null || tree.Recordings.Count == 0)
                 {
                     TryRestoreActiveTreeNodePhaseAbandonSchemaRejectedTree(tree);

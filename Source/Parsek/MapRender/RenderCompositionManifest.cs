@@ -26,6 +26,9 @@ namespace Parsek.MapRender
     internal sealed class RenderCompositionManifest
     {
         internal const int SchemaVersion = 1;
+
+        /// <summary>The <c>iconMode</c> a dwell writes when no placement mode was sampled.</summary>
+        internal const string IconModeNoneToken = "none";
         internal const string RootNodeName = "RENDER_MANIFEST";
 
         // ---- Hard record caps (SPEC "Caps"). A hit cap drops the NEW record and counts it. ----
@@ -320,6 +323,7 @@ namespace Parsek.MapRender
                 open.MarkerTracedPath = sample.MarkerTracedPath;
                 open.MarkerPolyline = sample.MarkerPolyline;
                 open.MarkerIconSuppressed = sample.MarkerIconSuppressed;
+                open.IconMode = sample.IconMode;
                 if (sample.HasLoopUT)
                 {
                     open.HasCloseLoopUT = true;
@@ -559,6 +563,13 @@ namespace Parsek.MapRender
                 rec.MarkerTracedPath = tracedPath;
                 rec.MarkerPolyline = polyline;
                 rec.MarkerIconSuppressed = iconSuppressed;
+                // The placement mode is re-read with the triple, so all four describe one sample.
+                if (IconModeResampler != null)
+                {
+                    string mode = IconModeResampler(pid);
+                    if (mode != null)
+                        rec.IconMode = mode;
+                }
             }
             closedDwells.Add(rec);
             openDwellByPid.Remove(pid);
@@ -575,6 +586,14 @@ namespace Parsek.MapRender
             uint pid, out bool decision, out bool tracedPath, out bool polyline, out bool iconSuppressed);
 
         internal MarkerResampleDelegate MarkerResampler;
+
+        /// <summary>
+        /// Optional LATE placement-mode re-read (map icons step 6b), taken together with
+        /// <see cref="MarkerResampler"/> at <see cref="CloseDwell"/>: the ghost's
+        /// <c>GhostIconPlacement</c> token, or null when it could not be read (then the stamped mode
+        /// stays). Null on a headless manifest.
+        /// </summary>
+        internal System.Func<uint, string> IconModeResampler;
 
         private void AppendTransition(DwellRecord from, DwellRecord to, double ut)
         {
@@ -1075,10 +1094,8 @@ namespace Parsek.MapRender
                 Parsek.Display.GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount),
             new ExportedConstant("GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians",
                 Parsek.Display.GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians),
-            new ExportedConstant("GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians",
-                Parsek.Display.GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians),
-            new ExportedConstant("GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians",
-                Parsek.Display.GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians),
+            new ExportedConstant("GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians",
+                Parsek.Display.GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians),
             new ExportedConstant("GhostTrajectoryPolylineRenderer.BridgeMaxSeamGapSeconds",
                 Parsek.Display.GhostTrajectoryPolylineRenderer.BridgeMaxSeamGapSeconds),
             new ExportedConstant("GhostTrajectoryPolylineRenderer.BridgeSeamSharedBoundaryToleranceSeconds",
@@ -1485,6 +1502,7 @@ namespace Parsek.MapRender
             n.AddValue("markerTracedPath", B(d.MarkerTracedPath));
             n.AddValue("markerPolyline", B(d.MarkerPolyline));
             n.AddValue("markerIconSuppressed", B(d.MarkerIconSuppressed));
+            n.AddValue("iconMode", string.IsNullOrEmpty(d.IconMode) ? IconModeNoneToken : d.IconMode);
             for (int a = 0; a < d.AnomalyEchoes.Count; a++)
             {
                 ConfigNode an = n.AddNode("ANOMALY_ECHO");
@@ -1594,6 +1612,11 @@ namespace Parsek.MapRender
             internal bool MarkerTracedPath;
             internal bool MarkerPolyline;
             internal bool MarkerIconSuppressed;
+            /// <summary>The ghost's placement mode token as of this frame (<c>conic</c> /
+            /// <c>placed</c> / <c>fallback</c> / <c>hidden</c> / <c>none</c>, map icons step 6b):
+            /// the latest <c>GhostIconPlacement</c> of this frame or the one before (the Director
+            /// can stamp before the placement pass runs).</summary>
+            internal string IconMode;
             internal bool HasTruth;
             internal string TruthBody;
             internal double TruthX;
@@ -1677,6 +1700,10 @@ namespace Parsek.MapRender
             internal bool MarkerTracedPath;
             internal bool MarkerPolyline;
             internal bool MarkerIconSuppressed;
+            /// <summary>Additive key <c>iconMode</c> (map icons step 6b): the placement mode of the
+            /// same sample as the marker triple. <c>placed</c> means stock's icon was drawn at the
+            /// record pose, so a <c>false</c> marker decision is not a blank icon.</summary>
+            internal string IconMode;
             internal bool OpenAtExport;
             internal bool HasOwnerIndex;
             internal int OwnerIndex;

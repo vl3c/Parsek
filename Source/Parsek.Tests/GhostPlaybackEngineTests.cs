@@ -5769,6 +5769,52 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ClearLoadedVisualReferences_ResetsSpawnedAtSeatDismount()
+        {
+            var state = new GhostPlaybackState { spawnedAtSeatDismount = true, heldDismountKerbalPartPid = 7u };
+            Assert.True(state.SpawnedAtContinuousSeam);
+            state.ClearLoadedVisualReferences();
+            Assert.False(state.spawnedAtSeatDismount);
+            Assert.False(state.SpawnedAtContinuousSeam);
+            Assert.Equal(0u, state.heldDismountKerbalPartPid);
+        }
+
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void ShouldHoldInitialActivationHiddenThisFrame_SeatDismountSuccessor_SkipsActivationSettle(
+            bool chainSeam, bool seatDismount, bool expectSettle)
+        {
+            // A seat dismount's EVA ghost continues the kerbal the parent ghost drew in his seat
+            // until its end (todo SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24): the same carve-out as a
+            // chain seam. Without either the first frame hides for activation-settle.
+            var traj = new MockTrajectory().WithTimeRange(100.0, 110.0);
+            traj.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 100.0,
+                endUT = 105.0,
+                frames = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = 100.0, bodyName = "Kerbin" },
+                    new TrajectoryPoint { ut = 100.52, bodyName = "Kerbin" }
+                },
+            });
+            var state = new GhostPlaybackState
+            {
+                deferVisibilityUntilPlaybackSync = true,
+                appearanceCount = 0,
+                spawnedAtChainSeam = chainSeam,
+                spawnedAtSeatDismount = seatDismount,
+            };
+            bool hidden = GhostPlaybackEngine.ShouldHoldInitialActivationHiddenThisFrame(
+                traj, state, 100.25, out string reason);
+            Assert.Equal(expectSettle, hidden);
+            Assert.Equal(expectSettle ? "activation-settle" : null, reason);
+        }
+
+        [Fact]
         public void ShouldHoldInitialActivationHiddenThisFrame_ChainSeamSuccessorWithinUtWindow_StillHidesForPhysicalReason()
         {
             // Regression guard: the chain-seam exempt must skip ONLY the activation-settle

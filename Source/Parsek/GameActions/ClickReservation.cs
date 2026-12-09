@@ -638,6 +638,8 @@ namespace Parsek
             d.Why = PurchaseReason(r);
             d.Title = ReservationExplanation.ClickReserve().Title;
             d.UT = double.NaN;
+            // The refusal wins over an allowed-earlier note (owner ruling 2026-12-06).
+            d.Note = null;
             return d;
         }
 

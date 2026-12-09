@@ -791,6 +791,20 @@ namespace Parsek
         /// </summary>
         internal static bool TryHydrateVesselSnapshotFromSidecar(Recording rec)
         {
+            if (TryHydrateVesselSnapshotFromOwnSidecar(rec))
+                return true;
+            return rec != null && !rec.VesselSnapshotGivenAway
+                && !string.IsNullOrEmpty(rec.RecordingId)
+                && TryUseGhostSnapshotForDebrisSpawn(rec);
+        }
+
+        /// <summary>
+        /// <see cref="TryHydrateVesselSnapshotFromSidecar"/> without the debris ghost-snapshot
+        /// fallback: reads only the recording's own <c>_vessel.craft</c> (never a given-away
+        /// one). For a caller that persists what it reads, such as the optimizer merge.
+        /// </summary>
+        internal static bool TryHydrateVesselSnapshotFromOwnSidecar(Recording rec)
+        {
             if (rec == null) return false;
             if (rec.VesselSnapshot != null) return true;
             if (string.IsNullOrEmpty(rec.RecordingId)) return false;
@@ -808,9 +822,7 @@ namespace Parsek
 
             string vesselPath = RecordingPaths.ResolveSaveScopedPath(
                 RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
-            if (TryHydrateVesselSnapshotFromPath(rec, vesselPath))
-                return true;
-            return TryUseGhostSnapshotForDebrisSpawn(rec);
+            return TryHydrateVesselSnapshotFromPath(rec, vesselPath);
         }
 
         /// <summary>

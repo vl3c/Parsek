@@ -113,12 +113,23 @@ namespace Parsek.Tests.SaveRoundTrip
                     .NotPersisted("one-shot request for the next apply pass; a load re-applies anyway", "linkApplyDue")
                     .NotPersisted("revert-undo state is memory only by design (design-vessel-and-mission-names.md)",
                         "undoEntries", "lastPostInitState", "reFlyEpochSessionId", "FlightEpoch")
+                    .NotPersisted("display type cache (covered leg -> chosen type); rebuilt from the decisions when Version moves",
+                        "displayTypeByLeg", "displayTypeCacheVersion")
                     .Fill("links", () => KeyedLinks())
                     .Fill("dockAbsorbs", () => KeyedDockAbsorbs()),
                 NestedSpecs = () => new[]
                 {
                     new FieldSpec(typeof(VesselNameDecision))
-                        .NotPersisted("revert-undo epoch of the session that decided it; memory only", "FlightEpoch"),
+                        .NotPersisted("revert-undo epoch of the session that decided it; memory only", "FlightEpoch")
+                        .NotPersisted("revert-undo row origin; memory only, a load sets it to the decision's own seq",
+                            "NameRowSeq"),
+                    // A chosen type and a prior type are never a refused kind (ruling 11): the
+                    // codec drops one on load, so the fill picks ship kinds.
+                    new FieldSpec(typeof(VesselTypeRow))
+                        .NotPersisted("revert-undo row origin; memory only, a load sets it to the decision's own seq",
+                            "OriginSeq")
+                        .Fill("Type", () => VesselType.Relay)
+                        .Fill("PriorTypes", () => new List<VesselType> { VesselType.Probe, VesselType.Ship }),
                 },
             },
             new StoreCase
@@ -126,9 +137,15 @@ namespace Parsek.Tests.SaveRoundTrip
                 Name = "GroupHierarchyStore", Store = typeof(GroupHierarchyStore),
                 // WriteInto: SaveInto first prunes groups no committed recording names, which with an
                 // empty recording store is every filled group.
-                Save = GroupHierarchyStore.WriteInto, Reset = GroupHierarchyStore.ResetForTesting,
+                Save = n => GroupHierarchyStore.WriteInto(n), Reset = GroupHierarchyStore.ResetForTesting,
                 Load = n => { GroupHierarchyStore.LoadGroupHierarchy(n); GroupHierarchyStore.LoadHiddenGroups(n); },
-                Spec = () => new FieldSpec(typeof(GroupHierarchyStore)),
+                Spec = () => new FieldSpec(typeof(GroupHierarchyStore))
+                    .Derived("the folder id registry: ids are minted for every folder the save writes and "
+                             + "re-read from FOLDERS; FolderMembershipTests pins the ids across a round trip",
+                        "folderIdsByName")
+                    .Derived("FOLDERS rec ids no loaded recording carries, re-read from FOLDERS on load and "
+                             + "narrowed by the cold tree load (FolderMembershipTests.UnknownRecordingIds_*)",
+                        "retainedFolderMembership"),
             },
             new StoreCase
             {
