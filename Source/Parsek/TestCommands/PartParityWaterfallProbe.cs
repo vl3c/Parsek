@@ -17,6 +17,10 @@ namespace Parsek.TestCommands
     /// <c>name</c> / <c>parentName</c> / <c>SavedNode</c> (the template library's own node,
     /// shared by every part using the template) and protected <c>effectTransforms</c>; per
     /// template public <c>templateName</c> / <c>overrideParentTransform</c>.
+    /// Not wired into the sweep: every PP-4 flight with the two driver calls drifted an
+    /// animated part's end pose (todo PARTPARITY-MAGNETOMETER-SIDEB-IOU-DRIFT). To debug a
+    /// Waterfall part, call <see cref="LogRealPart"/> from <c>PartParityStateDriver</c> on a
+    /// local build only.
     /// </summary>
     internal static class PartParityWaterfallProbe
     {
