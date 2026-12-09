@@ -100,6 +100,8 @@ Not released yet.
 
 ### Fixed
 
+- **A flight saved just before leaving the scene is no longer stored twice on disk,** unless it
+  was left still falling; new flights only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
 - **An EVA from a high orbit no longer logs a false position-jump warning** for the ship and the
   kerbal; the recordings were already smooth. (EVA-HANDOFF-BOUNDARY-JUMP)
 - **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
