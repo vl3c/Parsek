@@ -102,6 +102,8 @@ Not released yet.
 
 - **Mission Profile rows with nothing under them no longer show a fold triangle** that did
   nothing when clicked. (PROFILE-CARET-ON-CHILDLESS-ROW)
+- **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
+  new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **A refused Mission Control Accept now says the failure penalty is more than free funds,**
