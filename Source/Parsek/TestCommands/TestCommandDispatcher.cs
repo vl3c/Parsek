@@ -346,10 +346,14 @@ namespace Parsek.TestCommands
         void LeaveTrackingStation(ParsedCommand cmd);
         // ----- MemoryProbe (one memory / object / store / save-footprint reading; read-only) -----
         void MemoryProbe(ParsedCommand cmd);
+        // ----- FrameProbe (N frames of frame time and three timed Parsek passes; read-only) -----
+        void FrameProbe(ParsedCommand cmd);
         // ----- PlaceBeside (the active vessel put in orbit beside another, stock's Rendezvous cheat) -----
         void PlaceBeside(ParsedCommand cmd);
         // ----- CleanVessel (stock's auto-clean of a named unloaded vessel in FLIGHT: a recovery) -----
         void CleanVessel(ParsedCommand cmd);
+        // ----- CheatTeleport (a player Set Orbit teleport through the teleport test mode's dialog) -----
+        void CheatTeleport(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -760,8 +764,9 @@ namespace Parsek.TestCommands
                 // stock rename dialog it stands in for is reached from a live vessel's PAW /
                 // map header in FLIGHT and from the vessel info header in the Tracking
                 // Station, and the verb resolves its target among FlightGlobals.Vessels, which
-                // both scenes fill. Rides the default budget (the wait is only the
-                // scene-arrival defer; the accept is synchronous).
+                // both scenes fill. Rides the default budget (the scene-arrival defer, and
+                // for a ghost's rename, rec=, the wait for stock's dialog to build its
+                // controls; a live vessel's accept is synchronous).
                 ["RenameVessel"] = VerbSceneRequirement.RequiresVesselScene,
                 // ReadVesselResources. RequiresVesselListScene: a read of the live vessel list,
                 // which FLIGHT, the Space Center and the Tracking Station all hold.
@@ -826,11 +831,17 @@ namespace Parsek.TestCommands
                 // its game (the stores it counts belong to the loaded save); any settled
                 // scene with a game measures. Default 60 s budget (the asset unload).
                 ["MemoryProbe"] = VerbSceneRequirement.RequiresGameLoaded,
+                // FrameProbe: RequiresGameLoaded for MemoryProbe's reason; it times whatever
+                // settled scene it lands in (FLIGHT map view in GUI-9). Its own budget (300 s:
+                // up to 3000 frames on a slow, dense scene).
+                ["FrameProbe"] = VerbSceneRequirement.RequiresGameLoaded,
                 // PlaceBeside: RequiresFlight, it moves the active vessel.
                 ["PlaceBeside"] = VerbSceneRequirement.RequiresFlight,
                 // CleanVessel: RequiresFlight, stock's auto-clean runs on a FLIGHT vessel; the
                 // default 60 s budget (the clean is synchronous, the completion a few frames).
                 ["CleanVessel"] = VerbSceneRequirement.RequiresFlight,
+                // CheatTeleport: RequiresFlight, the Set Orbit page teleports the active vessel.
+                ["CheatTeleport"] = VerbSceneRequirement.RequiresFlight,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -1120,6 +1131,9 @@ namespace Parsek.TestCommands
                 // CleanVessel recovers a vessel: never over a LoadGame's scene change or a
                 // re-fly merge journal mid-finalize (a live Re-Fly session itself is fine).
                 case "CleanVessel":
+                // CheatTeleport writes a save and reloads the flight: never over a LoadGame's
+                // scene change or a re-fly merge journal mid-finalize.
+                case "CheatTeleport":
                 // The Tracking Station route changes scene through stock's own save + load:
                 // never over a LoadGame's scene change or a re-fly merge journal mid-finalize.
                 case "GoToTrackingStation":
@@ -1381,6 +1395,11 @@ namespace Parsek.TestCommands
         /// unmeasured: the verb has not flown yet.</summary>
         internal const double RewatchSeconds = TestCommandRewatch.BudgetSeconds;
 
+        /// <summary>CheatTeleport (confirm=1): the return save's write, the entry reload's flight
+        /// start, stock's PostInit and the unpack wait (<see cref="TestCommandCheatTeleport.BudgetSeconds"/>),
+        /// unmeasured: the verb has not flown yet.</summary>
+        internal const double CheatTeleportSeconds = TestCommandCheatTeleport.BudgetSeconds;
+
         /// <summary>EvaGroundScience (coverage wave 10): not-eva defer + the place gate
         /// (kerbal landed and standing) + the preview build + the confirm presses and
         /// face-away re-turns + the ground vessel load, or the pick-up's retract animation +
@@ -1512,6 +1531,13 @@ namespace Parsek.TestCommands
         /// single-phase, so for it the budget only bounds the not-in-flight DEFER.</summary>
         internal const double SimulateStockSwitchClickSeconds = 300.0;
 
+        /// <summary>FrameProbe: arm, then sample one entry per frame for up to 3000 frames
+        /// (<see cref="TestCommandFrameProbe.MaxFrames"/>). 300 s covers the largest window at
+        /// 10 fps, the floor of a dense 243-ghost map scene on a slow machine
+        /// (<see cref="TestCommandFrameProbe.BudgetSeconds"/>), unmeasured: the verb has not
+        /// flown yet.</summary>
+        internal const double FrameProbeSeconds = TestCommandFrameProbe.BudgetSeconds;
+
         /// <summary>
         /// The deferral budget (seconds) for <paramref name="verb"/>. For RunTests the
         /// scenario's declared runtime budget is authoritative when supplied via
@@ -1549,6 +1575,8 @@ namespace Parsek.TestCommands
                     return FarWatchSeconds;
                 case "Rewatch":
                     return RewatchSeconds;
+                case "CheatTeleport":
+                    return CheatTeleportSeconds;
                 case "EvaGroundScience":
                     return EvaGroundScienceSeconds;
                 case "ExitToSpaceCenter":
@@ -1584,6 +1612,8 @@ namespace Parsek.TestCommands
                     return PartParitySweepSeconds;
                 case "SimulateStockSwitchClick":
                     return SimulateStockSwitchClickSeconds;
+                case "FrameProbe":
+                    return FrameProbeSeconds;
                 // KscAction rides the default 60 s (career-ready / SPACECENTER wait; the
                 // action itself is immediate). EnterWatchMode rides
                 // it as well, deliberately: it IS two-phase, but its completion is a

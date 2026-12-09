@@ -256,6 +256,9 @@ namespace Parsek
         // while the window is open rather than every IMGUI frame.
         private List<RouteCandidate> cachedCandidates = new List<RouteCandidate>();
         private float lastCandidateComputeRealtime = -1f;
+        // DisplayNames.Version the candidate display cache was built under: a rename (a depot
+        // origin's current name) rebuilds it at once instead of at the next throttle tick.
+        private int candidateDisplayNamesVersion = int.MinValue;
         /// <summary>
         /// The key this window's IMGUI window id is hashed from. Named once and used at
         /// BOTH the <c>ClickThruBlocker.GUILayoutWindow</c> call below and

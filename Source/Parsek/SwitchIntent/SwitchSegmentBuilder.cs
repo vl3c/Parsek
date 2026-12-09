@@ -611,6 +611,7 @@ namespace Parsek
                 // do not touch CreatingSessionId — that field is owned by Re-Fly.
                 SwitchSegmentSessionId = sessionId.ToString("D", CultureInfo.InvariantCulture),
             };
+            newRec.RecordedVesselName = newRec.VesselName;
             newRec.Points.Add(boundary);
             InheritDebrisIdentityFromParent(tree, parentRec, newRec, switchUT);
 

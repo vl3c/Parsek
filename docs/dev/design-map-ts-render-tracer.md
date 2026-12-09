@@ -840,6 +840,11 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   `RecordLineIntent`, in `LineBlinkWindowExitExemptionTests`.
 - `RecordLineIntent` + `ReconcileLineState` / `ReconcilePolylineOverlap` reconcile
   intended-vs-actual line/icon state (`decision-vs-truth` / `polyline-orbit-overlap`).
+  `ReconcilePolylineOverlap` takes the ghost's placement record of this frame
+  (`GhostIconPlacement`, map icons step 6; null without one): a `Placed` icon (`drawIcons = OBJ`)
+  while the polyline owns the phase is the intended state and is not an overlap; the stock line
+  active, any icon on a `Conic` / `Fallback` / `Hidden` frame or with no record, and any icon set
+  other than `OBJ` on a `Placed` frame still are (the raise names `mode=`).
 - Every line carries `pid=` + `recId=`. Formatters are SELF-CONTAINED (duplicated from
   `GhostRenderTrace`; do NOT refactor a shared formatter out or touch `GhostRenderTrace.cs`).
 
@@ -864,6 +869,56 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   reference there: stock propagated it, so the icon sits on it exactly. A ghost with no seed is
   stock-placed and is not judged. The line Postfix drives every reveal it makes
   (`EnsurePlacedForReveal`, architecture doc Appendix A), so a raise is a regression of that gate.
+- A `Placed` icon (map icons step 6; architecture doc Appendix A, "One placement record per ghost
+  per frame") is judged against its placement record, never an orbit: its orbit is a carrier the
+  Placed writer seeds from the pose at the live clock (the line is off), and the drive's Placed
+  re-apply returns before it records a propagate UT, so the orbit-reference checks would evaluate
+  the carrier at `currentUT - loopShift` for a looped ghost. The pure selector
+  `MapRenderTrace.ResolveIconPositionCheck` sends a `Placed` record of this frame (suppression-lift
+  frame included) to `PlacedPose` and everything else to the orbit rule as before
+  (`OrbitReference` for a shown, unlifted icon with an orbit). `PlacedPose` skips `icon-off-orbit`,
+  both orbit parity lenses and the seam-endpoint lens, and raises `icon-off-orbit` with a
+  `PLACED-OFF-POSE misplaced=` lead when the icon's world position is off the record body's
+  position plus the record pose by more than `PlacedIconPoseToleranceMeters` (10 m floor, 2^-21 of
+  the world distance; rebase and time-jump settle frames skipped; pure `IsPlacedIconOffPose`). A
+  `Placed` lift is never judged by `CheckUndrivenLift` (no seed places it).
+- `icon-teleport` across `Placed` frames (map icons step 6b): the carrier's speed cannot bound a
+  `Placed` step, because the Placed writer reseeds the carrier with the pose's own finite-difference
+  velocity, so the step itself is in the bound and no jump could ever raise. The probe keeps a pose
+  history per pid (`PlacedMotionState`: was the last sample `Placed`, the icon position it showed,
+  the record's `SampleUT`, a history speed) and splits each step with the pure
+  `MapRenderTrace.ClassifyIconMotionStep`. `Conic` -> `Conic` stays the old check (`IsIconJump`,
+  the conic's own maximum speed). Every step that touches a `Placed` frame goes to the pure
+  `JudgePlacedIconStep`: `Placed` -> `Placed` compares the previous record pose with this one;
+  `Conic` -> `Placed` compares where the conic put the icon last frame with this record pose;
+  `Placed` -> `Conic` compares the previous record pose with this frame's conic icon. The speed
+  reference is the larger of the escape speed at the previous pose's radius
+  (`ComputeEscapeSpeedMeters`, no bound motion is faster), the history speed (the fastest step of
+  this `Placed` run, seeded by the conic's maximum speed when the run began on a conic) and, on
+  `Placed` -> `Conic`, the new conic's maximum speed; the threshold is the conic check's own
+  `max(IconJumpFloorMeters, ExpectedMotionMultiplier * speed * dt)`, so a placement that follows
+  the recorded motion never trips it. Skips (named, in this order): `just-reset`, `suppressed`,
+  `suppression-lift`, `body-changed`, `non-finite`, `floating-origin`, `time-jump`, and for
+  `Placed` -> `Placed` only `clock-wrap` (the record's `SampleUT` ran backward by more than
+  `PlacedMotionClockWrapSlackSeconds`, a loop wrap) and `no-history` (no speed known for the
+  previous pose; the step seeds the history instead: a hyperbolic pose can outrun the escape
+  speed). `NextPlacedMotionHistorySpeed` carries the history: a passed step raises it, a raised
+  step keeps it, any other skip forgets it. A raise is `icon-teleport` with a
+  `PLACED-TELEPORT step=` lead (`dPos`, `threshold`, `expected`, `speedRef`, `dt`, `branch`, `pose`,
+  `recordUT`, `sampleUT`, `prevSampleUT`). The state is per-pid instance state, cleared with the
+  probe's other per-pid maps; the check runs only under `MapRenderTrace.IsEnabled`.
+- The faithful-parity and seam-endpoint lens summaries count a `Placed` frame as
+  `skip.placed-icon=N` (`MapRenderTrace.LensSkipPlacedIcon`): its orbit is a carrier, so no orbit
+  lens measures it, and a lane whose ghost is `Placed` for most of a phase reads why its sample
+  count is low. The faithful summary line is built by the pure `FormatFaithfulParitySummary`
+  (invariant) and its rate key is class-split like the seam one
+  (`ResolveFaithfulParitySummaryRateKey`: `faithful-parity-summary` for a pass that sampled,
+  `faithful-parity-summary-skip-only` for one that only skipped), so a skip-only pass cannot
+  shadow a `sampled=[1-9]` reading for 5 s. The appended skip token keeps every committed
+  `faithful-parity summary` / `seam-endpoint summary` pin's prefix.
+- The `body-orbit` truth line keys a `Placed` frame on its
+  body alone (`MapRenderTrace.BuildBodyOrbitTruthKey`, `placedCarrier=True` on the line): the
+  writer reseeds the carrier every frame, so keying it on sma / ecc would log one rebind per frame.
 - Also emits the Tier-A `FirstPosition` event per pid and reconciles intended-vs-actual
   line/icon state each `Sample`.
 

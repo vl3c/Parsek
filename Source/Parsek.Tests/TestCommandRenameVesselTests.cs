@@ -203,11 +203,27 @@ namespace Parsek.Tests
                 TestCommandRenameVessel.PartAmbiguousReason,
                 TestCommandRenameVessel.PartNamingUnavailableReason,
                 TestCommandRenameVessel.AcceptUnavailableReason,
+                TestCommandRenameVessel.RecWithPidReason,
+                TestCommandRenameVessel.RecWithPartReason,
+                TestCommandRenameVessel.TypeWithoutRecReason,
+                TestCommandRenameVessel.TypeArgInvalidReason,
+                TestCommandRenameVessel.GhostMapClosedReason,
+                TestCommandRenameVessel.GhostNotFoundReason,
+                TestCommandRenameVessel.GhostPanelUnavailableReason,
             }, TestCommandRenameVessel.Reasons);
             Assert.Equal(new[]
             {
                 TestCommandRenameVessel.AcceptThrewReason,
                 TestCommandRenameVessel.NotAppliedReason,
+                TestCommandRenameVessel.GhostPanelNotShowingReason,
+                TestCommandRenameVessel.GhostDialogNotOpenedReason,
+                TestCommandRenameVessel.GhostDialogLostReason,
+                TestCommandRenameVessel.GhostTimeoutReason,
+                TestCommandRenameVessel.GhostSeedMismatchReason,
+                TestCommandRenameVessel.GhostTypeUnavailableReason,
+                TestCommandRenameVessel.GhostNotRecordedReason,
+                TestCommandRenameVessel.GhostLockHeldReason,
+                TestCommandRenameVessel.GhostStockActionsUnlockedReason,
             }, TestCommandRenameVessel.ErrorReasons);
             Assert.Empty(TestCommandRenameVessel.Reasons.Intersect(TestCommandRenameVessel.ErrorReasons));
         }
@@ -414,6 +430,230 @@ namespace Parsek.Tests
                 "changed=true legs=1 decision=StockPartNaming decisionName='VN11 Capsule'",
                 line);
             Assert.False(line.StartsWith("renamevessel applied pid=", System.StringComparison.Ordinal));
+        }
+    
+        // ----- ghost rename (rec=) -----
+
+        [Fact]
+        public void Dispatch_AGhostRename_ExecutesInFlightAndInTheTrackingStation()
+        {
+            Assert.Equal(DispatchDecision.Execute, TestCommandDispatcher.DecideDispatch(
+                Cmd("rec=cn-relay-a name=VN type=Probe"), At(TestCommandScene.Flight)).Decision);
+            Assert.Equal(DispatchDecision.Execute, TestCommandDispatcher.DecideDispatch(
+                Cmd("rec=cn-relay-a name=VN"), At(TestCommandScene.TrackingStation)).Decision);
+        }
+
+        [Fact]
+        public void ParseGhostArgs_NoRec_IsTheVesselPath_UnlessTypeIsGiven()
+        {
+            Assert.Null(TestCommandRenameVessel.ParseGhostArgs(null, null, false, false,
+                out string recId, out VesselType? type, out bool hasRec));
+            Assert.False(hasRec);
+            Assert.Null(recId);
+            Assert.Null(type);
+            Assert.Null(TestCommandRenameVessel.ParseGhostArgs("", "", true, true, out _, out _, out hasRec));
+            Assert.False(hasRec);
+            Assert.Equal(TestCommandRenameVessel.TypeWithoutRecReason,
+                TestCommandRenameVessel.ParseGhostArgs(null, "Probe", false, false, out _, out _, out _));
+        }
+
+        [Fact]
+        public void ParseGhostArgs_RecExcludesPidAndPartNaming_InThatOrder()
+        {
+            Assert.Equal(TestCommandRenameVessel.RecWithPidReason,
+                TestCommandRenameVessel.ParseGhostArgs("r", "Bogus", true, true, out _, out _, out bool hasRec));
+            Assert.True(hasRec);
+            Assert.Equal(TestCommandRenameVessel.RecWithPartReason,
+                TestCommandRenameVessel.ParseGhostArgs("r", "Bogus", false, true, out _, out _, out _));
+            Assert.Equal(TestCommandRenameVessel.TypeArgInvalidReason,
+                TestCommandRenameVessel.ParseGhostArgs("r", "Bogus", false, false, out _, out _, out _));
+        }
+
+        [Fact]
+        public void ParseGhostArgs_TypeIsOneOfTheShipTypes_Ordinal()
+        {
+            foreach (string t in TestCommandRenameVessel.GhostTypeValues)
+            {
+                Assert.Null(TestCommandRenameVessel.ParseGhostArgs("r", t, false, false,
+                    out string recId, out VesselType? type, out bool hasRec));
+                Assert.True(hasRec);
+                Assert.Equal("r", recId);
+                Assert.Equal(t, type.Value.ToString());
+            }
+            // Refused kinds and a wrong case are not ship types.
+            foreach (string bad in new[] { "Debris", "SpaceObject", "DeployedScienceController", "Flag", "EVA", "probe" })
+                Assert.Equal(TestCommandRenameVessel.TypeArgInvalidReason,
+                    TestCommandRenameVessel.ParseGhostArgs("r", bad, false, false, out _, out _, out _));
+            Assert.Null(TestCommandRenameVessel.ParseGhostArgs("r", null, false, false,
+                out _, out VesselType? none, out _));
+            Assert.Null(none);
+        }
+
+        [Fact]
+        public void DecideGhostTarget_GateOrder()
+        {
+            Assert.Equal(TestCommandRenameVessel.GhostMapClosedReason,
+                TestCommandRenameVessel.DecideGhostTarget(true, false, false, false, false));
+            // The Tracking Station has no map toggle to check.
+            Assert.Equal(TestCommandRenameVessel.GhostNotFoundReason,
+                TestCommandRenameVessel.DecideGhostTarget(false, false, false, false, false));
+            Assert.Equal(TestCommandRenameVessel.GhostNotFoundReason,
+                TestCommandRenameVessel.DecideGhostTarget(true, true, false, false, false));
+            Assert.Equal(TestCommandRenameVessel.GhostPanelUnavailableReason,
+                TestCommandRenameVessel.DecideGhostTarget(true, true, true, false, false));
+            Assert.Equal(TestCommandRenameVessel.AcceptUnavailableReason,
+                TestCommandRenameVessel.DecideGhostTarget(false, false, true, true, false));
+            Assert.Null(TestCommandRenameVessel.DecideGhostTarget(true, true, true, true, true));
+            Assert.Null(TestCommandRenameVessel.DecideGhostTarget(false, false, true, true, true));
+        }
+
+        [Fact]
+        public void DecideGhostOpen_PanelFirst_ThenDialog()
+        {
+            Assert.Equal(TestCommandRenameVessel.GhostPanelNotShowingReason,
+                TestCommandRenameVessel.DecideGhostOpen(false, false));
+            Assert.Equal(TestCommandRenameVessel.GhostPanelNotShowingReason,
+                TestCommandRenameVessel.DecideGhostOpen(false, true));
+            Assert.Equal(TestCommandRenameVessel.GhostDialogNotOpenedReason,
+                TestCommandRenameVessel.DecideGhostOpen(true, false));
+            Assert.Null(TestCommandRenameVessel.DecideGhostOpen(true, true));
+        }
+
+        [Fact]
+        public void IsGhostSeedOk_TheBareShipNameAndItsType()
+        {
+            const string prefix = "Ghost: ";
+            Assert.True(TestCommandRenameVessel.IsGhostSeedOk("CN Relay A", VesselType.Relay,
+                "CN Relay A", true, VesselType.Relay, prefix));
+            Assert.False(TestCommandRenameVessel.IsGhostSeedOk("Ghost: CN Relay A", VesselType.Relay,
+                "Ghost: CN Relay A", true, VesselType.Relay, prefix));
+            Assert.False(TestCommandRenameVessel.IsGhostSeedOk("CN Relay a", VesselType.Relay,
+                "CN Relay A", true, VesselType.Relay, prefix));
+            Assert.False(TestCommandRenameVessel.IsGhostSeedOk("CN Relay A", VesselType.Probe,
+                "CN Relay A", true, VesselType.Relay, prefix));
+            // An unknown ship type checks the name alone.
+            Assert.True(TestCommandRenameVessel.IsGhostSeedOk("CN Relay A", VesselType.Probe,
+                "CN Relay A", false, VesselType.Relay, prefix));
+            Assert.False(TestCommandRenameVessel.IsGhostSeedOk(null, VesselType.Relay,
+                null, false, VesselType.Relay, prefix));
+        }
+
+        [Fact]
+        public void DecideGhostPress_WaitsForTheDialogsStart_OnALaterFrame()
+        {
+            Assert.Equal(TestCommandRenameVessel.GhostPressStep.DialogLost,
+                TestCommandRenameVessel.DecideGhostPress(false, true, 5, 0, 60));
+            Assert.Equal(TestCommandRenameVessel.GhostPressStep.KeepWaiting,
+                TestCommandRenameVessel.DecideGhostPress(true, false, 5, 1, 60));
+            Assert.Equal(TestCommandRenameVessel.GhostPressStep.KeepWaiting,
+                TestCommandRenameVessel.DecideGhostPress(true, true, 0, 1, 60));
+            Assert.Equal(TestCommandRenameVessel.GhostPressStep.Press,
+                TestCommandRenameVessel.DecideGhostPress(true, true, 1, 1, 60));
+            // A started dialog presses even past the budget; a dialog that never started times out.
+            Assert.Equal(TestCommandRenameVessel.GhostPressStep.Press,
+                TestCommandRenameVessel.DecideGhostPress(true, true, 3, 61, 60));
+            Assert.Equal(TestCommandRenameVessel.GhostPressStep.Timeout,
+                TestCommandRenameVessel.DecideGhostPress(true, false, 3, 60, 60));
+        }
+
+        [Fact]
+        public void DecideGhostResult_RecordedThenLockThenStockActions()
+        {
+            string ok = VesselNameGhostRename.OutcomeRecorded;
+            Assert.Equal(TestCommandRenameVessel.GhostNotRecordedReason,
+                TestCommandRenameVessel.DecideGhostResult(null, true, true));
+            Assert.Equal(TestCommandRenameVessel.GhostNotRecordedReason,
+                TestCommandRenameVessel.DecideGhostResult(VesselNameGhostRename.OutcomeWrongScene, false, false));
+            Assert.Equal(TestCommandRenameVessel.GhostLockHeldReason,
+                TestCommandRenameVessel.DecideGhostResult(ok, true, true));
+            Assert.Equal(TestCommandRenameVessel.GhostStockActionsUnlockedReason,
+                TestCommandRenameVessel.DecideGhostResult(ok, false, true));
+            Assert.Null(TestCommandRenameVessel.DecideGhostResult(ok, false, false));
+        }
+
+        [Fact]
+        public void FormatButtonState_LockedUnlockedOrNotApplicable()
+        {
+            Assert.Equal("locked", TestCommandRenameVessel.FormatButtonState(false));
+            Assert.Equal("unlocked", TestCommandRenameVessel.FormatButtonState(true));
+            Assert.Equal("n/a", TestCommandRenameVessel.FormatButtonState(null));
+        }
+
+        private static TestCommandRenameVessel.GhostRenameResult TsResult() => new TestCommandRenameVessel.GhostRenameResult
+        {
+            RecId = "cn-relay-a",
+            Pid = 4242,
+            Scene = "TRACKSTATION",
+            SeedName = "CN Relay A",
+            SeedType = VesselType.Relay,
+            TypeButtonsShown = true,
+            NewName = "VN16 TS Relay",
+            RequestedType = VesselType.Probe,
+            Outcome = VesselNameGhostRename.OutcomeRecorded,
+            ProtoName = "Ghost: VN16 TS Relay",
+            ProtoType = VesselType.Probe,
+            LockHeld = false,
+            Decision = new VesselNameDecision
+            {
+                Seq = 1, Name = "VN16 TS Relay", Source = VesselNameSource.ParsekRename,
+                TypeRow = new VesselTypeRow { Type = VesselType.Probe },
+            },
+            FlyInteractable = false,
+            RecoverInteractable = false,
+            DeleteInteractable = false,
+        };
+
+        [Fact]
+        public void BuildGhostOkPayload_KeysInWireOrder()
+        {
+            var payload = TestCommandRenameVessel.BuildGhostOkPayload(TsResult());
+            Assert.Equal(new[]
+            {
+                "rec", "pid", "scene", "seedName", "seedType", "typeButtons", "new", "type", "outcome",
+                "proto", "protoType", "lockHeld", "decision", "decisionName", "decisionType",
+                "fly", "recover", "delete",
+            }, payload.Select(kv => kv.Key).ToArray());
+            Assert.Equal("4242", Value(payload, "pid"));
+            Assert.Equal("Relay", Value(payload, "seedType"));
+            Assert.Equal("shown", Value(payload, "typeButtons"));
+            Assert.Equal("Probe", Value(payload, "type"));
+            Assert.Equal("recorded", Value(payload, "outcome"));
+            Assert.Equal("Ghost: VN16 TS Relay", Value(payload, "proto"));
+            Assert.Equal("ParsekRename", Value(payload, "decision"));
+            Assert.Equal("Probe", Value(payload, "decisionType"));
+            Assert.Equal("locked", Value(payload, "fly"));
+        }
+
+        [Fact]
+        public void BuildGhostOkPayload_InFlight_NoTypeNoDecision_ReadsNotApplicable()
+        {
+            var r = TsResult();
+            r.Scene = "FLIGHT";
+            r.RequestedType = null;
+            r.Decision = null;
+            r.FlyInteractable = r.RecoverInteractable = r.DeleteInteractable = null;
+            var payload = TestCommandRenameVessel.BuildGhostOkPayload(r);
+            Assert.Equal("n/a", Value(payload, "type"));
+            Assert.Equal(TestCommandRenameVessel.NoDecisionToken, Value(payload, "decision"));
+            Assert.Equal("", Value(payload, "decisionName"));
+            Assert.Equal("n/a", Value(payload, "fly"));
+            Assert.Equal("n/a", Value(payload, "recover"));
+            Assert.Equal("n/a", Value(payload, "delete"));
+        }
+
+        [Fact]
+        public void FormatGhostLines_AreGrepStable()
+        {
+            string opened = TestCommandRenameVessel.FormatGhostOpenedLine("cn-relay-a", 4242, "TRACKSTATION",
+                "Ghost: CN Relay A", true, "CN Relay A", VesselType.Relay, true);
+            Assert.Equal("renamevessel ghost dialog opened rec=cn-relay-a pid=4242 scene=TRACKSTATION "
+                + "ghost='Ghost: CN Relay A' panelLive=true seedName='CN Relay A' seedType=Relay allowType=true", opened);
+            string applied = TestCommandRenameVessel.FormatGhostResultLine(TestCommandRenameVessel.GhostAppliedHead, TsResult());
+            Assert.Equal("renamevessel ghost applied rec=cn-relay-a pid=4242 scene=TRACKSTATION "
+                + "seedName='CN Relay A' seedType=Relay typeButtons=shown new='VN16 TS Relay' type=Probe "
+                + "outcome=recorded proto='Ghost: VN16 TS Relay' protoType=Probe lockHeld=false "
+                + "decision=ParsekRename decisionName='VN16 TS Relay' decisionType=Probe "
+                + "fly=locked recover=locked delete=locked", applied);
         }
     }
 }

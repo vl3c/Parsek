@@ -1,0 +1,239 @@
+schema = 1
+id = "RW-27-facility-upgrade-earlier"
+# =====================================================================================
+# RW-27: A BUILDING UPGRADE BOUGHT EARLIER THAN THE COMMITTED ONE, AFTER A REWIND-TO-LAUNCH
+# (owner ruling 2026-12-06, todo FACILITY-UPGRADE-EARLIER-THAN-COMMITTED; design
+# parsek-game-actions-and-resources-recorder-design.md 14.4). AUTHORED 2026-12-06 in a cloud
+# session, NEVER FLOWN.
+#
+# THE RULE UNDER TEST. After a rewind the player may upgrade a building earlier than the
+# timeline does, if free money pays for it now. The later committed upgrade of the level then
+# owned stays on the timeline, reads "Not counted" (PurchaseAlreadyOwned) and is never charged.
+# Since the ruling an ordinary (numbered) committed upgrade row holds only the facility's
+# Rebuild; the Upgrade is held only by a committed Rebuild, an unnumbered upgrade row or a
+# covering repair (StockUiReservationPredicates.HoldsFacilityUpgrade). The old refusal of this
+# click was RW-1's and L8's REJECTED step (removed from both the same day).
+#
+# THE HOST AND THE PREFIX (RE-HOSTED 2026-12-07 after the first flight): L8's, verbatim up to
+# its first rewind (career-pad-craft, stock-minimal: funds 500000, no open contract, the Runway
+# at level 0, the Jumping Flea on the pad at UT 9.06, pid 2905720181). The first host,
+# cs-career-mun4 (RW-1's), could not carry the early buy: the click reserve keeps the money the
+# timeline holds for row A AND the open PartTest contract's 9000 fail penalty (design 3.13),
+# so the free money after row A was 73546 against the 75000 Runway upgrade (runs
+# 2026-12-07_0001 / _0003, `Purchase refused, reserved for later costs: ... spendable=73546`),
+# and no contract on that host pays more than its own fail penalty reserves.
+#
+# PLAN (UTs are the plan):
+#   H          warp the pad to 60, StartRecording, warp in flight to 1000, stop, CommitTree,
+#              Recover on the pad (+4182, L2's measured payout).
+#   row A      at ~1000 the Runway upgraded 0 -> 1 (-75000): an untagged, numbered KSC row.
+#   rewind     InvokeRewindToLaunch tree=latest: clock ~45 (H's launch - 15 s), the Runway at
+#              level 0, H's recovery and row A committed future. Live funds are patched to the
+#              projected minimum, 500000 + 4182 - 75000 = 429182; free money after row A pays
+#              the 75000 again.
+#   early      warp to 600 at the Space Center (before row A), then the Runway upgraded again:
+#              ALLOWED (`Allowing facility upgrade: ... 1 committed future upgrade row(s) left
+#              to the purchase state rule`), stock debits 75000 once and a second KSC row (the
+#              early row, captured after A) is written.
+#   crossing   warp to 1100 at the Space Center: the clock passes row A. The walk owns level
+#              1 through the early row, so A is not charged (`FacilityUpgrade not charged:
+#              facility 'SpaceCenter/Runway' level N is already owned`) and not applied
+#              (`Upgrade not applied: ... level stays N`); the Runway is never patched down
+#              and no second 0 -> 1 runs after the early buy.
+#   money      the walk's funds after the crossing equal those after row A before the rewind
+#              (both timelines end at 429182): the ruling's "same as the old timeline".
+#   check      L8's: the Settings Probe launched unrecorded from the VAB (rollout -300), warp to
+#              1130 in flight, SaveGame, the LedgerGroundTruth batch in that FLIGHT scene.
+#
+# PINNED LITERALS (read 2026-12-06 on this branch; Source/Parsek/...):
+#   Allowing facility upgrade: '<id>' - N committed future upgrade row(s) left to the purchase
+#                                        state rule        Patches/FacilityUpgradePatch.cs (TryBlockFacilityUpgradeFor)
+#   <Type> not charged: facility '<id>' level N is already owned at ut=
+#                                                          GameActions/FundsModule.cs (SkipOwnedPurchase)
+#   Upgrade not applied: facility=<id> toLevel=N ... is already owned
+#                                                          GameActions/FacilitiesModule.cs (ProcessUpgrade)
+#   PatchFacilities: '<id>' level A -> B                   GameActions/FacilityStatePatcher.cs
+#   [LedgerTrace] phase=Structural recalcSeq=N funds=      GameActions/LedgerTrace.cs (FormatStructural)
+#   kscaction action=upgrade-facility ... applied=true     TestCommands/TestCommandKscAction.cs (RW-1)
+#   Game state: FundsChanged -75000 (StructureConstruction), KSC spending recorded: type=
+#     FacilityUpgrade, Game state: FacilityUpgraded        RW-1's literals
+# The ledger level N in the two "already owned" lines is regexed (the ledger counts levels
+# from 1, stock from 0; RW-1 never printed either line).
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - `kscaction refused action=upgrade-facility reason=blocked-committed` after the rewind:
+#     the build predates the ruling (no `left to the purchase state rule` in the DLL), or row A
+#     lost its capture number (an unnumbered row still holds the Upgrade, rule 3).
+#   - `kscaction refused action=upgrade-facility reason=insufficient-funds` or a
+#     `Reserved for later costs` refusal: live funds after the rewind were below 75000; read
+#     the post-rewind PatchFunds target (expected ~429182) and the ClickReserve `openRes=` /
+#     `spendable=` values.
+#   - `GUARDED UPLIFT clamped` or `filed StockPoolAdjustment` after the early buy: the funds
+#     patch did not read row A's release (A not counted) as explained by the ledger; a product
+#     finding, file it.
+#   - row A charged at the crossing (a third `-75000` in the walk, the LedgerTrace funds
+#     backreference red): the purchase state rule did not see the early row as captured after
+#     A; read both rows' `cseq=` in the KSC spending lines.
+#   - `PatchFacilities: 'SpaceCenter/Runway' level 1 -> 0` after the early buy: the walk
+#     dropped the level the early row bought.
+#
+# FAST-LANE CHECKLIST: (1) reuse: L8's boot, H and check, RW-1's literals; (2) explicit-UT
+# warps only; (3)-(5) no dwell, burn or coast; (6) retry `once`; (7) recordings window 1..1
+# (H; the check launch is unrecorded); (8) operator until its p50 is measured, about 3 min
+# expected; (9) flight_efficiency.py after the first green flight.
+#
+# FLY IT: on the PC, with the turn or a copy lease, from this worktree:
+#   python harness/provision/provision.py --profile stock-minimal   (or: tools/ksp_lease.py claim,
+#   then provision.py --profile stock-minimal --lease)
+#   python harness/run.py --id RW-27-facility-upgrade-earlier    (add --lease when leased)
+# The LedgerGroundTruth split is pinned whole (first green flight 2026-12-07_0039).
+# =====================================================================================
+tier = "operator"
+description = "Rewind ledger campaign, a building upgrade bought earlier than the committed one (owner ruling 2026-12-06): on career-pad-craft a committed pad flight and the Runway upgraded at the Space Center; after a Rewind-to-Launch the same upgrade bought before the committed row is allowed and charged once, the warp past the committed row leaves it not counted and the Runway at level 1, the funds end where the old timeline ended, and LedgerGroundTruth closes the career."
+instanceProfile = "stock-minimal"
+tags = ["RW-27", "career", "ledger", "rewind", "rewind-to-launch", "facilities",
+        "facility-upgrade", "purchase-state-rule", "editor", "ground-truth", "ingame-batch",
+        "timeline-ops", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: 300 LoadGame + 120 warp + 2 x (120 GoToEditor + 180 LaunchFromEditor)
+# + 180 StartRecording + 120 warp + 120 CommitTree + 120 Recover + 2 x 60 KscAction
+# + 300 rewind + 3 x 120 warps + 120 SaveGame + 540 RunTests = 2760; runtime 3600 adds the
+# inert steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+
+  # ---- flight H: the pad Flea recorded, committed, recovered (L8's flight A) ----
+  # Explicit CommitTree: a tree that never left the pad is auto-discarded at a scene exit.
+  { cmd = "WarpToUT",       args = { ut = "60" },                                          expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1000" },                                        expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "Recover",        args = { pid = "2905720181" },                                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw27-h-committed" },                         expect = "OK" },
+
+  # ---- row A: the committed upgrade ----
+  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw27-before-rewind" },                       expect = "OK" },
+
+  # ---- the rewind: row A is committed future ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw27-rewound" },                             expect = "OK" },
+  # The rewind save carries the settings of H's recording start; asserted so the check
+  # launch stays unrecorded (the ground truth skips with a live tree).
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "600", maxRate = "100" },                        expect = "OK", budget = 120 },
+
+  # ---- the early buy: allowed, charged now ----
+  { cmd = "MissionMark",    args = { label = "rw27-before-early" },                        expect = "OK" },
+  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw27-bought-early" },                        expect = "OK" },
+
+  # ---- the crossing: row A reached, not counted ----
+  { cmd = "WarpToUT",       args = { ut = "1100", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw27-crossed" },                             expect = "OK" },
+
+  # ---- the check: an unrecorded launch, the save, the ground truth (L8's) ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1130" },                                        expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "facilities", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# H alone; the host has none and the check launch is unrecorded.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # The ledger tracer is on (the gated Tier-A line, once per recalc).
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
+  # ---- H: the pad Flea recovered before row A; the check probe launched from the VAB ----
+  "Game state: FundsChanged \\+[0-9.]+ \\(VesselRecovery\\)[\\s\\S]*?MISSIONMARK label=rw27-h-committed ut=",
+  "MISSIONMARK label=rw27-crossed ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Settings Probe pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+
+  # ---- row A: the Runway 0 -> 1, one untagged KSC row ----
+  "MISSIONMARK label=rw27-h-committed ut=(?:(?!MISSIONMARK label=rw27-before-rewind )[\\s\\S])*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true manifestKind=facility-upgrade observedAfter=level=1",
+  "MISSIONMARK label=rw27-h-committed ut=(?:(?!MISSIONMARK label=rw27-before-rewind )[\\s\\S])*?Game state: FacilityUpgraded 'SpaceCenter/Runway' 0\\.00 .{1,3} 0\\.50 \\(event-driven\\) cost=75000 costSource=observed-debit",
+  "MISSIONMARK label=rw27-h-committed ut=(?:(?!MISSIONMARK label=rw27-before-rewind )[\\s\\S])*?KSC spending recorded: type=FacilityUpgrade, UT=[0-9.]+, key=SpaceCenter/Runway",
+
+  # ---- the rewind: plain Rewind-to-Launch onto H's tree ----
+  "MISSIONMARK label=rw27-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw27-rewound ut=[0-9]{1,3}\\.",
+  "Load classified: early=PlainRewind refined=PlainRewind ",
+  "invokerewindtolaunch invoking tree=[0-9a-f]{32} rec=[0-9a-f]{32} startUT=[0-9]+\\.[0-9] - plain Rewind-to-Launch \\(NOT a Re-Fly\\)",
+
+  # ---- the early buy: allowed by the ruling, charged once now ----
+  "MISSIONMARK label=rw27-before-early ut=(?:59[0-9]|6[0-4][0-9])\\.",
+  "MISSIONMARK label=rw27-before-early ut=(?:(?!MISSIONMARK label=rw27-bought-early )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[FacilityUpgradePatch\\] Allowing facility upgrade: 'SpaceCenter/Runway' - 1 committed future upgrade row\\(s\\) left to the purchase state rule",
+  "MISSIONMARK label=rw27-before-early ut=(?:(?!MISSIONMARK label=rw27-bought-early )[\\s\\S])*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true manifestKind=facility-upgrade observedAfter=level=1",
+  "MISSIONMARK label=rw27-before-early ut=(?:(?!MISSIONMARK label=rw27-bought-early )[\\s\\S])*?Game state: FundsChanged -75000 \\(StructureConstruction\\)",
+  "MISSIONMARK label=rw27-before-early ut=(?:(?!MISSIONMARK label=rw27-crossed )[\\s\\S])*?KSC spending recorded: type=FacilityUpgrade, UT=(?:59[0-9]|6[0-4][0-9])\\.[0-9]+, key=SpaceCenter/Runway",
+  # Stock charged the Runway exactly twice in the whole run: row A and the early buy.
+  "\\A(?:[\\s\\S]*?Game state: FundsChanged -75000 \\(StructureConstruction\\)){2}",
+
+  # ---- the crossing: row A not charged, not applied, the Runway kept at level 1 ----
+  "MISSIONMARK label=rw27-before-early ut=[\\s\\S]*?\\[Funds\\] FacilityUpgrade not charged: facility 'SpaceCenter/Runway' level [0-9]+ is already owned at ut=1[0-9]{3}\\.",
+  "MISSIONMARK label=rw27-before-early ut=[\\s\\S]*?Upgrade not applied: facility=SpaceCenter/Runway toLevel=[0-9]+ rebuild=False is already owned",
+  # The walk's funds after the crossing equal the ones after row A before the rewind: the
+  # early buy plus the uncounted row A cost what row A alone cost.
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw27-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw27-crossed ut=",
+
+  # ---- the ground truth, in FLIGHT on the unrecorded check Flea ----
+  "ground-truth game mode=CAREER pools=funds,science,reputation",
+  "result: hardFailures=0 ",
+  # Pinned whole off the first green flight (2026-12-07_0039: 3 passed, 0 skipped).
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "invokerewindtolaunch refused",
+  # The early buy is not refused, by the committed row or by the money check.
+  "kscaction refused action=upgrade-facility ",
+  "Blocking facility upgrade: 'SpaceCenter/Runway'",
+  # No stock pool movement the ledger does not explain, no guard clamp, no take-back, no
+  # ledger-vs-truth divergence under the tracer, no aborted rewind patch.
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "\\[TakeBack\\] Took back ",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  # Stock never charges the Runway a third time, and the seam never applies a third upgrade.
+  "\\A(?:[\\s\\S]*?Game state: FundsChanged -75000 \\(StructureConstruction\\)){3}",
+  "\\A(?:[\\s\\S]*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true){3}",
+  # After the early buy the Runway is never patched down, and never raised 0 -> 1 again.
+  "MISSIONMARK label=rw27-bought-early ut=[\\s\\S]*PatchFacilities: 'SpaceCenter/Runway' level 1 -> 0 ",
+  "MISSIONMARK label=rw27-bought-early ut=[\\s\\S]*PatchFacilities: 'SpaceCenter/Runway' level 0 -> 1 ",
+  # The early row is charged: it is never the one skipped as owned.
+  "FacilityUpgrade not charged: facility 'SpaceCenter/Runway' level [0-9]+ is already owned at ut=(?:59[0-9]|6[0-4][0-9])\\.",
+  # The check launch's rollout is not skipped as a duplicate.
+  "OnVesselRolloutSpending: skipping duplicate rollout",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "once"

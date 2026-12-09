@@ -808,7 +808,7 @@ namespace Parsek
             Recording sourceClone = Recording.DeepClone(committedRec);
             loadedRec.ApplyPersistenceArtifactsFrom(sourceClone);
             loadedRec.CopyStartLocationFrom(sourceClone);
-            loadedRec.VesselName = sourceClone.VesselName;
+            loadedRec.CopyVesselNamesFrom(sourceClone);
             DisplayNames.NoteChanged("hydration-repair", loadedRec.RecordingId);
             loadedRec.Points = sourceClone.Points ?? new List<TrajectoryPoint>();
             loadedRec.OrbitSegments = sourceClone.OrbitSegments ?? new List<OrbitSegment>();
@@ -995,7 +995,7 @@ namespace Parsek
             Recording sourceClone = Recording.DeepClone(source);
             target.ApplyPersistenceArtifactsFrom(sourceClone);
             target.CopyStartLocationFrom(sourceClone);
-            target.VesselName = sourceClone.VesselName;
+            target.CopyVesselNamesFrom(sourceClone);
             DisplayNames.NoteChanged("hydration-repair", target.RecordingId);
             target.Points = sourceClone.Points ?? new List<TrajectoryPoint>();
             target.OrbitSegments = sourceClone.OrbitSegments ?? new List<OrbitSegment>();

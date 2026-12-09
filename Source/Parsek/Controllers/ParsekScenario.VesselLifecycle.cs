@@ -497,7 +497,7 @@ namespace Parsek
                     PredictedEndingRecovery.LogRefused(context, committedTree.Id, target.RecordingId, reason);
                     continue;
                 }
-                if (!TreeCommitService.CommitTree(clone))
+                if (!TreeCommitService.CommitTree(clone, TreeCommitKind.EndingRewrite))
                 {
                     PredictedEndingRecovery.LogRefused(context, committedTree.Id, target.RecordingId, "commit-refused");
                     continue;
@@ -814,6 +814,10 @@ namespace Parsek
             if (rec == null)
                 return false;
             if (IsReplacedByReFly(rec, tree, supersedes))
+                return false;
+            // A linked old tip (split rule v4, design-split-rule-v4.md 5.4) ends at a chain seam:
+            // its vessel goes on in the chain's later piece, which is the target.
+            if (tree?.Recordings != null && LinkedOldTip.Is(rec, tree.Recordings.Values))
                 return false;
             if (string.IsNullOrEmpty(rec.ChildBranchPointId))
                 return true;

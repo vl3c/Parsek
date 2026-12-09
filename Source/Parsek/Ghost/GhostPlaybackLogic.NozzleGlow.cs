@@ -259,13 +259,18 @@ namespace Parsek
                 }
                 snapshotUT = g.initialUT;
             }
+            Recording rec = ResolveNozzleGlowHistoryRecording(traj);
+            if (rec != null && !ReferenceEquals(rec, traj))
+                ParsekLog.VerboseRateLimited("GhostFx", "nozzle-glow-wrapped-" + (state.recordingId ?? string.Empty),
+                    $"Nozzle glow walk reads the wrapped recording: vessel='{state.vesselName ?? "unknown"}' " +
+                    $"rec={rec.RecordingId ?? "(none)"} wrapper={traj.GetType().Name}", 5.0);
             if (double.IsNaN(snapshotUT) || snapshotUT >= startUT - NozzleGlowSnapshotSlackSeconds)
             {
-                SettleRampsAtSplit(state, traj as Recording, predecessorOf, splitParentOf);
+                SettleRampsAtSplit(state, rec, predecessorOf, splitParentOf);
                 return;
             }
 
-            List<Recording> rows = CollectNozzleGlowHistory(traj as Recording, snapshotUT, predecessorOf);
+            List<Recording> rows = CollectNozzleGlowHistory(rec, snapshotUT, predecessorOf);
             if (rows.Count == 0) return;
             if (rows[0].StartUT <= snapshotUT + NozzleGlowSnapshotSlackSeconds)
                 SettleRampsAtSplit(state, rows[0], predecessorOf, splitParentOf);
@@ -398,6 +403,23 @@ namespace Parsek
             }
             line.Reverse();
             return line;
+        }
+
+        /// <summary>
+        /// Pure: the recording whose chain rows the history walk reads: the trajectory itself, or
+        /// the recording a re-aim window (<see cref="Parsek.Reaim.ReaimedTrajectory"/>) wraps. A
+        /// window re-places the orbit segments only; the chain, the split parent and the engine
+        /// events before the row are the recording's own.
+        /// </summary>
+        internal static Recording ResolveNozzleGlowHistoryRecording(IPlaybackTrajectory traj)
+        {
+            for (int depth = 0; traj != null && depth < 8; depth++)
+            {
+                if (traj is Recording rec) return rec;
+                if (!(traj is Parsek.Reaim.ReaimedTrajectory window)) return null;
+                traj = window.Inner;
+            }
+            return null;
         }
 
         private static Recording GetNozzleGlowSplitParent(Recording rec)

@@ -371,7 +371,10 @@ namespace Parsek
             // relative-start, absolute-seed-bridge, absolute-primer-to-relative) are unaffected;
             // chain successors that fall inside one of those windows still hide for the window's
             // own physical reason.
-            bool chainSeamSpawnExempt = state.spawnedAtChainSeam;
+            // A seat dismount's EVA ghost takes the same carve-out: the parent ghost drew the kerbal
+            // in his seat until its end (GhostPlaybackLogic.ClassifyHeldDismount), so a
+            // settle would blank him between the seat and his EVA ghost.
+            bool chainSeamSpawnExempt = state.SpawnedAtContinuousSeam;
             bool withinActivationSettle = !withinUtWindow
                 && !v13ParentAnchoredDebrisExempt
                 && !chainSeamSpawnExempt

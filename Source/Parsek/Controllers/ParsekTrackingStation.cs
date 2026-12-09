@@ -39,6 +39,8 @@ namespace Parsek
         // already-tracked ghost orbits; the expensive create/destroy + stock vessel-list
         // rebuild fire only at actual boundaries regardless of cadence.
         private const float LifecycleCheckIntervalSec = 0.25f;
+        // The UT the lifecycle gate last read, for the head-crossed-a-conic-edge signal.
+        private double lastLifecycleGateUT = double.NaN;
         private const float GhostPopupWidth = 180f;
         private const float MaterializedFocusRetryDurationSec = 20.0f;
         private const float MaterializedFocusRetryIntervalSec = 0.1f;
@@ -380,7 +382,9 @@ namespace Parsek
                 try
                 {
                     shadowScene.SetFrameInputs(cachedLoopUnits, Planetarium.GetUniversalTime());
+                    long frameCostDirectorT0 = FrameCostProbe.Begin();
                     MapRender.ShadowRenderDriver.RunFrame(shadowScene);
+                    FrameCostProbe.End(FrameCostSection.Director, frameCostDirectorT0);
                 }
                 catch (System.Exception ex)
                 {
@@ -389,7 +393,22 @@ namespace Parsek
                 }
             }
 
-            if (Time.time < nextLifecycleCheckTime) return;
+            // A ghost's head crossed the edge of its applied conic this frame: the visible bounds
+            // already moved to the next conic, so run the lifecycle now (it applies that conic)
+            // instead of drawing a piece of the old orbit until the next tick (todo
+            // MAP-GHOST-ORBIT-APPLIED-ON-A-TICK). An edge, so once per crossing.
+            double previousLifecycleGateUT = lastLifecycleGateUT;
+            lastLifecycleGateUT = tsNowUT;
+            bool timerElapsed = Time.time >= nextLifecycleCheckTime;
+            bool headCrossedEdge = !timerElapsed
+                && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleGateUT, tsNowUT);
+            if (!timerElapsed && !headCrossedEdge) return;
+            if (headCrossedEdge)
+                ParsekLog.VerboseRateLimited(Tag, "ts-lifecycle-edge",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Lifecycle tick forced by a head crossing its applied conic: {0:F2} -> {1:F2}",
+                        previousLifecycleGateUT, tsNowUT),
+                    5.0);
             nextLifecycleCheckTime = Time.time + LifecycleCheckIntervalSec;
 
             GhostMapPresence.UpdateTrackingStationGhostLifecycle(cachedLoopUnits);
@@ -1099,6 +1118,9 @@ namespace Parsek
         /// </summary>
         private static VesselType ResolveVesselTypeWithFallback(IReadOnlyList<Recording> committed, Recording rec)
         {
+            // The ship's chosen type first (ruling 11).
+            if (VesselNameStore.TryGetDisplayType(rec.RecordingId, out VesselType chosen))
+                return chosen;
             if (rec.VesselSnapshot != null)
                 return GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
 
@@ -1218,9 +1240,9 @@ namespace Parsek
             if (rec.IsDebris) return AtmosphericMarkerSkipReason.Debris;
             if (rec.Points == null || rec.Points.Count == 0)
                 return AtmosphericMarkerSkipReason.NoTrajectoryPoints;
-            // Past the last recorded point the ghost rides its orbit tail (a crash or landing
-            // coast has no proto icon, so this marker is its only one): inside the tail the
-            // marker draws, past the recording's end it does not.
+            // Past the last recorded point the ghost rides its orbit tail (the marker draws there
+            // whenever the ghost has no stock icon this frame): inside the tail the marker draws,
+            // past the recording's end it does not.
             if (!GhostMapPlacementResolver.IsInsidePlacementSpan(rec, currentUT))
                 return AtmosphericMarkerSkipReason.OutsideTimeRange;
             if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
@@ -1248,11 +1270,12 @@ namespace Parsek
                     polylineOwnsPhase: Parsek.Display.GhostTrajectoryPolylineRenderer
                         .IsRenderingNonOrbitalLeg(rec.RecordingId),
                     iconSuppressed: ghostPid != 0 && GhostMapPresence.IsIconSuppressed(ghostPid),
-                    // Only read when a conic covers: a recording the terminal gate refuses (a
-                    // crash, a landing) never gets a proto icon, so the marker is its only one.
+                    // Only read when a conic covers: a recording the presence gate refuses (a
+                    // recovery, a boarding) never gets a proto icon, so the marker is its only
+                    // one. Since map icons step 9 a crash or a landing has one for its life.
                     protoIconPossible: !hasCoveringOrbitSegment
-                        || GhostMapPresence.IsTerminalStateEligibleForMapPresence(
-                            GhostMapPresence.ResolveMapPresenceEligibilityTerminal(rec, out _))))
+                        || GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(
+                            GhostMapPresence.ResolveGhostProtoPresenceTerminal(rec))))
                 return AtmosphericMarkerSkipReason.OrbitSegmentActive;
             return AtmosphericMarkerSkipReason.None;
         }
@@ -1266,8 +1289,8 @@ namespace Parsek
         /// member-handoff gap where the next member's conic covers the new effUT a few frames before
         /// the icon-drive un-suppresses) AND the recording can have a proto icon at all
         /// (<paramref name="protoIconPossible"/> false for a recording the map-presence terminal
-        /// gate refuses, e.g. a flight ending in a crash: vetoing its marker left the Tracking
-        /// Station showing no icon for the whole recorded coast). internal + pure for the xUnit
+        /// gate refuses, e.g. a flight ending in a recovery: vetoing its marker would leave the
+        /// Tracking Station showing no icon for the whole recorded coast). internal + pure for the xUnit
         /// truth table.
         /// </summary>
         internal static bool ShouldVetoMarkerForActiveOrbitSegment(
@@ -1589,6 +1612,21 @@ namespace Parsek
         internal static bool ShouldOpenSelectedGhostPopup(TrackingStationGhostSelectionInfo selection)
         {
             return selection.ShowPopup;
+        }
+
+        /// <summary>True while the ghost popup is open for the ghost vessel <paramref name="ghostPid"/>.</summary>
+        internal bool IsGhostPopupOpenForGhost(uint ghostPid)
+        {
+            return ghostPopup.IsOpen && IsGhostPopupKeyForGhost(currentGhostPopupKey, ghostPid);
+        }
+
+        /// <summary>Pure: whether a popup key (<c>ghost:&lt;pid&gt;:&lt;phase&gt;</c>) names <paramref name="ghostPid"/>.</summary>
+        internal static bool IsGhostPopupKeyForGhost(string key, uint ghostPid)
+        {
+            if (string.IsNullOrEmpty(key) || ghostPid == 0)
+                return false;
+            string prefix = "ghost:" + ghostPid.ToString(CultureInfo.InvariantCulture) + ":";
+            return key.StartsWith(prefix, System.StringComparison.Ordinal);
         }
 
         private static string BuildGhostPopupKey(

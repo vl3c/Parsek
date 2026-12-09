@@ -668,8 +668,9 @@ re-snap; the observability triad (`MapRenderTrace`/`MapRenderProbe`/`GhostRender
 **Presence-lifecycle invariants (the cutover re-homes ProtoVessel lifecycle into the scene adapter — it
 must NOT shift these):**
 
-- The **terminal-eligibility gate** `IsTerminalStateEligibleForMapPresence`
-  (`GhostMapPresence.cs:3952`/`:4997`/`:13208`) and the live-persisted-vessel-vs-ghost dedup in
+- The **terminal-eligibility gate** (`IsTerminalStateEligibleForMapPresence` then; since map icons
+  step 9 `IsTerminalStateEligibleForGhostProtoPresence`, which admits crash, landed and splashed
+  endings, see "Ground endings and split flights") and the live-persisted-vessel-vs-ghost dedup in
   `ResolveMapPresenceGhostSource` (incl. the `loopMemberInWindow` carve-out) — preserved as scene-adapter
   concerns, distinct from `LiveVesselAnchor`. (Drop them and ghosts for Destroyed/Recovered recordings
   start rendering.)
@@ -913,6 +914,41 @@ or `TracedPathTreatment`.
   (`DecideStayEllipse`, `DecideStockLineShowsAtHead`) and the run answer the arc Prefix reads
   (`DecideGhostArcDraw`), all source-gated by `MapGroupDrawGateTests`. Forward arcs and the stay
   ellipse are forward draws and never publish ownership.
+- Seam bridges (`GhostTrajectoryPolylineRenderer.SeamBridges.cs`, todo
+  MAP-SEAM-BRIDGE-SMOOTH-CURVES): `DecideSeamBridges` only finds the adjacent conic and arms; the
+  draw measures the seam on the leg's DRAWN end (`MeasureDrawnSeam`; an anchored future leg is drawn
+  at its own UT, so a live-rotation reading would see the planet's spin) and draws one cubic
+  Hermite curve (`TryBuildSeamBridgeCurve`) tangent to the leg's last drawn direction and to the
+  conic at a join `ComputeBridgeJoinLength` along it (3 x the gap plus the conic's travel over the
+  seam time gap, in [0.01, 1] x the radius), trimming the cached arc to that join
+  (`TrimArcUnderBridge`). Bands: above 45 deg skip, at most 0.1 deg (gap over radius) skip as
+  meeting, overshoot skip, else draw. Contract: `design-map-lines-by-section.md` 3.6.
+- Published heads (map icons plan step 5, todo MAP-ICON-POLYLINE-HEAD-PUBLISH;
+  `GhostTrajectoryPolylineRenderer.HeadPublish.cs`, pure math `Display/PolylineHeadMath.cs`):
+  `PublishPolylineHeads(drawFrame)` runs once per decide pass, after `ApplyHeadLegClips()` and
+  before the draw handoff (`pendingDrawsFrame`), so it reads the clip the draw will use. Per
+  recording id it stores ONE entry: the first enqueued primary head-gated leg that is clipped at
+  the head (`IsPublishedHeadDraw`: not forward, `clipHead`; a deorbit tail, the boundary-overlap
+  secondary and the forward legs never publish), or a `NoLeg` entry for a leg-less recording.
+  The point is the draw's own: the drawn bracket pair around the head inside the window
+  `ResolveLegDrawWindow` leaves, each sample transformed as `TryDrawLeg` transforms it (the live
+  body-fixed capture, or, when the conic anchor's inputs accept the leg, its inertial re-capture
+  rotated by the same slerp with the shared fraction rule `PolylineHeadMath.AnchorSlerpFraction`),
+  then the chord. It is body-relative in doubles (`Body.position + BodyRelative` is world), so
+  no ScaledSpace offset or floating origin enters it. The dictionary is cleared at the top of
+  every `LateUpdate` (before any early return), on a level load and on a game-state load, and
+  `TryGetPublishedHead(id, frame)` hands out only an entry from that same frame
+  (`StaleFrame` otherwise). The publish reads only: it writes no ownership
+  (`drewNonOrbitalLegRecordings` stays the sole source, written on an actual draw) and adds no
+  `RecordLineIntent` stamp site (`PolylineDriverWalkDeleteGateTests`). Steady state allocates
+  nothing per leg (the anchor's seam conics reuse two `Orbit` instances through `SetOrbit`); one
+  rate-limited `Polyline heads published:` summary per interval. The placement resolver carries
+  the seam as `PlacementSource.PolylineHead` / `TryResolvePolylineHead`, which takes the read
+  from its caller (a resolver call into the renderer would pull the resolver into the
+  architecture knot); the markers do not read it yet (step 6). Known edge: the draw's anchor residual guard reads float scaled lengths and
+  the publish reads doubles, so a leg exactly on the 50 km / 5% threshold can disagree for a
+  frame; the in-game cell `PolylineHeadPublish_MatchesTheDrawnHead` checks the published head
+  against the drawn line's head within 1 m.
 - The icon floor + `ghostsWithSuppressedIcon` + `IsIconSuppressed` are a KEPT PERMANENT
   fallback - the ONLY marker signal for below-atmosphere descent, off-arc / window-clamp, and
   no-bounds (loiter / terminal / atmospheric) ghosts; do not delete them.
@@ -971,8 +1007,9 @@ or `TracedPathTreatment`.
   `VesselPrecalculate.MainPhysics` -> `OrbitDriver.UpdateOrbit`; the `Update` path skips packed
   vessels), the line Postfix once per render frame. Render frames with no FixedUpdate are ordinary
   (above the physics rate) and, in a paused game, every frame.
-- While the polyline owns the leg the drive defers to stock, which propagates the raw recorded epoch
-  at the live clock: the hidden icon of a loop-shifted ghost is far from its orbit. A fresh
+- While the polyline owns the leg the drive propagates the raw recorded epoch at the live clock (it
+  deferred to stock until step 6, which does the same propagation in `DriveAtLiveClock`): the hidden
+  icon of a loop-shifted ghost is far from its orbit. A fresh
   StockConic seed (`IsDirectorDriveActive`) says which conic the Director wants, never that the
   icon has been placed on it.
 - `EnsurePlacedForReveal` is the gate, before `drawIcons`, in `director-stockconic-visible` and
@@ -988,6 +1025,306 @@ or `TracedPathTreatment`.
   ghost hidden or shown.
 - Stock draws the map node (`DrawNodes`) before the Postfix in the same `LateUpdate`, so `drawIcons`
   set on frame N shows from N + 1.
+
+### One placement record per ghost per frame (map icons step 6, 2026-12-07)
+
+- `Controllers/GhostIconPlacementPass.cs` (`[DefaultExecutionOrder(-45)]`, a DDOL `KSPAddon`,
+  FLIGHT and TRACKSTATION) runs in `LateUpdate` after the polyline decide pass (-50) and before
+  stock's `OrbitRendererBase.LateUpdate` (0). For every `ghostMapVesselPids` member it runs the line
+  branch classifier (`GhostOrbitLinePatch.ClassifyForPass`, the same branches and side effects the
+  Postfix ran), finds a pose when the branch is not a conic with its icon shown, and records one
+  `GhostIconPlacement` (`Ghost/GhostIconPlacement.cs`): `Conic`, `Placed`, `Fallback` or `Hidden`.
+- The mode rule is pure (`GhostIconPlacement.ResolveMode`): a conic branch with its icon shown is
+  `Conic`; the `terminal-visible` branch is `Conic` only when no recorded pose is at the head (a
+  recorded pose there makes it `Placed`, before the recording starts `Hidden`); every other branch
+  is `Placed` on a recorded or tail pose the writer accepted, `Hidden` before the recording, else
+  `Fallback`. The pose comes from the published polyline head while Parsek's line owns the phase,
+  else `GhostMapPlacementResolver.TryResolve` at the loop-mapped sample UT, else (flight) the ghost
+  mesh.
+- The pass writes the mode to the renderer before stock reads it: a frame that is not `Conic` sets
+  `drawMode = OFF` (the saved mode comes back on the next `Conic` frame) and the line off, never
+  `lineOpacity`; `Placed` shows `drawIcons = OBJ` and leaves the suppressed-icon set; `Fallback` and
+  `Hidden` show no stock icon. The line Postfix then enforces `line.active == (mode == Conic)` and
+  the same icons, from the pass's decision for this frame (or its own classification when the pass
+  has not seen the pid this frame).
+- `Controllers/GhostIconPlacedWriter.cs` places a `Placed` ghost: `UpdateFromStateVectors` at the
+  pose with a finite-difference velocity, nudged 0.5 m/s east when slower than that or radial (so
+  the reseed never divides by zero), rolled back to the last good elements when any reseeded element
+  is non-finite; the conic it replaced is held aside. At the start of the next pass frame, BEFORE
+  the line is classified, the held conic goes back on the vessel (`RestoreHeldConic`; an orbit
+  someone else wrote since the reseed is kept and becomes the held conic), so the classifier and
+  any reveal drive read the conic, never the carrier orbit; a `Placed` frame then reseeds again.
+  The drive Prefix re-applies the pose
+  on every physics tick of a `Placed` ghost (`TryReapplyPlaced`, a record of this frame or the one
+  before), except while the pass itself is classifying that pid.
+- A ghost that was not `Conic` last frame is put in the suppressed-icon set before it is
+  classified. A conic branch that reveals through the drive (`EnsurePlacedForReveal`) drives it then;
+  a branch that shows the icon wherever the drive put it (`terminal-visible`, and the visible body
+  frame without applied bounds) flags `RevealPending`, and on a `Conic` frame the pass drives it to
+  the live clock (`DriveRevealForPass`, with the Placed re-apply gated off for that pid), so the
+  first conic frame never shows the icon at the last placed pose. A `Placed` frame never pays for
+  that drive. The Postfix's own classification (no pass record) does not run it.
+- Overlap instance pids (`IsOverlapInstanceVesselPid`) find no pose: they replay their own cycle,
+  not the primary's, so they keep the classifier's decision (`Conic`, or `Fallback` off it) until
+  overlap groups get one icon carrier (step 10). An exception inside one ghost's placement forgets
+  its record and releases the held conic, so the Postfix falls back to the branch decision for
+  that frame (`place-error`, Warn rate limited); the other ghosts are placed. The pass logs a mode change only (`IsLoggedChange`: mode,
+  pose kind, branch) and its summary through a composed rate-limited line, so a steady frame builds
+  no log string.
+- The drive Prefix never returns `true` for a ghost: the traced-suppress, degenerate-orbit and
+  no-bounds paths propagate at the live clock themselves (`DriveAtLiveClock`) and a non-finite
+  result keeps the driver's last pose, so stock never removes a ghost's orbit driver for a NaN
+  orbit.
+- The plain marker (`ShouldDrawNonProtoMarkerForGhost`) draws exactly on a `Fallback` frame when the
+  pid has a record for this frame (`GhostIconPlacement.ShouldDrawPlainMarker`), and keeps the legacy
+  decision without one (a flight ghost with no map vessel). A vessel with no committed recording
+  behind its pid (a flight chain ghost) finds no pose, so off its conic it is `Fallback`. One record per frame is
+  one icon per ghost per frame.
+- `Patches/GhostIconStockMarksPatch.cs`: `GhostTargetApproachMarksPatch` (Prefix / Finalizer on the
+  private `OrbitTargeter.UpdateNodesAndVectors`) hides the closest-approach marks of a targeted
+  ghost whose fresh record is not `Conic` (they would sit on a conic nobody draws);
+  `GhostIconPlacedFadePatch` (Postfix on `OrbitRendererBase.SplineOpacityUpdate`) re-runs stock's
+  zoom fade for a `Placed` ghost against the planet's radius instead of the hidden conic's
+  semi-major axis, so the icon fades with the planet rather than with an orbit it is not on.
+- The situation (`GhostMapSituationPolicy.ResolveForVessel`) reads the record's altitude for the
+  inside-atmosphere test when the record has a pose (`GhostIconPlacement.ResolveInsideAtmosphere`),
+  else the orbit's own altitude; it no longer reads `staticPressurekPa`, which stock does not
+  refresh for an unloaded ghost.
+- The map render tracer reads the record too (`design-map-ts-render-tracer.md` Appendix A,
+  `MapRenderProbe.cs`): `polyline-orbit-overlap` does not raise on a `Placed` icon, and a `Placed`
+  icon's position is checked against the record's pose (`PLACED-OFF-POSE` on `icon-off-orbit`),
+  never against its carrier orbit, and the `body-orbit` truth line keys a `Placed` frame on its
+  body alone, since the carrier's elements change every frame. Its `icon-teleport` check across
+  `Placed` frames (map icons step 6b) bounds a step by the pose history and the escape speed, never
+  by the carrier's speed (which holds the step itself), and reads the record's `SampleUT` (the
+  recorded-clock instant of the pose, NaN without one) to skip a loop wrap; the orbit lens
+  summaries count a `Placed` frame as `skip.placed-icon`.
+- The diagnostics carry the record's mode as a token (`GhostIconPlacement.ModeToken`: `conic`,
+  `placed`, `fallback`, `hidden`, `none` without a record): the map geometry dump's
+  `ghosts[].icon.mode` and the render composition manifest's `DWELL.iconMode`, which stands the
+  RC-OWN blank-icon WARN down for a `placed` dwell (`design-autotest-render-composition.md`).
+
+### The stock line of a conic under the ground (map icons step 7, 2026-12-08)
+
+- The line rule (`GhostIconPlacement.ResolveLineRule`, todo MAP-ICON-STOCK-LINE-UNDERGROUND): the
+  stock line of a ghost map vessel shows only when its conic's low point is above the surface
+  (`IsLowPointAboveSurface`: `sma * (1 - ecc) > radius`; a hyperbola's low point is its periapsis
+  too; non-finite reads underground) or the arc clip draws the recorded window this frame. The
+  placement pass asks the clip only for an underground low point, through
+  `GhostOrbitArcPatch.PredictClipThisFrame`, which runs the arc Prefix's own plan
+  (`PlanArcClip`: visible bounds, not parabolic, plan `Sample`) and anomaly resolve
+  (`OrbitArcSampler.TryResolveArcAnomalies`), and requires the draw mode stock will read
+  (`REDRAW_AND_RECALCULATE`) and a line opacity above 0 (`StockLineOpacity`, a field ref to the
+  protected `lineOpacity`): stock's `DrawOrbit` runs `UpdateSpline` only then.
+- The record carries the rule (`LineRule`: `NotAsked`, `AboveSurface`, `Clipped`,
+  `HeldUnderground`, and `Carrier` from step 8). A conic branch with `HeldUnderground` is not a conic for the mode rule
+  (`IsConicAfterLineRule`), so the frame takes the pose rule of any frame off the conic
+  (`ResolveMode`): `Placed` on a recorded or tail pose (the stock icon at that pose), `Hidden`
+  before the recording or outside a loop window, else `Fallback` (no stock icon; the plain
+  marker draws where the placement resolver can place it). The stock icon never rides a conic
+  whose line is held, so the one record still decides line, stock icon and marker together, and
+  the pass hides the line by `drawMode = OFF` (never `lineOpacity`) as for any frame off the
+  conic. Past the end of a ghost seeded on its terminal orbit there is no recorded pose and no
+  recorded arc, so such a held frame shows no line and no stock icon; step 6 drew that whole
+  conic through the planet.
+- Backstop: the arc Prefix stamps the frame of every successful clip (`lastClipFrames`, cleared on
+  a scene change); the line Postfix holds an active line whose live conic is underground and was
+  not clipped on this frame (`ShouldHoldLineAtDraw`) and Warns `Stock line held at draw:` (30 s
+  rate limit per pid) when the line would have been visible. It should never fire; S1.7 forbids
+  it. No `RecordLineIntent` stamp site was added.
+- The forward pass's current arc (`ShouldForwardDrawCurrentArc`) is drawn exactly when the stock
+  line is not shown this frame. The run-arc selection at -50 runs before the record exists, so it
+  keeps the head's arc (`IsHeadOnArc`, half-open) tagged with the ghost pid (`currentArcPid`), and
+  the draw at `onPreCull` reads this frame's record (`IsStockLineShownByPlacement`: no record or
+  `Conic` means shown) and skips the arc when stock shows the line. A ghost with no map vessel
+  (pid 0) keeps the terminal-eligibility key. The stay test's `NoMapVesselEver` read is unchanged.
+
+### Whole-life ghost map vessels (map icons step 8, 2026-12-08)
+
+- The `Placed` source (`TrackingStationGhostSource.Placed`, todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS):
+  when every conic source of `ResolveMapPresenceGhostSource` declines, a caller that opts in
+  (`allowPlacedSource`: the flight pending create, the flight ghost-created handler, the flight
+  Placed mode pass and both Tracking Station lifecycle resolves) gets `Placed` instead of `None`
+  when the ghost is inside its life and the decline reason is not a presence refusal
+  (`DecidePlacedPresence`, `Ghost/GhostMapPresence.PlacedSource.cs`). Every other caller (overlap
+  instances, high warp, the startup create, the pure predicates) resolves byte-identically.
+- The one life rule (`IsInsideGhostLife`): from `PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`
+  on, inside the points or on the orbit tail (`GhostPlaybackLogic.IsInsidePointsOrTail`), the plain
+  marker's own time gate. Presence refusals that hold inside the life
+  (`IsPresenceRefusalReason`): before activation, chain continued, terminal spawn superseded, body-fixed
+  primary unavailable (debris), and the two active Re-Fly holds. The gates before the conic phases
+  (debris, playback toggle, suppressed, materialized, live anchor double, the terminal gate,
+  the transfer member descent continuation) still return `None`; since step 9 the terminal gate
+  refuses only an ending that leaves no flight to show (next section).
+- The create (`CreateGhostVesselFromPlacedPoint`) builds the map vessel on a carrier orbit seeded
+  from the recorded point at the head (the last point on the orbit tail), through the same
+  suppression gates and world resolution as the state-vector create, with the Placed writer's
+  0.5 m/s east nudge for a still or radial velocity (`GhostIconPlacement.ComputeCarrierSeedVelocity`,
+  shared with `GhostIconPlacedWriter`), so a ghost on the pad gets a finite orbit. Its pid joins
+  `placedCarrierGhostPids`. The line rule of a carrier pid is `Carrier` (`ResolveLineRule`'s fourth
+  input; `IsConicAfterLineRule` false), so a conic branch over a carrier is never `Conic`: the
+  frame takes its pose (`Placed`, else `Fallback`). The line Postfix keeps a carrier pid's line and
+  icon off when the pass has no record for it this frame (`ResolveRendererState`'s `carrierOrbit`).
+- Mode switches instead of removals (audit A F7, `Ghost/GhostMapPresence.PlacedModes.cs`): the
+  removals R1 (flight no covering segment: `gap-between-orbit-segments`, `left-orbit-segments`), R2
+  (flight `below-state-vector-threshold`) and R4 to R7 (Tracking Station `tracking-station-expired`,
+  `tracking-station-state-vector-expired`, `below-state-vector-threshold`,
+  `gap-between-orbit-segments`; `IsWithinLifeChurnRemovalReason`) re-resolve with `Placed` allowed
+  and, on `Placed`, keep the vessel (`MarkGhostVesselPlaced`: pid into the carrier set, stale conic
+  bounds dropped, one Info `Map ghost mode switch: ... conic -> placed` line). Flight keeps Placed
+  vessels in `flightPlacedMapVessels`; the always-run `RunFlightMapPlacedModePass` re-resolves each
+  every frame and applies the conic (Segment, TerminalOrbit, EndpointTail through
+  `UpdateGhostOrbitForRecording`, with the re-aim covering segment) or the state-vector orbit in
+  place (`ClearGhostVesselPlaced`, `placed -> conic`), or removes it when the life ended (re-queued
+  only for an active Re-Fly hold). The Tracking Station keeps them in
+  `trackingStationPlacedTrajectories`; `RefreshTrackingStationGhost` routes a Placed index to
+  `RefreshTrackingStationPlacedGhost`, which hands a terminal-orbit head to the create loop of the
+  same tick (`placed-to-terminal-orbit`), since that scene drives a terminal-orbit vessel with no
+  stored bounds (since step 9 it switches in place, next section). `continuation-taken-over` and
+  the loop window teardown still remove; the flight chain re-point is a mode switch since step 9.
+- The vessel, its pid, name and type never change across a switch, so nothing keyed on them needs
+  a refresh; the target, focus and the Tracking Station row survive a gap or a threshold crossing.
+  The name / type refresh of PR 3072 (`RefreshGhostProtoNamesAndTypes`) runs at the step 9 chain
+  re-point, the first switch that changes the recording behind a vessel.
+- A Placed ghost has a ghost pid, so it joins the Director's population (`ShadowRenderDriver.RunFrame`
+  walks `GhostMapSceneBase.GhostPids`, which is `ghostMapVesselPids`): an ascent or an orbit-transfer
+  burn that used to be a pid-0, proto-less recording drawn by the Driver walk now has its
+  non-orbital leg drawn through the owned TracedPath path (`TracedPathTreatment.TryDrawOwnedLeg`).
+  The legs drawn must be the same; the readings owed are AIR-1 and V22M with `line-blink` 0.
+- The stores (`placedCarrierGhostPids`, `flightPlacedMapVessels`, `trackingStationPlacedTrajectories`)
+  are cleared with each ghost map vessel, by `RemoveAllGhostVessels`, `ResetForTesting` and
+  `ResetBetweenTestRuns`, and the two index-keyed ones shift with the committed list
+  (`ShiftIndexKeyedPresence`).
+
+### Ground endings and split flights (map icons step 9, 2026-12-08)
+
+- The presence gate (todo MAP-ICON-GROUND-ENDINGS) is `IsTerminalStateEligibleForGhostProtoPresence`
+  over the recording's OWN ending (`ResolveGhostProtoPresenceTerminal`; a linked old tip reads as a
+  chain middle, null): open, Orbiting, Docked, SubOrbital, Landed, Splashed and Destroyed pass;
+  Recovered, Boarded, Disassembled and an ending this build does not know are refused. Its five
+  readers: `TryDecideMapPresenceTerminalGate` (the resolver), the flight ghost-created gate
+  (`HandleFlightGhostCreatedMapPresence`), the Tracking Station marker veto (`protoIconPossible`),
+  the polyline's stay read (`read.NoMapVesselEver`) and the forward arc's pid-0 branch
+  (`ShouldForwardDrawCurrentArc`). The chain-terminal borrow
+  (`ResolveMapPresenceEligibilityTerminal`) and `IsTerminalStateEligibleForMapPresence` are gone; the
+  chain SEGMENT borrow (`ResolveMapPresenceChainSegments`) stays. The terminal-orbit fallback and the
+  chain-tip vessel (`ShouldCreateGhostMapVesselForChainTip`) keep
+  `IsTerminalStateEligibleForTerminalOrbitMapPresence`: a ground ending has no orbit to carry them.
+- A Landed or Splashed ending's life includes its surface hold, last sample to its end
+  (`IsInsideSurfaceHold`, the placement resolver's own window). A ghost whose real vessel is still
+  to spawn past its end (warp-deferred or held) keeps its map vessel: an Orbiting ending on its end
+  conic (`ShouldRetainMapConicForTerminalRealSpawn`), a Landed or Splashed one Placed at its final
+  pose (`ShouldHoldPlacedForTerminalRealSpawn` -> `TryHoldPlacedForTerminalRealSpawn`, pid in
+  `placedFinalPoseHoldPids`, released when the life resumes or the vessel goes). The placement pass
+  turns a `PastEnd` frame into the final recorded pose (end UT, then last sample;
+  `ShouldPlaceAtFinalPose`, `ResolveFinalPoseUTs`) for a held ghost only. A terminal-branch ghost
+  whose line is held underground past its end keeps Fallback (the plain marker where the resolver
+  places it), because its last recorded point is stale once the clock passes the end.
+- One map vessel per chain. Flight: when a later chain member is to get a map vessel and the earlier
+  member owns a live one, the vessel moves to the new member in place
+  (`TryRepointChainMapVessel`, pure `DecideChainRepoint`): the old index keys are dropped, the vessel
+  is tracked under the new index and chain owner, the new member's source is applied as a mode
+  switch (Placed, conic or state vector), `RefreshGhostProtoNamesAndTypes("chain-repoint")` runs
+  once, and one Info `Chain map vessel re-pointed:` line is written. A loop replay, or a source a
+  create would refuse, keeps the remove and create (`RemoveAndCreate`). Tracking Station: the live
+  resolves (lifecycle create, startup create, Placed refresh) pass `oneOwnerPerChain`, so a chain
+  member past its own end whose later member took the vessel over
+  (`TryDecideSuccessorTookOverPastEnd`) resolves `None` with `chain-continued` instead of borrowing
+  the later member's coast; the direct wrapper keeps the old answer for the pure cells. The
+  Tracking Station re-points too: the refresh holds the removal of a branch-0 chain member past
+  its own end while a later member of its chain has no vessel
+  (`ShouldDeferTrackingStationChainRemoval`, `TakeDeferredTrackingStationChainRemovals`; never for
+  a loop replay or `placed-to-terminal-orbit`), the create loop of the same tick hands that vessel
+  to the later member in place when its source is one a create accepts
+  (`TryRepointTrackingStationChainGhost`, the same `DecideChainRepoint` and mode switch, Info
+  `Chain map vessel re-pointed (tracking station):`), and a held removal no member took over is
+  applied after the loop with its own reason. The same Vessel keeps its pid, row selection, map
+  focus and target. The split-vs-unsplit parity table (`ChainSplitParityTests`)
+  pins equal icon count and position for a crash, a landing, an orbit and a transfer.
+- The Tracking Station `Placed -> terminal orbit` hand-off switches in place
+  (`TryApplyTerminalOrbitInPlace`: the seed orbit applied to the same vessel, its conic bounds
+  cleared), falling back to `placed-to-terminal-orbit` when no seed resolves.
+- The per-recording end spawn (`ParsekFlightSpawnHost.SpawnVesselOrChainTip`, non-chain branch)
+  captures the ghost map vessel's target and map focus before the spawn
+  (`CaptureFlightSpawnHandoffState`, FlightGlobals read in a `NoInlining` core) and, when a fresh pid
+  spawned (`ShouldRestoreFlightSpawnHandoff`), restores them on the spawned vessel
+  (`RestoreFlightSpawnHandoffState`, reason `end-spawn`).
+
+### Loop groups: one icon per replayed vessel (map icons step 10, 2026-12-08)
+
+- One icon per replayed vessel (todo MAP-ICON-LOOP-GROUPS). The placement pass
+  (`GhostIconPlacementPass.DecideCarriers`, before any placement of the frame) describes every
+  recording-index ghost through `GhostMapPresence.TryDescribeIconCarrierMember` (in window or not,
+  over `ResolveTrackingStationSampleUT`, and its group key) and hands the set to the pure
+  `GhostIconCarrier.Decide`. A group is a loop replay's chain (`chain:<id>`) or, for a loop unit
+  with a descent trigger, the unit's descent members (`descent:<owner>`; `ResolveGroupKey`, a
+  `GroupKey` value spelled that way only in the log lines, so the per-frame decision builds no
+  string; `Decide` works in a tally dictionary the pass owns and clears, and the pass skips it when
+  no member is grouped or out of its window); a non-looped ghost and an ungrouped loop member are their own group. The carrier is the in-window
+  descent carrier (`ResolveIconCarrierDescentIndex`, the flight engine's own
+  `ResolveFlightDescentIconCarrier`) when it is in the group, else the highest in-window index.
+  Every other member gets a visibility: `LoopHidden` out of its window, `CarrierHidden` in its
+  window but not the carrier. A list-hidden member is placed `Hidden` (`BuildHiddenRecord`, branch
+  `loop-hidden` / `carrier-hidden`), and its visibility rides on the `GhostIconPlacement` record
+  (`IsListHidden(pid)`). Overlap cycles are not grouped: each cycle is its own copy.
+- A loop member outside its window keeps its map vessel. Flight passes 2 and 3 and the placed-mode
+  pass call `KeepMapGhostHiddenOutOfLoopWindow` (VerboseRateLimited `Loop member map vessel kept
+  hidden:`, its rate key cached per index and its text built only when written, so the per-tick
+  call allocates nothing) where they used to tear the vessel down and requeue it every cycle; the Tracking Station
+  refresh does the same for a `mission-loop-out-of-window` reason (`IsLoopOutOfWindowReason`). The
+  vessel keeps its pid, so a target or a row selection is not lost by a cycle. A member out of its
+  window at scene load is still not created until its window opens.
+- In flight the engine destroys a loop unit member's ghost mesh at its window exit (and rebuilds it
+  at a cycle change), and its `OnGhostDestroyed` used to remove the map vessel before any pass saw it
+  out of window (GS-13 `2026-12-08_1323`, V23M `_1328`). The destroy now carries why
+  (`GhostLifecycleEvent.LoopHide`: `OutOfWindow` from `HideUnitMemberOutsideWindow`, `CycleRebuild`
+  from the cycle change, `None` from every other destroy), and
+  `HandleFlightGhostDestroyedMapPresence` keeps the vessel when pure
+  `ShouldKeepMapVesselOnGhostDestroyed` holds: an `OutOfWindow` hide the map clock also reads as out of
+  window (so the placement pass shows it Hidden; an in-window engine hide such as a descent hand-off
+  still removes it), or a `CycleRebuild`, while the recording plays and no Re-Fly session suppresses
+  it (Verbose `Loop member map vessel kept at ghost destroy:` / `not kept at ghost destroy:`). The
+  index joins `flightLoopKeptMapVessels`; the next window's ghost create re-shows the same vessel and
+  forces the reseed (`TryReshowLoopKeptMapVessel`, Verbose `re-shown at ghost create:`); the always-run
+  sweep (`RunFlightLoopKeptMapVesselSweep`, pure `DecideLoopKeptMapVesselRelease`) removes it once the
+  keep stops holding: `loop-ended` (no unit member any more), `playback-disabled`, `session-suppressed
+  subtree` (Info `Kept loop member map vessel released:`). Empty set, no work. A Recordings-tab loop
+  needs none of this: the engine keeps its ghost through the pause and reuses it at the next cycle.
+- One map vessel per looped chain. Step 9's chain re-point (`DecideChainRepoint`) kept the remove and
+  re-create for a loop replay, because then every member's vessel was rebuilt at each window anyway;
+  with the keep it re-points a loop replay too, on the new member's loop epoch shift (only the
+  loop-aware pending create resolves it, so the ghost-created handler still defers a loop member).
+  Inputs from `ResolveChainRepointLoopInputs`: whether either side replays on a loop clock
+  (`IsLoopReplayIndex`), whether the owner is in its loop window (the placement pass's clock), and
+  whether the new member is later in the chain. An owner kept out of its window, or an earlier owner
+  still in it, hands the vessel over; an owner still in its window keeps it from an earlier member
+  (`Wait`: the new member stays pending, VerboseRateLimited `Chain map vessel re-point waits:`), so
+  the icon stays on the highest in-window piece, the carrier rule. The cut keeps one pid, the cycle's
+  last piece keeps it Hidden through the pause, and the next cycle's first piece takes it back
+  (`Chain map vessel re-pointed: ... loop=True ownerInWindow= loopShift=`). The Tracking Station does
+  the same in its create loop: `TryRepointTrackingStationChainGhost` takes, for a loop replay with no
+  deferred removal, the vessel another chain member keeps (`FindTrackingStationLoopChainOwner`, a member
+  out of its window first), now seeded on the loop epoch shift. The nav target and the map focus
+  survive the cuts; in the pause the group shows no copy, so the hand-off rule below still clears them.
+- A list-hidden ghost leaves the stock lists. `Patches/GhostListHiddenPatch.cs`: a Prefix on
+  `SpaceTracking.ConstructUIList` removes it from `trackedVessels` (the field only that method reads),
+  and a Postfix on `MapViewFiltering.CountVessels` takes it out of its filter bucket
+  (`ResolveFilterBucket` mirrors stock's switch, `SubtractHidden` floors at 0). When the list-hidden
+  set changes, the pass rebuilds the Tracking Station list and calls `MapViewFiltering.RefreshCounts`
+  (`RefreshStockLists`). The map focus cycle needs no change: `PlanetariumCamera.targets` never
+  holds a ghost map vessel.
+- Hand-off. A pid entering list-hidden is checked for the nav target and the map camera focus
+  (`HandOffFocusFromListHiddenGhost`, pure `DecideHiddenHandoff`): with a carrier in the group the
+  target and focus move to the carrier (`icon-carrier-handoff`), otherwise the target is cleared and
+  the camera retargets as for a dying ghost. The Tracking Station selected row is not moved.
+- Log lines: `Icon carrier: group= carrier=pid previous= descentCarrier=` (Verbose, on a change),
+  `Icon carrier: group= has no member in window`, `List-hidden ghosts changed: scene= entered=
+  left= now=`, `Hidden ghost handoff:` (Info), `Tracking Station list built: vessels= rows=
+  ghostsHidden=`, `Map filter counts: N list-hidden ghost(s) taken out`, and the pass summary's
+  `loopHidden= carrierHidden= contestedGroups=`. Gates: `GhostIconCarrierTests`,
+  `FlightMapPassPhaseTests`, `LoopMapVesselKeepTests`, `TrackingStationChainRepointTests`, the
+  in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow` (H23), and the GS-13 / V23M
+  re-point, carrier (`previous=-` only) and kept-hidden requirements, SLM-2's kept pause.
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 
@@ -1067,6 +1404,9 @@ orbit" holds between groups.
 - Only the part ahead of the head draws: the forward run's window is `[head, group stop]`, traced
   legs are drawn from the head on (the head leg clipped through the run's stored answer), forward
   arcs from the head on (sample UTs kept from sampling), and seam bridges inside the group only.
+  A seam bridge is one smooth curve from the leg's drawn end to a point on the conic, tangent to
+  both, its length scaled by the gap, measured where the leg is drawn (todo
+  MAP-SEAM-BRIDGE-SMOOTH-CURVES; contract `design-map-lines-by-section.md` 3.6).
 - A stay (an orbit the ghost stays in, bound and clear) is a full ellipse: stock's line when it
   shows at the head (the arc Prefix draws it whole while the live orbit is the stay's conic), else
   the forward pass's own ellipse from the stay's stored elements (`DecideStayEllipse`, with
@@ -1203,14 +1543,14 @@ therefore resolve their segment list through `EffectiveState.EffectiveTipRecordi
 - `state-vector-fallback` stays the fallback of last resort, unchanged. It is now
   reached only when neither the recording nor its effective tip offers a segment
   covering the UT.
-- The ENDING travels with the orbit. A recording that borrows its tip's segments
-  is map-eligible only if the tip's terminal is
-  (`ResolveMapPresenceEligibilityTerminal`, read by both terminal gates), so the
-  climb HEAD of a split crash flight is refused exactly like the unsplit flight
-  and the Destroyed TIP, instead of drawing a stock map vessel down to the impact.
-  A member with segments of its own keeps its own terminal. The Tracking Station
-  marker veto (`ShouldVetoMarkerForActiveOrbitSegment`) does not fire for a
-  recording that gate refuses, since no proto icon can represent it.
+- The ENDING no longer travels with the orbit (map icons step 9). Until then a
+  recording that borrowed its tip's segments was map-eligible only if the tip's
+  terminal was (`ResolveMapPresenceEligibilityTerminal`), so the climb HEAD of a
+  split crash flight was refused like the unsplit flight. Since step 9 the unsplit
+  crash flight keeps a map vessel, so the HEAD keeps its own ending and the one
+  vessel per chain comes from the chain owner rule ("Ground endings and split
+  flights"). The Tracking Station marker veto (`ShouldVetoMarkerForActiveOrbitSegment`)
+  still does not fire for a recording the presence gate refuses.
 
 The routing is mirrored on both consumers of the same resolution: the flight-map
 path and the Tracking Station path share `ResolveMapPresenceGhostSource`, and the

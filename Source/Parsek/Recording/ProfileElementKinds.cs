@@ -113,6 +113,10 @@ namespace Parsek
         Clear,
         InAir,
         SubSurface,
+        /// <summary>A measured periapsis inside the surface's radius margin on a body with air:
+        /// under the floor either way (under the surface or in the air), so falling, with the
+        /// depth unknown (section 4.8.1). No rule that reads an in-air periapsis takes it.</summary>
+        UnderFloor,
     }
 
     /// <summary>Stock's three orbit kinds, projected from the two axes (section 4.3).</summary>

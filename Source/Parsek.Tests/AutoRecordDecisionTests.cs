@@ -23,6 +23,67 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void EvaluateAutoRecordLaunchDecision_PostSwitchWatchOwns_SkipsToTheWatch()
+        {
+            var decision = ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision(
+                isRecording: false,
+                isActiveVessel: true,
+                fromSituation: Vessel.Situations.LANDED,
+                autoRecordOnLaunchEnabled: true,
+                lastLandedUt: 0,
+                currentUt: 10,
+                landedSettleThreshold: 5.0,
+                suppressForTimeJumpTransient: false,
+                postSwitchWatchOwnsActiveVessel: true);
+
+            Assert.Equal(ParsekFlight.AutoRecordLaunchDecision.SkipPostSwitchWatchOwns, decision);
+        }
+
+        [Theory]
+        [InlineData(true, true, false)]
+        [InlineData(false, true, true)]
+        [InlineData(false, false, false)]
+        public void EvaluateAutoRecordLaunchDecision_EarlierGuardsWinOverPostSwitchWatch(
+            bool isRecording, bool isActiveVessel, bool timeJump)
+        {
+            var decision = ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision(
+                isRecording: isRecording,
+                isActiveVessel: isActiveVessel,
+                fromSituation: Vessel.Situations.LANDED,
+                autoRecordOnLaunchEnabled: true,
+                lastLandedUt: 0,
+                currentUt: 10,
+                landedSettleThreshold: 5.0,
+                suppressForTimeJumpTransient: timeJump,
+                postSwitchWatchOwnsActiveVessel: true);
+
+            var expected = isRecording
+                ? ParsekFlight.AutoRecordLaunchDecision.SkipAlreadyRecording
+                : timeJump
+                    ? ParsekFlight.AutoRecordLaunchDecision.SkipTimeJumpTransient
+                    : ParsekFlight.AutoRecordLaunchDecision.SkipInactiveVessel;
+            Assert.Equal(expected, decision);
+        }
+
+        [Theory]
+        // armed, watchPid, tracked, activePid, hasTree, activeRecId, expected
+        [InlineData(true, 42u, true, 42u, true, null, true)]
+        [InlineData(true, 42u, true, 42u, true, "", true)]
+        [InlineData(false, 42u, true, 42u, true, null, false)]
+        [InlineData(true, 42u, false, 42u, true, null, false)]
+        [InlineData(true, 42u, true, 43u, true, null, false)]
+        [InlineData(true, 0u, true, 0u, true, null, false)]
+        [InlineData(true, 42u, true, 42u, false, null, false)]
+        [InlineData(true, 42u, true, 42u, true, "rec-1", false)]
+        public void PostSwitchWatchOwnsLaunchStart_TruthTable(
+            bool armed, uint watchPid, bool tracked, uint activePid, bool hasTree,
+            string activeRecordingId, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.PostSwitchWatchOwnsLaunchStart(
+                armed, watchPid, tracked, activePid, hasTree, activeRecordingId));
+        }
+
+        [Fact]
         public void EvaluateAutoRecordLaunchDecision_NonActiveVessel_SkipsInactiveVessel()
         {
             var decision = ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision(

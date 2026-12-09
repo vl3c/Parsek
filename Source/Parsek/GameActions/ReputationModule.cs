@@ -107,7 +107,9 @@ namespace Parsek
             // Rule 4 (committed-value rule plan section 2.3): a loss with a committed cost
             // captured ahead of it stops at the reserved floor, the rest is a debt (post-curve
             // units). With none, reputation may go negative, as stock lets it.
-            bool exempt = IsReputationCostRow(action) || action.Type == GameActionType.StockPoolAdjustment;
+            // A live-only cheat loss is applied as stock applied it, like an adjustment.
+            bool exempt = IsReputationCostRow(action) || action.Type == GameActionType.StockPoolAdjustment
+                || IsLiveOnlyLoss(action);
             double floor;
             if (!exempt && floorState.TryGetLossFloor(action, out floor))
             {
@@ -161,12 +163,22 @@ namespace Parsek
                     || action.RepPenaltySource == ReputationPenaltySource.StrategyConverter);
         }
 
-        /// <summary>A loss nobody reserves for (plan 2.3): crew-death and "other" penalties.</summary>
+        /// <summary>A loss nobody reserves for (plan 2.3): crew-death, "other" and live-only
+        /// cheat penalties.</summary>
         internal static bool IsFloorLimitedLoss(GameAction action)
         {
             return action != null && action.Type == GameActionType.ReputationPenalty
                 && (action.RepPenaltySource == ReputationPenaltySource.KerbalDeath
-                    || action.RepPenaltySource == ReputationPenaltySource.Other);
+                    || action.RepPenaltySource == ReputationPenaltySource.Other
+                    || action.RepPenaltySource == ReputationPenaltySource.LiveOnly);
+        }
+
+        /// <summary>A live-only cheat reputation loss (owner ruling 2026-12-07): applied in full,
+        /// never stopped at a reserved floor, as the pool adjustment it replaces was.</summary>
+        internal static bool IsLiveOnlyLoss(GameAction action)
+        {
+            return action != null && action.Type == GameActionType.ReputationPenalty
+                && action.RepPenaltySource == ReputationPenaltySource.LiveOnly;
         }
 
         /// <inheritdoc />
@@ -311,6 +323,21 @@ namespace Parsek
 
         private void ProcessRepEarning(GameAction action)
         {
+            // A live-only cheat gain (owner ruling 2026-12-07) holds what stock applied: post-curve
+            // off the pool's own change (a debug console set runs no curve at all), so it is
+            // applied as stored, never curved again.
+            if (action.RepSource == ReputationSource.LiveOnly)
+            {
+                float applied = action.NominalRep;
+                action.EffectiveRep = applied;
+                runningRep += applied;
+                ParsekLog.Verbose(Tag,
+                    $"RepEarning (LiveOnly, as applied) at UT={action.UT.ToString("F1", IC)}: " +
+                    $"effective={applied.ToString("F2", IC)}, runningRep={runningRep.ToString("F2", IC)}" +
+                    $" (reason={action.IncomeReason ?? "null"})");
+                return;
+            }
+
             // A strategy conversion leg earns its cause's share (design 3.15 step 7; 1 elsewhere).
             float nominal = action.NominalRep * action.ConversionShare;
             var result = ApplyReputationCurve(nominal, runningRep);
@@ -347,6 +374,9 @@ namespace Parsek
             // sources are captures of what stock already applied; every other source
             // carries a NOMINAL amount and must be curved.
             //
+            // LiveOnly is the FOURTH: a cheat's reputation loss read off the
+            // ReputationChanged(Cheating) event (owner ruling 2026-12-07), what stock applied.
+            //
             // ReputationPenaltySource.StrategyConverter DELIBERATELY DOES NOT MATCH HERE.
             // That source is the QUERY family's debit leg and carries the query's
             // PRE-curve effect delta - the argument stock's
@@ -357,7 +387,8 @@ namespace Parsek
             // swept in.
             if (action.RepPenaltySource == ReputationPenaltySource.Strategy
                 || action.RepPenaltySource == ReputationPenaltySource.KerbalDeath
-                || action.RepPenaltySource == ReputationPenaltySource.ContractDecline)
+                || action.RepPenaltySource == ReputationPenaltySource.ContractDecline
+                || action.RepPenaltySource == ReputationPenaltySource.LiveOnly)
             {
                 float effective = -action.NominalPenalty; // already-effective (negative)
                 action.EffectiveRep = effective;

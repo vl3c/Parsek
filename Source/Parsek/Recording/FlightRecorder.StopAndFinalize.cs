@@ -49,6 +49,7 @@ namespace Parsek
                 StartSituation = StartSituation,
                 LaunchSiteName = LaunchSiteName
             };
+            capture.RecordedVesselName = capture.VesselName;
             // Clear after first capture — prevents chain children from inheriting root's rewind save
             RewindSaveFileName = null;
 

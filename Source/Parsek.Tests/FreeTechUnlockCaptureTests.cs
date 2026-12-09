@@ -409,5 +409,187 @@ namespace Parsek.Tests
             Assert.Contains(GiftTech, KspStatePatcher.BuildCommittedTechUnlockIdsForPatch(Ledger.Actions, 7000.0));
             Assert.DoesNotContain(GiftTech, KspStatePatcher.BuildCommittedTechUnlockIdsForPatch(Ledger.Actions, 4000.0));
         }
+
+        // ================================================================
+        // CHEAT-MAX-TECH-PRELEDGER-PARTS: Max tech over an already researched node
+        // ================================================================
+
+        private const string PreLedgerTech = "basicRocketry";
+
+        private static AvailablePart Part(string name, string tech) =>
+            new AvailablePart { name = name, TechRequired = tech };
+
+        /// <summary>What stock's UnlockProtoTechNode writes with entry purchase required
+        /// (decompiled 1.12.5): a NEW Available node with no parts bought.</summary>
+        private static ProtoTechNode StockReplacementNode(string techId) =>
+            new ProtoTechNode
+            {
+                techID = techId,
+                state = RDTech.State.Available,
+                scienceCost = 5,
+                partsPurchased = new List<AvailablePart>()
+            };
+
+        // catches: the prefix keeping a reference to the list stock is about to orphan instead
+        // of a copy, and a locked or empty node arming a restore.
+        [Fact]
+        public void BuildPrefixState_CopiesOnlyAnAvailableNodesPurchasedParts()
+        {
+            var booster = Part("solidBooster.sm", PreLedgerTech);
+            var live = new ProtoTechNode
+            {
+                techID = PreLedgerTech, state = RDTech.State.Available,
+                partsPurchased = new List<AvailablePart> { booster }
+            };
+
+            var state = FreeTechUnlockCapturePatch.BuildPrefixState(PreLedgerTech, live);
+            live.partsPurchased.Clear();
+
+            Assert.True(state.Armed);
+            Assert.True(state.WasAvailable);
+            Assert.Same(booster, Assert.Single(state.PurchasedBefore));
+
+            Assert.Null(FreeTechUnlockCapturePatch.BuildPrefixState(GiftTech, null).PurchasedBefore);
+            Assert.False(FreeTechUnlockCapturePatch.BuildPrefixState(GiftTech, null).WasAvailable);
+            var unavailable = new ProtoTechNode
+            {
+                techID = GiftTech, state = RDTech.State.Unavailable,
+                partsPurchased = new List<AvailablePart> { Part("x", GiftTech) }
+            };
+            Assert.Null(FreeTechUnlockCapturePatch.BuildPrefixState(GiftTech, unavailable).PurchasedBefore);
+            var noParts = new ProtoTechNode { techID = GiftTech, state = RDTech.State.Available };
+            Assert.Null(FreeTechUnlockCapturePatch.BuildPrefixState(GiftTech, noParts).PurchasedBefore);
+        }
+
+        // catches: a restore that duplicates a part stock (or bypass-entry-purchase) already
+        // listed, that writes into a node the call did not leave Available, or that runs
+        // without a prefix.
+        [Fact]
+        public void RestorePurchasedParts_PutsBackOnlyWhatTheNewNodeLacks()
+        {
+            var booster = Part("solidBooster.sm", PreLedgerTech);
+            var engine = Part("liquidEngine.v2", PreLedgerTech);
+            var state = FreeTechUnlockCapturePatch.BuildPrefixState(PreLedgerTech, new ProtoTechNode
+            {
+                techID = PreLedgerTech, state = RDTech.State.Available,
+                partsPurchased = new List<AvailablePart> { booster, engine }
+            });
+
+            // Bypass on: stock already listed every part (a same-name copy counts as listed).
+            var bypass = StockReplacementNode(PreLedgerTech);
+            bypass.partsPurchased.Add(Part("solidBooster.sm", PreLedgerTech));
+            bypass.partsPurchased.Add(engine);
+            Assert.Empty(FreeTechUnlockCapturePatch.RestorePurchasedParts(state, bypass));
+            Assert.Equal(2, bypass.partsPurchased.Count);
+
+            var replaced = StockReplacementNode(PreLedgerTech);
+            replaced.partsPurchased = null;
+            Assert.Equal(new[] { "solidBooster.sm", "liquidEngine.v2" },
+                FreeTechUnlockCapturePatch.RestorePurchasedParts(state, replaced).ToArray());
+            Assert.Equal(new[] { booster, engine }, replaced.partsPurchased.ToArray());
+
+            var relocked = StockReplacementNode(PreLedgerTech);
+            relocked.state = RDTech.State.Unavailable;
+            Assert.Empty(FreeTechUnlockCapturePatch.RestorePurchasedParts(state, relocked));
+            Assert.Empty(relocked.partsPurchased);
+            Assert.Empty(FreeTechUnlockCapturePatch.RestorePurchasedParts(state, null));
+            Assert.Empty(FreeTechUnlockCapturePatch.RestorePurchasedParts(
+                default(FreeTechUnlockCapturePatch.PrefixState), StockReplacementNode(PreLedgerTech)));
+        }
+
+        // catches: the defect end to end. A career researched basicRocketry and bought the
+        // booster before Parsek's ledger began (baseline B0 holds the node, no purchase row);
+        // the liquid engine was bought on the ledger. Max tech then runs UnlockProtoTechNode on
+        // every node: basicRocketry gets a new node with no parts bought, the locked GiftTech is
+        // captured as a free row. The recalculation (tech patch and part patch both add-only)
+        // re-adds only the engine, which has a row; without the patch's restore the booster
+        // stays unbought for good, also across a rewind to before the cheat.
+        [Fact]
+        public void MaxTech_PreLedgerPurchasedPart_SurvivesTheUnlockAndTheRecalculation()
+        {
+            Ledger.AddAction(new GameAction { UT = 0, Type = GameActionType.ScienceInitial, InitialScience = 20f });
+            Ledger.AddAction(new GameAction { UT = 0, Type = GameActionType.FundsInitial, InitialFunds = 50000f });
+            Ledger.AddAction(new GameAction
+            {
+                UT = 3000, Type = GameActionType.FundsSpending, FundsSpendingSource = FundsSpendingSource.Other,
+                FundsSpent = 1000f, DedupKey = "liquidEngine.v2"
+            });
+            var b0 = new GameStateBaseline { ut = 100.0 };
+            b0.researchedTechIds.Add(StartTech);
+            b0.researchedTechIds.Add(PreLedgerTech);
+            GameStateStore.AddBaseline(b0);
+
+            var booster = Part("solidBooster.sm", PreLedgerTech);
+            var engine = Part("liquidEngine.v2", PreLedgerTech);
+            var parts = new Dictionary<string, AvailablePart> { { booster.name, booster }, { engine.name, engine } };
+            var live = new Dictionary<string, ProtoTechNode>
+            {
+                {
+                    PreLedgerTech, new ProtoTechNode
+                    {
+                        techID = PreLedgerTech, state = RDTech.State.Available,
+                        partsPurchased = new List<AvailablePart> { booster, engine }
+                    }
+                }
+            };
+
+            // Max tech at UT 5000: the researched node is replaced, the locked one captured.
+            var researchedState = FreeTechUnlockCapturePatch.BuildPrefixState(PreLedgerTech, live[PreLedgerTech]);
+            live[PreLedgerTech] = StockReplacementNode(PreLedgerTech);
+            Assert.Equal(FreeTechUnlockCapturePatch.SkipAlreadyAvailable,
+                FreeTechUnlockCapturePatch.DecideCapture(PreLedgerTech, researchedState.WasAvailable, true, false));
+            var lockedState = FreeTechUnlockCapturePatch.BuildPrefixState(GiftTech, null);
+            live[GiftTech] = StockReplacementNode(GiftTech);
+            Assert.Null(FreeTechUnlockCapturePatch.DecideCapture(GiftTech, lockedState.WasAvailable, true, false));
+            new GameStateRecorder().CaptureFreeTechUnlock(GiftTech, 45f, null, 5000.0, 20.0);
+            Assert.Empty(FreeTechUnlockCapturePatch.RestorePurchasedParts(lockedState, live[GiftTech]));
+
+            // Without the restore: the ledger-driven part patch brings back the engine only.
+            var unpatched = new Dictionary<string, ProtoTechNode>
+            {
+                { PreLedgerTech, StockReplacementNode(PreLedgerTech) }
+            };
+            ApplyLedgerPartPatch(unpatched, parts, 7000.0);
+            Assert.Equal(new[] { engine }, unpatched[PreLedgerTech].partsPurchased.ToArray());
+
+            // With it: the postfix puts both back before anything else runs.
+            Assert.Equal(new[] { "solidBooster.sm", "liquidEngine.v2" },
+                FreeTechUnlockCapturePatch.RestorePurchasedParts(researchedState, live[PreLedgerTech]).ToArray());
+
+            LedgerOrchestrator.RecalculateAndPatch(7000.0);
+
+            var target = KspStatePatcher.BuildTargetTechIdsForPatch(GameStateStore.Baselines, Ledger.Actions, 7000.0);
+            Assert.Contains(PreLedgerTech, target); // kept: PatchTechTree reuses the live node and its parts
+            Assert.Contains(GiftTech, target);
+            var result = ApplyLedgerPartPatch(live, parts, 7000.0);
+            Assert.Equal(0, result.Added);
+            Assert.Equal(1, result.AlreadyPurchased);
+            Assert.Equal(new[] { booster, engine }, live[PreLedgerTech].partsPurchased.ToArray());
+
+            // A rewind to before the cheat re-locks only the cheat's node.
+            var rewound = KspStatePatcher.BuildTargetTechIdsForPatch(GameStateStore.Baselines, Ledger.Actions, 4000.0);
+            Assert.Contains(PreLedgerTech, rewound);
+            Assert.DoesNotContain(GiftTech, rewound);
+            ApplyLedgerPartPatch(live, parts, 4000.0);
+            Assert.Equal(new[] { booster, engine }, live[PreLedgerTech].partsPurchased.ToArray());
+        }
+
+        /// <summary>The add-only part patch over a fake R&amp;D: the names the ledger plan
+        /// marks purchased at <paramref name="ut"/>, applied as PatchPurchasedParts does.</summary>
+        private static KspStatePatcher.PartPurchasePatchResult ApplyLedgerPartPatch(
+            Dictionary<string, ProtoTechNode> nodes, Dictionary<string, AvailablePart> parts, double ut)
+        {
+            double? cutoff;
+            var names = KspStatePatcher.PlanPurchasedPartNamesForPatch(Ledger.Actions, ut, ut, ut, out cutoff);
+            Assert.NotNull(names);
+            Assert.DoesNotContain("solidBooster.sm", names); // no row: nothing on the ledger brings it back
+            return KspStatePatcher.ApplyPartPurchasePatch(
+                names,
+                n => parts.TryGetValue(n, out var ap) ? ap.TechRequired : null,
+                t => nodes.TryGetValue(t, out var node) && node.state == RDTech.State.Available,
+                n => nodes.TryGetValue(parts[n].TechRequired, out var node)
+                    && KspStatePatcher.ContainsPurchasedPart(node.partsPurchased, parts[n]),
+                n => nodes[parts[n].TechRequired].partsPurchased.Add(parts[n]));
+        }
     }
 }

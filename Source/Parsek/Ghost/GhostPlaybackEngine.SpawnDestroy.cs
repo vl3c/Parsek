@@ -259,6 +259,7 @@ namespace Parsek
                 pendingSpawnLifecycle = lifecycle,
                 pendingSpawnFlags = flags,
                 spawnedAtChainSeam = ShouldMarkSpawnedAtChainSeam(flags.isChainSeamSuccessor, lifecycle),
+                spawnedAtSeatDismount = ShouldMarkSpawnedAtChainSeam(flags.isSeatDismountSuccessor, lifecycle),
                 audioPaused = ghostAudioPaused
             };
 
@@ -269,6 +270,12 @@ namespace Parsek
                     : (state.recordingId.Length > 8 ? state.recordingId.Substring(0, 8) : state.recordingId);
                 ParsekLog.Verbose("Engine", FormattableString.Invariant(
                     $"Chain-seam spawn: vessel='{state.vesselName}' rec={shortRecId} UT={playbackUT:F2}: force-immediate-build + skip activation-settle (predecessor pose is continuous)"));
+            }
+
+            if (state.spawnedAtSeatDismount)
+            {
+                ParsekLog.Verbose("Engine", FormattableString.Invariant(
+                    $"Seat-dismount spawn: vessel='{state.vesselName}' rec={FormatRecordingIdShort(state.recordingId)} UT={playbackUT:F2}: force-immediate-build + skip activation-settle (the parent ghost drew the kerbal in his seat until its end)"));
             }
 
             string pendingSpawnRecId = state.recordingId ?? string.Empty;
@@ -605,7 +612,8 @@ namespace Parsek
         /// removes it from ghostStates and loopPhaseOffsets.
         /// </summary>
         internal void DestroyGhost(int index, IPlaybackTrajectory traj = null,
-            TrajectoryPlaybackFlags flags = default, string reason = null)
+            TrajectoryPlaybackFlags flags = default, string reason = null,
+            LoopGhostHide loopHide = LoopGhostHide.None)
         {
             frameDestroyCount++;
 
@@ -628,7 +636,7 @@ namespace Parsek
             // Fire before destroy so subscribers can read state
             OnGhostDestroyed?.Invoke(new GhostLifecycleEvent
             {
-                Index = index, Trajectory = traj, State = state, Flags = flags
+                Index = index, Trajectory = traj, State = state, Flags = flags, LoopHide = loopHide
             });
 
             DestroyGhostResourcesWithMetrics(state);
@@ -760,6 +768,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: is <paramref name="index"/> a linked old tip in this frame's flags (split rule v4,
+        /// design-split-rule-v4.md 5.4)? Its end is a chain seam, so no path of the frame (the past
+        /// end, a loop cycle, an expiring copy, an early debris end) plays an ending from the
+        /// terminal it keeps as commit evidence. False outside the frame (no flags).
+        /// </summary>
+        internal static bool IsLinkedOldTipEndThisFrame(TrajectoryPlaybackFlags[] flags, int index)
+        {
+            return flags != null && index >= 0 && index < flags.Length && flags[index].endIsLinkedOldTip;
+        }
+
+        /// <summary>
         /// Checks whether the recording ended with destruction and spawns an explosion FX if so.
         /// Takes warpRate as parameter (engine does not read KSP globals directly).
         /// </summary>
@@ -769,6 +788,13 @@ namespace Parsek
             if (state == null)
             {
                 ParsekLog.Verbose("Engine", $"TriggerExplosionIfDestroyed: ghost #{recIdx} — skipped (state is null)");
+                return;
+            }
+            if (IsLinkedOldTipEndThisFrame(frameFlags, recIdx))
+            {
+                ParsekLog.VerboseRateLimited("Engine", $"linked-old-tip-explosion-{recIdx}",
+                    $"Ending effects skipped for ghost #{recIdx} \"{traj?.VesselName}\": linked old tip " +
+                    $"(terminal={traj?.TerminalStateValue?.ToString() ?? "none"} kept as commit evidence; the chain goes on)");
                 return;
             }
             if (!state.explosionFired && state.ghost != null && GhostPlaybackLogic.IsQuietDestroyedEnd(traj))

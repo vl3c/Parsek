@@ -22,8 +22,22 @@ namespace Parsek.Tests
         // The one fixture tree where the line and the effective walk disagree today (3.1 LINE,
         // 8.2): the chain-head switch continuation of interbody-route-recorded. The effective
         // walk jumps to the chain's tip, whose child branch point is a decouple, and misses the
-        // continuation the line takes. Listed by tree id until the walk's owner settles it.
-        internal static readonly string[] LineTipKnownDifferences = { "54c5efe5ab1942fda6f53ffdfe8d4ce5" };
+        // continuation the line takes. Listed by line key (tree id / the line's first recording
+        // id) and the one recording the line's stretch ends on, both ids the pass keeps, until
+        // the walk's owner settles it; another line of that tree, or another stretch of this
+        // line, still reds.
+        internal static readonly string[] LineTipKnownDifferences =
+        {
+            "54c5efe5ab1942fda6f53ffdfe8d4ce5/ffffab0a00b743a89ae829aa3c83cc92 stretch-last=470bdcf9-06e1-4a3e-b6ed-3ae12c7c774f",
+        };
+
+        internal static bool IsKnownLineTipDifference(string lineKey, string difference)
+        {
+            if (lineKey == null || difference == null) return false;
+            int stretches = difference.Split(' ').Count(w => w.StartsWith("stretch-last=", StringComparison.Ordinal));
+            return stretches == 1 && LineTipKnownDifferences.Any(k =>
+                k == lineKey + " " + difference.Split(' ').First(w => w.StartsWith("stretch-last=", StringComparison.Ordinal)));
+        }
 
         /// <summary>
         /// The line cut into stretches at its separation hops (a piece entered as the same
@@ -99,7 +113,7 @@ namespace Parsek.Tests
                             hops += sep;
                             if (d == null) { equal++; continue; }
                             string row = fixture + " v" + force + ": " + d;
-                            if (LineTipKnownDifferences.Contains(tree.Id)) known.Add(row);
+                            if (IsKnownLineTipDifference(line.Key, d)) known.Add(row);
                             else unexpected.Add(row);
                         }
                 }
@@ -269,8 +283,9 @@ namespace Parsek.Tests
         // snapshot: the part after the fence is the departure (3.2 shapes table). Where the line
         // continues in the same vessel's child (production) the cut is the child's start, at
         // the fence; where one recording flies through the fence (the background-split shape,
-        // no section boundary at the fence) the cut snaps to the nearest section boundary,
-        // the burn's start, BEFORE the fence (reported for step 4, the scan's placement).
+        // no section boundary at the fence) the nearest section boundary, the burn's start,
+        // lies BEFORE the fence, so the maneuver keeps no cut (build step 4: a cut never moves
+        // across a fence; step 3 pinned L1@3000.0 here).
         internal static readonly Dictionary<string, string> PassShapeKept = new Dictionary<string, string>
         {
             ["A1"] = "A1@260.0:orbit",
@@ -298,7 +313,7 @@ namespace Parsek.Tests
             ["correction"] = "L1@3000.0:transfer",
             ["escape-then-aim"] = "",
             ["fence-inside-a-burn"] = "",
-            ["fence-inside-a-burn-with-snapshot"] = "L1@3000.0:transfer",
+            ["fence-inside-a-burn-with-snapshot"] = "",
             ["fence-inside-a-burn-continued-by-a-child"] = "L1@3010.0:transfer",
             ["held-tier"] = "A1@260.0:orbit",
             ["kick-meets-nothing"] = "",

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Xunit;
@@ -74,10 +75,18 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the measured tier
 
-        // catches: the frozen measured tier (MeasuredCopy, LambertCopy, the feed and the margin
-        // reading) giving another answer than the Profile's on a real coast.
+        // What this pins (review of step 3): the frozen measured tier (MeasuredCopy, LambertCopy
+        // and the margin reading) against the LIVE MeasuredOrbit.TryMeasureCoast and
+        // MissionPhaseAnalyzer.FromMeasured, both fed the coast the same way
+        // (SplitRuleV4Phase0Tests.MeasureCoast: the coast's flown physics points on its body,
+        // thrust events of the coast's own recordings within 60 s). It does not run the
+        // Profile's private MissionPhaseAnalyzer.MeasureCoast, whose feed differs by design
+        // (events within EdgeClearanceSeconds, 2 s, from every piece of the line), so it claims
+        // equality with the source measurement and reading, not with the Profile's feed.
+        // catches: the frozen copy of MeasuredOrbit, UvLambert or FromMeasured drifting from its
+        // source on a real coast.
         [Fact]
-        public void MeasuredTier_FrozenCopyEqualsTheProfilesOnEveryFixtureCoast()
+        public void MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast()
         {
             int fixtures = 0, coasts = 0, measured = 0;
             var diffs = new List<string>();
@@ -101,7 +110,7 @@ namespace Parsek.Tests
                             if (a) measured++;
                             if (a != b || !Same(fa, fb) || !Same(la, lb))
                                 diffs.Add(fixture + " " + line.Key + " coast " + c.Start + ".." + c.End
-                                    + ": profile " + a + " " + Show(fa) + " " + Show(la)
+                                    + ": live " + a + " " + Show(fa) + " " + Show(la)
                                     + ", frozen " + b + " " + Show(fb) + " " + Show(lb));
                         }
                     }
@@ -214,6 +223,13 @@ namespace Parsek.Tests
 
         // catches: the frozen margin reading (ReadMeasured over MeasuredCopy.CompareRadius)
         // drifting from the Profile's FromMeasured at and around every threshold it reads.
+        // The live reading deliberately moved on on 2026-12-08 (todo
+        // PROFILE-STEP3-REVIEW-LEFTOVERS items 1 and 2) and version 4 keeps the old one, so
+        // exactly two cells may differ, each asserted on both sides: a periapsis inside the
+        // surface's margin and below the floor on a body with air (frozen Unknown, live
+        // UnderFloor), and an energy inside the near-parabolic band around 1 / a = 0 (frozen:
+        // the margin rule on the apoapsis; live: Escaping only when the band's closed end
+        // still puts the apoapsis past the SOI, else Unknown). Every other cell stays equal.
         [Theory]
         [InlineData("Kerbin")] [InlineData("Mun")] [InlineData("Minmus")] [InlineData("Eve")] [InlineData("Jool")]
         [InlineData("Gilly")] [InlineData("Sun")]
@@ -231,7 +247,9 @@ namespace Parsek.Tests
                     radii.Add(at * (1 + d / 100000.0 * 0.01));
                 }
             }
-            int compared = 0;
+            double soi = double.IsNaN(f.SoiRadius) || f.SoiRadius <= 0 ? double.PositiveInfinity : f.SoiRadius;
+            double floor = f.Radius + Math.Max(0, f.AtmosphereDepth);
+            int compared = 0, underFloorCells = 0, bandCells = 0;
             foreach (double pe in radii)
                 foreach (double ap in radii.Concat(new[] { double.PositiveInfinity }))
                     foreach (bool closed in new[] { true, false })
@@ -247,11 +265,59 @@ namespace Parsek.Tests
                         };
                         ProfileOrbit o = MissionPhaseAnalyzer.FromMeasured(m, f, name);
                         SplitRuleV4.MeasuredFact v = SplitRuleV4.ReadMeasured(c, b);
-                        Assert.Equal(o.Energy.ToString(), v.Energy.ToString());
-                        Assert.Equal(o.Periapsis.ToString(), v.Periapsis.ToString());
+                        string cell = name + " pe=" + pe.ToString("R", CultureInfo.InvariantCulture)
+                            + " ap=" + ap.ToString("R", CultureInfo.InvariantCulture) + " closed=" + closed;
+
+                        // Divergence 1: under the floor inside the surface's margin on an air body.
+                        bool underFloorCell = f.AtmosphereDepth > 0
+                            && MeasuredOrbit.CompareRadius(pe, f.Radius) == MeasuredOrbit.MarginReading.Unknown
+                            && MeasuredOrbit.CompareRadius(pe, floor) == MeasuredOrbit.MarginReading.Below;
+                        if (underFloorCell)
+                        {
+                            underFloorCells++;
+                            Assert.True(v.Periapsis == SplitRuleV4.Periapsis.Unknown, cell + " frozen " + v.Periapsis);
+                            Assert.True(o.Periapsis == ProfilePeriapsis.UnderFloor, cell + " live " + o.Periapsis);
+                        }
+                        else
+                        {
+                            Assert.True(o.Periapsis.ToString() == v.Periapsis.ToString(),
+                                cell + " periapsis live " + o.Periapsis + " frozen " + v.Periapsis);
+                        }
+
+                        // Divergence 2: the energy inside the near-parabolic band.
+                        double invA = 2.0 / (pe + ap);
+                        double band = pe > 0 ? 2 * MeasuredOrbit.MarginFloorMeters / (pe * pe) : 0;
+                        if (band > 0 && Math.Abs(invA) <= band)
+                        {
+                            bandCells++;
+                            MeasuredOrbit.MarginReading apVsSoi = MeasuredOrbit.CompareRadius(ap, soi);
+                            SplitRuleV4.Energy frozen = !closed || apVsSoi == MeasuredOrbit.MarginReading.Above
+                                ? SplitRuleV4.Energy.Escaping
+                                : apVsSoi == MeasuredOrbit.MarginReading.Below ? SplitRuleV4.Energy.Bound
+                                : SplitRuleV4.Energy.Unknown;
+                            double hi = invA + band;
+                            double apMin = hi > 0 ? 2.0 / hi - pe : double.PositiveInfinity;
+                            ProfileOrbitEnergy live = MeasuredOrbit.CompareRadius(apMin, soi) == MeasuredOrbit.MarginReading.Above
+                                ? ProfileOrbitEnergy.Escaping : ProfileOrbitEnergy.Unknown;
+                            Assert.True(v.Energy == frozen, cell + " frozen energy " + v.Energy + " expected " + frozen);
+                            Assert.True(o.Energy == live, cell + " live energy " + o.Energy + " expected " + live);
+                        }
+                        else
+                        {
+                            Assert.True(o.Energy.ToString() == v.Energy.ToString(),
+                                cell + " energy live " + o.Energy + " frozen " + v.Energy);
+                        }
                         compared++;
                     }
             Assert.True(compared > 500, "compared " + compared);
+            // Every cell with a positive periapsis and an apoapsis at infinity has 1 / a = 0,
+            // inside the band.
+            Assert.True(bandCells > 0, name + " band cells " + bandCells);
+            // The Sun's surface margin (a fraction of its radius) swallows its whole
+            // atmosphere, so no cell there is under the floor and inside the surface margin.
+            if (name == "Kerbin" || name == "Eve" || name == "Jool")
+                Assert.True(underFloorCells > 0, name + " under-floor cells " + underFloorCells);
+            if (f.AtmosphereDepth <= 0) Assert.Equal(0, underFloorCells);
         }
 
         // ------------------------------------------------------------------ version-3 helpers

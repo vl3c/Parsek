@@ -36,6 +36,16 @@ namespace Parsek
                 }
                 if (!PredictedEndingTakeover.HasPredictedEnding(rec))
                     continue;
+                // Split rule v4 5.4: a linked old tip keeps its prediction as commit evidence; the
+                // vessel's line goes on in the chain's later piece, so no takeover continues it.
+                if (LinkedOldTip.Is(rec, tree.Recordings.Values))
+                {
+                    ParsekLog.Info("PredictedTakeover",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Takeover leaf skipped: tree={0} pid={1} rec={2} reason=linked-old-tip",
+                            tree.Id ?? "(null)", livePid, rec.RecordingId));
+                    continue;
+                }
                 if (found != null)
                 {
                     ParsekLog.Info("PredictedTakeover",

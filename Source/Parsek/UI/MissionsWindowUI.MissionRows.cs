@@ -382,8 +382,8 @@ namespace Parsek
             if (!string.IsNullOrEmpty(newName) && newName != mission.Name)
             {
                 // The mission IS the tree's Recordings-window folder. Rename both (and the auto
-                // subgroups) atomically; on a group-name collision the rename is refused and the
-                // mission keeps its old name, so the two views never drift.
+                // subgroups): the mission takes the typed name, the folder takes it too or
+                // "Name #N" when another folder already holds it (rule B).
                 RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
                 if (tree != null)
                 {

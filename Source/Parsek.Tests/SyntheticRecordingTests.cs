@@ -9323,6 +9323,317 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- measured-stay-map: a Kerbin parking orbit flown as physics points only -----
+        //
+        // The subject of FRM-4-measured-stay-ellipse (design-map-lines-by-section.md 3.5, todo
+        // MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT). ONE committed, NON-looped single-recording tree
+        // opening MeasuredStayMapStartOffsetSeconds after the host save's clock (FRM-3's host,
+        // gloops-airshow, UT 21.16): FRM-3's ascent shape (flat points and two sections, the last
+        // point on the parking orbit), a circularization burn, then the Kerbin parking orbit
+        // (100 x 120 km, inclined 25 deg) flown for 1,500 s as an ExoBallistic Absolute PHYSICS
+        // section only, a point every 5 s at the exact Kepler position (body-fixed at the point's
+        // own instant, the recorder's Absolute frame) with the velocity the recorder writes, and
+        // NO orbit segment or on-rails checkpoint over it; a periapsis burn raising the apoapsis
+        // to 400 km; and the raised orbit as an on-rails checkpoint to the end, Orbiting. The
+        // Profile has no stored elements for the stay, so it measures them (the two-position
+        // solve, MeasuredOrbit) and the stay's map group starts on a measured-only orbit: the
+        // case the map's measured stay ellipse (MeasuredOrbitStoredFrame) draws and no other
+        // lane has. Every burn is an ExoPropulsive section sampled every 5 s with an engine
+        // ignition and shutdown on the snapshot's Spark (pid 101111).
+        //
+        // The raise burn is centred on the parking orbit's periapsis and the raised orbit shares
+        // that periapsis passage, so the burn's points move smoothly from one conic to the other.
+        // The cell MeasuredStayMap_ProfileReadsAMeasuredOnlyStay reads the groups the lane
+        // assumes; MissionProfileSectionsMapTests.MeasuredStay_Frm4Preset_MarkReadings the lane's
+        // stay ellipse.
+
+        internal const string MeasuredStayMapVesselName = "FRM Measured Stay";
+        internal const string MeasuredStayMapRecordingId = "frm-measured-stay";
+        internal const double MeasuredStayMapStartOffsetSeconds = 60.0;
+        // Section boundaries, seconds after the recording's start.
+        internal const double MeasuredStayMapAscentEnd = 180.0;
+        internal const double MeasuredStayMapCircEnd = 210.0;
+        internal const double MeasuredStayMapRaiseStart = 1710.0;
+        internal const double MeasuredStayMapRaiseEnd = 1740.0;
+        internal const double MeasuredStayMapEnd = 4740.0;
+        internal const double MeasuredStayMapParkingPeriapsis = 700000.0;
+        internal const double MeasuredStayMapParkingApoapsis = 720000.0;
+        internal const double MeasuredStayMapRaisedApoapsis = 1000000.0;
+        internal const double MeasuredStayMapInclination = 25.0;
+        internal const double MeasuredStayMapLan = 40.0;
+        internal const double MeasuredStayMapArgPe = 30.0;
+        internal const double MeasuredStayMapPointSpacingSeconds = 5.0;
+
+        /// <summary>The preset's two conics (absolute UTs from <paramref name="t0"/>, the
+        /// recording's start): [0] the parking orbit (the TRUTH the stay's points are sampled
+        /// from, never stored in the recording), [1] the raised orbit (stored, on rails). Both
+        /// pass periapsis at the raise burn's middle.</summary>
+        internal static OrbitSegment[] MeasuredStayMapConics(double t0)
+        {
+            double mu = ProfileSectionsMapKerbin.GravParameter;
+            double periapsisUT = t0 + 0.5 * (MeasuredStayMapRaiseStart + MeasuredStayMapRaiseEnd);
+            double a0 = 0.5 * (MeasuredStayMapParkingPeriapsis + MeasuredStayMapParkingApoapsis);
+            double e0 = (MeasuredStayMapParkingApoapsis - MeasuredStayMapParkingPeriapsis)
+                / (MeasuredStayMapParkingApoapsis + MeasuredStayMapParkingPeriapsis);
+            double a1 = 0.5 * (MeasuredStayMapParkingPeriapsis + MeasuredStayMapRaisedApoapsis);
+            double e1 = (MeasuredStayMapRaisedApoapsis - MeasuredStayMapParkingPeriapsis)
+                / (MeasuredStayMapRaisedApoapsis + MeasuredStayMapParkingPeriapsis);
+            double n0 = Math.Sqrt(mu / (a0 * a0 * a0));
+            double epoch0 = t0 + MeasuredStayMapCircEnd;
+            double mna0 = (-n0 * (periapsisUT - epoch0)) % (2.0 * Math.PI);
+            if (mna0 < 0) mna0 += 2.0 * Math.PI;
+            return new[]
+            {
+                Conic(epoch0, t0 + MeasuredStayMapRaiseStart, "Kerbin", a0, e0,
+                    inc: MeasuredStayMapInclination, lan: MeasuredStayMapLan, argPe: MeasuredStayMapArgPe,
+                    mna: mna0, epoch: epoch0),
+                Conic(t0 + MeasuredStayMapRaiseEnd, t0 + MeasuredStayMapEnd, "Kerbin", a1, e1,
+                    inc: MeasuredStayMapInclination, lan: MeasuredStayMapLan, argPe: MeasuredStayMapArgPe,
+                    mna: 0.0, epoch: periapsisUT),
+            };
+        }
+
+        internal static RecordingBuilder MeasuredStayMapRecording(double baseUT)
+        {
+            string id = MeasuredStayMapRecordingId;
+            string name = MeasuredStayMapVesselName;
+            double t0 = baseUT + MeasuredStayMapStartOffsetSeconds;
+            OrbitSegment[] c = MeasuredStayMapConics(t0);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic")
+                .WithLaunchIdentity("LaunchPad");
+            var sections = new List<TrackSection>();
+
+            // Ascent (FRM-3's shape): from the pad to the parking orbit's position at its end,
+            // altitude a smooth (Hermite) curve through the nodes, lat / lon linear in time,
+            // sampled every 5 s; the velocity is the motion's own (a central difference).
+            TrajectoryPoint top = ProfileSectionsMapConicPoint(c[0], t0 + MeasuredStayMapAscentEnd);
+            double lat0 = -0.0972, lon0 = -74.5575;
+            double[] ts = { 0, 40, 80, 120, 150, MeasuredStayMapAscentEnd };
+            double[] alts = { 77, 8000, 25000, 45000, 70000, top.altitude };
+            double dLon = TrajectoryMath.BoundaryFrame.WrapLongitudeDeg(top.longitude - lon0);
+            Func<double, double> altAt = t =>
+            {
+                double tc = Math.Max(0.0, Math.Min(MeasuredStayMapAscentEnd, t));
+                int k = 0;
+                while (k < ts.Length - 2 && tc > ts[k + 1]) k++;
+                double h = ts[k + 1] - ts[k], u = (tc - ts[k]) / h;
+                double m0 = k == 0 ? (alts[1] - alts[0]) / (ts[1] - ts[0])
+                    : (alts[k + 1] - alts[k - 1]) / (ts[k + 1] - ts[k - 1]);
+                double m1 = k + 2 >= ts.Length ? (alts[k + 1] - alts[k]) / h
+                    : (alts[k + 2] - alts[k]) / (ts[k + 2] - ts[k]);
+                double u2 = u * u, u3 = u2 * u;
+                return (2 * u3 - 3 * u2 + 1) * alts[k] + (u3 - 2 * u2 + u) * h * m0
+                    + (-2 * u3 + 3 * u2) * alts[k + 1] + (u3 - u2) * h * m1;
+            };
+            Func<double, Vector3d> ascentAt = t =>
+            {
+                double tc = Math.Max(0.0, Math.Min(MeasuredStayMapAscentEnd, t));
+                double ff = tc / MeasuredStayMapAscentEnd;
+                return ProfileSectionsMapInertialPosition(lat0 + (top.latitude - lat0) * ff, lon0 + dLon * ff,
+                    altAt(tc), ProfileSectionsMapKerbin, t0 + t);
+            };
+            var atmo = new List<TrajectoryPoint>();
+            var exo = new List<TrajectoryPoint>();
+            for (double rel = 0; rel <= MeasuredStayMapAscentEnd + 1e-6; rel += 5.0)
+            {
+                double f = rel / MeasuredStayMapAscentEnd;
+                double lo = Math.Max(0.0, rel - 0.5), hi = Math.Min(MeasuredStayMapAscentEnd, rel + 0.5);
+                Vector3d pLo = ascentAt(lo), pHi = ascentAt(hi);
+                var p = new TrajectoryPoint
+                {
+                    ut = t0 + rel, latitude = lat0 + (top.latitude - lat0) * f,
+                    longitude = lon0 + dLon * f,
+                    altitude = altAt(rel), bodyName = "Kerbin", rotation = Quaternion.identity,
+                    velocity = ProfileSectionsMapRecordedVelocity(new Vector3d(
+                        (pHi.x - pLo.x) / (hi - lo), (pHi.y - pLo.y) / (hi - lo), (pHi.z - pLo.z) / (hi - lo))),
+                };
+                if (rel <= 150) atmo.Add(p);
+                if (rel >= 150) exo.Add(p);
+            }
+            b.AddPartEvent(t0 + 1, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", 1f);
+            b.AddPartEvent(t0 + 150, ProfileSectionsMapEnginePid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2", 0f);
+            sections.Add(ProfileSectionsMapSection(SegmentEnvironment.Atmospheric, atmo));
+            // The seam flag keeps the atmosphere exit from splitting the ascent into a second
+            // row (as in FRM-3's preset), so the lane's rec= pins name one id.
+            TrackSection coast = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, exo);
+            coast.isBoundarySeam = true;
+            sections.Add(coast);
+
+            // Circularization: points on the parking orbit, the engine lit.
+            AddProfileSectionsMapBurn(b, sections, c[0], c[0], t0 + MeasuredStayMapAscentEnd, t0 + MeasuredStayMapCircEnd);
+
+            // THE STAY: physics points only, every 5 s on the parking orbit, no checkpoint.
+            var stay = new List<TrajectoryPoint>();
+            for (double ut = t0 + MeasuredStayMapCircEnd; ut <= t0 + MeasuredStayMapRaiseStart + 1e-6;
+                 ut += MeasuredStayMapPointSpacingSeconds)
+                stay.Add(ProfileSectionsMapConicPoint(c[0], Math.Min(ut, t0 + MeasuredStayMapRaiseStart)));
+            TrackSection staySection = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, stay);
+            staySection.sampleRateHz = (float)(1.0 / MeasuredStayMapPointSpacingSeconds);
+            sections.Add(staySection);
+
+            // The raise burn at the periapsis, from the parking orbit onto the raised one.
+            AddProfileSectionsMapBurn(b, sections, c[0], c[1], t0 + MeasuredStayMapRaiseStart, t0 + MeasuredStayMapRaiseEnd);
+
+            // The raised orbit as an on-rails checkpoint section (stored elements).
+            OrbitSegment raised = c[1];
+            sections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                source = TrackSectionSource.Checkpoint, startUT = raised.startUT, endUT = raised.endUT,
+                frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { raised },
+                minAltitude = float.NaN, maxAltitude = float.NaN, sampleRateHz = 0.1f,
+            });
+            sections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
+            foreach (TrackSection sec in sections)
+                b.AddTrackSection(sec);
+
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, raised.endUT, "frm4-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", raised.semiMajorAxis, raised.eccentricity, raised.inclination,
+                raised.longitudeOfAscendingNode, raised.argumentOfPeriapsis, raised.meanAnomalyAtEpoch, raised.epoch);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            for (int k = 0; k < 2; k++)
+            {
+                VesselSnapshotBuilder snap = VesselSnapshotBuilder.FlatProbeLander(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: raised.semiMajorAxis, ecc: raised.eccentricity, inc: raised.inclination,
+                        lan: raised.longitudeOfAscendingNode, argPe: raised.argumentOfPeriapsis,
+                        mna: raised.meanAnomalyAtEpoch, epoch: raised.epoch, refBody: 1);
+                if (k == 0) b.WithGhostVisualSnapshot(snap);
+                else b.WithVesselSnapshot(snap);
+            }
+            return b;
+        }
+
+        // The Profile reads the preset as FRM-4 assumes (3.5): a Launch group, the parking stay as
+        // an Orbit group whose start orbit is MEASURED ONLY (no stored element anywhere in it,
+        // so the stay ellipse's third tier is the only one), closed by the raise, and the raised
+        // orbit; the version-1 split rules leave it one recording. The measured orbit is the
+        // truth conic's shape.
+        [Fact]
+        public void MeasuredStayMap_ProfileReadsAMeasuredOnlyStay()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                Recording rec = LoadedMeasuredStayMap(out double t0);
+                Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(new List<Recording> { rec }));
+
+                PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(rec);
+                RecordingSectionLine line = RecordingSections.LineOfPlan(rec.RecordingId, plan, "Kerbin", new[] { rec });
+                MapLineGroup[] g = MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why);
+                Assert.True(why == null, why + " " + MissionPhaseAnalyzerTests.Trace(plan));
+                var got = new List<string>();
+                foreach (MapLineGroup x in g)
+                    got.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1} {2:F1} {3:F1}",
+                        x.Rule, x.Body, x.StartUT - t0, x.EndUT - t0));
+                string all = string.Join(" | ", got) + " :: " + MissionPhaseAnalyzerTests.Trace(plan);
+                Assert.True(got.Count == 3, all);
+                Assert.True(got[0] == "Launch Kerbin 0.0 210.0", all);
+                Assert.True(got[1] == "Orbit Kerbin 210.0 1740.0", all);
+                Assert.True(got[2] == "Orbit Kerbin 1740.0 4740.0", all);
+
+                ProfileOrbit start = g[1].StartOrbit;
+                Assert.True(start.IsMeasuredOnly, all);
+                Assert.False(start.HasElements, all);
+                Assert.Equal(ProfileEvidenceTier.Measured, start.Tier);
+                Assert.Equal(ProfileOrbitKind.InOrbit, start.Kind);
+                Assert.True(start.Measured.HasState, all);
+                OrbitSegment truth = MeasuredStayMapConics(t0)[0];
+                Assert.True(Math.Abs(start.Measured.SemiMajorAxis - truth.semiMajorAxis) <= 1e-4 * truth.semiMajorAxis,
+                    "sma " + start.Measured.SemiMajorAxis.ToString("R", CultureInfo.InvariantCulture));
+                Assert.True(Math.Abs(start.Measured.Eccentricity - truth.eccentricity) <= 1e-4,
+                    "ecc " + start.Measured.Eccentricity.ToString("R", CultureInfo.InvariantCulture));
+                Assert.True(Math.Abs(start.Measured.InclinationDeg - truth.inclination) <= 1e-3,
+                    "inc " + start.Measured.InclinationDeg.ToString("R", CultureInfo.InvariantCulture));
+                // The raised orbit is the only stored element of the recording.
+                Assert.Single(rec.OrbitSegments);
+                Assert.True(rec.OrbitSegments[0].startUT >= t0 + MeasuredStayMapRaiseEnd - 1e-6);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        // The map presence seeds a ghost map orbit from the recorded velocity of the points the
+        // ghost is between (todo GHOST-MAP-RESEED-FROM-ZERO-VELOCITY): every point of this
+        // preset carries one the reseed's own pair fit accepts, the stay's included.
+        [Fact]
+        public void MeasuredStayMap_EveryPointCarriesARecordedVelocity()
+        {
+            Recording rec = LoadedMeasuredStayMap(out double t0);
+            int pairs = 0, stayPairs = 0;
+            Assert.True(rec.Points.Count > 300);
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                TrajectoryPoint p = rec.Points[i];
+                Vector3 v = p.velocity;
+                double speed = Math.Sqrt((double)v.x * v.x + (double)v.y * v.y + (double)v.z * v.z);
+                Assert.True(!double.IsNaN(speed) && !double.IsInfinity(speed) && speed > 1.0,
+                    "no velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                if (i == 0) continue;
+                TrajectoryPoint q = rec.Points[i - 1];
+                if (p.ut - q.ut < RecordedTailVelocityResolver.MinPairGapSeconds
+                    || p.ut - q.ut > RecordedTailVelocityResolver.MaxPairGapSeconds) continue;
+                TrajectoryMath.BoundaryFrame.BodyRotation body = ProfileSectionsMapKerbin;
+                Assert.True(RecordedTailVelocityResolver.TryResolve(
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(q.latitude, q.longitude, q.altitude, body.Radius)),
+                    q.ut, new Vector3d(q.velocity.x, q.velocity.y, q.velocity.z),
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude, p.altitude, body.Radius)),
+                    p.ut, new Vector3d(p.velocity.x, p.velocity.y, p.velocity.z),
+                    body.RotationPeriod, false, out RecordedTailVelocityResolution res),
+                    "pair at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture) + " declined: " + res.DeclineReason);
+                Assert.False(res.SampleWasRotatingFrame);
+                pairs++;
+                if (q.ut > t0 + MeasuredStayMapCircEnd && p.ut < t0 + MeasuredStayMapRaiseStart) stayPairs++;
+            }
+            Assert.True(stayPairs >= 250, "stay pairs=" + stayPairs + " pairs=" + pairs);
+        }
+
+        internal static Recording LoadedMeasuredStayMapForTests(out double t0) => LoadedMeasuredStayMap(out t0);
+
+        private static Recording LoadedMeasuredStayMap(out double t0)
+        {
+            const double saveUT = 21.16;
+            t0 = saveUT + MeasuredStayMapStartOffsetSeconds;
+            Recording rec = MaterializeSpawnSafetyRecording(
+                MeasuredStayMapRecording(saveUT), MeasuredStayMapRecordingId);
+            Assert.False(rec.LoopPlayback);
+            OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            double endBefore = rec.EndUT;
+            Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+            Assert.Equal(endBefore, rec.EndUT, 6);
+            return rec;
+        }
+
+        /// <summary>
+        /// Injects the <c>measured-stay-map</c> preset behind
+        /// <c>FRM-4-measured-stay-ellipse</c>: <see cref="MeasuredStayMapRecording"/> as one
+        /// committed single-recording tree, no RewindPoint sidecar. The clock is read off the
+        /// target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("measured-stay-map-fixture")]
+        public void InjectMeasuredStayMap()
+        {
+            InjectSingleSubjectPreset("measured-stay-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(MeasuredStayMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + MeasuredStayMapVesselName, content);
+                    Assert.Contains(MeasuredStayMapRecordingId, content);
+                });
+        }
+
         // ----- ghost-commnet-relay: three copies of one relay craft on a synchronous orbit -----
         //
         // The subject of lanes CN-1 (FLIGHT) and CN-1T (TRACKSTATION), which prove the ghost

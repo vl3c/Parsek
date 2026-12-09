@@ -34,6 +34,10 @@ namespace Parsek
             internal string Title;
             /// <summary>The committed purchase's UT, or NaN.</summary>
             internal double UT;
+            /// <summary>The allowed-earlier note (owner ruling 2026-12-06), or null: set only
+            /// on an unblocked part whose committed purchase is left to the purchase state
+            /// rule. Shown in the slot <see cref="Why"/> uses; a refusal clears it.</summary>
+            internal string Note;
         }
 
         /// <summary>Pure: the decision for one part over the index.</summary>
@@ -44,8 +48,13 @@ namespace Parsek
             var d = new Decision { PartName = partName, UT = double.NaN };
             if (!StockUiReservationPredicates.IsPartPurchaseBlocked(
                     index, partName, currentUT, bypassEntryPurchase, purchasedInStock))
+            {
+                if (!bypassEntryPurchase && !purchasedInStock)
+                    d.Note = StockUiReservationPredicates.NotePartPurchase(index, partName, currentUT, formatDate);
                 return d;
-            var entry = StockUiReservationPredicates.CommittedPartPurchaseAfter(index, partName, currentUT);
+            }
+            var entry = StockUiReservationPredicates.EarlierPurchaseHolders(
+                index, CommittedFutureKind.PartPurchase, partName, currentUT)[0];
             var text = ReservationExplanation.PartPurchase(entry, formatDate);
             d.Blocked = true;
             d.Why = text.Body;
@@ -102,7 +111,47 @@ namespace Parsek
             d.Why = ClickReservationGate.PurchaseReason(r);
             d.Title = ReservationExplanation.ClickReserve().Title;
             d.UT = double.NaN;
+            // The refusal wins over an allowed-earlier note (owner ruling 2026-12-06).
+            d.Note = null;
             return d;
+        }
+
+        /// <summary>
+        /// Pure: the purchase-all layer of a part decision. A part the single purchase allows
+        /// earlier (<see cref="StockUiReservationPredicates.IsPartPurchaseBlocked"/> false) is
+        /// still skipped by R&amp;D purchase-all while any committed purchase of it is ahead
+        /// (<see cref="StockUiReservationPredicates.IsPartPurchaseSkippedInPurchaseAll"/>):
+        /// purchase-all checks no total against the free funds, so it stays conservative. The
+        /// skip text names the row and says to buy the part on its own.
+        /// </summary>
+        internal static Decision LayerPurchaseAll(
+            Decision d, CommittedFutureIndex index, double currentUT,
+            bool bypassEntryPurchase, bool purchasedInStock, Func<double, string> formatDate)
+        {
+            if (d.Blocked) return d;
+            if (!StockUiReservationPredicates.IsPartPurchaseSkippedInPurchaseAll(
+                    index, d.PartName, currentUT, bypassEntryPurchase, purchasedInStock))
+                return d;
+            var entry = StockUiReservationPredicates.CommittedPartPurchaseAfter(index, d.PartName, currentUT);
+            var text = ReservationExplanation.PurchaseAllEarlierSkip(entry, formatDate);
+            d.Blocked = true;
+            d.Why = text.Body;
+            d.Title = text.Title;
+            d.UT = entry != null ? entry.UT : double.NaN;
+            d.Note = null;
+            return d;
+        }
+
+        /// <summary>The live purchase-all decision: <see cref="DecideLive"/> with
+        /// <see cref="LayerPurchaseAll"/> on top. The purchase-all button, its dialog and the
+        /// per-part backstop inside the purchase-all loop read it.</summary>
+        internal static Decision DecideLivePurchaseAll(AvailablePart ap)
+        {
+            var d = DecideLive(ap);
+            if (d.Blocked || ap == null || string.IsNullOrEmpty(ap.name)) return d;
+            return LayerPurchaseAll(d, CommittedFutureIndexCache.Current, CommittedFutureIndexCache.CurrentUT(),
+                GameStateRecorder.IsBypassEntryPurchaseAfterResearch(), IsPurchasedInStock(ap),
+                ReservationExplanation.DefaultDateFormatter);
         }
 
         private static string TitleOf(AvailablePart ap)
@@ -126,11 +175,30 @@ namespace Parsek
                 return false;
             }
 
-            var d = DecideLive(ap);
-            if (!d.Blocked)
-                return false;
-
+            var d = InPurchaseAll ? DecideLivePurchaseAll(ap) : DecideLive(ap);
             var ic = CultureInfo.InvariantCulture;
+            if (!d.Blocked)
+            {
+                if (d.Note != null)
+                {
+                    var left = StockUiReservationPredicates.PurchasesLeftToPurchaseRule(
+                        CommittedFutureIndexCache.Current, CommittedFutureKind.PartPurchase, ap.name,
+                        CommittedFutureIndexCache.CurrentUT());
+                    ParsekLog.Info(Tag,
+                        "Allowing part purchase: '" + ap.name + "' (" + TitleOf(ap) + ") source=" + source
+                        + " - " + left.Count.ToString(ic) + " committed future purchase row(s) left to the purchase state rule"
+                        + (left.Count > 0
+                            ? " (first ut=" + left[0].UT.ToString("F0", ic) + " cseq=" + left[0].CaptureSequence.ToString(ic)
+                              + " cost=" + left[0].Amount.ToString("F0", ic) + ")"
+                            : "")
+                        + ": charged now, the later row is not charged, laterRowFree="
+                        + (left.Count > 0 && StockUiReservationPredicates.IsFreeOnTimeline(left[0]) ? "true" : "false")
+                        + " nowUT="
+                        + CommittedFutureIndexCache.CurrentUT().ToString("F0", ic));
+                }
+                return false;
+            }
+
             ParsekLog.Info(Tag,
                 "Blocking part purchase: '" + ap.name + "' (" + TitleOf(ap) + ") source=" + source
                 + (double.IsNaN(d.UT) ? " - reserved for later costs" : " - committed future purchase ut=" + d.UT.ToString("F0", ic))
@@ -238,7 +306,13 @@ namespace Parsek
         {
             if (tooltip == null || partIcon == null || !partIcon.isPart || partIcon.isEmptySlot) return;
             var d = DecideLive(partIcon.partInfo);
-            if (!d.Blocked) return;
+            if (!d.Blocked)
+            {
+                // The allowed-earlier note, text only, in the same slot (owner ruling 2026-12-06).
+                if (d.Note != null)
+                    AppendTooltipGreyoutReason(tooltip, d.Note, "part tooltip note");
+                return;
+            }
             AppendTooltipGreyoutReason(tooltip, d.Why, "part tooltip greyout message");
         }
 
@@ -264,7 +338,8 @@ namespace Parsek
             return unpurchasedCount > 0 && blockedCount >= unpurchasedCount;
         }
 
-        /// <summary>The unpurchased assigned parts of an R&amp;D tech, each with its decision.</summary>
+        /// <summary>The unpurchased assigned parts of an R&amp;D tech, each with its purchase-all
+        /// decision (<see cref="DecideLivePurchaseAll"/>).</summary>
         internal static List<KeyValuePair<AvailablePart, Decision>> UnpurchasedDecisions(RDTech tech)
         {
             var result = new List<KeyValuePair<AvailablePart, Decision>>();
@@ -274,7 +349,7 @@ namespace Parsek
                 var ap = tech.partsAssigned[i];
                 if (ap == null) continue;
                 if (tech.partsPurchased != null && tech.partsPurchased.Contains(ap)) continue;
-                result.Add(new KeyValuePair<AvailablePart, Decision>(ap, DecideLive(ap)));
+                result.Add(new KeyValuePair<AvailablePart, Decision>(ap, DecideLivePurchaseAll(ap)));
             }
             return result;
         }
@@ -309,18 +384,13 @@ namespace Parsek
             var decisions = UnpurchasedDecisions(node != null ? node.tech : null);
             var skipped = new List<KeyValuePair<string, ReservationText>>();
             var names = new List<string>();
-            var index = CommittedFutureIndexCache.Current;
-            double now = CommittedFutureIndexCache.CurrentUT();
             for (int i = 0; i < decisions.Count; i++)
             {
                 if (!decisions[i].Value.Blocked) continue;
                 var ap = decisions[i].Key;
                 names.Add(ap.name);
                 skipped.Add(new KeyValuePair<string, ReservationText>(TitleOf(ap),
-                    double.IsNaN(decisions[i].Value.UT)
-                        ? new ReservationText { Title = decisions[i].Value.Title, Fact = decisions[i].Value.Why }
-                        : StockUiReservationPredicates.ExplainPartPurchase(index, ap.name, now,
-                            ReservationExplanation.DefaultDateFormatter)));
+                    new ReservationText { Title = decisions[i].Value.Title, Fact = decisions[i].Value.Why }));
             }
             var ic = CultureInfo.InvariantCulture;
             ParsekLog.Info(Tag,

@@ -84,6 +84,18 @@ namespace Parsek.Tests
         {
             Recording rec = CrashWithPredictedTail();
 
+            // Flipped by map icons step 9 (todo MAP-ICON-GROUND-ENDINGS): past the last point the
+            // tail is still inside the marker's time window (not OutsideTimeRange), but a crash now
+            // keeps a whole-life map vessel, so over its covering tail conic the stock icon is the
+            // ghost's one icon and the marker yields to it, as it does for an orbiting ghost.
+            Assert.Equal(
+                ParsekTrackingStation.AtmosphericMarkerSkipReason.OrbitSegmentActive,
+                ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(
+                    rec, recordingIndex: 0, currentUT: 250.0, suppressedIds: null));
+
+            // Mirror: an ending the presence gate still refuses (a recovery) has no stock icon, so
+            // its marker draws over the same tail.
+            rec.TerminalStateValue = TerminalState.Recovered;
             Assert.Equal(
                 ParsekTrackingStation.AtmosphericMarkerSkipReason.None,
                 ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(

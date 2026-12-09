@@ -1078,6 +1078,9 @@ namespace Parsek
         {
             if (v == null)
                 return;
+            // Before the packed gate: a cheat switched on during warp makes the unpack
+            // catch-up produce from nothing too.
+            MarkOpenHarvestWindowIfFreeInputsCheat("poll");
             if (!RouteHarvestCapture.ShouldRunHarvestPoll(v.packed))
             {
                 // Zero-allocation on the packed path, for real: the IsVerboseEnabled test
@@ -1199,6 +1202,7 @@ namespace Parsek
             bool anyActive = IsAnyCachedConverterActive();
             if (openHarvestWindow != null)
             {
+                MarkOpenHarvestWindowIfFreeInputsCheat("rails-entry");
                 ParsekLog.VerboseRateLimited("Recorder", "harvest-rails-window-open",
                     $"Harvest window stays open across rails entry: window={openHarvestWindow.WindowId} " +
                     $"anyActive={anyActive}");
@@ -1229,6 +1233,7 @@ namespace Parsek
                 atRecordingStart);
             openHarvestWindow.PlausibleRates = plausibleRates;
             recorderHarvestWindows.Add(openHarvestWindow);
+            MarkOpenHarvestWindowIfFreeInputsCheat("open");
 
             ParsekLog.Info("Recorder",
                 $"Harvest window opened: window={openHarvestWindow.WindowId} " +
@@ -1243,6 +1248,7 @@ namespace Parsek
             RouteHarvestWindow window = openHarvestWindow;
             if (window == null)
                 return;
+            MarkOpenHarvestWindowIfFreeInputsCheat("close");
 
             Dictionary<string, ResourceAmount> endManifest =
                 LiveVesselSnapshot.ExtractLiveResourceManifest(v);
@@ -1468,6 +1474,7 @@ namespace Parsek
 
             if (openHarvestWindow != null)
             {
+                MarkOpenHarvestWindowIfFreeInputsCheat("recording-stop");
                 double stopUT = Planetarium.GetUniversalTime();
                 Dictionary<string, ResourceAmount> endManifest =
                     VesselSnapshotOps.ExtractResourceManifest(capture.VesselSnapshot);
@@ -1490,6 +1497,36 @@ namespace Parsek
                     $"BuildCaptureRecording: forwarded {recorderHarvestWindows.Count} harvest window(s) " +
                     $"recording={capture.RecordingId ?? "<none>"}");
             }
+        }
+
+        /// <summary>
+        /// Marks the open harvest window when stock's Infinite propellant or Infinite
+        /// electricity cheat is on (<see cref="RouteHarvestCapture.ShouldMarkFreeInputsCheat"/>,
+        /// todo CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE): the route analysis then credits
+        /// none of its harvest. Logs once per window.
+        /// </summary>
+        private void MarkOpenHarvestWindowIfFreeInputsCheat(string where)
+        {
+            RouteHarvestWindow window = openHarvestWindow;
+            if (window == null || window.FreeInputsCheat)
+                return;
+            bool infinitePropellant, infiniteElectricity;
+            ReadFreeInputsCheats(out infinitePropellant, out infiniteElectricity);
+            if (!RouteHarvestCapture.ShouldMarkFreeInputsCheat(
+                    true, window.FreeInputsCheat, infinitePropellant, infiniteElectricity))
+                return;
+            window.FreeInputsCheat = true;
+            ParsekLog.Info("Recorder",
+                $"Harvest window marked free-inputs cheat: window={window.WindowId} at={where} " +
+                $"cheats={RouteHarvestCapture.FormatFreeInputsCheats(infinitePropellant, infiniteElectricity)} " +
+                "(a supply route credits none of this window's harvest)");
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ReadFreeInputsCheats(out bool infinitePropellant, out bool infiniteElectricity)
+        {
+            infinitePropellant = CheatOptions.InfinitePropellant;
+            infiniteElectricity = CheatOptions.InfiniteElectricity;
         }
 
         private List<string> BuildActiveConverterIds()

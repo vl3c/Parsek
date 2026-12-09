@@ -504,7 +504,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectProfileSectionsMap`.
                                         # No RP. Consumer:
                                         # FRM-3-map-lines-by-section.
-                                        "profile-sections-map")
+                                        "profile-sections-map",
+                                        # measured-stay-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: an ascent, a Kerbin
+                                        # parking orbit flown as physics
+                                        # points only (no stored orbit),
+                                        # a raise burn and the raised orbit.
+                                        # `--filter InjectMeasuredStayMap`.
+                                        # No RP. Consumer:
+                                        # FRM-4-measured-stay-ellipse.
+                                        "measured-stay-map")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
@@ -1063,6 +1074,21 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     a quick recovery (onVesselRecovered quick=true) that can run during a live Re-Fly.
     #     OK `pid= guid= vessel= situation= recovered=true quick= ut=`; world-mutating.
     "CleanVessel",
+    # ADDITIVE (72 -> 73 implemented, reserved unchanged at 4), map icons plan step 12:
+    #   FrameProbe label=<l> [frames=<30..3000, default 600>], any scene with a loaded game,
+    #     TWO-PHASE, 300 s: arms the per-frame timers, samples one entry per frame for N
+    #     frames, then logs ONE line `frameprobe label=<l> frames=<N> scene= mapView=
+    #     frameMsAvg= ... gcGen0=` (FRAMEPROBE_LINE_KEYS; a section never entered reads
+    #     `n/a`) and answers OK with the same keys. Non-mutating (NonMutatingVerbs).
+    "FrameProbe",
+    # ADDITIVE (73 -> 74 implemented, reserved unchanged at 4), todo CHEAT-TELEPORT-TEST-MODE:
+    #   CheatTeleport op=orbit body=<name> sma=<m> [confirm=0|1], FLIGHT: a player's Set Orbit
+    #     teleport through the teleport test mode's player scope and intercept, so its confirm
+    #     dialog opens as for the Alt+F12 button. confirm=0 answers OK `dialog=shown
+    #     confirmed=false` at once; confirm=1 presses Teleport and is TWO-PHASE, 240 s: OK
+    #     `confirmed=true outcome=replayed vessel= ut=` once the replay ran off the timeline.
+    #     World-mutating (it writes the return save and reloads the flight).
+    "CheatTeleport",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1224,7 +1250,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:544"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1248,8 +1274,15 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # the new number was re-derived from the scan, not shifted by arithmetic.
     # It moved 2376 -> 2445 on 2026-11-22: the faithful-seed PhaseLock tolerance
     # (todo SEAM-ENDPOINT-LENS-FORBID-ON-PHASE-LOCKED-MOON-LOOPS) landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:737"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2506"),
+    # It moved 2506 -> 2567 on 2026-12-07: the Placed-icon checks of map icons
+    # step 6 (todo MAP-ICON-ONE-PLACEMENT-RECORD) landed above it.
+    # It moved 2567 -> 2688 (and the unaccounted-drawn-recording pointer 544 -> 561)
+    # on 2026-12-08: the Placed icon-teleport motion check of map icons step 6b
+    # landed above both.
+    # The factory-parity guard moved 737 -> 757 on 2026-12-08: the chain signature
+    # key struct of todo MAP-ICON-FRAME-COST landed above it.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:757"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2688"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -1474,10 +1507,17 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.RewatchSeconds: the return point, the rewind's load and the flight start
     # (op=start), or the restore and the cold return load (op=stop). Unmeasured (never flown).
     "Rewatch": 240.0,
+    # DeferralBudget.CheatTeleportSeconds: the return save's write, the entry reload's flight
+    # start, stock's PostInit and the unpack wait (confirm=1). Unmeasured (never flown).
+    "CheatTeleport": 240.0,
     # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
     "LeaveTrackingStation": 120.0,
+    # DeferralBudget.FrameProbeSeconds: up to 3000 sampled frames at 10 fps, the floor of a
+    # dense map scene on a slow machine. Unmeasured (never flown). Not a DEFERRED_SEAM_VERB:
+    # it sits under the cap.
+    "FrameProbe": 300.0,
 }
 
 # Per-verb TAIL ROLE: what a seam verb DOES, used to decide whether it may still be
@@ -1729,6 +1769,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "PlaceBeside": TAIL_ROLE_WORLD_MUTATING,
     # CleanVessel takes a vessel out of the world through stock's auto-clean (a recovery).
     "CleanVessel": TAIL_ROLE_WORLD_MUTATING,
+    # CheatTeleport writes the return save, reloads the flight off the timeline and moves the
+    # active vessel into a new orbit.
+    "CheatTeleport": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -1775,6 +1818,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # MemoryProbe reads memory, object counts, store sizes and file sizes and logs one line:
     # DumpMapGeometry's row (its collection frees only what nothing references).
     "MemoryProbe": TAIL_ROLE_INERT,
+    # FrameProbe times frames and three Parsek passes it does not drive, and logs one line.
+    "FrameProbe": TAIL_ROLE_INERT,
 }
 
 # ---------------------------------------------------------------------------
@@ -1991,6 +2036,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CleanVessel is `recording` for KscMarkerRecover's reason: its OK is "stock fired
     # onVesselRecovered for that launch", and the claims are about what Parsek did with it.
     "CleanVessel": POST_MISSION_ROLE_RECORDING,
+    # CheatTeleport is `recording`: its OK is "the teleport test mode replayed the teleport
+    # off the timeline", a Parsek claim, never a mission outcome.
+    "CheatTeleport": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -2040,6 +2088,8 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # MemoryProbe is `recording` for DumpMapGeometry's reason: its OK is a statement about
     # instrumentation (a reading was logged), never a kerbal's in-world state.
     "MemoryProbe": POST_MISSION_ROLE_RECORDING,
+    # FrameProbe is `recording` for MemoryProbe's reason: its OK says a reading was logged.
+    "FrameProbe": POST_MISSION_ROLE_RECORDING,
 }
 
 
@@ -4315,6 +4365,15 @@ RENAMEVESSEL_PID_KEY = "pid"
 RENAMEVESSEL_PART_KEY = "part"
 RENAMEVESSEL_PRIORITY_KEY = "priority"
 RENAMEVESSEL_PRIORITY_MAX_DEFAULT = 20
+# The ghost rename: `rec=` (a committed recording id with a ghost map vessel in this scene)
+# renames the ship that ghost replays through stock's own UI and excludes `pid=` and the
+# part-naming pair; `type=` needs `rec=` and names one of the ship types a ghost's rename
+# dialog may show (TestCommandRenameVessel.GhostTypeValues, case-sensitive).
+RENAMEVESSEL_REC_KEY = "rec"
+RENAMEVESSEL_TYPE_KEY = "type"
+RENAMEVESSEL_GHOST_TYPES: Tuple[str, ...] = (
+    "Ship", "Plane", "Lander", "Probe", "Relay", "Rover", "Station", "Base",
+)
 RENAMEVESSEL_REASONS: Tuple[str, ...] = (
     "renamevessel-name-arg-missing", "renamevessel-name-arg-invalid",
     "renamevessel-pid-arg-invalid", "renamevessel-priority-arg-missing",
@@ -4324,6 +4383,10 @@ RENAMEVESSEL_REASONS: Tuple[str, ...] = (
     "renamevessel-vessel-unloaded", "renamevessel-part-not-found",
     "renamevessel-part-ambiguous", "renamevessel-part-naming-unavailable",
     "renamevessel-accept-unavailable",
+    "renamevessel-rec-with-pid", "renamevessel-rec-with-part",
+    "renamevessel-type-without-rec", "renamevessel-type-arg-invalid",
+    "renamevessel-ghost-map-closed", "renamevessel-ghost-not-found",
+    "renamevessel-ghost-panel-unavailable",
 )
 
 
@@ -4332,7 +4395,9 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
     must not be blank (the seam answers REJECTED renamevessel-name-arg-missing /
     -arg-invalid), and an OPTIONAL literal ``pid=`` must be an ASCII decimal in
     1..4294967295 (Recover's grammar); a ``${step.field}`` handle in either is checked by
-    the R10 static tier and resolved at run time."""
+    the R10 static tier and resolved at run time. The ghost rename's ``rec=`` excludes
+    ``pid=`` and the part-naming pair, and ``type=`` needs ``rec=`` and names one of
+    RENAMEVESSEL_GHOST_TYPES."""
     errors: List[str] = []
     raw_name = step_args.get(RENAMEVESSEL_NAME_KEY)
     if raw_name is None or str(raw_name) == "":
@@ -4373,6 +4438,32 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
             "slider); the seam answers REJECTED renamevessel-priority-arg-invalid"
             % (index, RENAMEVESSEL_PRIORITY_KEY, raw_priority,
                RENAMEVESSEL_PRIORITY_MAX_DEFAULT))
+    raw_rec = step_args.get(RENAMEVESSEL_REC_KEY)
+    raw_type = step_args.get(RENAMEVESSEL_TYPE_KEY)
+    has_rec = raw_rec is not None and str(raw_rec) != ""
+    has_type = raw_type is not None and str(raw_type) != ""
+    if has_type and not has_rec:
+        errors.append(
+            "driver.steps[%d].args.%s: given without %s=; the seam answers REJECTED "
+            "renamevessel-type-without-rec"
+            % (index, RENAMEVESSEL_TYPE_KEY, RENAMEVESSEL_REC_KEY))
+    elif has_rec:
+        raw_pid_text = "" if raw_pid is None else str(raw_pid)
+        if raw_pid_text != "":
+            errors.append(
+                "driver.steps[%d].args.%s: excludes %s= (a ghost has no live vessel to "
+                "name); the seam answers REJECTED renamevessel-rec-with-pid"
+                % (index, RENAMEVESSEL_REC_KEY, RENAMEVESSEL_PID_KEY))
+        elif has_part or has_priority:
+            errors.append(
+                "driver.steps[%d].args.%s: excludes the part-naming pair; the seam "
+                "answers REJECTED renamevessel-rec-with-part" % (index, RENAMEVESSEL_REC_KEY))
+        elif has_type and "${" not in str(raw_type) and str(raw_type) not in RENAMEVESSEL_GHOST_TYPES:
+            errors.append(
+                "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive); the seam "
+                "answers REJECTED renamevessel-type-arg-invalid"
+                % (index, RENAMEVESSEL_TYPE_KEY, raw_type,
+                   " or ".join(repr(t) for t in RENAMEVESSEL_GHOST_TYPES)))
     return errors
 
 
@@ -5192,7 +5283,7 @@ FARWATCH_PRESS_KEY = "press"
 FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt", "button", "press")
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
                                  "markermenu", "markerwatch", "loseship",
-                                 "orbitcontract", "pausemenu")
+                                 "orbitcontract", "pausemenu", "cleanship")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5205,10 +5296,12 @@ FARWATCH_MAX_DT_SECONDS = 21600.0
 # markerwatch names no target (the seam would refuse marker-arg-unread).
 FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch")
 FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
-# op=loseship destroys the running watch's own ship and reads no other key; op=orbitcontract
-# (FW-28) accepts a stock orbit contract on the drone's orbit and reads no other key either.
+# op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
+# (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
+# no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
+# and reads no other key either.
 FARWATCH_LOSESHIP_OP = "loseship"
-FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract")
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
 # op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
 # press=true, presses it; it reads no other key, and no other op reads button or press.
@@ -5225,7 +5318,7 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     timeline / missions (every via but seam needs follow, which is the default mode, and
     missions needs a tree); for op=start and op=markermenu exactly one of index (a
     non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch read no mode,
-    via or dt, and markerwatch no target; loseship reads no key but op; no other key."""
+    via or dt, and markerwatch no target; loseship and cleanship read no key but op; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
@@ -6043,6 +6136,74 @@ CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
+# (CheatTeleportSourceSyncTests). `op=orbit`, `body=` and `sma=` REQUIRED; `confirm=` 0 or 1.
+CHEATTELEPORT_VERB = "CheatTeleport"
+CHEATTELEPORT_OP_KEY = "op"
+CHEATTELEPORT_BODY_KEY = "body"
+CHEATTELEPORT_SMA_KEY = "sma"
+CHEATTELEPORT_CONFIRM_KEY = "confirm"
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit",)
+CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
+CHEATTELEPORT_REASONS: Tuple[str, ...] = (
+    "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
+    "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
+    "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
+    "cheatteleport-sma-below-surface", "cheatteleport-refused",
+    "cheatteleport-not-intercepted",
+)
+CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
+    "cheatteleport-dialog-missing", "cheatteleport-entry-refused",
+    "cheatteleport-entry-failed", "cheatteleport-replay-failed",
+    "cheatteleport-returned-to-menu", "cheatteleport-timeout",
+)
+
+
+def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit``, a non-blank
+    ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present, and
+    no other key."""
+    errors: List[str] = []
+    op = step_args.get(CHEATTELEPORT_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-op-arg-missing" % (index, CHEATTELEPORT_OP_KEY, CHEATTELEPORT_VERB))
+    elif str(op) not in CHEATTELEPORT_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "cheatteleport-op-arg-invalid"
+                      % (index, CHEATTELEPORT_OP_KEY, op, ", ".join(CHEATTELEPORT_OPS)))
+    body = step_args.get(CHEATTELEPORT_BODY_KEY)
+    if body is None or str(body).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-body-arg-missing"
+                      % (index, CHEATTELEPORT_BODY_KEY, CHEATTELEPORT_VERB))
+    sma = step_args.get(CHEATTELEPORT_SMA_KEY)
+    if sma is None or str(sma) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-sma-arg-missing"
+                      % (index, CHEATTELEPORT_SMA_KEY, CHEATTELEPORT_VERB))
+    elif "${" not in str(sma):
+        try:
+            value = float(str(sma))
+        except ValueError:
+            value = float("nan")
+        if not (value == value and value not in (float("inf"),) and value > 0.0):
+            errors.append("driver.steps[%d].args.%s: %r is not a positive number of metres; "
+                          "the seam answers REJECTED cheatteleport-sma-arg-invalid"
+                          % (index, CHEATTELEPORT_SMA_KEY, sma))
+    confirm = step_args.get(CHEATTELEPORT_CONFIRM_KEY)
+    if confirm is not None and str(confirm) not in ("0", "1"):
+        errors.append("driver.steps[%d].args.%s: %r is not 0 or 1; the seam answers REJECTED "
+                      "cheatteleport-confirm-arg-invalid" % (index, CHEATTELEPORT_CONFIRM_KEY, confirm))
+    known = CHEATTELEPORT_ARG_KEYS
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, CHEATTELEPORT_VERB, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
 def _is_cs_guid_literal(text: str) -> bool:
     """True when ``Guid.TryParse`` reads ``text`` as a non-empty guid in the N / D / B / P
     formats (the seam's parse; no surrounding blanks)."""
@@ -6251,6 +6412,55 @@ def validate_memory_probe_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
                       "silently ignored" % (index, MEMORYPROBE_VERB, CAPTURE_LABEL_KEY,
                                             MEMORYPROBE_COLLECT_KEY, ", ".join(extra)))
+    return errors
+
+
+# FrameProbe: mirrored from TestCommands/TestCommandFrameProbe.cs (FrameProbeSourceSyncTests).
+# The run index's `frame` fact (runindex.py) reads the line.
+FRAMEPROBE_VERB = "FrameProbe"
+FRAMEPROBE_FRAMES_KEY = "frames"
+FRAMEPROBE_MIN_FRAMES = 30
+FRAMEPROBE_MAX_FRAMES = 3000
+FRAMEPROBE_LINE_PREFIX = "frameprobe"
+FRAMEPROBE_REASONS: Tuple[str, ...] = (
+    "label-arg-missing", "label-arg-invalid", "frameprobe-frames-invalid",
+)
+FRAMEPROBE_ERROR_REASONS: Tuple[str, ...] = (
+    "frameprobe-timeout",
+)
+FRAMEPROBE_LINE_KEYS: Tuple[str, ...] = (
+    "label", "frames", "scene", "mapView", "frameMsAvg", "frameMsP50", "frameMsP95",
+    "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax", "presenceMsAvg",
+    "presenceMsMax", "directorMsAvg", "directorMsMax", "placementMsAvg",
+    "placementMsMax", "gcGen0",
+)
+
+
+def validate_frame_probe_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape checks for one ``FrameProbe`` step.
+
+    ``label=`` is REQUIRED, ``MemoryProbe``'s rule (one token of the ``frameprobe`` line).
+    ``frames=`` is optional and a STRING of ASCII digits in [30, 3000] (the seam's parse
+    takes no sign and no other culture; a TOML integer would be sent as its digits, so it
+    is accepted too). No other key."""
+    errors = [e.replace("DumpGuiTree", FRAMEPROBE_VERB)
+              for e in validate_dump_gui_tree_step(index, step_args)]
+    if FRAMEPROBE_FRAMES_KEY in step_args:
+        raw = step_args.get(FRAMEPROBE_FRAMES_KEY)
+        text = str(raw) if isinstance(raw, int) and not isinstance(raw, bool) else raw
+        ok = isinstance(text, str) and text.isascii() and text.isdigit() \
+            and FRAMEPROBE_MIN_FRAMES <= int(text) <= FRAMEPROBE_MAX_FRAMES
+        if not ok:
+            errors.append("driver.steps[%d].args.%s: %r must be an integer in [%d, %d]; the "
+                          "seam answers REJECTED frameprobe-frames-invalid"
+                          % (index, FRAMEPROBE_FRAMES_KEY, raw, FRAMEPROBE_MIN_FRAMES,
+                             FRAMEPROBE_MAX_FRAMES))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CAPTURE_LABEL_KEY, FRAMEPROBE_FRAMES_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored" % (index, FRAMEPROBE_VERB, CAPTURE_LABEL_KEY,
+                                            FRAMEPROBE_FRAMES_KEY, ", ".join(extra)))
     return errors
 
 
@@ -9827,6 +10037,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # Rewatch reads its own `op=` / `tree=`; validate_rewatch_step checks them.
             if cmd == REWATCH_VERB and arg_key in REWATCH_ARG_KEYS:
                 continue
+            # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
+            if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -9864,6 +10077,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_dump_map_geometry_step(i, step_args))
         elif cmd == MEMORYPROBE_VERB:
             errors.extend(validate_memory_probe_step(i, step_args))
+        elif cmd == FRAMEPROBE_VERB:
+            errors.extend(validate_frame_probe_step(i, step_args))
         elif cmd == MAPCAMERA_VERB:
             errors.extend(validate_map_camera_step(i, step_args))
         elif cmd == PARTPARITY_VERB:
@@ -9900,6 +10115,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_place_beside_step(i, step_args))
         elif cmd == CLEANVESSEL_VERB:
             errors.extend(validate_clean_vessel_step(i, step_args))
+        elif cmd == CHEATTELEPORT_VERB:
+            errors.extend(validate_cheat_teleport_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -14520,6 +14737,17 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "renamevessel-part-not-found": "driver-arg",
     "renamevessel-part-ambiguous": "driver-arg",
     "renamevessel-part-naming-unavailable": "driver-gate",
+    # The ghost rename (rec=): rec= beside pid= or the part-naming pair, a type= without
+    # rec= and a type outside the ship types are the SPEC's fault; a closed flight map, a
+    # recording with no ghost map vessel in this scene (its ghost not yet created, or past
+    # its window) and a scene without stock's Vessel Info app are live states.
+    "renamevessel-rec-with-pid": "driver-arg",
+    "renamevessel-rec-with-part": "driver-arg",
+    "renamevessel-type-without-rec": "driver-arg",
+    "renamevessel-type-arg-invalid": "driver-arg",
+    "renamevessel-ghost-map-closed": "driver-gate",
+    "renamevessel-ghost-not-found": "driver-gate",
+    "renamevessel-ghost-panel-unavailable": "driver-gate",
     # PartAction: a missing / unknown button, a missing part, a converter filter on a
     # non-converter button, an all= that is not `true` or sits on a one-part button, a
     # malformed pid, a pid naming no live vessel, a ghost, a named part
@@ -14680,6 +14908,20 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cleanvessel-target-is-active": "driver-gate",
     "cleanvessel-target-loaded": "driver-gate",
     "cleanvessel-not-home-world": "driver-gate",
+    # CheatTeleport: a malformed arg is the SPEC's fault; no active vessel, an unknown body,
+    # an orbit under the surface, a refusal at the intercept or an inert game is a live state
+    # the teleport would not act in (CheatTeleportSourceSyncTests).
+    "cheatteleport-op-arg-missing": "driver-arg",
+    "cheatteleport-op-arg-invalid": "driver-arg",
+    "cheatteleport-body-arg-missing": "driver-arg",
+    "cheatteleport-sma-arg-missing": "driver-arg",
+    "cheatteleport-sma-arg-invalid": "driver-arg",
+    "cheatteleport-confirm-arg-invalid": "driver-arg",
+    "cheatteleport-no-active-vessel": "driver-gate",
+    "cheatteleport-body-not-found": "driver-gate",
+    "cheatteleport-sma-below-surface": "driver-gate",
+    "cheatteleport-refused": "driver-gate",
+    "cheatteleport-not-intercepted": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -14722,6 +14964,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # CaptureScreenshot's and stay unmapped like theirs); its ERROR terminals (the unload
     # timed out, the read threw) are post-act and ride driver-verdict-mismatch.
     "memoryprobe-collect-invalid": "driver-arg",
+    # FrameProbe's frames= range is the spec's fault (its label tokens stay unmapped like
+    # MemoryProbe's); its ERROR terminal (the window did not fill in time) is post-act.
+    "frameprobe-frames-invalid": "driver-arg",
     "mapcamera-unknown-body": "driver-arg",
     "mapcamera-pitch-invalid": "driver-arg",
     "mapcamera-pitch-out-of-range": "driver-arg",
@@ -15563,6 +15808,9 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "placebeside-distance-arg-invalid",
     "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
     "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
+    "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
+    "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
+    "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",
@@ -15580,7 +15828,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "motion-arg-invalid", "frames-arg-invalid",
     "kind-arg-invalid", "kind-arg-missing", "kscrecover-pid-arg-invalid",
     "kscrecover-pid-arg-missing", "label-arg-invalid", "label-arg-missing",
-    "memoryprobe-collect-invalid",
+    "memoryprobe-collect-invalid", "frameprobe-frames-invalid",
     "loop-arg-invalid",
     "mapcamera-distance-invalid", "mapcamera-distance-out-of-range",
     "mapcamera-focus-arg-missing", "mapcamera-heading-invalid",
@@ -15615,7 +15863,9 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "reverttolaunch-target-arg-invalid",
     "renamevessel-name-arg-missing", "renamevessel-pid-arg-invalid",
     "renamevessel-priority-arg-invalid", "renamevessel-priority-arg-missing",
-    "renamevessel-priority-without-part",
+    "renamevessel-priority-without-part", "renamevessel-rec-with-part",
+    "renamevessel-rec-with-pid", "renamevessel-type-arg-invalid",
+    "renamevessel-type-without-rec",
     "route-arg-missing", "run-await-arg-invalid",
     "run-category-arg-missing", "safewritecrash-phase-arg-invalid",
     "safewritecrash-phase-arg-missing", "safewritecrash-recording-arg-missing",

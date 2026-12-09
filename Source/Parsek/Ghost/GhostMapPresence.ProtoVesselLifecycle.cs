@@ -198,7 +198,9 @@ namespace Parsek
         {
             // Silent on purpose: this is bookkeeping of the log tables themselves, it runs on
             // every ghost removal, and the removal line beside it already names the pid. The
-            // table sizes are observable through the MemoryProbe seam verb.
+            // table sizes are observable through the MemoryProbe seam verb. The per-pid key
+            // caches of the per-frame log lines drop the same pids (not counted here).
+            LogKeyCache<uint>.ForgetAll(ghostPids);
             return ParsekLog.ForgetKeysNamingNumbers(ghostPids);
         }
 
@@ -247,6 +249,7 @@ namespace Parsek
             ghostMapVesselPids.Remove(ghostPid);
             ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
+            GhostIconPlacement.Forget(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
             ghostBodyFrameOrbitBounds.Remove(ghostPid);
@@ -256,6 +259,8 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
+            placedCarrierGhostPids.Remove(ghostPid);
+            placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
@@ -381,7 +386,9 @@ namespace Parsek
 
             ghostMapVesselPids.Clear();
             ForgetGhostPidLogKeys(removedGhostPids, reason);
+            ClearSourceDecisionLogKeys();
             ghostsWithSuppressedIcon.Clear();
+            GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
             ghostBodyFrameOrbitBounds.Clear();
@@ -398,6 +405,11 @@ namespace Parsek
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
             ghostParkingConicLineHoldUntilUT.Clear();
+            placedCarrierGhostPids.Clear();
+            placedFinalPoseHoldPids.Clear();
+            flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
+            trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -810,6 +822,7 @@ namespace Parsek
             ghostMapVesselPids.Remove(ghostPid);
             ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
+            GhostIconPlacement.Forget(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
             ghostBodyFrameOrbitBounds.Remove(ghostPid);
@@ -819,9 +832,14 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
+            placedCarrierGhostPids.Remove(ghostPid);
+            placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingIndex.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByRecordingIndex.Remove(recordingIndex);
+            flightPlacedMapVessels.Remove(recordingIndex);
+            flightLoopKeptMapVessels.Remove(recordingIndex);
+            trackingStationPlacedTrajectories.Remove(recordingIndex);
             activeReFlyDeferredStateVectorGhostSessions.Remove(recordingIndex);
             trackingStationStateVectorOrbitTrajectories.Remove(recordingIndex);
             trackingStationStateVectorCachedIndices.Remove(recordingIndex);
@@ -967,6 +985,11 @@ namespace Parsek
                     if (source == TrackingStationGhostSource.StateVectorSoiGap)
                         dispatch.Reason = SoiGapStateVectorFallbackReason;
                     break;
+                case TrackingStationGhostSource.Placed:
+                    dispatch.Body = stateVectorPoint.bodyName;
+                    dispatch.StateVecAlt = stateVectorPoint.altitude;
+                    dispatch.StateVecSpeed = stateVectorPoint.velocity.magnitude;
+                    break;
                 case TrackingStationGhostSource.TerminalOrbit:
                     dispatch.Body = traj?.TerminalOrbitBody;
                     dispatch.TerminalBody = traj?.TerminalOrbitBody;
@@ -1024,6 +1047,10 @@ namespace Parsek
                         stateVectorCreateReason: source == TrackingStationGhostSource.StateVectorSoiGap
                             ? SoiGapStateVectorFallbackReason
                             : null);
+
+                case TrackingStationGhostSource.Placed:
+                    return CreateGhostVesselFromPlacedPoint(
+                        recordingIndex, traj, stateVectorPoint, currentUT, out retryLater);
 
                 default:
                     return null;
@@ -2104,7 +2131,7 @@ namespace Parsek
                 DiscoveryLevels.Owned, UntrackedObjectClass.C,
                 double.PositiveInfinity, double.PositiveInfinity);
 
-            vtype = ResolveVesselType(traj.VesselSnapshot);
+            vtype = ResolveVesselType(traj.VesselSnapshot, traj.RecordingId);
             vesselName = GhostVesselNamePrefix + (traj.VesselName ?? "Unknown");
 
             ConfigNode vesselNode = ProtoVessel.CreateVesselNode(
@@ -2230,6 +2257,18 @@ namespace Parsek
                 HighLogic.CurrentGame?.flightState?.protoVessels?.Remove(pv);
             else
                 HighLogic.CurrentGame.flightState.protoVessels.Remove(pv);
+        }
+
+        /// <summary>
+        /// The type a ghost of <paramref name="recordingId"/> shows (ruling 11): the ship's chosen
+        /// type when its decision's type row covers the leg
+        /// (<see cref="VesselNameStore.TryGetDisplayType"/>, O(1)), else the snapshot's.
+        /// </summary>
+        internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot, string recordingId)
+        {
+            if (VesselNameStore.TryGetDisplayType(recordingId, out VesselType chosen))
+                return chosen;
+            return ResolveVesselType(vesselSnapshot);
         }
 
         /// <summary>

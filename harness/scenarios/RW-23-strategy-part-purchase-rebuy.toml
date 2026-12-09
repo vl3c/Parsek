@@ -23,11 +23,17 @@ id = "RW-23-strategy-part-purchase-rebuy"
 # THE PART. The RT-10 Hammer (`solidBooster.v2`) on `basicRocketry` (5 science), the part L11
 # buys on the Hard host (entry cost 1200, measured there).
 #
-# WHY NO SECOND PURCHASE. With the purchase committed ahead of the clock, buying the same part
-# again after the rewind is refused (the part-purchase backstop, `StockUiPartPurchase`; the
-# seam reads `blocked-committed`, KB-4's shape), so the todo's "re-buy" cannot reach stock: the
-# lane pins that refusal and then the crossing, where the committed purchase and its legs must
-# apply once (RW-9's shape for the repair).
+# THE SECOND PURCHASE (re-pinned 2026-12-06, owner ruling 2026-12-06, todo
+# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED; design 14.4 "Bought earlier than the timeline").
+# Until the ruling a second purchase after the rewind was refused (blocked-committed) and the
+# todo's "re-buy" could not reach stock. A part may now be bought earlier than a committed
+# purchase row that carries a capture number, with free money: the committed row here is a
+# live (numbered) row, so the re-buy is ALLOWED (`Allowing part purchase: ... 1 committed
+# future purchase row(s) left to the purchase state rule`), stock charges it at the discount,
+# its two strategy legs name the early purchase, and at the crossing the committed purchase is
+# not counted (PurchaseAlreadyOwned) and its legs, which follow their cause, are not counted
+# either. The pools after the crossing still equal the pools after the original purchase (the
+# same discount on the same part). NOT FLOWN IN THIS SHAPE.
 #
 # PLAN (UTs are the plan):
 #   boot       LoadGame persistent at the Space Center (UT 9.06).
@@ -40,9 +46,10 @@ id = "RW-23-strategy-part-purchase-rebuy"
 #              legs naming the purchase.
 #   rewind     InvokeRewindToLaunch tree=latest: clock ~45, the Hammer unbought again, the
 #              purchase committed future.
-#   refused    buy it again -> REJECTED blocked-committed; the blocked dialog dismissed.
-#   crossing   warp to 260: the committed purchase marks the part purchased and applies its
-#              legs once; the pools after the crossing equal the pools after the purchase.
+#   early      buy it again -> allowed earlier, discounted, two legs naming the early buy.
+#   crossing   warp to 260: the committed purchase and its legs are not counted, the part stays
+#              purchased (no patch adds it); the pools after the crossing equal the pools after
+#              the original purchase.
 #   check      the Settings Probe onto the pad (L8's launch), the default save, LedgerGroundTruth.
 #
 # STEP SAVES (temporary analysis artifacts, copied with the run under logs/):
@@ -53,7 +60,8 @@ id = "RW-23-strategy-part-purchase-rebuy"
 #   Game state: PartPurchased '<n>' (chargedCost=        GameStateRecorder.Handlers.cs:825
 #   Scope opened: FundsSpending key='Part:<n>'           GameActions/ConversionLegBinding.cs:176
 #   Strategy conversion recorded: type=                  GameActions/LedgerOrchestrator.cs:6559
-#   Blocking part purchase: '<n>' ... committed future   StockUiPartPurchase.cs:135
+#   Allowing part purchase: '<n>' ... left to the purchase state rule   UI/StockUiPartPurchase.cs (TryBlockPurchase)
+#   FundsSpending not charged: part '<n>' is already owned  GameActions/FundsModule.cs (SkipOwnedPurchase)
 #   kscaction purchase-part not applied: / refused       TestCommands/TestCommandKscAction.cs
 #   PatchPurchasedParts: targets=N, added=N              GameActions/KspStatePatcher.cs:1582
 #   filed StockPoolAdjustment amount=                    GameActions/KspStatePatcher.cs:6427
@@ -66,8 +74,11 @@ id = "RW-23-strategy-part-purchase-rebuy"
 #     admitted (`StrategyConversionCapture.IsNominalChannelFundsReason`), the #2313 defect.
 #   - `filed StockPoolAdjustment amount=` at the purchase or the crossing: the discount kept
 #     as an untagged adjustment, the #2313 defect's shape.
-#   - the pools after the crossing differ by the leg's size (about 18 funds or 1.25 rep): the
-#     leg paid twice or not at all at the crossing.
+#   - the pools after the crossing differ by the leg's size (about 18 funds or 1.25 rep): a
+#     committed leg still charged after its purchase went uncounted (it did not follow its
+#     cause), or the early buy's legs were not recorded.
+#   - `kscaction refused action=purchase-part reason=blocked-committed` after the rewind: the
+#     build predates the 2026-12-06 ruling, or the committed row lost its capture number.
 #
 # STATUS: AUTHORED 2026-10-31 (branch `lanes-strategy-purchase-and-refly-recovery`). LIVE-PROVEN
 # 2026-10-31 `2026-10-31_1836` PASS attempt 1 (138 s, DLL e9e5b38e, main a56d8284e), on the fix
@@ -81,7 +92,7 @@ id = "RW-23-strategy-part-purchase-rebuy"
 # 1200 row to 1182 under the +18 leg and filed -18. The spec did not change for the fix.
 # =====================================================================================
 tier = "operator"
-description = "Rewind ledger campaign, strategy discount on a part purchase (#2313): on career-pad-craft-purchase (entry purchases on, reputation 120) Aggressive Negotiations is activated and basicRocketry researched, a pad Flea V is recorded, committed and recovered, the RT-10 Hammer is bought at UT 200 with the strategy's discount, a Rewind-to-Launch to V's launch refuses a second purchase as committed, and the warp past the purchase applies it and its conversion legs once: the pools after the crossing equal the pools after the original purchase, with no pool adjustment and no guard clamp; LedgerGroundTruth closes the career."
+description = "Rewind ledger campaign, strategy discount on a part purchase (#2313): on career-pad-craft-purchase (entry purchases on, reputation 120) Aggressive Negotiations is activated and basicRocketry researched, a pad Flea V is recorded, committed and recovered, the RT-10 Hammer is bought at UT 200 with the strategy's discount, a Rewind-to-Launch to V's launch lets the same part be bought again earlier (owner ruling 2026-12-06) at the same discount, and the warp past the committed purchase counts neither it nor its conversion legs: the pools after the crossing equal the pools after the original purchase, with no pool adjustment and no guard clamp; LedgerGroundTruth closes the career."
 instanceProfile = "stock-minimal"
 tags = ["RW-23", "career", "ledger", "rewind", "rewind-to-launch", "strategy",
         "strategy-conversion", "part-purchase", "stock-ui", "editor", "recovery",
@@ -145,14 +156,14 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rw23-rewound" },                             expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SaveGame",       args = { name = "rw23-03-after-rtl" },                        expect = "OK", budget = 120 },
-  # ---- a second purchase is refused as committed (the part-purchase backstop) ----
+  # ---- a second purchase, earlier than the committed one: allowed (2026-12-06 ruling) ----
   { cmd = "StockScreen",    args = { screen = "rnd", act = "open" },                       expect = "OK" },
   { cmd = "StockScreen",    args = { screen = "rnd", act = "select", item = "basicRocketry" }, expect = "OK" },
-  { cmd = "KscAction",      args = { action = "purchase-part", part = "solidBooster.v2" }, expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rw23-before-early" },                        expect = "OK" },
+  { cmd = "KscAction",      args = { action = "purchase-part", part = "solidBooster.v2" }, expect = "OK", budget = 60 },
   { cmd = "StockScreen",    args = { screen = "rnd", act = "close" },                      expect = "OK" },
-  { cmd = "MissionMark",    args = { label = "rw23-refused" },                             expect = "OK" },
-  # ---- the crossing: the committed purchase and its legs apply once ----
+  { cmd = "MissionMark",    args = { label = "rw23-bought-early" },                        expect = "OK" },
+  # ---- the crossing: the committed purchase and its legs are not counted ----
   { cmd = "WarpToUT",       args = { ut = "260", maxRate = "100" },                        expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "rw23-crossed" },                             expect = "OK" },
   { cmd = "SaveGame",       args = { name = "rw23-04-after-crossing" },                   expect = "OK", budget = 120 },
@@ -200,16 +211,17 @@ required = [
   # Stock charges a part after Parsek's listener, so the reconcile and the recalc defer a frame.
   "MISSIONMARK label=rw23-before-purchase ut=(?:(?!MISSIONMARK label=rw23-before-rewind )[\\s\\S])*?OnKscSpending: deferring the reconcile and recalc one frame for FundsSpending",
 
-  # ---- after the rewind: a second purchase is refused as committed, nothing charged ----
+  # ---- after the rewind: the second purchase, allowed earlier, discounted again ----
   "MISSIONMARK label=rw23-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw23-rewound ut=",
-  "MISSIONMARK label=rw23-rewound ut=(?:(?!MISSIONMARK label=rw23-refused )[\\s\\S])*?\\[PartPurchasePatch\\] Blocking part purchase: 'solidBooster\\.v2' \\([^)]*\\) source=RDTech\\.PurchasePart - committed future purchase ut=(?:19[0-9]|20[0-9]) nowUT=[0-9]+",
-  "MISSIONMARK label=rw23-rewound ut=(?:(?!MISSIONMARK label=rw23-refused )[\\s\\S])*?kscaction purchase-part not applied: target=solidBooster\\.v2 purchasedBefore=False purchasedAfter=False fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 ",
-  "MISSIONMARK label=rw23-rewound ut=(?:(?!MISSIONMARK label=rw23-refused )[\\s\\S])*?kscaction refused action=purchase-part reason=blocked-committed target=solidBooster\\.v2",
-  "MISSIONMARK label=rw23-rewound ut=(?:(?!MISSIONMARK label=rw23-refused )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false",
+  "MISSIONMARK label=rw23-before-early ut=(?:(?!MISSIONMARK label=rw23-bought-early )[\\s\\S])*?\\[PartPurchasePatch\\] Allowing part purchase: 'solidBooster\\.v2' \\([^)]*\\) source=RDTech\\.PurchasePart - 1 committed future purchase row\\(s\\) left to the purchase state rule \\(first ut=(?:19[0-9]|20[0-9]) cseq=[1-9][0-9]* cost=[1-9][0-9]*\\): charged now",
+  "MISSIONMARK label=rw23-before-early ut=(?:(?!MISSIONMARK label=rw23-bought-early )[\\s\\S])*?kscaction action=purchase-part target=solidBooster\\.v2 applied=true",
+  "MISSIONMARK label=rw23-before-early ut=(?:(?!MISSIONMARK label=rw23-crossed )[\\s\\S])*?Strategy conversion recorded: type=FundsEarning, currency=Funds, delta=[0-9][0-9.E+-]*, UT=[0-9.]+, reason=RnDPartPurchase",
+  "MISSIONMARK label=rw23-before-early ut=(?:(?!MISSIONMARK label=rw23-crossed )[\\s\\S])*?Strategy conversion recorded: type=ReputationPenalty, currency=Reputation, delta=-[0-9][0-9.E+-]*, UT=[0-9.]+, reason=RnDPartPurchase",
+  # The committed purchase, walked after the early buy, is not charged.
+  "MISSIONMARK label=rw23-before-early ut=[\\s\\S]*?FundsSpending not charged: part 'solidBooster\\.v2' is already owned at ut=(?:19[0-9]|20[0-9])\\.",
 
-  # ---- the crossing: the part marked purchased once, the pools equal the pools after the
-  # original purchase ----
-  "MISSIONMARK label=rw23-refused ut=(?:(?!MISSIONMARK label=rw23-crossed )[\\s\\S])*?PatchPurchasedParts: targets=[0-9]+, added=1, [^\\r\\n]*addedParts=\\[solidBooster\\.v2\\]",
+  # ---- the crossing: the part stays purchased (no patch adds it), the pools equal the pools
+  # after the original purchase ----
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw23-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw23-crossed ut=",
 
   # ---- the ground truth ----
@@ -225,10 +237,12 @@ forbidden = [
   "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
   # The discounted purchase reconciles against its legs (no expected-versus-observed mismatch).
   "MISSIONMARK label=rw23-before-purchase ut=(?:(?!MISSIONMARK label=rw23-before-rewind )[\\s\\S])*?KSC reconciliation \\(funds\\): action FundsSpending",
-  # The part is bought once: no second applied purchase after the rewind.
-  "MISSIONMARK label=rw23-rewound ut=[\\s\\S]*kscaction action=purchase-part target=solidBooster\\.v2 applied=true",
-  # The crossing marks it purchased once, never again on a later patch.
-  "PatchPurchasedParts: targets=[0-9]+, added=1, [\\s\\S]*PatchPurchasedParts: targets=[0-9]+, added=1, ",
+  # The part is bought once on each timeline: one applied purchase after the rewind.
+  "\\A(?:[\\s\\S]*?kscaction action=purchase-part target=solidBooster\\.v2 applied=true){3}",
+  "Blocking part purchase: 'solidBooster\\.v2'",
+  "kscaction refused action=purchase-part ",
+  # The early buy purchased it; no patch adds it after that.
+  "MISSIONMARK label=rw23-bought-early ut=[\\s\\S]*PatchPurchasedParts: targets=[0-9]+, added=[1-9]",
 ]
 
 [runtime]

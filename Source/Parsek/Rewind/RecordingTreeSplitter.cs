@@ -777,7 +777,7 @@ namespace Parsek
                 tip.ChainId = origin.ChainId;
                 tip.ChainBranch = origin.ChainBranch;
                 tip.TreeId = origin.TreeId;
-                tip.VesselName = origin.VesselName;
+                tip.CopyVesselNamesFrom(origin);
                 tip.VesselPersistentId = origin.VesselPersistentId;
                 tip.RecordedVesselGuid = origin.RecordedVesselGuid; // HEAD/TIP are the same launch
                 tip.PreLaunchFunds = origin.PreLaunchFunds;
@@ -797,6 +797,12 @@ namespace Parsek
                 // Null it explicitly so the in-memory window matches the
                 // post-load steady state.
                 tip.SupersedeTargetId = null;
+
+                // Version 4 (design 5.3): HEAD is organized as it stands; TIP took the commit
+                // marker with the end (SplitAtSection) until the supersede clears it.
+                if (SplitRuleV4.OrganizeHeadAtSplit(origin))
+                    ParsekLog.Verbose(Tag,
+                        $"SplitOriginAtRewindUT: split rules v4 HEAD '{origin.RecordingId}' organized at the split");
 
                 // ChildBranchPointId move: reuse the optimizer split's
                 // helper. secondStartUT == tip.StartUT (= rewindUT post-split),

@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -249,6 +252,53 @@ namespace Parsek.Tests
             Assert.False(GhostVisualBuilder.IsFairingBaseMaterialName("FairingsMat", "FairingBase"));
             Assert.False(GhostVisualBuilder.IsFairingBaseMaterialName(null, "FairingBase"));
             Assert.False(GhostVisualBuilder.IsFairingBaseMaterialName("FairingBase", null));
+        }
+
+        // ---- the panels' part property block (todo GHOST-FAIRING-OPEN-TOP-SEAM) ----
+
+        [Fact]
+        public void StockPartRimBlock_HoldsStocksCreateRendererListsValues()
+        {
+            // Decompiled KSP 1.12.5 Part.CreateRendererLists: mpb.SetFloat(_RimFalloff, 2f),
+            // mpb.SetColor(_RimColor, defaultHighlightNone = Color32(0, 0, 0, 0)); the live
+            // panel's dump on FGV-1 read the same (_RimFalloff=2, _RimColor 0).
+            Assert.Equal(2f, GhostVisualBuilder.StockPartRimFalloff);
+            Color rim = GhostVisualBuilder.StockPartRimColor;
+            Assert.Equal(0f, rim.r);
+            Assert.Equal(0f, rim.g);
+            Assert.Equal(0f, rim.b);
+            Assert.Equal(0f, rim.a);
+            Assert.Equal("_RimFalloff", GhostVisualBuilder.StockPartRimFalloffProperty);
+            Assert.Equal("_RimColor", GhostVisualBuilder.StockPartRimColorProperty);
+        }
+
+        [Fact]
+        public void StockPanelShell_GivesEveryPanelTheStockPartRimBlockAtBuild()
+        {
+            string src = PartParityStateRulesTests.StripComments(File.ReadAllText(Path.Combine(
+                Root(), "Source", "Parsek", "Ghost", "GhostVisualBuilder.Fairings.cs")));
+            int start = src.IndexOf("private static GameObject TryBuildStockFairingPanels(", StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            int end = src.IndexOf("private static MaterialPropertyBlock BuildStockPartRimBlock(", start, StringComparison.Ordinal);
+            Assert.True(end > start);
+            string body = src.Substring(start, end - start);
+            // One block per shell, built before the panel loop, applied to each panel renderer.
+            int built = body.IndexOf("MaterialPropertyBlock partBlock = BuildStockPartRimBlock();", StringComparison.Ordinal);
+            int loop = body.IndexOf("for (int i = 0; i < panels.Count; i++)", StringComparison.Ordinal);
+            int applied = body.IndexOf("mr.SetPropertyBlock(partBlock);", StringComparison.Ordinal);
+            Assert.True(built >= 0, "the shell builds the stock part rim block");
+            Assert.True(loop > built, "the block is built once, before the panel loop");
+            Assert.True(applied > loop, "each panel renderer gets the block");
+
+            int helper = src.IndexOf("private static MaterialPropertyBlock BuildStockPartRimBlock(", StringComparison.Ordinal);
+            string helperBody = src.Substring(helper, src.IndexOf("private static void DestroyMeshes(", helper, StringComparison.Ordinal) - helper);
+            Assert.Contains("block.SetFloat(StockPartRimFalloffProperty, StockPartRimFalloff);", helperBody);
+            Assert.Contains("block.SetColor(StockPartRimColorProperty, StockPartRimColor);", helperBody);
+        }
+
+        private static string Root()
+        {
+            return Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
         }
     }
 }

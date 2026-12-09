@@ -1555,6 +1555,37 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <c>TrajectoryPlaybackFlags.isSeatDismountSuccessor</c>: <paramref name="rec"/> is an EVA
+        /// kerbal whose parent recording ended on his seat dismount
+        /// (<see cref="GhostPlaybackLogic.GetSeatDismountParent"/>), his own ghost does not exist
+        /// yet, and this frame is inside the handoff window of his first sample, which follows the
+        /// parent's end (<see cref="GhostPlaybackLogic.IsSeatDismountHandoff"/>). The parent's ghost
+        /// is not required to be live: it can complete one frame before his first sample, and the
+        /// settle would then add its frames to that one. The cheap gates run first: this is read
+        /// for every committed recording each frame.
+        /// </summary>
+        internal bool IsSeatDismountSuccessorAtFrame(int index, Recording rec, double currentUT)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.EvaCrewName) || string.IsNullOrEmpty(rec.ParentBranchPointId))
+                return false;
+            if (host.engine == null
+                || (host.engine.TryGetGhostState(index, out GhostPlaybackState ownState) && ownState != null))
+                return false;
+            double seamUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec);
+            if (!GhostPlaybackLogic.IsWithinSeatDismountSpawnWindow(currentUT, seamUT))
+                return false;
+            Recording parent = GhostPlaybackLogic.GetSeatDismountParent(rec);
+            if (parent == null)
+                return false;
+            bool handoff = GhostPlaybackLogic.IsSeatDismountHandoff(parent.EndUT, seamUT);
+            ParsekLog.VerboseRateLimited("Engine", "seat-dismount-seam-" + rec.RecordingId,
+                $"Seat-dismount seam: EVA rec={rec.RecordingId} kerbal='{rec.EvaCrewName}' parent rec={parent.RecordingId} " +
+                $"parentEndUT={parent.EndUT.ToString("F3", CultureInfo.InvariantCulture)} seamUT={seamUT.ToString("F3", CultureInfo.InvariantCulture)} " +
+                $"currentUT={currentUT.ToString("F3", CultureInfo.InvariantCulture)} handoff={handoff}", 2.0);
+            return handoff;
+        }
+
+        /// <summary>
         /// Pre-computes policy flags for all committed recordings. Called once per frame
         /// before the engine's update loop. Eliminates per-recording RecordingStore queries
         /// from the hot path (was O(n^2), now O(n)).
@@ -1816,10 +1847,12 @@ namespace Parsek
                             rewindRetired),
                     isMidChain = isMidChain,
                     chainEndUT = chainEndUT,
+                    endIsLinkedOldTip = RecordingChainQueries.IsLinkedOldTip(rec),
                     needsSpawn = finalNeedsSpawn,
                     isActiveChainMember = false,
                     isChainLooping = chainLooping,
                     isChainSeamSuccessor = IsChainSeamSuccessorAtFrame(rec, currentUT),
+                    isSeatDismountSuccessor = IsSeatDismountSuccessorAtFrame(i, rec, currentUT),
                     segmentLabel = RecordingSegmentLabels.GetSegmentPhaseLabel(rec),
                     recordingId = rec.RecordingId,
                     vesselPersistentId = rec.VesselPersistentId,
@@ -2093,7 +2126,9 @@ namespace Parsek
             // Phase 8d.0: routed through the scene adapter; MapViewScene.DriveMapPresence delegates
             // VERBATIM to policy.CheckPendingMapVessels(currentUT) with the identical argument. Pure
             // indirection — same method, same arg, same slot, same surrounding guard/try-catch.
+            long frameCostPresenceT0 = FrameCostProbe.Begin();
             host.mapViewScene.DriveMapPresence(Planetarium.GetUniversalTime());
+            FrameCostProbe.End(FrameCostSection.Presence, frameCostPresenceT0);
 
             // Ghost CommNet relay / control-point nodes (design 15.6). After the spawn
             // passes above; DriveGhostCommNet re-reads each recording's spawn state, so a
@@ -2112,7 +2147,9 @@ namespace Parsek
                 try
                 {
                     host.mapViewScene.SetFrameInputs(host.cachedLoopUnits, Planetarium.GetUniversalTime());
+                    long frameCostDirectorT0 = FrameCostProbe.Begin();
                     MapRender.ShadowRenderDriver.RunFrame(host.mapViewScene);
+                    FrameCostProbe.End(FrameCostSection.Director, frameCostDirectorT0);
                 }
                 catch (System.Exception ex)
                 {
@@ -3295,6 +3332,7 @@ namespace Parsek
             var carrier = new Recording
             {
                 VesselName = s.vesselName,
+                RecordedVesselName = s.vesselName,
                 VesselPersistentId = s.pid,
                 GhostVisualSnapshot = s.visual,
             };

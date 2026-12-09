@@ -415,10 +415,10 @@ RATIFIED_TOLERANCES: Dict[str, float] = {
     "GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount": 60.0,
     # :1670 (45 degrees in radians)
     "GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians": 0.7853981633974483,
-    # :1699 (5 degrees in radians)
-    "GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians": 0.08726646259971647,
-    # :1713 (0.5 degrees in radians)
-    "GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians": 0.008726646259971648,
+    # BridgeMeetFloorRadians (0.1 degrees in radians; replaced the 5 deg merge-slice
+    # floor and the 0.5 deg chord floor when the bridge became one smooth curve,
+    # todo MAP-SEAM-BRIDGE-SMOOTH-CURVES)
+    "GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians": 0.0017453292519943296,
     # :1677
     "GhostTrajectoryPolylineRenderer.BridgeMaxSeamGapSeconds": 120.0,
     # :1685
@@ -904,6 +904,10 @@ class Dwell:
     marker_traced_path: Optional[bool] = None
     marker_polyline: Optional[bool] = None
     marker_icon_suppressed: Optional[bool] = None
+    # Additive DWELL key `iconMode` (map icons step 6b): the ghost's placement mode of the same
+    # sample as the marker triple - conic / placed / fallback / hidden / none, None on a manifest
+    # written before the key existed. `placed` = stock's icon drawn at the record pose.
+    icon_mode: Optional[str] = None
     anomaly_echoes: Tuple[Tuple[str, int], ...] = ()
     truncated: bool = False
     is_open: bool = False
@@ -1124,6 +1128,7 @@ def _parse_dwell(node: saveparse.SfsNode, is_open: bool) -> Dwell:
         marker_traced_path=_flag(node, "markerTracedPath"),
         marker_polyline=_flag(node, "markerPolyline"),
         marker_icon_suppressed=_flag(node, "markerIconSuppressed"),
+        icon_mode=node.value("iconMode"),
         anomaly_echoes=echoes,
         truncated=bool(_flag(node, "truncated", False)),
         is_open=is_open)
@@ -3444,6 +3449,18 @@ def _rule_route(ctx: _Ctx) -> None:
 # --- RC-OWN -----------------------------------------------------------------
 
 
+#: The DWELL `iconMode` token of a Placed ghost (`GhostIconPlacement.ModeTokenPlaced`,
+#: `Source/Parsek/Ghost/GhostIconPlacement.cs`; pinned by a source-sync cell).
+ICON_MODE_PLACED = "placed"
+
+
+def is_placed_icon_mode(icon_mode: Optional[str]) -> bool:
+    """True when a dwell's sampled placement mode is Placed: stock's icon is drawn at the
+    record pose with no Parsek marker, which RC-OWN must not read as a blank icon. A
+    manifest without the key (None) keeps the old reading."""
+    return isinstance(icon_mode, str) and icon_mode.strip() == ICON_MODE_PLACED
+
+
 def _rule_own(ctx: _Ctx) -> None:
     """One treatment per pid per instant, ownership conservation both
     directions, and the (WARN-capped) marker half."""
@@ -3515,6 +3532,7 @@ def _rule_own(ctx: _Ctx) -> None:
     publish_no_draw = 0
     publish_exempt_protoless = 0
     publish_exempt_stockconic = 0
+    own_placed_icon = 0
     owned_intervals: Dict[str, List[Tuple[float, float]]] = {}
     for ch in snap.ownership_changes:
         ctx.unknown_token(
@@ -3591,6 +3609,10 @@ def _rule_own(ctx: _Ctx) -> None:
                     "published ownership interval %r" % (d.open_ut, d.close_ut, spans))
         if d.marker_decision is None:
             ctx.uneval(UNEVAL_MARKER_DECISION_ABSENT)
+        elif d.marker_decision is False and is_placed_icon_mode(d.icon_mode):
+            # Map icons step 6b: a Placed ghost shows stock's icon at the pose the placement
+            # pass wrote, so no Parsek marker is the intended state, not a blank icon.
+            own_placed_icon += 1
         elif d.marker_decision is False and d.marker_icon_suppressed is not True:
             # WARN-capped by the design's stated blind spot: IMGUI marker records
             # are DECISION-ONLY (no truth read) until V6's post-OnGUI reconcile.
@@ -3602,6 +3624,7 @@ def _rule_own(ctx: _Ctx) -> None:
     ctx.metrics["ownPublishWithoutDraw"] = publish_no_draw
     ctx.metrics["ownPublishExemptProtoless"] = publish_exempt_protoless
     ctx.metrics["ownPublishExemptStockConic"] = publish_exempt_stockconic
+    ctx.metrics["ownPlacedIconDwells"] = own_placed_icon
 
 
 # --- RC-WARP ----------------------------------------------------------------

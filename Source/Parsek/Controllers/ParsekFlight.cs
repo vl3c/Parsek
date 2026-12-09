@@ -39,6 +39,7 @@ namespace Parsek
             SkipNotLaunchTransition,
             SkipDisabled,
             SkipTimeJumpTransient,
+            SkipPostSwitchWatchOwns,
             StartFromPrelaunch,
             StartFromSettledLanded
         }
@@ -2217,8 +2218,8 @@ namespace Parsek
 
             RecorderStateLog.RecState("OnVesselWillDestroy:entry", CaptureRecorderState());
 
-            // EVA-construction pocket: the LAST part of a DroppedPart/Debris vessel
-            // being stored in an inventory is a deliberate disassembly, not a loss.
+            // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
+            // part was picked up into an inventory is a deliberate disassembly, not a loss.
             // Stamped HERE, before the background recorder's "background_destroy"
             // finalization refresh, because for a loaded vessel that refresh eagerly
             // stamps TerminalState.Destroyed onto a still-unstamped recording
@@ -3166,18 +3167,31 @@ namespace Parsek
         /// <summary>
         /// The ghost's distance from the player ship: the engine's distance from the active
         /// vessel while no far watch runs (the ship is active), the packed ship's position while
-        /// one runs. NaN when the ghost has no position.
+        /// one runs. NaN when the ghost has no position, and while a far watch runs with no ship
+        /// (lost, removed by stock, or a Mission Rewatch): the engine's distance is then the
+        /// drone's, never the ship's (todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS).
         /// </summary>
         internal double GhostDistanceToShipForFarWatch(int index)
         {
             GhostPlaybackState gs;
             if (engine == null || !engine.ghostStates.TryGetValue(index, out gs) || gs == null)
                 return double.NaN;
-            if (farWatch == null || !farWatch.IsRunning || farWatch.Ship == null)
-                return gs.lastDistance > 0 ? gs.lastDistance : double.NaN;
+            bool running = farWatch != null && farWatch.IsRunning;
+            Vessel ship = running ? farWatch.Ship : null;
+            switch (FarWatchShipLiveness.ChooseDistanceSource(running, ship != null))
+            {
+                case FarWatchShipDistanceSource.EngineDistance:
+                    return gs.lastDistance > 0 ? gs.lastDistance : double.NaN;
+                case FarWatchShipDistanceSource.NoShip:
+                    ParsekLog.VerboseRateLimited("FarWatch", "ghost-ship-distance-no-ship",
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "ghost distance to the ship rec=#{0}: the far watch has no ship; no reading (NaN), not the drone's distance",
+                            index), 5.0);
+                    return double.NaN;
+            }
             if (gs.ghost == null)
                 return double.NaN;
-            return ReadGhostShipDistanceCore(gs.ghost.transform, farWatch.Ship);
+            return ReadGhostShipDistanceCore(gs.ghost.transform, ship);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

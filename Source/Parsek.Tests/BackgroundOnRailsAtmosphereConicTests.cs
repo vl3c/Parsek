@@ -319,7 +319,9 @@ namespace Parsek.Tests
 
             rec.SplitRuleVersion = 1;
             Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(new List<Recording> { rec }));
-            rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionCurrent;
+            // Version 3, not SplitRuleVersionCurrent: an organized version-4 row is skipped by the
+            // candidate finder, so a current-version row would pass this assert vacuously.
+            rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionBurnCuts;
             Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(new List<Recording> { rec }));
         }
 
@@ -327,7 +329,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(1)]
-        [InlineData(RecordingOptimizer.SplitRuleVersionCurrent)]
+        [InlineData(RecordingOptimizer.SplitRuleVersionBurnCuts)]
         public void AtmosphereSpanBetweenAtmosphericLoadedRuns_AddsNoSplitCandidate(int splitRuleVersion)
         {
             RecordingTree tree = MakeTree();
@@ -369,7 +371,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(1)]
-        [InlineData(RecordingOptimizer.SplitRuleVersionCurrent)]
+        [InlineData(RecordingOptimizer.SplitRuleVersionBurnCuts)]
         public void LaggedExoPack_KeepsTheSeam_AndAddsNoSplitCandidate(int splitRuleVersion)
         {
             // The loaded hysteresis still says ExoBallistic when the vessel packs just under

@@ -395,5 +395,41 @@ namespace Parsek.Tests
             Assert.Equal(ProfilePhaseKind.Flyby, leg.SubPhases.Single().Kind);
             Assert.Equal("Mun flyby", ProfileLabels.PhaseLabel(leg.SubPhases.Single(), "Kerbin", null));
         }
+
+        // catches (4.8.4 `<Body> free return`, todo PROFILE-STEP2-REVIEW-LEFTOVERS item 1): a
+        // leg that passes the Mun and leaves Kerbin's SOI again on a hyperbola, with the line
+        // ending there, named a free return although it never came back to an entry or a stay
+        // at Kerbin. It reads a bare Transfer; the flyby sub-phase keeps its name.
+        [Fact]
+        public void Leg_MunFlybyThenHyperbolicInKerbinSoi_NotAFreeReturn()
+        {
+            ProfilePiece p = new ProfilePiece("flyout").Cp(0, 1000, "Kerbin", LkoSma, LkoEcc);
+            p = Fire(p, 1000, 25).Cp(1025, 5000, "Kerbin", MunTransferSma, MunTransferEcc)
+                .Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Cp(9000, 20000, "Kerbin", -3000000, 1.3);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.Orbiting, "Kerbin", -3000000, 1.3, 20000).Build());
+            ProfilePhase leg = Single(plan, ProfilePhaseKind.Transfer);
+            Assert.True(leg.EndUT == 20000, Trace(plan));
+            Assert.Null(leg.FreeReturnBody);
+            Assert.Equal("Transfer", ProfileLabels.PhaseLabel(leg, "Kerbin", null));
+            Assert.Equal("Mun flyby", ProfileLabels.PhaseLabel(leg.SubPhases.Single(), "Kerbin", null));
+        }
+
+        // catches (4.8.4): a free return that comes back to an ENTRY at the body it left (the
+        // atmosphere, no stay first) losing its name to the stricter rule.
+        [Fact]
+        public void Leg_MunFlybyBackIntoKerbinsAtmosphere_MunFreeReturn()
+        {
+            ProfilePiece p = new ProfilePiece("freeretEntry").Cp(0, 1000, "Kerbin", LkoSma, LkoEcc);
+            p = Fire(p, 1000, 25).Cp(1025, 5000, "Kerbin", MunTransferSma, MunTransferEcc)
+                .Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Cp(9000, 20000, "Kerbin", 5000000, 0.875)
+                .Sec(SegmentEnvironment.Atmospheric, 20000, 20400, "Kerbin", 70000, 1000)
+                .Sec(SegmentEnvironment.SurfaceStationary, 20400, 20500, "Kerbin", 70, 70);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.Landed).Build());
+            ProfilePhase leg = Single(plan, ProfilePhaseKind.Transfer);
+            Assert.True(plan.Phases[plan.Phases.IndexOf(leg) + 1].Kind == ProfilePhaseKind.Reentry, Trace(plan));
+            Assert.Equal("Mun free return", ProfileLabels.PhaseLabel(leg, "Kerbin", null));
+        }
     }
 }

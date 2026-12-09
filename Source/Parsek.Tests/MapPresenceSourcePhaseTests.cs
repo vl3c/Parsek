@@ -181,18 +181,32 @@ namespace Parsek.Tests
         // ---------- TryDecideMapPresenceTerminalGate ----------------------------
 
         [Fact]
-        public void TerminalGate_LandedTerminal_DecidesWithDefaultsForTheLaterInputs()
+        public void TerminalGate_LandedTerminal_PassesTheGateSinceStep9()
         {
+            // Flipped by map icons step 9 (MAP-ICON-GROUND-ENDINGS): a Landed ending no longer
+            // decides here; the gate passes it on to the source phases like an open flight.
             var rec = Orbiting("landed");
             rec.TerminalStateValue = TerminalState.Landed;
+            Assert.False(GhostMapPresence.TryDecideMapPresenceTerminalGate(
+                rec, 150, false, out TerminalState? terminal, out double _,
+                out bool _, out string reason, out string _));
+            Assert.Equal(TerminalState.Landed, terminal);
+            Assert.Null(reason);
+        }
+
+        [Fact]
+        public void TerminalGate_RecoveredTerminal_DecidesWithDefaultsForTheLaterInputs()
+        {
+            var rec = Orbiting("recovered");
+            rec.TerminalStateValue = TerminalState.Recovered;
             Assert.True(GhostMapPresence.TryDecideMapPresenceTerminalGate(
                 rec, 150, false, out TerminalState? terminal, out double activationStartUT,
                 out bool region, out string reason, out string detail));
-            Assert.Equal(TerminalState.Landed, terminal);
+            Assert.Equal(TerminalState.Recovered, terminal);
             Assert.Equal(0.0, activationStartUT);
             Assert.False(region);
-            Assert.Equal("terminal-Landed", reason);
-            Assert.Equal("terminal=Landed", detail);
+            Assert.Equal("terminal-Recovered", reason);
+            Assert.Equal("terminal=Recovered", detail);
         }
 
         [Fact]

@@ -273,6 +273,19 @@ namespace Parsek.Tests
                 Setup = () => { var r = LandedSegmentRecording("c6"); Add(r); Pending(0, r); },
                 Frames = Frames(Pass.Create, 700, 950),
             };
+            // Map icons step 9: a landing now resolves Placed past its segments (the case above);
+            // the presence gate's refusal stays covered by an ending it still refuses.
+            yield return new Case
+            {
+                Name = "create-recovered-past-segments",
+                Setup = () =>
+                {
+                    var r = LandedSegmentRecording("c6r");
+                    r.TerminalStateValue = TerminalState.Recovered;
+                    Add(r); Pending(0, r);
+                },
+                Frames = Frames(Pass.Create, 700, 950),
+            };
             yield return new Case
             {
                 Name = "create-several-pending",
@@ -435,7 +448,7 @@ namespace Parsek.Tests
             };
             yield return new Case
             {
-                Name = "reseed-loop-out-of-window-requeue",
+                Name = "reseed-loop-out-of-window-kept-hidden",
                 Setup = () => { Add(SegmentRecording("r14")); Last(0, "Kerbin", 700000, 0.01); },
                 Units = () => SingleMemberUnit(0),
                 Frames = Frames(Pass.Reseed, 3500),
@@ -640,7 +653,7 @@ namespace Parsek.Tests
                 "Map presence retained because terminal real spawn is pending/deferred",
                 "reason=char-deferred",
                 "Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=Kerbin)",
-                "Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=(none))",
+                "Loop member map vessel kept hidden: #0 pass=flight-orbit-reseed reason=mission-loop-out-of-window",
                 "last=[0:Kerbin/0/0 ]",
                 "to terminal-orbit fallback during sparse gap",
             };

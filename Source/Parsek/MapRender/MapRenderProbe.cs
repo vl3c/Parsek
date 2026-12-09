@@ -101,6 +101,21 @@ namespace Parsek
         // Reference-body name backing the body-relative position per pid, so an SOI crossing
         // (e.g. Kerbin -> Sun) is detected and the cross-frame body-relative delta suppressed.
         private readonly Dictionary<uint, string> lastIconJumpBody = new Dictionary<uint, string>();
+
+        // Per-pid pose history of the icon-teleport check across Placed frames (map icons step 6b):
+        // whether the last sample was Placed, the pose it showed (the record pose on a Placed frame,
+        // the icon on a conic one), the recorded clock of a Placed pose, and the history speed the
+        // next step is bounded by (MapRenderTrace.NextPlacedMotionHistorySpeed). A value struct:
+        // one write per ghost per frame, no allocation. Cleared on scene change and on a body gap.
+        private struct PlacedMotionState
+        {
+            public bool Placed;
+            public Vector3d Pose;
+            public double SampleUT;
+            public double HistorySpeed;
+        }
+        private readonly Dictionary<uint, PlacedMotionState> placedMotion =
+            new Dictionary<uint, PlacedMotionState>();
         private readonly Dictionary<uint, string> lastLineActive = new Dictionary<uint, string>();
         private readonly Dictionary<uint, string> lastRendererEnabled = new Dictionary<uint, string>();
         private readonly Dictionary<uint, string> lastDrawIcons = new Dictionary<uint, string>();
@@ -268,6 +283,7 @@ namespace Parsek
             prevWorldPos.Clear();
             prevBodyRelPos.Clear();
             lastIconJumpBody.Clear();
+            placedMotion.Clear();
             lastLineActive.Clear();
             lastRendererEnabled.Clear();
             lastDrawIcons.Clear();
@@ -369,6 +385,7 @@ namespace Parsek
                     lastLineToggleBody.Remove(gone);
                     lastLineToggleVerdict.Remove(gone);
                     lineOffWindowUncovered.Remove(gone);
+                    placedMotion.Remove(gone);
                 }
             }
 
@@ -383,15 +400,15 @@ namespace Parsek
             // read clean" from "the oracle skipped everything" (the loop-ghost lookup blindness survived
             // three sign-off runs because every skip was silent). Emitted only when the pass touched the
             // lens at all.
+            // The key is class-split (sampled vs skip-only) like the seam-endpoint one below: a pass
+            // whose every ghost skipped (all Placed, say) must not shadow the next sampling pass.
             if (faithfulParitySampledCount > 0 || faithfulParitySkipCounts.Count > 0)
             {
-                var sb = new System.Text.StringBuilder();
-                sb.Append("faithful-parity summary sampled=").Append(faithfulParitySampledCount)
-                  .Append(" overTolerance=").Append(faithfulParityOverCount);
-                foreach (var kv in faithfulParitySkipCounts)
-                    sb.Append(" skip.").Append(kv.Key).Append('=').Append(kv.Value);
-                ParsekLog.VerboseRateLimited(MapRenderTrace.Tag, "faithful-parity-summary",
-                    sb.ToString(), 5.0);
+                ParsekLog.VerboseRateLimited(MapRenderTrace.Tag,
+                    MapRenderTrace.ResolveFaithfulParitySummaryRateKey(faithfulParitySampledCount),
+                    MapRenderTrace.FormatFaithfulParitySummary(
+                        faithfulParitySampledCount, faithfulParityOverCount, faithfulParitySkipCounts),
+                    5.0);
             }
 
             // Seam-endpoint (ENCOUNTER-GEOMETRY) pass accounting: the sibling of the parity summary
@@ -649,9 +666,13 @@ namespace Parsek
                     drawIcons, lineActive, rendererEnabled, bodyName),
                 recId);
 
-            string bodyOrbitKey = bodyName + "|"
-                + MapRenderTrace.FormatDouble(sma, "F0") + "|"
-                + MapRenderTrace.FormatDouble(ecc, "F4");
+            // This frame's placement record (map icons step 6), read once for every check below. A
+            // Placed ghost's orbit is a carrier the Placed writer reseeds from the pose every frame, so
+            // its sma / ecc move on every frame: the body-orbit truth keys a Placed frame on its body
+            // alone, or it would log one rebind line per frame for as long as the ghost is Placed.
+            bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
+            bool placedThisFrame = hasPlacement && placement.Mode == GhostIconMode.Placed;
+            string bodyOrbitKey = MapRenderTrace.BuildBodyOrbitTruthKey(bodyName, sma, ecc, placedThisFrame);
             // Capture the orbit the icon was on LAST frame BEFORE EmitTruthOnChange overwrites it, so a
             // teleport line below can name BOTH orbits it jumped between (e.g. loiter -> synthesized
             // burn arc). "(first)" on the very first sample for this pid.
@@ -665,10 +686,11 @@ namespace Parsek
                 MapRenderTrace.RenderSurface.ProtoOrbitLine, pidKey, currentUT,
                 "body-orbit",
                 string.Format(ic,
-                    "body={0} sma={1} ecc={2} loopShift={3} from=[{4}] lineActive={5} renderer.enabled={6}",
+                    "body={0} sma={1} ecc={2} loopShift={3} from=[{4}] lineActive={5} renderer.enabled={6} "
+                    + "placedCarrier={7}",
                     bodyName, MapRenderTrace.FormatDouble(sma, "F0"),
                     MapRenderTrace.FormatDouble(ecc, "F4"), MapRenderTrace.FormatDouble(loopShift, "F1"),
-                    fromOrbit, lineActive, rendererEnabled),
+                    fromOrbit, lineActive, rendererEnabled, placedThisFrame),
                 recId);
 
             // --- Tier-C decision-vs-truth reconciliation (proto orbit-line / icon) ---
@@ -699,9 +721,13 @@ namespace Parsek
             // recording's non-orbital leg (the double-draw seam). A higher-level invariant check
             // independent of the patch's intent. The drawIcons facet is live now; the line facet
             // lights up with the OrbitLine-reflection fix.
+            // A Placed icon (map icons step 6) is the stock icon at the pose the placement pass put on
+            // Parsek's line: the intended state while the polyline owns the phase, so the record of THIS
+            // frame rides into the reconcile. The line facet and any other icon still raise.
             bool polylineOwns = GhostMapPresence.IsPolylineOwningGhostPhase(pid);
             string overlap = MapRenderTrace.ReconcilePolylineOverlap(
-                polylineOwns, lineActive, drawIcons);
+                polylineOwns, lineActive, drawIcons,
+                hasPlacement ? placement.Mode : (GhostIconMode?)null);
             if (!string.IsNullOrEmpty(overlap) && PassesPolylineOverlapRateLimit(pid, realtime))
                 // Name the orbit the icon is wrongly shown on (sma/ecc): during a polyline-owned burn the
                 // icon must NOT ride a per-frame synthesized orbit. Rate-limited per pid (the condition is
@@ -1036,7 +1062,9 @@ namespace Parsek
                 // compared with the Director's seed below instead of being skipped.
                 bool iconSuppressedNow = GhostMapPresence.IsIconSuppressed(pid);
                 bool suppressionLifted = suppressedLastSample.Contains(pid) && !iconSuppressedNow;
+                // A Placed lift sits at its record pose (the PlacedPose check below), never on a seed.
                 if (suppressionLifted
+                    && !placedThisFrame
                     && !GhostMapPresence.TryGetFreshIconDrivePropagateUT(
                         pid, frame, 0, out _))
                 {
@@ -1045,8 +1073,34 @@ namespace Parsek
                         justReset, lineActive, drawIcons);
                 }
 
+                // A step that involves a Placed frame (map icons step 6b) is judged against the
+                // pose history (CheckPlacedIconMotion), never against the Placed carrier's speed;
+                // two conic frames keep the orbit check below. The conic's maximum speed is read
+                // once per conic frame: the conic check's bound and a later Placed step's history.
+                bool hadMotion = placedMotion.TryGetValue(pid, out PlacedMotionState motion);
+                bool previousPlaced = hadMotion && motion.Placed;
+                MapRenderTrace.IconMotionStep motionStep =
+                    MapRenderTrace.ClassifyIconMotionStep(previousPlaced, placedThisFrame);
+                double conicMaxSpeed = placedThisFrame ? double.NaN : ComputeConicMaxSpeed(driver, body);
+                Vector3d iconPoseNow = placedThisFrame && placement.HasPose
+                    ? placement.BodyRelative
+                    : bodyRelPos;
+                if (motionStep != MapRenderTrace.IconMotionStep.ConicToConic)
+                    motion.HistorySpeed = CheckPlacedIconMotion(
+                        motionStep, motion, hadMotion,
+                        placement, pid, pidKey, recId, frame, currentUT, realtime, foShiftFrame,
+                        iconPoseNow, conicMaxSpeed, body, bodyChanged, iconSuppressedNow, suppressionLifted,
+                        lineActive, drawIcons);
+                else
+                    motion.HistorySpeed = conicMaxSpeed;
+                motion.Placed = placedThisFrame;
+                motion.Pose = iconPoseNow;
+                motion.SampleUT = placedThisFrame ? placement.SampleUT : double.NaN;
+                placedMotion[pid] = motion;
+
                 Vector3d prevBodyRel;
-                if (prevBodyRelPos.TryGetValue(pid, out prevBodyRel))
+                if (motionStep == MapRenderTrace.IconMotionStep.ConicToConic
+                    && prevBodyRelPos.TryGetValue(pid, out prevBodyRel))
                 {
                     double dPos = (bodyRelPos - prevBodyRel).magnitude;
                     // Real per-frame UT advance for the expected-motion model: the actual on-rails warp
@@ -1056,7 +1110,7 @@ namespace Parsek
                     // on the impossible miss, which yields expected=0 -> floor (matching the old degenerate).
                     double prevUT;
                     double deltaUT = prevSampleUT.TryGetValue(pid, out prevUT) ? currentUT - prevUT : 0.0;
-                    double expectedMotion = ComputeExpectedMotionMeters(driver, body, deltaUT);
+                    double expectedMotion = ComputeExpectedMotionMeters(conicMaxSpeed, deltaUT);
                     if (MapRenderTrace.IsIconJump(
                             dPos: dPos,
                             expectedMotionMeters: expectedMotion,
@@ -1116,6 +1170,24 @@ namespace Parsek
                 // Reads are non-mutating and run at exec-order 10000 (after the renderer). Rate-
                 // limited per pid because the offset is persistent (it would fire every frame).
                 Orbit offOrbit = driver != null ? driver.orbit : null;
+                // A Placed icon (map icons step 6) sits at its placement record's pose and its orbit is a
+                // carrier seeded from that pose at the live clock (never drawn: the line is off), so the
+                // orbit-reference checks below have no reference for it - no drive record, and a looped
+                // ghost's carrier at currentUT - loopShift is nowhere near the pose. It is judged against
+                // the record's pose instead, suppression-lift frame included.
+                MapRenderTrace.IconPositionCheck positionCheck = MapRenderTrace.ResolveIconPositionCheck(
+                    placedThisFrame, offOrbit != null, iconSuppressedNow, suppressionLifted);
+                if (positionCheck == MapRenderTrace.IconPositionCheck.PlacedPose)
+                {
+                    CheckPlacedIconPose(
+                        placement, pid, pidKey, recId, frame, currentUT, realtime, worldPos, foShiftFrame,
+                        lineActive, drawIcons);
+                    // The orbit lenses below have nothing to measure on a Placed frame (its orbit is
+                    // the writer's carrier, never drawn): count it under a named skip in both pass
+                    // summaries, so a lane whose ghost is Placed for a phase reads why it sampled less.
+                    CountLensSkip(faithfulParitySkipCounts, MapRenderTrace.LensSkipPlacedIcon);
+                    CountLensSkip(seamEndpointSkipCounts, MapRenderTrace.LensSkipPlacedIcon);
+                }
                 // Skip when the icon is SUPPRESSED / clamped: in those states
                 // (GhostOrbitIconDrivePatch past-window / before-window / off-arc)
                 // the OrbitDriver is parked at a clamped endpoint UT, NOT at effUT,
@@ -1129,7 +1201,7 @@ namespace Parsek
                 // icon un-suppresses: the drive record and the (often just-rebound) orbit can
                 // belong to different sides of the handoff there. A lift frame the drive did not
                 // place is measured against the Director's seed above (CheckUndrivenLift).
-                if (offOrbit != null && !iconSuppressedNow && !suppressionLifted)
+                if (positionCheck == MapRenderTrace.IconPositionCheck.OrbitReference)
                 {
                     // Compare against the UT the icon-drive ACTUALLY propagated the icon to this frame
                     // (recorded by GhostOrbitIconDrivePatch at the SetPosition site), not a clock this
@@ -1291,6 +1363,7 @@ namespace Parsek
                 // is treated as just-reset rather than compared across the gap.
                 prevBodyRelPos.Remove(pid);
                 lastIconJumpBody.Remove(pid);
+                placedMotion.Remove(pid);
             }
             // Retain the raw world position for the dPosWorld context log above.
             prevWorldPos[pid] = worldPos;
@@ -1375,18 +1448,127 @@ namespace Parsek
         // false-fires on real orbital motion at any warp, while a genuine reseed / teleport off the
         // orbit still exceeds it. Returns 0 for a degenerate / unresolved orbit or a non-positive
         // deltaUT, so the jump predicate falls back to the fixed floor (matching the old behavior).
-        private double ComputeExpectedMotionMeters(OrbitDriver driver, CelestialBody body, double deltaUT)
+        private static void CountLensSkip(Dictionary<string, int> counts, string reason)
+        {
+            counts.TryGetValue(reason, out int c);
+            counts[reason] = c + 1;
+        }
+
+        private static double ComputeConicMaxSpeed(OrbitDriver driver, CelestialBody body)
         {
             if (driver == null || driver.orbit == null || body == null)
-                return 0.0;
-            if (double.IsNaN(deltaUT) || double.IsInfinity(deltaUT) || deltaUT <= 0.0)
                 return 0.0;
             double maxSpeed = MapRenderTrace.ComputeMaxOrbitalSpeedMeters(
                 driver.orbit.semiMajorAxis, driver.orbit.eccentricity, body.gravParameter,
                 driver.orbit.orbitalSpeed);
             if (double.IsNaN(maxSpeed) || double.IsInfinity(maxSpeed))
                 return 0.0;
+            return maxSpeed;
+        }
+
+        private static double ComputeExpectedMotionMeters(double maxSpeed, double deltaUT)
+        {
+            if (double.IsNaN(deltaUT) || double.IsInfinity(deltaUT) || deltaUT <= 0.0)
+                return 0.0;
+            if (double.IsNaN(maxSpeed) || double.IsInfinity(maxSpeed) || maxSpeed <= 0.0)
+                return 0.0;
             return maxSpeed * deltaUT;
+        }
+
+        /// <summary>
+        /// The <c>icon-teleport</c> check of a step that involves a <c>Placed</c> frame (map icons
+        /// step 6b): the previous frame's pose (the record pose of a Placed frame, the icon of a
+        /// conic one) against this frame's, judged by the pure
+        /// <see cref="MapRenderTrace.JudgePlacedIconStep"/> from the pose history's speed, never
+        /// from the Placed carrier (whose speed is this very step's finite difference). Raises the
+        /// gated <c>icon-teleport</c> reason with a <c>PLACED-TELEPORT</c> lead and returns the
+        /// history speed the next step reads.
+        /// </summary>
+        private double CheckPlacedIconMotion(
+            MapRenderTrace.IconMotionStep step, PlacedMotionState previous, bool hasPrevious,
+            GhostIconPlacement placement, uint pid, string pidKey, string recId, int frame,
+            double currentUT, double realtime, int foShiftFrame, Vector3d poseNow, double conicMaxSpeed,
+            CelestialBody body, bool bodyChanged, bool iconSuppressedNow, bool suppressionLifted,
+            string lineActive, string drawIcons)
+        {
+            bool justReset = !hasPrevious;
+            double dPos = justReset ? double.NaN : (poseNow - previous.Pose).magnitude;
+            double deltaUT = prevSampleUT.TryGetValue(pid, out double prevUT) ? currentUT - prevUT : 0.0;
+            double escape = justReset
+                ? 0.0
+                : MapRenderTrace.ComputeEscapeSpeedMeters(body.gravParameter, previous.Pose.magnitude);
+            double sampleUTNow = step == MapRenderTrace.IconMotionStep.PlacedToConic
+                ? double.NaN
+                : placement.SampleUT;
+            MapRenderTrace.PlacedMotionVerdict verdict = MapRenderTrace.JudgePlacedIconStep(
+                step, dPos, deltaUT, previous.HistorySpeed, escape, conicMaxSpeed,
+                previous.SampleUT, sampleUTNow, frame, foShiftFrame, justReset, iconSuppressedNow,
+                suppressionLifted, bodyChanged,
+                MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame()));
+            if (verdict.Jump && PassesJumpRateLimit(pid, realtime))
+            {
+                MapRenderTrace.EmitAnomaly(
+                    MapRenderTrace.RenderSurface.ProtoIcon, pidKey, currentUT, currentUT,
+                    "icon-teleport",
+                    string.Format(ic,
+                        "PLACED-TELEPORT step={0} dPos={1}m threshold={2}m expected={3}m speedRef={4}m/s "
+                        + "dt={5} | branch={6} pose={7} recordUT={8} sampleUT={9} prevSampleUT={10} "
+                        + "body={11} lineActive={12} drawIcons={13} poseR={14}",
+                        step,
+                        MapRenderTrace.FormatDouble(dPos, "F0"),
+                        MapRenderTrace.FormatDouble(verdict.ThresholdMeters, "F0"),
+                        MapRenderTrace.FormatDouble(verdict.ExpectedMeters, "F0"),
+                        MapRenderTrace.FormatDouble(verdict.SpeedReference, "F1"),
+                        MapRenderTrace.FormatDouble(deltaUT, "F3"),
+                        placement.Branch ?? "-", placement.PoseKind,
+                        MapRenderTrace.FormatDouble(placement.UT, "F1"),
+                        MapRenderTrace.FormatDouble(sampleUTNow, "F1"),
+                        MapRenderTrace.FormatDouble(previous.SampleUT, "F1"),
+                        body.bodyName, lineActive, drawIcons,
+                        MapRenderTrace.FormatDouble(poseNow.magnitude, "F0")),
+                    recId);
+            }
+            return MapRenderTrace.NextPlacedMotionHistorySpeed(
+                step, verdict, dPos, deltaUT, previous.HistorySpeed, conicMaxSpeed);
+        }
+
+        /// <summary>
+        /// A <c>Placed</c> icon against its placement record of this frame: the icon's world position
+        /// must be the record body's position plus the record's body-relative pose (the Placed writer
+        /// put it there at LateUpdate -45 and the drive Prefix re-applies it on every tick), within
+        /// <see cref="MapRenderTrace.PlacedIconPoseToleranceMeters"/>. A raise means something moved the
+        /// map vessel after the placement pass; it rides the gated <c>icon-off-orbit</c> reason with a
+        /// <c>PLACED-OFF-POSE</c> lead.
+        /// </summary>
+        private void CheckPlacedIconPose(
+            GhostIconPlacement placement, uint pid, string pidKey, string recId, int frame,
+            double currentUT, double realtime, Vector3d worldPos, int foShiftFrame,
+            string lineActive, string drawIcons)
+        {
+            bool hasPose = placement.HasPose && !ReferenceEquals(placement.Body, null);
+            double misplaced = double.NaN;
+            if (hasPose)
+                misplaced = (worldPos - (placement.Body.position + placement.BodyRelative)).magnitude;
+            double tolerance = MapRenderTrace.PlacedIconPoseToleranceMeters(worldPos.magnitude);
+            bool timeJumpSettling = MapRenderTrace.IsTimeJumpSettleFrame(
+                frame, MapRenderTrace.LastTimeJumpFrame());
+            if (!MapRenderTrace.IsPlacedIconOffPose(
+                    hasPose, misplaced, tolerance, frame, foShiftFrame, timeJumpSettling)
+                || !PassesOffOrbitRateLimit(pid, realtime))
+                return;
+            MapRenderTrace.EmitAnomaly(
+                MapRenderTrace.RenderSurface.ProtoIcon, pidKey, currentUT, placement.UT,
+                "icon-off-orbit",
+                string.Format(ic,
+                    "PLACED-OFF-POSE misplaced={0}m tol={1}m body={2} poseR={3} recordUT={4} branch={5} "
+                    + "pose={6} frame={7} lineActive={8} drawIcons={9}",
+                    MapRenderTrace.FormatDouble(misplaced, "F0"),
+                    MapRenderTrace.FormatDouble(tolerance, "F0"),
+                    placement.Body.bodyName,
+                    MapRenderTrace.FormatDouble(placement.BodyRelative.magnitude, "F0"),
+                    MapRenderTrace.FormatDouble(placement.UT, "F1"),
+                    placement.Branch ?? "-", placement.PoseKind, frame, lineActive, drawIcons),
+                recId);
         }
 
         /// <summary>
@@ -1414,7 +1596,7 @@ namespace Parsek
             Vector3d expectedPos = seedBody.position + OrbitRelativePositionYup(reference, currentUT);
             double misplaced = (worldPos - expectedPos).magnitude;
             double deltaUT = prevSampleUT.TryGetValue(pid, out double prevUT) ? currentUT - prevUT : 0.0;
-            double expectedMotion = ComputeExpectedMotionMeters(driver, body, deltaUT);
+            double expectedMotion = ComputeExpectedMotionMeters(ComputeConicMaxSpeed(driver, body), deltaUT);
             if (!MapRenderTrace.IsUndrivenLiftMisplaced(
                     suppressionLifted: true,
                     drivenThisFrame: false,

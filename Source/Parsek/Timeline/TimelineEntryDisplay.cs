@@ -357,6 +357,15 @@ namespace Parsek
             if (action == null)
                 return "";
 
+            // A live-only gain or loss (a cheat, design 3.15 step 9) reads as in the Actions
+            // window ("Loss (Cheating) -500"), never as a tech or a part purchase.
+            if (action.IsLiveOnlyIncome && action.Type != GameActionType.KerbalHire)
+            {
+                string liveOnly = GameActionDisplay.FormatLiveOnlyIncome(action);
+                if (liveOnly != null)
+                    return liveOnly;
+            }
+
             switch (action.Type)
             {
                 case GameActionType.ScienceInitial:

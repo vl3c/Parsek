@@ -61,9 +61,14 @@ namespace Parsek.Tests
         /// <summary>A copy of a golden save folder, so nothing a load does can touch the committed files.</summary>
         private string Stage(string relative)
         {
-            string source = Path.Combine(FormatGolden.VersionDir(1), relative);
+            return StageFrom(1, relative, NewTempDir("stage"));
+        }
+
+        /// <summary>Copies golden folder v<paramref name="version"/> (or its <paramref name="relative"/> subfolder) into <paramref name="dest"/>.</summary>
+        internal static string StageFrom(int version, string relative, string dest)
+        {
+            string source = Path.Combine(FormatGolden.VersionDir(version), relative);
             Assert.True(File.Exists(Path.Combine(source, "persistent.sfs")), "golden save missing at " + source);
-            string dest = NewTempDir("stage");
             foreach (string path in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
                 string rel = path.Substring(source.Length).TrimStart(Path.DirectorySeparatorChar);
@@ -77,7 +82,7 @@ namespace Parsek.Tests
             return dest;
         }
 
-        private static ConfigNode ScenarioOf(string saveDir)
+        internal static ConfigNode ScenarioOf(string saveDir)
         {
             ConfigNode scenario = FormatGolden.LoadParsekScenario(Path.Combine(saveDir, "persistent.sfs"));
             Assert.NotNull(scenario);
@@ -91,10 +96,12 @@ namespace Parsek.Tests
         /// sidecars from <paramref name="saveDir"/>), missions, milestone replay state, routes.
         /// Returns the scenario instance holding the Re-Fly state.
         /// </summary>
-        private static ParsekScenario LoadSave(string saveDir, ConfigNode node, double saveUT)
+        internal static ParsekScenario LoadSave(string saveDir, ConfigNode node, double saveUT)
         {
             RecordingPaths.SaveRootOverrideForTesting = saveDir;
-            SaveFormat.ClassifyLoadedScenarioNode(node, hasParsekData: true);
+            // OnLoad's prologue: an older save-wide stamp loads through the upgraded copy.
+            SaveFormatClass saveFormatClass = SaveFormat.ClassifyLoadedScenarioNode(node, hasParsekData: true);
+            node = SaveFormat.UpgradeScenarioNodeForLoad(node, saveFormatClass);
 
             FieldInfo initialLoadDone = typeof(ParsekScenario).GetField(
                 "initialLoadDone", BindingFlags.Static | BindingFlags.NonPublic);
@@ -135,6 +142,7 @@ namespace Parsek.Tests
 
             VesselNameStore.Load(node);
             ParsekScenario.LoadRecordingTrees(node, RecordingStore.CommittedRecordings);
+            ParsekScenario.HandFolderMembershipToLoadedRecordings();
             MissionStore.Load(node);
             MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees);
             MilestoneStore.RestoreMutableState(node);
@@ -418,7 +426,7 @@ namespace Parsek.Tests
         // ---------------------------------------------------------------- generated golden: save + reload
 
         /// <summary>The loaded content, independent of epochs, stamps and ids a save regenerates.</summary>
-        private static string ContentSignature(ParsekScenario scenario)
+        internal static string ContentSignature(ParsekScenario scenario)
         {
             var sb = new StringBuilder();
             foreach (Recording r in RecordingStore.CommittedRecordings.OrderBy(x => x.RecordingId, StringComparer.Ordinal))

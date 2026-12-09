@@ -13,8 +13,10 @@ namespace Parsek.Tests
     /// <summary>
     /// Owner ruling 2026-10-07 (FACILITY-DOWNGRADE-DEBIT-NOT-LEDGERED, its open limit): a
     /// committed FUTURE level change of a facility (an upgrade, or a stock "Rebuild lvl N"
-    /// booked as a <c>FacilityUpgrade</c> row marked <c>FacilityDowngrade</c>) blocks every
-    /// earlier level change of that facility: the Upgrade button and the Rebuild button. A
+    /// booked as a <c>FacilityUpgrade</c> row marked <c>FacilityDowngrade</c>) blocks the
+    /// Rebuild button. Owner ruling 2026-12-06 narrowed the Upgrade half: the Upgrade is held
+    /// only by a committed future Rebuild or an upgrade row with no capture number, an
+    /// ordinary numbered upgrade being left to the purchase state rule. A
     /// committed future repair that covers the facility's current destruction blocks the
     /// Rebuild and the Upgrade too, because both repair for free (<c>ResetStructures</c>) and
     /// would rewrite that repair (FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR for
@@ -84,6 +86,16 @@ namespace Parsek.Tests
                 ToLevel = toLevel, FacilityCost = 75000f
             };
 
+        /// <summary>An upgrade row with no capture number (an older save's): it still holds the
+        /// Upgrade (owner ruling 2026-12-06, rule 3). <see cref="Upgrade"/> rows are stamped by
+        /// the ledger: ordinary numbered upgrades, which hold only the Rebuild.</summary>
+        private static GameAction OlderSaveUpgrade(double ut, string facilityId, int toLevel)
+        {
+            var a = Upgrade(ut, facilityId, toLevel);
+            a.CaptureSequence = CaptureSequence.Unsequenced;
+            return a;
+        }
+
         private static GameAction Rebuild(double ut, string facilityId, int toLevel) =>
             new GameAction
             {
@@ -93,6 +105,12 @@ namespace Parsek.Tests
 
         private static GameAction Destroy(double ut, string buildingId) =>
             new GameAction { UT = ut, Type = GameActionType.FacilityDestruction, FacilityId = buildingId };
+
+        /// <summary>The sentence a covering repair reads with, any cost (the Upgrade and
+        /// Rebuild blockers read every covering repair).</summary>
+        private static string CoveringRepairText(CommittedFutureIndex index, double now, Func<double, string> fmt) =>
+            ReservationExplanation.FacilityRebuild(
+                StockUiReservationPredicates.CommittedRepairsCoveringFacility(index, DownPad(), now), fmt).Body;
 
         private static GameAction Repair(double ut, string buildingId) =>
             new GameAction { UT = ut, Type = GameActionType.FacilityRepair, FacilityId = buildingId, FacilityCost = 4000f };
@@ -240,9 +258,12 @@ namespace Parsek.Tests
 
             Assert.True(RebuildBlocked(500));
             Assert.Equal("Repaired on D10, blocked by timeline until then.", RebuildWhy(500));
-            // The same text the Repair button shows.
-            Assert.Equal(StockUiReservationPredicates.ExplainFacilityRepair(index, DownPad(), 500, Fmt).Body,
-                RebuildWhy(500));
+            // The words a covering repair reads with.
+            Assert.Equal(CoveringRepairText(index, 500, Fmt), RebuildWhy(500));
+            // The covering repair no longer holds the Repair itself (owner rulings 2026-12-06:
+            // a repair now is charged now, the committed one finds it intact), but it still
+            // holds the Rebuild and the Upgrade, whose free repair would rewrite it.
+            Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, LaunchPadId, DownPad(), false, Fmt).Blocked);
             // No level change ahead, but the Upgrade repairs for free as well, so the covering
             // repair holds it too; only the SetLevel backstop's level-change read stays clear.
             Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, DownPad(), 500));
@@ -282,8 +303,11 @@ namespace Parsek.Tests
             var text = StockUiReservationPredicates.ExplainFacilityUpgrade(index, LaunchPadId, DownPad(), 500, Fmt);
             Assert.Equal(why, text.Body);
             Assert.Equal("Repaired on D10", text.Title);
-            // The Repair button's own sentence, word for word.
-            Assert.Equal(StockUiReservationPredicates.ExplainFacilityRepair(index, DownPad(), 500, Fmt).Body, why);
+            // The covering repair's sentence, word for word.
+            Assert.Equal(CoveringRepairText(index, 500, Fmt), why);
+            // A covering repair leaves the Repair itself allowed earlier (owner rulings
+            // 2026-12-06); the Upgrade stays held by it.
+            Assert.False(StockUiDecorationQuery.ForFacilityMenuRepair(index, 500, LaunchPadId, DownPad(), false, Fmt).Blocked);
 
             // Greyed: the Upgrade control, marked and blocked with that sentence.
             var menu = StockUiDecorationQuery.ForFacilityMenu(index, 500, LaunchPadId, DownPad(), false, Fmt);
@@ -301,8 +325,7 @@ namespace Parsek.Tests
             Assert.StartsWith("Repaired on ", dialog.reason);
             Assert.Equal(StockUiDecorationQuery.ForFacilityMenu(index, 500, LaunchPadId, DownPad(), false,
                 ReservationExplanation.DefaultDateFormatter).Why, dialog.reason);
-            Assert.Equal(StockUiReservationPredicates.ExplainFacilityRepair(index, DownPad(), 500,
-                ReservationExplanation.DefaultDateFormatter).Body, dialog.reason);
+            Assert.Equal(CoveringRepairText(index, 500, ReservationExplanation.DefaultDateFormatter), dialog.reason);
             Assert.Contains(logLines, l => l.Contains("[INFO][FacilityUpgradePatch]")
                 && l.Contains("Blocking facility upgrade: 'SpaceCenter/LaunchPad' - no committed future level change")
                 && l.Contains("first building='" + PadBuilding + "' ut=1000")
@@ -318,7 +341,7 @@ namespace Parsek.Tests
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
-            Ledger.AddAction(Upgrade(2000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(2000, LaunchPadId, 2));
             var index = CommittedFutureIndexCache.Current;
 
             // Building standing: the plain level-change sentence, byte for byte (KB-3 matches it).
@@ -341,7 +364,7 @@ namespace Parsek.Tests
             Assert.Contains(" and upgraded to level 2 on ", dialogs.Single().reason);
             Assert.Contains(logLines, l => l.Contains("[INFO][FacilityUpgradePatch]")
                 && l.Contains("Blocking facility upgrade: 'SpaceCenter/LaunchPad' - 1 committed future upgrade(s), "
-                    + "last ut=2000 toLevel=2 nowUT=500 rebuilds=0 repairs=1"));
+                    + "last ut=2000 toLevel=2 nowUT=500 rebuilds=0 repairs=1 unnumbered=1 leftToPurchaseRule=0"));
         }
 
         // catches: an over-block - an Upgrade held when no committed repair covers the
@@ -433,7 +456,7 @@ namespace Parsek.Tests
         {
             Ledger.AddAction(Destroy(100, PadBuilding));
             Ledger.AddAction(Repair(1000, PadBuilding));
-            Ledger.AddAction(Upgrade(2000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(2000, LaunchPadId, 2));
             Ledger.AddAction(Destroy(100, AdminBuilding));
             Ledger.AddAction(Repair(1500, AdminBuilding));
             var cases = new[]
@@ -579,7 +602,9 @@ namespace Parsek.Tests
                 bool upgradeRefused = FacilityUpgradePatch.TryBlockFacilityUpgradeById(LaunchPadId);
                 Assert.Equal(now < 2000.0, greyed);
                 Assert.Equal(greyed, refused);
-                Assert.Equal(greyed, upgradeRefused);
+                // The Upgrade is held by the Rebuild row alone: the ordinary numbered upgrade
+                // after it leaves the Upgrade to the purchase state rule (owner ruling 2026-12-06).
+                Assert.Equal(now < 1000.0, upgradeRefused);
             }
         }
 
@@ -692,7 +717,133 @@ namespace Parsek.Tests
             Assert.NotNull(resolve.Invoke(null, null));
         }
 
+        // ---------------- owner ruling 2026-12-06: an upgrade earlier than the timeline's ----------------
+
+        // catches: the 2026-10-07 Upgrade block surviving the ruling - an ordinary numbered
+        // committed upgrade ahead refusing an upgrade the purchase state rule makes safe.
+        [Theory]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(1)]
+        public void AnOrdinaryNumberedUpgradeAhead_LeavesTheUpgradeToStock_AtAnyLevel_ButStillHoldsTheRebuild(int toLevel)
+        {
+            Ledger.AddAction(Upgrade(1000, LaunchPadId, toLevel));
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
+            var index = CommittedFutureIndexCache.Current;
+            Assert.True(index.FirstFuture(CommittedFutureKind.FacilityUpgrade, LaunchPadId, 500).CaptureSequence > 0);
+
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, 500));
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, IntactPad(), 500));
+            Assert.Empty(StockUiReservationPredicates.FacilityUpgradeBlockers(index, LaunchPadId, DownPad(), 500));
+            Assert.False(StockUiDecorationQuery.ForFacilityMenu(index, 500, LaunchPadId, IntactPad(), false, Fmt).Blocked);
+            Assert.False(FacilityUpgradePatch.TryBlockFacilityUpgradeFor(LaunchPadId, IntactPad()));
+            Assert.False(FacilityUpgradePatch.TryBlockFacilityUpgradeById(LaunchPadId));
+            Assert.Empty(dialogs);
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityUpgradePatch]")
+                && l.Contains("Allowing facility upgrade: 'SpaceCenter/LaunchPad' - 1 committed future upgrade row(s) "
+                    + "left to the purchase state rule")
+                && l.Contains(", and no committed future repair covers the destruction (nowUT=500)"));
+
+            // Rule 1, unchanged: the Rebuild stays held by any committed level change ahead.
+            Assert.True(RebuildBlocked(500));
+            Assert.True(FacilityRebuildBlock.TryBlockFacilityRebuildFor(LaunchPadId, DownPad()));
+            Assert.Equal("Cannot rebuild \"Launch Pad\"", dialogs.Single().title);
+        }
+
+        // Rule 2: a committed Rebuild ahead holds the Upgrade, numbered or not; the numbered
+        // ordinary upgrade beside it is named only on the Rebuild.
+        [Fact]
+        public void ACommittedRebuildAhead_HoldsTheUpgrade_AndTheUpgradeTextNamesOnlyTheRebuild()
+        {
+            Ledger.AddAction(Upgrade(1000, LaunchPadId, 3));
+            Ledger.AddAction(Rebuild(2000, LaunchPadId, 2));
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
+            var index = CommittedFutureIndexCache.Current;
+            Assert.All(index.FutureEntries(CommittedFutureKind.FacilityUpgrade, LaunchPadId, 500),
+                e => Assert.True(e.CaptureSequence > 0));
+
+            Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, IntactPad(), 500));
+            Assert.Equal("Rebuilt to level 2 on D20, blocked by timeline until then.",
+                StockUiReservationPredicates.ExplainFacilityUpgrade(index, LaunchPadId, IntactPad(), 500, Fmt).Body);
+            Assert.Equal("Upgraded to level 3 on D10 and rebuilt to level 2 on D20, blocked by timeline until then.",
+                RebuildWhy(500));
+            Assert.True(FacilityUpgradePatch.TryBlockFacilityUpgradeFor(LaunchPadId, IntactPad()));
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityUpgradePatch]")
+                && l.Contains("Blocking facility upgrade: 'SpaceCenter/LaunchPad' - 1 committed future upgrade(s), "
+                    + "last ut=2000 toLevel=2 nowUT=500 rebuilds=1 repairs=0 unnumbered=0 leftToPurchaseRule=1"));
+        }
+
+        // Rule 3: an upgrade row with no capture number (0, never stamped, or Unsequenced) is
+        // never judged by the purchase state rule, so it still holds the Upgrade.
+        [Theory]
+        [InlineData(0L)]
+        [InlineData(CaptureSequence.Unsequenced)]
+        public void AnUnnumberedUpgradeAhead_StillHoldsTheUpgrade(long captureSequence)
+        {
+            var row = Upgrade(1000, LaunchPadId, 2);
+            row.CaptureSequence = captureSequence;
+            // Built directly so a 0 stays 0 (the ledger would stamp it).
+            var index = CommittedFutureIndex.Build(new[] { row }, id => true, id => null, null);
+
+            Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, 500));
+            Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, IntactPad(), 500));
+            Assert.Equal(0, StockUiReservationPredicates.FacilityUpgradesLeftToPurchaseRule(index, LaunchPadId, 500));
+            Assert.Equal("Upgraded to level 2 on D10, blocked by timeline until then.",
+                StockUiReservationPredicates.ExplainFacilityUpgrade(index, LaunchPadId, IntactPad(), 500, Fmt).Body);
+            Assert.True(StockUiDecorationQuery.ForFacilityMenu(index, 500, LaunchPadId, IntactPad(), false, Fmt).Blocked);
+            // Lifts once the clock reaches it.
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, 1000));
+        }
+
+        // Rule 4: a committed repair covering the current destruction holds the Upgrade even
+        // with only an ordinary numbered upgrade ahead.
+        [Fact]
+        public void ACoveringRepairAhead_StillHoldsTheUpgrade_BesideAnOrdinaryUpgrade()
+        {
+            Ledger.AddAction(Destroy(100, PadBuilding));
+            Ledger.AddAction(Repair(1000, PadBuilding));
+            Ledger.AddAction(Upgrade(2000, LaunchPadId, 2));
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
+            var index = CommittedFutureIndexCache.Current;
+
+            Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, DownPad(), 500));
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, IntactPad(), 500));
+            Assert.Equal("Repaired on D10, blocked by timeline until then.",
+                StockUiReservationPredicates.ExplainFacilityUpgrade(index, LaunchPadId, DownPad(), 500, Fmt).Body);
+            Assert.True(FacilityUpgradePatch.TryBlockFacilityUpgradeFor(LaunchPadId, DownPad()));
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityUpgradePatch]")
+                && l.Contains("Blocking facility upgrade: 'SpaceCenter/LaunchPad' - no committed future level change holds the upgrade; ")
+                && l.Contains("leftToPurchaseRule=1"));
+        }
+
         // ---------------- the Timeline row hover ----------------
+
+        // catches: an ordinary numbered upgrade row's hover still claiming the Upgrade (the
+        // hover names only holds stock enforces).
+        [Fact]
+        public void TimelineRow_AnOrdinaryNumberedUpgradeRow_HoldsTheRebuildOnly_AnUnnumberedOneBoth()
+        {
+            var numbered = Upgrade(600, LaunchPadId, 2);
+            numbered.CaptureSequence = 7;
+            var index = CommittedFutureIndex.Build(new[] { numbered }, id => true, id => null, null);
+            Assert.Equal("Holds Rebuild on this facility until D6.", ReservationExplanation.ForTimelineRow(
+                new TimelineEntry { UT = 600, Action = numbered, Source = TimelineSource.GameAction }, index, 500, Fmt));
+
+            var unnumbered = Upgrade(600, LaunchPadId, 2);
+            index = CommittedFutureIndex.Build(new[] { unnumbered }, id => true, id => null, null);
+            Assert.Equal("Holds Upgrade and Rebuild on this facility until D6.", ReservationExplanation.ForTimelineRow(
+                new TimelineEntry { UT = 600, Action = unnumbered, Source = TimelineSource.GameAction }, index, 500, Fmt));
+
+            // A numbered upgrade row before a committed Rebuild names the Rebuild alone: the
+            // Upgrade is held by the Rebuild row, which says so on its own hover.
+            var rebuild = Rebuild(900, LaunchPadId, 1);
+            rebuild.CaptureSequence = 8;
+            index = CommittedFutureIndex.Build(new[] { numbered, rebuild }, id => true, id => null, null);
+            Assert.Equal("Holds Rebuild on this facility until D6.", ReservationExplanation.ForTimelineRow(
+                new TimelineEntry { UT = 600, Action = numbered, Source = TimelineSource.GameAction }, index, 500, Fmt));
+            Assert.Equal("Holds Upgrade and Rebuild on this facility until D9.", ReservationExplanation.ForTimelineRow(
+                new TimelineEntry { UT = 900, Action = rebuild, Source = TimelineSource.GameAction }, index, 500, Fmt));
+        }
 
         [Fact]
         public void TimelineRow_AFutureRebuildRow_HoldsUpgradeAndRebuild()

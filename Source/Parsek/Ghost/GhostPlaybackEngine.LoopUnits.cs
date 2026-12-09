@@ -514,7 +514,8 @@ namespace Parsek
             // loop-synced-debris path uses) and clear the completed-event dedup so it can replay.
             if (state != null && state.loopCycleIndex != unitCycle)
             {
-                DestroyGhost(i, traj, f, reason: "chain-loop unit cycle change");
+                DestroyGhost(i, traj, f, reason: "chain-loop unit cycle change",
+                    loopHide: LoopGhostHide.CycleRebuild);
                 ghostActive = false;
                 state = null;
                 completedEventFired.Remove(i);
@@ -1056,7 +1057,8 @@ namespace Parsek
                     hiddenForDescentHandoff, hiddenAfterLanding,
                     "landed hide (journey over until the next cycle)",
                     "descent handoff hide (unit descent playing)",
-                    "chain-loop unit member outside its window"));
+                    "chain-loop unit member outside its window"),
+                    loopHide: LoopGhostHide.OutOfWindow);
                 DestroyAllOverlapGhosts(i);
             }
             CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);

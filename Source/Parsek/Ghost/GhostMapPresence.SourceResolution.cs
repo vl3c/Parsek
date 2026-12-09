@@ -21,7 +21,15 @@ namespace Parsek
             TerminalOrbit = 2,
             StateVector = 3,
             StateVectorSoiGap = 4,
-            EndpointTail = 5
+            EndpointTail = 5,
+
+            /// <summary>
+            /// No conic is the ghost's path here, but the ghost is inside its life (map icons step
+            /// 8): its map vessel carries a finite carrier orbit built from the recorded point, the
+            /// stock line stays hidden and the placement pass writes the stock icon's pose every
+            /// frame. Only callers that opt in (<c>allowPlacedSource</c>) ever see it.
+            /// </summary>
+            Placed = 6
         }
 
         internal static bool IsStateVectorGhostSource(TrackingStationGhostSource source)
@@ -34,14 +42,16 @@ namespace Parsek
         /// Pure: a resolved ghost source the deferred map-create pass is willing to materialize
         /// (everything except <see cref="TrackingStationGhostSource.None"/>): a covering Segment,
         /// either state-vector flavor, the loop-synthesis TerminalOrbit fallback, or the EndpointTail
-        /// consistency fix. Extracted byte-for-byte from the inline create-acceptance check.
+        /// consistency fix, and the whole-life Placed carrier (map icons step 8), which only a
+        /// resolver call that opted in can return.
         /// </summary>
         internal static bool IsMapCreateAcceptedSource(TrackingStationGhostSource source)
         {
             return source == TrackingStationGhostSource.Segment
                 || IsStateVectorGhostSource(source)
                 || source == TrackingStationGhostSource.TerminalOrbit
-                || source == TrackingStationGhostSource.EndpointTail;
+                || source == TrackingStationGhostSource.EndpointTail
+                || source == TrackingStationGhostSource.Placed;
         }
 
         /// <summary>
@@ -132,7 +142,7 @@ namespace Parsek
             return "source-" + FormatTrackingStationGhostSource(source);
         }
 
-        private static string FormatTrackingStationGhostSource(TrackingStationGhostSource source)
+        internal static string FormatTrackingStationGhostSource(TrackingStationGhostSource source)
         {
             switch (source)
             {
@@ -146,6 +156,8 @@ namespace Parsek
                     return "state-vector";
                 case TrackingStationGhostSource.StateVectorSoiGap:
                     return "soi-gap-state-vector";
+                case TrackingStationGhostSource.Placed:
+                    return "placed";
                 default:
                     return "none";
             }
@@ -337,15 +349,55 @@ namespace Parsek
                 safeBody, smaBucket, hasOrbit);
         }
 
-        internal static bool IsTerminalStateEligibleForMapPresence(TerminalState? terminal)
+        /// <summary>
+        /// PURE (map icons step 9): may a ghost with this ending keep a map vessel (its stock icon,
+        /// Tracking Station row and target) for its life? Every ending a flight can replay through
+        /// to its end: an open recording, Orbiting, Docked, SubOrbital, and the ground and crash
+        /// endings (Landed, Splashed, Destroyed), which ride their recorded pose as a Placed vessel
+        /// where no conic is their path. Refused: Recovered, Boarded and Disassembled (the vessel
+        /// leaves the world at the end of the recording, and a recovery or boarding has no flight
+        /// path of its own to show), and an ending number this build does not know (a newer
+        /// build's ending, read as final and never spawnable). Presence only: which conic carries
+        /// the vessel at its end is <see cref="IsTerminalStateEligibleForTerminalOrbitMapPresence"/>.
+        /// </summary>
+        internal static bool IsTerminalStateEligibleForGhostProtoPresence(TerminalState? terminal)
         {
-            return !terminal.HasValue
-                || terminal.Value == TerminalState.Orbiting
-                || terminal.Value == TerminalState.Docked
-                || terminal.Value == TerminalState.SubOrbital;
+            if (!terminal.HasValue)
+                return true;
+            switch (terminal.Value)
+            {
+                case TerminalState.Orbiting:
+                case TerminalState.Docked:
+                case TerminalState.SubOrbital:
+                case TerminalState.Landed:
+                case TerminalState.Splashed:
+                case TerminalState.Destroyed:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
-        private static bool IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState? terminal)
+        /// <summary>
+        /// The ending the presence gate (<see cref="IsTerminalStateEligibleForGhostProtoPresence"/>)
+        /// reads for <paramref name="traj"/>: its own. A linked old tip (split rule v4 5.4) keeps
+        /// its ending only as commit evidence at a chain seam, so it reads as a chain middle's
+        /// (none). No chain member borrows its tip's ending any more (map icons step 9): a crash
+        /// flight stored in two pieces shows its icon on both, as the same flight stored whole does.
+        /// </summary>
+        internal static TerminalState? ResolveGhostProtoPresenceTerminal(IPlaybackTrajectory traj)
+        {
+            if (traj == null)
+                return null;
+            if (RecordingChainQueries.IsLinkedOldTip(traj as Recording))
+                return null;
+            return traj.TerminalStateValue;
+        }
+
+        /// <summary>PURE: an ending whose terminal orbit carries the vessel at its end (an open
+        /// flight, a stable orbit, docked): the terminal-orbit map source and the chain vessel
+        /// read it.</summary>
+        internal static bool IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState? terminal)
         {
             return !terminal.HasValue
                 || terminal.Value == TerminalState.Orbiting
@@ -360,61 +412,55 @@ namespace Parsek
         /// through such parameters.
         /// </summary>
         private static void EmitSourceResolveLine(
-            IPlaybackTrajectory traj,
-            string recId,
-            int recordingIndex,
-            TrackingStationGhostSource source,
-            string reason,
-            double currentUT,
-            string logOperationName,
-            OrbitSegment resolvedSegment,
-            TrajectoryPoint resolvedStatePoint)
+            (string op, string recId) key,
+            SourceDecisionState decision,
+            SourceDecisionLine line)
         {
-            var srf = NewDecisionFields("source-resolve");
-            srf.RecordingId = recId;
-            // `recordingIndex` is `-1` when the caller did not (or could not)
-            // know the index — that's an explicit "unknown" sentinel rather
-            // than the misleading `idx=0` `NewDecisionFields` would produce.
-            srf.RecordingIndex = recordingIndex;
-            srf.VesselName = traj?.VesselName;
-            srf.Source = source.ToString();
-            srf.Branch = "(n/a)";
-            srf.UT = currentUT;
-            srf.Reason = string.IsNullOrEmpty(reason) ? logOperationName : reason;
-            if (source == TrackingStationGhostSource.Segment
-                || source == TrackingStationGhostSource.EndpointTail)
-            {
-                srf.Body = resolvedSegment.bodyName;
-                srf.Segment = resolvedSegment;
-            }
-            else if (IsStateVectorGhostSource(source))
-            {
-                srf.Body = resolvedStatePoint.bodyName;
-                srf.StateVecAlt = resolvedStatePoint.altitude;
-                srf.StateVecSpeed = resolvedStatePoint.velocity.magnitude;
-            }
-            else if (source == TrackingStationGhostSource.TerminalOrbit)
-            {
-                srf.Body = traj?.TerminalOrbitBody;
-                srf.TerminalBody = traj?.TerminalOrbitBody;
-                srf.TerminalSma = traj?.TerminalOrbitSemiMajorAxis ?? double.NaN;
-                srf.TerminalEcc = traj?.TerminalOrbitEccentricity ?? double.NaN;
-            }
             // State-change-driven so a stuck (source, reason) decision doesn't
             // re-emit on a wall-clock cadence. Identity scopes the cache per
             // (operation, recording); the state key encodes (source, reason)
             // so any decision flip reopens the gate.
-            ParsekLog.VerboseOnChange(
+            ParsekLog.VerboseOnChangeComposed(
                 Tag,
-                string.Format(ic,
-                    "gm-source-resolve-{0}-{1}",
-                    logOperationName ?? "(none)",
-                    recId),
-                string.Format(ic,
-                    "{0}|{1}",
-                    source,
-                    string.IsNullOrEmpty(reason) ? "none" : reason),
-                BuildGhostMapDecisionLine(srf));
+                SourceResolveIdentities.Get(key),
+                SourceResolveIdentities.Memo(key, decision, SourceResolveStateKeyBuilder),
+                line,
+                SourceResolveFormatter);
+        }
+
+        private static string FormatSourceResolveLine(SourceDecisionLine l)
+        {
+            var srf = NewDecisionFields("source-resolve");
+            srf.RecordingId = l.RecId;
+            // `recordingIndex` is `-1` when the caller did not (or could not)
+            // know the index — that's an explicit "unknown" sentinel rather
+            // than the misleading `idx=0` `NewDecisionFields` would produce.
+            srf.RecordingIndex = l.RecordingIndex;
+            srf.VesselName = l.Traj?.VesselName;
+            srf.Source = l.Source.ToString();
+            srf.Branch = "(n/a)";
+            srf.UT = l.CurrentUT;
+            srf.Reason = string.IsNullOrEmpty(l.Reason) ? l.Operation : l.Reason;
+            if (l.Source == TrackingStationGhostSource.Segment
+                || l.Source == TrackingStationGhostSource.EndpointTail)
+            {
+                srf.Body = l.Segment.bodyName;
+                srf.Segment = l.Segment;
+            }
+            else if (IsStateVectorGhostSource(l.Source) || l.Source == TrackingStationGhostSource.Placed)
+            {
+                srf.Body = l.StatePoint.bodyName;
+                srf.StateVecAlt = l.StatePoint.altitude;
+                srf.StateVecSpeed = l.StatePoint.velocity.magnitude;
+            }
+            else if (l.Source == TrackingStationGhostSource.TerminalOrbit)
+            {
+                srf.Body = l.Traj?.TerminalOrbitBody;
+                srf.TerminalBody = l.Traj?.TerminalOrbitBody;
+                srf.TerminalSma = l.Traj?.TerminalOrbitSemiMajorAxis ?? double.NaN;
+                srf.TerminalEcc = l.Traj?.TerminalOrbitEccentricity ?? double.NaN;
+            }
+            return BuildGhostMapDecisionLine(srf);
         }
 
         internal static bool ShouldOverrideVisibleSegmentWithEndpointTail(
@@ -957,25 +1003,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Live <see cref="MapPresenceChainTipTerminalResolver"/>: the SAME tip
-        /// <see cref="ResolveLiveChainTipSegments"/> lends its segments from, reporting its terminal.
-        /// </summary>
-        private static bool ResolveLiveChainTipTerminal(
-            IPlaybackTrajectory traj, out string tipRecordingId, out TerminalState? tipTerminal)
-        {
-            tipRecordingId = null;
-            tipTerminal = null;
-            Recording tip = ResolveLiveSegmentBearingChainTip(traj);
-            if (tip == null) return false;
-            tipRecordingId = tip.RecordingId;
-            tipTerminal = tip.TerminalStateValue;
-            return true;
-        }
-
-        /// <summary>
         /// The committed effective tip of <paramref name="traj"/>'s chain when it is a different
-        /// recording that carries orbit segments, else null. Shared by the segment lender and the
-        /// eligibility lender so the two can never name different tips.
+        /// recording that carries orbit segments, else null: the segment lender's tip.
         /// </summary>
         private static Recording ResolveLiveSegmentBearingChainTip(IPlaybackTrajectory traj)
         {
@@ -1024,57 +1053,6 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>
-        /// Test seam / alternate source for the chain tip's terminal, mirroring
-        /// <see cref="MapPresenceChainTipResolver"/>: false when the recording borrows no tip.
-        /// </summary>
-        internal delegate bool MapPresenceChainTipTerminalResolver(
-            IPlaybackTrajectory traj, out string tipRecordingId, out TerminalState? tipTerminal);
-
-        /// <summary>
-        /// PURE (PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE): the terminal the map-presence
-        /// eligibility gate (<see cref="IsTerminalStateEligibleForMapPresence"/>) reads.
-        ///
-        /// A chain member with no orbit segments of its own borrows its effective tip's segments
-        /// (<see cref="ResolveMapPresenceChainSegments"/>), so it stands in for that tip on the map
-        /// and must take the tip's ending along with its orbit. Without that, the climb HEAD of a
-        /// flight the optimizer split at the atmosphere edge (terminal moved to the TIP, HEAD's
-        /// nulled) passed the gate the Destroyed TIP fails, and drew a stock map vessel along the
-        /// crash coast that the same flight stored unsplit never gets.
-        ///
-        /// Same additive condition as the segment lender: a recording with segments of its own
-        /// never consults the tip and keeps its own terminal, so a middle member with its own orbit
-        /// keeps its map vessel whatever the flight's ending. A recording whose own terminal already
-        /// fails the gate stays refused.
-        /// </summary>
-        internal static TerminalState? ResolveMapPresenceEligibilityTerminal(
-            IPlaybackTrajectory traj,
-            MapPresenceChainTipTerminalResolver resolveChainTip,
-            out string tipRecordingId)
-        {
-            tipRecordingId = null;
-            if (traj == null) return null;
-            TerminalState? own = traj.TerminalStateValue;
-            if (!IsTerminalStateEligibleForMapPresence(own)) return own;
-            if (traj.OrbitSegments != null && traj.OrbitSegments.Count > 0) return own;
-            if (resolveChainTip == null) return own;
-            if (!resolveChainTip(traj, out string tipId, out TerminalState? tipTerminal))
-                return own;
-            if (IsTerminalStateEligibleForMapPresence(tipTerminal)) return own;
-            tipRecordingId = tipId;
-            return tipTerminal;
-        }
-
-        /// <summary>
-        /// Live form of <see cref="ResolveMapPresenceEligibilityTerminal"/> over the committed store.
-        /// </summary>
-        internal static TerminalState? ResolveMapPresenceEligibilityTerminal(
-            IPlaybackTrajectory traj, out string tipRecordingId)
-        {
-            return ResolveMapPresenceEligibilityTerminal(
-                traj, ResolveLiveChainTipTerminal, out tipRecordingId);
-        }
-
         internal static TrackingStationGhostSource ResolveMapPresenceGhostSource(
             IPlaybackTrajectory traj,
             bool isSuppressed,
@@ -1092,7 +1070,8 @@ namespace Parsek
             bool acceptTerminalOrbitForLoopSynthesis = false,
             bool loopMemberInWindow = false,
             bool liveLaunchMatchedAnchorOfActiveMember = false,
-            bool transferMemberDescentContinuation = false)
+            bool transferMemberDescentContinuation = false,
+            bool allowPlacedSource = false)
         {
             segment = default(OrbitSegment);
             stateVectorPoint = default(TrajectoryPoint);
@@ -1162,6 +1141,22 @@ namespace Parsek
                 ref skipReason, out segment, out string terminalSourceDetail,
                 loopMemberInWindow: loopMemberInWindow);
             resolvedSegment = segment;
+
+            // Map icons step 8: no conic is the path at this UT, but inside the ghost's life the
+            // map vessel stays, placed on its recorded pose (the reason names why no conic).
+            if (terminalSource == TrackingStationGhostSource.None
+                && allowPlacedSource
+                && TryResolvePlacedPresenceSource(
+                    traj, currentUT, skipReason, ref stateVectorCachedIndex,
+                    out TrajectoryPoint placedPoint, out string placedDetail))
+            {
+                segment = default(OrbitSegment);
+                stateVectorPoint = placedPoint;
+                resolvedSegment = default(OrbitSegment);
+                resolvedStatePoint = placedPoint;
+                return ReturnDecision(TrackingStationGhostSource.Placed, skipReason,
+                    CombineSourceDetails(placedDetail, terminalSourceDetail));
+            }
             return ReturnDecision(terminalSource, skipReason, terminalSourceDetail);
         }
 
@@ -1182,60 +1177,131 @@ namespace Parsek
             OrbitSegment resolvedSegment,
             TrajectoryPoint resolvedStatePoint)
         {
-            string combinedDetail = CombineSourceDetails(
-                detail,
-                BuildGhostSourceStructuredDetail(
-                    traj,
-                    currentUT,
-                    source,
-                    resolvedSegment,
-                    resolvedStatePoint));
-            if (!string.IsNullOrEmpty(logOperationName))
-            {
-                // Per-frame caller — emit only when the (source, reason) decision
-                // flips for this (operation, recording) pair. A stable
-                // (None, state-vector-threshold) loop in the pending-create queue
-                // would otherwise pour ~one line per recording per second; here
-                // we emit once on entry into the state and again only when the
-                // state actually changes. Suppressed-count is preserved on the
-                // next emission so post-hoc audits can reconstruct the volume.
-                ParsekLog.VerboseOnChange(
-                    Tag,
-                    string.Format(ic,
-                        "map-ghost-source-{0}-{1}",
-                        logOperationName,
-                        recId),
-                    string.Format(ic,
-                        "{0}|{1}",
-                        source,
-                        reason ?? "none"),
-                    string.Format(ic,
-                        "{0}: rec={1} currentUT={2:F1} source={3} reason={4}{5}",
-                        logOperationName,
-                        recId,
-                        currentUT,
-                        source,
-                        reason ?? "(none)",
-                        string.IsNullOrEmpty(combinedDetail) ? string.Empty : " " + combinedDetail));
+            // Per-frame caller (the flight Placed-mode pass re-resolves every Placed ghost every
+            // frame): with no operation, or with verbose off, nothing below is read, so return
+            // before any key or message is built. The identities and state keys are cached per
+            // (operation, recording), and both messages are built only when their decision
+            // changes, so a stable decision allocates nothing.
+            if (string.IsNullOrEmpty(logOperationName) || !ParsekLog.IsVerboseEnabled)
+                return source;
 
-                // Structured-line emission so the post-hoc reader can grep one
-                // canonical shape across every decision in this file. Local
-                // copies of segment / stateVectorPoint are captured into
-                // resolvedSegment / resolvedStatePoint at each ReturnDecision
-                // call site since the C# spec forbids closing over `out`/`ref`
-                // parameters.
-                EmitSourceResolveLine(
-                    traj,
-                    recId,
-                    recordingIndex,
-                    source,
-                    reason,
-                    currentUT,
-                    logOperationName,
-                    resolvedSegment,
-                    resolvedStatePoint);
-            }
+            var key = (logOperationName, recId);
+            var decision = new SourceDecisionState(source, reason);
+            var line = new SourceDecisionLine
+            {
+                Traj = traj,
+                RecId = recId,
+                RecordingIndex = recordingIndex,
+                CurrentUT = currentUT,
+                Operation = logOperationName,
+                Source = source,
+                Reason = reason,
+                Detail = detail,
+                Segment = resolvedSegment,
+                StatePoint = resolvedStatePoint,
+            };
+
+            // Per-frame caller: emit only when the (source, reason) decision
+            // flips for this (operation, recording) pair. A stable
+            // (None, state-vector-threshold) loop in the pending-create queue
+            // would otherwise pour ~one line per recording per second; here
+            // we emit once on entry into the state and again only when the
+            // state actually changes. Suppressed-count is preserved on the
+            // next emission so post-hoc audits can reconstruct the volume.
+            ParsekLog.VerboseOnChangeComposed(
+                Tag,
+                SourceDecisionIdentities.Get(key),
+                SourceDecisionIdentities.Memo(key, decision, SourceDecisionStateKeyBuilder),
+                line,
+                SourceDecisionFormatter);
+
+            // Structured-line emission so the post-hoc reader can grep one
+            // canonical shape across every decision in this file. Local
+            // copies of segment / stateVectorPoint are captured into
+            // resolvedSegment / resolvedStatePoint at each ReturnDecision
+            // call site since the C# spec forbids closing over `out`/`ref`
+            // parameters.
+            EmitSourceResolveLine(key, decision, line);
             return source;
+        }
+
+        /// <summary>The (source, reason) pair a source decision line changes on.</summary>
+        private readonly struct SourceDecisionState : IEquatable<SourceDecisionState>
+        {
+            internal readonly TrackingStationGhostSource Source;
+            internal readonly string Reason;
+
+            internal SourceDecisionState(TrackingStationGhostSource source, string reason)
+            {
+                Source = source;
+                Reason = reason;
+            }
+
+            public bool Equals(SourceDecisionState other)
+                => Source == other.Source && string.Equals(Reason, other.Reason, StringComparison.Ordinal);
+
+            public override bool Equals(object obj) => obj is SourceDecisionState other && Equals(other);
+
+            public override int GetHashCode() => ((int)Source * 397) ^ (Reason?.GetHashCode() ?? 0);
+        }
+
+        /// <summary>The inputs of the two source decision lines, formatted only when one is written.</summary>
+        private struct SourceDecisionLine
+        {
+            public IPlaybackTrajectory Traj;
+            public string RecId;
+            public int RecordingIndex;
+            public double CurrentUT;
+            public string Operation;
+            public TrackingStationGhostSource Source;
+            public string Reason;
+            public string Detail;
+            public OrbitSegment Segment;
+            public TrajectoryPoint StatePoint;
+        }
+
+        // Each entry is a pure function of its (operation, recording id) plus the last
+        // decision's state key; dropped by RemoveAllGhostVessels and ResetForTesting.
+        private static readonly LogKeyCache<(string op, string recId)> SourceDecisionIdentities =
+            new LogKeyCache<(string op, string recId)>(Tag,
+                k => string.Format(ic, "map-ghost-source-{0}-{1}", k.op, k.recId));
+
+        private static readonly LogKeyCache<(string op, string recId)> SourceResolveIdentities =
+            new LogKeyCache<(string op, string recId)>(Tag,
+                k => string.Format(ic, "gm-source-resolve-{0}-{1}", k.op ?? "(none)", k.recId));
+
+        private static readonly Func<SourceDecisionState, string> SourceDecisionStateKeyBuilder =
+            d => string.Format(ic, "{0}|{1}", d.Source, d.Reason ?? "none");
+
+        private static readonly Func<SourceDecisionState, string> SourceResolveStateKeyBuilder =
+            d => string.Format(ic, "{0}|{1}", d.Source, string.IsNullOrEmpty(d.Reason) ? "none" : d.Reason);
+
+        private static readonly Func<SourceDecisionLine, string> SourceDecisionFormatter =
+            FormatSourceDecisionLine;
+
+        private static readonly Func<SourceDecisionLine, string> SourceResolveFormatter =
+            FormatSourceResolveLine;
+
+        private static string FormatSourceDecisionLine(SourceDecisionLine l)
+        {
+            string combinedDetail = CombineSourceDetails(
+                l.Detail,
+                BuildGhostSourceStructuredDetail(l.Traj, l.CurrentUT, l.Source, l.Segment, l.StatePoint));
+            return string.Format(ic,
+                "{0}: rec={1} currentUT={2:F1} source={3} reason={4}{5}",
+                l.Operation,
+                l.RecId,
+                l.CurrentUT,
+                l.Source,
+                l.Reason ?? "(none)",
+                string.IsNullOrEmpty(combinedDetail) ? string.Empty : " " + combinedDetail);
+        }
+
+        /// <summary>Drops the cached source decision identities (with the ghost map vessels).</summary>
+        internal static void ClearSourceDecisionLogKeys()
+        {
+            SourceDecisionIdentities.Clear();
+            SourceResolveIdentities.Clear();
         }
 
         /// <summary>
@@ -1362,8 +1428,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The terminal gates of <see cref="ResolveMapPresenceGhostSource"/>: an ineligible
-        /// (effective) terminal state and a handed-off descent-trigger transfer member. True
+        /// The terminal gates of <see cref="ResolveMapPresenceGhostSource"/>: an ending the
+        /// presence gate refuses and a handed-off descent-trigger transfer member. True
         /// when one decides (source None). Also returns the eligibility terminal, the
         /// activation start UT and the terminal-region flag the later phases read; the last two
         /// are left at their defaults when the terminal gate decides.
@@ -1382,13 +1448,11 @@ namespace Parsek
             terminalMapPresenceRegion = false;
             skipReason = null;
             detail = null;
-            terminal = ResolveMapPresenceEligibilityTerminal(traj, out string terminalTipId);
-            if (!IsTerminalStateEligibleForMapPresence(terminal))
+            terminal = ResolveGhostProtoPresenceTerminal(traj);
+            if (!IsTerminalStateEligibleForGhostProtoPresence(terminal))
             {
                 skipReason = "terminal-" + terminal.Value;
-                detail = string.IsNullOrEmpty(terminalTipId)
-                    ? string.Format(ic, "terminal={0}", terminal.Value)
-                    : string.Format(ic, "terminal={0} chainTip={1}", terminal.Value, terminalTipId);
+                detail = string.Format(ic, "terminal={0}", terminal.Value);
                 return true;
             }
 
@@ -2100,6 +2164,7 @@ namespace Parsek
 
                 case TrackingStationGhostSource.StateVector:
                 case TrackingStationGhostSource.StateVectorSoiGap:
+                case TrackingStationGhostSource.Placed:
                     return WithStructured(string.Format(ic,
                         "stateVectorBody={0} alt={1:F0} speed={2:F1}",
                         stateVectorPoint.bodyName ?? "(null)",
@@ -2227,6 +2292,9 @@ namespace Parsek
                 case TrackingStationGhostSource.StateVectorSoiGap:
                     return BuildStateVectorSourceStructuredDetail("SoiGapStateVector", recId, stateVectorPoint);
 
+                case TrackingStationGhostSource.Placed:
+                    return BuildStateVectorSourceStructuredDetail("Placed", recId, stateVectorPoint);
+
                 default:
                     return string.Format(ic,
                         "sourceKind=None rec={0} body=(none) sourceUT=(none) world=(none)",
@@ -2340,7 +2408,9 @@ namespace Parsek
             string context,
             bool loopMemberInWindow = false,
             bool liveLaunchMatchedAnchorOfActiveMember = false,
-            bool transferMemberDescentContinuation = false)
+            bool transferMemberDescentContinuation = false,
+            bool allowPlacedSource = false,
+            bool oneOwnerPerChain = false)
         {
             // Both create callers (the per-frame lifecycle pass AND the one-shot startup create)
             // now sample at the loop-mapped effUT and pass loopMemberInWindow, so for an in-window
@@ -2368,7 +2438,24 @@ namespace Parsek
                 acceptTerminalOrbitForLoopSynthesis: false,
                 loopMemberInWindow: loopMemberInWindow,
                 liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
-                transferMemberDescentContinuation: transferMemberDescentContinuation);
+                transferMemberDescentContinuation: transferMemberDescentContinuation,
+                allowPlacedSource: allowPlacedSource);
+
+            // Map icons step 9, one map vessel per chain: past its own end a chain member whose
+            // later member took the vessel over resolves nothing, even where it would borrow that
+            // member's coast; the later member's own vessel shows the ship. The refresh removal
+            // reads the same rule (GetTrackingStationGhostRemovalReason), so a create here no
+            // longer churns against it.
+            if (oneOwnerPerChain
+                && source != TrackingStationGhostSource.None
+                && !loopMemberInWindow
+                && TryDecideSuccessorTookOverPastEnd(rec, currentUT, out string tookOverReason, out _))
+            {
+                source = TrackingStationGhostSource.None;
+                segment = default(OrbitSegment);
+                stateVectorPoint = default(TrajectoryPoint);
+                skipReason = tookOverReason;
+            }
 
             // BUG-B: in the live tracking-station create paths (batch != null), a committed recording
             // that WOULD seed a map icon (source != None) but is purely historical (the player only ever

@@ -378,6 +378,49 @@ class DumpReadingTests(unittest.TestCase):
         self.assertIsNone(dump["camera"]["forward"])
 
 
+class IconModeTests(unittest.TestCase):
+    """`ghosts[].icon.mode` (map icons step 6b): the placement record's mode, additive."""
+
+    def _with_mode(self, mode):
+        obj = load_json(SAMPLE)
+        obj["ghosts"][1]["icon"]["mode"] = mode
+        return mm.validate_dump(obj)
+
+    def test_a_dump_without_the_key_reads_no_mode(self):
+        dump, notes = mm.load_dump(SAMPLE)
+        self.assertEqual(notes, [])
+        for g in dump["ghosts"]:
+            self.assertEqual((g["icon"]["mode"], g["icon"]["modeText"]), ("", ""))
+
+    def test_a_placed_icon_keeps_its_recorded_pose_and_mode(self):
+        before, _ = mm.load_dump(SAMPLE)
+        dump, notes = self._with_mode("placed")
+        self.assertEqual(notes, [])
+        g = dump["ghosts"][1]
+        self.assertEqual(g["icon"]["mode"], mm.ICON_MODE_PLACED)
+        self.assertIn("recorded pose", g["icon"]["modeText"])
+        # The icon is drawn where the dump put it (the carrier at the record pose).
+        self.assertEqual(g["icon"]["pos"], before["ghosts"][1]["icon"]["pos"])
+        self.assertEqual(g["icon"]["drawn"], before["ghosts"][1]["icon"]["drawn"])
+
+    def test_every_known_mode_reads_clean(self):
+        for mode in mm.ICON_MODES:
+            dump, notes = self._with_mode(mode)
+            self.assertEqual(notes, [], mode)
+            self.assertEqual(dump["ghosts"][1]["icon"]["mode"], mode)
+
+    def test_an_unknown_mode_is_named_and_kept(self):
+        dump, notes = self._with_mode("teleported")
+        self.assertEqual(dump["ghosts"][1]["icon"]["mode"], "teleported")
+        self.assertEqual(dump["ghosts"][1]["icon"]["modeText"], "")
+        self.assertTrue(any("icon.mode 'teleported'" in n for n in notes), notes)
+
+    def test_a_non_string_mode_reads_no_mode(self):
+        dump, notes = self._with_mode(3)
+        self.assertEqual(notes, [])
+        self.assertEqual(dump["ghosts"][1]["icon"]["mode"], "")
+
+
 class SampleMeasurementTests(unittest.TestCase):
     """The hand-computed numbers in the module docstring."""
 
@@ -798,6 +841,7 @@ class CSharpWriterSourceSyncTests(unittest.TestCase):
         ("clipped", "the conic fit's whole-ellipse vs clipped-arc rule"),
         ("opacity", "the stock fade: which orbit lines were drawn, and how faded"),
         ("drawMode", "validate_dump (the stock draw mode an orbit line was drawn in)"),
+        ("mode", "the icon shape and the ghost header's icon mode"),
     ]
 
     def _read(self, path):
@@ -853,6 +897,16 @@ class CSharpWriterSourceSyncTests(unittest.TestCase):
         for src in ("proto", "marker"):
             self.assertRegex(rec, r'Source = [^;,}]*"%s"' % src,
                              "the recorder no longer writes icon source %r" % src)
+
+    def test_the_icon_modes_are_the_placement_record_tokens(self):
+        # The writer delegates to GhostIconPlacement.ModeToken; its constants are the set.
+        rec = self._read(os.path.join(REPO_ROOT, "Source", "Parsek", "Ghost", "GhostIconPlacement.cs"))
+        tokens = set(re.findall(r'const string ModeToken\w+ = "(\w+)"', rec))
+        self.assertEqual(tokens, set(mm.ICON_MODES))
+        self.assertIn('ModeTokenPlaced = "%s"' % mm.ICON_MODE_PLACED, rec)
+        self.assertIn("'%s'" % mm.ICON_MODE_PLACED, mm.JS,
+                      "the page script no longer draws the placed icon shape")
+        self.assertIn("GhostIconPlacement.ModeToken(", self._src())
 
     def test_the_harvest_collects_map_dumps(self):
         import hlib  # noqa: E402

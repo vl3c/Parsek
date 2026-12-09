@@ -623,6 +623,45 @@ namespace Parsek
             return epoch > endUT + TerminalOrbitEpochAfterEndToleranceSeconds;
         }
 
+        /// <summary>
+        /// Pure: whether flight that changes the orbit comes after <paramref name="segmentEndUT"/>:
+        /// a track section that ends after it in which the vessel burned above the atmosphere
+        /// (<see cref="SegmentEnvironment.ExoPropulsive"/>), flew in the atmosphere or sat on the
+        /// ground. <paramref name="lastChangeEndUT"/> is the end of the last such section.
+        /// Approach sections are not counted: they hide thrust, and a coast through the band is
+        /// Keplerian. A recording without sections never qualifies.
+        /// </summary>
+        internal static bool TryGetOrbitChangeAfterSegment(
+            Recording rec, double segmentEndUT, out double lastChangeEndUT)
+        {
+            lastChangeEndUT = double.NaN;
+            if (rec?.TrackSections == null || double.IsNaN(segmentEndUT)
+                || double.IsInfinity(segmentEndUT))
+                return false;
+
+            bool found = false;
+            for (int i = 0; i < rec.TrackSections.Count; i++)
+            {
+                TrackSection s = rec.TrackSections[i];
+                if (!IsOrbitChangingEnvironment(s.environment))
+                    continue;
+                if (double.IsNaN(s.endUT) || s.endUT <= segmentEndUT + TerminalOrbitNumericTolerance)
+                    continue;
+                if (!found || s.endUT > lastChangeEndUT)
+                    lastChangeEndUT = s.endUT;
+                found = true;
+            }
+            return found;
+        }
+
+        private static bool IsOrbitChangingEnvironment(SegmentEnvironment env)
+        {
+            return env == SegmentEnvironment.ExoPropulsive
+                || env == SegmentEnvironment.Atmospheric
+                || env == SegmentEnvironment.SurfaceMobile
+                || env == SegmentEnvironment.SurfaceStationary;
+        }
+
         private static void CopyTerminalOrbitFromSegment(Recording rec, OrbitSegment seg)
         {
             rec.TerminalOrbitInclination = seg.inclination;
@@ -781,8 +820,76 @@ namespace Parsek
         /// otherwise, already-populated values are preserved only when the full cached
         /// tuple already matches the endpoint-aligned segment.
         /// (#219/#475/#484)
+        /// An Orbiting recording whose last segment is followed by a burn never takes it
+        /// (<see cref="IsLastSegmentOlderThanOrbitChange"/>): its cache is left as stored, an
+        /// empty one stays unknown, and one Info line on the TerminalOrbit tag says so.
         /// </summary>
         internal static bool ShouldPopulateTerminalOrbitFromLastSegment(Recording rec)
+        {
+            if (!ShouldPopulateTerminalOrbitFromLastSegmentIgnoringLaterFlight(rec))
+                return false;
+
+            RecordingEndpointResolver.TryGetLastEndingOrbitSegment(rec.OrbitSegments, out OrbitSegment seg);
+            if (!IsLastSegmentOlderThanOrbitChange(rec, seg, out double lastBurnEndUT))
+                return true;
+
+            bool cacheEmpty = string.IsNullOrEmpty(rec.TerminalOrbitBody);
+            ParsekLog.Info("TerminalOrbit",
+                string.Format(CultureInfo.InvariantCulture,
+                    "Last orbit segment not taken as the terminal orbit of '{0}': flight after it " +
+                    "changed the orbit (terminal={1} segmentBody={2} segmentEpoch={3:F2} " +
+                    "segmentEndUT={4:F2} lastBurnEndUT={5:F2} endUT={6:F2} cachedBody={7} " +
+                    "cachedEpoch={8:F2}) - terminal orbit {9}",
+                    rec.RecordingId ?? "(null)",
+                    rec.TerminalStateValue?.ToString() ?? "(none)",
+                    seg.bodyName ?? "(none)",
+                    seg.epoch,
+                    seg.endUT,
+                    lastBurnEndUT,
+                    rec.EndUT,
+                    cacheEmpty ? "(empty)" : rec.TerminalOrbitBody,
+                    rec.TerminalOrbitEpoch,
+                    cacheEmpty ? "left unknown" : "left as stored"));
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: the last orbit segment is older than the recording's end orbit because flight
+        /// that changes the orbit (<see cref="TryGetOrbitChangeAfterSegment"/>) follows it, so
+        /// copying it as the terminal orbit would date the end before the last burn (todo
+        /// TERMINAL-ORBIT-OLDER-THAN-LAST-BURN). Applies to an Orbiting ending only. A cached
+        /// orbit dated after the recording's own end (another recording's stamp, todo
+        /// TERMINAL-ORBIT-RESTAMPED-BY-LATER-RECORDING) is not this recording's at all and keeps
+        /// that fix's heal to the own segment.
+        /// </summary>
+        internal static bool IsLastSegmentOlderThanOrbitChange(
+            Recording rec, OrbitSegment seg, out double lastBurnEndUT)
+        {
+            lastBurnEndUT = double.NaN;
+            if (rec == null || rec.TerminalStateValue != TerminalState.Orbiting)
+                return false;
+            if (string.IsNullOrEmpty(seg.bodyName))
+                return false;
+            if (!string.IsNullOrEmpty(rec.TerminalOrbitBody)
+                && IsTerminalOrbitEpochAfterOwnEnd(rec.TerminalOrbitEpoch, rec.EndUT))
+                return false;
+            return TryGetOrbitChangeAfterSegment(rec, seg.endUT, out lastBurnEndUT);
+        }
+
+        /// <summary>
+        /// Pure: <see cref="IsLastSegmentOlderThanOrbitChange"/> for the recording's own last
+        /// ending orbit segment (no log). Lets a caller tell a terminal orbit left unknown on
+        /// purpose from a refresh that found nothing.
+        /// </summary>
+        internal static bool IsLastOrbitSegmentOlderThanOrbitChange(Recording rec)
+        {
+            if (rec?.OrbitSegments == null || rec.OrbitSegments.Count == 0)
+                return false;
+            RecordingEndpointResolver.TryGetLastEndingOrbitSegment(rec.OrbitSegments, out OrbitSegment seg);
+            return IsLastSegmentOlderThanOrbitChange(rec, seg, out _);
+        }
+
+        private static bool ShouldPopulateTerminalOrbitFromLastSegmentIgnoringLaterFlight(Recording rec)
         {
             if (rec?.OrbitSegments == null || rec.OrbitSegments.Count == 0)
                 return false;

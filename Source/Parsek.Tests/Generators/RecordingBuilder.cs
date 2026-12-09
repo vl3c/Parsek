@@ -1207,6 +1207,9 @@ namespace Parsek.Tests.Generators
         /// <summary>Returns the vessel name.</summary>
         public string GetVesselName() => vesselName;
 
+        /// <summary>Returns the number of flat points the builder holds.</summary>
+        public int GetPointCount() => points.Count;
+
         /// <summary>Returns the UT of the first point, or 0 if no points.</summary>
         public double GetStartUT()
         {

@@ -212,7 +212,8 @@ namespace Parsek
                 {
                     anyPast = true;
                     // Pick terminal state from the latest-ending non-debris recording
-                    if (rec.TerminalStateValue.HasValue && !rec.IsDebris && rec.EndUT > bestTerminalEndUT)
+                    if (rec.TerminalStateValue.HasValue && !rec.IsDebris && rec.EndUT > bestTerminalEndUT
+                        && !LinkedOldTip.Is(rec, committed))
                     {
                         bestTerminal = rec.TerminalStateValue.Value;
                         bestTerminalEndUT = rec.EndUT;

@@ -254,8 +254,17 @@ def guards_built(facts, guards):
 # back into the caller, reds. Callee keys match on the name before the parameter list.
 REQUIRED_CALLS = (
     ("Parsek.FarWatchController::OnVesselWillDestroy(Vessel)",
+     "Parsek.FarWatchController::HandleShipLost(",
+     "a destroyed ship takes the ship-lost path (7.6, V2)"),
+    ("Parsek.FarWatchController::HandleShipLost()",
      "Parsek.CameraDroneIdentity::MarkShipLost(",
      "a lost ship must mark the identity, or every later save refuses (7.6, V2)"),
+    ("Parsek.FarWatchController::Update()",
+     "Parsek.FarWatchController::CheckShipLiveness(",
+     "a ship stock removes with no destroy event (the KSC debris cleanup) must be seen every frame (7.6)"),
+    ("Parsek.FarWatchController::OnShipGoneWithoutDestroyEvent(Parsek.FarWatchShipLivenessVerdict)",
+     "Parsek.FarWatchController::HandleShipLost(",
+     "a vanished ship takes the ship-lost path (7.6, todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)"),
     ("Parsek.FarWatchController::TickFollow()",
      "Parsek.FarWatchController::RekeyToWatchedRecording(",
      "a follow watch must follow a chain segment transfer or a ghost switch"),

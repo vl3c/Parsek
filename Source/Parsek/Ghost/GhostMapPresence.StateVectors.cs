@@ -1661,7 +1661,8 @@ namespace Parsek
 
         /// <summary>
         /// True when the body about to be applied differs from the one Parsek last applied to this
-        /// ghost (or none was applied); logs update-state-vector-soi-change when it does.
+        /// ghost (or none was applied); logs update-state-vector-soi-change when it does, at most
+        /// once per 5 s for one ghost and body (a refused seed leaves the body unapplied).
         /// </summary>
         internal static bool ResolveStateVectorSoiChange(
             int recordingIndex, IPlaybackTrajectory traj, double ut, Vessel vessel, CelestialBody body,
@@ -1687,7 +1688,15 @@ namespace Parsek
                 soi.GhostPid = vessel.persistentId;
                 soi.UT = ut;
                 soi.Reason = stateVectorUpdateReason;
-                ParsekLog.Info(Tag, BuildGhostMapDecisionLine(soi));
+                // Rate-limited per ghost and body: the body is recorded as applied only after a
+                // seed is accepted, so a seed refused on a new body (RefuseDegenerateStateVectorSeed)
+                // re-enters this branch on every lifecycle tick. One line per pending change, the
+                // way the refusal's own line is limited (todo STATE-VECTOR-SOI-INFO-REPEATS-ON-REFUSAL);
+                // a change to another body has its own key and prints at once.
+                ParsekLog.InfoRateLimited(Tag,
+                    "sv-soi-change-" + vessel.persistentId.ToString(ic) + "-" + body.name,
+                    BuildGhostMapDecisionLine(soi),
+                    5.0);
             }
             return soiChanged;
         }
@@ -1909,6 +1918,21 @@ namespace Parsek
                 ut + loopEpochShiftSeconds);
         }
 
+        private struct SeamComdRefreshSummary
+        {
+            public int Refreshed, Steady;
+            public double MaxOffDegPostRefresh;
+        }
+
+        private static readonly string SeamComdRefreshSummaryKey =
+            ParsekLog.ComposeKey(Tag, "seam-comd-refresh-summary");
+
+        private static readonly Func<SeamComdRefreshSummary, string> SeamComdRefreshSummaryFormatter =
+            l => string.Format(ic,
+                "Seam CoMD re-snap summary: refreshed={0} steady={1} maxOffDegPostRefresh={2:F2} "
+                + "(state-vector reseed re-snaps the icon CoMD onto its conic at live UT)",
+                l.Refreshed, l.Steady, l.MaxOffDegPostRefresh);
+
         /// <summary>
         /// After a state-vector reseed, re-snaps the cached CoMD onto the new conic when the conic
         /// changed (the seam), and records the applied elements.
@@ -1972,13 +1996,17 @@ namespace Parsek
                 // is filtering rather than refreshing every frame. The IsVerboseEnabled guard keeps the
                 // string.Format off the per-ghost per-frame path in normal (verbose-off) play - the
                 // counters above are int/double increments, the only steady-state cost.
+                // The key is composed once and the counters travel as state, so a suppressed call
+                // builds no key, boxes nothing and formats nothing.
                 if (ParsekLog.IsVerboseEnabled)
-                    ParsekLog.VerboseRateLimited(Tag, "seam-comd-refresh-summary",
-                        string.Format(ic,
-                            "Seam CoMD re-snap summary: refreshed={0} steady={1} maxOffDegPostRefresh={2:F2} "
-                            + "(state-vector reseed re-snaps the icon CoMD onto its conic at live UT)",
-                            seamComdRefreshCount, seamComdSteadyCount, seamComdMaxOffOrbitDegPostRefresh),
-                        5.0);
+                    ParsekLog.VerboseRateLimitedComposed(Tag, SeamComdRefreshSummaryKey,
+                        new SeamComdRefreshSummary
+                        {
+                            Refreshed = seamComdRefreshCount,
+                            Steady = seamComdSteadyCount,
+                            MaxOffDegPostRefresh = seamComdMaxOffOrbitDegPostRefresh,
+                        },
+                        SeamComdRefreshSummaryFormatter, 5.0);
             }
         }
 

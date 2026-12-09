@@ -93,7 +93,8 @@ namespace Parsek.Tests
             "missions", "cold-active-tree-restore", "cold-attempt-events", "milestones",
             "ledger-load", "routes", "route-loop-reconcile", "deferred-seed", "load-summary",
             "optimization", "crew-auto-unreserve", "quit-without-saving-reap",
-            "chain-head-duplicate-repair",
+            "chain-head-duplicate-repair", "vessel-names-load-apply",
+            "vessel-names-restored-tree-apply",
         };
 
         private readonly Harmony harmony = new Harmony(HarmonyId);
@@ -171,6 +172,36 @@ namespace Parsek.Tests
                     + ": expected " + (i < expected.Count ? "'" + expected[i] + "'" : "<end>")
                     + ", actual " + (i < got.Count ? "'" + got[i] + "'" : "<end>")
                     + " (actual table written to " + actualPath + ")");
+            }
+        }
+
+        [Fact]
+        public void EveryTreeLoadingKind_RunsTheNamesOnlyPassBeforeChainHeadRepair()
+        {
+            // Owner ruling 10 (design-vessel-and-mission-names.md 7.6): a saved leg holds the
+            // name it was recorded with, so the decision names are re-derived right after the
+            // trees load, before chain-head-duplicate-repair or any name-reading step runs.
+            foreach (Scenario scenario in Scenarios())
+            {
+                List<string> rows = RunScenario(scenario).ToList();
+                if (scenario.Kind == "PlainRewind")
+                {
+                    // A plain rewind keeps memory's trees: no tree loads, no names-only pass.
+                    Assert.DoesNotContain("phase vessel-names-load-apply", rows);
+                    Assert.DoesNotContain("phase vessel-names-restored-tree-apply", rows);
+                    continue;
+                }
+                int repair = rows.IndexOf("phase chain-head-duplicate-repair");
+                Assert.True(repair >= 0, scenario.Kind + ": chain-head-duplicate-repair did not run");
+                int restored = rows.IndexOf("phase vessel-names-restored-tree-apply");
+                Assert.True(restored >= 0 && restored < repair,
+                    scenario.Kind + ": vessel-names-restored-tree-apply at " + restored + ", repair at " + repair);
+                if (scenario.Kind == "Cold")
+                {
+                    int committed = rows.IndexOf("phase vessel-names-load-apply");
+                    Assert.True(committed >= 0 && committed < restored,
+                        "Cold: vessel-names-load-apply at " + committed + ", restored-tree apply at " + restored);
+                }
             }
         }
 
@@ -599,6 +630,7 @@ namespace Parsek.Tests
             foreach (string seam in SkippedSeams) yield return ResolveSkippedSeam(seam);
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterBackupHold");
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterLoadFaultHold");
+            yield return AccessTools.Method(typeof(ParsekScenario), "ApplyOffTimelineStateOnLoad");
             yield return AccessTools.Method(typeof(PreParsekBackup), nameof(PreParsekBackup.MaybeBackupOnFirstColdContact));
             yield return AccessTools.Method(typeof(ParsekFileCollector), nameof(ParsekFileCollector.RunAtLoad));
             yield return AccessTools.Method(typeof(VesselNameStore), nameof(VesselNameStore.ApplyAll));

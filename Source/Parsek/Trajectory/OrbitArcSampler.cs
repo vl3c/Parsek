@@ -76,21 +76,10 @@ namespace Parsek
         {
             var result = new ArcSampleResult { Sampled = false };
 
-            if (orbit == null || outPoints == null || outPoints.Length < 2)
+            if (outPoints == null || outPoints.Length < 2)
                 return result;
-
-            // Orbit-type dispatch mirrors the patch: ecc>1 is hyperbolic (open arc, no
-            // wraparound), exactly ecc==1 (parabolic) falls through to stock.
-            bool hyperbolic = orbit.eccentricity > 1.0;
-            if (orbit.eccentricity >= 1.0 && !hyperbolic)
-                return result; // exactly-parabolic — caller routes to stock
-
-            // Convert UT bounds to eccentric anomaly (same as PatchRendering/Trajectory).
-            double fromE = orbit.EccentricAnomalyAtUT(startUTRaw);
-            double toE = orbit.EccentricAnomalyAtUT(endUTRaw);
-
-            // NaN guard — degenerate orbits or UT outside validity → caller routes to stock.
-            if (double.IsNaN(fromE) || double.IsNaN(toE))
+            if (!TryResolveArcAnomalies(orbit, startUTRaw, endUTRaw,
+                    out double fromE, out double toE, out bool hyperbolic))
                 return result;
 
             // Handle wraparound (periapsis crossing), ELLIPTICAL ONLY, same logic as
@@ -122,6 +111,38 @@ namespace Parsek
             result.FromE = fromE;
             result.ToE = toE;
             return result;
+        }
+
+        /// <summary>
+        /// The eccentric-anomaly bounds of the open arc between <paramref name="startUTRaw"/> and
+        /// <paramref name="endUTRaw"/>, before any periapsis wraparound: false (the caller routes
+        /// to stock) for a null or exactly-parabolic orbit or a NaN anomaly (a degenerate orbit or
+        /// a UT outside validity). <see cref="SampleSegmentArc"/> samples exactly when this answers
+        /// true, so the map icons placement pass asks it to know, before stock draws, whether the
+        /// arc clip will run this frame.
+        /// </summary>
+        internal static bool TryResolveArcAnomalies(
+            Orbit orbit, double startUTRaw, double endUTRaw,
+            out double fromE, out double toE, out bool hyperbolic)
+        {
+            fromE = double.NaN;
+            toE = double.NaN;
+            hyperbolic = false;
+            if (orbit == null)
+                return false;
+
+            // Orbit-type dispatch mirrors the patch: ecc>1 is hyperbolic (open arc, no
+            // wraparound), exactly ecc==1 (parabolic) falls through to stock.
+            hyperbolic = orbit.eccentricity > 1.0;
+            if (orbit.eccentricity >= 1.0 && !hyperbolic)
+                return false; // exactly-parabolic: caller routes to stock
+
+            // Convert UT bounds to eccentric anomaly (same as PatchRendering/Trajectory).
+            fromE = orbit.EccentricAnomalyAtUT(startUTRaw);
+            toE = orbit.EccentricAnomalyAtUT(endUTRaw);
+
+            // NaN guard: degenerate orbits or UT outside validity route to stock.
+            return !double.IsNaN(fromE) && !double.IsNaN(toE);
         }
 
         /// <summary>PURE: the eccentric anomaly of sample <paramref name="i"/> of a full revolution

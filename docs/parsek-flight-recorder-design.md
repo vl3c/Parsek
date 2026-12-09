@@ -667,7 +667,24 @@ construction mode ends `Disassembled` through the existing pocket seam (its vess
 
 **A foreign loose part picked up in construction mode (2026-11-04, todo
 CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED).** `EVAConstructionModeEditor.PickupPart` takes
-the last part of a `DroppedPart` / `Debris` vessel into the kerbal's hand and calls `vessel.Die()`.
+a childless part of a `DroppedPart` / `Debris` vessel into the kerbal's hand and calls `vessel.Die()`
+on its whole vessel. Usually that part is the vessel's only one, but not always (decompiled KSP
+1.12.5): with empty hands the same click runs `DetachInput` first, which takes a non-root leaf as a
+detach (recorded as above, the vessel lives on), but while the kerbal holds a part `DetachInput`
+returns at once, the hovered part is the one behind the held part, and when the held part cannot
+attach there `DropPartInput` drops it and `PickupPartInput` picks the leaf up in the same frame,
+killing the multi-part vessel. Stock deletes its other parts with it (no explosion, nothing stored),
+so the pocket classifier reads any part count (todo SEALED-FATE-RULINGS-2026-11-30). Its witness is
+the call itself: a Harmony prefix and finalizer on `PickupPart` (`EvaConstructionPickupScopePatch`)
+hold the hovered part and its vessel for the duration of the call (`EvaConstructionPickupScope`,
+log `Pick-up scope opened:` / `closed:`), and the death counts as the pick-up when the dying vessel
+is that vessel and the part one of its parts (`Pick-up death classified: ... -> Disassembled`). No
+object state at the destroy seam can serve: `PickupPart` points the hovered part's
+`protoPartSnapshot.partRef` at the new cargo part, but its `BackupPart` then builds another snapshot
+of the hovered part, whose constructor points the part back at a snapshot of itself, all before
+`Die()`. A crash happens outside the call, another vessel dying inside it is not the scope's
+vessel, and a vessel with crew aboard stays `Destroyed` (stock kills the crew with it). An in-tree member stamped this way logs
+`reason=part-stored-vessel-removed` instead of `last-part-stored`.
 When that vessel is not in this tree's `BackgroundMap` (a part an earlier flight left, or one never
 recorded), the pocket seam (`TryStampDisassembledTerminal`) hands it to
 `TryAdoptForeignConstructionPickup`: when the pocket classifier reads the death as the pick-up and
@@ -1751,7 +1768,7 @@ The optimization pass (Section 9A.5) still runs over the whole committed list on
 - **Roles.** Every pass re-reads the role of each version-2 and later row from its content (`CommittedListOptimizer.ReReadRowRoles`); the answer is stable while the content is.
 - **Burn cut evidence** (version 3) is read over the row's chain line, the pieces before and after it (`RecordingOptimizer.ResolveBurnLineContext`), so what the pass finds on a row depends on the pieces its chain holds when it runs.
 
-Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; designed, not built) makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
+Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; current since 2026-12-06) makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
 
 **What a rewind changes (owner rulings 2026-10-22 and 2026-10-24).** V: "rewind to launch just takes the timeline to that moment, it does not unseal anything". A Rewind-to-Launch moves the clock and the world, nothing else:
 

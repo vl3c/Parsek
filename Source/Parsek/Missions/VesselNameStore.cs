@@ -47,6 +47,25 @@ namespace Parsek
         /// rule, design 7.6). Memory only: a revert never crosses a cold load.
         /// </summary>
         internal int FlightEpoch;
+        /// <summary>
+        /// False for a decision that carries only a type (design 6.1, ruling 11): the player
+        /// changed the ship's type and never named it, so the name row is absent. <see cref="Name"/>
+        /// then holds the name the ship carried (logs and the codec only); no leg is renamed, no
+        /// live vessel or spawn node takes it, and the name coverage sets stay empty. Persisted
+        /// as a <c>TYPE_DECISION</c> node instead of a <c>DECISION</c> node.
+        /// </summary>
+        internal bool NameChosen = true;
+        /// <summary>The ship's chosen type (ruling 11), or null when the player never chose one.</summary>
+        internal VesselTypeRow TypeRow;
+        /// <summary>
+        /// The <see cref="Seq"/> of the choice that set the name row (0: no name row). A type-only
+        /// choice copies the name row of the decision it replaces, so the row keeps the seq of
+        /// the choice that made it; the revert undo (design 7.6) reads it to undo a stock name
+        /// made in the reverted flight while keeping a later Parsek type choice, and the mirror
+        /// (<see cref="VesselTypeRow.OriginSeq"/>). Memory only, like the undo entries: a cold
+        /// load sets it to the decision's own seq.
+        /// </summary>
+        internal long NameRowSeq;
 
         internal bool IsClassified(string legId)
             => legId != null && (CoveredLegIds.Contains(legId) || UncoveredLegIds.Contains(legId));
@@ -88,6 +107,13 @@ namespace Parsek
         internal const string NodeName = "VESSEL_NAMES";
         internal const string DecisionNodeName = "DECISION";
         internal const string CapturedNodeName = "CAPTURED";
+        internal const string TypeNodeName = "TYPE";
+        /// <summary>
+        /// A decision that carries only a type (ruling 11) is written under this node name, not
+        /// <see cref="DecisionNodeName"/>, so a build before ruling 11 never reads it as a name
+        /// decision: it ignores the node and drops it on its next save.
+        /// </summary>
+        internal const string TypeDecisionNodeName = "TYPE_DECISION";
 
         internal const string RefusalBlank = "blank";
         internal const string RefusalUnchanged = "unchanged";
@@ -174,14 +200,34 @@ namespace Parsek
                 if (!ContainsIgnoreCase(winner.Guids, g)) winner.Guids.Add(g);
                 byGuid[g] = winner;
             }
-            foreach (string id in loser.CoveredLegIds)
-                if (!winner.UncoveredLegIds.Contains(id)) winner.CoveredLegIds.Add(id);
-            foreach (string id in loser.UncoveredLegIds)
-                if (!winner.CoveredLegIds.Contains(id)) winner.UncoveredLegIds.Add(id);
-            foreach (KeyValuePair<string, string> kv in loser.CapturedNames)
-                if (!winner.CapturedNames.ContainsKey(kv.Key)) winner.CapturedNames[kv.Key] = kv.Value;
-            AddPrior(winner, loser.Name);
-            foreach (string p in loser.PriorNames) AddPrior(winner, p);
+            if (!winner.NameChosen && loser.NameChosen)
+            {
+                // The winner carries only a type: the loser's name row is the identity's name.
+                string typeOnlyName = winner.Name;
+                winner.Name = loser.Name;
+                winner.NameChosen = true;
+                winner.NameRowSeq = loser.NameRowSeq;
+                winner.CoveredLegIds.Clear();
+                winner.UncoveredLegIds.Clear();
+                winner.CapturedNames.Clear();
+                foreach (string id in loser.CoveredLegIds) winner.CoveredLegIds.Add(id);
+                foreach (string id in loser.UncoveredLegIds) winner.UncoveredLegIds.Add(id);
+                foreach (KeyValuePair<string, string> kv in loser.CapturedNames) winner.CapturedNames[kv.Key] = kv.Value;
+                foreach (string p in loser.PriorNames) AddPrior(winner, p);
+                AddPrior(winner, typeOnlyName);
+            }
+            else
+            {
+                foreach (string id in loser.CoveredLegIds)
+                    if (!winner.UncoveredLegIds.Contains(id)) winner.CoveredLegIds.Add(id);
+                foreach (string id in loser.UncoveredLegIds)
+                    if (!winner.CoveredLegIds.Contains(id)) winner.UncoveredLegIds.Add(id);
+                foreach (KeyValuePair<string, string> kv in loser.CapturedNames)
+                    if (!winner.CapturedNames.ContainsKey(kv.Key)) winner.CapturedNames[kv.Key] = kv.Value;
+                AddPrior(winner, loser.Name);
+                foreach (string p in loser.PriorNames) AddPrior(winner, p);
+            }
+            FoldTypeRowInto(winner, loser);
             decisions.Remove(loser);
         }
 
@@ -221,7 +267,8 @@ namespace Parsek
         internal static bool TryRecordDecision(
             VesselIdentity.Resolution res, Recording rec, string name, VesselNameSource source,
             double ut, out VesselNameDecision decision, out string refusal,
-            IEnumerable<string> extraPriorNames = null, bool refuseUnchangedRow = true)
+            IEnumerable<string> extraPriorNames = null, bool refuseUnchangedRow = true,
+            VesselType? type = null, IEnumerable<VesselType> extraPriorTypes = null)
         {
             decision = null;
             refusal = null;
@@ -255,6 +302,7 @@ namespace Parsek
                 DecidedUT = ut,
                 FlightEpoch = FlightEpoch,
             };
+            d.NameRowSeq = d.Seq;
             var guids = new List<string>(identity.Guids);
             guids.Sort(StringComparer.OrdinalIgnoreCase);
             d.Guids.AddRange(guids);
@@ -272,15 +320,19 @@ namespace Parsek
                     continue;
                 }
                 d.CoveredLegIds.Add(legId);
-                // A leg the replaced decision already renamed keeps its original capture.
-                if (replaced != null && replaced.CapturedNames.TryGetValue(legId, out string kept))
+                // The leg's captured name is the name it was recorded with (ruling 10), never
+                // the display name a decision put over it; the replaced decision's entry only
+                // serves a leg whose copies carry none.
+                string recordedName = FirstRecordedName(copies);
+                if (!string.IsNullOrEmpty(recordedName))
+                    d.CapturedNames[legId] = recordedName;
+                else if (replaced != null && replaced.CapturedNames.TryGetValue(legId, out string kept))
                     d.CapturedNames[legId] = kept;
                 if (copies == null) continue;
                 foreach (Recording copy in copies)
                 {
                     if (copy == null || string.IsNullOrEmpty(copy.VesselName)) continue;
                     priors.Add(copy.VesselName);
-                    if (!d.CapturedNames.ContainsKey(legId)) d.CapturedNames[legId] = copy.VesselName;
                 }
             }
             if (replaced != null)
@@ -297,13 +349,50 @@ namespace Parsek
             priors.Sort(StringComparer.Ordinal);
             foreach (string p in priors) AddPrior(d, p);
 
-            int keptGuids = 0;
+            // The type row (ruling 11): a chosen type gets a fresh row over the identity's legs;
+            // a rename with no type keeps the replaced decision's row, so renaming a ship never
+            // drops the type the player chose for it. The kept row keeps the seq of the choice
+            // that made it, so a revert undoes it alone when that choice was a stock one made in
+            // the reverted flight.
+            if (type.HasValue)
+            {
+                d.TypeRow = BuildTypeRow(res, identity, type.Value, replaced?.TypeRow, extraPriorTypes);
+                d.TypeRow.OriginSeq = d.Seq;
+            }
+            else if (replaced?.TypeRow != null)
+                d.TypeRow = CloneTypeRow(replaced.TypeRow);
+            InstallReplacing(d, replaced, identity);
+            PushUndoEntry(source, d, replacedCopy);
+
+            ParsekLog.Info(Tag,
+                "Vessel name decision recorded: identity=" + (identity.Key ?? "<none>") +
+                " '" + (rec.VesselName ?? "") + "' -> '" + trimmed + "' source=" + source +
+                " seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) +
+                " legs=" + identity.LegIds.Count.ToString(CultureInfo.InvariantCulture) +
+                " debrisUncovered=" + debrisUncovered.ToString(CultureInfo.InvariantCulture) +
+                " guids=" + d.Guids.Count.ToString(CultureInfo.InvariantCulture) +
+                " priors=" + d.PriorNames.Count.ToString(CultureInfo.InvariantCulture) +
+                " replacedSeq=" + (replaced != null ? replaced.Seq.ToString(CultureInfo.InvariantCulture) : "none") +
+                " type=" + DescribeTypeRow(d.TypeRow) +
+                " epoch=" + FlightEpoch.ToString(CultureInfo.InvariantCulture) +
+                " rec=" + rec.RecordingId +
+                " ut=" + ut.ToString("F1", CultureInfo.InvariantCulture));
+            DisplayNames.NoteChanged("vessel-name-decision", rec.RecordingId);
+            decision = d;
+            return true;
+        }
+
+        /// <summary>
+        /// Installs <paramref name="d"/> under its guids, replacing <paramref name="replaced"/> for
+        /// <paramref name="identity"/>'s guids. A guid of the replaced decision the identity no
+        /// longer carries (two components it once saw joined that are apart now) keeps the
+        /// replaced decision: renaming one vessel never erases another's name. Bumps the version.
+        /// </summary>
+        private static void InstallReplacing(
+            VesselNameDecision d, VesselNameDecision replaced, VesselIdentity.Identity identity)
+        {
             if (replaced != null)
             {
-                // The new decision takes only THIS identity's guids. A guid of the replaced
-                // decision the identity no longer carries (two components it once saw joined
-                // that are apart now) keeps the replaced decision: renaming one vessel never
-                // erases another's name.
                 var remaining = new List<string>();
                 foreach (string g in replaced.Guids)
                 {
@@ -316,35 +405,32 @@ namespace Parsek
                 }
                 replaced.Guids.Clear();
                 replaced.Guids.AddRange(remaining);
-                keptGuids = remaining.Count;
-                if (keptGuids == 0)
+                if (remaining.Count == 0)
                     decisions.Remove(replaced);
                 else
                     ParsekLog.Info(Tag,
                         "Replaced decision seq=" + replaced.Seq.ToString(CultureInfo.InvariantCulture) +
-                        " '" + replaced.Name + "' kept for " + keptGuids.ToString(CultureInfo.InvariantCulture) +
+                        " '" + replaced.Name + "' kept for " + remaining.Count.ToString(CultureInfo.InvariantCulture) +
                         " guid(s) outside identity=" + (identity.Key ?? "<none>"));
             }
             decisions.Add(d);
             foreach (string g in d.Guids) byGuid[g] = d;
             Version++;
-            PushUndoEntry(source, d, replacedCopy);
+        }
 
-            ParsekLog.Info(Tag,
-                "Vessel name decision recorded: identity=" + (identity.Key ?? "<none>") +
-                " '" + (rec.VesselName ?? "") + "' -> '" + trimmed + "' source=" + source +
-                " seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) +
-                " legs=" + identity.LegIds.Count.ToString(CultureInfo.InvariantCulture) +
-                " debrisUncovered=" + debrisUncovered.ToString(CultureInfo.InvariantCulture) +
-                " guids=" + d.Guids.Count.ToString(CultureInfo.InvariantCulture) +
-                " priors=" + d.PriorNames.Count.ToString(CultureInfo.InvariantCulture) +
-                " replacedSeq=" + (replaced != null ? replaced.Seq.ToString(CultureInfo.InvariantCulture) : "none") +
-                " epoch=" + FlightEpoch.ToString(CultureInfo.InvariantCulture) +
-                " rec=" + rec.RecordingId +
-                " ut=" + ut.ToString("F1", CultureInfo.InvariantCulture));
-            DisplayNames.NoteChanged("vessel-name-decision", rec.RecordingId);
-            decision = d;
-            return true;
+        /// <summary>
+        /// The name a leg was recorded with (<see cref="Recording.RecordedName"/> of its first
+        /// copy that has one), or null. Pure.
+        /// </summary>
+        internal static string FirstRecordedName(List<Recording> copies)
+        {
+            if (copies == null) return null;
+            for (int i = 0; i < copies.Count; i++)
+            {
+                string n = copies[i]?.RecordedName;
+                if (!string.IsNullOrEmpty(n)) return n;
+            }
+            return null;
         }
 
         /// <summary>Whether a leg is debris: any of its object copies says so.</summary>
@@ -377,13 +463,16 @@ namespace Parsek
             VesselNameDecision replaced, string legId, List<Recording> copies)
         {
             if (replaced == null || copies == null || !replaced.CoveredLegIds.Contains(legId)) return;
-            if (!replaced.CapturedNames.TryGetValue(legId, out string captured) || string.IsNullOrEmpty(captured))
-                return;
+            replaced.CapturedNames.TryGetValue(legId, out string fallback);
             foreach (Recording copy in copies)
             {
                 if (copy == null || !string.Equals(copy.VesselName, replaced.Name, StringComparison.Ordinal))
                     continue;
-                copy.VesselName = captured;
+                // The leg's own recorded name; the captured entry for a copy that has none.
+                string captured = copy.RecordedVesselName ?? fallback;
+                if (string.IsNullOrEmpty(captured) || string.Equals(captured, copy.VesselName, StringComparison.Ordinal))
+                    continue;
+                copy.SetDisplayVesselName(captured);
                 ParsekLog.Verbose(Tag, "Debris leg " + legId + " name restored to '" + captured +
                     "' (the new decision leaves debris uncovered; replaced seq=" +
                     replaced.Seq.ToString(CultureInfo.InvariantCulture) + ")");
@@ -392,31 +481,25 @@ namespace Parsek
 
         /// <summary>
         /// A Parsek row rename (design 7.2; Recordings tab commit and seam
-        /// <c>op=edit field=recordingname</c>): resolves the row's identity over the live trees
-        /// (or <paramref name="universeForTesting"/>), records a ParsekRename decision, runs
-        /// the apply pass, then the live write rule over the identity's live vessels
-        /// (<see cref="VesselNameLiveSync"/>; with <paramref name="universeForTesting"/> only
-        /// its test provider's vessels). False with a logged refusal otherwise.
+        /// <c>op=edit field=recordingname</c>, the Missions tab ship row, and a ghost renamed in
+        /// the stock rename dialog, 7.12): resolves the row's identity over the live trees (or
+        /// <paramref name="universeForTesting"/>), records a ParsekRename decision, runs the apply
+        /// pass, then the live write rule over the identity's live vessels
+        /// (<see cref="VesselNameLiveSync"/>; with <paramref name="universeForTesting"/> only its
+        /// test provider's vessels). <paramref name="newType"/> is the type the player chose with
+        /// the name (the ghost dialog; null: the name alone, the type the ship has stays): a type
+        /// the ship already shows changes nothing, a refused kind or a debris / refused-kind row
+        /// drops the type with an Info line and keeps the rename, and an unchanged name with a
+        /// new type records the type alone (ruling 11). False with a logged refusal otherwise.
         /// </summary>
         internal static bool RecordParsekRename(
-            Recording rec, string newName, IEnumerable<RecordingTree> universeForTesting, out string refusal)
+            Recording rec, string newName, IEnumerable<RecordingTree> universeForTesting, out string refusal,
+            VesselType? newType = null)
         {
             VesselIdentity.Resolution res;
             try
             {
-                List<RecordingTree> trees = universeForTesting != null
-                    ? new List<RecordingTree>(universeForTesting)
-                    : GatherTrees();
-                List<Recording> loose = universeForTesting != null ? new List<Recording>() : GatherLoose(trees);
-                res = ResolveUniverse(trees, loose);
-                if (rec != null && !string.IsNullOrEmpty(rec.RecordingId)
-                    && !res.ByRecordingId.ContainsKey(rec.RecordingId) && VesselIdentity.IsVesselLeg(rec))
-                {
-                    // A row the resolver's universe does not hold (a recording outside every tree
-                    // the store knows): it is its own identity.
-                    loose.Add(rec);
-                    res = ResolveUniverse(trees, loose);
-                }
+                res = ResolveRowUniverse(rec, universeForTesting);
             }
             catch (Exception ex)
             {
@@ -430,34 +513,136 @@ namespace Parsek
             }
 
             string oldName = rec?.VesselName;
-            // The live vessels of the row's identity may carry a name none of its legs shows (a
-            // stock rename before this build, an automatic stock name): it is a prior name too,
-            // so the write-through reaches them (ruling 3).
-            List<string> liveNames = null;
-            if (rec != null && res.TryGetIdentity(rec.RecordingId, out VesselIdentity.Identity liveIdentity))
-                liveNames = VesselNameLiveSync.LiveNamesOfIdentity(res, liveIdentity, headless: universeForTesting != null);
-            if (!TryRecordDecision(res, rec, newName, VesselNameSource.ParsekRename, ReadNowUT(),
-                    out VesselNameDecision decision, out refusal, extraPriorNames: liveNames))
+            VesselType? typeToRecord = DecideParsekTypeChoice(res, rec, newType, out VesselType? shownType, out string typeRefusal);
+            if (typeRefusal != null)
+                ParsekLog.Info(Tag, "Parsek type choice dropped: rec=" + (rec?.RecordingId ?? "<null>") +
+                    " type=" + (newType.HasValue ? newType.Value.ToString() : "<none>") +
+                    " shown=" + (shownType.HasValue ? shownType.Value.ToString() : "<unknown>") +
+                    " reason=" + typeRefusal + " (the name is still recorded)");
+            string trimmed = newName?.Trim();
+            bool nameChange = !string.IsNullOrEmpty(trimmed) && rec != null
+                && !string.Equals(trimmed, rec.VesselName, StringComparison.Ordinal);
+            List<VesselType> priorTypes = shownType.HasValue ? new List<VesselType> { shownType.Value } : null;
+            VesselNameDecision decision;
+            if (!nameChange && typeToRecord.HasValue)
             {
-                // Blank and unchanged are the commit of an untouched editor: quiet.
-                string line = "Parsek rename refused: rec=" + (rec?.RecordingId ?? "<null>") +
-                    " name='" + (newName ?? "") + "' reason=" + refusal;
-                if (refusal == RefusalBlank || refusal == RefusalUnchanged)
-                    ParsekLog.Verbose(Tag, line);
-                else
-                    ParsekLog.Info(Tag, line);
-                return false;
+                if (!TryRecordTypeDecision(res, rec, typeToRecord.Value, VesselNameSource.ParsekRename, ReadNowUT(),
+                        out decision, out refusal, extraPriorTypes: priorTypes))
+                {
+                    ParsekLog.Info(Tag, "Parsek type change refused: rec=" + (rec?.RecordingId ?? "<null>") +
+                        " type=" + typeToRecord.Value + " reason=" + refusal);
+                    return false;
+                }
+            }
+            else
+            {
+                // The live vessels of the row's identity may carry a name none of its legs shows
+                // (a stock rename before this build, an automatic stock name): it is a prior name
+                // too, so the write-through reaches them (ruling 3).
+                List<string> liveNames = null;
+                if (rec != null && res.TryGetIdentity(rec.RecordingId, out VesselIdentity.Identity liveIdentity))
+                    liveNames = VesselNameLiveSync.LiveNamesOfIdentity(res, liveIdentity, headless: universeForTesting != null);
+                if (!TryRecordDecision(res, rec, newName, VesselNameSource.ParsekRename, ReadNowUT(),
+                        out decision, out refusal, extraPriorNames: liveNames,
+                        type: typeToRecord, extraPriorTypes: priorTypes))
+                {
+                    // Blank and unchanged are the commit of an untouched editor: quiet.
+                    string line = "Parsek rename refused: rec=" + (rec?.RecordingId ?? "<null>") +
+                        " name='" + (newName ?? "") + "' reason=" + refusal;
+                    if (refusal == RefusalBlank || refusal == RefusalUnchanged)
+                        ParsekLog.Verbose(Tag, line);
+                    else
+                        ParsekLog.Info(Tag, line);
+                    return false;
+                }
             }
 
             res.TryGetIdentity(rec.RecordingId, out VesselIdentity.Identity identity);
             ParsekLog.Info("UI",
-                "Recording '" + (oldName ?? "") + "' renamed to '" + decision.Name + "' identity=" +
+                "Recording '" + (oldName ?? "") + "' " + (nameChange ? "renamed to '" + decision.Name + "'" : "retyped") +
+                " identity=" +
                 (identity?.Key ?? "<none>") + " legs=" +
-                (identity != null ? identity.LegIds.Count : 0).ToString(CultureInfo.InvariantCulture));
+                (identity != null ? identity.LegIds.Count : 0).ToString(CultureInfo.InvariantCulture) +
+                (typeToRecord.HasValue ? " type=" + typeToRecord.Value : ""));
             ApplyTo(res, "parsek-rename");
             VesselNameLiveSync.RunLiveWritePass(res, "parsek-rename", VesselNameLiveScope.Auto,
                 headless: universeForTesting != null);
             return true;
+        }
+
+        /// <summary>
+        /// The identity resolution a Parsek row rename works over: the live trees (or
+        /// <paramref name="universeForTesting"/>) and the loose committed recordings, plus
+        /// <paramref name="rec"/> as its own identity when no tree holds it. May throw.
+        /// </summary>
+        internal static VesselIdentity.Resolution ResolveRowUniverse(
+            Recording rec, IEnumerable<RecordingTree> universeForTesting)
+        {
+            List<RecordingTree> trees = universeForTesting != null
+                ? new List<RecordingTree>(universeForTesting)
+                : GatherTrees();
+            List<Recording> loose = universeForTesting != null ? new List<Recording>() : GatherLoose(trees);
+            VesselIdentity.Resolution res = ResolveUniverse(trees, loose);
+            if (rec != null && !string.IsNullOrEmpty(rec.RecordingId)
+                && !res.ByRecordingId.ContainsKey(rec.RecordingId) && VesselIdentity.IsVesselLeg(rec))
+            {
+                // A row the resolver's universe does not hold (a recording outside every tree
+                // the store knows): it is its own identity.
+                loose.Add(rec);
+                res = ResolveUniverse(trees, loose);
+            }
+            return res;
+        }
+
+        /// <summary>
+        /// The type <paramref name="rec"/>'s ship shows now, as a Parsek rename compares it
+        /// (<see cref="TryResolveShipType"/> over <see cref="ResolveRowUniverse"/>: the chosen
+        /// type when a type row covers the leg, else the leg's captured type from its vessel
+        /// snapshot or its ghost visual snapshot). False when none is known or the resolution
+        /// threw: never a default. Never throws.
+        /// </summary>
+        internal static bool TryResolveRowShipType(
+            Recording rec, IEnumerable<RecordingTree> universeForTesting, out VesselType type)
+        {
+            type = VesselType.Ship;
+            if (rec == null) return false;
+            try
+            {
+                return TryResolveShipType(ResolveRowUniverse(rec, universeForTesting), rec, out type);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "Ship type of rec=" + (rec.RecordingId ?? "<null>") + " unresolved: " +
+                    ex.GetType().Name + ": " + ex.Message);
+                type = VesselType.Ship;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The type half of a Parsek rename (ruling 11): <paramref name="newType"/> when it is a
+        /// change the ship may take, else null. <paramref name="shownType"/> is the type the ship
+        /// shows now (decision or captured). <paramref name="typeRefusal"/> is set when a type
+        /// was asked for and dropped (a refused kind chosen, a debris or refused-kind row); a type
+        /// equal to the shown one is no change, not a refusal. Pure over the resolution and the store.
+        /// </summary>
+        internal static VesselType? DecideParsekTypeChoice(
+            VesselIdentity.Resolution res, Recording rec, VesselType? newType,
+            out VesselType? shownType, out string typeRefusal)
+        {
+            shownType = null;
+            typeRefusal = null;
+            if (!newType.HasValue || rec == null) return null;
+            if (TryResolveShipType(res, rec, out VesselType shown)) shownType = shown;
+            if (shownType.HasValue && shownType.Value == newType.Value) return null;
+            if (IsRefusedTypeKind(newType.Value)) { typeRefusal = RefusalTypeKind; return null; }
+            if (rec.IsDebris || (shownType.HasValue && IsRefusedTypeKind(shownType.Value)))
+            {
+                typeRefusal = RefusalTypeRowKind;
+                return null;
+            }
+            if (!string.IsNullOrEmpty(rec.EvaCrewName)) { typeRefusal = RefusalEva; return null; }
+            return newType;
         }
 
         // ------------------------------------------------------------------ apply pass
@@ -471,6 +656,8 @@ namespace Parsek
             internal int NewlyCovered;
             internal int NewlyUncovered;
             internal int LegsRenamed;
+            internal int TypeNewlyCovered;
+            internal int TypeNewlyUncovered;
         }
 
         /// <summary>
@@ -506,6 +693,108 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The load-time names-only pass (design 7.4 steps 1, 2 and 4, NO live write; 7.6): a
+        /// save holds each leg's RECORDED name (ruling 10), so right after the committed trees
+        /// and the name store are in memory, and again after a tree is restored from the save,
+        /// the display names are put back before any later load step compares names. Runs the
+        /// recorded-name backfill first (<see cref="BackfillRecordedNames"/>). A no-op when the
+        /// store holds no decision; never throws.
+        /// </summary>
+        internal static ApplyResult ApplyNamesForLoad(string reason)
+        {
+            if (decisions.Count == 0) return default;
+            try
+            {
+                List<RecordingTree> trees = GatherTrees();
+                VesselIdentity.Resolution res = ResolveUniverse(trees, GatherLoose(trees));
+                BackfillRecordedNames(res, reason);
+                return ApplyTo(res, reason);
+            }
+            catch (Exception ex)
+            {
+                // Runs inside OnLoad: a naming fault must never take the load down. The tail
+                // apply pass retries.
+                ParsekLog.Warn(Tag, "Load names pass (" + (reason ?? "<none>") + ") threw: " +
+                    ex.GetType().Name + ": " + ex.Message);
+                return default;
+            }
+        }
+
+        /// <summary>What one recorded-name backfill did, for its summary line and the tests.</summary>
+        internal struct RecordedNameBackfillResult
+        {
+            internal int Decisions;
+            internal int CapturedEntries;
+            internal int Backfilled;
+            internal int AlreadyRecorded;
+            internal int MissingLeg;
+            internal int CoveredWithoutCaptured;
+        }
+
+        /// <summary>
+        /// A save written before ruling 10 (2026-12-07) holds the DISPLAY name under a covered
+        /// leg's <c>vesselName</c> key: the decision's <c>CAPTURED</c> entry is the only record of
+        /// the name the leg was recorded with. For every captured entry whose leg's copies carry
+        /// another recorded name, set <see cref="Recording.RecordedVesselName"/> to it (the
+        /// display name is left to the apply pass). A covered leg with no captured entry keeps
+        /// the file's value. One Info summary line per pass. Idempotent: a save written by this
+        /// build already agrees, so nothing moves.
+        /// </summary>
+        internal static RecordedNameBackfillResult BackfillRecordedNames(VesselIdentity.Resolution res, string reason)
+        {
+            var r = new RecordedNameBackfillResult();
+            if (res == null || decisions.Count == 0) return r;
+            string firstBackfilled = null;
+            string firstWithoutCaptured = null;
+            foreach (VesselNameDecision d in decisions)
+            {
+                r.Decisions++;
+                foreach (KeyValuePair<string, string> kv in d.CapturedNames)
+                {
+                    r.CapturedEntries++;
+                    if (string.IsNullOrEmpty(kv.Value)) continue;
+                    List<Recording> copies = res.Copies(kv.Key);
+                    if (copies == null || copies.Count == 0) { r.MissingLeg++; continue; }
+                    bool moved = false;
+                    foreach (Recording copy in copies)
+                    {
+                        if (copy == null || string.Equals(copy.RecordedName, kv.Value, StringComparison.Ordinal))
+                            continue;
+                        copy.RecordedVesselName = kv.Value;
+                        moved = true;
+                    }
+                    if (moved)
+                    {
+                        r.Backfilled++;
+                        if (firstBackfilled == null) firstBackfilled = kv.Key;
+                    }
+                    else r.AlreadyRecorded++;
+                }
+                foreach (string legId in d.CoveredLegIds)
+                {
+                    if (d.CapturedNames.ContainsKey(legId)) continue;
+                    List<Recording> copies = res.Copies(legId);
+                    if (copies == null || copies.Count == 0) continue;
+                    r.CoveredWithoutCaptured++;
+                    if (firstWithoutCaptured == null) firstWithoutCaptured = legId;
+                }
+            }
+            ParsekLog.Info(Tag,
+                "Recorded name backfill (" + (reason ?? "<none>") + "): decisions=" +
+                r.Decisions.ToString(CultureInfo.InvariantCulture) +
+                " captured=" + r.CapturedEntries.ToString(CultureInfo.InvariantCulture) +
+                " backfilled=" + r.Backfilled.ToString(CultureInfo.InvariantCulture) +
+                " alreadyRecorded=" + r.AlreadyRecorded.ToString(CultureInfo.InvariantCulture) +
+                " missingLeg=" + r.MissingLeg.ToString(CultureInfo.InvariantCulture) +
+                " coveredWithoutCaptured=" + r.CoveredWithoutCaptured.ToString(CultureInfo.InvariantCulture) +
+                (firstBackfilled != null ? " firstBackfilled=" + firstBackfilled : "") +
+                (firstWithoutCaptured != null
+                    ? " firstWithoutCaptured=" + firstWithoutCaptured + " (file name kept)"
+                    : ""));
+            return r;
+        }
+
+        /// <summary>
         /// Apply pass steps 1, 2 and 4 (design 7.4) over <paramref name="res"/>: classify every
         /// not-yet-classified leg of every identity with a decision from its own captured
         /// name (any copy), set every covered leg's <see cref="Recording.VesselName"/> (every
@@ -525,6 +814,15 @@ namespace Parsek
                 VesselNameDecision d = ResolveDecision(identity);
                 if (d == null) continue;
                 result.IdentitiesWithDecision++;
+                if (d.TypeRow != null)
+                {
+                    int typeCovered = ClassifyTypeLegs(d.TypeRow, identity, res, out int typeUncovered);
+                    result.TypeNewlyCovered += typeCovered;
+                    result.TypeNewlyUncovered += typeUncovered;
+                    if (typeCovered + typeUncovered > 0) storeChanged = true;
+                }
+                // A decision that carries only a type has no name row (ruling 11).
+                if (!d.NameChosen) continue;
                 int coversDebris = -1; // lazily: -1 unknown, 0 no, 1 yes
                 foreach (string legId in identity.LegIds)
                 {
@@ -543,11 +841,17 @@ namespace Parsek
                         }
                         if (!debrisRefused)
                         {
+                            // Classified from the name the leg was recorded with; the display
+                            // name still counts (a copy made before the recorded name was kept),
+                            // and the captured entry is always the recorded name (ruling 10).
                             foreach (Recording copy in copies)
-                                if (copy != null && d.CoversCapturedName(copy.VesselName))
+                                if (copy != null && (d.CoversCapturedName(copy.RecordedName)
+                                    || d.CoversCapturedName(copy.VesselName)))
                                 {
                                     covered = true;
-                                    d.CapturedNames[legId] = copy.VesselName;
+                                    d.CapturedNames[legId] = !string.IsNullOrEmpty(copy.RecordedName)
+                                        ? copy.RecordedName
+                                        : copy.VesselName;
                                     break;
                                 }
                         }
@@ -560,14 +864,14 @@ namespace Parsek
                     {
                         if (copy == null || string.Equals(copy.VesselName, d.Name, StringComparison.Ordinal))
                             continue;
-                        copy.VesselName = d.Name;
+                        copy.SetDisplayVesselName(d.Name);
                         result.LegsRenamed++;
                         if (firstRenamed == null) firstRenamed = legId;
                     }
                 }
             }
             if (storeChanged) Version++;
-            if (result.LegsRenamed > 0)
+            if (result.LegsRenamed > 0 || result.TypeNewlyCovered > 0)
                 DisplayNames.NoteChanged("vessel-names-apply", reason);
             ParsekLog.Verbose(Tag,
                 "Apply pass (" + (reason ?? "<none>") + "): identities=" +
@@ -576,6 +880,8 @@ namespace Parsek
                 " newlyCovered=" + result.NewlyCovered.ToString(CultureInfo.InvariantCulture) +
                 " newlyUncovered=" + result.NewlyUncovered.ToString(CultureInfo.InvariantCulture) +
                 " legsRenamed=" + result.LegsRenamed.ToString(CultureInfo.InvariantCulture) +
+                " typeNewlyCovered=" + result.TypeNewlyCovered.ToString(CultureInfo.InvariantCulture) +
+                " typeNewlyUncovered=" + result.TypeNewlyUncovered.ToString(CultureInfo.InvariantCulture) +
                 (firstRenamed != null ? " firstRenamed=" + firstRenamed : "") +
                 " decisions=" + decisions.Count.ToString(CultureInfo.InvariantCulture) +
                 " displayVersion=" + DisplayNames.Version.ToString(CultureInfo.InvariantCulture));
@@ -758,7 +1064,7 @@ namespace Parsek
             ordered.Sort((a, b) => a.Seq.CompareTo(b.Seq));
             foreach (VesselNameDecision d in ordered)
             {
-                ConfigNode dn = node.AddNode(DecisionNodeName);
+                ConfigNode dn = node.AddNode(d.NameChosen ? DecisionNodeName : TypeDecisionNodeName);
                 dn.AddValue("seq", d.Seq.ToString(ic));
                 foreach (string g in d.Guids) dn.AddValue("guid", g);
                 dn.AddValue("name", d.Name ?? "");
@@ -775,6 +1081,7 @@ namespace Parsek
                 }
                 dn.AddValue("source", d.Source.ToString());
                 dn.AddValue("ut", d.DecidedUT.ToString("R", ic));
+                if (d.TypeRow != null) EncodeTypeRow(dn, d.TypeRow);
             }
             EncodeLinks(node);
             return node;
@@ -841,56 +1148,90 @@ namespace Parsek
             var loaded = new List<VesselNameDecision>();
             foreach (ConfigNode dn in node.GetNodes(DecisionNodeName))
             {
-                string rawSeq = dn.GetValue("seq");
-                string name = dn.GetValue("name")?.Trim();
-                if (rawSeq == null || !long.TryParse(rawSeq, NumberStyles.Integer, ic, out long seq) || seq <= 0
-                    || string.IsNullOrEmpty(name))
-                {
-                    skipped++;
-                    ParsekLog.Warn(Tag, "Load: skipped a malformed DECISION (seq='" + (rawSeq ?? "<null>") +
-                        "' name='" + (name ?? "<null>") + "')");
-                    continue;
-                }
-                var d = new VesselNameDecision { Seq = seq, Name = name };
-                foreach (string g in dn.GetValues("guid"))
-                {
-                    string ng = VesselLaunchIdentity.NormalizeGuid(g);
-                    if (ng != null && !ContainsIgnoreCase(d.Guids, ng)) d.Guids.Add(ng);
-                }
-                if (d.Guids.Count == 0)
-                {
-                    skipped++;
-                    ParsekLog.Warn(Tag, "Load: skipped DECISION seq=" + seq.ToString(ic) + " '" + name +
-                        "' with no guid");
-                    continue;
-                }
-                foreach (string p in dn.GetValues("prior")) AddPrior(d, p);
-                foreach (string id in dn.GetValues("covered")) if (!string.IsNullOrEmpty(id)) d.CoveredLegIds.Add(id);
-                foreach (string id in dn.GetValues("uncovered"))
-                    if (!string.IsNullOrEmpty(id) && !d.CoveredLegIds.Contains(id)) d.UncoveredLegIds.Add(id);
-                foreach (ConfigNode cn in dn.GetNodes(CapturedNodeName))
-                {
-                    string leg = cn.GetValue("leg");
-                    string captured = cn.GetValue("name");
-                    if (!string.IsNullOrEmpty(leg) && !string.IsNullOrEmpty(captured))
-                        d.CapturedNames[leg] = captured;
-                }
-                string rawSource = dn.GetValue("source");
-                if (rawSource != null && Enum.TryParse(rawSource, false, out VesselNameSource source)
-                    && Enum.IsDefined(typeof(VesselNameSource), source))
-                    d.Source = source;
-                else
-                    d.Source = VesselNameSource.ParsekRename;
-                string rawUt = dn.GetValue("ut");
-                if (rawUt != null && double.TryParse(rawUt, NumberStyles.Float, ic, out double ut))
-                    d.DecidedUT = ut;
-                if (seq > maxSeq) maxSeq = seq;
+                VesselNameDecision d = DecodeDecision(dn, typeOnly: false, ref skipped);
+                if (d == null) continue;
+                if (d.Seq > maxSeq) maxSeq = d.Seq;
+                loaded.Add(d);
+            }
+            // Type-only decisions (ruling 11): a node a build before ruling 11 never reads.
+            foreach (ConfigNode dn in node.GetNodes(TypeDecisionNodeName))
+            {
+                VesselNameDecision d = DecodeDecision(dn, typeOnly: true, ref skipped);
+                if (d == null) continue;
+                if (d.Seq > maxSeq) maxSeq = d.Seq;
                 loaded.Add(d);
             }
             InstallLoadedDecisions(loaded);
             DecodeLinks(node, ref skipped);
             nextSeq = Math.Max(storedNext, maxSeq + 1);
             if (nextSeq < 1) nextSeq = 1;
+        }
+
+        /// <summary>
+        /// One DECISION (or, with <paramref name="typeOnly"/>, one TYPE_DECISION) node, or null
+        /// with a Warn and <paramref name="skipped"/> counted. A type-only decision may carry a
+        /// blank name (the ship's then name, logs only) and is skipped without a readable type row.
+        /// </summary>
+        private static VesselNameDecision DecodeDecision(ConfigNode dn, bool typeOnly, ref int skipped)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            string nodeName = typeOnly ? TypeDecisionNodeName : DecisionNodeName;
+            string rawSeq = dn.GetValue("seq");
+            string name = dn.GetValue("name")?.Trim();
+            if (rawSeq == null || !long.TryParse(rawSeq, NumberStyles.Integer, ic, out long seq) || seq <= 0
+                || (!typeOnly && string.IsNullOrEmpty(name)))
+            {
+                skipped++;
+                ParsekLog.Warn(Tag, "Load: skipped a malformed " + nodeName + " (seq='" + (rawSeq ?? "<null>") +
+                    "' name='" + (name ?? "<null>") + "')");
+                return null;
+            }
+            var d = new VesselNameDecision
+            {
+                Seq = seq, Name = name ?? "", NameChosen = !typeOnly, NameRowSeq = typeOnly ? 0 : seq,
+            };
+            foreach (string g in dn.GetValues("guid"))
+            {
+                string ng = VesselLaunchIdentity.NormalizeGuid(g);
+                if (ng != null && !ContainsIgnoreCase(d.Guids, ng)) d.Guids.Add(ng);
+            }
+            if (d.Guids.Count == 0)
+            {
+                skipped++;
+                ParsekLog.Warn(Tag, "Load: skipped " + nodeName + " seq=" + seq.ToString(ic) + " '" + name +
+                    "' with no guid");
+                return null;
+            }
+            foreach (string p in dn.GetValues("prior")) AddPrior(d, p);
+            foreach (string id in dn.GetValues("covered")) if (!string.IsNullOrEmpty(id)) d.CoveredLegIds.Add(id);
+            foreach (string id in dn.GetValues("uncovered"))
+                if (!string.IsNullOrEmpty(id) && !d.CoveredLegIds.Contains(id)) d.UncoveredLegIds.Add(id);
+            foreach (ConfigNode cn in dn.GetNodes(CapturedNodeName))
+            {
+                string leg = cn.GetValue("leg");
+                string captured = cn.GetValue("name");
+                if (!string.IsNullOrEmpty(leg) && !string.IsNullOrEmpty(captured))
+                    d.CapturedNames[leg] = captured;
+            }
+            string rawSource = dn.GetValue("source");
+            if (rawSource != null && Enum.TryParse(rawSource, false, out VesselNameSource source)
+                && Enum.IsDefined(typeof(VesselNameSource), source))
+                d.Source = source;
+            else
+                d.Source = VesselNameSource.ParsekRename;
+            string rawUt = dn.GetValue("ut");
+            if (rawUt != null && double.TryParse(rawUt, NumberStyles.Float, ic, out double ut))
+                d.DecidedUT = ut;
+            // The additive TYPE child (ruling 11): absent = no chosen type.
+            d.TypeRow = DecodeTypeRow(dn.GetNode(TypeNodeName), seq);
+            if (typeOnly && d.TypeRow == null)
+            {
+                skipped++;
+                ParsekLog.Warn(Tag, "Load: skipped " + nodeName + " seq=" + seq.ToString(ic) +
+                    " with no readable TYPE row");
+                return null;
+            }
+            return d;
         }
 
         // Highest seq first, so a guid's first claimer always outranks a later one, which is
@@ -928,6 +1269,7 @@ namespace Parsek
             nextLiveTreeCheckRealtime = 0f;
             ClearLinkState();
             ClearRevertUndoState(resetEpoch: false);
+            ClearTypeCacheState();
         }
 
         /// <summary>Test seam: an empty store and no providers.</summary>

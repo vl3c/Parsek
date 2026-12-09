@@ -142,6 +142,81 @@ namespace Parsek.InGameTests
                 maxFairingRadius = 0.0;
             return 2.0 * maxFairingRadius + Math.Max(0.0, gapMeters);
         }
+
+        private static string RoundedToken(float v, int decimals)
+        {
+            if (float.IsNaN(v)) return "nan";
+            if (float.IsInfinity(v)) return v > 0 ? "inf" : "-inf";
+            double r = Math.Round((double)v, decimals, MidpointRounding.AwayFromZero);
+            if (r == 0.0) r = 0.0; // folds -0
+            return r.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// A short digest of a float channel (mesh vertices, normals, uv, ...): the count and
+        /// an FNV-1a hash over each value rounded to <paramref name="decimals"/>, with -0 read
+        /// as 0, so two channels that agree to that precision digest alike. "none" for null.
+        /// </summary>
+        internal static string DigestFloats(IList<float> values, int decimals)
+        {
+            if (values == null) return "none";
+            uint h = 2166136261u;
+            for (int i = 0; i < values.Count; i++)
+            {
+                string s = RoundedToken(values[i], decimals);
+                for (int c = 0; c < s.Length; c++) { h ^= s[c]; h *= 16777619u; }
+                h ^= ';'; h *= 16777619u;
+            }
+            return "n=" + values.Count.ToString(CultureInfo.InvariantCulture) + ":" + h.ToString("x8", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The first index at which two float channels differ once rounded to
+        /// <paramref name="decimals"/>; the shorter length when one is a prefix of the other;
+        /// -1 when they agree (two nulls agree, a null and a non-null differ at 0).
+        /// </summary>
+        internal static int FirstDifferenceIndex(IList<float> a, IList<float> b, int decimals)
+        {
+            if (a == null || b == null) return a == null && b == null ? -1 : 0;
+            int n = Math.Min(a.Count, b.Count);
+            for (int i = 0; i < n; i++)
+                if (RoundedToken(a[i], decimals) != RoundedToken(b[i], decimals)) return i;
+            return a.Count == b.Count ? -1 : n;
+        }
+
+        /// <summary>
+        /// The keys whose values differ between a real panel's field set and its ghost's
+        /// (a key one side lacks counts), ordinal-sorted, skipping <paramref name="ignored"/>.
+        /// </summary>
+        internal static List<string> PanelFieldDiffs(
+            IDictionary<string, string> real, IDictionary<string, string> ghost, ICollection<string> ignored)
+        {
+            var keys = new SortedSet<string>(StringComparer.Ordinal);
+            if (real != null) foreach (string k in real.Keys) keys.Add(k);
+            if (ghost != null) foreach (string k in ghost.Keys) keys.Add(k);
+            var diffs = new List<string>();
+            foreach (string k in keys)
+            {
+                if (ignored != null && ignored.Contains(k)) continue;
+                string rv = null, gv = null;
+                bool hasR = real != null && real.TryGetValue(k, out rv);
+                bool hasG = ghost != null && ghost.TryGetValue(k, out gv);
+                if (hasR != hasG || !string.Equals(rv, gv, StringComparison.Ordinal))
+                    diffs.Add(k);
+            }
+            return diffs;
+        }
+
+        /// <summary>A field set as <c>key=value</c> pairs, ordinal-sorted, space-separated.</summary>
+        internal static string FormatFields(IDictionary<string, string> fields)
+        {
+            if (fields == null) return "";
+            var keys = new List<string>(fields.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(keys.Count);
+            for (int i = 0; i < keys.Count; i++) parts.Add(keys[i] + "=" + fields[keys[i]]);
+            return string.Join(" ", parts.ToArray());
+        }
     }
 
     /// <summary>
@@ -306,6 +381,7 @@ namespace Parsek.InGameTests
                     LogGhostStructureState(run, "built");
                     CompareStructure(run, "built", failures);
                     CompareBaseRingTexture(run, "built", failures);
+                    LogPanelRenderState(run, "built");
 
                     // ---- frame and capture: intact ---------------------------------------------
                     ComputeFraming(run);
@@ -1145,6 +1221,34 @@ namespace Parsek.InGameTests
             // for the record (both read the default texture, possibly through different paths).
             if (!match && run.VariantName != null)
                 failures.Add($"config {run.Config.Number} {run.Config.Name}: {phase} base ring texture real={realTex} ghost={ghostTex}");
+        }
+
+        /// <summary>
+        /// Report-only (todo GHOST-FAIRING-OPEN-TOP-SEAM): the render state of every live
+        /// panel beside the ghost panel of the same slot, through <see cref="FairingPanelRenderDump"/>.
+        /// </summary>
+        private static void LogPanelRenderState(ConfigRun run, string phase)
+        {
+            if (run.FairingPart == null || run.State == null || run.State.fairingInfos == null) return;
+            if (!run.State.fairingInfos.TryGetValue(run.FairingPid, out FairingGhostInfo info)
+                || info == null || info.fairingMeshObject == null)
+            {
+                ParsekLog.Info(Tag, $"config {run.Config.Number} {run.Config.Name}: panel render dump {phase} skipped (no ghost shell)");
+                return;
+            }
+            try
+            {
+                FairingPanelRenderDump.Log(Tag,
+                    $"config {run.Config.Number} {run.Config.Name} {phase} variant={run.VariantName ?? "<base>"} " +
+                    $"stockPanels={info.shellBuiltByStockPanels}",
+                    FairingPanelRenderDump.RealPanelRenderers(run.FairingPart),
+                    FairingPanelRenderDump.GhostPanelRenderers(info.fairingMeshObject));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Info(Tag, $"config {run.Config.Number} {run.Config.Name}: panel render dump {phase} threw " +
+                    $"{ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         private static string BaseRingTextureName(Transform root, string baseName)

@@ -24,8 +24,9 @@ id = "RW-10-lead-window-ksc-actions"
 #   V          warp to 185800, Jumping Flea on the pad, recorded to 185840, committed, recovered.
 #   repair     warp to 185900 (T1): repair-facility R&D -> OK, with the strategy's discount.
 #   rewind     InvokeRewindToLaunch tree=latest: clock ~185785.3, rewind save UT ~185800.3.
-#   refused    repair again -> REJECTED by the committed-repair block (the destruction is held,
-#              not future); the blocked dialog dismissed.
+#   (no second repair since the 2026-12-06 re-pin: a paid committed repair no longer refuses
+#   an earlier one, owner ruling 2026-12-06, todo FACILITY-UPGRADE-EARLIER-THAN-COMMITTED;
+#   RW-9 flies that rebuy, so this lane keeps only the window's own rules.)
 #   fresh      accept-contract f1fb89dc (Offered on the host) inside the window: the ContractAccept
 #              row is dated at the held-through UT and sticks; its advance is paid once.
 #   crossing   warp to 185960: the floor expires at the save UT, no window row is crossed again,
@@ -39,8 +40,6 @@ id = "RW-10-lead-window-ksc-actions"
 #   Rewind: ledger held-through UT ... -> ...      GameActions/LedgerHeldWindow.cs:178
 #   ...: the clock ... reached the ledger held-through UT ...; floor expired   LedgerHeldWindow.cs:226
 #   ... captured at ut=... dated at the ledger held-through UT ...   LedgerHeldWindow.cs:116
-#   Blocking facility repair: ...                   Patches/FacilityRepairBlock.cs:67
-#   Allowing facility repair: ...                   Patches/FacilityRepairBlock.cs:60
 #   Clock-crossing reached committed-future rows:   GameActions/LedgerOrchestrator.cs:2779
 #   PatchDestructionState: demolished '...'         GameActions/FacilityStatePatcher.cs:520
 #
@@ -54,9 +53,12 @@ id = "RW-10-lead-window-ksc-actions"
 # hardFailures=0 with no Facility facet once the comparator skips building ids (todo
 # GROUND-TRUTH-FACILITY-PHANTOM-ON-REPAIRED-BUILDING; run `2026-10-28_1744`, main's DLL 4f0ee0e9,
 # was PARSEK-FAIL on that forbidden facet alone, every required pin met). ledger_audit PASS.
+# RE-PINNED 2026-12-06 (owner ruling 2026-12-06, todo FACILITY-UPGRADE-EARLIER-THAN-COMMITTED):
+# the second repair and its refusal tokens are removed (a paid committed repair no longer
+# refuses an earlier one; RW-9 flies the allowed rebuy). Re-flight owed.
 # =====================================================================================
 tier = "operator"
-description = "Rewind ledger campaign, Space Center actions in the 15 s Rewind-to-Launch lead window (#2324): on cs-career-mun4 Aggressive Negotiations is activated and the R&D annex demolished inside the 15 s before a committed pad Flea's launch, the annex is repaired at a discount later; after a Rewind-to-Launch the destruction reads as already held, so a second repair is refused, a contract accepted inside the window is dated at the held-through UT and paid once, and the warp past the rewind save's UT crosses no window row again and charges the committed repair once; LedgerGroundTruth closes the career."
+description = "Rewind ledger campaign, Space Center actions in the 15 s Rewind-to-Launch lead window (#2324): on cs-career-mun4 Aggressive Negotiations is activated and the R&D annex demolished inside the 15 s before a committed pad Flea's launch, the annex is repaired at a discount later; after a Rewind-to-Launch the destruction reads as already held, a contract accepted inside the window is dated at the held-through UT and paid once, and the warp past the rewind save's UT crosses no window row again and charges the committed repair once; LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["RW-10", "career", "ledger", "rewind", "rewind-to-launch", "lead-window", "strategy",
         "facility-repair", "demolish", "contract-accept", "ksc-marker", "editor", "ground-truth",
@@ -111,10 +113,7 @@ steps = [
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "rw10-rewound" },                             expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
-  # ---- inside the window: a second repair is refused as committed ----
-  { cmd = "KscAction",      args = { action = "repair-facility", facility = "SpaceCenter/ResearchAndDevelopment" }, expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
-  { cmd = "MissionMark",    args = { label = "rw10-refused" },                             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rw10-before-accept" },                       expect = "OK" },
   # ---- inside the window: a fresh Space Center click, dated at the held-through UT ----
   { cmd = "KscAction",      args = { action = "accept-contract", contract = "f1fb89dc-a471-42cf-94da-de4bb1080512" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rw10-accepted" },                            expect = "OK" },
@@ -160,12 +159,9 @@ required = [
   # ---- the rewind installs the held-through UT at the rewind save's own UT ----
   "MISSIONMARK label=rw10-before-rewind ut=[\\s\\S]*?Rewind: ledger held-through UT [^\\r\\n]* -> 1858[0-9]{2}\\.[0-9]+ \\(woundBackClock=1857[0-9]{2}\\.[0-9]+ rewindSaveUT=1858[0-9]{2}\\.[0-9]+ [^\\r\\n]*: rows up to it are in the rewind save's world and count as reached until the clock passes it[\\s\\S]*?MISSIONMARK label=rw10-rewound ut=1857[0-9]{2}\\.",
 
-  # ---- inside the window: the destruction reads as held, so the second repair is refused ----
-  "MISSIONMARK label=rw10-rewound ut=(?:(?!MISSIONMARK label=rw10-refused )[\\s\\S])*?Blocking facility repair: 'SpaceCenter/ResearchAndDevelopment' - 1 destroyed building\\(s\\) of 1 already repaired by a committed future row[\\s\\S]*?kscaction refused action=repair-facility reason=repair-not-applied target=SpaceCenter/ResearchAndDevelopment",
-
   # ---- inside the window: the fresh accept is dated at the held-through UT and sticks ----
-  "MISSIONMARK label=rw10-refused ut=(?:(?!MISSIONMARK label=rw10-accepted )[\\s\\S])*?kscaction action=accept-contract target=f1fb89dc-a471-42cf-94da-de4bb1080512 applied=true",
-  "MISSIONMARK label=rw10-refused ut=(?:(?!MISSIONMARK label=rw10-crossed )[\\s\\S])*?ContractAccept id=\\S+ captured at ut=1857[0-9]{2}\\.[0-9]+ dated at the ledger held-through UT 1858[0-9]{2}\\.[0-9]+ \\(after the held rows the loaded world shows\\)",
+  "MISSIONMARK label=rw10-before-accept ut=(?:(?!MISSIONMARK label=rw10-accepted )[\\s\\S])*?kscaction action=accept-contract target=f1fb89dc-a471-42cf-94da-de4bb1080512 applied=true",
+  "MISSIONMARK label=rw10-before-accept ut=(?:(?!MISSIONMARK label=rw10-crossed )[\\s\\S])*?ContractAccept id=\\S+ captured at ut=1857[0-9]{2}\\.[0-9]+ dated at the ledger held-through UT 1858[0-9]{2}\\.[0-9]+ \\(after the held rows the loaded world shows\\)",
 
   # ---- the crossing: the floor expires, the committed repair crosses once ----
   "MISSIONMARK label=rw10-accepted ut=(?:(?!MISSIONMARK label=rw10-crossed )[\\s\\S])*?reached the ledger held-through UT 1858[0-9]{2}\\.[0-9]+; floor expired",
@@ -180,8 +176,6 @@ required = [
   "result: hardFailures=0 ",
 ]
 forbidden = [
-  # The pre-#2324 shape: the block missing the held destruction.
-  "MISSIONMARK label=rw10-rewound ut=(?:(?!MISSIONMARK label=rw10-refused )[\\s\\S])*?Allowing facility repair: 'SpaceCenter/ResearchAndDevelopment'",
   # The window's rows are never crossed again, and the annex is never knocked down again.
   "MISSIONMARK label=rw10-rewound ut=[\\s\\S]*Clock-crossing reached committed-future rows: [^\\r\\n]*(?:StrategyActivate|FacilityDestruction)@1857",
   "MISSIONMARK label=rw10-rewound ut=[\\s\\S]*PatchDestructionState: demolished 'SpaceCenter/ResearchAndDevelopment/Facility/ForeverAlone'",
