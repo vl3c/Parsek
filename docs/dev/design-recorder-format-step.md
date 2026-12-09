@@ -831,7 +831,16 @@ the inflate stops there, so a forged trailer cannot make the reader allocate wit
 As built (step 4): the family is `LogIO/RewindFileContainer.cs` (pure `Encode` / `TryDecode` /
 `Decode` plus the file shell); `TryWriteCompressedFromPlain` also returns the failure reason,
 and `ExpandTo` returns a `RewindFileStats` (container, stored and raw bytes) for the callers'
-log lines.
+log lines. **Read-back before the plain copy goes:** every caller deletes the plain source once
+the write returns true, so `TryWriteCompressedFromPlain` reads the written `.gz` back from disk,
+decodes it with `TryDecode` (CRC and length) and compares it with the plain bytes it read; true
+only when they are equal. On a decode failure or a difference it logs Warn
+`Compressed copy failed its read-back (verify-failed: <decode reason|bytes-differ>); deleted:
+file=<name>.gz`, deletes that `.gz` (only the file this call wrote: the name was free before the
+write, so no save names it; the one delete site in the file, pinned in
+`scripts/parsek-file-deletes-allowlist.txt`) and returns false with `verify-failed: <detail>`,
+so the caller takes its plain fallback. The test seam `AfterCompressedWriteForTesting` damages
+the written bytes before the read-back (`RewindSaveContainerTests`).
 
 `RecordingPaths.ResolveRewindSavePath(name)` (8.3) and
 `RecordingPaths.ResolveRewindPointQuicksavePath(rp)` (8.6.2) are one-line wrappers that build
@@ -855,7 +864,9 @@ tool readability.
   `Rewind save compression failed (<reason>); kept plain: name=<n>` and today's `File.Move` of
   the plain file, so the launch stays rewindable on every build. As built:
   `FlightRecorder.StoreRootRewindSave` (headless-testable); a failed delete of the root `.sfs`
-  after the compressed write is a Warn, left to the first-load sweep.
+  after the compressed write is a Warn, left to the first-load sweep. The root `.sfs` is deleted
+  only after the compressed copy read back as its bytes (8.2); a copy that fails the read-back
+  is deleted and the reason (`verify-failed: ...`) goes into the `kept plain` Warn.
 - **Name collision:** the name is `parsek_rw_` + 6 random hex digits, so a new launch can draw
   the name of an older launch's save. Nothing overwrites it: when `<name>.sfs.gz` or
   `<name>.sfs` already exists, `StoreRootRewindSave` logs Warn

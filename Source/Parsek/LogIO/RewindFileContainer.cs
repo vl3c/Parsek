@@ -55,6 +55,20 @@ namespace Parsek
         /// <summary>The write refusal: a file already stands under the destination's name.</summary>
         internal const string ReasonDestinationExists = "destination-exists";
 
+        /// <summary>
+        /// The write failure: the compressed file just written did not read back as the plain
+        /// bytes (followed by <c>: </c> and the decode reason or <c>bytes-differ</c>).
+        /// </summary>
+        internal const string ReasonVerifyFailed = "verify-failed";
+        internal const string VerifyReasonBytesDiffer = "bytes-differ";
+
+        /// <summary>
+        /// Test seam: called with the path of the compressed file
+        /// <see cref="TryWriteCompressedFromPlain"/> just wrote, before it reads the file back,
+        /// so a test can damage the stored bytes. Null in every player build.
+        /// </summary>
+        internal static Action<string> AfterCompressedWriteForTesting;
+
         private const string Tag = "RewindFile";
 
         /// <summary>The stored name of a compressed file for <paramref name="plainPath"/>.</summary>
@@ -230,11 +244,17 @@ namespace Parsek
 
         /// <summary>
         /// Reads <paramref name="plainSource"/>, gzips it and safe-writes it (temp then rename)
-        /// to <paramref name="plainDestination"/> + <c>.gz</c>. Never overwrites: when either
-        /// stored name of the destination already exists (<see cref="ResolveExisting"/>), it
-        /// returns false with <see cref="ReasonDestinationExists"/> and writes nothing, because
-        /// that file belongs to another save that names it. Any other failure returns false
-        /// with the reason and leaves the destination as it was; the source is never touched.
+        /// to <paramref name="plainDestination"/> + <c>.gz</c>, then reads the written file back
+        /// and decodes it with <see cref="TryDecode"/> (CRC and length checked): true only when
+        /// the decoded bytes equal the plain bytes, because the caller deletes the plain source
+        /// next. On a decode failure or a difference it logs a Warn, deletes the compressed file
+        /// this call wrote (no save can name it yet: the name was free before the write) and
+        /// returns false with <see cref="ReasonVerifyFailed"/>, so the caller takes its plain
+        /// fallback. Never overwrites: when either stored name of the destination already
+        /// exists (<see cref="ResolveExisting"/>), it returns false with
+        /// <see cref="ReasonDestinationExists"/> and writes nothing, because that file belongs
+        /// to another save that names it. Any other failure returns false with the reason and
+        /// leaves the destination as it was; the source is never touched.
         /// </summary>
         internal static bool TryWriteCompressedFromPlain(
             string plainSource, string plainDestination, out RewindFileStats stats, out string failureReason)
@@ -250,7 +270,16 @@ namespace Parsek
                 }
                 byte[] plain = File.ReadAllBytes(plainSource);
                 byte[] stored = Encode(plain);
-                FileIOUtils.SafeWriteBytes(stored, CompressedPathFor(plainDestination), Tag);
+                string compressedPath = CompressedPathFor(plainDestination);
+                FileIOUtils.SafeWriteBytes(stored, compressedPath, Tag);
+                AfterCompressedWriteForTesting?.Invoke(compressedPath);
+                string verifyReason = VerifyWrittenCopy(compressedPath, plain);
+                if (verifyReason != null)
+                {
+                    failureReason = ReasonVerifyFailed + ": " + verifyReason;
+                    DeleteUnverifiedCopy(compressedPath, failureReason);
+                    return false;
+                }
                 stats.Compressed = true;
                 stats.RawBytes = plain.LongLength;
                 stats.StoredBytes = stored.LongLength;
@@ -261,6 +290,56 @@ namespace Parsek
                 failureReason = ex.GetType().Name + ": " + ex.Message;
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Null when the file at <paramref name="compressedPath"/> decodes to exactly
+        /// <paramref name="plain"/>; else the decode reason or <see cref="VerifyReasonBytesDiffer"/>.
+        /// A read error propagates to the caller's catch.
+        /// </summary>
+        private static string VerifyWrittenCopy(string compressedPath, byte[] plain)
+        {
+            byte[] readBack = File.ReadAllBytes(compressedPath);
+            if (!TryDecode(readBack, out byte[] decoded, out string decodeReason))
+                return decodeReason;
+            if (!BytesEqual(decoded, plain))
+                return VerifyReasonBytesDiffer;
+            return null;
+        }
+
+        /// <summary>
+        /// Deletes the compressed file the same write call just put at
+        /// <paramref name="compressedPath"/> after it failed its read-back, logging one Warn.
+        /// A failed delete is logged too; the caller's plain fallback still writes the plain
+        /// file beside it, so the plain bytes stay on disk.
+        /// </summary>
+        private static void DeleteUnverifiedCopy(string compressedPath, string failureReason)
+        {
+            string name = Path.GetFileName(compressedPath);
+            try
+            {
+                File.Delete(compressedPath);
+                ParsekLog.Warn(Tag,
+                    "Compressed copy failed its read-back (" + failureReason + "); deleted: file=" + name);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    "Compressed copy failed its read-back (" + failureReason + "); delete failed (" +
+                    ex.GetType().Name + ": " + ex.Message + "): file=" + name);
+            }
+        }
+
+        private static bool BytesEqual(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>

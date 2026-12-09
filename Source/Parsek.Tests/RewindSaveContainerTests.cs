@@ -45,6 +45,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            RewindFileContainer.AfterCompressedWriteForTesting = null;
             RecordingPaths.SaveRootOverrideForTesting = null;
             ParsekFileCollector.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
@@ -304,6 +305,42 @@ namespace Parsek.Tests
             Assert.Equal(plainBytes, RewindFileContainer.ReadPlainBytes(dest + ".gz"));
             Assert.Contains(logLines, l => l.Contains("[INFO][Recorder]")
                 && l.Contains("Rewind save written compressed: name=parsek_rw_d1 raw=" + plainBytes.Length + " stored="));
+            Assert.DoesNotContain(logLines, l => l.Contains("failed its read-back"));
+        }
+
+        // The compressed copy is read back and decoded before the caller deletes the plain
+        // root copy; a copy that does not read back as the plain bytes is deleted and the plain
+        // file is moved instead.
+        [Fact]
+        public void StoreRootRewindSave_ReadBackFails_DeletesTheCopyAndKeepsPlain()
+        {
+            string saveDir = SaveDir();
+            byte[] plainBytes = Encoding.UTF8.GetBytes(SaveText + new string('#', 4000));
+            string root = Path.Combine(saveDir, "parsek_rw_d3.sfs");
+            File.WriteAllBytes(root, plainBytes);
+            string dest = StoredPlain(saveDir, "parsek_rw_d3");
+            RewindFileContainer.AfterCompressedWriteForTesting = FlipOneBodyByte;
+
+            FlightRecorder.StoreRootRewindSave(root, dest, "parsek_rw_d3");
+
+            Assert.False(File.Exists(root));
+            Assert.False(File.Exists(dest + ".gz"));
+            Assert.Equal(plainBytes, File.ReadAllBytes(dest));
+            Assert.Equal(dest, RewindFileContainer.ResolveExisting(dest));
+            Assert.Contains(logLines, l => l.Contains("[WARN][RewindFile]")
+                && l.Contains("Compressed copy failed its read-back (verify-failed: ")
+                && l.Contains("deleted: file=parsek_rw_d3.sfs.gz"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Recorder]")
+                && l.Contains("Rewind save compression failed (verify-failed: ")
+                && l.Contains("kept plain: name=parsek_rw_d3"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind save written compressed"));
+        }
+
+        private static void FlipOneBodyByte(string path)
+        {
+            byte[] stored = File.ReadAllBytes(path);
+            stored[RewindFileContainer.HeaderLength + 2] ^= 0x55;
+            File.WriteAllBytes(path, stored);
         }
 
         [Fact]
@@ -416,6 +453,62 @@ namespace Parsek.Tests
             Assert.False(stats.Compressed);
             Assert.False(string.IsNullOrEmpty(reason));
             Assert.False(File.Exists(dest + ".gz"));
+        }
+
+        [Theory]
+        [InlineData("flip", null)]
+        [InlineData("truncate", RewindFileContainer.ReasonTruncated)]
+        [InlineData("other-bytes", RewindFileContainer.VerifyReasonBytesDiffer)]
+        public void TryWriteCompressedFromPlain_ReadBackFails_DeletesTheCopyAndFails(string damage, string expectedDetail)
+        {
+            string source = Path.Combine(tempDir, "src.sfs");
+            byte[] plain = SampleBytes(6000);
+            File.WriteAllBytes(source, plain);
+            string dest = Path.Combine(tempDir, "v.sfs");
+            RewindFileContainer.AfterCompressedWriteForTesting = path =>
+            {
+                if (damage == "flip")
+                    FlipOneBodyByte(path);
+                else if (damage == "truncate")
+                    File.WriteAllBytes(path, new byte[] { 0x1f, 0x8b, 0x08 });
+                else
+                    File.WriteAllBytes(path, RewindFileContainer.Encode(SampleBytes(6000, seed: 11)));
+            };
+
+            bool ok = RewindFileContainer.TryWriteCompressedFromPlain(
+                source, dest, out RewindFileStats stats, out string reason);
+
+            Assert.False(ok);
+            Assert.False(stats.Compressed);
+            Assert.StartsWith(RewindFileContainer.ReasonVerifyFailed + ": ", reason);
+            if (expectedDetail != null)
+                Assert.Equal(RewindFileContainer.ReasonVerifyFailed + ": " + expectedDetail, reason);
+            Assert.False(File.Exists(dest + ".gz"));
+            Assert.False(File.Exists(dest));
+            Assert.Equal(plain, File.ReadAllBytes(source));
+            Assert.Contains(logLines, l => l.Contains("[WARN][RewindFile]")
+                && l.Contains("Compressed copy failed its read-back (" + reason + "); deleted: file=v.sfs.gz"));
+        }
+
+        [Fact]
+        public void TryWriteCompressedFromPlain_NormalWrite_ReadsBackAndKeepsTheCopy()
+        {
+            string source = Path.Combine(tempDir, "src.sfs");
+            byte[] plain = SampleBytes(6000);
+            File.WriteAllBytes(source, plain);
+            string dest = Path.Combine(tempDir, "n.sfs");
+            int hookCalls = 0;
+            RewindFileContainer.AfterCompressedWriteForTesting = _ => hookCalls++;
+
+            bool ok = RewindFileContainer.TryWriteCompressedFromPlain(
+                source, dest, out RewindFileStats stats, out string reason);
+
+            Assert.True(ok);
+            Assert.Null(reason);
+            Assert.Equal(1, hookCalls);
+            Assert.True(stats.Compressed);
+            Assert.Equal(plain, RewindFileContainer.ReadPlainBytes(dest + ".gz"));
+            Assert.DoesNotContain(logLines, l => l.Contains("failed its read-back"));
         }
 
         // ------------------------------------------------------------------ readers
