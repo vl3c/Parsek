@@ -357,9 +357,8 @@ not the raw pool. Hover a widget at the Space Center, in the VAB / SPH or in fli
 the breakdown as **Total** and **Reserved**, plus **Short by** when the committed future needs
 more than you have and **Debt** while one is outstanding.
 
-After a rewind, while a committed purchase or strategy cost still lies ahead, the fail
-penalties of your open contracts are held back too, so a later committed purchase can always
-be paid. A career that never rewinds plays exactly like stock. A loss you cannot plan for
+Only costs your committed future actually pays are held back; the fail penalties of open
+contracts are not, and a contract that fails pays its penalty when it fails. A career that never rewinds plays exactly like stock. A loss you cannot plan for
 (a crew death, a failed contract) never pushes a pool below what later committed costs need:
 the part below that is kept as a **Debt** and paid from your next gains. Flights and launches
 are never blocked for the risk they carry, only for their own cost.
@@ -376,7 +375,7 @@ Anything your committed timeline does later is reserved on KSP's own screens, so
 - **Space Center facility menus** - rebuilding a building to a lower level (Left Ctrl, "Rebuild lvl N") while a later level change of it is recorded; upgrading it while a later rebuild of it is recorded; and upgrading or rebuilding a damaged building while a later repair of it is recorded (upgrading and rebuilding repair it for free; repair it first, then upgrade).
 - **In flight** - the EVA and Transfer buttons for a kerbal a committed flight still needs.
 - **Contracts in flight** - a new flight cannot fail a contract the timeline already completes, fails or cancels later: the fail is refused and the contract stays active until its recorded outcome.
-- **Money held for later** - a purchase (building upgrade or repair, hire, part, tech, strategy setup) or a launch whose cost would dig into what later committed costs and open contract penalties need is refused, and so is a Mission Control Accept, Decline or Cancel that would leave too little. A refused purchase reads `Reserved for later costs and contract penalties, blocked by timeline.` with the numbers; a refused Accept reads `Failure penalty is more than free funds plus the advance, blocked by timeline.` (a new contract's failure penalty must fit in your free funds plus its advance), and a refused Decline or Cancel names its penalty the same way.
+- **Money held for later** - a purchase (building upgrade or repair, hire, part, tech, strategy setup) or a launch whose cost would dig into what later committed costs need is refused, and so is a Mission Control Decline whose reputation cost would. A refused purchase reads `Reserved for later costs, blocked by timeline.` with the numbers; a refused Decline reads `Decline penalty would spend reputation reserved for later costs, blocked by timeline.` Open contracts hold nothing back: Accept and Cancel are never refused for money, and a contract that fails pays its penalty when it fails (if that takes money a later committed cost needs, the rest is carried as a debt that later earnings pay).
 
 **Buying earlier than the timeline.** After a rewind you may research a tech, buy a part or part upgrade, upgrade a building or repair one earlier than the timeline does, if free money (or science) pays for it now; money held for the later purchase cannot. The button stays clickable and its tooltip says so, for example `Upgraded to level 2 on Y2, D114, 14:05 on timeline. You can upgrade earlier: the later upgrade is then not charged.` After you buy, the later recorded purchase reads "Not counted" on the Timeline and is not charged again, and only the purchase that counts is named from then on. This holds even when the timeline gets it for free later (a tech gift, a free part, a repair that came with an upgrade): it is your choice to pay now and have it sooner, and the tooltip says so, for example `Researched on Y2, D114, 14:05 on timeline at no cost. You can research earlier, but you pay for it now.`
 

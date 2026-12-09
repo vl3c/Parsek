@@ -365,6 +365,9 @@ namespace Parsek
             public readonly List<Visit> Visits = new List<Visit>();
             public readonly List<PassGroup> PassGroups = new List<PassGroup>();
             public readonly List<DeltaVSnapshot> Snapshots = new List<DeltaVSnapshot>();
+            // Where the phases built from the marks end: the line's end, or the last section's
+            // end when flown data no section carries lies past it (ReadLineEnds).
+            public double PhasesEndUT = double.NaN;
             // The line's engine and RCS event UTs, sorted; built on the first measurement.
             public List<double> ThrustEventUTs;
             public readonly Dictionary<string, RecordingOptimizer.BodyFacts> FactsCache =
