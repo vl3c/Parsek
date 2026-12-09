@@ -61,6 +61,8 @@ namespace Parsek.TestCommands
         Gates,
         /// <summary>The map Tab recenter on the watched vessel (WatchModeController.RecenterRewatchMapCamera).</summary>
         MapTab,
+        /// <summary>The Parsek ghost icon menu on the watched ghost's map vessel (GhostIconClickPatch.OpenGhostIconMenu).</summary>
+        GhostMenu,
     }
 
     /// <summary>What a pending Rewatch step does on this poll.</summary>
@@ -165,7 +167,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -574,6 +576,28 @@ namespace Parsek.TestCommands
             };
         }
 
+        /// <summary>
+        /// Pure: the ghost menu probe's entry list token (labels in menu order, spaces as
+        /// underscores, comma-separated) and whether Set As Target is among them.
+        /// </summary>
+        internal static void AddGhostMenuPayload(List<KeyValuePair<string, string>> payload, int recordingIndex,
+            IList<string> labels, string setAsTargetLabel)
+        {
+            var parts = new List<string>();
+            bool hasTarget = false;
+            if (labels != null)
+                for (int i = 0; i < labels.Count; i++)
+                {
+                    string label = labels[i] ?? string.Empty;
+                    if (string.Equals(label, setAsTargetLabel, System.StringComparison.Ordinal))
+                        hasTarget = true;
+                    parts.Add(label.Replace(' ', '_'));
+                }
+            payload.Add(new KeyValuePair<string, string>("rec", recordingIndex.ToString(CultureInfo.InvariantCulture)));
+            payload.Add(new KeyValuePair<string, string>("entries", string.Join(",", parts.ToArray())));
+            payload.Add(new KeyValuePair<string, string>("setAsTarget", hasTarget ? "shown" : "hidden"));
+        }
+
         private static string TryParseProbe(string tree, string check, string target, out Args args)
         {
             args = default(Args);
@@ -588,6 +612,7 @@ namespace Parsek.TestCommands
                 case "mapfocus": args.Check = RewatchProbeCheck.MapFocus; break;
                 case "mapmenu": args.Check = RewatchProbeCheck.MapMenu; break;
                 case "maptab": args.Check = RewatchProbeCheck.MapTab; break;
+                case "ghostmenu": args.Check = RewatchProbeCheck.GhostMenu; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;
                 case "exitwatch": args.Check = RewatchProbeCheck.ExitWatch; break;
                 case "gates": args.Check = RewatchProbeCheck.Gates; break;

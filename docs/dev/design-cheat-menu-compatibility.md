@@ -19,9 +19,9 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    contract whose result your timeline already holds (completed, failed or cancelled by a
    committed flight later) cannot be completed from the debug menu.
 3. **Regenerate contracts does nothing while an Active contract has a result your timeline
-   already holds,** or while the cancel penalties of all your Active contracts together would
-   spend money or reputation a committed later cost needs. The same blocked dialog and reason as
-   the stock Cancel button say why.
+   already holds.** The same blocked dialog and reason as the stock Cancel button say why. Its
+   cancels are not judged against the money held for later costs (owner ruling 2026-12-09, as for
+   the Cancel button): a penalty that takes money a later cost needs is carried as a debt.
 4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
    removes that kerbal, unless a committed flight carried them; then they come back exactly as made
    (trait, level, courage, stupidity, veteran, badass), also when stock's applicant pool has since
@@ -40,7 +40,13 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
    first and takes the game off the Parsek timeline** (owner request 2026-12-08,
    `design-teleport-test-mode.md`): nothing after it is recorded, and loading the return save
    comes back. A teleport another caller makes (a mod, Parsek's own tools) is still marked in
-   the recording, so the recording never reads the jump as a transfer and never cuts inside it.
+   the recording: a seam section where it leaves the vessel without a recorded state until the
+   unpack, so no split lands inside the jump and split rules 1 and 2 never cut beside it; and,
+   across bodies, a `CrossBodyTeleport` segment event, so split rule 4 never reads the body
+   change as a transfer (section 6). Only another mod's direct call can move the recorded
+   vessel to another body: Parsek's own movers (`PlaceBeside`, a Real Spawn Control placement)
+   stay on one body; the automation seam's `CheatTeleport op=orbit-direct` stands in for such a
+   mod (lane CHEAT-3).
 10. Every other action of the menu is allowed as stock does it (section 3).
 
 ## 2. Traced scenarios
@@ -123,12 +129,12 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 | 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
 | Max tech | `Patches/FreeTechUnlockCapturePatch.cs` (`BuildPrefixState`, `RestorePurchasedParts`) |
-| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`, `EvaluateRebuildReserve`) |
+| 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
 | 4 | `Crew/CheatKerbalCreation.cs`, `Patches/KerbalCreateCapturePatch.cs` (additive `KerbalHire` keys), `Crew/KerbalsModule.Roster.cs` (`PromoteReachedCommittedHires`: made again, or a same-named applicant given the made stats) |
 | 5 | `Patches/HackGravityPatch.cs`, `Recording/GravityHackDetector.cs`, load restore in `ParsekScenario.OnAwake`; gravity changed by another path: `GravityHackDetector.CheckBodyGravity` at every recording start (`FlightRecorder.StartRecording`), log only |
 | 6-8 | `Patches/DebugCheatMenuPatches.cs` (`ConsoleSwitchCommandPatch` reusing `AlarmJumpSwitchPatch.DecideLive`, `CheatRendezvousTargetPatch`, `CheatCometKillPatch`) |
 | 3 (Infinite propellant / electricity) | `Recording/FlightRecorder.cs` (`MarkOpenHarvestWindowIfFreeInputsCheat`), `Logistics/RouteHarvestCapture.cs` (`ShouldMarkFreeInputsCheat`), `Logistics/RouteHarvestAnalysis.cs` (`ComputeHarvestedTotals`, `FreeInputsCheatDetailNote`) |
-| 9 | `Controllers/CheatTeleportTestMode.cs`, `Patches/CheatTeleportTestModePatches.cs` (player teleports); `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`, other callers) |
+| 9 | `Controllers/CheatTeleportTestMode.cs`, `Patches/CheatTeleportTestModePatches.cs` (player teleports); `Recording/FlightRecorder.CheatTeleport.cs` (`CheatTeleportDecision.ArmsSeam`, `CrossBodyTeleportMarker`, other callers); `Recording/SplitRuleV4.cs` (`TeleportFences`) |
 
 Parsek's own automation uses some of the same stock entry points and stays working: the
 `PlaceBeside` verb calls `SetShipOrbitRendezvous` with real targets only (RSQ-5), the part-parity
@@ -138,8 +144,9 @@ switch refusal. Every new patch is behind `ParsekGameModeGate`.
 ## 5. Proof
 
 xUnit: `CheatCurrencyLedgerTests`, `LiveOnlyIncomeTests`, `CheatKerbalCreationTests`,
-`DebugCheatMenuPatchesTests`, `GravityHackDetectorTests`, `CheatTeleportRecorderTests`,
-`MissionControlCancelBlockTests`, `ClickReservationTests` (the Regenerate reserve),
+`DebugCheatMenuPatchesTests`, `GravityHackDetectorTests`, `CheatTeleportRecorderTests` (with the
+cross-body marker cells), `SplitRuleV4JudgmentTests.Teleport.cs` (the teleport fence),
+`OptimizerBurnCutsTests.CrossBodyTeleportMarker_DoesNotChangeVersion3`, `MissionControlCancelBlockTests`, `ClickReservationTests` (the Regenerate reserve),
 `FreeTechUnlockCaptureTests` (Max tech keeps bought parts), `ParsekGameModeGateTests`. In game: category `CheatMenuBlocks`
 (every patch bound on real KSP, funds / science / reputation cheats each file one live-only row
 and no adjustment, the Hack Gravity widget leaves gravity alone, the Regenerate decision over the
@@ -153,12 +160,33 @@ after the first flight's PARSEK-FAIL on the cell's own problem count; todo
 CHEAT-DATABASE-RELOAD-KSC-GHOSTS closed). The Infinite propellant / electricity
 route refusal has no lane yet: it needs a harvest flight (a MINE-5a / MINE-5b or H38 host) flown
 with the cheat on, then a route analysis that reads `harvest-free-inputs-cheat`.
+The recorded cross-body teleport (rule 9, the `CrossBodyTeleport` marker): lane
+`CHEAT-3-crossbody-teleport-marker` (authored 2026-12-09, never flown) moves the recorded vessel
+from Kerbin orbit to a Mun orbit with `CheatTeleport op=orbit-direct` and gates the marker on the
+active tree recording and the commit pass's `Teleport fence:` line.
 
 ## 6. Known limits
 
-- An on-rails coast-to-coast teleport to another body (`CrossBodyHandledBySoi`) spans zero time,
-  so it writes no seam; split rules 1 and 2 keep it one row, but rules 3 and 4 read the body change
-  as an SOI reach (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4).
+- A teleport to another body has the shape of an SOI change: a zero-time body change between two
+  sections. The seam section (`isBoundarySeam`) the off-rails and on-rails-to-non-coast outcomes
+  write is read only by the version-1 / 2 boundary predicate (`IsSplittableEnvOrBodyBoundary`,
+  `IsSplittableBoundaryV2`); split rules 3 (`RecordingOptimizer.BurnCuts.cs`) and 4
+  (`SplitRuleV4*.cs`) never read it, and the on-rails coast-to-coast outcome
+  (`CrossBodyHandledBySoi`) writes no seam at all. So until 2026-12-09 every cross-body teleport,
+  seam or not, could be read by rules 3 and 4 as a reach of the new body: a burn before it judged
+  as leaving the orbit, a `transfer` row that never flew. Since 2026-12-09 (todo
+  CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, owner choice "Fix it with a teleport marker") the
+  recorder writes a `SegmentEventType.CrossBodyTeleport` marker on every recorded cross-body
+  outcome (`CrossBodyTeleportMarker`, on rails and off), and rule 4 reads it as a teleport fence
+  (`design-split-rule-v4.md` 3.1 FENCE): no SOI reach, no fact read across it. The writer in
+  practice is another mod calling `FlightGlobals.SetShipOrbit*` on the active vessel. A Real
+  Spawn Control placement never writes it: `TimeJumpPlacement.EvaluateGates` refuses a body change
+  at the click, and `TimeJumpManager.Placement` passes the reference body it has already set on
+  the orbit as `oldBody`, so the recorder never sees a body change there. Rule 3 is frozen
+  and every new recording is stamped 4, so it never sees the marker; recordings made before the
+  marker carry none and keep their judgment. Still open: the Mission Profile and the map line
+  groups read the marked body change as an SOI change (todo
+  CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT).
 - Gravity changed by something other than Hack Gravity (a mod writing a body's `GeeASL` or
   `PhysicsGlobals.GravitationalAcceleration`, or stock's legacy IMGUI debug toolbar, which sets the
   current body's `GeeASL` to 0.01 but is added to no scene) is not refused, since it may be a

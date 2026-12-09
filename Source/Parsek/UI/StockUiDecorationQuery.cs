@@ -50,12 +50,11 @@ namespace Parsek
         /// destruction a committed row repairs later: the facility menu's greyed
         /// "Rebuild lvl N" button and the rebuild refusal (owner ruling 2026-10-07).</summary>
         FacilityRebuild,
-        /// <summary>A click that would spend what a committed cost after now, or an open
-        /// contract's fail penalty while such a cost lies ahead, needs (committed-value rule,
-        /// design 3.13 rule 3; <see cref="ClickReservation"/>): Mission Control's Accept,
-        /// Decline or Cancel (blocked, never marked: the detail-panel reason is the
-        /// annotation), and the purchase controls (the facility menu, the Astronaut
-        /// Complex hire), where the greyed control's reason is the mark.</summary>
+        /// <summary>A click that would spend what a committed cost after now needs
+        /// (committed-value rule, design 3.13 rule 3; <see cref="ClickReservation"/>):
+        /// Mission Control's Decline (blocked, never marked: the detail-panel
+        /// reason is the annotation), and the purchase controls (the facility menu, the
+        /// Astronaut Complex hire), where the greyed control's reason is the mark.</summary>
         ContractReserve
     }
 
@@ -111,9 +110,7 @@ namespace Parsek
     internal enum StockUiReserveButtons
     {
         None = 0,
-        Accept = 1,
         Decline = 2,
-        Cancel = 4,
     }
 
     /// <summary>
