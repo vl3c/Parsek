@@ -598,12 +598,17 @@ namespace Parsek
                             inputSections,
                             mergedSections[i - 1],
                             mergedSections[i]);
+                    double bodyFixedSpeed = double.NaN;
+                    if (i > 0)
+                        TryEstimateBodyFixedSpeed(
+                            mergedSections[i - 1], mergedSections[i], out bodyFixedSpeed);
                     ClassifyBoundaryDiscontinuity(
                         i > 0 ? mergedSections[i - 1] : default(TrackSection),
                         mergedSections[i],
                         i > 0,
                         disc,
                         saveLoadTeleport,
+                        bodyFixedSpeed,
                         out double dt, out double expectedM, out string cause);
                     double logDt = SanitizeMeasurementDt(dt);
                     string ratio = FormatBoundaryDiscontinuityRatio(disc, expectedM);
@@ -616,6 +621,7 @@ namespace Parsek
                         $"dt={logDt.ToString("F2", ic)}s " +
                         $"expectedFromVel={expectedM.ToString("F2", ic)}m " +
                         $"ratio={ratio} " +
+                        $"bodyFixedSpeed={(IsFinite(bodyFixedSpeed) ? bodyFixedSpeed.ToString("F1", ic) : "n/a")}m/s " +
                         $"cause={cause}";
                     if (IsDesignedBoundaryDiscontinuityCause(cause))
                         ParsekLog.Info(Tag, discontinuityLine);
@@ -684,6 +690,29 @@ namespace Parsek
             bool looksLikeSaveLoadTeleport,
             out double dtSeconds, out double expectedMeters, out string cause)
         {
+            ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev, discMeters, looksLikeSaveLoadTeleport,
+                bodyFixedSpeedMps: double.NaN,
+                out dtSeconds, out expectedMeters, out cause);
+        }
+
+        /// <summary>
+        /// Same classification, with the vessel's body-fixed speed measured from its own
+        /// samples (<see cref="TryEstimateBodyFixedSpeed"/>) as a second explanation of the
+        /// jump. The jump is measured in body-fixed lat / lon / alt, while a point's
+        /// velocity is KSP's world-frame velocity, which is inertial above the body's
+        /// inverse-rotation altitude (100 km on Kerbin): there the body-fixed motion is
+        /// the inertial velocity minus the frame's rotation, about 3 km/s at 10000 km on
+        /// Kerbin against a 330 m/s orbital velocity, so the velocity alone reads a moving
+        /// vessel as a jump (todo EVA-HANDOFF-BOUNDARY-JUMP). The expected distance is the
+        /// larger of the two speeds times dt. NaN = no body-fixed speed known, which is the
+        /// velocity-only classification the unrecorded-gap heal uses. Pure.
+        /// </summary>
+        internal static void ClassifyBoundaryDiscontinuity(
+            TrackSection prev, TrackSection next, bool hasPrev, float discMeters,
+            bool looksLikeSaveLoadTeleport, double bodyFixedSpeedMps,
+            out double dtSeconds, out double expectedMeters, out string cause)
+        {
             dtSeconds = 0.0;
             expectedMeters = 0.0;
             cause = "no-prev";
@@ -721,6 +750,8 @@ namespace Parsek
                 (double)lastPrev.velocity.x * lastPrev.velocity.x +
                 (double)lastPrev.velocity.y * lastPrev.velocity.y +
                 (double)lastPrev.velocity.z * lastPrev.velocity.z);
+            if (IsFinite(bodyFixedSpeedMps) && bodyFixedSpeedMps > vMag)
+                vMag = bodyFixedSpeedMps;
             double dtAbs = Math.Abs(dtSeconds);
             expectedMeters = vMag * dtAbs;
 
@@ -746,6 +777,103 @@ namespace Parsek
                 cause = "save-load-teleport";
             else
                 cause = "sample-skip";
+        }
+
+        // Two samples closer than this in UT carry no usable speed (a duplicate-UT pair
+        // at a section seam); two further apart than this span more than one sampling
+        // interval and would average over a burn.
+        internal const double BodyFixedSpeedMinDtSeconds = 1e-4;
+        internal const double BodyFixedSpeedMaxDtSeconds = 1.0;
+
+        /// <summary>
+        /// The vessel's body-fixed speed at a boundary, read from its own samples: the last
+        /// two body-fixed samples of <paramref name="prev"/> and the first two of
+        /// <paramref name="next"/> (an Absolute section's frames, a Relative section's
+        /// body-fixed shadow), each pair on one body, finite and between
+        /// <see cref="BodyFixedSpeedMinDtSeconds"/> and <see cref="BodyFixedSpeedMaxDtSeconds"/>
+        /// apart; the larger of the two readings. False when neither side has such a pair.
+        /// Pure.
+        /// </summary>
+        internal static bool TryEstimateBodyFixedSpeed(
+            TrackSection prev, TrackSection next, out double speedMps)
+        {
+            speedMps = double.NaN;
+            bool found = false;
+            double best = 0.0;
+            if (TryBodyFixedSpeedFromSection(prev, fromEnd: true, out double prevSpeed))
+            {
+                best = prevSpeed;
+                found = true;
+            }
+            if (TryBodyFixedSpeedFromSection(next, fromEnd: false, out double nextSpeed)
+                && (!found || nextSpeed > best))
+            {
+                best = nextSpeed;
+                found = true;
+            }
+            if (found)
+                speedMps = best;
+            return found;
+        }
+
+        private static bool TryBodyFixedSpeedFromSection(
+            TrackSection section, bool fromEnd, out double speedMps)
+        {
+            speedMps = double.NaN;
+            List<TrajectoryPoint> points;
+            if (section.referenceFrame == ReferenceFrame.Absolute)
+                points = section.frames;
+            else if (section.referenceFrame == ReferenceFrame.Relative)
+                points = section.bodyFixedFrames;
+            else
+                return false;
+            if (points == null || points.Count < 2)
+                return false;
+
+            int anchor = fromEnd ? points.Count - 1 : 0;
+            int step = fromEnd ? -1 : 1;
+            TrajectoryPoint a = points[anchor];
+            if (!IsFinite(a.ut))
+                return false;
+            for (int i = anchor + step; i >= 0 && i < points.Count; i += step)
+            {
+                TrajectoryPoint b = points[i];
+                if (!IsFinite(b.ut))
+                    return false;
+                double dt = Math.Abs(a.ut - b.ut);
+                if (dt < BodyFixedSpeedMinDtSeconds)
+                    continue;
+                if (dt > BodyFixedSpeedMaxDtSeconds)
+                    return false;
+                double dist = BodyFixedDistanceMeters(a, b);
+                if (!IsFinite(dist))
+                    return false;
+                speedMps = dist / dt;
+                return true;
+            }
+            return false;
+        }
+
+        // The same body-fixed distance MeasureBodyFixedBoundary measures a jump with; NaN
+        // for points on two bodies or with a non-finite coordinate.
+        private static double BodyFixedDistanceMeters(TrajectoryPoint a, TrajectoryPoint b)
+        {
+            if (!string.IsNullOrEmpty(a.bodyName)
+                && !string.IsNullOrEmpty(b.bodyName)
+                && !string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal))
+                return double.NaN;
+            if (!IsFinite(a.latitude) || !IsFinite(a.longitude) || !IsFinite(a.altitude)
+                || !IsFinite(b.latitude) || !IsFinite(b.longitude) || !IsFinite(b.altitude))
+                return double.NaN;
+            double dAlt = b.altitude - a.altitude;
+            double bodyRadius = GetBodyRadius(a.bodyName);
+            double dLat = (b.latitude - a.latitude) * Math.PI / 180.0;
+            double dLon = (b.longitude - a.longitude) * Math.PI / 180.0;
+            double avgLat = (b.latitude + a.latitude) * 0.5 * Math.PI / 180.0;
+            double r = bodyRadius + (b.altitude + a.altitude) * 0.5;
+            double dNorth = dLat * r;
+            double dEast = dLon * r * Math.Cos(avgLat);
+            return Math.Sqrt(dNorth * dNorth + dEast * dEast + dAlt * dAlt);
         }
 
         internal static bool LooksLikeSaveLoadTeleportBoundary(
