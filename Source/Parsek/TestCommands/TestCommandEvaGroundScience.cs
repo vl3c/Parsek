@@ -35,6 +35,13 @@ namespace Parsek.TestCommands
         /// <summary>EVA construction: take a named part off a nearby vessel and store it in an
         /// empty slot of the kerbal's own inventory, through stock's construction mode.</summary>
         Detach,
+
+        /// <summary>EVA construction, the held-part click: holding a part taken from the kerbal's
+        /// own inventory, click a named part of a nearby loose (Debris / DroppedPart) vessel;
+        /// stock drops the held part and picks the clicked one up, removing its whole vessel
+        /// (see <c>TestCommandEvaConstructionSwap</c>). The picked part is then stored in an
+        /// empty slot.</summary>
+        Swap,
     }
 
     /// <summary>One stored part a take could come from: a container slot on a loaded
@@ -123,6 +130,7 @@ namespace Parsek.TestCommands
         internal const string StepToken = "step";
         internal const string AttachToken = "attach";
         internal const string DetachToken = "detach";
+        internal const string SwapToken = "swap";
 
         /// <summary>Step only: the anchor vessel's persistentId.</summary>
         internal const string AnchorArg = "anchor";
@@ -379,6 +387,11 @@ namespace Parsek.TestCommands
                 action = EvaGroundScienceAction.Detach;
                 return true;
             }
+            if (raw == SwapToken)
+            {
+                action = EvaGroundScienceAction.Swap;
+                return true;
+            }
             return false;
         }
 
@@ -507,6 +520,7 @@ namespace Parsek.TestCommands
                 case EvaGroundScienceAction.Step: return StepToken;
                 case EvaGroundScienceAction.Attach: return AttachToken;
                 case EvaGroundScienceAction.Detach: return DetachToken;
+                case EvaGroundScienceAction.Swap: return SwapToken;
                 default: return PlaceToken;
             }
         }

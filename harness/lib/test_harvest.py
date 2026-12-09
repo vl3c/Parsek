@@ -16,6 +16,7 @@ Runnable with the stdlib runner only (NO pytest, NO KSP, NO network)::
     cd harness && python -m unittest discover -s lib -q
 """
 
+import gzip
 import os
 import sys
 import unittest
@@ -620,6 +621,46 @@ class RewindSaveHintStripTests(unittest.TestCase):
             self.assertNotIn("-logFile", text, rel)
             self.assertIn(EnvLaunchArgsScrubTests.BARE, text, rel)
 
+    def test_a_compressed_point_is_decoded_scrubbed_and_recompressed(self):
+        # A Re-Fly point stored as `<rpId>.sfs.gz` (RewindFileContainer) carries the
+        # same two leaks as a plain one. Read as text it matches nothing, so without
+        # the decode the harvest would commit the operator's install path.
+        leaky = EnvLaunchArgsScrubTests.LEAKY
+        plain = ("GAME\r\n{\r\n" + leaky + "\r\n\tresumeRewindSave = parsek_rw_ab12"
+                 "\r\n\tname = caf\xe9\r\n}\r\n")
+        save = self._make_recorded_save("\trewindSave = \n")
+        rps = os.path.join(save, "Parsek", "RewindPoints")
+        with open(os.path.join(rps, "rp_2.sfs.gz"), "wb") as fh:
+            fh.write(harvest.encode_point_gzip(plain.encode("latin-1")))
+        plain_before = open(os.path.join(rps, "rp_1.sfs"), "rb").read()
+        target = self._harvest(save)
+        with open(os.path.join(target, "Parsek", "RewindPoints", "rp_2.sfs.gz"),
+                  "rb") as fh:
+            stored = fh.read()
+        self.assertEqual(bytes((0x1F, 0x8B, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0xFF)),
+                         stored[:10], "the header RewindFileContainer writes")
+        got = gzip.decompress(stored)
+        want = (plain.replace("parsek_rw_ab12", "")
+                .replace(leaky, EnvLaunchArgsScrubTests.BARE)).encode("latin-1")
+        self.assertEqual(want, got, "only the two values may change, byte for byte")
+        self.assertEqual(harvest.encode_point_gzip(want), stored, "deterministic")
+        with open(os.path.join(target, "Parsek", "RewindPoints", "rp_1.sfs"),
+                  "rb") as fh:
+            self.assertEqual(plain_before, fh.read(), "the plain point is unchanged")
+
+    def test_an_undecodable_compressed_point_refuses_before_writing(self):
+        save = self._make_recorded_save("\trewindSave = \n")
+        with open(os.path.join(save, "Parsek", "RewindPoints", "rp_2.sfs.gz"),
+                  "wb") as fh:
+            fh.write(b"\x1f\x8b\x08\x00truncated")
+        out_root = self._tempdir()
+        with self.assertRaises(SystemExit) as ctx:
+            self._harvest(save, sentinel=True, out_root=out_root, force=True)
+        self.assertIn("cannot decode the compressed RewindPoint rp_2.sfs.gz",
+                      str(ctx.exception))
+        self.assertEqual(["SENTINEL"], os.listdir(os.path.join(out_root, "fx")),
+                         "a refusal must leave the existing fixture untouched")
+
 
 class EnvLaunchArgsScrubTests(unittest.TestCase):
     """The harness launches KSP with `-logFile <instance>/Player.log`, and KSP
@@ -647,11 +688,15 @@ class EnvLaunchArgsScrubTests(unittest.TestCase):
         offenders = []
         for dirpath, _, filenames in os.walk(saves):
             for fn in filenames:
-                if not fn.endswith(".sfs"):
+                # A compressed Re-Fly point (`.sfs.gz`) is scanned decoded.
+                if not (fn.endswith(".sfs") or fn.endswith(".sfs.gz")):
                     continue
                 path = os.path.join(dirpath, fn)
                 with open(path, "rb") as fh:
-                    text = fh.read().decode("latin-1")
+                    data = fh.read()
+                if fn.endswith(".gz"):
+                    data = gzip.decompress(data)
+                text = data.decode("latin-1")
                 for line in text.split("\n"):
                     if "envInfo" in line and "Args:" in line and \
                             line.split("Args:", 1)[1].strip() != "KSP_x64.exe  -".strip():

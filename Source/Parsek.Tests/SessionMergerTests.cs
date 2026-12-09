@@ -2166,6 +2166,198 @@ namespace Parsek.Tests
             Assert.Equal("sample-skip", cause);
         }
 
+        // The owner's Steam session of 2026-12-09 (todo EVA-HANDOFF-BOUNDARY-JUMP): "Mun 8 - CL"
+        // at about 9946 km over Kerbin, Jeb's EVA at UT 3207212.9. These are the ship's
+        // recorded samples (6e60d9b7...prec.txt): world velocity 328 m/s, body-fixed motion
+        // 2753.8 m/s on every pair, in the Active section and across the Background seam.
+        private static TrajectoryPoint HighOrbitShipPoint(double ut, double lat, double lon, double alt)
+        {
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt,
+                bodyName = "Kerbin",
+                rotation = Quaternion.identity,
+                velocity = new Vector3(143.84f, -6.78f, -294.76f)
+            };
+        }
+
+        private static TrackSection HighOrbitSection(
+            TrackSectionSource source, ReferenceFrame frame, params TrajectoryPoint[] points)
+        {
+            return new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = frame,
+                startUT = points[0].ut,
+                endUT = points[points.Length - 1].ut,
+                source = source,
+                sampleRateHz = 50f,
+                frames = new List<TrajectoryPoint>(points),
+                checkpoints = new List<OrbitSegment>(),
+                boundaryDiscontinuityMeters = 0f
+            };
+        }
+
+        private static (TrackSection prev, TrackSection next) HighOrbitShipEvaSeam()
+        {
+            var prev = HighOrbitSection(TrackSectionSource.Active, ReferenceFrame.Absolute,
+                HighOrbitShipPoint(3207212.8781711673, -1.6803712187432684, 85.3326062927888, 9946412.9011409562),
+                HighOrbitShipPoint(3207212.8981711674, -1.6803721749726861, 85.332307047079212, 9946411.5397397466));
+            var next = HighOrbitSection(TrackSectionSource.Background, ReferenceFrame.Absolute,
+                HighOrbitShipPoint(3207212.9381711674, -1.6803740846488713, 85.331708556722973, 9946408.8168650344),
+                HighOrbitShipPoint(3207213.1581711674, -1.6803846, 85.3284169, 9946393.8));
+            return (prev, next);
+        }
+
+        [Fact]
+        public void TryEstimateBodyFixedSpeed_HighOrbitShip_ReadsTheBodyFixedMotion()
+        {
+            var (prev, next) = HighOrbitShipEvaSeam();
+            Assert.True(SessionMerger.TryEstimateBodyFixedSpeed(prev, next, out double speed));
+            Assert.InRange(speed, 2745.0, 2760.0);
+        }
+
+        [Fact]
+        public void TryEstimateBodyFixedSpeed_DuplicateUtPrevFallsBackToNextHead()
+        {
+            // Jeb's Relative section ends on two body-fixed samples at one UT: no speed there,
+            // so the Active section's first two samples answer.
+            var relPrev = HighOrbitSection(TrackSectionSource.Background, ReferenceFrame.Relative,
+                HighOrbitShipPoint(3207212.8981711674, -0.0372690, 0.0442954, -0.75),
+                HighOrbitShipPoint(3207212.8981711674, -0.0372700, 0.0442950, -0.75));
+            relPrev.bodyFixedFrames = new List<TrajectoryPoint>
+            {
+                HighOrbitShipPoint(3207212.8981711674, -1.6803671073630821, 85.332271092355569, 9946412.9428161178),
+                HighOrbitShipPoint(3207212.8981711674, -1.6803680640173173, 85.332305960632937, 9946411.58137415)
+            };
+            var (_, next) = HighOrbitShipEvaSeam();
+            Assert.True(SessionMerger.TryEstimateBodyFixedSpeed(relPrev, next, out double speed));
+            Assert.InRange(speed, 2745.0, 2760.0);
+        }
+
+        [Fact]
+        public void TryEstimateBodyFixedSpeed_SingleSamplesOrWideGap_False()
+        {
+            var a = MakeSectionWithFrame(100.0, 0, 0, 70000, Vector3.zero);
+            var b = MakeSectionWithFrame(100.5, 0, 0.001, 70000, Vector3.zero);
+            Assert.False(SessionMerger.TryEstimateBodyFixedSpeed(a, b, out double speed));
+            Assert.True(double.IsNaN(speed));
+
+            var wide = HighOrbitSection(TrackSectionSource.Active, ReferenceFrame.Absolute,
+                HighOrbitShipPoint(100.0, 0, 0, 70000), HighOrbitShipPoint(102.0, 0, 0.01, 70000));
+            Assert.False(SessionMerger.TryEstimateBodyFixedSpeed(wide, a, out _));
+
+            var checkpoint = wide;
+            checkpoint.referenceFrame = ReferenceFrame.OrbitalCheckpoint;
+            Assert.False(SessionMerger.TryEstimateBodyFixedSpeed(checkpoint, a, out _));
+        }
+
+        [Fact]
+        public void ClassifyBoundaryDiscontinuity_HighOrbitEvaSeam_BodyFixedSpeedExplainsTheStep()
+        {
+            var (prev, next) = HighOrbitShipEvaSeam();
+            // Velocity alone: 328 m/s x 0.04 s = 13 m against a 110 m step, the owner's Warn.
+            SessionMerger.ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev: true, discMeters: 110.15f,
+                out double _, out double oldExpected, out string oldCause);
+            Assert.InRange(oldExpected, 13.0, 13.3);
+            Assert.Equal("frame-mismatch", oldCause);
+
+            Assert.True(SessionMerger.TryEstimateBodyFixedSpeed(prev, next, out double speed));
+            SessionMerger.ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev: true, discMeters: 110.15f,
+                looksLikeSaveLoadTeleport: false, bodyFixedSpeedMps: speed,
+                out double dt, out double expected, out string cause);
+            Assert.InRange(dt, 0.0399, 0.0401);
+            Assert.InRange(expected, 109.8, 110.4);
+            Assert.Equal("adjacent-samples", cause);
+        }
+
+        [Fact]
+        public void ClassifyBoundaryDiscontinuity_BodyFixedSpeedStillCatchesARealJump()
+        {
+            var (prev, next) = HighOrbitShipEvaSeam();
+            Assert.True(SessionMerger.TryEstimateBodyFixedSpeed(prev, next, out double speed));
+            // A 400 m step in 0.04 s is past 1.25 x 110 m + 1 m even at the body-fixed speed.
+            SessionMerger.ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev: true, discMeters: 400f,
+                looksLikeSaveLoadTeleport: false, bodyFixedSpeedMps: speed,
+                out double _, out double _, out string cause);
+            Assert.Equal("frame-mismatch", cause);
+            // A slower body-fixed reading never lowers the velocity bound.
+            SessionMerger.ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev: true, discMeters: 15f,
+                looksLikeSaveLoadTeleport: false, bodyFixedSpeedMps: 1.0,
+                out double _, out double expected, out string slowCause);
+            Assert.InRange(expected, 13.0, 13.3);
+            Assert.Equal("adjacent-samples", slowCause);
+        }
+
+        [Fact]
+        public void MergeTree_AnchorLocalSeam_IgnoresTheBodyFixedSpeed()
+        {
+            // Same anchor, 0.5 ms apart: the jump is measured in anchor-local metres, so the
+            // ground-track speed (2753 m/s) is not read for it.
+            TrajectoryPoint Local(double ut, double x) => new TrajectoryPoint
+            {
+                ut = ut, latitude = x, longitude = 0, altitude = 0, bodyName = "Kerbin",
+                rotation = Quaternion.identity, velocity = new Vector3(328f, 0, 0)
+            };
+            var prev = HighOrbitSection(TrackSectionSource.Background, ReferenceFrame.Relative,
+                Local(3207212.8781711673, 0.0), Local(3207212.8981711674, 0.5));
+            prev.anchorRecordingId = "anchor-ship";
+            prev.bodyFixedFrames = new List<TrajectoryPoint>
+            {
+                HighOrbitShipPoint(3207212.8781711673, -1.6803712187432684, 85.3326062927888, 9946412.9011409562),
+                HighOrbitShipPoint(3207212.8981711674, -1.6803721749726861, 85.332307047079212, 9946411.5397397466)
+            };
+            var next = HighOrbitSection(TrackSectionSource.Active, ReferenceFrame.Relative,
+                Local(3207212.8986711674, 60.5), Local(3207212.9186711674, 61.0));
+            next.anchorRecordingId = "anchor-ship";
+            next.bodyFixedFrames = new List<TrajectoryPoint>
+            {
+                HighOrbitShipPoint(3207212.8986711674, -1.6803722, 85.3322996, 9946411.5),
+                HighOrbitShipPoint(3207212.9186711674, -1.6803731, 85.3320003, 9946410.2)
+            };
+            var rec = MakeRecording("rec-anchor-local", "Jebediah Kerman",
+                new List<TrackSection> { prev, next });
+            rec.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            SessionMerger.MergeTree(MakeTree("Anchor local seam", rec));
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[WARN]") && l.Contains("MergeTree: boundary discontinuity=60.")
+                && l.Contains("bodyFixedSpeed=n/a") && l.Contains("cause=frame-mismatch"));
+        }
+
+        [Fact]
+        public void TryEstimateBodyFixedSpeed_WrapsLongitudeAcrossTheAntimeridian()
+        {
+            var a = HighOrbitSection(TrackSectionSource.Active, ReferenceFrame.Absolute,
+                HighOrbitShipPoint(100.00, 0, 179.999, 100000),
+                HighOrbitShipPoint(100.02, 0, -179.999, 100000));
+            Assert.True(SessionMerger.TryEstimateBodyFixedSpeed(a, default(TrackSection), out double speed));
+            // 0.002 deg at 700 km radius is about 24 m in 0.02 s, not a lap of the planet.
+            Assert.InRange(speed, 1000.0, 1500.0);
+        }
+
+        [Fact]
+        public void MergeTree_HighOrbitEvaSeam_LogsInfoNotWarn()
+        {
+            var (prev, next) = HighOrbitShipEvaSeam();
+            var rec = MakeRecording("rec-high-orbit-eva", "Mun 8 - CL",
+                new List<TrackSection> { prev, next });
+            rec.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            SessionMerger.MergeTree(MakeTree("High orbit EVA", rec));
+
+            Assert.DoesNotContain(logLines, l =>
+                l.Contains("[WARN]") && l.Contains("MergeTree: boundary discontinuity"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[INFO]") && l.Contains("[Merger]")
+                && l.Contains("MergeTree: boundary discontinuity=110.")
+                && l.Contains("bodyFixedSpeed=275")
+                && l.Contains("cause=adjacent-samples"));
+        }
+
         [Fact]
         public void LooksLikeSaveLoadTeleportBoundary_OverlappingActiveSections_ReturnsTrue()
         {

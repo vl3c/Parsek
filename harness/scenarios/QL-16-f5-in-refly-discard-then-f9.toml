@@ -139,7 +139,9 @@ count = { min = 4, max = 4 }
 # ARMED 2026-11-21 off `2026-11-21_1142` (matched first on `2026-11-20_2340`). Read on `2026-11-20_2307`: supersedeRows=1 tombstones=0 rewindPoints=0 (the
 # merge sealed the last open slot and the point reaped), rewindPointFiles=1
 # unlistedRewindPointFiles=1 (the reaped point's quicksave is released for a later
-# collection, design-load-restores-the-save.md 4.5).
+# collection, design-load-restores-the-save.md 4.5). The two file facets count either stored
+# name, <rpId>.sfs or <rpId>.sfs.gz (design-recorder-format-step.md 8.6.3); this lane's B9
+# point is injected plain, so the readings above stand.
 [expectations.rewind]
 gating        = true
 supersedeRows = { min = 1, max = 1 }

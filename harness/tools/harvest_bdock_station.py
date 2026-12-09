@@ -77,11 +77,14 @@ Stdlib only; ASCII only; no em dashes.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import os
 import re
 import shutil
+import struct
 import sys
+import zlib
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS_ROOT = os.path.dirname(_HERE)                       # harness/
@@ -252,6 +255,48 @@ def rewind_point_quicksaves(save_dir: str):
                   if os.path.isfile(os.path.join(rp_dir, n)))
 
 
+# A Re-Fly point Parsek stores compressed is `<rpId>.sfs.gz`: a standard gzip of
+# the exact bytes KSP wrote (`RewindFileContainer`, design-recorder-format-step.md
+# 8.2). Read as text it matches nothing, so the scrub must decode it first or it
+# would leave the install path in Args untouched.
+COMPRESSED_SUFFIX = ".gz"
+
+
+def is_compressed_point(path: str) -> bool:
+    return path.lower().endswith(COMPRESSED_SUFFIX)
+
+
+def encode_point_gzip(plain: bytes) -> bytes:
+    """A standard gzip of `plain` with the header `RewindFileContainer.Encode`
+    writes (`1f 8b 08 00`, mtime 0, XFL 0, OS 255), one raw Deflate stream, then
+    CRC-32 and length mod 2^32. Deterministic, so a re-harvest of the same bytes
+    commits the same file. The Deflate bytes need not match .NET's: the reader
+    inflates any valid stream."""
+    comp = zlib.compressobj(9, zlib.DEFLATED, -15)
+    body = comp.compress(plain) + comp.flush()
+    header = bytes((0x1F, 0x8B, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0xFF))
+    trailer = struct.pack("<II", zlib.crc32(plain) & 0xFFFFFFFF,
+                          len(plain) & 0xFFFFFFFF)
+    return header + body + trailer
+
+
+def read_point_bytes(path: str) -> bytes:
+    """The plain bytes of a stored point: decoded when compressed (the CRC and
+    length are checked by `gzip`), verbatim otherwise. An undecodable compressed
+    point raises SystemExit: the harvest cannot scrub what it cannot read, and
+    committing it unscrubbed could publish the operator's install path."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if not is_compressed_point(path):
+        return data
+    try:
+        return gzip.decompress(data)
+    except (OSError, EOFError, zlib.error) as exc:
+        raise SystemExit("harvest: cannot decode the compressed RewindPoint %s (%s); "
+                         "refusing to commit a point the scrub cannot read"
+                         % (os.path.basename(path), exc))
+
+
 def strip_rewind_point_hints(save_dir: str, write: bool):
     """Apply `strip_rewind_save_hints` and `scrub_env_launch_args` to every RewindPoint quicksave under
     `save_dir`. Returns (cleared, leftovers) summed over the files, each leftover
@@ -259,18 +304,23 @@ def strip_rewind_point_hints(save_dir: str, write: bool):
     refusal gate uses; `write=True` rewrites only the files that changed.
 
     The bytes go through latin-1, which round-trips every byte, so a rewritten
-    quicksave is byte-identical to its source everywhere but the cleared values."""
+    quicksave is byte-identical to its source everywhere but the cleared values.
+    A compressed point (`*.gz`) is decoded, scrubbed and written back as a
+    standard gzip of the scrubbed bytes (`encode_point_gzip`); one that does not
+    decode stops the harvest (`read_point_bytes`)."""
     total, leftovers = 0, []
     for path in rewind_point_quicksaves(save_dir):
-        with open(path, "rb") as fh:
-            text = fh.read().decode("latin-1")
+        text = read_point_bytes(path).decode("latin-1")
         new_text, cleared, left = strip_rewind_save_hints(text)
         new_text, scrubbed = scrub_env_launch_args(new_text)
         total += cleared
         leftovers.extend("%s:%s" % (os.path.basename(path), l) for l in left)
         if write and (cleared or scrubbed):
+            out = new_text.encode("latin-1")
+            if is_compressed_point(path):
+                out = encode_point_gzip(out)
             with open(path, "wb") as fh:
-                fh.write(new_text.encode("latin-1"))
+                fh.write(out)
     return total, leftovers
 
 

@@ -114,5 +114,63 @@ namespace Parsek.Tests.Analyzer.Rules
 
             Assert.DoesNotContain(findings, f => f.Level == VerdictLevel.Fail);
         }
+            private static Recording SectionedRecording(string id, int layout)
+        {
+            var frames = new List<TrajectoryPoint> { P(100, 0, 0, 1000), P(110, 0.01, 0.02, 1500) };
+            var rec = new Recording
+            {
+                RecordingId = id,
+                RecordingFormatVersion = layout,
+                Points = new List<TrajectoryPoint>(frames),
+                TrackSections = new List<TrackSection>
+                {
+                    new TrackSection
+                    {
+                        environment = SegmentEnvironment.Atmospheric, referenceFrame = ReferenceFrame.Absolute,
+                        source = TrackSectionSource.Active, startUT = 100, endUT = 110, sampleRateHz = 10f,
+                        frames = frames, checkpoints = new List<OrbitSegment>(),
+                    },
+                },
+                PartEvents = new List<PartEvent>
+                {
+                    new PartEvent { ut = 105, partPersistentId = 100000, eventType = PartEventType.Decoupled, partName = "decoupler" },
+                },
+            };
+            return rec;
+        }
+
+        // Guards (design-recorder-format-step.md 4.1, 5.5): a row-layout (1) and a column-layout
+        // (2) recording each round-trip in their own layout, and the cross check finds the two
+        // layouts bit-equal -> no FAIL, no WARN. Fails if the trajectory seam writes the build's
+        // current layout instead of the recording's own (layout-drift), or if the v1 and v2
+        // codecs disagree on any point.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void EachLayout_RoundTripsInItsOwnLayout_AndAgreesWithTheOther(int layout)
+        {
+            Recording rec = SectionedRecording("layout" + layout, layout);
+
+            List<Finding> findings = Run(ModelWith(rec));
+
+            Assert.DoesNotContain(findings, f => f.Level == VerdictLevel.Fail);
+            Assert.DoesNotContain(findings, f => f.Level == VerdictLevel.Warn);
+            Assert.Equal(layout, rec.RecordingFormatVersion);
+        }
+
+        // Guards: a model with both layouts side by side (the mixed save the bump produces) is
+        // clean, and the model recordings keep their own numbers (the rule never relabels).
+        [Fact]
+        public void MixedLayouts_AreBothClean_AndKeepTheirNumbers()
+        {
+            Recording v1 = SectionedRecording("mix1", 1);
+            Recording v2 = SectionedRecording("mix2", 2);
+
+            List<Finding> findings = Run(ModelWith(v1, v2));
+
+            Assert.DoesNotContain(findings, f => f.Level == VerdictLevel.Fail || f.Level == VerdictLevel.Warn);
+            Assert.Equal(1, v1.RecordingFormatVersion);
+            Assert.Equal(2, v2.RecordingFormatVersion);
+        }
     }
 }

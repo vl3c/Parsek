@@ -238,6 +238,16 @@ count = { min = 9, max = 9 }
 # merge ends it.
 required = [
   "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
+  # THE COMPRESSED POINT (design-recorder-format-step.md 8.6, 10.4; NOT FLOWN with these two
+  # tokens): the split's point is stored as <rpId>.sfs.gz, and the Re-Fly expands that same
+  # point (backreference) into the staging copy LoadGame reads, after a whole-file check.
+  # NEEDS RECORDING LAYOUT 2 UNDER IT: ruling R10 keeps a point plain while any slot names a
+  # layout-1 recording (RewindPointPlainRule.FirstLayoutOlderBuildsHoldInert = 2), and before
+  # step 3 (the bump, PR 3103) every new recording is layout 1, so on the step 5 branch alone
+  # this point is written `kept plain`. The pin stays compressed: the lane is flown on main,
+  # where step 3 lands first.
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) [\\s\\S]*?\\[RewindSave\\] Wrote rp=\\1 path=Parsek/RewindPoints[\\\\/]\\1\\.sfs\\.gz bytes=[1-9][0-9]* raw=[1-9][0-9]*",
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=(rp_[0-9a-f]{32}) [\\s\\S]*?Rewind point expanded: rp=\\1 stored=[0-9]+ raw=[0-9]+ crc=ok",
   # RE-PINNED 2026-11-24, NOT RE-FLOWN, off `2026-11-24_0416` (this token its only miss, every
   # later token met): the dropped core now ends Destroyed at its predicted impact (UT 332.9;
   # todo ABANDONED-STAGE-D1, ruling Q1b), so the classifier's Destroyed branch answers
@@ -285,6 +295,10 @@ forbidden = [
   # The re-fly must not have been refused by the future gate: the watcher's replay is
   # what carries the clock past the split, and a refusal here means it did not.
   "refly-gate This separation is in your future",
+  # The load sweep over the compressed point (the cold F9 and every later load) finds its
+  # <rpId>.sfs.gz: a sweep blind to that name would conclude the open slots and reap it.
+  "Missing rewind-point quicksave concluded",
+  "Rewind point damaged: ",
 ]
 
 # ARMED 2026-09-24 off the reading run `2026-09-23_2147` (saveParse rewindPoints 1,
