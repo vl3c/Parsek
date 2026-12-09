@@ -1485,6 +1485,11 @@ namespace Parsek.Display
                 // (ShouldForwardDrawCurrentArc, read in the draw pass, after the placement pass has
                 // decided this frame). 0 = an arc drawn unconditionally.
                 public uint currentArcPid;
+                // For a currentArcPid arc only: the member's recording id and the arc set's cache
+                // key, so the draw pass logs the arc's clip and its painted publish when it draws it
+                // (the decide pass does neither for it: IsRunArcDecidedAtSelection).
+                public string memberRecordingId;
+                public string arcCacheKey;
             }
             private readonly List<PendingForwardArcDraw> pendingForwardArcs =
                 new List<PendingForwardArcDraw>();
@@ -2727,6 +2732,16 @@ namespace Parsek.Display
                         continue;
                     if (fp.arcIndex < 0 || fp.arcIndex >= fset.arcs.Length) continue;
                     var arc = fset.arcs[fp.arcIndex];
+                    if (fp.currentArcPid != 0u && fp.memberRecordingId != null)
+                    {
+                        // Drawn on a held line: the clip line and the painted publish the decide
+                        // pass leaves to this pass for the head's own arc.
+                        if (fp.drawStartIndex > 0)
+                            LogForwardArcClipped(fp.memberRecordingId, fp.arcCacheKey, fp.arcIndex, arc,
+                                fp.drawStartIndex);
+                        if (MapRenderTrace.IsEnabled)
+                            GhostMapPresence.NotePaintedRecordingLine(fp.memberRecordingId);
+                    }
                     // A stay ellipse (3.5) is counted apart: count= stays the run arcs' reading.
                     if (DrawForwardArc(
                             fwdScene, ref arc, pendingTargetLayer, frame,
@@ -3860,15 +3875,23 @@ namespace Parsek.Display
                                 // the UTs taken at sampling; an arc ahead draws whole.
                                 int drawStart = DecideForwardArcDrawStart(
                                     mapGroup.Group != null, fset.arcs[a].sampleUTs, headUT);
+                                uint pendingPid = DecidePendingCurrentArcPid(
+                                    currentArcPid, fset.arcs[a].startUT, fset.arcs[a].endUT, headUT);
+                                bool decidedNow = IsRunArcDecidedAtSelection(pendingPid);
                                 pendingForwardArcs.Add(new PendingForwardArcDraw
                                 {
                                     recordingId = dictKey,
                                     arcIndex = a,
                                     drawStartIndex = drawStart,
                                     drawEndIndex = -1,
-                                    currentArcPid = IsHeadOnArc(fset.arcs[a].startUT, fset.arcs[a].endUT, headUT)
-                                        ? currentArcPid : 0u,
+                                    currentArcPid = pendingPid,
+                                    memberRecordingId = decidedNow ? null : member.rec.RecordingId,
+                                    arcCacheKey = decidedNow ? null : cacheKey,
                                 });
+                                // The head's own arc of a map vessel is the stock line's unless the
+                                // draw pass finds that line held this frame: it is counted, clip-logged
+                                // and published there, only when drawn.
+                                if (!decidedNow) continue;
                                 if (drawStart > 0)
                                     LogForwardArcClipped(member.rec.RecordingId, cacheKey, a, fset.arcs[a], drawStart);
                                 frameForwardArcs++;
