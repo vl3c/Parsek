@@ -205,6 +205,74 @@ namespace Parsek.Tests
             Assert.Contains(plan.skipped, s => s.Contains("no light controller"));
         }
 
+        // The legacy Illuminator Mk2 (todo GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT): its
+        // TEMPLATE sets no overrideParentTransform, so Waterfall reads the shared template
+        // node's parentName as it stands when the part starts.
+        private static ConfigNode NoOverrideModule()
+        {
+            ConfigNode module = SweSpotlightModule();
+            module.GetNode("TEMPLATE").RemoveValue("overrideParentTransform");
+            return module;
+        }
+
+        [Fact]
+        public void ParseModule_StampsEachTemplateEffectsPlaceAndOverride()
+        {
+            ConfigNode library = SweSpotlightTemplate();
+            WaterfallLightFxPartPlan over = WaterfallLightFxPlan.ParseModule(SweSpotlightModule(), n => library);
+            Assert.Equal("stock-spotlight-1", over.effects[0].templateName);
+            Assert.Equal(0, over.effects[0].templateEffectIndex);
+            Assert.Equal(1, over.effects[1].templateEffectIndex);
+            Assert.True(over.effects[0].parentOverridden);
+
+            WaterfallLightFxPartPlan plain = WaterfallLightFxPlan.ParseModule(NoOverrideModule(), n => library);
+            Assert.False(plain.effects[0].parentOverridden);
+            Assert.Equal("Spot", plain.effects[0].parentName);
+
+            ConfigNode module = SweSpotlightModule();
+            module.RemoveNodes("TEMPLATE");
+            var e = module.AddNode(Effect("glow", "spotlight", "Waterfall/FX/fx-billboard-generic-1", "Billboard"));
+            e.AddNode(FloatModifier("light", "Billboard", "REPLACE", "0 0", "1 1"));
+            WaterfallEffectPlan own = WaterfallLightFxPlan.ParseModule(module, n => null).effects[0];
+            Assert.Null(own.templateName);
+            Assert.Equal(-1, own.templateEffectIndex);
+        }
+
+        [Fact]
+        public void ResolveLiveParentName_NoOverride_ReadsTheSharedTemplateNodeNow()
+        {
+            ConfigNode library = SweSpotlightTemplate();
+            WaterfallLightFxPartPlan plan = WaterfallLightFxPlan.ParseModule(NoOverrideModule(), n => library);
+            Func<string, ConfigNode> find = n => n == "stock-spotlight-1" ? library : null;
+            Assert.Equal("Spot", WaterfallLightFxPlan.ResolveLiveParentName(plan.effects[0], find));
+
+            // A ground light's overrideParentTransform = spotlight, written into the shared node
+            // by Waterfall when that part started.
+            foreach (ConfigNode fx in library.GetNodes("EFFECT")) fx.SetValue("parentName", "spotlight");
+            Assert.Equal("spotlight", WaterfallLightFxPlan.ResolveLiveParentName(plan.effects[0], find));
+            Assert.Equal("spotlight", WaterfallLightFxPlan.ResolveLiveParentName(plan.effects[1], find));
+            Assert.Equal("Spot", plan.effects[0].parentName);
+        }
+
+        [Fact]
+        public void ResolveLiveParentName_OverriddenModuleOrMissing_KeepsThePlannedName()
+        {
+            ConfigNode library = SweSpotlightTemplate();
+            WaterfallLightFxPartPlan over = WaterfallLightFxPlan.ParseModule(SweSpotlightModule(), n => library);
+            foreach (ConfigNode fx in library.GetNodes("EFFECT")) fx.SetValue("parentName", "elsewhere");
+            Assert.Equal("spotlight", WaterfallLightFxPlan.ResolveLiveParentName(over.effects[0], n => library));
+
+            WaterfallLightFxPartPlan plain = WaterfallLightFxPlan.ParseModule(NoOverrideModule(), n => SweSpotlightTemplate());
+            WaterfallEffectPlan beam = plain.effects[0];
+            Assert.Equal("Spot", WaterfallLightFxPlan.ResolveLiveParentName(beam, n => null));
+            Assert.Equal("Spot", WaterfallLightFxPlan.ResolveLiveParentName(beam, null));
+            Assert.Equal("Spot", WaterfallLightFxPlan.ResolveLiveParentName(beam, n => new ConfigNode("EFFECTTEMPLATE")));
+            ConfigNode blank = SweSpotlightTemplate();
+            blank.GetNodes("EFFECT")[0].RemoveValue("parentName");
+            Assert.Equal("Spot", WaterfallLightFxPlan.ResolveLiveParentName(beam, n => blank));
+            Assert.Null(WaterfallLightFxPlan.ResolveLiveParentName(null, n => library));
+        }
+
         [Fact]
         public void ParseModule_MissingTemplate_IsSkippedWithItsName()
         {
