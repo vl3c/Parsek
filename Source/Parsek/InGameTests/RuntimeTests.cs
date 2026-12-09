@@ -8803,7 +8803,11 @@ namespace Parsek.InGameTests
 
             foreach (var rec in RecordingStore.CommittedRecordings)
             {
-                if (rec == null || rec.RecordingFormatVersion != RecordingStore.CurrentRecordingFormatVersion || string.IsNullOrEmpty(rec.RecordingId))
+                // Each recording keeps its own layout (design-recorder-format-step.md 4.1), so
+                // the cell checks every recording in a layout this build reads, not only the
+                // current one.
+                if (rec == null || !TrajectorySidecarBinary.IsSupportedBinaryVersion(rec.RecordingFormatVersion)
+                    || string.IsNullOrEmpty(rec.RecordingId))
                     continue;
 
                 // Recordings with no trajectory points have no .prec sidecar on disk — structural
@@ -8831,7 +8835,7 @@ namespace Parsek.InGameTests
                     RecordingSidecarStore.IsAcceptableSidecarVersionLag(probe.FormatVersion, rec.RecordingFormatVersion),
                     $"Current-format recording '{rec.RecordingId}' fails the probe/recording " +
                     $"version contract: on-disk binary version {probe.FormatVersion} vs " +
-                    $"in-memory recording format version {rec.RecordingFormatVersion}. Current v0 files must match exactly.");
+                    $"in-memory recording format version {rec.RecordingFormatVersion}. A file must name its recording's own layout.");
                 InGameAssert.IsTrue(probe.FormatVersion <= RecordingStore.CurrentRecordingFormatVersion,
                     $"Current-format recording '{rec.RecordingId}' has on-disk binary version " +
                     $"{probe.FormatVersion}; latest known schema is " +

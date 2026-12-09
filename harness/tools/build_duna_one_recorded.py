@@ -472,6 +472,12 @@ def _sparse_field_bytes(list_flags: int, point_flags: int,
     return size if point_flags & override_bit else 0
 
 
+# The PSK0 layout `read_prec_sections` models: one uncompressed row per point
+# (`TrajectorySidecarBinary.V1FormatVersion`). A recording keeps its own layout,
+# so a recording made by a later build may be format 2.
+PSK0_ROW_LAYOUT_FORMAT = 1
+
+
 def read_prec_sections(blob: bytes) -> Tuple[int, List[dict]]:
     """(offset of the TrackSection count int32, one dict per section).
 
@@ -482,7 +488,15 @@ def read_prec_sections(blob: bytes) -> Tuple[int, List[dict]]:
     if blob[:4] != b"PSK0":
         raise SystemExit("not a PSK0 trajectory sidecar")
     r.i = 4
-    r.i32()                                       # formatVersion
+    format_version = r.i32()
+    if format_version != PSK0_ROW_LAYOUT_FORMAT:
+        # Format 2 (design-recorder-format-step.md 5.1) is one compressed body: no
+        # byte offset this walker computes means anything inside it, so a splice
+        # would corrupt the fixture. Refuse by name instead of walking it.
+        raise SystemExit(
+            "PSK0 formatVersion %d: this reader walks only the format-%d row layout; "
+            "a format-2 .prec is compressed and cannot be spliced"
+            % (format_version, PSK0_ROW_LAYOUT_FORMAT))
     r.i32()                                       # recordingSchemaGeneration
     r.i32()                                       # sidecarEpoch
     r.string()                                    # recordingId

@@ -680,6 +680,20 @@ namespace Parsek
                 logSample: true);
         }
 
+        /// <summary>
+        /// The trajectory layout of the tree recording a recorder's samples are appended to: the
+        /// samples take that recording's layout (design-recorder-format-step.md 4.3), so the
+        /// RELATIVE sample lines print its own number. The current number when the tree holds no
+        /// such recording yet (a new recording takes the current layout). Pure over the tree.
+        /// </summary>
+        internal static int ResolveTargetRecordingFormatVersion(RecordingTree tree, string recordingId)
+        {
+            if (tree?.Recordings != null && !string.IsNullOrEmpty(recordingId)
+                && tree.Recordings.TryGetValue(recordingId, out Recording target) && target != null)
+                return target.RecordingFormatVersion;
+            return RecordingStore.CurrentRecordingFormatVersion;
+        }
+
         private bool ApplyRelativeOffsetForAnchorPose(
             ref TrajectoryPoint point,
             Vessel v,
@@ -692,7 +706,6 @@ namespace Parsek
             if (v == null || string.IsNullOrWhiteSpace(anchorRecordingId))
                 return false;
 
-            int recordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
             Vector3d offset;
             if (!TryResolveAbsolutePointWorldForRelativeOffset(
                     point,
@@ -754,6 +767,8 @@ namespace Parsek
 
             if (logSample)
             {
+                int recordingFormatVersion = ResolveTargetRecordingFormatVersion(
+                    ActiveTree, ActiveTree?.ActiveRecordingId);
                 ParsekLog.VerboseRateLimited("Anchor", "relative-offset",
                     $"RELATIVE sample: contract=anchor-local " +
                     $"version={recordingFormatVersion} dx={offset.x:F2} dy={offset.y:F2} dz={offset.z:F2} " +

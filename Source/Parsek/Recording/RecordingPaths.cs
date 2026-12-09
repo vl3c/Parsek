@@ -151,6 +151,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The stored Rewind-to-Launch save for a base name (design-recorder-format-step.md
+        /// 8.3): <c>Parsek/Saves/&lt;name&gt;.sfs.gz</c> when it exists, else
+        /// <c>Parsek/Saves/&lt;name&gt;.sfs</c> when it exists, else null (also for an empty
+        /// name or no save context). Every reader of a launch save resolves through this.
+        /// </summary>
+        internal static string ResolveRewindSavePath(string saveFileName)
+        {
+            if (string.IsNullOrEmpty(saveFileName))
+                return null;
+            string plainPath = ResolveSaveScopedPath(BuildRewindSaveRelativePath(saveFileName));
+            return RewindFileContainer.ResolveExisting(plainPath);
+        }
+
+        /// <summary>
         /// Relative path to the <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c>
         /// quicksave file for a given <see cref="RewindPoint"/> id. Input is
         /// validated through <see cref="ValidateRecordingId"/> to reject path
@@ -165,6 +179,22 @@ namespace Parsek
         }
 
         internal const string RewindPointsSubdir = "Parsek/RewindPoints";
+
+        /// <summary>
+        /// The stored quicksave of a Re-Fly point (design-recorder-format-step.md 8.6.2): the
+        /// record keeps the logical <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> name, and the
+        /// file on disk is <c>&lt;rpId&gt;.sfs.gz</c> when it exists, else <c>&lt;rpId&gt;.sfs</c>
+        /// when it exists, else null (also for a point with no quicksave name or no save
+        /// context). Every reader of a point's file resolves through this. It takes the
+        /// record's quicksave name, not the point: a RewindPoint reference here pulls
+        /// RecordingPaths and its callers into the architecture type knot.
+        /// </summary>
+        internal static string ResolveRewindPointQuicksavePath(string quicksaveFilename)
+        {
+            if (string.IsNullOrEmpty(quicksaveFilename))
+                return null;
+            return RewindFileContainer.ResolveExisting(ResolveSaveScopedPath(quicksaveFilename));
+        }
 
         /// <summary>
         /// Ensures <c>saves/&lt;save&gt;/Parsek/RewindPoints/</c> exists; returns

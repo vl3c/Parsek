@@ -15,6 +15,12 @@ Not released yet.
 
 ### Changed
 
+- **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
+  them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
+- **Rewind-to-Launch saves made from now on take about a tenth of the space.** An older Parsek
+  cannot rewind to a launch saved after the update. (RECORDER-FORMAT-STEP)
+- **Re-Fly points saved from now on take about a tenth of the space.** An older Parsek cannot
+  Re-Fly a separation saved after the update. (RECORDER-FORMAT-STEP)
 - **Cheat teleports now ask first and take the game off the Parsek timeline;** load the return
   save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
@@ -94,6 +100,10 @@ Not released yet.
 
 ### Fixed
 
+- **A flight saved just before leaving the scene is no longer stored twice on disk,** unless it
+  was left still falling; new flights only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
+- **An EVA from a high orbit no longer logs a false position-jump warning** for the ship and the
+  kerbal; the recordings were already smooth. (EVA-HANDOFF-BOUNDARY-JUMP)
 - **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
   only the ground below differs. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **A kerbal left floating on EVA when you leave the flight is no longer deleted at the next**

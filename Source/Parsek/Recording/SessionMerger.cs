@@ -598,12 +598,19 @@ namespace Parsek
                             inputSections,
                             mergedSections[i - 1],
                             mergedSections[i]);
+                    // The body-fixed speed explains only a jump measured body-fixed; an
+                    // anchor-local jump is motion relative to the anchor.
+                    double bodyFixedSpeed = double.NaN;
+                    if (i > 0 && IsBodyFixedMeasurementBranch(measurement.Branch))
+                        TryEstimateBodyFixedSpeed(
+                            mergedSections[i - 1], mergedSections[i], out bodyFixedSpeed);
                     ClassifyBoundaryDiscontinuity(
                         i > 0 ? mergedSections[i - 1] : default(TrackSection),
                         mergedSections[i],
                         i > 0,
                         disc,
                         saveLoadTeleport,
+                        bodyFixedSpeed,
                         out double dt, out double expectedM, out string cause);
                     double logDt = SanitizeMeasurementDt(dt);
                     string ratio = FormatBoundaryDiscontinuityRatio(disc, expectedM);
@@ -616,6 +623,7 @@ namespace Parsek
                         $"dt={logDt.ToString("F2", ic)}s " +
                         $"expectedFromVel={expectedM.ToString("F2", ic)}m " +
                         $"ratio={ratio} " +
+                        $"bodyFixedSpeed={(IsFinite(bodyFixedSpeed) ? bodyFixedSpeed.ToString("F1", ic) : "n/a")}m/s " +
                         $"cause={cause}";
                     if (IsDesignedBoundaryDiscontinuityCause(cause))
                         ParsekLog.Info(Tag, discontinuityLine);
@@ -684,6 +692,29 @@ namespace Parsek
             bool looksLikeSaveLoadTeleport,
             out double dtSeconds, out double expectedMeters, out string cause)
         {
+            ClassifyBoundaryDiscontinuity(
+                prev, next, hasPrev, discMeters, looksLikeSaveLoadTeleport,
+                bodyFixedSpeedMps: double.NaN,
+                out dtSeconds, out expectedMeters, out cause);
+        }
+
+        /// <summary>
+        /// Same classification, with the vessel's body-fixed speed measured from its own
+        /// samples (<see cref="TryEstimateBodyFixedSpeed"/>) as a second explanation of the
+        /// jump. The jump is measured in body-fixed lat / lon / alt, while a point's
+        /// velocity is KSP's world-frame velocity, which is inertial above the body's
+        /// inverse-rotation altitude (100 km on Kerbin): there the body-fixed motion is
+        /// the inertial velocity minus the frame's rotation, about 3 km/s at 10000 km on
+        /// Kerbin against a 330 m/s orbital velocity, so the velocity alone reads a moving
+        /// vessel as a jump (todo EVA-HANDOFF-BOUNDARY-JUMP). The expected distance is the
+        /// larger of the two speeds times dt. NaN = no body-fixed speed known, which is the
+        /// velocity-only classification the unrecorded-gap heal uses. Pure.
+        /// </summary>
+        internal static void ClassifyBoundaryDiscontinuity(
+            TrackSection prev, TrackSection next, bool hasPrev, float discMeters,
+            bool looksLikeSaveLoadTeleport, double bodyFixedSpeedMps,
+            out double dtSeconds, out double expectedMeters, out string cause)
+        {
             dtSeconds = 0.0;
             expectedMeters = 0.0;
             cause = "no-prev";
@@ -721,6 +752,8 @@ namespace Parsek
                 (double)lastPrev.velocity.x * lastPrev.velocity.x +
                 (double)lastPrev.velocity.y * lastPrev.velocity.y +
                 (double)lastPrev.velocity.z * lastPrev.velocity.z);
+            if (IsFinite(bodyFixedSpeedMps) && bodyFixedSpeedMps > vMag)
+                vMag = bodyFixedSpeedMps;
             double dtAbs = Math.Abs(dtSeconds);
             expectedMeters = vMag * dtAbs;
 
@@ -746,6 +779,114 @@ namespace Parsek
                 cause = "save-load-teleport";
             else
                 cause = "sample-skip";
+        }
+
+        // Two samples closer than this in UT carry no usable speed (a duplicate-UT pair
+        // at a section seam); two further apart than this span more than one sampling
+        // interval and would average over a burn.
+        internal const double BodyFixedSpeedMinDtSeconds = 1e-4;
+        internal const double BodyFixedSpeedMaxDtSeconds = 1.0;
+
+        /// <summary>
+        /// The vessel's body-fixed speed at a boundary, read from its own samples: the last
+        /// two body-fixed samples of <paramref name="prev"/> and the first two of
+        /// <paramref name="next"/> (an Absolute section's frames, a Relative section's
+        /// body-fixed shadow), each pair on one body, finite and between
+        /// <see cref="BodyFixedSpeedMinDtSeconds"/> and <see cref="BodyFixedSpeedMaxDtSeconds"/>
+        /// apart; the larger of the two readings. False when neither side has such a pair.
+        /// Pure.
+        /// </summary>
+        internal static bool TryEstimateBodyFixedSpeed(
+            TrackSection prev, TrackSection next, out double speedMps)
+        {
+            speedMps = double.NaN;
+            bool found = false;
+            double best = 0.0;
+            if (TryBodyFixedSpeedFromSection(prev, fromEnd: true, out double prevSpeed))
+            {
+                best = prevSpeed;
+                found = true;
+            }
+            if (TryBodyFixedSpeedFromSection(next, fromEnd: false, out double nextSpeed)
+                && (!found || nextSpeed > best))
+            {
+                best = nextSpeed;
+                found = true;
+            }
+            if (found)
+                speedMps = best;
+            return found;
+        }
+
+        private static bool TryBodyFixedSpeedFromSection(
+            TrackSection section, bool fromEnd, out double speedMps)
+        {
+            speedMps = double.NaN;
+            List<TrajectoryPoint> points;
+            if (section.referenceFrame == ReferenceFrame.Absolute)
+                points = section.frames;
+            else if (section.referenceFrame == ReferenceFrame.Relative)
+                points = section.bodyFixedFrames;
+            else
+                return false;
+            if (points == null || points.Count < 2)
+                return false;
+
+            int anchor = fromEnd ? points.Count - 1 : 0;
+            int step = fromEnd ? -1 : 1;
+            TrajectoryPoint a = points[anchor];
+            if (!IsFinite(a.ut))
+                return false;
+            for (int i = anchor + step; i >= 0 && i < points.Count; i += step)
+            {
+                TrajectoryPoint b = points[i];
+                if (!IsFinite(b.ut))
+                    return false;
+                double dt = Math.Abs(a.ut - b.ut);
+                if (dt < BodyFixedSpeedMinDtSeconds)
+                    continue;
+                if (dt > BodyFixedSpeedMaxDtSeconds)
+                    return false;
+                double dist = BodyFixedDistanceMeters(a, b);
+                if (!IsFinite(dist))
+                    return false;
+                speedMps = dist / dt;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>True for the measurement branches that read a jump in body-fixed
+        /// lat / lon / alt (<c>absolute</c>, <c>body-fixed-primary</c>). Pure.</summary>
+        internal static bool IsBodyFixedMeasurementBranch(string branch)
+        {
+            return string.Equals(branch, "absolute", StringComparison.Ordinal)
+                || string.Equals(branch, "body-fixed-primary", StringComparison.Ordinal);
+        }
+
+        // The same body-fixed distance MeasureBodyFixedBoundary measures a jump with, with
+        // the longitude step wrapped across +/-180; NaN for points on two bodies or with a
+        // non-finite coordinate.
+        private static double BodyFixedDistanceMeters(TrajectoryPoint a, TrajectoryPoint b)
+        {
+            if (!string.IsNullOrEmpty(a.bodyName)
+                && !string.IsNullOrEmpty(b.bodyName)
+                && !string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal))
+                return double.NaN;
+            if (!IsFinite(a.latitude) || !IsFinite(a.longitude) || !IsFinite(a.altitude)
+                || !IsFinite(b.latitude) || !IsFinite(b.longitude) || !IsFinite(b.altitude))
+                return double.NaN;
+            double dAlt = b.altitude - a.altitude;
+            double bodyRadius = GetBodyRadius(a.bodyName);
+            double dLat = (b.latitude - a.latitude) * Math.PI / 180.0;
+            double dLonDeg = b.longitude - a.longitude;
+            dLonDeg -= 360.0 * Math.Round(dLonDeg / 360.0);
+            double dLon = dLonDeg * Math.PI / 180.0;
+            double avgLat = (b.latitude + a.latitude) * 0.5 * Math.PI / 180.0;
+            double r = bodyRadius + (b.altitude + a.altitude) * 0.5;
+            double dNorth = dLat * r;
+            double dEast = dLon * r * Math.Cos(avgLat);
+            return Math.Sqrt(dNorth * dNorth + dEast * dEast + dAlt * dAlt);
         }
 
         internal static bool LooksLikeSaveLoadTeleportBoundary(
@@ -835,9 +976,37 @@ namespace Parsek
             {
                 TrackSection current = sorted[i];
 
-                // Skip sections with zero or negative duration
+                // Skip sections with zero or negative duration. A zero-duration section
+                // whose frames continue the adjacent compatible section (the final sample
+                // a stop takes after a save-seam reopen) keeps them in that section;
+                // dropping them would leave the sample only in the flat list.
                 if (current.endUT <= current.startUT)
                 {
+                    // A section of another source starting at this UT already covers the
+                    // instant, and its boundary has its own measurement and heal
+                    // (HealBackgroundActiveUnrecordedGapBoundaries): folding would put a
+                    // second sample at the same UT on the other side of that boundary.
+                    if (HasOtherSourceSectionStartingAt(sorted, i))
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"ResolveOverlaps: skipping zero-duration section at ut={current.startUT.ToString("F2", ic)} " +
+                            $"source={current.source} reason=other-source-section-starts-here");
+                        continue;
+                    }
+
+                    if (TryFoldZeroDurationSectionFrames(
+                            output, current,
+                            out int foldTargetIndex, out int foldedFrames, out int foldedBodyFixedFrames))
+                    {
+                        TrackSection foldTarget = output[foldTargetIndex];
+                        ParsekLog.Verbose(Tag,
+                            $"ResolveOverlaps: folded zero-duration section at ut={current.startUT.ToString("F2", ic)} " +
+                            $"source={current.source} ref={current.referenceFrame} into section " +
+                            $"[{foldTarget.startUT.ToString("F2", ic)},{foldTarget.endUT.ToString("F2", ic)}] " +
+                            $"frames=+{foldedFrames} bodyFixedFrames=+{foldedBodyFixedFrames}");
+                        continue;
+                    }
+
                     ParsekLog.Verbose(Tag,
                         $"ResolveOverlaps: skipping zero-duration section at ut={current.startUT.ToString("F2", ic)} " +
                         $"source={current.source}");
@@ -973,6 +1142,168 @@ namespace Parsek
                 $"ResolveOverlaps: input={sections.Count} output={output.Count}");
 
             return output;
+        }
+
+        /// <summary>
+        /// Moves the frames of a zero-duration Absolute / Relative section that lie after
+        /// the last frame of the section it continues into that section. The target is an
+        /// output section that ends where the zero-duration section starts and has the same
+        /// source, reference frame, environment, anchor and frame body. Only frames inside
+        /// the target's span are moved (the boundary seed, a copy of the target's last
+        /// frame, is not). Relative body-fixed frames move the same way when the target
+        /// carries them. Returns false, leaving the output untouched, when there is no such
+        /// target or no frame to move; the caller then drops the section as before.
+        /// Boundary seams keep their own contract and are never folded.
+        /// </summary>
+        internal static bool TryFoldZeroDurationSectionFrames(
+            List<TrackSection> output,
+            TrackSection zeroDuration,
+            out int targetIndex,
+            out int foldedFrames,
+            out int foldedBodyFixedFrames)
+        {
+            targetIndex = -1;
+            foldedFrames = 0;
+            foldedBodyFixedFrames = 0;
+
+            if (output == null
+                || zeroDuration.isBoundarySeam
+                || (zeroDuration.referenceFrame != ReferenceFrame.Absolute
+                    && zeroDuration.referenceFrame != ReferenceFrame.Relative)
+                || zeroDuration.frames == null
+                || zeroDuration.frames.Count == 0)
+            {
+                return false;
+            }
+
+            for (int j = 0; j < output.Count; j++)
+            {
+                TrackSection target = output[j];
+                if (target.source != zeroDuration.source
+                    || target.referenceFrame != zeroDuration.referenceFrame
+                    || target.environment != zeroDuration.environment
+                    || target.anchorVesselId != zeroDuration.anchorVesselId
+                    || !string.Equals(target.anchorRecordingId, zeroDuration.anchorRecordingId, StringComparison.Ordinal)
+                    || target.isBoundarySeam
+                    || target.startUT >= zeroDuration.startUT
+                    || Math.Abs(target.endUT - zeroDuration.startUT) > BoundaryPointUtTolerance
+                    || target.frames == null
+                    || target.frames.Count == 0)
+                {
+                    continue;
+                }
+
+                TrajectoryPoint last = target.frames[target.frames.Count - 1];
+                List<TrajectoryPoint> addFrames = CollectContinuingFrames(
+                    zeroDuration.frames, last.ut, target.endUT, last.bodyName);
+                if (addFrames.Count == 0)
+                    return false;
+
+                List<TrajectoryPoint> addBodyFixed = null;
+                if (target.referenceFrame == ReferenceFrame.Relative
+                    && target.bodyFixedFrames != null
+                    && target.bodyFixedFrames.Count > 0
+                    && zeroDuration.bodyFixedFrames != null)
+                {
+                    TrajectoryPoint lastBodyFixed = target.bodyFixedFrames[target.bodyFixedFrames.Count - 1];
+                    addBodyFixed = CollectContinuingFrames(
+                        zeroDuration.bodyFixedFrames, lastBodyFixed.ut, target.endUT, lastBodyFixed.bodyName);
+                }
+
+                // Copy before appending: the input sections' lists belong to the source recording.
+                target.frames = new List<TrajectoryPoint>(target.frames);
+                target.frames.AddRange(addFrames);
+                foldedFrames = addFrames.Count;
+                if (addBodyFixed != null && addBodyFixed.Count > 0)
+                {
+                    target.bodyFixedFrames = new List<TrajectoryPoint>(target.bodyFixedFrames);
+                    target.bodyFixedFrames.AddRange(addBodyFixed);
+                    foldedBodyFixedFrames = addBodyFixed.Count;
+                }
+
+                target.minAltitude = MinIgnoringNaN(target.minAltitude, zeroDuration.minAltitude);
+                target.maxAltitude = MaxIgnoringNaN(target.maxAltitude, zeroDuration.maxAltitude);
+                output[j] = target;
+                targetIndex = j;
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True when a section of a different source with a positive span starts at the
+        /// start UT of <c>sorted[index]</c> (within <see cref="BoundaryPointUtTolerance"/>).
+        /// The list is sorted by start UT and, at equal start, by source, so such a section
+        /// can sit on either side of the index; the scan stops at the first start outside
+        /// the tolerance in each direction.
+        /// </summary>
+        internal static bool HasOtherSourceSectionStartingAt(List<TrackSection> sorted, int index)
+        {
+            if (sorted == null || index < 0 || index >= sorted.Count)
+                return false;
+
+            TrackSection current = sorted[index];
+            for (int k = index - 1; k >= 0; k--)
+            {
+                if (sorted[k].startUT < current.startUT - BoundaryPointUtTolerance)
+                    break;
+                if (IsOtherSourceSectionStart(sorted[k], current))
+                    return true;
+            }
+
+            for (int k = index + 1; k < sorted.Count; k++)
+            {
+                if (sorted[k].startUT > current.startUT + BoundaryPointUtTolerance)
+                    break;
+                if (IsOtherSourceSectionStart(sorted[k], current))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsOtherSourceSectionStart(TrackSection candidate, TrackSection zeroDuration)
+        {
+            return candidate.source != zeroDuration.source
+                && candidate.endUT > candidate.startUT
+                && Math.Abs(candidate.startUT - zeroDuration.startUT) <= BoundaryPointUtTolerance;
+        }
+
+        private static List<TrajectoryPoint> CollectContinuingFrames(
+            List<TrajectoryPoint> frames, double afterUT, double throughUT, string bodyName)
+        {
+            var result = new List<TrajectoryPoint>();
+            double lastUT = afterUT;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                TrajectoryPoint frame = frames[i];
+                if (frame.ut <= lastUT
+                    || frame.ut > throughUT + BoundaryPointUtTolerance
+                    || !string.Equals(frame.bodyName, bodyName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                result.Add(frame);
+                lastUT = frame.ut;
+            }
+
+            return result;
+        }
+
+        private static float MinIgnoringNaN(float a, float b)
+        {
+            if (float.IsNaN(a)) return b;
+            if (float.IsNaN(b)) return a;
+            return Math.Min(a, b);
+        }
+
+        private static float MaxIgnoringNaN(float a, float b)
+        {
+            if (float.IsNaN(a)) return b;
+            if (float.IsNaN(b)) return a;
+            return Math.Max(a, b);
         }
 
         internal static float ComputeBoundaryDiscontinuity(TrackSection prev, TrackSection next)

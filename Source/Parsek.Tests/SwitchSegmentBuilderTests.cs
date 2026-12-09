@@ -555,10 +555,10 @@ namespace Parsek.Tests
                 newRec.RecordingFormatVersion);
             Assert.Equal(RecordingStore.CurrentRecordingSchemaGeneration,
                 newRec.RecordingSchemaGeneration);
-            // Concrete current values (format version 1; schema generation 4
-            // after the parent-anchor ConfigNode key rename). Pin numeric values
-            // so the test re-trips if anyone moves them.
-            Assert.Equal(1, newRec.RecordingFormatVersion);
+            // Concrete current values (format version 2, the column trajectory layout;
+            // schema generation 4 after the parent-anchor ConfigNode key rename). Pin numeric
+            // values so the test re-trips if anyone moves them.
+            Assert.Equal(2, newRec.RecordingFormatVersion);
             Assert.Equal(4, newRec.RecordingSchemaGeneration);
         }
 

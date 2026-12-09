@@ -544,25 +544,34 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: a trajectory sidecar belongs to its metadata when both carry the same stamps, or
-        /// when the metadata was upgraded on read (it now carries current stamps) and the sidecar's
-        /// own stamps pass the gate through the upgrade lane.
+        /// Pure: a trajectory sidecar belongs to its metadata when both name the same format (the
+        /// recording's own layout, design-recorder-format-step.md 6.3: a v1 file under a v2
+        /// recording, or the reverse, never agrees, because the next write would convert it) and
+        /// either the same generation or a metadata generation upgraded on read (it now carries the
+        /// current one) over a sidecar generation that passes the gate through the upgrade lane.
         /// </summary>
         internal static bool SidecarStampsAgreeWithMetadata(
             int sidecarFormat, int sidecarGeneration, int metadataFormat, int metadataGeneration)
         {
-            if (sidecarFormat == metadataFormat && sidecarGeneration == metadataGeneration)
+            if (sidecarFormat != metadataFormat)
+                return false;
+            if (sidecarGeneration == metadataGeneration)
                 return true;
-            return metadataFormat == SaveFormat.RecordingFormat.Current
-                && metadataGeneration == SaveFormat.RecordingSchemaGeneration.Current
+            return metadataGeneration == SaveFormat.RecordingSchemaGeneration.Current
                 && RecordingStore.IsRecordingSchemaCompatible(sidecarFormat, sidecarGeneration, out _, out bool upgrade)
                 && upgrade;
         }
 
+        /// <summary>
+        /// Pure: the on-disk trajectory header names the recording's own layout and that layout is
+        /// one this build reads (current, or older with a registered decode branch). Each recording
+        /// keeps its own layout (design-recorder-format-step.md 4.1), so this never compares with
+        /// the build's current number.
+        /// </summary>
         internal static bool IsAcceptableSidecarVersionLag(int probeFormatVersion, int recordingFormatVersion)
         {
             return probeFormatVersion == recordingFormatVersion
-                && recordingFormatVersion == RecordingStore.CurrentRecordingFormatVersion;
+                && TrajectorySidecarBinary.IsSupportedBinaryVersion(recordingFormatVersion);
         }
 
         /// <summary>
@@ -1039,10 +1048,13 @@ namespace Parsek
             if (string.IsNullOrEmpty(precPath))
                 return AreRecordingFilesCurrentAtPaths(rec, precPath, vesselPath, ghostPath, out reason);
 
+            // The accepted format is the recording's own layout, the number the deep check
+            // compares the .prec header with: a lifted merge target (its number moved 1 -> 2)
+            // misses the stamp its v1 file earned and is deep-checked, which then rewrites it.
             SidecarVerifiedStamps.Stamp current = SidecarVerifiedStamps.Capture(
                 rec.RecordingId,
                 rec.SidecarEpoch,
-                RecordingStore.CurrentRecordingFormatVersion,
+                rec.RecordingFormatVersion,
                 RecordingStore.CurrentRecordingSchemaGeneration,
                 SnapshotSidecarCodec.CurrentFormatVersion,
                 rec.VesselSnapshot != null,
@@ -1198,8 +1210,17 @@ namespace Parsek
                 return false;
             }
 
-            if (trajectoryProbe.FormatVersion != RecordingStore.CurrentRecordingFormatVersion
-                || trajectoryProbe.SchemaGeneration != RecordingStore.CurrentRecordingSchemaGeneration)
+            // The header must name the recording's own layout, never the build's current one
+            // (design-recorder-format-step.md 4.1, 7): a v1 file under a v1 recording is current
+            // and is not rewritten for its version alone. A file in another layout than the
+            // recording's (a lifted merge target) is rewritten in the recording's layout.
+            if (trajectoryProbe.FormatVersion != rec.RecordingFormatVersion)
+            {
+                reason = "trajectory-layout-mismatch";
+                return false;
+            }
+
+            if (trajectoryProbe.SchemaGeneration != RecordingStore.CurrentRecordingSchemaGeneration)
             {
                 reason = "trajectory-schema-mismatch";
                 return false;
@@ -2173,7 +2194,9 @@ namespace Parsek
         {
             if (rec != null)
             {
-                rec.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+                // The recording is written in its own layout (TrajectorySidecarBinary.Write
+                // dispatches on its number); only the generation is stamped current.
+                TrajectorySidecarBinary.EnsureWritableLayout(rec, "WriteTrajectorySidecar");
                 rec.RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration;
                 RecordingStore.EnsureCheckpointSectionsForTopLevelOrbitSegments(
                     rec,

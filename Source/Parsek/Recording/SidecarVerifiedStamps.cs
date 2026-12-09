@@ -9,7 +9,8 @@ namespace Parsek
     /// (<c>RecordingSidecarStore.AreRecordingFilesCurrentAtPaths</c>) passed, so a later save
     /// whose inputs are unchanged reads no file contents (todo SAVE-CLEAN-RECORDINGS-RECHECKED).
     /// <para>The deep check is a function of: the recording id, its in-memory
-    /// <c>Recording.SidecarEpoch</c>, whether a vessel / ghost snapshot is expected, the three
+    /// <c>Recording.SidecarEpoch</c>, its own <c>Recording.RecordingFormatVersion</c> (the layout
+    /// the header must name), whether a vessel / ghost snapshot is expected, the three
     /// paths, and the bytes of the three files. A stamp holds all of them, with each file's bytes
     /// stood in for by (exists, length, LastWriteTimeUtc ticks), read BEFORE the deep check so a
     /// change during it reads as a miss. Every Parsek sidecar write goes through a temp file and a
@@ -45,9 +46,12 @@ namespace Parsek
             public string RecordingId;
             public int SidecarEpoch;
             // The trajectory format / schema generation and snapshot format the deep check
-            // accepted (it accepts exactly the build's current ones). A stamp is only honoured
-            // while those are still what the deep check would accept, so a stamp never answers
-            // "current" for a version today's check would rewrite, or the other way round.
+            // accepted: the recording's own layout (design-recorder-format-step.md 4.1; a v1
+            // recording keeps 1, a v2 recording 2), the build's current generation and snapshot
+            // format. A stamp is only honoured while those are still what the deep check would
+            // accept, so a stamp never answers "current" for a version today's check would
+            // rewrite (a lifted merge target whose number moved 1 -> 2 misses), or the other
+            // way round.
             public int AcceptedFormatVersion;
             public int AcceptedSchemaGeneration;
             public int AcceptedSnapshotFormatVersion;
@@ -125,8 +129,8 @@ namespace Parsek
 
         /// <summary>
         /// Reads the set's file states. The accepted versions are the ones the deep check accepts
-        /// (the caller passes the build's current trajectory format, schema generation and snapshot
-        /// format), so this type names no recording type.
+        /// (the caller passes the recording's own trajectory format, the build's current schema
+        /// generation and snapshot format), so this type names no recording type.
         /// </summary>
         internal static Stamp Capture(
             string recordingId, int sidecarEpoch,

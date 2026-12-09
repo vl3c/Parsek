@@ -714,7 +714,6 @@ namespace Parsek
             if (state == null || vessel == null || string.IsNullOrWhiteSpace(anchorRecordingId))
                 return false;
 
-            int recordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
             if (!FlightRecorder.TryResolveAbsolutePointWorldForRelativeOffset(
                     point,
                     vessel,
@@ -803,6 +802,8 @@ namespace Parsek
                             diagnosticPid,
                             sampleUT);
                         string parentDriftField = FormatParentDriftLogField(parentDrift);
+                        int recordingFormatVersion =
+                            FlightRecorder.ResolveTargetRecordingFormatVersion(tree, state.recordingId);
 
                         return $"RELATIVE sample: pid={state.vesselPid} " +
                                $"contract=anchor-local " +

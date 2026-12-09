@@ -22,8 +22,9 @@ namespace Parsek
     /// names again is moved back); a readable <c>.txt</c> mirror is derived and never held: an
     /// unnamed one, and any one found in <c>_quarantine</c>, is deleted at once (owner ruling
     /// 2026-12-01); a <c>Parsek/RewindPoints/&lt;rp&gt;.sfs</c> goes when no
-    /// <c>REWIND_POINTS</c> lists it; a <c>Parsek/Saves/parsek_rw_*.sfs</c> goes when nothing names
-    /// it as <c>rewindSave</c> / <c>resumeRewindSave</c>; any other <c>Parsek/Saves</c> file
+    /// <c>REWIND_POINTS</c> lists it; a <c>Parsek/Saves/parsek_rw_*.sfs</c> or
+    /// <c>parsek_rw_*.sfs.gz</c> goes when nothing names its base name as <c>rewindSave</c> /
+    /// <c>resumeRewindSave</c>, and a crash-left <c>parsek_rw_*.sfs.gz.tmp</c> goes at once; any other <c>Parsek/Saves</c> file
     /// (<c>parsek_career_start.sfs</c>, unknown names) is never collected.</para>
     /// </summary>
     internal static class ParsekFileCollector
@@ -1178,23 +1179,63 @@ namespace Parsek
 
         // ---------------------------------------------------------------- rewind files
 
+        /// <summary>
+        /// Pure: the point id of a stored Re-Fly point file name, plain (<c>&lt;rpId&gt;.sfs</c>)
+        /// or compressed (<c>&lt;rpId&gt;.sfs.gz</c>), with the matched suffix stripped; null
+        /// for any other name (design-recorder-format-step.md 8.6.3).
+        /// </summary>
+        internal static string RewindPointFileId(string fileName)
+        {
+            return RewindFileContainer.StoredNameStem(fileName, ".sfs");
+        }
+
+        /// <summary>
+        /// Pure: a compressed point's safe-write temp (<c>&lt;rpId&gt;.sfs.gz.tmp</c>), which only
+        /// a crash mid-write leaves: transient.
+        /// </summary>
+        internal static bool IsTransientRewindPointFileName(string fileName)
+        {
+            return RewindFileContainer.IsCompressedWriteTempName(fileName, ".sfs");
+        }
+
+        /// <summary>
+        /// The stored names a point's quicksave can have in <paramref name="rewindPointsDir"/>:
+        /// <c>&lt;rpId&gt;.sfs</c>, <c>&lt;rpId&gt;.sfs.gz</c> and the compressed write's
+        /// <c>&lt;rpId&gt;.sfs.gz.tmp</c>.
+        /// </summary>
+        internal static string[] RewindPointStoredPaths(string rewindPointsDir, string rpId)
+        {
+            string plain = Path.Combine(rewindPointsDir, rpId + ".sfs");
+            string compressed = RewindFileContainer.CompressedPathFor(plain);
+            return new[] { plain, compressed, compressed + FileIOUtils.SafeWriteTempSuffix };
+        }
+
         private static void CollectRewindPointFiles(string rewindPointsDir, SaveReferences references, Result result)
         {
             if (!Directory.Exists(rewindPointsDir))
                 return;
-            string[] files = Directory.GetFiles(rewindPointsDir, "*.sfs");
+            string[] files = Directory.GetFiles(rewindPointsDir);
             for (int i = 0; i < files.Length; i++)
             {
                 string fileName = Path.GetFileName(files[i]);
-                if (!fileName.EndsWith(".sfs", StringComparison.OrdinalIgnoreCase))
+                if (IsTransientRewindPointFileName(fileName))
+                {
+                    if (TryDelete(files[i], result))
+                    {
+                        result.TransientDeleted++;
+                        ParsekLog.Verbose(Tag, $"Rewind point write temp collected: {fileName}");
+                    }
                     continue;
-                string rpId = fileName.Substring(0, fileName.Length - 4);
+                }
+                string rpId = RewindPointFileId(fileName);
+                if (rpId == null)
+                    continue;
                 if (references.RewindPointIds.Contains(rpId))
                     continue;
                 if (TryDelete(files[i], result))
                 {
                     result.RewindPointFilesDeleted++;
-                    ParsekLog.Verbose(Tag, $"Rewind point file collected: rp={rpId}");
+                    ParsekLog.Verbose(Tag, $"Rewind point file collected: rp={rpId} file={fileName}");
                 }
             }
         }
@@ -1206,7 +1247,9 @@ namespace Parsek
         /// <see cref="InSessionMinIntervalSeconds"/>). The collector's own rule still decides each
         /// file: it stays while any save in the folder or the running game names the point (a
         /// mid-flight F5 taken after the staging offers that point again after the revert), and an
-        /// unreadable referrer keeps every file (fail closed). Returns the number deleted.
+        /// unreadable referrer keeps every file (fail closed). Every stored name of a point goes
+        /// (<c>&lt;rpId&gt;.sfs</c>, <c>&lt;rpId&gt;.sfs.gz</c>, a crashed write's
+        /// <c>&lt;rpId&gt;.sfs.gz.tmp</c>). Returns the number of points whose files were deleted.
         /// </summary>
         internal static int DeleteRewindPointFilesDroppedByRevert(IReadOnlyList<string> rpIds, ParsekScenario scenario)
         {
@@ -1259,18 +1302,30 @@ namespace Parsek
                         $"referrers={result.Referrers.ToString(ic)}");
                     continue;
                 }
-                string relative = RecordingPaths.RewindPointsSubdir + "/" + rpId + ".sfs";
-                string path = Path.Combine(rewindPointsDir, rpId + ".sfs");
-                if (!File.Exists(path))
+                // Every stored name of the point: <rpId>.sfs, <rpId>.sfs.gz and a crashed
+                // compressed write's <rpId>.sfs.gz.tmp.
+                string[] stored = RewindPointStoredPaths(rewindPointsDir, rpId);
+                int present = 0;
+                bool anyDeleted = false;
+                for (int k = 0; k < stored.Length; k++)
+                {
+                    if (!File.Exists(stored[k]))
+                        continue;
+                    present++;
+                    string relative = RecordingPaths.RewindPointsSubdir + "/" + Path.GetFileName(stored[k]);
+                    if (TryDelete(stored[k], result))
+                    {
+                        anyDeleted = true;
+                        ParsekLog.Info(Tag, $"Rewind point file deleted on revert: rp={rpId} path={relative}");
+                    }
+                }
+                if (anyDeleted)
+                    deleted++;
+                if (present == 0)
                 {
                     missing++;
-                    ParsekLog.Verbose(Tag, $"Rewind point file already gone on revert: rp={rpId} path={relative}");
-                    continue;
-                }
-                if (TryDelete(path, result))
-                {
-                    deleted++;
-                    ParsekLog.Info(Tag, $"Rewind point file deleted on revert: rp={rpId} path={relative}");
+                    ParsekLog.Verbose(Tag,
+                        $"Rewind point file already gone on revert: rp={rpId} path={RecordingPaths.RewindPointsSubdir}/{rpId}.sfs (either stored name)");
                 }
             }
             ParsekLog.Verbose(Tag,
@@ -1280,13 +1335,37 @@ namespace Parsek
             return deleted;
         }
 
-        /// <summary>Pure: whether a <c>Parsek/Saves</c> file name is ever collectable.</summary>
+        /// <summary>
+        /// Pure: whether a <c>Parsek/Saves</c> file name is ever collectable: a launch rewind
+        /// save, plain (<c>parsek_rw_*.sfs</c>) or compressed (<c>parsek_rw_*.sfs.gz</c>).
+        /// </summary>
         internal static bool IsCollectableRewindSaveName(string fileName)
+        {
+            return RewindSaveStem(fileName) != null;
+        }
+
+        /// <summary>
+        /// Pure: the logical base name (what <c>rewindSave</c> stores) of a collectable launch
+        /// rewind save file, either suffix stripped; null for any other name.
+        /// </summary>
+        internal static string RewindSaveStem(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName)
+                || !fileName.StartsWith(RewindSavePrefix, StringComparison.Ordinal))
+                return null;
+            string stem = RewindFileContainer.StoredNameStem(fileName, ".sfs");
+            return stem != null && stem.Length > RewindSavePrefix.Length ? stem : null;
+        }
+
+        /// <summary>
+        /// Pure: a launch rewind save's compressed safe-write temp
+        /// (<c>parsek_rw_*.sfs.gz.tmp</c>), which only a crash mid-write leaves: transient.
+        /// </summary>
+        internal static bool IsTransientRewindSaveName(string fileName)
         {
             return !string.IsNullOrEmpty(fileName)
                 && fileName.StartsWith(RewindSavePrefix, StringComparison.Ordinal)
-                && fileName.EndsWith(".sfs", StringComparison.OrdinalIgnoreCase)
-                && fileName.Length > RewindSavePrefix.Length + 4;
+                && RewindFileContainer.IsCompressedWriteTempName(fileName, ".sfs");
         }
 
         private static void CollectRewindSaves(string savesDir, SaveReferences references, Result result)
@@ -1297,9 +1376,18 @@ namespace Parsek
             for (int i = 0; i < files.Length; i++)
             {
                 string fileName = Path.GetFileName(files[i]);
+                if (IsTransientRewindSaveName(fileName))
+                {
+                    if (TryDelete(files[i], result))
+                    {
+                        result.TransientDeleted++;
+                        ParsekLog.Verbose(Tag, $"Rewind save write temp collected: {fileName}");
+                    }
+                    continue;
+                }
                 if (!IsCollectableRewindSaveName(fileName))
                     continue;
-                string stem = fileName.Substring(0, fileName.Length - 4);
+                string stem = RewindSaveStem(fileName);
                 if (references.RewindSaveNames.Contains(stem) || references.RewindSaveNames.Contains(fileName))
                     continue;
                 if (TryDelete(files[i], result))
