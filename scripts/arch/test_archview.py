@@ -4188,13 +4188,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # split, which named it in the Core rule; file-placement PR 9 moved
         # VesselSpawner.cs itself to Controllers, so the kernel is 8 files. Far watch
         # step 2 adds CameraDroneIdentity.cs (the drone's plain ids, read by Recording,
-        # GameActions and Ghost below Controllers): 9.
-        self.assertEqual(self.by_name["Core"]["files"], 9)
+        # GameActions and Ghost below Controllers): 9. The recorder format step adds
+        # Crc32.cs (the checksum the PSN0 sidecar and the rewind file container share): 10.
+        self.assertEqual(self.by_name["Core"]["files"], 10)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
             "Core/BranchPoint.cs",
             "Core/CameraDroneIdentity.cs",
+            "Core/Crc32.cs",
             "Core/IPlaybackTrajectory.cs",
             "Core/VesselLaunchIdentity.cs",
             "Core/VesselSnapshotOps.cs",
