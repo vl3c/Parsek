@@ -34,6 +34,7 @@ must NEVER read as "zero rows" (parsed=False, and with a block declared the
 evaluator raises a named mismatch).
 """
 
+import gzip
 import importlib.util
 import os
 import re
@@ -6683,10 +6684,16 @@ class StockLoadabilityTests(unittest.TestCase):
         dirty = {}
         for dirpath, _, files in os.walk(fixtures_root):
             for fn in sorted(files):
-                if not fn.endswith(".sfs"):
+                # A compressed Re-Fly point (`<rpId>.sfs.gz`) is parsed decoded.
+                if not (fn.endswith(".sfs") or fn.endswith(".sfs.gz")):
                     continue
                 path = os.path.join(dirpath, fn)
-                res = saveparse.parse_sfs(_read(path))
+                if fn.endswith(".gz"):
+                    with open(path, "rb") as fh:
+                        text = gzip.decompress(fh.read()).decode("utf-8", errors="replace")
+                else:
+                    text = _read(path)
+                res = saveparse.parse_sfs(text)
                 rel = os.path.relpath(path, HARNESS_ROOT)
                 self.assertTrue(res.ok, "%s: %s" % (rel, res.error))
                 scanned += 1

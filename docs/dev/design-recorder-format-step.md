@@ -1063,7 +1063,14 @@ these corrections and additions:
   returns null. They are not the same parse, so the build expands to a private file under the
   system temp folder (never the save folder: neither the Load menu nor the collector sees it),
   runs the same `ConfigNode.Load` and deletes it: `RewindPointQuicksaveReader.LoadStoredQuicksaveNode`, used by
-  the gate, the hold reload and the in-game tests.
+  the gate, the hold reload and the in-game tests. The gate marks the point corrupted only for
+  damage (`RewindFileDamagedException`, a null parse, missing parts, anything else the parse
+  throws). An `IOException` or `UnauthorizedAccessException`
+  (`RewindPointQuicksaveReader.IsReadEnvironmentFailure`: the stored file unreadable, or the
+  expanded copy not written because the temp folder is full or read-only) fails the check with
+  `Quicksave file could not be read (<message>)` and one Warn `Precondition failed: rp=<id>
+  reason='...' (<type>; not marked Corrupted)`, and the cache's 60 s TTL retries it; marking it
+  would disable a healthy point for good. Test seam `WriteExpandedCopyForTesting`.
 - **Stale root temp:** the first-load sweep already deleted `Parsek_TempRP_*.sfs` and its
   `.loadmeta` before this step (`ParsekScenario.SweepStaleParsekTempSaves`,
   `StaleParsekTempSaveSweepTests`); the "not swept today" in the last table row is wrong and
@@ -1086,6 +1093,16 @@ these corrections and additions:
   hit; `RewindFileContainer.cs` owns the stored-file reads; every other hit is pinned per file
   with a count (21 today, each re-read: logical-path existence probes of a resolved path, plain
   temps, the rewind-save copy inside `RewindLauncher`). A new hit or a moved count reds.
+- **Harness readers of point CONTENT** (the table listed only the name readers): the fixture
+  harvest's privacy scrub (`harness/tools/harvest_bdock_station.py`, `strip_rewind_point_hints`:
+  dangling `parsek_rw_*` values and each `envInfo` line's `Args:`, which carries the operator's
+  install path) decodes a `.gz` point, scrubs it and writes it back as a standard gzip of the
+  scrubbed bytes with the writer's header (`1f 8b 08 00`, mtime 0, XFL 0, OS 255;
+  `encode_point_gzip`), and refuses the harvest before writing on a `.gz` it cannot decode, so a
+  compressed point is never committed unscrubbed. The committed-fixture cells decode `.sfs.gz`
+  too: `CommittedFixtureRewindSaveTests` (`test_hlib.py`, an undecodable one is an offender), the
+  launch-path corpus cell (`test_harvest.py`), the stock-loadability sweep (`test_saveparse.py`),
+  and `build_refly_autopilot_recorded.py`'s point check accepts either name.
 - **Generator option:** `ScenarioWriter.CompressRewindPointQuicksaves` stores each injected
   point quicksave as `<rpId>.sfs.gz` (the same plain bytes, gzipped); off on every existing
   fixture, which stay plain (`RewindB9FixtureTests.Inject_CompressedOption_WritesTheSameSidecarAsSfsGz`).

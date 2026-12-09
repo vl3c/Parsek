@@ -13,6 +13,7 @@ import ast
 import contextlib
 import copy
 import glob
+import gzip
 import inspect
 import io
 import os
@@ -23,6 +24,7 @@ import tempfile
 import textwrap
 import tomllib
 import unittest
+import zlib
 
 import careercmp
 import soakcheck
@@ -29539,14 +29541,46 @@ class CommittedFixtureRewindSaveTests(unittest.TestCase):
         # `rewindSave` on the recording - a first pass that matched only the latter
         # cleaned the file and the lane was still red. Matching the VALUE makes this
         # about the property rather than about a key list somebody has to keep complete.
+        #
+        # A compressed point (`<rpId>.sfs.gz`, RewindFileContainer) is decoded first:
+        # read as text its Deflate bytes match nothing, and one that does not decode
+        # is itself an offender rather than a silent pass.
         found = []
         for name in sorted(os.listdir(rp_dir)):
-            with open(os.path.join(rp_dir, name), "r",
-                      encoding="utf-8", errors="replace") as fh:
-                for lineno, line in enumerate(fh, 1):
-                    if re.search(r"parsek_rw_\w+", line):
-                        found.append("%s/%s:%d %s" % (label, name, lineno, line.strip()))
+            with open(os.path.join(rp_dir, name), "rb") as fh:
+                data = fh.read()
+            if name.lower().endswith(".gz"):
+                try:
+                    data = gzip.decompress(data)
+                except (OSError, EOFError, zlib.error) as exc:
+                    found.append("%s/%s: undecodable gzip (%s)" % (label, name, exc))
+                    continue
+            text = data.decode("utf-8", errors="replace")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                if re.search(r"parsek_rw_\w+", line):
+                    found.append("%s/%s:%d %s" % (label, name, lineno, line.strip()))
         return found
+
+    def test_the_guard_reads_a_compressed_point(self):
+        # A Re-Fly point stored compressed (`<rpId>.sfs.gz`) is scanned decoded: a
+        # dangling reference inside it is flagged, a clean one passes, and a file
+        # that does not decode is an offender rather than a silent pass.
+        rp_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, rp_dir, True)
+        with open(os.path.join(rp_dir, "rp_dirty.sfs.gz"), "wb") as fh:
+            fh.write(gzip.compress(b"GAME\r\n{\r\n\tresumeRewindSave = parsek_rw_ab12\r\n}\r\n",
+                                   mtime=0))
+        with open(os.path.join(rp_dir, "rp_clean.sfs.gz"), "wb") as fh:
+            fh.write(gzip.compress(b"GAME\r\n{\r\n\tresumeRewindSave = \r\n}\r\n", mtime=0))
+        with open(os.path.join(rp_dir, "rp_plain.sfs"), "wb") as fh:
+            fh.write(b"\trewindSave = parsek_rw_cd34\n")
+        with open(os.path.join(rp_dir, "rp_broken.sfs.gz"), "wb") as fh:
+            fh.write(b"not gzip")
+        found = self._rewind_save_refs(rp_dir, "fx")
+        self.assertEqual(3, len(found), found)
+        self.assertTrue(found[0].startswith("fx/rp_broken.sfs.gz: undecodable gzip"), found)
+        self.assertEqual("fx/rp_dirty.sfs.gz:3 resumeRewindSave = parsek_rw_ab12", found[1])
+        self.assertEqual("fx/rp_plain.sfs:1 rewindSave = parsek_rw_cd34", found[2])
 
     def test_the_rewind_points_payload_is_untouched(self):
         # The other half of the trade. RewindPoints are NOT exhaust - they are

@@ -536,6 +536,18 @@ namespace Parsek
                         MarkCorrupted(rp, result.Reason);
                     }
                 }
+                catch (Exception ex) when (RewindPointQuicksaveReader.IsReadEnvironmentFailure(ex))
+                {
+                    // The stored file could not be read, or its expanded copy could not be
+                    // written to the system temp folder (disk full, permissions): nothing about
+                    // the point's content is known, so it fails this check without being marked
+                    // Corrupted, and the cache's TTL retries it.
+                    result.Passed = false;
+                    result.Reason = ReadFailedQuicksaveReason(ex.Message);
+                    ParsekLog.Warn(InvokeTag,
+                        $"Precondition failed: rp={rp.RewindPointId} reason='{result.Reason}' " +
+                        $"({ex.GetType().Name}; not marked Corrupted)");
+                }
                 catch (Exception ex)
                 {
                     result.Passed = false;
@@ -545,6 +557,10 @@ namespace Parsek
 
                 return result;
             }
+
+            /// <summary>The gate's reason for a quicksave it could not read (not damage).</summary>
+            internal static string ReadFailedQuicksaveReason(string message)
+                => $"Quicksave file could not be read ({message})";
 
             private static void CollectMissingParts(ConfigNode node, List<string> missing)
             {

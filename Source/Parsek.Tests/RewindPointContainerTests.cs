@@ -41,6 +41,7 @@ namespace Parsek.Tests
             RewindInvoker.PreconditionCache.InvalidateForTesting();
             RewindInvoker.ResolveAbsoluteQuicksavePathOverrideForTesting = null;
             RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = _ => true;
+            RewindPointQuicksaveReader.WriteExpandedCopyForTesting = null;
             RewindInvoker.NowUtProviderForTesting = () => 500.0;
             RewindPointReaper.ResetTestOverrides();
             RevertInterceptor.ResetTestOverrides();
@@ -61,6 +62,7 @@ namespace Parsek.Tests
             RewindInvoker.PreconditionCache.InvalidateForTesting();
             RewindInvoker.ResolveAbsoluteQuicksavePathOverrideForTesting = null;
             RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = null;
+            RewindPointQuicksaveReader.WriteExpandedCopyForTesting = null;
             RewindInvoker.NowUtProviderForTesting = null;
             RewindPointReaper.ResetTestOverrides();
             RevertInterceptor.ResetTestOverrides();
@@ -187,6 +189,54 @@ namespace Parsek.Tests
             Assert.Equal(before, File.ReadAllBytes(CompressedPath));
         }
 
+        // catches: a healthy compressed point disabled for good because its expanded copy could
+        // not be written to the system temp folder (disk full, permissions): not damage.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CanInvoke_ExpandedCopyWriteFails_RefusesWithoutMarkingCorrupted(bool unauthorized)
+        {
+            var rp = Rp();
+            InstallScenario(rp);
+            StoreCompressed();
+            RewindPointQuicksaveReader.WriteExpandedCopyForTesting = (path, bytes) =>
+            {
+                if (unauthorized)
+                    throw new UnauthorizedAccessException("temp folder read-only");
+                throw new IOException("There is not enough space on the disk");
+            };
+
+            Assert.False(RewindInvoker.CanInvoke(rp, out string reason));
+            string message = unauthorized ? "temp folder read-only" : "There is not enough space on the disk";
+            Assert.Equal("Quicksave file could not be read (" + message + ")", reason);
+            Assert.False(rp.Corrupted);
+            Assert.Equal(LogicalName, rp.QuicksaveFilename);
+            Assert.True(File.Exists(CompressedPath));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewind]")
+                && l.Contains("Precondition failed: rp=rp_gz reason='Quicksave file could not be read (")
+                && l.Contains("not marked Corrupted"));
+            Assert.DoesNotContain(logLines, l => l.Contains("(marked Corrupted)"));
+
+            // The failure is not sticky: once the write works the next check passes.
+            RewindPointQuicksaveReader.WriteExpandedCopyForTesting = null;
+            RewindInvoker.PreconditionCache.InvalidateForTesting();
+            Assert.True(RewindInvoker.CanInvoke(rp, out reason), reason);
+            Assert.False(rp.Corrupted);
+        }
+
+        [Fact]
+        public void IsReadEnvironmentFailure_IoAndAccessOnly()
+        {
+            Assert.True(RewindPointQuicksaveReader.IsReadEnvironmentFailure(new IOException("x")));
+            Assert.True(RewindPointQuicksaveReader.IsReadEnvironmentFailure(new FileNotFoundException("x")));
+            Assert.True(RewindPointQuicksaveReader.IsReadEnvironmentFailure(new UnauthorizedAccessException("x")));
+            Assert.False(RewindPointQuicksaveReader.IsReadEnvironmentFailure(
+                new RewindFileDamagedException(RewindFileContainer.ReasonCrcMismatch)));
+            Assert.False(RewindPointQuicksaveReader.IsReadEnvironmentFailure(new InvalidDataException("x")));
+            Assert.False(RewindPointQuicksaveReader.IsReadEnvironmentFailure(new NullReferenceException()));
+            Assert.False(RewindPointQuicksaveReader.IsReadEnvironmentFailure(null));
+        }
+
         // ------------------------------------------------------------- staging
 
         // catches: the staging copy handing LoadGame the gzip bytes instead of the save.
@@ -281,12 +331,22 @@ namespace Parsek.Tests
             var rp = Rp();
             var scenario = InstallScenario(rp);
             StoreCompressed();
+            var expandedCopies = new List<string>();
+            RewindPointQuicksaveReader.WriteExpandedCopyForTesting = (path, bytes) =>
+            {
+                expandedCopies.Add(path);
+                File.WriteAllBytes(path, bytes);
+            };
 
             ConfigNode flightState = ParsekFlightPlaybackHost.ReadRewindPointFlightState(scenario, RpId);
 
             Assert.NotNull(flightState);
             Assert.Equal("B", flightState.GetValue("version"));
             Assert.Empty(Directory.GetFiles(saveRoot, "*.sfs", SearchOption.TopDirectoryOnly));
+            // The expanded copy went to the system temp folder and was deleted after the read.
+            Assert.Single(expandedCopies);
+            Assert.StartsWith(Path.GetFullPath(Path.GetTempPath()), Path.GetFullPath(expandedCopies[0]));
+            Assert.False(File.Exists(expandedCopies[0]), "the expanded temp copy was not deleted");
         }
 
         // ------------------------------------------------------------- the load-time sweep
