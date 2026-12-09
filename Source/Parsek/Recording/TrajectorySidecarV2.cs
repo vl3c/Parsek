@@ -17,8 +17,9 @@ namespace Parsek
     /// <para>File: the v1 header prefix (magic, format version, schema generation, sidecar
     /// epoch, recording id), then headerFlags (bit 0 section-authoritative, bit 1 flat list
     /// from the body-fixed primary rebuild, bits 2-7 zero), codec (1 = raw Deflate), int32
-    /// uncompressed length (0 &lt; n &lt;= 256 MiB), int32 compressed length (exactly the bytes
-    /// left), uint32 CRC-32 of the uncompressed body, then one Deflate stream. The body is the
+    /// uncompressed length (0 &lt; n &lt;= 32 MiB), int32 compressed length (exactly the bytes
+    /// left), uint32 CRC-32 over the header flags byte followed by the uncompressed body, then
+    /// one Deflate stream. The body is the
     /// v1 body in v1 order with every point list in <see cref="TrajectoryColumnCodec"/>'s
     /// encoding; every other row keeps its v1 bytes.</para>
     ///
@@ -36,7 +37,10 @@ namespace Parsek
         internal const byte HeaderFlagFlatFromBodyFixedPrimary = 1 << 1;
         internal const byte HeaderFlagsKnownBits = HeaderFlagSectionAuthoritative | HeaderFlagFlatFromBodyFixedPrimary;
         internal const byte CodecDeflate = 1;
-        internal const int MaxBodyBytes = 256 * 1024 * 1024;
+        // The largest measured real body is 274,604 bytes (well under 1 MiB), so 32 MiB leaves
+        // a margin of about 120 times while bounding what a crafted few-hundred-KB file can
+        // make the reader inflate and then allocate as points.
+        internal const int MaxBodyBytes = 32 * 1024 * 1024;
 
         internal const string ReasonHeaderFlagsUnknown = "header-flags-unknown";
         internal const string ReasonCodecUnsupported = "codec-unsupported";
@@ -335,8 +339,6 @@ namespace Parsek
             return header;
         }
 
-        /// <summary>Inflates the body, never past one byte over the declared length, and checks
-        /// the length and the CRC.</summary>
         /// <summary>CRC-32 over the header flags byte followed by the uncompressed body. The
         /// flags decide which flat lists the reader rebuilds, so a flipped flag bit must fail
         /// the check like a flipped body bit, never decode as a file with an empty list.</summary>
@@ -346,6 +348,8 @@ namespace Parsek
             return Crc32.Finish(Crc32.Append(state, body, 0, body.Length));
         }
 
+        /// <summary>Inflates the body, never past one byte over the declared length, and checks
+        /// the length and the CRC.</summary>
         internal static byte[] InflateAndVerify(byte[] file, V2Header header)
         {
             byte[] body;
