@@ -100,6 +100,8 @@ Not released yet.
 
 ### Fixed
 
+- **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
+  (POST-SWITCH-BASELINE-SEED-BACKDATED)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
