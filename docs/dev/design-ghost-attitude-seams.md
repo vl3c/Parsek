@@ -259,3 +259,9 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   sit in the conic's frame and the warp-out seam is an ease again. A landing or atmosphere body
   keeps the phasing knob, so a loop that lands on the body still shows its residue there (the
   ground is the recorded one and the conic is not). GA-2 flies cycle 1 again.
+- The turned surface attitude takes the same turn as the turned longitude
+  (`TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation`: `AngleAxis(+angle, up) * srfRel`
+  for a position at `lon - angle`). GA-2's re-flight of 2026-12-09 (`2026-12-09_0833`) placed the
+  position right but read a 127.0 deg pre-turn: the attitude took the opposite turn, two body
+  turns (482.4 deg, 122.4 deg as an angle) away from the conic, plus the 4.5 deg residue. The
+  same sign served the M4b phasing knob's shifted frames.
