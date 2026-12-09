@@ -887,7 +887,7 @@ namespace Parsek.Tests
             Assert.Throws<InvalidOperationException>(() => TrajectorySidecarV2.Write(path, rec, 4, maxBodyBytes: 64));
             Assert.Equal(before, File.ReadAllBytes(path));
             Assert.Contains(logLines, l => l.Contains("[ERROR]") && l.Contains("[RecordingStore]") && l.Contains("refused body="));
-            Assert.Equal(256 * 1024 * 1024, TrajectorySidecarV2.MaxBodyBytes);
+            Assert.Equal(32 * 1024 * 1024, TrajectorySidecarV2.MaxBodyBytes);
         }
 
         // ------------------------------------------------------------------ dispatch

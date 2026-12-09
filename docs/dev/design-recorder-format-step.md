@@ -4,8 +4,8 @@
 Rewind-to-Launch saves and Re-Fly points, without touching a file an earlier build wrote.*
 
 **Status:** DESIGN, revision 3, every owner question answered (todo `RECORDER-FORMAT-STEP`).
-No production code yet. **Held for 1.0.5 (R11):** every PR of this step is finished, reviewed and
-lane-proven, then stays an open draft until 1.0.4 is released (section 11). Code citations are
+The steps are built, each as an open draft PR. **Held for 1.0.5 (R11):** every PR of this step is
+finished, reviewed and lane-proven, then stays an open draft until 1.0.4 is released (section 11). Code citations are
 `path:line` in the tree this document was written against (main at 1dddb9ef2, 1.0.4
 unreleased); `v1.0.3` was checked where the downgrade story depends on it.
 Revision 2 (2026-12-01) adds rulings R6 to R9 (questions Q1, Q2 and Q4 answered, Q3 superseded
@@ -401,7 +401,7 @@ All integers little-endian (as `BinaryWriter` writes them). Strings are `BinaryW
 | 16 | 1 + n | recordingId | 7-bit length + UTF-8 (33 bytes for a 32-char id) |
 | +0 | 1 | headerFlags | bit 0 section-authoritative, bit 1 flat-from-body-fixed-primary, bits 2-7 must be 0 |
 | +1 | 1 | codec | `1` = raw Deflate (RFC 1951, the `DeflateStream` format PSN0 uses); anything else is unsupported |
-| +2 | 4 | uncompressedLength | body length, 0 < n <= 256 MiB |
+| +2 | 4 | uncompressedLength | body length, 0 < n <= 32 MiB |
 | +6 | 4 | compressedLength | must equal the bytes left in the file, exactly |
 | +10 | 4 | crc32 | CRC-32 (IEEE 802.3, the shared `Core/Crc32.cs` table) of the headerFlags byte followed by the uncompressed body, so a flipped flag bit fails the check |
 | +14 | m | body | one Deflate stream |
@@ -516,8 +516,9 @@ original):
 **One Deflate stream per file, one CRC-32 over the flags byte and the whole uncompressed body.** Per-list
 blocks, each with its own CRC, measured 35.8% (heads) and 45.2% (versions) against 35.0% and
 42.1%: they would only let a reader skip a damaged list, and a recording with one list
-missing is not playable anyway (section 9, scenario h). The 256 MiB cap is about 1,000 times
-the largest measured file (274,604 bytes uncompressed v1 in `_versions/`); the writer refuses
+missing is not playable anyway (section 9, scenario h). The 32 MiB cap is about 120 times
+the largest measured file (274,604 bytes uncompressed v1 in `_versions/`) and bounds what a
+crafted file of a few hundred KB can inflate to and then allocate as points; the writer refuses
 a larger body with an Error and keeps the previous file, the reader rejects one
 (`body-too-large`).
 
@@ -1299,7 +1300,7 @@ A Re-Fly point taken in that flight is written plain when a slot names an old-la
   (write v1 and v2 of the same recording, read both, every list equal under `PointBitsEqual` and
   every orbit row byte-equal); rule A set exactly when v1 sets it; rule B set only when exact (a
   recording whose flat list differs from the rebuild by one clearance bit stores the list); every
-  integrity reason in 5.3 produced by a crafted file; 256 MiB cap; trailing bytes.
+  integrity reason in 5.3 produced by a crafted file; 32 MiB cap; trailing bytes.
 - `RecordingLayoutKeptTests`: load a v1 tree, save three times: every `.prec` byte-identical,
   `recordingFormatVersion = 1` in every save; a new recording in the same tree is 2; a split of
   a v1 recording gives two v1 recordings; `FlushRecorderToTreeRecording` and
