@@ -132,6 +132,13 @@ forbidden = [
   "Pending warp dropped: ",
   "Pending warp aborted: ",
   "uiaction rejected reason=warp-",
+  # The launch this lane rewinds to is the host's own `parsek_rw_7e007d`, written plain before
+  # compressed launch saves (design-recorder-format-step.md 8.3, R3): it still rewinds through
+  # the plain copy, so no expand line and no damaged save. The compressed write and expand are
+  # pinned on RR-1, whose relaunch captures a fresh launch save (added 2026-12-09 on branch
+  # claude/recorder-rewind-launch, not yet flown on that build).
+  "Rewind save expanded: ",
+  "Rewind save damaged: ",
 ]
 
 [runtime]

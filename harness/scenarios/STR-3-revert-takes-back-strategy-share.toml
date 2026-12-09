@@ -42,7 +42,8 @@ tier = "operator"
 #
 # THE REVERTED FLIGHT'S REWIND POINT (added 2026-11-20, test-gaps Batch 2 item 1; never
 # flown with these tokens). The hop's staging is a two-controllable split, so it authors a
-# RewindPoint and writes its quicksave to `Parsek/RewindPoints/<rp>.sfs` before the revert.
+# RewindPoint and writes its quicksave to `Parsek/RewindPoints/<rp>.sfs.gz` (compressed;
+# `<rp>.sfs` when ruling R10 keeps it plain) before the revert.
 # Stock's Revert to Launch must take that point back with the flight:
 #   - in memory: the in-session staged-list handoff carries the point across the revert's
 #     scene change, and step B's owner partition drops it (`FollowSave:dropped-memory-only`:
@@ -56,7 +57,7 @@ tier = "operator"
 #     loads (`zero-known-ids`). Owner ruling 2026-11-21 (todo REVERT-LEAVES-REWIND-POINT-FILE):
 #     the revert deletes it at once, in the same OnLoad as step B
 #     (`ParsekFileCollector.DeleteRewindPointFilesDroppedByRevert`, Info `Rewind point file
-#     deleted on revert: rp=<rp> path=Parsek/RewindPoints/<rp>.sfs`), required below. No save
+#     deleted on revert: rp=<rp> path=Parsek/RewindPoints/<rp>.sfs.gz`), required below. No save
 #     on this host names the point (no F5 in the flight), so the file must go. NEVER FLOWN
 #     with that token.
 #
@@ -154,11 +155,13 @@ required = [
   # THE REWIND POINT: the staging authored one and wrote its quicksave; the revert's
   # handoff dropped that same point (backreference) from memory, and no save after the
   # revert lists a point.
-  "(?s)RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 .*?RewindSave. Wrote rp=\\1 path=Parsek/RewindPoints.\\1\\.sfs bytes=[0-9]+ .*?MISSIONMARK label=str3-revert .*?In-session RP owner partition decisions: \\1:FollowSave:dropped-memory-only",
+  "(?s)RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 .*?RewindSave. Wrote rp=\\1 path=Parsek/RewindPoints.\\1\\.sfs(\\.gz)? bytes=[0-9]+ .*?MISSIONMARK label=str3-revert .*?In-session RP owner partition decisions: \\1:FollowSave:dropped-memory-only",
   "(?s)MISSIONMARK label=str3-revert .*?In-session RP owner partition: installed=0 memory=1 [^\\r\\n]*followSave kept=0 memoryOnlyDropped=1 ",
   # ... and the same revert deleted that point's quicksave (owner ruling 2026-11-21, todo
   # REVERT-LEAVES-REWIND-POINT-FILE; never flown with this token).
-  "(?s)RewindPoint begin: rp=(rp_[0-9a-f]{32}) .*?MISSIONMARK label=str3-revert .*?\\[FileCollector\\] Rewind point file deleted on revert: rp=\\1 path=Parsek/RewindPoints/\\1\\.sfs",
+  "(?s)RewindPoint begin: rp=(rp_[0-9a-f]{32}) .*?MISSIONMARK label=str3-revert .*?\\[FileCollector\\] Rewind point file deleted on revert: rp=\\1 path=Parsek/RewindPoints/\\1\\.sfs(\\.gz)?",
+  # A point stored compressed (design-recorder-format-step.md 8.6) is <rpId>.sfs.gz on disk; the
+  # two file facets above count either stored name (saveparse.rewind_point_file_logical_name).
   "(?s)MISSIONMARK label=str3-revert .*?OnSave: Re-Fly subsystem state persisted [^\\r\\n]*rewindPoints=0 ",
   "reverttolaunch complete pid=[0-9]+ name='[^']+' situation=PRELAUNCH elapsed=",
   # --- THE CHECK: the save against the walk ---

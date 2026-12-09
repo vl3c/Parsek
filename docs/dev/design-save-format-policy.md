@@ -68,7 +68,11 @@ that reads format 1 only (1.0.4 and older) holds a committed tree with a format-
 and writes it back, and drops the format-2 part of an unfinished flight inside a save made
 mid-flight.
 
-Not versioned: the `.pann` annotation cache, which is recomputed whenever it does not match.
+Not versioned: the `.pann` annotation cache, which is recomputed whenever it does not match. Also not a
+`SaveFormat` row: the compressed Rewind-to-Launch save (`Parsek/Saves/<name>.sfs.gz`, a plain gzip
+of the stock `.sfs`, `LogIO/RewindFileContainer.cs`; `docs/dev/design-recorder-format-step.md`
+8.2): the extension names the container and the payload is KSP's own save, so a later container
+change takes a new extension and adds a row then.
 
 ## 2. The rules
 

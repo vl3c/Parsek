@@ -1,0 +1,54 @@
+# Rewind file path grep gate (scripts/grep-audit-rewind-file-paths.ps1).
+#
+# A Re-Fly point quicksave is stored as Parsek/RewindPoints/<rpId>.sfs.gz (compressed) or
+# <rpId>.sfs (plain), and a Rewind-to-Launch save as Parsek/Saves/<name>.sfs.gz or
+# <name>.sfs, while the records keep the logical .sfs name
+# (design-recorder-format-step.md 8.2, 8.6.2, risk R-6). A reader that checks or opens the
+# logical .sfs path directly misses every compressed file: the load sweep seals and reaps
+# the point, the Re-Fly gate marks it corrupted, HandleQuicksaveMissing clears its record,
+# Discard Re-fly ends the session and then refuses. Every reader resolves the stored file
+# (RecordingPaths.ResolveRewindPointQuicksavePath / ResolveRewindSavePath,
+# RewindInvoker.ResolveStoredQuicksavePath, RewindPointReaper.ResolveStoredQuicksavePath)
+# and reads it through RewindFileContainer.
+#
+# The gate scans Source/Parsek/**/*.cs with comments stripped. A file that names a rewind
+# file path builder (BuildRewindPointRelativePath, RewindPointsSubdir, QuicksaveFilename,
+# BuildRewindSaveRelativePath, ResolveAbsoluteQuicksavePath, ResolveQuicksaveAbsolutePath,
+# or the "RewindPoints" literal) and has File.Exists( / File.Copy( / ConfigNode.Load( lines
+# must be listed here; an entry with a count pins the file's exact number of such lines, so
+# a new existence check or read in an already-listed file still reds the gate.
+#
+# Entry forms (repo-relative, forward slashes, '#' starts a comment):
+#   <file>          owner: any count
+#   <file> <n>      pinned: exactly n lines; every one was read and opens no logical
+#                   rewind file path (the rationale follows each entry)
+#
+# A moved count means a new read or check beside a rewind path: re-read it, and when it
+# touches a point or launch save, resolve the stored file instead of raising the pin.
+
+# Owner: the container reads the stored path it is given.
+Source/Parsek/LogIO/RewindFileContainer.cs
+
+# INV9 parses a launch save it resolved (ResolveExisting), plain through ConfigNode.Load.
+Source/Parsek/Analyzer/Rules/Inv9RewindPoint.cs 1
+# The career-start snapshot stays plain by ruling R7 (never compressed).
+Source/Parsek/Harness/CareerStartSnapshot.cs 1
+# Recording sidecar targets, quarantine and version restores; the point files go through
+# RewindPointFileId / RewindPointStoredPaths (both stored names).
+Source/Parsek/Recording/ParsekFileCollector.cs 5
+# In-game Storage cells: recording sidecars and mirrors, and the save-root
+# Parsek_TempRP_ temp; the point quicksave itself resolves through
+# RecordingPaths.ResolveRewindPointQuicksavePath.
+Source/Parsek/InGameTests/StorageRuntimeTests.cs 7
+# The save-root Re-Fly staging temp (TryDeleteTemp).
+Source/Parsek/Rewind/RewindInvoker.cs 1
+# The save-root temp copy of a launch save (DeleteFileIfPresent) and the scrub of that
+# expanded temp (PreProcessRewindSave).
+Source/Parsek/Rewind/RewindLauncher.cs 2
+# The deep parse's existence check on the STORED path ResolveStoredQuicksavePath returned.
+Source/Parsek/Rewind/RewindInvoker.Gate.cs 1
+# The scrub of the expanded save-root temp. (The stored-file read itself is
+# RewindPointQuicksaveReader.LoadStoredQuicksaveNode, which names no point path.)
+Source/Parsek/Rewind/RewindInvoker.QuicksaveScrub.cs 1
+# Discard Re-fly's save-root staging temps (prior session and this one).
+Source/Parsek/Rewind/RevertInterceptor.cs 2

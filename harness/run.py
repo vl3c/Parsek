@@ -2127,8 +2127,10 @@ def _inject_postcondition_missing(save_dir: str, preset: str) -> List[str]:
         missing.append("non-empty Parsek/Recordings/")
     rp_id = RP_SIDECAR_BY_PRESET.get(preset)
     if rp_id:
+        # The point quicksave is stored plain (<rpId>.sfs) or compressed
+        # (<rpId>.sfs.gz, design-recorder-format-step.md 8.6.3); either satisfies it.
         rp = os.path.join(save_dir, "Parsek", "RewindPoints", rp_id + ".sfs")
-        if not os.path.isfile(rp):
+        if not (os.path.isfile(rp) or os.path.isfile(rp + ".gz")):
             missing.append("Parsek/RewindPoints/%s.sfs" % rp_id)
     return missing
 

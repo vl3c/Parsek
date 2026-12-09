@@ -861,8 +861,26 @@ about which directory it is in:
 - `ReadPlainBytes(storedPath)`: the same verify, returning the bytes (for the Re-Fly gate's
   deep parse, 8.6.3).
 
+Damage reasons (the `RewindFileDamagedException.Reason` and the log token): `truncated` (under
+18 bytes), `bad-magic` (not `1f 8b 08`), `unsupported-flags` (FLG not 0), `inflate-error`,
+`crc-mismatch`, `length-mismatch` (the trailer length disagrees, or the body inflates past it;
+the inflate stops there, so a forged trailer cannot make the reader allocate without bound).
+As built (step 4): the family is `LogIO/RewindFileContainer.cs` (pure `Encode` / `TryDecode` /
+`Decode` plus the file shell); `TryWriteCompressedFromPlain` also returns the failure reason,
+and `ExpandTo` returns a `RewindFileStats` (container, stored and raw bytes) for the callers'
+log lines. **Read-back before the plain copy goes:** every caller deletes the plain source once
+the write returns true, so `TryWriteCompressedFromPlain` reads the written `.gz` back from disk,
+decodes it with `TryDecode` (CRC and length) and compares it with the plain bytes it read; true
+only when they are equal. On a decode failure or a difference it logs Warn
+`Compressed copy failed its read-back (verify-failed: <decode reason|bytes-differ>); deleted:
+file=<name>.gz`, deletes that `.gz` (only the file this call wrote: the name was free before the
+write, so no save names it; the one delete site in the file, pinned in
+`scripts/parsek-file-deletes-allowlist.txt`) and returns false with `verify-failed: <detail>`,
+so the caller takes its plain fallback. The test seam `AfterCompressedWriteForTesting` damages
+the written bytes before the read-back (`RewindSaveContainerTests`).
+
 `RecordingPaths.ResolveRewindSavePath(name)` (8.3) and
-`RecordingPaths.ResolveRewindPointQuicksavePath(rp)` (8.6.2) are one-line wrappers that build
+`RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename)` (8.6.2) are one-line wrappers that build
 the plain path and call `ResolveExisting`. Nothing else in the tree names the `.gz` extension.
 
 **Versioning:** gzip carries no Parsek version; the extension names the container and the
@@ -880,17 +898,43 @@ tool readability.
   `TryWriteCompressedFromPlain` from the root `.sfs` to `Parsek/Saves/<name>.sfs`, then delete
   the root `.sfs` and `.loadmeta`. Info
   `Rewind save written compressed: name=<n> raw=<bytes> stored=<bytes>`. On false: Warn
-  `Rewind save compression failed (<reason>); kept plain` and today's `File.Move` of the plain
-  file, so the launch stays rewindable on every build.
+  `Rewind save compression failed (<reason>); kept plain: name=<n>` and today's `File.Move` of
+  the plain file, so the launch stays rewindable on every build. As built:
+  `FlightRecorder.StoreRootRewindSave` (headless-testable); a failed delete of the root `.sfs`
+  after the compressed write is a Warn, left to the first-load sweep. The root `.sfs` is deleted
+  only after the compressed copy read back as its bytes (8.2); a copy that fails the read-back
+  is deleted and the reason (`verify-failed: ...`) goes into the `kept plain` Warn.
+- **Name collision:** the name is `parsek_rw_` + 6 random hex digits, so a new launch can draw
+  the name of an older launch's save. Nothing overwrites it: when `<name>.sfs.gz` or
+  `<name>.sfs` already exists, `StoreRootRewindSave` logs Warn
+  `Rewind save name collides with an existing save, not overwritten: name=<n> existing=<file>`
+  and throws, and `CaptureRewindSave` reports the capture failed (Error
+  `Failed to capture rewind save: ...`, no rewind save for the new launch, the root copy left
+  to the first-load sweep): the outcome the old `File.Move` gave when its destination existed.
+  The check runs before both the compressed write and the plain fallback (a plain `<name>.sfs`
+  beside an older `<name>.sfs.gz` would rewind into the older launch, the resolver preferring
+  `.gz`). `TryWriteCompressedFromPlain` itself refuses an existing destination of either
+  suffix (`ReasonDestinationExists`), so the Re-Fly point writer (8.6) cannot overwrite either.
 - **Expand** (`ExecuteRewindSaveLoad`, replacing the `File.Copy` at `:585`): `ExpandTo` the
   resolved file into the same root temp path today's copy uses (`BuildRewindTempSavePath`,
   `:791-794`); everything after (`PreProcessRewindSave`, `LoadGame`, temp delete) is
   unchanged. Info `Rewind save expanded: name=<n> stored=<bytes> raw=<bytes> crc=ok`. A plain
-  file takes today's copy.
+  file takes today's copy. As built, the save folder comes from
+  `RewindLauncher.ResolveRewindSavesDir` (the test save root when
+  `RecordingPaths.SaveRootOverrideForTesting` is set, else the install's), so the expand, the
+  R9 catch and the temp delete run headless.
 - **Collector:** `IsCollectableRewindSaveName` accepts `parsek_rw_*.sfs` and
   `parsek_rw_*.sfs.gz`; the stem strips whichever suffix matched, so the reference check
   (`:1254-1256`) is unchanged. A `parsek_rw_*.sfs.gz.tmp` left by a crash is deleted as
-  transient.
+  transient (counted in the summary's `transientDeleted`).
+- **INV9** resolves the stored file the same way; a compressed one is decoded and parsed with
+  `ConfigNode.Parse`, and a damaged one reports `unparsable-rewind-save ... damaged=<reason>`.
+  The orphan inventory counts one per base name over both suffixes.
+- **Other readers, traced at the build (main 2026-12-09):** every Rewind-to-Launch entry goes
+  through `CanRewind` and `InitiateRewind` (the Recordings table, the Timeline's Warp to time and
+  `WarpToTimeController`, the Mission Rewatch entry `RewatchSession`, the seam verb
+  `InvokeRewindToLaunch`); the Mission Rewatch return point and the test-batch baseline copy the
+  save folder byte for byte, layout-neutral.
 - **Not compressed:** `CareerStartSnapshot` (`Harness/CareerStartSnapshot.cs:75-86`) keeps
   writing plain `.sfs` (R7). Re-Fly points are compressed (8.6).
 
@@ -932,9 +976,13 @@ tool readability.
   Test: `RewindSaveContainerTests.DamagedSave_PostsOneMessage_AndKeepsTheFile` installs
   `ParsekLog.ScreenMessageSinkForTesting`, points a recording at a `.sfs.gz` with a flipped CRC
   byte, calls the load, and asserts exactly one message equal to the constant, the Error line,
-  a false return, reset flags, no root temp and the `.gz` byte-identical. The GUI inventory
-  (`docs/dev/design-gui-inventory.md`) counts the new message (90 -> 91 screen messages) in the
-  same PR.
+  a false return, reset flags, no root temp and the `.gz` byte-identical. A Mission Rewatch
+  whose rewind fails this way shows only the R9 message: `InitiateRewind(rec, out
+  damagedSaveAnnounced)` tells `RewatchSession.TryStart` the message was posted, and it skips
+  its own `Rewatch could not start: the launch save did not load` (kept for every other
+  refused rewind; `RewatchSession.ShouldPostRewindRefusedMessage`). The GUI inventory
+  (`docs/dev/design-gui-inventory.md`) counts the new message in the same PR (90 -> 91 when this
+  was written; 99 -> 100 at the build, 2026-12-09).
 - **Disk full on write:** `SafeWriteBytes` leaves the destination untouched and throws; the
   fallback keeps the plain file (8.3). Disk full on expand: the temp write throws an I/O
   exception (not the damaged one), the existing catch deletes the partial temp, the rewind does
@@ -967,7 +1015,7 @@ tool readability.
 
 The record's `quicksaveFilename` stays `Parsek/RewindPoints/<rpId>.sfs` even when the file on
 disk is `<rpId>.sfs.gz`; every reader resolves it through
-`RecordingPaths.ResolveRewindPointQuicksavePath(rp)` (8.2). Why: writing `.sfs.gz` into the
+`RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename)` (8.2). Why: writing `.sfs.gz` into the
 record would let v1.0.3 pass its existence check (`RewindInvoker.Gate.cs:84-93` at v1.0.3),
 run the deep parse on gzip bytes (`ConfigNode.Load`, v1.0.3 `:451`), fail it, and persist
 `corrupted = True` (`MarkCorrupted`, today `RewindInvoker.Gate.cs:568-574`, read at `:75`),
@@ -982,7 +1030,7 @@ the file missing and marks nothing (8.6.4). No new record field and no save-form
 | Its log line (`:550-552`) | `Wrote rp=<id> path=<the file written> bytes=<stored> raw=<plain> ms=<n>` | the path names the real file; ST-2 and STR-3 pin it (10.4) |
 | Record `RewindPointAuthor.cs:153`, `RewindPoint.cs:90`, `:147` | **unchanged** (logical `.sfs` name) | 8.6.2 |
 | Gate existence `RewindInvoker.Gate.cs:96-101` | **reads through the resolver** | otherwise every compressed point reads "Quicksave file missing on disk" |
-| Gate deep parse `PartLoaderPrecondition.Check` (`:136-147`, `:487-530`, `ConfigNode.Load` at `:503`) | **reads through the helper**: `ReadPlainBytes`, then `ConfigNode.Parse` on the text if open point P6 confirms it parses like `ConfigNode.Load`, else expand to a root temp, `ConfigNode.Load` it, delete it. A container failure fails the check with `Quicksave file is damaged (<reason>)` and marks the point corrupted, as a parse failure does today. Cached per point (`PreconditionCache`, `:136-147`), so the inflate runs once per point per session, not per frame | `ConfigNode.Load` on gzip bytes fails and `MarkCorrupted` persists: a healthy point disabled for good |
+| Gate deep parse `PartLoaderPrecondition.Check` (`:136-147`, `:487-530`, `ConfigNode.Load` at `:503`) | **reads through the helper**: `ReadPlainBytes`, then `ConfigNode.Parse` on the text if open point P6 confirms it parses like `ConfigNode.Load`, else expand to a private file under the system temp folder (never the save root), `ConfigNode.Load` it, delete it (P6 settled the second way, see the as-built notes). A container failure fails the check with `Quicksave file is damaged (<reason>)` and marks the point corrupted, as a parse failure does today. Cached per point (`PreconditionCache`, `:136-147`), so the inflate runs once per point per session, not per frame | `ConfigNode.Load` on gzip bytes fails and `MarkCorrupted` persists: a healthy point disabled for good |
 | Copy to save root `RewindInvoker.CopyQuicksaveToSaveRoot` (`RewindInvoker.QuicksaveScrub.cs:33-68`, `File.Exists` `:41`, `File.Copy` `:63`) | **expands**: `ExpandTo` the resolved file into `Parsek_Rewind_<sess>.sfs`; the scrub (`:132`) works on that temp unchanged | the temp KSP loads must be plain |
 | `RewindInvoker.StartInvoke` staging catch (`RewindInvoker.cs:196-209`) | a `RewindFileDamagedException` posts the R9 Re-Fly message (8.6.7); other exceptions keep "Rewind failed: could not stage quicksave (...)" | R9 |
 | `HandleQuicksaveMissing` (`RewindInvoker.cs:370-382`), reached from the staging catch and a null `LoadGame` (`:240-252`) | **reads through the resolver** | otherwise any staging error on a compressed point clears `QuicksaveFilename` and marks the point corrupted, because the plain file never exists |
@@ -1010,15 +1058,26 @@ the file missing and marks nothing (8.6.4). No new record field and no save-form
 | Harness fixture check `harness/run.py:2002-2006` | accepts `<id>.sfs` or `<id>.sfs.gz` | fixtures are plain today; future harvested fixtures may not be |
 | Harness `read_rewind_point_listing` (`harness/run.py:3360-3370`), `harness/tools/mutation_check.py:430-439` | unchanged (they list names and share the reader) | |
 | `saveparse.with_rewind_point_files` / `unlisted_rewind_point_files` (`harness/lib/saveparse.py:1101-1131`; facets `:1633-1636`) | count `.sfs` and `.sfs.gz`; the unlisted test strips either suffix | STR-3 pins `rewindPointFiles = 0` and `unlistedRewindPointFiles = 0`: a reader blind to `.gz` would pass that gate vacuously if the revert stopped deleting the file. A blinded gate, not a red one |
-| Stale root temp `Parsek_TempRP_<id>.sfs` (+ `.loadmeta`) after a crash between `SaveGame` and the final delete | **swept**: the first-load sweep (`ParsekScenario.LoadSteps.cs:224-246`) extends from `parsek_rw_*.sfs` to `Parsek_TempRP_*.sfs` and its `.loadmeta` | not swept today; the compressed write lengthens the window by the gzip time; a root `.sfs` may show in the stock in-folder load list (P1) and counts as a collector referrer |
+| Stale root temp `Parsek_TempRP_<id>.sfs` (+ `.loadmeta`) after a crash between `SaveGame` and the final delete | **already swept, unchanged**: the first-load sweep `ParsekScenario.SweepStaleParsekTempSaves` deletes `Parsek_TempRP_*.sfs` and its `.loadmeta` from before this step (`StaleParsekTempSaveSweepTests`) | the compressed write lengthens the window by the gzip time; a root `.sfs` may show in the stock in-folder load list (P1) and counts as a collector referrer |
 
-**The R10 predicate, exact.** `RewindPointPlainRule.MustWritePlain(rp, slotLayoutOf)` (new, pure,
+**The R10 predicate, exact.** `RewindPointPlainRule.MustWritePlain(slotIds, slotLayoutOf, ...)` (new, pure,
 in `Rewind/`) returns true, and the point is written plain, when any of the point's
 `ChildSlots` (every slot, a disabled one included) has an empty `OriginChildRecordingId`, or an
 id `slotLayoutOf` cannot resolve, or an id whose layout is below
-`RecordingSchema.CurrentRecordingFormatVersion`; otherwise it returns false and the point is
-compressed. Unresolvable reads plain on purpose: a plain point works on every build, so the
-safe side costs bytes, never a point.
+`RewindPointPlainRule.FirstLayoutOlderBuildsHoldInert` (2); otherwise it returns false and the
+point is compressed. So a point whose slots are all layout 1 is plain on every build and one
+whose slots are all layout 2 is compressed. Unresolvable reads plain on purpose: a plain point
+works on every build, so the safe side costs bytes, never a point.
+
+- **Why a fixed constant, never Current:** 2 is the first recording layout Parsek 1.0.4 and
+  older set aside inert (they reject its tree, `format-version-mismatch`, so they never sweep
+  or reap its points, 8.6.4); a layout-1 recording they load and play, so a compressed point of
+  one would be swept as missing and its flight sealed. That is a fact about the older builds and
+  does not move with this build's Current. Compared with
+  `RecordingSchema.CurrentRecordingFormatVersion` instead, at Current 1 (step 5 merged before
+  step 3) no recording reads as old and every point compresses, so a 1.0.4 build would seal
+  every Unfinished Flight (review of PR 3100). Pinned by
+  `RewindPointPlainRuleTests.AllLayout1Slots_StayPlain_AtEveryCurrent_IncludingCurrent1`.
 
 - **Which recording it reads:** the slot's ORIGIN recording (`ChildSlot.OriginChildRecordingId`,
   `Rewind/ChildSlot.cs:22`), the recording the split handed the slot. At the write, one frame
@@ -1034,7 +1093,7 @@ safe side costs bytes, never a point.
   a new `RewindPointAuthorContext.SlotRecordingLayoutResolver` (`Func<string, int?>`, beside
   `RecordingResolver`, `RewindPointAuthor.cs:891`). The deferred write
   (`ExecuteDeferredBody`, `RewindPointAuthor.cs:392+`, after `SaveGame` and before the move)
-  calls `MustWritePlain(rp, ctx.SlotRecordingLayoutResolver)`. Nothing is looked up in a tree at
+  calls `MustWritePlain(SlotOriginRecordingIds(rp), ctx.SlotRecordingLayoutResolver, ...)`. Nothing is looked up in a tree at
   write time, so the answer cannot depend on what the active tree or the committed list hold in
   that frame.
 - **When the resolver is missing:** a context without `SlotRecordingLayoutResolver` (the unit
@@ -1043,7 +1102,82 @@ safe side costs bytes, never a point.
   and today's behaviour.
 - **What it costs:** only points of flights that began before the update (the breakup case,
   slot 0 the parent's own v1 recording, `ParsekFlightSplitBrancher.cs:2180-2182`) stay plain;
-  every point of a flight recorded on the new build has only v2 slots and is compressed.
+  every point of a flight recorded on the new build has only v2 slots and is compressed. Before
+  step 3 every new recording is layout 1, so every point stays plain: step 5 alone stores
+  nothing compressed, it only reads compressed points correctly.
+
+**As built (step 5, 2026-12-09, branch `claude/recorder-refly-points`).** The table holds, with
+these corrections and additions:
+
+- **Sites the table missed** (found by the R-6 grep, all now resolver-routed):
+  `ParsekFlightPlaybackHost.ReadRewindPointFlightState` (production: the Re-Fly invoke hold
+  reload reads the point's FLIGHTSTATE after the reload; on the plain path it would have read
+  nothing for a compressed point and restored no held vessel), and four in-game tests
+  (`CaptureRPOnStagingTest`, `SavePathRootThenMoveTest`, `ReFlyWorldPreservationTests`,
+  `InvokeRPStripAndActivateTest`). `IncompleteBallisticRuntimeTests.cs:864` and
+  `ReFlyRecoveryBundleRuntimeTest.cs:269` only set the record's logical name and read no file:
+  unchanged.
+- **Gate deep parse (P6 settled):** decompiled, `ConfigNode.Load(path)` checks the file exists,
+  reads it with `File.ReadAllLines` and parses with the private `LoadFromStringArray(lines,
+  bypassLocalization: true)` (returning null for an empty file), while `ConfigNode.Parse(s)`
+  splits on `'\n'` and `'\r'` (so a CRLF file yields empty lines and a BOM is kept) and never
+  returns null. They are not the same parse, so the build expands to a private file under the
+  system temp folder (never the save folder: neither the Load menu nor the collector sees it),
+  runs the same `ConfigNode.Load` and deletes it: `RewindPointQuicksaveReader.LoadStoredQuicksaveNode`, used by
+  the gate, the hold reload and the in-game tests. The gate marks the point corrupted only for
+  damage (`RewindFileDamagedException`, a null parse, missing parts, anything else the parse
+  throws). An `IOException` or `UnauthorizedAccessException`
+  (`RewindPointQuicksaveReader.IsReadEnvironmentFailure`: the stored file unreadable, or the
+  expanded copy not written because the temp folder is full or read-only) fails the check with
+  `Quicksave file could not be read (<message>)` and one Warn `Precondition failed: rp=<id>
+  reason='...' (<type>; not marked Corrupted)`, and the cache's 60 s TTL retries it; marking it
+  would disable a healthy point for good. Test seam `WriteExpandedCopyForTesting`.
+- **Stale root temp:** the first-load sweep already deleted `Parsek_TempRP_*.sfs` and its
+  `.loadmeta` before this step (`ParsekScenario.SweepStaleParsekTempSaves`,
+  `StaleParsekTempSaveSweepTests`); the table row says so and nothing was added there. A crashed compressed write's `<id>.sfs.gz.tmp` in `RewindPoints` is
+  deleted by the collector as transient.
+- **Writer:** `RewindPointAuthor.TryStoreRootQuicksave` (the store half of `ExecuteDeferredBody`)
+  writes through step 4's `TryWriteCompressedFromPlain`, so the compressed copy is read back and
+  decoded before the root copy is deleted (8.2), and one that fails is deleted and the point
+  written plain (`Rewind point compression failed (verify-failed: ...); kept plain`,
+  `RewindPointPlainRuleTests.Writer_CompressedCopyFailsReadBack_DeletesItAndFallsBackToPlain`). It
+  first refuses a destination standing under either name (Error `Failed rp=<id>
+  reason=destination-exists`, rollback, the root copy left to the sweep), as the step 4 helper
+  does. The log line is `Wrote rp=<id> path=<stored relative path> bytes=<stored> raw=<plain>
+  ms=<save> storeMs=<store>`. The two authoring sites build their slots and both resolvers through
+  one helper, `RewindPointAuthor.BuildSlotsFromRecordings`.
+- **Revert delete** returns the number of POINTS whose files went (a point with both a `.gz` and
+  a `.gz.tmp` counts once) and logs one Info line per deleted file.
+- **Grep gate (R-6):** `scripts/grep-audit-rewind-file-paths.ps1` with
+  `scripts/rewind-file-paths-allowlist.txt`, run by `GrepAuditTests` (managed mirror where pwsh is
+  absent). Over comment-stripped `Source/Parsek`, a line that names a point or launch save path
+  (`BuildRewindPointRelativePath`, `RewindPointsSubdir`, `QuicksaveFilename`,
+  `BuildRewindSaveRelativePath`, `ResolveAbsoluteQuicksavePath`, `ResolveQuicksaveAbsolutePath`,
+  `"RewindPoints"`) and reads it plainly (`File.Exists(`, `File.Copy(`, `ConfigNode.Load(`) is a
+  hit; `RewindFileContainer.cs` owns the stored-file reads; every other hit is pinned per file
+  with a count (21 today, each re-read: logical-path existence probes of a resolved path, plain
+  temps, the rewind-save copy inside `RewindLauncher`). A new hit or a moved count reds.
+- **Harness readers of point CONTENT** (the table listed only the name readers): the fixture
+  harvest's privacy scrub (`harness/tools/harvest_bdock_station.py`, `strip_rewind_point_hints`:
+  dangling `parsek_rw_*` values and each `envInfo` line's `Args:`, which carries the operator's
+  install path) decodes a `.gz` point, scrubs it and writes it back as a standard gzip of the
+  scrubbed bytes with the writer's header (`1f 8b 08 00`, mtime 0, XFL 0, OS 255;
+  `encode_point_gzip`), and refuses the harvest before writing on a `.gz` it cannot decode, so a
+  compressed point is never committed unscrubbed. The committed-fixture cells decode `.sfs.gz`
+  too: `CommittedFixtureRewindSaveTests` (`test_hlib.py`, an undecodable one is an offender), the
+  launch-path corpus cell (`test_harvest.py`), the stock-loadability sweep (`test_saveparse.py`),
+  and `build_refly_autopilot_recorded.py`'s point check accepts either name.
+- **Generator option:** `ScenarioWriter.CompressRewindPointQuicksaves` stores each injected
+  point quicksave as `<rpId>.sfs.gz` (the same plain bytes, gzipped); off on every existing
+  fixture, which stay plain (`RewindB9FixtureTests.Inject_CompressedOption_WritesTheSameSidecarAsSfsGz`).
+- **R9 call site** as 8.6.7, with the gate refusal `Quicksave file is damaged (<reason>)` from
+  `RewindInvoker.PartLoaderPrecondition.DamagedQuicksaveReason`.
+- **Type shapes kept out of the dependency knot** (`scripts/arch` canaries): the R10 rule takes
+  the slots' origin recording ids (`RewindPointAuthor.SlotOriginRecordingIds(rp)`), not the
+  point; the `RecordingPaths` resolver takes the record's quicksave name, not the point; and the
+  stored-quicksave read is its own type, `RewindPointQuicksaveReader`, so the gate's nested
+  part-loader check does not call back into `RewindInvoker`. Each of the three point-typed
+  shapes grew the text knot or the semantic cut residue by one or more types.
 
 #### 8.6.4 What v1.0.3 does with a compressed Re-Fly point (traced)
 
@@ -1106,8 +1240,9 @@ When a point's tree is inert on the older build, the point is kept whether plain
 (the reaper's inert guard); compression changes nothing there. A point whose tree is NOT inert
 on the older build exists only in the in-flight case of R6 (an in-flight tree is never held
 inert, 9.1); that is the loud case of 8.6.4, which R10 closes by writing such a point plain
-whenever one of its slots is an old-layout recording. A committed tree with a compressed point and no v2
-recording cannot be produced (every point has a new slot recording, and a lifted merge only
+whenever one of its slots is a layout-1 recording (below the fixed
+`FirstLayoutOlderBuildsHoldInert`, so the rule holds whatever Current is). A committed tree with a
+compressed point and no v2 recording cannot be produced (every point has a new slot recording, and a lifted merge only
 raises numbers).
 
 #### 8.6.6 Failure handling and crash windows
@@ -1142,7 +1277,7 @@ not a new surface); the message covers a file damaged after the cached check. Te
 installed, cached gate result passing, `.gz` corrupted, one message equal to the constant,
 `QuicksaveFilename` unchanged, file byte-identical). Discard Re-fly needs nothing new: its
 staging failure already posts one message. The GUI inventory counts it in the Re-Fly point PR
-(91 -> 92 screen messages, on top of the launch-save PR's 90 -> 91).
+(as built: 100 -> 101 screen messages, on top of the launch-save PR's 99 -> 100).
 
 #### 8.6.8 Scenarios, traced
 
@@ -1353,9 +1488,11 @@ A Re-Fly point taken in that flight is written plain when a slot names an old-la
   `DeleteRewindPointFilesDroppedByRevert` deletes both names; the collector keeps a referenced
   `.gz`, deletes an unreferenced one, deletes a `.sfs.gz.tmp`; the extended first-load sweep
   deletes a root `Parsek_TempRP_*.sfs`; the R9 Re-Fly message cell (8.6.7).
-- `RewindPointPlainRuleTests` (R10): `MustWritePlain` is false when every slot resolves to the
-  current layout; true when any slot (first, middle, last, a disabled one) resolves to 1; true
-  for an empty origin id, for an id the resolver does not know, and for a null resolver. Wiring
+- `RewindPointPlainRuleTests` (R10): `MustWritePlain` is false when every slot resolves to
+  layout 2; true when any slot (first, middle, last, a disabled one) resolves to 1; true
+  for an empty origin id, for an id the resolver does not know, and for a null resolver; a point
+  whose slots are all layout-1 recordings (through `BuildSlotsFromRecordings`) is plain at every
+  Current, Current 1 included. The cells use the real layouts 1 and 2, never `Current - 1`. Wiring
   cells: `ExecuteDeferredBody` with a context mapping slot 0 to 1 writes `<id>.sfs` (byte-equal
   to the root temp) and logs `Rewind point kept plain: ... reason=old-layout-slot`; with every
   slot at 2 it writes `<id>.sfs.gz`; the breakup authoring site's context maps the parent's own
@@ -1381,7 +1518,10 @@ A Re-Fly point taken in that flight is written plain when a slot names an old-la
 7. The append paths stamping the source's number on the target -> the append cell of
    `RecordingLayoutKeptTests` red.
 8. Launch-save resolver plain-only -> compressed rewind cell red; launch collector `.sfs`-only ->
-   orphan cell red.
+   orphan cell red. (Done at the build: `RecordingPaths.ResolveRewindSavePath` plain-only reds
+   five `RewindSaveContainerTests` cells including `Rewind_FromACompressedSave_ExpandsItBeforeTheLoad`;
+   `ResolveExisting` plain-only reds eight; the collector stem `.sfs`-only reds
+   `Collector_KeepsReferencedCompressedSaves_DeletesTheOrphanAndTheWriteTemp` and the name cell.)
 9. Load sweep on the plain path -> the sweep cell of `RewindPointContainerTests` red (a compressed
    point sealed and reaped).
 10. Gate existence or deep parse on the plain path -> the `CanInvoke` cell red (missing, or
@@ -1392,8 +1532,45 @@ A Re-Fly point taken in that flight is written plain when a slot names an old-la
 13. `saveparse` counting `.sfs` only -> the Python cell red.
 14. `MustWritePlain` reduced to `false` (always compress) -> the old-layout-slot cell and the
     8.6.4 replay cell red; the unresolved branch returning false (compress on an unknown id) ->
-    the unresolved-slot and null-resolver cells red; `<=` / `<` swapped so the current layout
-    reads old -> the all-current cell red.
+    the unresolved-slot and null-resolver cells red; `<=` / `<` swapped so layout 2 reads old
+    -> the all-layout-2 cell red; `FirstLayoutOlderBuildsHoldInert` replaced by
+    `RecordingSchema.CurrentRecordingFormatVersion` -> at Current 1 the
+    `AllLayout1Slots_StayPlain_AtEveryCurrent_IncludingCurrent1` cell red.
+
+Done at the build for 9-14 (step 5, 2026-12-09; each applied by hand, the named cells read red,
+reverted): (9) the sweep's resolver replaced by `File.Exists` on the logical path reds
+`RewindPointContainerTests.LoadTimeSweep_CompressedPoint_ConcludesNothing_MissingPoint_Seals`;
+(10) the gate's existence check on the logical path reds the three `CanInvoke` cells of
+`RewindPointContainerTests` and the click cell; the deep parse back on `ConfigNode.Load` of the
+stored path reds `CanInvoke_CompressedPointWithAMissingPart_RefusesNamingThePart` and
+`CanInvoke_DamagedCompressedPoint_RefusesAsDamaged_KeepsTheFile` (headless, `ConfigNode.Load`
+of the gzip bytes finds no PART node and no damage, so the plain pass cell alone stays green); (11)
+`HandleQuicksaveMissing` on `File.Exists` reds
+`HandleQuicksaveMissing_CompressedPoint_KeepsTheRecord_MissingPoint_ClearsIt` and the click cell;
+(12) the collector stem `.sfs`-only reds
+`Collector_ReferencedGzKept_UnreferencedGzAndWriteTempCollected` and the `.sfs.gz` row of
+`RewindPointFileId_StemsEitherStoredName`; the revert delete `.sfs`-only reds
+`InSessionStagedListsCarryTests.StockRevert_RevertedFlightCompressedRpFiles_EveryStoredNameDeleted`;
+(13) `with_rewind_point_files` `.sfs`-only, and `unlisted_rewind_point_files` matching the bare
+name, each red `test_saveparse.RewindPointFileFacetTests.test_compressed_point_files_are_counted_and_matched_by_either_suffix`;
+(14) always compress reds the old-layout cells of `RewindPointPlainRuleTests` (any position, a
+disabled slot, the writer and the 8.6.4 replay) and
+`RewindPointAuthorTests.DeferredRun_StoresCompressedUnlessASlotHasAnOldLayout(slotZeroOld: True)`;
+an unresolved slot skipped reds `UnresolvedSlot_EmptyId_UnknownId_NullResolver_AllPlain`, and a
+null resolver read as compress reds it too (and two `RewindPointAuthorTests` cells that author
+with no context); `<=` in place of `<` reds `AllSlotsCurrent_Compressed`,
+`LayoutComparison_IsStrictlyBelowCurrent`, the all-current writer cells and the `slotZeroOld:
+False` deferred-run cell (those cells were renamed to the layout-2 wording when the rule moved to
+the fixed constant: `AllSlotsLayout2_Compressed`,
+`LayoutComparison_IsStrictlyBelowTheFirstInertLayout`, `Writer_AllSlotsLayout2_...`). The fixed
+constant: `RecordingSchema.CurrentRecordingFormatVersion` in place of
+`FirstLayoutOlderBuildsHoldInert` (Current 1 on the step 5 branch) reds ten cells: `AllLayout1Slots_StayPlain_AtEveryCurrent_IncludingCurrent1`, the four
+`OneOldLayoutSlot_AnywhereInTheList_KeepsThePointPlain` rows,
+`Writer_SlotZeroOldLayout_StoresPlainBytes_AndLogsWhy`,
+`Replay_OldLayoutSlotPoint_AnOlderBuildKeepsItOpen`,
+`BuildSlotsFromRecordings_CarriesEachSlotsLayout_AndPid`,
+`LayoutComparison_IsStrictlyBelowTheFirstInertLayout` and
+`RewindPointAuthorTests.DeferredRun_StoresCompressedUnlessASlotHasAnOldLayout(slotZeroOld: True)`.
 
 ### 10.4 Harness lanes
 
@@ -1401,24 +1578,43 @@ Every committed fixture save under `harness/fixtures/saves/` carries v1 recordin
 Re-Fly points, so after the bump every lane that loads one and records a flight is a
 mixed-layout lane by construction. Named lanes and what each adds:
 
-- `RFF-3-c1-rewind-to-launch` (owner career fixture): logContract on
-  `Rewind save written compressed:` and `Rewind save expanded: ... crc=ok`; the rewind still
-  restores the career (its existing gates).
+- `RR-1-relaunch-rewind-keeps-earlier-launch` (corrected at the build, 2026-12-09):
+  logContract on `Rewind save written compressed: name=<n>` before the relaunch's
+  `Captured rewind save ... (save: <n>)`, then `Rewind save expanded: name=<n> ... crc=ok`;
+  forbids `Rewind save compression failed` and `Rewind save damaged: `. Revision 3 named
+  `RFF-3-c1-rewind-to-launch` here, but RFF-3 records no launch: it rewinds to its host's own
+  launch save `parsek_rw_7e007d`, written plain by an older build, so neither line can appear
+  there. RFF-3 instead forbids `Rewind save expanded: ` and `Rewind save damaged: `, the live
+  proof that an older plain launch save still rewinds (R3), and its existing gates show the
+  rewind still restores the career.
 - `RW-3-save-reload-takeback`, `QL-13-resumed-flight-survives-f5-f9`,
   `QL-4c-quickload-after-in-flight-save`: save / F5 / F9 / reload round trips with v2
   recordings; logContract on `Recording layouts: v1=` and zero `trajectory-invalid`.
-- `RF-13R-split-merge-cold-reload`: Re-Fly from a point the lane itself authors (compressed) and
-  a cold reload; logContract on `Wrote rp=\S+ path=Parsek/RewindPoints[\\/]rp_[0-9a-f]{32}\.sfs\.gz`,
-  `Rewind point expanded: rp=\S+ stored=[0-9]+ raw=[0-9]+ crc=ok` and zero
-  `Missing rewind-point quicksave concluded` after the reload. This is the Re-Fly lane named for
-  the compressed-point contract.
-- `RF-14-rtl-refly-load-sweep`: the load sweep over a compressed point; zero
-  `Missing rewind-point quicksave concluded`.
-- `QL-5-discard-refly-keeps-unfinished-flight`: Discard Re-fly of a compressed point; logContract
-  on the expand line and its existing gates.
+- `RF-13R-split-merge-cold-reload` (corrected at the build, 2026-12-09): revision 3 named it the
+  Re-Fly lane for the compressed-point contract, but it neither authors nor re-flies a point: it
+  cold-loads `refly-split-crewed-merged`, whose one point is a plain `.sfs` written by an older
+  build. It now forbids `Missing rewind-point quicksave` and `Rewind point expanded: `, the live
+  proof that a cold load still finds an older plain point (R3).
+- `RF-14-rtl-refly-load-sweep` (carries the compressed-point contract revision 3 put on RF-13R):
+  authors its point in the run and re-flies it across a cold F9; logContract on `RewindPoint
+  begin: rp=(id) ... Wrote rp=\1 path=Parsek/RewindPoints[\\/]\1\.sfs\.gz bytes= raw=` and on
+  `StartInvoke ... rp=(id) ... Rewind point expanded: rp=\1 stored= raw= crc=ok`; forbids
+  `Missing rewind-point quicksave concluded` and `Rewind point damaged: `.
+- `QL-5-discard-refly-keeps-unfinished-flight` (corrected at the build): its point `rp_b9_root`
+  is injected plain by the `rewind-b9` preset, so no expand line can appear. It forbids
+  `Rewind point expanded: ` and `Rewind point damaged: `: the Discard Re-fly of an older plain
+  point (R3). The Discard Re-fly of a compressed point moved to `IR-3-route-refly-discard-merge`
+  (nightly), which authors its point in the run: the `.sfs.gz` write, an expand line inside
+  Re-Fly 1's start and another between Re-Fly 1's delivery and the discard mark; forbids
+  `Missing rewind-point quicksave`, `Rewind point damaged: ` and `Rewind point compression
+  failed`.
 - `ST-2-rewind-point-quicksave`: its `Wrote rp=` regex (`:89`) re-pinned to `\.sfs\.gz` with a
-  `raw=` token (this lane proves compression happens); its `Storage` in-game cells read through
-  the resolver.
+  `raw=` token (this lane proves compression happens), and it forbids `Rewind point kept plain: `
+  and `Rewind point compression failed`; its `Storage` in-game cells read through the resolver.
+- ST-2, RF-14 and IR-3 record their point's slots in the run, so they need recording layout 2
+  (step 3, PR 3103) under them: on the step 5 branch alone (Current 1) R10 keeps the point plain
+  and their `.sfs.gz` pins red. Each spec says so beside the pin; they are flown on main, where
+  step 3 lands first.
 - `STR-3-revert-takes-back-strategy-share`: its `Wrote rp=` regex (`:157`) re-pinned to
   `\.sfs(\.gz)?`; its `rewindPointFiles = 0` / `unlistedRewindPointFiles = 0` facets now see
   `.gz` names (8.6.3). `QL-16-f5-in-refly-discard-then-f9` reads the same facets. ASR-8, ASR-8b,
@@ -1521,7 +1717,10 @@ rebased onto a later main, re-check before merging:
    touches the Re-Fly bookkeeping (the sweep, the gate's corrupted mark, Discard Re-fly, the
    revert deletes), where one missed site seals or disables points on the new build itself; it
    needs its own review and its own lane set, while PR 4 stays small. It does not depend on
-   1-3.
+   1-3 for safety: R10 compares a slot's layout with the fixed
+   `FirstLayoutOlderBuildsHoldInert` (2), never with Current, so at Current 1 every point stays
+   plain and an older build keeps it. Still merge it after 3, so points actually compress (and
+   ST-2, RF-14 and IR-3, which pin the compressed write, see layout-2 slots).
 6. **DG-1** once the harness can fly two DLLs in one lane.
 
 The order is the merge order once 1.0.4 is out; the drafts can be built and reviewed in any
@@ -1604,9 +1803,10 @@ No owner question is open.
   blind to clearance and flags) ever dropped a differing value from a real file: a one-off scan
   of the committed fixtures and the playtest save. v2 keeps the decision as v1 makes it either
   way (5.5); a fix, if one is needed, would be a separate change for new recordings.
-- P6. Whether `ConfigNode.Parse(string)` (present in KSP's Assembly-CSharp) parses a full
-  quicksave exactly as `ConfigNode.Load(path)` does, for the gate's deep parse (8.6.3); until
-  it is shown, the gate expands to a temp file and uses `ConfigNode.Load`.
+- P6. SETTLED at step 5 (2026-12-09, decompiled): `ConfigNode.Parse(string)` does not parse as
+  `ConfigNode.Load(path)` does (it splits on `'\n'` / `'\r'` instead of reading lines, keeps a
+  BOM and never returns null), so the gate expands to a temp file and uses `ConfigNode.Load`
+  (8.6.3, "As built").
 - P7. Discard Re-fly ends the session (steps 3-7) before it checks that the point file exists
   (step 8, `RevertInterceptor.cs:486-497`). That order is today's and not changed here; a
   missing or unreadable point therefore leaves the session ended without the load. Worth a
