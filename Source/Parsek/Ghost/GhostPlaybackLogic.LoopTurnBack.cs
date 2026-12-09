@@ -331,8 +331,9 @@ namespace Parsek
         /// set; every recording a member's Relative section names as its anchor maps to the set
         /// that anchor is itself drawn with (its own replay set when it is drawn on a loop clock,
         /// <see cref="IsLoopDrawnIndex"/>; null when it plays on the live clock or is not in the
-        /// list), and that set's members map to it too (a continuation an anchor pose walks
-        /// into). Build time only (the answer is cached with the set).
+        /// list), and that set's members and its own drawn-with entries map as it maps them (a
+        /// continuation an anchor pose walks into, and the recording below a Relative anchor a
+        /// chained pose names). Build time only (the answer is cached with the set).
         /// </summary>
         internal static void FillLoopTurnBackDrawnWith(
             LoopTurnBackBodies built, int[] members, LoopTurnBackBodiesCache cache,
@@ -375,6 +376,7 @@ namespace Parsek
                     for (int a = 0; a < anchorMembers.Count; a++)
                         if (!string.IsNullOrEmpty(anchorMembers[a]) && !map.ContainsKey(anchorMembers[a]))
                             map[anchorMembers[a]] = anchorBodies;
+                    anchorBodies.CopyDrawnWithInto(map);
                 }
             }
         }

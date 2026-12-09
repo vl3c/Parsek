@@ -249,6 +249,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ChainedAnchor_ThePoseBelowARelativeAnchor_ReadsThatAnchorsOwnDecision()
+        {
+            // A chaser (its own standalone loop) docks at a relay (a loop unit) that is itself
+            // recorded relative to a station (another standalone loop). The chaser's anchor pose
+            // is built from the station's body-fixed samples, so it follows the station as the
+            // station's own set draws it, which the relay's set has resolved.
+            var station = Orbiter("station", "Minmus", loop: true);
+            var relay = Partner("relay", "Minmus", "station");
+            var chaser = Partner("chaser", "Minmus", "relay");
+            chaser.LoopPlayback = true;
+            var list = new List<IPlaybackTrajectory> { station, relay, chaser };
+            LoopTurnBack chaserTb = TurnBackOf(2, list, Unit(1));
+            Assert.Equal(LoopOffsetSeconds, chaserTb.AnchoredShiftFor("relay", "Minmus", Knob));
+            Assert.Equal(LoopOffsetSeconds, chaserTb.AnchoredShiftFor("station", "Minmus", Knob));
+        }
+
+        [Fact]
         public void DrawnWithMap_NamesMembersAndAnchors_AndSurvivesMutualAnchors()
         {
             // Two vessels recorded relative to each other, each a standalone loop: resolving one
@@ -324,6 +341,26 @@ namespace Parsek.Tests
                 context, "station", 5.0, new HashSet<string>(), out AnchorPose direct, out _));
             Assert.Equal("station", direct.BodyFixedRecordingId);
             Assert.Equal("Minmus", direct.BodyFixedBodyName);
+
+            // A single-sample anchor stretch (before and after the same sample) names it too.
+            var beacon = new Recording
+            {
+                RecordingId = "beacon", TreeId = tree.Id, VesselName = "beacon",
+                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+            };
+            beacon.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute,
+                environment = SegmentEnvironment.ExoBallistic,
+                startUT = 5, endUT = 5,
+                frames = new List<TrajectoryPoint> { XyzPoint(5, 100, 0, 0) },
+                checkpoints = new List<OrbitSegment>(),
+            });
+            tree.AddOrReplaceRecording(beacon);
+            Assert.True(RelativeAnchorResolver.TryResolveAnchorPose(
+                context, "beacon", 5.0, new HashSet<string>(), out AnchorPose single, out _));
+            Assert.Equal("beacon", single.BodyFixedRecordingId);
+            Assert.Equal("Minmus", single.BodyFixedBodyName);
 
             // A pose composed through a Relative anchor carries the body-fixed source below it.
             Assert.True(RelativeAnchorResolver.TryResolveAnchorPose(

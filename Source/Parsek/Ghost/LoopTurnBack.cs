@@ -50,6 +50,18 @@ namespace Parsek
             drawnWith = map;
         }
 
+        /// <summary>Adds every entry of this set's drawn-with map that
+        /// <paramref name="map"/> lacks (build time only): a pose composed through a Relative
+        /// anchor names the recording below it, which the anchor's own set has resolved.</summary>
+        internal void CopyDrawnWithInto(Dictionary<string, LoopTurnBackBodies> map)
+        {
+            if (drawnWith == null || map == null || ReferenceEquals(drawnWith, map))
+                return;
+            foreach (KeyValuePair<string, LoopTurnBackBodies> entry in drawnWith)
+                if (!map.ContainsKey(entry.Key))
+                    map[entry.Key] = entry.Value;
+        }
+
         /// <summary>The member recording ids of this set (build order).</summary>
         internal IReadOnlyList<string> MemberIds => memberIds;
 

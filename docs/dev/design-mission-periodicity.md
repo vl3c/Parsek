@@ -1097,8 +1097,14 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    the turn-back adds no constraint and moves no launch, schedule or arrival hold. For
    an orbit-only body the turn-back REPLACES the phasing knob's shift (the knob is a
    part of the same offset: offset = knob + (launch - span start)), never adds to it.
-   Relative sections and their body-fixed shadows are never turned, and a non-loop
-   replay (offset 0) is byte-identical. Player wording: "in a looped replay a burn
+   A partner placed relative to a ship (a Relative section's recorded anchor pose,
+   its body-fixed primary and its body-fixed shadow: a chaser beside its station, an
+   EVA kerbal beside its vessel, debris beside its parent) turns with that ship: it is
+   turned iff its anchor is drawn turned, that is the anchor replays on a loop clock
+   and B is orbit-only for the anchor's own replayed set
+   (`LoopTurnBackBodies.DrawnBodiesFor`), so the docking stays on the station. A
+   partner beside a ship drawn on the live clock, and the live-anchor loop path (a real
+   vessel), are never turned. A non-loop replay (offset 0) is byte-identical. Player wording: "in a looped replay a burn
    flown near a moon or planet the mission never lands on stays with its orbit; only
    the ground passing below differs from the original flight".
 
