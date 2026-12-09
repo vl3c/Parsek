@@ -94,6 +94,8 @@ Not released yet.
 
 ### Fixed
 
+- **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
+  only the ground below differs. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **An open-top fairing's ghost panels no longer show a light line along one panel edge.**
   (GHOST-FAIRING-OPEN-TOP-SEAM)
 - **With a Waterfall light pack, a lit lamp's ghost shows the lamp's flare and beam.**
