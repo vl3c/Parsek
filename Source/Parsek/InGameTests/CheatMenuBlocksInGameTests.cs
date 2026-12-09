@@ -428,6 +428,146 @@ namespace Parsek.InGameTests
         }
 
         // ------------------------------------------------------------------------------
+        // The Timeline's cheat row
+        // ------------------------------------------------------------------------------
+
+        [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
+            Description = "A run of cheats shows as ONE pink Overview row on the Timeline (owner request 2026-12-09): stock's own AddFunds +100000, CheatAddScience +100 and AddReputation +10 under Cheating, one after the other, file three live-only rows, and the Timeline built from the live state (the window's own inputs) carries exactly one T1 Cheat row standing for all three, visible in Overview, reading \"Cheat: +100000 funds +100 sci +<rep> rep\"; pools, rows, events and the pool reference are put back afterwards.")]
+        public IEnumerator CheatRunShowsAsOneTimelineRow()
+        {
+            if (Funding.Instance == null || ResearchAndDevelopment.Instance == null || Reputation.Instance == null)
+            {
+                InGameAssert.Skip("requires a career game with the Funding, R&D and Reputation singletons");
+                yield break;
+            }
+            if (!LedgerOrchestrator.IsInitialized)
+            {
+                InGameAssert.Skip("the ledger orchestrator is not initialized in this scene");
+                yield break;
+            }
+            if (GameStateRecorder.SuppressResourceEvents || GameStateRecorder.IsReplayingActions)
+            {
+                InGameAssert.Skip("resource event capture is suppressed right now (a replay or restore is running)");
+                yield break;
+            }
+
+            var referenceSnapshot = new ConfigNode("STOCK_POOL_REFERENCE_SNAPSHOT");
+            StockPoolReference.SaveTo(referenceSnapshot);
+            var eventTypes = new[]
+            {
+                GameStateEventType.FundsChanged, GameStateEventType.ScienceChanged, GameStateEventType.ReputationChanged,
+            };
+            var eventsBefore = eventTypes.SelectMany(CheatEventsOf).ToList();
+            var filed = new List<GameAction>();
+            var sink = new List<GameAction>();
+            Action<GameAction> priorSink = KspStatePatcher.StockPoolAdjustmentSinkForTesting;
+            KspStatePatcher.StockPoolAdjustmentSinkForTesting = sink.Add;
+            double fundsStart = Funding.Instance.Funds;
+            double sciStart = ResearchAndDevelopment.Instance.Science;
+            double repStart = Reputation.Instance.reputation;
+            bool settled = false;
+            try
+            {
+                LedgerOrchestrator.RecalculateAndPatch();
+                if (sink.Count(a => a != null && a.Type == GameActionType.StockPoolAdjustment) > 0)
+                {
+                    InGameAssert.Skip("a pool already disagrees with the ledger before any cheat, so the cheat rows " +
+                        "cannot be isolated on this host");
+                    yield break;
+                }
+                sink.Clear();
+                fundsStart = Funding.Instance.Funds;
+                sciStart = ResearchAndDevelopment.Instance.Science;
+                repStart = Reputation.Instance.reputation;
+                settled = true;
+
+                var known = new HashSet<string>(Ledger.Actions.Where(a => a != null).Select(a => a.ActionId),
+                    StringComparer.Ordinal);
+                Funding.Instance.AddFunds(100000.0, TransactionReasons.Cheating);
+                ResearchAndDevelopment.Instance.CheatAddScience(100f);
+                Reputation.Instance.AddReputation(10f, TransactionReasons.Cheating);
+                filed.AddRange(Ledger.Actions.Where(a => a != null && !known.Contains(a.ActionId)));
+                InGameAssert.AreEqual(3, filed.Count,
+                    "three cheats must file three ledger rows; filed=[" +
+                    string.Join(", ", filed.Select(a => a.Type + "/" + (a.IncomeReason ?? "-")).ToArray()) + "]");
+                foreach (GameAction row in filed)
+                    InGameAssert.IsTrue(TimelineEntryDisplay.IsCheatCurrencyChangeRow(row),
+                        $"every filed row must be a cheat currency row ({row.Type}/{row.IncomeReason ?? "-"})");
+
+                // The income door recalculates one frame later; then a full recalculation.
+                yield return null;
+                yield return null;
+                LedgerOrchestrator.RecalculateAndPatch();
+
+                List<TimelineEntry> timeline = TimelineWindowUI.BuildFromLiveState(EffectiveState.ComputeERS());
+                var ids = new HashSet<string>(filed.Select(a => a.ActionId), StringComparer.Ordinal);
+                List<TimelineEntry> cheatEntries = timeline.Where(e => e != null && e.CheatActions != null
+                    && e.CheatActions.Any(a => a != null && ids.Contains(a.ActionId))).ToList();
+                InGameAssert.AreEqual(1, cheatEntries.Count,
+                    "the three cheats must show as exactly one Timeline row; rows=[" +
+                    string.Join(" | ", cheatEntries.Select(e => e.DisplayText).ToArray()) + "]");
+                TimelineEntry entry = cheatEntries[0];
+                InGameAssert.AreEqual(TimelineEntryType.Cheat, entry.Type, "the row must be a Cheat row");
+                InGameAssert.AreEqual(SignificanceTier.T1, entry.Tier, "the Cheat row must be an Overview (T1) row");
+                InGameAssert.IsTrue(entry.IsCheat, "the Cheat row must be marked as a cheat (drawn pink)");
+                InGameAssert.AreEqual(3, entry.CheatActions.Count(a => a != null && ids.Contains(a.ActionId)),
+                    "the Cheat row must stand for all three filed rows");
+                bool overview = TimelineWindowUI.IsEntryVisibleInView(
+                    TimelineWindowUI.TimelineTierFilterMode.Overview, entry, false, true, true, true, null, null);
+                InGameAssert.IsTrue(overview, "the Cheat row must be visible in Overview");
+                InGameAssert.AreEqual(TimelineEntryDisplay.GetCheatText(filed), entry.DisplayText,
+                    "the row must read the net change of each currency");
+                InGameAssert.IsTrue(entry.DisplayText.StartsWith("Cheat: +100000 funds +100 sci +", StringComparison.Ordinal),
+                    $"the row must read funds, then science, then reputation (text=\"{entry.DisplayText}\")");
+                ParsekLog.Info(Tag,
+                    $"Cheat timeline row: rows={filed.Count.ToString(IC)} entries={cheatEntries.Count.ToString(IC)} " +
+                    $"type={entry.Type} tier={entry.Tier} overview={overview} text=\"{entry.DisplayText}\"");
+            }
+            finally
+            {
+                try
+                {
+                    using (SuppressionGuard.Resources())
+                    {
+                        if (Math.Abs(Funding.Instance.Funds - fundsStart) > 0.01)
+                            Funding.Instance.SetFunds(fundsStart, TransactionReasons.None);
+                        if (Math.Abs(ResearchAndDevelopment.Instance.Science - sciStart) > 0.01)
+                            ResearchAndDevelopment.Instance.SetScience((float)sciStart, TransactionReasons.None);
+                        if (Math.Abs(Reputation.Instance.reputation - repStart) > 0.01)
+                            Reputation.Instance.SetReputation((float)repStart, TransactionReasons.None);
+                    }
+                    var ids = new HashSet<string>(filed.Select(a => a.ActionId), StringComparer.Ordinal);
+                    List<GameAction> removed = ids.Count > 0
+                        ? Ledger.RemoveWhere(a => a != null && ids.Contains(a.ActionId), "cheat-menu-blocks-cleanup")
+                        : new List<GameAction>();
+                    int eventsRemoved = 0;
+                    foreach (GameStateEvent e in eventTypes.SelectMany(CheatEventsOf).ToList())
+                    {
+                        bool wasThere = eventsBefore.Any(b => GameStateStore.EventIdentityMatches(b, e));
+                        if (!wasThere && GameStateStore.RemoveEvent(e))
+                            eventsRemoved++;
+                    }
+                    StockPoolReference.LoadFrom(referenceSnapshot, "in-game-test-restore");
+                    sink.Clear();
+                    LedgerOrchestrator.RecalculateAndPatch();
+                    int cleanupAdjustments = sink.Count(a => a != null && a.Type == GameActionType.StockPoolAdjustment);
+                    StockPoolReference.LoadFrom(referenceSnapshot, "in-game-test-restore");
+                    string note = $"rowsRemoved={removed.Count.ToString(IC)} eventsRemoved={eventsRemoved.ToString(IC)} " +
+                        $"cleanupAdjustments={cleanupAdjustments.ToString(IC)}";
+                    if (cleanupAdjustments > 0 && settled)
+                        ParsekLog.Warn(Tag, $"Cheat timeline cycle cleanup: the restoring recalculation wanted to adjust " +
+                            $"a pool ({note})");
+                    else
+                        ParsekLog.Verbose(Tag, $"Cheat timeline cycle cleanup: {note}");
+                }
+                finally
+                {
+                    KspStatePatcher.StockPoolAdjustmentSinkForTesting = priorSink;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------------------
         // Hack Gravity
         // ------------------------------------------------------------------------------
 

@@ -20,6 +20,16 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~TIMELINE-CHEAT-AND-EVA-ROWS~~: cheats were invisible on the Timeline's Overview, and EVA / Board rows crowded it [FILED 2026-12-09 from the owner's request ("EVA and Board events should appear in Details, not in Overview ... we should add entries in pink color for cheats ... like \"Cheat: +100000 funds +100 sci +10 rep\" ... group cheat events that happen one after the other also"); FIXED 2026-12-09, branch `claude/project-thread-a2jeyd` (1.0.5); design `docs/parsek-timeline-design.md` 4.1, 4.2 and 4.4 (new); xUnit `TimelineCheatAndEvaRowsTests` (new); in-game `CheatMenuBlocks` cell `CheatRunShowsAsOneTimelineRow` (lane CHEAT-1); timeline, cheats, low]
+
+Before: an EVA kerbal's `EVA:` start row and its `Board:` end row were Overview (T1) rows, so a surface walk added two lines between the launches and spawns. A cheat's funds, science or reputation change (one live-only ledger row each since CHEAT-MENU-COMPATIBILITY) showed only in Details, one green or red `Income (Cheating) +500` row per button press.
+
+Fix: `TimelineEntryDisplay.GetRecordingStartTier` / `GetVesselSpawnTier` make an EVA start row and an EVA kerbal's Boarded end row T2 (an EVA kerbal left standing keeps its T1 Spawn row). A ledger row in the exact shape `LiveOnlyIncome.BuildCheatChangeRow` files (`IsCheatCurrencyChangeRow`) becomes a new `TimelineEntryType.Cheat` row, T1, a player action, `IsCheat` (drawn pink by `TimelineWindowUI`), carrying its row in `CheatActions`; after the sort, `TimelineBuilder.CompactCheatEntries` folds each run (Cheat rows adjacent in the sorted list, each at most `CheatGroupMaxGapSeconds` = 60 s after the previous one, same counted state) into its first row, whose text is the net change per currency (`GetCheatText`: "Cheat: +100000 funds +100 sci +10 rep"). Every other row filed under `Cheating` (a debug-completed contract, a created kerbal) keeps its row and tier and is drawn pink. The Actions window is unchanged.
+
+Proven: xUnit `TimelineCheatAndEvaRowsTests` (tiers, grouping, the gap and the between-row split, net and `+0`, counted vs not counted, mission income not a cheat, the six row shapes); the CHEAT-1 cell drives stock's AddFunds / CheatAddScience / AddReputation under `Cheating` and reads the Timeline built from the live state (one T1 Cheat row for all three, visible in Overview).
+
+---
+
 ## ~~PARTPARITY-MEDIUMDISH-SIDEB-BAND-TIGHTER-THAN-ITS-SPREAD~~: the deployed Communotron DTS-M1's side-b IoU band was narrower than the case moves run to run, so PP-4 redded by chance [FILED 2026-12-09 from PP-4 `2026-12-09_1740` (modded-compat, copy 1); FIXED 2026-12-09 by re-pinning the PP-4 bands (owner ruling 2026-12-09 20:58 Romania: re-pin the bands from clean runs), branch `claude/project-thread-sgp9wu-pp4-bands`; automated testing, low]
 
 What: `mediumdishantenna--default--deployed--c21599da` side-b IoU 0.9893 on the event and start routes against the pinned band [0.9998, 0.9999] (drift limit 0.9898), the run's only two reds. The case's lowest view over the archived PP-4 runs spans 0.9893 to 1.0 (0.9917 on `2026-11-22_2359`, 0.9909 on `2026-12-09_1612`, 0.995x on runs of several builds); the old band came from reading runs that happened to read near 1.0.

@@ -11,8 +11,10 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
 
 1. **A cheat belongs to the moment you used it.** Every change the cheat menu or the debug console
    makes to funds, science or reputation, up or down, is one ledger row at that moment, shown as
-   `Income (Cheating)` or its loss counterpart. A rewind, Re-Fly, revert or quickload to before
-   that moment undoes it; it is never replayed as committed future.
+   `Income (Cheating)` or its loss counterpart in the Actions window. A rewind, Re-Fly, revert or
+   quickload to before that moment undoes it; it is never replayed as committed future. The
+   Timeline shows a run of them as one pink Overview row, `Cheat: +100000 funds +100 sci +10 rep`
+   (owner request 2026-12-09, `docs/parsek-timeline-design.md` 4.4).
 2. **A contract completed from the debug menu is a cheat too.** Its rewards follow rule 1. A
    contract whose result your timeline already holds (completed, failed or cancelled by a
    committed flight later) cannot be completed from the debug menu.
