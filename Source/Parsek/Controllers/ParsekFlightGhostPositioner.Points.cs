@@ -26,11 +26,13 @@ namespace Parsek
             // Without a segment only `before` is meaningful (`after` is default).
             if (!hasSegment)
                 after = before;
+            int relativeShadowEndpoints = 0;
             if (flatPointSections != null
                 && points != null
                 && points.Count > 0
                 && !TryDispatchFlatPointEndpoints(
-                    flatPointSections, ref before, ref after, targetUT, recordingId, pointFrameSource))
+                    flatPointSections, ref before, ref after, targetUT, recordingId, pointFrameSource,
+                    out relativeShadowEndpoints))
             {
                 interpResult = InterpolationResult.Zero;
                 ghost.SetActive(false);
@@ -46,7 +48,7 @@ namespace Parsek
                     ghost.SetActive(false);
                     return;
                 }
-                PositionGhostAt(ghost, before, recordingId);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, relativeShadowEndpoints > 0);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -54,7 +56,7 @@ namespace Parsek
             // Degenerate segment (t == 0 from zero-duration segment)
             if (t == 0f && before.ut == after.ut)
             {
-                PositionGhostAt(ghost, before, recordingId);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, relativeShadowEndpoints > 0);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -100,10 +102,17 @@ namespace Parsek
             // planet's extra rotation. In a loop, a point on an orbit-only body is turned back by
             // the whole replay offset instead (ResolveBodyFixedShiftSeconds), so it joins its
             // conic. The shifted longitudes and rotation are what the LateUpdate re-apply reads.
-            double shiftBefore = ResolveBodyFixedShiftSeconds(bodyBefore);
-            double shiftAfter = ReferenceEquals(bodyAfter, bodyBefore)
-                ? shiftBefore
-                : ResolveBodyFixedShiftSeconds(bodyAfter);
+            // A bracket the flat-point dispatch filled from a Relative section's body-fixed shadow
+            // keeps the knob shift alone: Relative-frame data is never turned back.
+            bool fromRelativeShadow = relativeShadowEndpoints > 0;
+            double shiftBefore = fromRelativeShadow
+                ? activeBodyFixedShiftSeconds
+                : ResolveBodyFixedShiftSeconds(bodyBefore);
+            double shiftAfter = fromRelativeShadow
+                ? activeBodyFixedShiftSeconds
+                : ReferenceEquals(bodyAfter, bodyBefore)
+                    ? shiftBefore
+                    : ResolveBodyFixedShiftSeconds(bodyAfter);
             double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
                 before.longitude, shiftBefore, bodyBefore);
             double lonAfterShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
@@ -590,6 +599,28 @@ namespace Parsek
         /// body-fixed shadow for a Relative-offset endpoint, or returns false when an
         /// endpoint has no body-fixed reading. Both outcomes are logged rate-limited.
         /// </summary>
+        // A single flat endpoint: one the dispatch took from a Relative section's body-fixed
+        // shadow is placed with the knob shift alone (Relative-frame data is never turned back).
+        private void PositionGhostAtFlatEndpoint(
+            GameObject ghost, TrajectoryPoint point, string recordingId, bool fromRelativeShadow)
+        {
+            if (!fromRelativeShadow)
+            {
+                PositionGhostAt(ghost, point, recordingId);
+                return;
+            }
+            GhostPlaybackLogic.LoopTurnBack saved = activeLoopTurnBack;
+            activeLoopTurnBack = default(GhostPlaybackLogic.LoopTurnBack);
+            try
+            {
+                PositionGhostAt(ghost, point, recordingId);
+            }
+            finally
+            {
+                activeLoopTurnBack = saved;
+            }
+        }
+
         private static bool TryDispatchFlatPointEndpoints(
             List<TrackSection> sections,
             ref TrajectoryPoint before,
@@ -598,8 +629,21 @@ namespace Parsek
             string recordingId,
             string pointFrameSource)
         {
+            return TryDispatchFlatPointEndpoints(
+                sections, ref before, ref after, targetUT, recordingId, pointFrameSource, out _);
+        }
+
+        private static bool TryDispatchFlatPointEndpoints(
+            List<TrackSection> sections,
+            ref TrajectoryPoint before,
+            ref TrajectoryPoint after,
+            double targetUT,
+            string recordingId,
+            string pointFrameSource,
+            out int substituted)
+        {
             if (FlatPointFrameDispatch.TryDispatchEndpoints(
-                    sections, ref before, ref after, out int substituted))
+                    sections, ref before, ref after, out substituted))
             {
                 if (substituted > 0)
                 {

@@ -45,6 +45,9 @@ namespace Parsek
         private readonly GhostMapPlacementResolver trackingResolver = new GhostMapPlacementResolver(
             Tag, "Icon placement", "icon-place-ts-", null);
         private readonly Dictionary<int, int> cachedIndices = new Dictionary<int, int>();
+        // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
+        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache loopTurnBackCache =
+            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
         private readonly Dictionary<uint, OrbitRendererBase.DrawMode> savedDrawModes =
             new Dictionary<uint, OrbitRendererBase.DrawMode>();
         private readonly List<uint> pidBuffer = new List<uint>();
@@ -211,6 +214,7 @@ namespace Parsek
 
         private void RunPass()
         {
+            loopTurnBackCache.BeginFrame();
             GameScenes scene = HighLogic.LoadedScene;
             if (scene != lastScene)
             {
@@ -747,9 +751,11 @@ namespace Parsek
             }
             double shift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                 idx, ut, sampleUT, loopUnits);
+            GhostPlaybackLogic.LoopTurnBack turnBack = GhostMapPresence.ResolveCommittedSampleLoopTurnBack(
+                idx, ut, sampleUT, loopUnits, loopTurnBackCache);
             if (!cachedIndices.TryGetValue(idx, out int cachedIndex))
                 cachedIndex = -1;
-            pose = ResolveRecordedPose(resolver, rec, idx, sampleUT, shift, ref cachedIndex);
+            pose = ResolveRecordedPose(resolver, rec, idx, sampleUT, shift, ref cachedIndex, turnBack);
             cachedIndices[idx] = cachedIndex;
             if (pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)
                 return pose;
@@ -802,10 +808,11 @@ namespace Parsek
         /// </summary>
         internal static PoseResolution ResolveRecordedPose(
             GhostMapPlacementResolver resolver, Recording rec, int recordingIndex,
-            double sampleUT, double bodyFixedShiftSeconds, ref int cachedIndex)
+            double sampleUT, double bodyFixedShiftSeconds, ref int cachedIndex,
+            GhostPlaybackLogic.LoopTurnBack turnBack = default(GhostPlaybackLogic.LoopTurnBack))
         {
             bool placed = resolver.TryResolve(rec, recordingIndex, sampleUT, bodyFixedShiftSeconds,
-                ref cachedIndex, out GhostMapPlacementResolver.GhostMapPlacement placement);
+                ref cachedIndex, out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
             var pose = new PoseResolution
             {
                 Kind = ClassifyResolverAnswer(placed, placement.Source, placement.Refusal, sampleUT, rec.StartUT),

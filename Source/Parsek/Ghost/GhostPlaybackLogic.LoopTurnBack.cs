@@ -499,6 +499,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The turn-back of a map / Tracking Station / KSC sample: a recording the sample seam
+        /// mapped onto a loop clock (<paramref name="sampleUT"/> differs from
+        /// <paramref name="liveUT"/>, ResolveTrackingStationSampleUT) replays with offset
+        /// <c>liveUT - sampleUT</c> over its replay set's bodies; every other recording is
+        /// sampled at the live UT and gets the default (nothing turned). Pure apart from the cache.
+        /// </summary>
+        internal static LoopTurnBack ResolveSampleLoopTurnBack(
+            int index, double liveUT, double sampleUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
+            LoopTurnBackBodiesCache cache)
+        {
+            double offset = liveUT - sampleUT;
+            if (cache == null || !IsUsableTurnBackOffset(offset))
+                return default(LoopTurnBack);
+            LoopTurnBackBodies bodies = cache.Resolve(index, trajectories, units);
+            return bodies == null ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+        }
+
+        /// <summary>
         /// The turn-back angle in degrees within [0, 360) for <paramref name="shiftSeconds"/> of
         /// a body turning once per <paramref name="rotationPeriodSeconds"/>; NaN for a degenerate
         /// period. For logs and tests. Pure.

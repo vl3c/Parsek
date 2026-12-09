@@ -48,6 +48,9 @@ namespace Parsek
 
         // The plain-icon position: the one resolver the Tracking Station reads too.
         private readonly GhostMapPlacementResolver placementResolver;
+        // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
+        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache markerLoopTurnBackCache =
+            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
 
         internal ParsekFlightMapMarkers(ParsekFlight flight)
         {
@@ -201,6 +204,7 @@ namespace Parsek
                 LogMapMarkerSummary(summary);
                 return;
             }
+            markerLoopTurnBackCache.BeginFrame();
 
             // First pass: find the highest active index per chain
             chainTipIndexBuffer.Clear();
@@ -539,13 +543,21 @@ namespace Parsek
                         GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                             kvp.Key, currentUT, sampleUT, flight.Engine.CurrentLoopUnits);
 
+                    // Loop turn-back: a looping recording's body-fixed stretch on an orbit-only
+                    // body is turned back by the replay offset, as the flight positioner draws it.
+                    GhostPlaybackLogic.LoopTurnBack markerTurnBack =
+                        GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                            kvp.Key, currentUT, sampleUT, committed,
+                            flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache);
+
                     bool placed = TryComputeGhostWorldPosition(
                         kvp.Key,
                         committed,
                         sampleUT,
                         out markerPos,
                         out GhostMapPlacementResolver.PlacementRefusal refusal,
-                        markerBodyFixedShift);
+                        markerBodyFixedShift,
+                        markerTurnBack);
 
                     // Ride the conic-anchored polyline: while the trajectory polyline owns this phase, the
                     // labeled marker (icon + label) sits ON the drawn burn line instead of the body-fixed
@@ -891,7 +903,8 @@ namespace Parsek
             double ut,
             out Vector3 worldPos,
             out GhostMapPlacementResolver.PlacementRefusal refusal,
-            double bodyFixedShiftSeconds = 0.0)
+            double bodyFixedShiftSeconds = 0.0,
+            GhostPlaybackLogic.LoopTurnBack turnBack = default(GhostPlaybackLogic.LoopTurnBack))
         {
             worldPos = Vector3.zero;
             Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
@@ -901,7 +914,7 @@ namespace Parsek
                 cachedIdx = -1;
             bool placed = placementResolver.TryResolve(
                 rec, recordingIndex, ut, bodyFixedShiftSeconds, ref cachedIdx,
-                out GhostMapPlacementResolver.GhostMapPlacement placement);
+                out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
             if (rec != null)
                 mapMarkerCachedIndices[recordingIndex] = cachedIdx;
             refusal = placement.Refusal;
