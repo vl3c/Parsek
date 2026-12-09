@@ -1195,7 +1195,7 @@ section 8.
 pass takes exactly today's decisions (R8, 4.6), and every row it produces from v2 pieces is v2;
 `SaveRecordingFiles` writes each `.prec` through the v2 writer (staged write,
 `SidecarFileCommitBatch` replace, the replaced head retained in `_versions/` per R4). Verbose per
-file: `WriteBinaryTrajectoryFile: ... layout=2 raw=<bytes> stored=<bytes> flatRule=<none|A|B>`.
+file: `WriteBinaryTrajectoryFile: ... version=2 flatRule=<none|section-authoritative|...> rawBytes=<bytes> storedBytes=<bytes>` (as built).
 
 **(d) F5 mid-flight, then F9.** F5: `ParsekScenario.OnSave` writes the in-flight tree as
 `isActive=True`, each recording in its own layout; the quicksave names their hashes. F9: an
@@ -1429,7 +1429,7 @@ mixed-layout lane by construction. Named lanes and what each adds:
 - `QR-1-recording-quarantine-grace-and-expiry` pins `bytesFreed=28738` and `transientDeleted=0`
   in its collection line (`:154`); if any purged file is written by the new build the byte count
   moves; re-derive it from the first flight after the bump.
-- `B1-pad-hop`: smallest fresh flight; `WriteBinaryTrajectoryFile: ... layout=2`.
+- `B1-pad-hop`: smallest fresh flight; `WriteBinaryTrajectoryFile: ... version=2` (as built; read on run 2026-12-09_1321, final write `flatRule=section-authoritative`).
 - New report-only `saveParse` facet `[expectations.recordings.layout]`: counts heads by header
   version and lists any fixture `.prec` whose header changed version (must be none).
 - New operator lane `DG-1-older-build-holds-new-missions`: provision the `v1.0.3` release DLL
