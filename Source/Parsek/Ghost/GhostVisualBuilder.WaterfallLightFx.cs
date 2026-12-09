@@ -196,11 +196,20 @@ namespace Parsek
                     continue;
                 }
 
+                // The parent a real part starting now gets (Waterfall's shared template node,
+                // which another part's overrideParentTransform may have rewritten).
+                string parentName = WaterfallLightFxPlan.ResolveLiveParentName(effect, FindWaterfallTemplate);
+                if (parentName != effect.parentName)
+                    ParsekLog.VerboseRateLimited("GhostWaterfallLight", $"live-parent-{partName}-{effect.name}",
+                        $"  Waterfall light FX '{partName}' effect '{effect.name}': template '{effect.templateName}' " +
+                        $"parent is now '{parentName}' (planned '{effect.parentName}'): another part's " +
+                        "overrideParentTransform rewrote Waterfall's shared template, as the real part reads it", 60.0);
+
                 int index = 0;
                 for (int t = 0; t < prefabTransforms.Length; t++)
                 {
                     Transform src = prefabTransforms[t];
-                    if (src == null || src.name != effect.parentName) continue;
+                    if (src == null || src.name != parentName) continue;
                     if (!IsActiveBelow(src, prefab.transform)) continue;
                     Transform ghostParent = MirrorTransformChain(src, modelRoot, modelNodeTransform, cloneMap);
                     if (ghostParent == null) continue;
