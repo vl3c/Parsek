@@ -118,6 +118,21 @@ namespace Parsek.Tests
             Assert.Equal(0, MissionProfileBuilder.DropChildlessCarets(null));
         }
 
+        // catches: the gallery Mun Return (the GUI-4 state the lane's caret clause reads) no
+        // longer building a childless row, which would red that clause with no defect behind it.
+        [Fact]
+        public void GalleryMunReturn_DropsAtLeastOneChildlessCaret()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MissionProfile p = GuiMockProfileStates.BuildMunReturn();
+            Assert.Contains(lines, l => l.Contains("[Parsek][VERBOSE][Profile] Profile rows: dropped ")
+                && l.Contains(" caret(s) on rows with no children"));
+            var parents = new HashSet<string>(p.Rows.Where(r => r.ParentKey != null).Select(r => r.ParentKey));
+            Assert.All(p.Rows, r => Assert.Equal(parents.Contains(r.Key ?? ""), r.HasCaret));
+        }
+
         // catches: a cyclic ParentKey chain spinning the draw forever.
         [Fact]
         public void VisibleRows_ACycleTerminates()
