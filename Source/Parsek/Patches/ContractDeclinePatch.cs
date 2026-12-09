@@ -91,7 +91,7 @@ namespace Parsek.Patches
                             "Cannot decline \"" + (string.IsNullOrEmpty(title) ? keyString : title) + "\"",
                             ClickReservationGate.ContractReason(ClickReservation.EvaluateContractClick(reserve.Snapshot,
                                 ClickReservation.EffectOf(ContractClick.Decline, reserve.Money, nowUT,
-                                    reserve.RepLossDeclined, reserve.CurrentReputation, false))),
+                                    reserve.RepLossDeclined, reserve.CurrentReputation, false)), ContractClick.Decline),
                             "");
                         return false;
                     }

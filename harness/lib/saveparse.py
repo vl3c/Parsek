@@ -632,7 +632,7 @@ class ParsekSaveSnapshot:
     # What only Parsek can read OUTSIDE its SCENARIO node (stock_load_findings).
     # Empty on a stock-loadable save.
     stock_load: Tuple["StockLoadFinding", ...] = ()
-    # The file names under ``<save>/Parsek/RewindPoints/`` ending ``.sfs``, read by
+    # The file names under ``<save>/Parsek/RewindPoints/`` ending ``.sfs`` or ``.sfs.gz``, read by
     # the I/O shell (run.read_save_structure -> with_rewind_point_files), never by
     # the text parse. None => NOT MEASURED (the two file facets are then absent,
     # never zero); () => measured, the folder is empty or missing.
@@ -1137,20 +1137,42 @@ def with_rewind_point_files(snapshot: Optional[ParsekSaveSnapshot],
     """The snapshot with the ``Parsek/RewindPoints`` listing attached (pure).
 
     ``file_names`` is the directory listing the I/O shell read (plain names, any
-    order); only ``*.sfs`` names count, sorted so the facet is deterministic. An
-    unreadable or non-Parsek snapshot is returned unchanged: a listing beside a
-    save Parsek never wrote judges nothing."""
+    order); only stored point names count, plain ``*.sfs`` and compressed
+    ``*.sfs.gz`` (design-recorder-format-step.md 8.6.3), sorted so the facet is
+    deterministic. A reader blind to ``.gz`` would pass ``rewindPointFiles = 0``
+    vacuously once the points are compressed. An unreadable or non-Parsek snapshot
+    is returned unchanged: a listing beside a save Parsek never wrote judges
+    nothing."""
     if snapshot is None or not snapshot.parsed or not snapshot.scenario_found:
         return snapshot
     names = tuple(sorted(n for n in (file_names or ())
-                         if isinstance(n, str) and n.lower().endswith(".sfs")))
+                         if isinstance(n, str)
+                         and rewind_point_file_logical_name(n) is not None))
     return dataclasses.replace(snapshot, rewind_point_files=names)
+
+
+REWIND_POINT_PLAIN_SUFFIX = ".sfs"
+REWIND_POINT_COMPRESSED_SUFFIX = ".sfs.gz"
+
+
+def rewind_point_file_logical_name(file_name: str) -> Optional[str]:
+    """The logical ``<rpId>.sfs`` name of a stored point file (pure): a plain
+    ``<rpId>.sfs`` is itself, a compressed ``<rpId>.sfs.gz`` drops the ``.gz``
+    (the record keeps the logical name, design 8.6.2); None for any other name,
+    a ``.sfs.gz.tmp`` write temp included."""
+    lower = file_name.lower()
+    if lower.endswith(REWIND_POINT_COMPRESSED_SUFFIX):
+        return file_name[:-len(".gz")]
+    if lower.endswith(REWIND_POINT_PLAIN_SUFFIX):
+        return file_name
+    return None
 
 
 def unlisted_rewind_point_files(snapshot: ParsekSaveSnapshot) -> Tuple[str, ...]:
     """The rewind point quicksave files on disk that no ``REWIND_POINTS`` POINT of
     the save lists, by its ``rewindPointId`` (the writer names the file
-    ``<rpId>.sfs``) or by its ``quicksaveFilename``'s base name. Empty when the
+    ``<rpId>.sfs`` or ``<rpId>.sfs.gz``, either suffix matched) or by its
+    ``quicksaveFilename``'s base name. Empty when the
     listing was not measured. Such a file is what the file collector deletes on
     its next run (design-load-restores-the-save.md 4.5), so a non-zero count is
     a file of a point the save no longer knows."""
@@ -1162,7 +1184,8 @@ def unlisted_rewind_point_files(snapshot: ParsekSaveSnapshot) -> Tuple[str, ...]
             listed.add(rp.rewind_point_id + ".sfs")
         if rp.quicksave_filename:
             listed.add(rp.quicksave_filename.replace("\\", "/").rsplit("/", 1)[-1])
-    return tuple(n for n in snapshot.rewind_point_files if n not in listed)
+    return tuple(n for n in snapshot.rewind_point_files
+                 if rewind_point_file_logical_name(n) not in listed)
 
 
 def spawned_vessel_count(snapshot: ParsekSaveSnapshot) -> int:
@@ -1726,7 +1749,7 @@ GATING_KEY = "gating"
 
 REWIND_BLOCK = "rewind"
 # The rewind block's count windows. The last two read the save FOLDER, not the
-# .sfs text: `rewindPointFiles` counts `Parsek/RewindPoints/*.sfs` and
+# .sfs text: `rewindPointFiles` counts `Parsek/RewindPoints/*.sfs` and `*.sfs.gz`, and
 # `unlistedRewindPointFiles` those no REWIND_POINTS POINT of the save lists (a
 # reverted or discarded point whose quicksave stayed on disk).
 REWIND_COUNT_KEYS: Tuple[str, ...] = (

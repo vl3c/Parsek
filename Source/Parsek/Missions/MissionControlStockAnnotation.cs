@@ -175,14 +175,20 @@ namespace Parsek
                 {
                     if (!decline.Refused) return d;
                     d.ReserveButtons |= StockUiReserveButtons.Decline;
-                    d.Why = (d.Why ?? "") + " " + ClickReservationGate.ContractReason(decline);
+                    d.Why = (d.Why ?? "") + " " + ClickReservationGate.ContractReason(decline, ContractClick.Decline);
                     return d;
                 }
                 if (!accept.Refused && !decline.Refused) return d;
                 var buttons = StockUiReserveButtons.None;
                 if (accept.Refused) buttons |= StockUiReserveButtons.Accept;
                 if (decline.Refused) buttons |= StockUiReserveButtons.Decline;
-                return ReserveDecoration(d, buttons, ClickReservationGate.ContractReason(accept.Refused ? accept : decline));
+                string why = accept.Refused ? ClickReservationGate.ContractReason(accept, ContractClick.Accept) : null;
+                if (decline.Refused)
+                {
+                    string declineWhy = ClickReservationGate.ContractReason(decline, ContractClick.Decline);
+                    why = why == null ? declineWhy : why + " " + declineWhy;
+                }
+                return ReserveDecoration(d, buttons, why);
             }
             if (state == Contract.State.Active)
             {
@@ -191,7 +197,7 @@ namespace Parsek
                 var cancel = ClickReservation.EvaluateContractClick(reserve.Snapshot, ClickReservation.EffectOf(
                     ContractClick.Cancel, reserve.Money, currentUT, reserve.RepLossDeclined, rep, counted));
                 if (!cancel.Refused) return d;
-                return ReserveDecoration(d, StockUiReserveButtons.Cancel, ClickReservationGate.ContractReason(cancel));
+                return ReserveDecoration(d, StockUiReserveButtons.Cancel, ClickReservationGate.ContractReason(cancel, ContractClick.Cancel));
             }
             return d;
         }

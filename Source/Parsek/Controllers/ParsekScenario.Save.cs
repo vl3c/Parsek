@@ -74,6 +74,9 @@ namespace Parsek
             var gateStopwatch = Stopwatch.StartNew();
             long gateCallsBefore = SidecarGateCalls;
             long gatePassesBefore = SidecarGatePasses;
+            long layoutRowBefore = SidecarGateLayoutRow;
+            long layoutColumnBefore = SidecarGateLayoutColumn;
+            long rewritesBefore = SidecarGateRewrites;
             long stampHitsBefore = SidecarVerifiedStamps.StampHits;
             long deepChecksBefore = SidecarVerifiedStamps.DeepChecks;
             long payloadReadsBefore = SidecarVerifiedStamps.PayloadReads;
@@ -174,6 +177,10 @@ namespace Parsek
                 + " stamps=" + SidecarVerifiedStamps.Count.ToString(CultureInfo.InvariantCulture)
                 + " in " + gateStopwatch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + "ms"
                 + " (tree saves included)");
+            ParsekLog.Info("Scenario", FormatRecordingLayoutSummary(
+                SidecarGateLayoutRow - layoutRowBefore,
+                SidecarGateLayoutColumn - layoutColumnBefore,
+                SidecarGateRewrites - rewritesBefore));
 
             // Zero-tree write over stranded sidecars is the "scenario load lost its tree
             // state" fingerprint; it is handled protectively (not just diagnosed) by
@@ -203,10 +210,32 @@ namespace Parsek
         // SaveTreeRecordings, which logs its own delta.
         internal static long SidecarGateCalls;
         internal static long SidecarGatePasses;
+        // The same per-save delta for the recordings' own trajectory layouts (format 1, the row
+        // layout; format 2, the column layout) and for the recordings whose sidecars the gate
+        // wrote. A recording keeps its layout, so an old recording counts under v1 on every save
+        // and is rewritten only when its content changed.
+        internal static long SidecarGateLayoutRow;
+        internal static long SidecarGateLayoutColumn;
+        internal static long SidecarGateRewrites;
+
+        /// <summary>The per-save layout summary line (design-recorder-format-step.md 9 (a)).</summary>
+        internal static string FormatRecordingLayoutSummary(long rowLayout, long columnLayout, long rewritten)
+        {
+            return "Recording layouts: v1=" + rowLayout.ToString(CultureInfo.InvariantCulture)
+                + " v2=" + columnLayout.ToString(CultureInfo.InvariantCulture)
+                + " rewritten=" + rewritten.ToString(CultureInfo.InvariantCulture);
+        }
 
         internal static bool EnsureRecordingFilesCurrentForSave(Recording rec, string treeKind)
         {
             SidecarGateCalls++;
+            if (rec != null)
+            {
+                if (rec.RecordingFormatVersion == TrajectorySidecarBinary.V1FormatVersion)
+                    SidecarGateLayoutRow++;
+                else if (rec.RecordingFormatVersion == TrajectorySidecarV2.FormatVersion)
+                    SidecarGateLayoutColumn++;
+            }
             bool current = EnsureRecordingFilesCurrentForSaveCore(rec, treeKind);
             if (current)
                 SidecarGatePasses++;
@@ -302,6 +331,7 @@ namespace Parsek
                     ScenarioLog($"[Parsek Scenario] WARNING: File write failed for tree recording '{rec.VesselName}'");
                     return false;
                 }
+                SidecarGateRewrites++;
             }
 
             if (rec.FilesDirty || rec.SidecarLoadFailed)

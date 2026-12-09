@@ -344,7 +344,7 @@ namespace Parsek.Patches
                 refusal.Shortfall.ToString("R", CultureInfo.InvariantCulture) + " " + effect +
                 " nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) + " " + snapshot.Describe());
             CommittedActionDialog.ShowBlocked("Cannot regenerate contracts",
-                ClickReservationGate.ContractReason(refusal), "");
+                ClickReservationGate.ContractReason(refusal, ContractClick.Cancel, activeCount > 1), "");
             return false;
         }
 

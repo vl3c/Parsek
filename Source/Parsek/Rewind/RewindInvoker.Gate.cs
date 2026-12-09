@@ -93,8 +93,10 @@ namespace Parsek
                 return false;
             }
 
-            string abs = ResolveAbsoluteQuicksavePath(rp);
-            if (string.IsNullOrEmpty(abs) || !File.Exists(abs))
+            // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs; the record keeps the
+            // logical .sfs name either way (design-recorder-format-step.md 8.6.2).
+            string abs = ResolveStoredQuicksavePath(rp);
+            if (string.IsNullOrEmpty(abs))
             {
                 reason = $"Quicksave file missing on disk: {rp.QuicksaveFilename}";
                 return false;
@@ -491,6 +493,8 @@ namespace Parsek
                 };
 
                 if (rp == null) return result;
+                // absolutePath is the STORED file (ResolveStoredQuicksavePath): <rpId>.sfs.gz or
+                // <rpId>.sfs.
                 if (string.IsNullOrEmpty(absolutePath) || !File.Exists(absolutePath))
                 {
                     result.Passed = false;
@@ -500,7 +504,20 @@ namespace Parsek
 
                 try
                 {
-                    ConfigNode root = ConfigNode.Load(absolutePath);
+                    ConfigNode root;
+                    try
+                    {
+                        root = RewindPointQuicksaveReader.LoadStoredQuicksaveNode(absolutePath);
+                    }
+                    catch (RewindFileDamagedException damaged)
+                    {
+                        // A damaged compressed container disables the point as a parse failure
+                        // does; the file is kept.
+                        result.Passed = false;
+                        result.Reason = DamagedQuicksaveReason(damaged.Reason);
+                        MarkCorrupted(rp, result.Reason);
+                        return result;
+                    }
                     if (root == null)
                     {
                         result.Passed = false;
@@ -519,6 +536,18 @@ namespace Parsek
                         MarkCorrupted(rp, result.Reason);
                     }
                 }
+                catch (Exception ex) when (RewindPointQuicksaveReader.IsReadEnvironmentFailure(ex))
+                {
+                    // The stored file could not be read, or its expanded copy could not be
+                    // written to the system temp folder (disk full, permissions): nothing about
+                    // the point's content is known, so it fails this check without being marked
+                    // Corrupted, and the cache's TTL retries it.
+                    result.Passed = false;
+                    result.Reason = ReadFailedQuicksaveReason(ex.Message);
+                    ParsekLog.Warn(InvokeTag,
+                        $"Precondition failed: rp={rp.RewindPointId} reason='{result.Reason}' " +
+                        $"({ex.GetType().Name}; not marked Corrupted)");
+                }
                 catch (Exception ex)
                 {
                     result.Passed = false;
@@ -528,6 +557,10 @@ namespace Parsek
 
                 return result;
             }
+
+            /// <summary>The gate's reason for a quicksave it could not read (not damage).</summary>
+            internal static string ReadFailedQuicksaveReason(string message)
+                => $"Quicksave file could not be read ({message})";
 
             private static void CollectMissingParts(ConfigNode node, List<string> missing)
             {
@@ -564,6 +597,10 @@ namespace Parsek
                     return false;
                 }
             }
+
+            /// <summary>The gate's reason for a damaged compressed quicksave (8.6.6).</summary>
+            internal static string DamagedQuicksaveReason(string containerReason)
+                => $"Quicksave file is damaged ({containerReason})";
 
             private static void MarkCorrupted(RewindPoint rp, string reason)
             {

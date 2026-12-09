@@ -21,8 +21,9 @@ namespace Parsek
     /// <see cref="ParsekScenario"/> then defers one frame and performs the
     /// expensive work: high-warp drop, PID-map population from live vessels, a
     /// stock KSP <c>GamePersistence.SaveGame</c> to a temporary filename in the
-    /// save root, and an atomic move to
-    /// <c>saves/&lt;save&gt;/Parsek/RewindPoints/&lt;rpId&gt;.sfs</c>. The warp rate
+    /// save root, and a compressed write to
+    /// <c>saves/&lt;save&gt;/Parsek/RewindPoints/&lt;rpId&gt;.sfs.gz</c> (or, under ruling R10
+    /// or when the compressed write fails, a move to <c>&lt;rpId&gt;.sfs</c>). The warp rate
     /// is restored in a <c>finally</c> so a mid-save throw does not leave the
     /// player stuck at rate 0.
     /// </para>
@@ -528,28 +529,22 @@ namespace Parsek
                 string src = Path.Combine(saveDir, tempName + ".sfs");
                 string dst = Path.Combine(destDir, rp.RewindPointId + ".sfs");
 
-                long bytes = 0;
-                try
+                var storeWatch = Stopwatch.StartNew();
+                if (!TryStoreRootQuicksave(rp, src, dst, saveDir, tempName,
+                        ctx.SlotRecordingLayoutResolver, out string writtenPath, out long bytes, out long rawBytes))
                 {
-                    FileIOUtils.SafeMove(src, dst, "RewindSave");
-                    try { bytes = new FileInfo(dst).Length; } catch { /* best-effort */ }
-
-                    // SaveGame also wrote a .loadmeta sidecar next to the temp .sfs in the
-                    // save root; only the .sfs moves, so delete the orphan instead of leaving
-                    // it to litter the save folder.
-                    FileIOUtils.DeleteSaveSidecarLoadMeta(saveDir, tempName, "RewindSave");
-                }
-                catch (Exception ex)
-                {
-                    ParsekLog.Error("RewindSave",
-                        $"Failed rp={rp.RewindPointId} reason=move:{ex.Message}");
                     RollbackBegin(rp, branchPoint, ctx.Scenario);
                     return;
                 }
+                storeWatch.Stop();
 
                 string relPath = RecordingPaths.BuildRewindPointRelativePath(rp.RewindPointId) ?? dst;
+                if (RewindFileContainer.IsCompressedPath(writtenPath))
+                    relPath = RewindFileContainer.CompressedPathFor(relPath);
+                var ic = CultureInfo.InvariantCulture;
                 ParsekLog.Info("RewindSave",
-                    $"Wrote rp={rp.RewindPointId} path={relPath} bytes={bytes} ms={sw.ElapsedMilliseconds}");
+                    $"Wrote rp={rp.RewindPointId} path={relPath} bytes={bytes.ToString(ic)} raw={rawBytes.ToString(ic)} " +
+                    $"ms={sw.ElapsedMilliseconds.ToString(ic)} storeMs={storeWatch.ElapsedMilliseconds.ToString(ic)}");
             }
             finally
             {
@@ -568,6 +563,155 @@ namespace Parsek
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Moves the root quicksave <paramref name="src"/> that <c>SaveGame</c> just wrote into
+        /// <c>Parsek/RewindPoints</c> (design-recorder-format-step.md 8.6.3): compressed as
+        /// <paramref name="dst"/> + <c>.gz</c> unless ruling R10 keeps the point plain
+        /// (<see cref="RewindPointPlainRule"/>), then deletes the root copy and its
+        /// <c>.loadmeta</c>. A failed compressed write falls back to today's plain move, so the
+        /// point stays re-flyable on every build. Never overwrites: a file already standing
+        /// under either stored name of <paramref name="dst"/> belongs to a point a save names,
+        /// so the write is refused (Error) and the root copy is left to the first-load sweep.
+        /// False when nothing was stored (the caller rolls the point back).
+        /// </summary>
+        internal static bool TryStoreRootQuicksave(
+            RewindPoint rp, string src, string dst, string saveDir, string tempName,
+            Func<string, int?> slotLayoutOf,
+            out string writtenPath, out long storedBytes, out long rawBytes)
+        {
+            writtenPath = null;
+            storedBytes = 0;
+            rawBytes = 0;
+            string rpId = rp?.RewindPointId ?? "<null>";
+
+            string existing = RewindFileContainer.ResolveExisting(dst);
+            if (existing != null)
+            {
+                ParsekLog.Error("RewindSave",
+                    $"Failed rp={rpId} reason={RewindFileContainer.ReasonDestinationExists} " +
+                    $"existing={Path.GetFileName(existing)} - not overwritten; the root copy is left to the first-load sweep");
+                return false;
+            }
+
+            bool plain = RewindPointPlainRule.MustWritePlain(
+                SlotOriginRecordingIds(rp), slotLayoutOf, out string plainReason, out int plainSlot, out string plainRec);
+            if (plain)
+            {
+                ParsekLog.Info("RewindSave",
+                    $"Rewind point kept plain: rp={rpId} reason={plainReason} " +
+                    $"slot={plainSlot.ToString(CultureInfo.InvariantCulture)} rec={plainRec ?? "(none)"}");
+            }
+            else if (RewindFileContainer.TryWriteCompressedFromPlain(
+                    src, dst, out RewindFileStats stats, out string failureReason))
+            {
+                writtenPath = RewindFileContainer.CompressedPathFor(dst);
+                storedBytes = stats.StoredBytes;
+                rawBytes = stats.RawBytes;
+                try
+                {
+                    // The root copy SaveGame wrote; its compressed copy is now the point's file.
+                    File.Delete(src);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("RewindSave",
+                        $"Root quicksave not deleted after its compressed copy rp={rpId}: {ex.Message} " +
+                        "- left to the first-load sweep");
+                }
+                FileIOUtils.DeleteSaveSidecarLoadMeta(saveDir, tempName, "RewindSave");
+                return true;
+            }
+            else
+            {
+                ParsekLog.Warn("RewindSave",
+                    $"Rewind point compression failed ({failureReason}); kept plain: rp={rpId}");
+            }
+
+            try
+            {
+                FileIOUtils.SafeMove(src, dst, "RewindSave");
+                writtenPath = dst;
+                try { storedBytes = new FileInfo(dst).Length; } catch { /* best-effort */ }
+                rawBytes = storedBytes;
+
+                // SaveGame also wrote a .loadmeta sidecar next to the temp .sfs in the
+                // save root; only the .sfs moves, so delete the orphan instead of leaving
+                // it to litter the save folder.
+                FileIOUtils.DeleteSaveSidecarLoadMeta(saveDir, tempName, "RewindSave");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error("RewindSave",
+                    $"Failed rp={rpId} reason=move:{ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The origin recording id of each of the point's <c>ChildSlots</c>, in list order,
+        /// disabled slots included (null for a null slot): what ruling R10's
+        /// <see cref="RewindPointPlainRule"/> reads. Null for a null point, which the rule reads
+        /// as plain; an empty list for a point with no slot list.
+        /// </summary>
+        internal static List<string> SlotOriginRecordingIds(RewindPoint rp)
+        {
+            if (rp == null)
+                return null;
+            var ids = new List<string>();
+            if (rp.ChildSlots == null)
+                return ids;
+            for (int i = 0; i < rp.ChildSlots.Count; i++)
+                ids.Add(rp.ChildSlots[i]?.OriginChildRecordingId);
+            return ids;
+        }
+
+        /// <summary>
+        /// Builds a split's Re-Fly slots from its (vessel pid, recording) pairs, in pair order,
+        /// skipping a null recording, a recording with no id and, when
+        /// <paramref name="controllableFilter"/> is given, a pid it does not hold; and the
+        /// context the deferred write reads: the slot pid resolver and the slot layout resolver
+        /// (ruling R10), both from the recordings held at the split, so the write never looks
+        /// a recording up in a tree.
+        /// </summary>
+        internal static List<ChildSlot> BuildSlotsFromRecordings(
+            IReadOnlyList<(uint vesselPid, Recording rec)> pairs,
+            ICollection<uint> controllableFilter,
+            out RewindPointAuthorContext ctx)
+        {
+            var slots = new List<ChildSlot>();
+            var recIdToPid = new Dictionary<string, uint>(StringComparer.Ordinal);
+            var recIdToLayout = new Dictionary<string, int>(StringComparer.Ordinal);
+            int slotIndex = 0;
+            for (int i = 0; pairs != null && i < pairs.Count; i++)
+            {
+                var (pid, rec) = pairs[i];
+                if (rec == null) continue;
+                if (controllableFilter != null && !controllableFilter.Contains(pid)) continue;
+                if (string.IsNullOrEmpty(rec.RecordingId)) continue;
+
+                slots.Add(new ChildSlot
+                {
+                    SlotIndex = slotIndex++,
+                    OriginChildRecordingId = rec.RecordingId,
+                    Controllable = true,
+                    Disabled = false,
+                    DisabledReason = null
+                });
+                recIdToPid[rec.RecordingId] = pid;
+                recIdToLayout[rec.RecordingId] = rec.RecordingFormatVersion;
+            }
+
+            ctx = new RewindPointAuthorContext
+            {
+                RecordingResolver = recId =>
+                    recIdToPid.TryGetValue(recId ?? "", out var p) ? (uint?)p : null,
+                SlotRecordingLayoutResolver = recId =>
+                    recIdToLayout.TryGetValue(recId ?? "", out var layout) ? (int?)layout : null,
+            };
+            return slots;
         }
 
         /// <summary>
@@ -889,6 +1033,15 @@ namespace Parsek
         /// not yet in the committed list.
         /// </summary>
         public Func<string, uint?> RecordingResolver;
+
+        /// <summary>
+        /// Resolver that returns the layout (<c>Recording.RecordingFormatVersion</c>) of a
+        /// slot's <c>OriginChildRecordingId</c>, captured by the authoring site from the
+        /// recordings it holds at the split (<see cref="RewindPointAuthor.BuildSlotsFromRecordings"/>).
+        /// The deferred write reads it through <see cref="RewindPointPlainRule"/>:
+        /// when null, nothing resolves and the point is written plain (ruling R10's safe side).
+        /// </summary>
+        public Func<string, int?> SlotRecordingLayoutResolver;
 
         /// <summary>
         /// Delegate that performs the stock KSP save and returns the save path

@@ -38,17 +38,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RecordingAnchorChainVersion_CollapsesToCurrentV1()
+        public void RecordingAnchorChainVersion_CollapsesToCurrentV2()
         {
             // Format bumped 0 -> 1 with the VesselSwitchContinuation branch
-            // type (Phase A.1, segment-scoped-switch-fly-autorecord plan).
+            // type (Phase A.1, segment-scoped-switch-fly-autorecord plan), then
+            // 1 -> 2 with the column trajectory layout (recorder format step,
+            // design-recorder-format-step.md 6.1; a v1 recording keeps its layout).
             // Generation 4 after the parent-anchor ConfigNode key rename
             // (debrisParentRecordingId -> parentAnchorRecordingId). Pre-rename
             // (generation 3 and older) recordings are rejected on load.
             // Fails if: format version is bumped (then this pin and the docs
             // bump together) or if TrajectorySidecarBinary.CurrentBinaryVersion
             // drifts from RecordingStore.CurrentRecordingFormatVersion.
-            Assert.Equal(1, RecordingStore.CurrentRecordingFormatVersion);
+            Assert.Equal(2, RecordingStore.CurrentRecordingFormatVersion);
             Assert.Equal(4, RecordingStore.CurrentRecordingSchemaGeneration);
             Assert.Equal(
                 RecordingStore.CurrentRecordingFormatVersion,

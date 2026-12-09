@@ -63,6 +63,7 @@ Stdlib only; ASCII only; no em dashes.
 from __future__ import annotations
 
 import argparse
+import gzip
 import io
 import os
 from typing import List, Optional, Sequence
@@ -104,6 +105,10 @@ EXPECT_PREDICTED_TAIL_SEGMENTS = 2
 
 
 def _read_lines(path: str) -> List[str]:
+    if path.endswith(".gz"):
+        with open(path, "rb") as handle:
+            return gzip.decompress(handle.read()).decode(
+                "utf-8", errors="replace").replace("\r\n", "\n").split("\n")
     with io.open(path, "r", encoding="utf-8", errors="replace") as handle:
         return handle.read().split("\n")
 
@@ -187,8 +192,12 @@ def verify() -> List[str]:
         problems.append("no REWIND_POINTS row for %s: this fixture's whole "
                         "difference from refly-a-recorded is that its point SURVIVED"
                         % EXPECT_RP_ID)
+    # Stored plain (<rpId>.sfs) or compressed (<rpId>.sfs.gz,
+    # design-recorder-format-step.md 8.6.3); the compressed one is read decoded.
     rp_file = os.path.join(FIXTURE_DIR, "Parsek", "RewindPoints",
                            EXPECT_RP_ID + ".sfs")
+    if not os.path.isfile(rp_file) and os.path.isfile(rp_file + ".gz"):
+        rp_file += ".gz"
     if not os.path.isfile(rp_file):
         problems.append("the RewindPoint quicksave is missing: %s" % rp_file)
 

@@ -63,7 +63,10 @@ namespace Parsek.Tests
             var rec = new Recording
             {
                 RecordingId = id,
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                // The corruption cells below poke byte offsets of the row-layout (PSK0 v1) body,
+                // the codec every recording committed before the column layout keeps; the column
+                // body's own bounded-count and truncation cells are in TrajectorySidecarV2Tests.
+                RecordingFormatVersion = TrajectorySidecarBinary.V1FormatVersion,
                 RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration,
                 SidecarEpoch = 1,
             };

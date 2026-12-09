@@ -25,10 +25,10 @@ references it, it is never copied), and only grows.
 | Format (`SaveFormatInfo.Name`) | Key / header field | Baseline | Code constant |
 |---|---|---|---|
 | `save` (save-wide) | `PARSEK/parsekSaveFormat` | 1 | `SaveFormat.CurrentSaveFormat` |
-| `recording-format` | `RECORDING/recordingFormatVersion` | 1 | `RecordingSchema.CurrentRecordingFormatVersion` |
+| `recording-format` | `RECORDING/recordingFormatVersion` (the recording's own trajectory layout) | 1 | `RecordingSchema.CurrentRecordingFormatVersion` |
 | `recording-schema-generation` | `recordingSchemaGeneration` (recording node, PSK0 / PSN0 headers) | 4 | `RecordingSchema.CurrentRecordingSchemaGeneration` |
 | `tree-format` | `RECORDING_TREE/treeFormatVersion` | 0 | `RecordingTree.CurrentTreeFormatVersion` |
-| `trajectory-binary` | `.prec` PSK0 header `formatVersion` | 1 | `TrajectorySidecarBinary.CurrentBinaryVersion` |
+| `trajectory-binary` | `.prec` PSK0 header `formatVersion` (equals the recording's number) | 1 | `TrajectorySidecarBinary.CurrentBinaryVersion` |
 | `snapshot-sidecar` | `.craft` PSN0 header `formatVersion` | 0 | `SnapshotSidecarCodec.CurrentFormatVersion` |
 | `ledger` | `LEDGER/version` | 0 | `Ledger.CurrentLedgerVersion` |
 | `game-state-store` | `PARSEK_GAME_STATE/version` | 1 | `GameStateStore.CurrentEventsVersion` |
@@ -56,7 +56,23 @@ shows no folders at all (every recording in one flat list, the auto mission fold
 its mission-to-folder link has nothing to act on); recordings, missions and everything else still
 load. If that build then saves, the folder layout is gone for good, also back on a newer build.
 
-Not versioned: the `.pann` annotation cache, which is recomputed whenever it does not match.
+Recording layout steps registered (2026-12-09, todo RECORDER-FORMAT-STEP, design
+`docs/dev/design-recorder-format-step.md`): `recording-format` 1 -> 2 and `trajectory-binary`
+1 -> 2, both with a null node delegate. The two rows share one constant, and
+`recordingFormatVersion` is the recording's OWN trajectory layout, not a build stamp: 1 is the
+row layout (PSK0 v1), 2 the column layout (`TrajectorySidecarV2`, one Deflate body with a CRC).
+A new recording is stamped 2; a format-1 recording is read through the v1 decode branch and
+keeps its number and its `.prec` bytes on every save (the amendment to section 2 rule 4).
+Golden: `Fixtures/FormatGolden/v3/`. Downgrade cost (owner rulings R2 and R6, 2026-12-01): a build
+that reads format 1 only (1.0.4 and older) holds a committed tree with a format-2 recording inert
+and writes it back, and drops the format-2 part of an unfinished flight inside a save made
+mid-flight.
+
+Not versioned: the `.pann` annotation cache, which is recomputed whenever it does not match. Also not a
+`SaveFormat` row: the compressed Rewind-to-Launch save (`Parsek/Saves/<name>.sfs.gz`, a plain gzip
+of the stock `.sfs`, `LogIO/RewindFileContainer.cs`; `docs/dev/design-recorder-format-step.md`
+8.2): the extension names the container and the payload is KSP's own save, so a later container
+change takes a new extension and adds a row then.
 
 ## 2. The rules
 
@@ -77,6 +93,13 @@ Not versioned: the `.pann` annotation cache, which is recomputed whenever it doe
      node, then loads and writes current on the next save. Upgradable with a missing step is
      never read as current: a recording is rejected as `generation-older` (its committed tree
      kept inert) and a ledger is held like `Newer`.
+     **Amendment for `recording-format` and `trajectory-binary`** (owner review of
+     `design-recorder-format-step.md` 6.2): a recording at an older registered layout is read
+     through its decode branch and keeps that layout: it is written back in its own layout,
+     never upgraded, except that an optimizer merge with a newer-layout recording writes the
+     merged recording in the newer layout (owner rulings 2026-12-01: old recordings are
+     immutable; optimizer logical compatibility). `SaveFormat.TryUpgradeNode` logs such a load
+     as `Kept recording-format ... at 1 (current 2)`, never as `Upgraded`.
    - `Newer` (stored > current) - held verbatim and written back, never read as current, never
      coerced, never wiped (section 4).
    - `Missing` / `PreBaseline` - pre-1.0 data, best effort (section 3).
@@ -163,7 +186,13 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   tree / sidecar gates on Upgradable and Newer data; `SaveFormatHoldTests` and
   `SaveFormatLedgerHoldTests` the held stores.
 - `FormatGoldenV1Tests` load the frozen 1.0 saves in `Fixtures/FormatGolden/v1/`;
-  `FormatGoldenV2Tests` the save-format-2 save in `Fixtures/FormatGolden/v2/`.
+  `FormatGoldenV2Tests` the save-format-2 save in `Fixtures/FormatGolden/v2/`;
+  `FormatGoldenV3Tests` the mixed-layout save (recording format and PSK0 trajectory 2) in
+  `Fixtures/FormatGolden/v3/`: the v1 recordings keep their `.prec` bytes and layout, the new tree
+  reads back bit for bit.
+- `RecordingLayoutKeptTests` and `RecordingLayoutFixtureSweepTests` hold the amendment to rule 4:
+  a recording keeps its own layout through load and save, and every committed fixture recording
+  loads at 1, stays 1 and keeps its `.prec` bytes through the save gate.
 - `SaveFormatGoldenGateTests` fail when a format is bumped without a new `v<N>` folder, or when a
   frozen golden file changes (its `checksums.txt`).
 
