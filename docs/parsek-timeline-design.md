@@ -168,7 +168,10 @@ TimelineEntry
 **Cheat** (1 type):
 `Cheat` - one row for a run of cheat changes to funds, science or reputation (section 4.4).
 
-Total: 30 types.
+**Flag plant** (1 type):
+`FlagPlant` - one Details row per flag a kerbal planted (`Recording.FlagEvents`), at the plant's own time: `Flag: Mun Base planted by Jebediah Kerman on Mun` (V 2026-12-09).
+
+Total: 31 types.
 
 ### 3.4 Entry collection
 
@@ -229,7 +232,7 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 
 ### 4.2 T2 - Detail
 
-The `EVA:` start row and the `Board:` end row of an EVA kerbal (V 2026-12-09): a kerbal stepping out and back in is a common event that changes neither the world nor the career. Then all remaining entry types: resource transactions (science/funds/rep earning and spending other than tech unlocks), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
+The `EVA:` start row and the `Board:` end row of an EVA kerbal (V 2026-12-09): a kerbal stepping out and back in is a common event that changes neither the world nor the career. A planted flag (`FlagPlant`, V 2026-12-09): one row per plant, the same plant carried by two recordings drawn once; a flag of an archived or debris recording draws no row. Then all remaining entry types: resource transactions (science/funds/rep earning and spending other than tech unlocks), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
 
 ### 4.3 Visibility rules
 

@@ -25,8 +25,8 @@ Not released yet.
   Re-Fly a separation saved after the update. (RECORDER-FORMAT-STEP)
 - **Cheat teleports now ask first and take the game off the Parsek timeline;** load the return
   save to come back. (CHEAT-TELEPORT-TEST-MODE)
-- **Flag plants show in the Mission Log and as Mission Profile events** you can warp to in a
-  rewatch. (FLAG-PLANT-EVENTS)
+- **Flag plants show in the Timeline's Details, the Mission Log and as Mission Profile events**
+  you can warp to in a rewatch. (FLAG-PLANT-EVENTS)
 - **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)

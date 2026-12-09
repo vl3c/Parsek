@@ -702,7 +702,7 @@ Lanes per family (rows) per timeline operation (columns).
 | StartRecording | 248 | RW 25, B 23, EVA 18, LAB 14, MINE 12, SPW 9, VN 8, S 7, FAR 6 +65 |
 | RunTests | 247 | H 71, RW 26, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +56 |
 | CommitTree | 223 | RW 26, EVA 17, MINE 11, QL 10, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +61 |
-| ListHandles | 201 | RF 23, QL 17, EVA 14, CI 12, MINE 12, SPW 11, VN 11, LAB 9, IR 7 +52 |
+| ListHandles | 202 | RF 23, QL 17, EVA 15, CI 12, MINE 12, SPW 11, VN 11, LAB 9, IR 7 +52 |
 | TimeJump | 148 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
 | InvokeRewindToLaunch | 141 | RW 26, EVA 13, MINE 10, SPW 9, RSQ 5, L 4, PADX 3, SEAT 3, SRV 3 +46 |
 | ExitToSpaceCenter | 121 | RW 17, QL 10, RF 10, LAB 7, ASR 5, MRW 5, S 5, IR 4, LF 4, RSQ 4 +33 |

@@ -300,6 +300,9 @@ namespace Parsek
             int chainChildSkipped = 0;
             int destroyedSkipped = 0;
             int midChainSkipped = 0;
+            int flagRows = 0;
+            int flagTwins = 0;
+            var seenFlags = new HashSet<string>(StringComparer.Ordinal);
 
             for (int i = 0; i < recordings.Count; i++)
             {
@@ -419,6 +422,11 @@ namespace Parsek
                 int addedCrewDeaths = AddCrewDeathEntries(rec, entries);
                 count += addedCrewDeaths;
                 crewDeathCount += addedCrewDeaths;
+
+                // FlagPlant - one Details row per flag the recording captured.
+                int addedFlags = AddFlagPlantEntries(rec, seenFlags, entries, ref flagTwins);
+                count += addedFlags;
+                flagRows += addedFlags;
             }
 
             ParsekLog.Verbose("Timeline",
@@ -426,7 +434,7 @@ namespace Parsek
                 $"(hidden={hiddenSkipped} debris={debrisSkipped} " +
                 $"treeChild={treeChildSkipped} chainChild={chainChildSkipped} " +
                 $"destroyed={destroyedSkipped} midChain={midChainSkipped} " +
-                $"crewDeath={crewDeathCount})");
+                $"crewDeath={crewDeathCount} flags={flagRows} flagTwins={flagTwins})");
 
             return count;
         }
@@ -578,6 +586,46 @@ namespace Parsek
                 $"text=\"{displayText}\"");
 
             return true;
+        }
+
+        /// <summary>
+        /// One <see cref="TimelineEntryType.FlagPlant"/> row (a Details row) per flag the
+        /// recording captured, at the plant's own UT. The same plant carried by two recordings
+        /// (same UT, name and body) is one row: <paramref name="seen"/> spans the whole build.
+        /// </summary>
+        internal static int AddFlagPlantEntries(Recording rec, HashSet<string> seen,
+            List<TimelineEntry> entries, ref int twins)
+        {
+            if (rec?.FlagEvents == null || rec.FlagEvents.Count == 0)
+                return 0;
+
+            int count = 0;
+            for (int i = 0; i < rec.FlagEvents.Count; i++)
+            {
+                FlagEvent flag = rec.FlagEvents[i];
+                string key = flag.ut.ToString("R", CultureInfo.InvariantCulture) + "|"
+                    + (flag.flagSiteName ?? "") + "|" + (flag.bodyName ?? "");
+                if (seen != null && !seen.Add(key))
+                {
+                    twins++;
+                    continue;
+                }
+                var type = TimelineEntryType.FlagPlant;
+                entries.Add(new TimelineEntry
+                {
+                    UT = flag.ut,
+                    Type = type,
+                    DisplayText = TimelineEntryDisplay.GetFlagPlantText(
+                        flag.flagSiteName, flag.placedBy, flag.bodyName),
+                    Source = TimelineSource.Recording,
+                    Tier = TimelineEntryDisplay.GetTier(type),
+                    DisplayColor = Color.white,
+                    RecordingId = rec.RecordingId,
+                    VesselName = rec.VesselName
+                });
+                count++;
+            }
+            return count;
         }
 
         private static int AddCrewDeathEntries(Recording rec, List<TimelineEntry> entries)
