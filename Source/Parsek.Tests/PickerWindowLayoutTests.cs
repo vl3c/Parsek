@@ -173,13 +173,11 @@ namespace Parsek.Tests
             // Why the order matters: a zero rect handed to the fit first is widened to the
             // minimum at the origin, after which the "width < 1" first-open branch never runs.
             var unplaced = new Rect(0f, 0f, 0f, 0f);
-            Assert.True(WideWindowLayout.FitToScreen(ref unplaced, GroupPickerUI.GroupPopupMinW, SW, SH));
-            Assert.Equal(new Rect(0f, 0f, GroupPickerUI.GroupPopupMinW, 0f), unplaced);
+            Assert.True(WideWindowLayout.FitToScreen(ref unplaced, LogisticsWindowUI.LinkPickerMinW, SW, SH));
+            Assert.Equal(new Rect(0f, 0f, LogisticsWindowUI.LinkPickerMinW, 0f), unplaced);
         }
 
         [Theory]
-        [InlineData(GroupPickerUI.GroupPopupDefaultW, GroupPickerUI.GroupPopupDefaultH,
-            GroupPickerUI.GroupPopupMinW, GroupPickerUI.GroupPopupMinH)]
         [InlineData(LogisticsWindowUI.LinkPickerDefaultW, LogisticsWindowUI.LinkPickerDefaultH,
             LogisticsWindowUI.LinkPickerMinW, LogisticsWindowUI.LinkPickerMinH)]
         public void APlacedFirstOpenRectSurvivesTheScreenFitUntouched(

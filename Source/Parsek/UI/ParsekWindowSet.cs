@@ -113,16 +113,10 @@ namespace Parsek
                     () => recordingsTableUI.IsOpen,
                     () =>
                     {
-                        // The window's Close button: hide it and drop its group picker.
+                        // The window's Close button: hide it.
                         recordingsTableUI.IsOpen = false;
-                        recordingsTableUI.CloseGroupPickerForModeChange();
                         recordingsTableUI.ReleaseInputLock();
                     }),
-                new EscClosableWindow("group-picker",
-                    () => GroupPickerUI.WindowIdKey.GetHashCode(),
-                    () => recordingsTableUI.IsOpen && recordingsTableUI.IsGroupPickerOpen,
-                    () => recordingsTableUI.CloseGroupPickerForModeChange(),
-                    parentName: "recordings"),
                 new EscClosableWindow("timeline",
                     () => TimelineWindowUI.WindowIdKey.GetHashCode(),
                     () => timelineUI.IsOpen,

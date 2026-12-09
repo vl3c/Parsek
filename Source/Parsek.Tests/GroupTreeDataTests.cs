@@ -66,9 +66,8 @@ namespace Parsek.Tests
             // Bug caught: null-reference or crash when no recordings exist
             var committed = new List<Recording>();
             var sorted = new int[0];
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -89,9 +88,8 @@ namespace Parsek.Tests
             // Bug caught: a recording with null RecordingGroups must not appear in grpToRecs
             var committed = new List<Recording> { MakeRec("Solo") };
             var sorted = IdentityIndices(1);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -114,9 +112,8 @@ namespace Parsek.Tests
                 MakeRec("Beta",  groups: new List<string> { "GroupB" })
             };
             var sorted = IdentityIndices(2);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -142,9 +139,8 @@ namespace Parsek.Tests
                 MakeRec("Multi", groups: new List<string> { "A", "B" })
             };
             var sorted = IdentityIndices(1);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -169,9 +165,8 @@ namespace Parsek.Tests
                 MakeRec("Other", chainId: "chain-xyz", chainIndex: 0)
             };
             var sorted = IdentityIndices(3);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -195,9 +190,8 @@ namespace Parsek.Tests
                 MakeRec("Seg2", chainId: "chain-root", chainIndex: 1)
             };
             var sorted = IdentityIndices(2);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -216,9 +210,8 @@ namespace Parsek.Tests
                 MakeRec("Seg2", chainId: "chain-grp", chainIndex: 1)
             };
             var sorted = IdentityIndices(2);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -241,9 +234,8 @@ namespace Parsek.Tests
                 MakeRec("Rec1", groups: new List<string> { "SubGroup" })
             };
             var sorted = IdentityIndices(1);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -269,9 +261,8 @@ namespace Parsek.Tests
                 MakeRec("R3", groups: new List<string> { "Beta" })
             };
             var sorted = IdentityIndices(3);
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -283,30 +274,13 @@ namespace Parsek.Tests
         }
 
         // ────────────────────────────────────────────────────────────
-        //  Known empty groups
+        //  Folders with no recordings
         // ────────────────────────────────────────────────────────────
 
         [Fact]
-        public void KnownEmptyGroups_AppearInRootGroups()
+        public void NestedFolderWithNoRecordings_NotRootGroup()
         {
-            // Bug caught: empty groups (created by user but no recordings yet) must
-            // still appear in rootGrps so the user can see them in the UI
-            var committed = new List<Recording>();
-            var sorted = new int[0];
-            var emptyGroups = new List<string> { "EmptyGroupA", "EmptyGroupB" };
-
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
-                out var grpToRecs, out var chainToRecs, out var grpChildren,
-                out var rootGrps, out var rootChainIds);
-
-            Assert.Contains("EmptyGroupA", rootGrps);
-            Assert.Contains("EmptyGroupB", rootGrps);
-        }
-
-        [Fact]
-        public void KnownEmptyGroup_WithParent_NotRootGroup()
-        {
-            // Bug caught: an empty group that is a child in groupParents must NOT
+            // Bug caught: a folder with no recordings that is a child in groupParents must NOT
             // appear as a root group — it should only appear under its parent
             GroupHierarchyStore.groupParents["EmptyChild"] = "ParentGroup";
 
@@ -315,9 +289,8 @@ namespace Parsek.Tests
                 MakeRec("R1", groups: new List<string> { "ParentGroup" })
             };
             var sorted = IdentityIndices(1);
-            var emptyGroups = new List<string> { "EmptyChild" };
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -348,9 +321,8 @@ namespace Parsek.Tests
                 MakeRec("Third",  groups: new List<string> { "GC" })
             };
             var sorted = new int[] { 2, 0 };
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -374,9 +346,8 @@ namespace Parsek.Tests
             };
             // Duplicate index (defensive)
             var sorted = new int[] { 0, 0 };
-            var emptyGroups = new List<string>();
 
-            RecordingsTableUI.BuildGroupTreeData(committed, sorted, emptyGroups,
+            RecordingsTableUI.BuildGroupTreeData(committed, sorted,
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 

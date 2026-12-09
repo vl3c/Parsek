@@ -603,32 +603,6 @@ namespace Parsek.TestCommands
 
             string target = wanted;
             bool opened;
-            if (mode == UiPickerMode.SetParent)
-            {
-                RecordingsTableUI rt = ParsekWindowSet.Of(ui).GetRecordingsTableUI();
-                opened = rt.TryOpenGroupPickerForGroupForTesting(wanted);
-                if (!opened)
-                {
-                    RejectPickerTargetNotFound(mode, wanted,
-                        rt.EnumerateGroupNamesForTesting());
-                    return;
-                }
-            }
-            else if (mode == UiPickerMode.Manage)
-            {
-                RecordingsTableUI rt = ParsekWindowSet.Of(ui).GetRecordingsTableUI();
-                bool takeFirst = wanted == TestCommandUiState.RecordingFirstToken;
-                opened = rt.TryOpenGroupPickerForRecordingForTesting(
-                    wanted, takeFirst, out string resolvedId);
-                if (!opened)
-                {
-                    RejectPickerTargetNotFound(mode, wanted,
-                        rt.EnumerateRecordingIdsForTesting());
-                    return;
-                }
-                target = resolvedId;
-            }
-            else
             {
                 LogisticsWindowUI lw = ParsekWindowSet.Of(ui).GetLogisticsUI();
                 if (!lw.LinkPickerAvailableForTesting)
@@ -689,9 +663,7 @@ namespace Parsek.TestCommands
         private void CompleteUiActionPicker(UiActionSettleContext ctx,
                                             UiActionPending pending)
         {
-            bool open = pending.PickerMode == UiPickerMode.Link
-                ? ParsekWindowSet.Of(ctx.Ui).GetLogisticsUI().LinkPickerOpenForTesting
-                : ParsekWindowSet.Of(ctx.Ui).GetRecordingsTableUI().IsGroupPickerOpen;
+            bool open = ParsekWindowSet.Of(ctx.Ui).GetLogisticsUI().LinkPickerOpenForTesting;
             if (!open)
             {
                 ParsekLog.Error(Tag, "uiaction error reason="

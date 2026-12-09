@@ -37,7 +37,7 @@ namespace Parsek.Tests
         [InlineData("A / B / C", "A / B", "C")]
         public void DisplayLabel_StripsExactlyTheParentPrefix(string name, string parent, string expected)
         {
-            Assert.Equal(expected, GroupPickerPresentation.DisplayLabelUnderParent(name, parent));
+            Assert.Equal(expected, FolderLabels.DisplayLabelUnderParent(name, parent));
         }
 
         [Theory]
@@ -53,15 +53,15 @@ namespace Parsek.Tests
         [InlineData("r.1-s.1 / Debris", "R.1-S.1")]
         public void DisplayLabel_KeepsTheFullNameWhenItIsNotTheParentsChildName(string name, string parent)
         {
-            Assert.Equal(name, GroupPickerPresentation.DisplayLabelUnderParent(name, parent));
+            Assert.Equal(name, FolderLabels.DisplayLabelUnderParent(name, parent));
         }
 
         [Fact]
         public void DisplayLabel_AnEmptyOrBlankSuffixKeepsTheFullName()
         {
-            Assert.Equal("A / ", GroupPickerPresentation.DisplayLabelUnderParent("A / ", "A"));
-            Assert.Equal("A /    ", GroupPickerPresentation.DisplayLabelUnderParent("A /    ", "A"));
-            Assert.Equal(string.Empty, GroupPickerPresentation.DisplayLabelUnderParent(null, "A"));
+            Assert.Equal("A / ", FolderLabels.DisplayLabelUnderParent("A / ", "A"));
+            Assert.Equal("A /    ", FolderLabels.DisplayLabelUnderParent("A /    ", "A"));
+            Assert.Equal(string.Empty, FolderLabels.DisplayLabelUnderParent(null, "A"));
         }
 
         [Fact]
@@ -69,9 +69,9 @@ namespace Parsek.Tests
         {
             // The auto "/ Debris" and "/ Crew" suffixes are built from this separator; if
             // either drifts the mission's own subgroups stop reading short.
-            Assert.StartsWith(GroupPickerPresentation.GroupPathSeparator,
+            Assert.StartsWith(FolderLabels.GroupPathSeparator,
                 RecordingGroupStore.DebrisSubgroupSuffix, StringComparison.Ordinal);
-            Assert.StartsWith(GroupPickerPresentation.GroupPathSeparator,
+            Assert.StartsWith(FolderLabels.GroupPathSeparator,
                 RecordingGroupStore.CrewSubgroupSuffix, StringComparison.Ordinal);
         }
 

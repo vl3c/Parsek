@@ -2236,7 +2236,7 @@ namespace Parsek.Tests
                 RecordingGroups = new List<string> { "Launch" }
             };
             RecordingsTableUI.BuildGroupTreeData(
-                new List<Recording> { rec }, new int[] { 0 }, new List<string>(),
+                new List<Recording> { rec }, new int[] { 0 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -2278,7 +2278,7 @@ namespace Parsek.Tests
             };
 
             RecordingsTableUI.BuildGroupTreeData(
-                committed, new int[] { 0, 1 }, new List<string>(),
+                committed, new int[] { 0, 1 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -2323,7 +2323,7 @@ namespace Parsek.Tests
             };
 
             RecordingsTableUI.BuildGroupTreeData(
-                committed, new int[] { 0, 1 }, new List<string>(),
+                committed, new int[] { 0, 1 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -2341,7 +2341,7 @@ namespace Parsek.Tests
                 new Recording { VesselName = "Seg1", ChainId = "chain-1", ChainIndex = 1 }
             };
             RecordingsTableUI.BuildGroupTreeData(
-                committed, new int[] { 0, 1 }, new List<string>(),
+                committed, new int[] { 0, 1 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 

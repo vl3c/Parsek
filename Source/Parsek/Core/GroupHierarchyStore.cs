@@ -68,19 +68,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Phase 5 of Rewind-to-Staging (design §7.25). Returns <c>false</c>
-        /// for system groups (currently only
-        /// <see cref="UnfinishedFlightsGroup.GroupName"/>) so manual drag-into
-        /// / group-assign attempts silently reject. Returns <c>true</c> for
-        /// every user-defined group and every auto-generated tree group.
-        /// </summary>
-        internal static bool IsDropTargetAllowed(string groupName)
-        {
-            if (string.IsNullOrEmpty(groupName)) return false;
-            return !UnfinishedFlightsGroup.IsSystemGroup(groupName);
-        }
-
-        /// <summary>
         /// Phase 5 of Rewind-to-Staging (design §7.30). Returns <c>false</c>
         /// for system groups — the Unfinished Flights row renders without a
         /// hide checkbox because the list is a diagnostic of the player's
@@ -279,42 +266,6 @@ namespace Parsek
             }
 
             return removed;
-        }
-
-        /// <summary>
-        /// Removes a group from the hierarchy. Promotes its children to root-level.
-        /// </summary>
-        public static void RemoveGroupFromHierarchy(string groupName)
-        {
-            if (string.IsNullOrEmpty(groupName)) return;
-
-            hiddenGroups.Remove(groupName);
-            folderIdsByName.Remove(groupName);
-
-            // Find grandparent (null if this group was root-level)
-            string grandparent;
-            groupParents.TryGetValue(groupName, out grandparent);
-
-            // Remove as child
-            groupParents.Remove(groupName);
-
-            // Reparent children to grandparent (or root if no grandparent)
-            var toReparent = new List<string>();
-            foreach (var kvp in groupParents)
-            {
-                if (kvp.Value == groupName)
-                    toReparent.Add(kvp.Key);
-            }
-            for (int i = 0; i < toReparent.Count; i++)
-            {
-                if (grandparent != null)
-                    groupParents[toReparent[i]] = grandparent;
-                else
-                    groupParents.Remove(toReparent[i]);
-            }
-
-            string destLabel = grandparent != null ? $"reparented under '{grandparent}'" : "promoted to root";
-            ParsekLog.Info("GroupHierarchy", $"Group '{groupName}' removed from hierarchy ({toReparent.Count} sub-groups {destLabel})");
         }
 
         /// <summary>
