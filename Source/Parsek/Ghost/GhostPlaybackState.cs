@@ -67,6 +67,15 @@ namespace Parsek
         // Absolute body-fixed point playback by it (TrajectoryMath.FrameTransform.Shift*). Never
         // persisted.
         public double bodyFixedShiftSeconds;
+        // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH). The engine stamps the loop's
+        // surface-coupled bodies (null outside a loop) and the live UT of the frame it drove the
+        // ghost in; each positioner entry writes the replay offset of the placement it draws
+        // (live UT minus the drawn UT, 0 outside a loop) and turns an Absolute body-fixed point on
+        // an orbit-only body back by it (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds).
+        // Never persisted.
+        internal LoopTurnBackBodies loopTurnBackBodies;
+        internal double loopTurnBackLiveUT;
+        internal double loopReplayOffsetSeconds;
         public Dictionary<uint, List<uint>> partTree;
         // Y4: the snapshot the ghost was built from (the one partTree is read from), and its part
         // tree and attach nodes, read on the first recorded joint break only; the last decouple

@@ -320,7 +320,22 @@ namespace Parsek
         // before its first section (a decoupled child line starts at the separation, about half
         // a second before the background recorder's first sample) belongs to the first phase,
         // as the line's end after its last section belongs to the last, unless an excluded span
-        // covers any of that stretch (the include set's cut is never reached over).
+        // covers any of that stretch (the include set's cut is never reached over) or the
+        // stretch is longer than a recorder start gap: a longer lead is flown time no section
+        // carries (a points-only ascent before the first conic), never the first phase's.
+        internal const double LineStartGapMaxSeconds = 2.0;
+
+        /// <summary>True when the first phase, starting at the first section, reaches back to the
+        /// line's start: the gap is a recorder start gap (at most
+        /// <see cref="LineStartGapMaxSeconds"/>) and no excluded span overlaps it.</summary>
+        internal static bool HeadReachesLineStart(double lineStartUT, double headStartUT,
+            List<ProfileSpan> excludedSpans)
+        {
+            if (!(lineStartUT < headStartUT)) return false;
+            if (headStartUT - lineStartUT > LineStartGapMaxSeconds) return false;
+            return !ExcludedSpanOverlaps(excludedSpans, lineStartUT, headStartUT);
+        }
+
         private static void CheckTotality(Ctx ctx)
         {
             List<ProfilePhase> phases = ctx.Plan.Phases;
@@ -335,8 +350,8 @@ namespace Parsek
                     Body = ctx.Secs[0].Body, UnclassifiedReason = ReasonNoRuleClaimedIt,
                 });
             ProfilePhase head = phases[0];
-            if (!head.Clipped && Math.Abs(head.StartUT - first) <= 1e-6 && ctx.Plan.StartUT < head.StartUT
-                && !ExcludedSpanOverlaps(ctx.Line.ExcludedSpans, ctx.Plan.StartUT, head.StartUT))
+            if (!head.Clipped && Math.Abs(head.StartUT - first) <= 1e-6
+                && HeadReachesLineStart(ctx.Plan.StartUT, head.StartUT, ctx.Line.ExcludedSpans))
                 head.StartUT = ctx.Plan.StartUT;
             if (excluded) return;
             if (!PhasesTile(ctx.Plan, out string problem)) ctx.Plan.TilingProblem = problem;

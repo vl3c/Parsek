@@ -97,6 +97,14 @@ namespace Parsek
             /// <summary>True when a surface ending holds the last sample
             /// (<see cref="TryGetSurfaceHoldUT"/>).</summary>
             public bool SurfaceHold;
+            /// <summary>True when the sample came from a Relative section's body-fixed shadow
+            /// (the section's own frames, or a flat endpoint the dispatch substituted): the loop
+            /// turn-back follows that section's anchor (<see cref="ShadowAnchorRecordingId"/>),
+            /// never the ghost's own replay set.</summary>
+            public bool FromRelativeShadow;
+            /// <summary>The anchor recording id of the Relative section whose shadow answered
+            /// ("" for a live loop anchor); null unless <see cref="FromRelativeShadow"/>.</summary>
+            public string ShadowAnchorRecordingId;
         }
 
         /// <summary>A resolved placement: world position, body and, for samples, the
@@ -223,6 +231,9 @@ namespace Parsek
                 int shadowIndex = -1;
                 sampled = PlanFromSamples(
                     section.bodyFixedFrames, null, sampleUT, ref shadowIndex, SampleFrames.BodyFixedShadow);
+                if (sampled.FromRelativeShadow)
+                    sampled.ShadowAnchorRecordingId =
+                        GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
             }
             else
             {
@@ -340,17 +351,29 @@ namespace Parsek
                     return Refuse(PlacementRefusal.OutsideSamples);
             }
 
+            int substituted = 0;
+            int beforeShadowSection = -1;
+            int afterShadowSection = -1;
             if (dispatchSections != null
                 && !FlatPointFrameDispatch.TryDispatchEndpoints(
-                    dispatchSections, ref before, ref after, out _))
+                    dispatchSections, ref before, ref after, out substituted,
+                    out beforeShadowSection, out afterShadowSection))
                 return Refuse(PlacementRefusal.RelativeEndpointWithoutShadow);
 
+            // The substituted endpoint nearer the sample names the shadow's anchor.
+            int shadowSection = t < 0.5f
+                ? (beforeShadowSection >= 0 ? beforeShadowSection : afterShadowSection)
+                : (afterShadowSection >= 0 ? afterShadowSection : beforeShadowSection);
             if (!string.Equals(before.bodyName, after.bodyName, StringComparison.Ordinal))
             {
-                TrajectoryPoint nearer = t < 0.5f ? before : after;
+                bool takeBefore = t < 0.5f;
+                TrajectoryPoint nearer = takeBefore ? before : after;
                 before = nearer;
                 after = nearer;
                 t = 0f;
+                shadowSection = takeBefore ? beforeShadowSection : afterShadowSection;
+                if (shadowSection < 0)
+                    substituted = 0;
             }
 
             TrajectoryPoint sampled = before;
@@ -366,7 +389,35 @@ namespace Parsek
                 Frames = frames,
                 Sampled = sampled,
                 BodyName = sampled.bodyName,
+                FromRelativeShadow = frames == SampleFrames.BodyFixedShadow || substituted > 0,
+                ShadowAnchorRecordingId = shadowSection >= 0
+                    ? GhostPlaybackLogic.NormalizeTurnBackAnchorId(dispatchSections[shadowSection].anchorRecordingId)
+                    : null,
             };
+        }
+
+        /// <summary>
+        /// The longitude shift (seconds) a body-fixed placement of <paramref name="plan"/> uses:
+        /// the phasing knob's <paramref name="knobShiftSeconds"/>, or, in a loop, the replay
+        /// offset for a sample on an orbit-only body (<see cref="LoopTurnBack"/>),
+        /// the flight positioner's rule. A Relative shadow sample follows its section's anchor
+        /// (turned iff the anchor is drawn turned, else the knob shift); an orbit tail reads no
+        /// shift. Pure.
+        /// </summary>
+        internal static double ResolvePlacementShiftSeconds(
+            PlacementPlan plan, double knobShiftSeconds, LoopTurnBack turnBack)
+        {
+            switch (plan.Source)
+            {
+                case PlacementSource.OrbitTail:
+                    return 0.0;
+                case PlacementSource.TailSlide:
+                    return turnBack.ShiftFor(plan.BodyName, knobShiftSeconds);
+                default:
+                    return plan.FromRelativeShadow
+                        ? turnBack.AnchoredShiftFor(plan.ShadowAnchorRecordingId, plan.BodyName, knobShiftSeconds)
+                        : turnBack.ShiftFor(plan.BodyName, knobShiftSeconds);
+            }
         }
 
         /// <summary>The refusal's log and caller reason string. Pure.</summary>
@@ -394,11 +445,15 @@ namespace Parsek
         /// <paramref name="recordingIndex"/>, for logs) at <paramref name="ut"/>.
         /// <paramref name="bodyFixedShiftSeconds"/> is the loop member's phasing derotation of
         /// the recorded points (identity at 0; the inertial tail ignores it).
+        /// <paramref name="turnBack"/> is the loop turn-back (default outside a loop): a sample
+        /// on an orbit-only body is turned back by the replay offset instead
+        /// (<see cref="ResolvePlacementShiftSeconds"/>).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool TryResolve(
             Recording rec, int recordingIndex, double ut, double bodyFixedShiftSeconds,
-            ref int cachedIndex, out GhostMapPlacement placement)
+            ref int cachedIndex, out GhostMapPlacement placement,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             PlacementPlan plan = Plan(rec, ut, ref cachedIndex);
             placement = new GhostMapPlacement
@@ -421,6 +476,13 @@ namespace Parsek
                 return Refused(ref placement, PlacementRefusal.MissingBody, rec, recordingIndex, ut);
             placement.Body = body;
 
+            double shiftSeconds = ResolvePlacementShiftSeconds(plan, bodyFixedShiftSeconds, turnBack);
+            if (shiftSeconds != bodyFixedShiftSeconds && plan.Source != PlacementSource.OrbitTail
+                && ParsekLog.IsVerboseEnabled)
+                GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, keyPrefix,
+                    rec.RecordingId, plan.BodyName, shiftSeconds,
+                    GhostPlaybackLogic.LoopTurnBackDegrees(
+                        shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
             Vector3d world;
             switch (plan.Source)
             {
@@ -431,7 +493,7 @@ namespace Parsek
                     break;
                 case PlacementSource.TailSlide:
                     if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
-                            rec, plan.Segment, body, plan.LastPointUT, ut, bodyFixedShiftSeconds, out world))
+                            rec, plan.Segment, body, plan.LastPointUT, ut, shiftSeconds, out world))
                         return Refused(ref placement, PlacementRefusal.TailSlideFailed, rec, recordingIndex, ut);
                     LogSlide(rec, ut, plan.LastPointUT, plan.Segment);
                     break;
@@ -439,7 +501,7 @@ namespace Parsek
                     world = body.GetWorldSurfacePosition(
                         plan.Sampled.latitude,
                         TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                            plan.Sampled.longitude, bodyFixedShiftSeconds, body),
+                            plan.Sampled.longitude, shiftSeconds, body),
                         plan.Sampled.altitude);
                     if (plan.SurfaceHold)
                         LogSurfaceHold(rec, recordingIndex, ut, plan);

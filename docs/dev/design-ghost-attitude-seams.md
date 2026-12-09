@@ -239,7 +239,7 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
 - `Attitude pre-turn skipped: rec=<id> runEnd=<F1> jumpDeg=<F2> reason=already-there` (Verbose) when the run's end attitude is already on screen.
 - `Coast attitude plan <built|rebuilt>: rec=<id> runs=<n> sections=<n> segments=<n> endUT=<F1>` (Verbose, rate-limited) and `Coast attitude plans pruned: removed=<n> kept=<n>` (Verbose).
 - `Attitude seam: rec=<id> from=Aligned to=Aligned reason=<run|lead|roll|segment> jumpDeg=...` for rule 4.
-- The existing `Attitude seam: ... from=Aligned to=Recorded jumpDeg=` is the lane's gate: near 0 after a pre-turn. A warp-out whose position jump passes the teleport bound is not eased; its `Attitude seam skipped: ... reason=teleport from=Aligned to=Recorded ... jumpDeg=` (section 3) carries the same reading, Info when watched, and GA-2 gates either line under 20 deg.
+- The existing `Attitude seam: ... from=Aligned to=Recorded jumpDeg=` is the lane's gate: near 0 after a pre-turn. A warp-out whose position jump passes the teleport bound is not eased; its `Attitude seam skipped: ... reason=teleport from=Aligned to=Recorded ... jumpDeg=` (section 3) carries the same reading, Info when watched. GA-2 forbids an Aligned -> Recorded jump of 20 deg or more and, since the loop turn-back of 2026-12-09 (5.4), any teleport skip at its warp-out.
 
 ### 5.4 Residue
 
@@ -247,14 +247,21 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   from its own warp-in attitude only; the watch hand-off ease covers the rest.
 - A run whose end frame is off the velocity line by more than about 72 deg (a normal or radial
   burn) coasts engines-behind and turns before the burn (rule 3).
-- A loop cycle with no phasing knob (`bodyFixedShiftSeconds` 0) appears to decode the aligned
-  attitude against the conic at the recorded UT while the Recorded frames and the pre-turn
-  target are held to the body's current rotation, so the two disagree by the body's extra
-  rotation over the loop offset (inferred from the readings, not yet traced in code). GA-2's host (Minmus, 241.2 deg over 1,077,471 s) reproduces its first
-  flight's 114.4 deg pre-turn to 0.1 deg offline (114.5), and the same turn is the ~170 km
-  position jump that makes its warp-out seam a teleport. The roll does not change it (the
-  recorded roll there is -1.0 deg); GA-2's pre-turn gate reds until the loop places the conic
-  and the body-fixed frames in one frame. Filed as todo LOOP-BODY-FIXED-PHASE-MISMATCH (a loop
-  placement question older than this feature). GA-2 cannot fly the plain replay on its host,
-  which has no launch save and a clock past the burn; its cycle 3 (Minmus's extra turn 3.7 deg)
-  is the cheapest near-clean alternative.
+- A loop cycle placed the conic-decoded aligned attitude at the loop UT (inertial) while the
+  Recorded frames and the pre-turn target were held to the body's current rotation, so the two
+  disagreed by the body's extra rotation over the replay offset: GA-2's first flight read a
+  114.4 deg pre-turn and a ~170 km warp-out teleport on cycle 1 (Minmus, 241.2 deg over
+  1,077,471 s). Fixed 2026-12-09 under the owner ruling "Burn stays with its orbit" (todo
+  LOOP-BODY-FIXED-PHASE-MISMATCH, design-mission-periodicity.md rules 1 and 2): in a looped
+  replay the Absolute body-fixed frames, the pre-turn target (`ResolvePreTurnTargetBodyFixed`)
+  and the surface attitude seam on a body the replayed set never lands on and never flies
+  through the air of are turned back by the body's rotation over the replay offset, so they
+  sit in the conic's frame and the warp-out seam is an ease again. A landing or atmosphere body
+  keeps the phasing knob, so a loop that lands on the body still shows its residue there (the
+  ground is the recorded one and the conic is not). GA-2 flies cycle 1 again.
+- The turned surface attitude takes the same turn as the turned longitude
+  (`TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation`: `AngleAxis(+angle, up) * srfRel`
+  for a position at `lon - angle`). GA-2's re-flight of 2026-12-09 (`2026-12-09_0833`) placed the
+  position right but read a 127.0 deg pre-turn: the attitude took the opposite turn, two body
+  turns (482.4 deg, 122.4 deg as an angle) away from the conic, plus the 4.5 deg residue. The
+  same sign served the M4b phasing knob's shifted frames.

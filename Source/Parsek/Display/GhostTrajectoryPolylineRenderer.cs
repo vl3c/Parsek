@@ -603,6 +603,12 @@ namespace Parsek.Display
             /// </summary>
             public Vector3[] scratchScaledSpace;
 
+            /// <summary>Per-sample: for a sample from a Relative section's body-fixed shadow, that
+            /// section's anchor recording id ("" for a live loop anchor), which the loop turn-back
+            /// follows; null for the leg's own samples. Null when the leg has none
+            /// (<see cref="StampRelativeShadowMasks"/>).</summary>
+            public string[] relativeShadowAnchor;
+
             /// <summary>Name of the CelestialBody the leg's lat/lon/alt
             /// were sampled against (for live body.position lookup).</summary>
             public string bodyName;
@@ -1401,9 +1407,55 @@ namespace Parsek.Display
                 public double clipToUT;
                 public bool clipHead;
                 public double clipHeadUT;
+                // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): seconds of the leg body's
+                // spin the body-fixed points are turned back by, so an off-rails stretch near an
+                // orbit-only body draws with its orbit in a looped replay. 0 for every other leg.
+                public double turnBackSeconds;
+                // The same placement's turn-back inputs: a Relative-shadow sample of the leg turns
+                // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredTurnBackFor).
+                public LoopTurnBack turnBack;
             }
             private readonly List<PendingLegDraw> pendingDraws = new List<PendingLegDraw>();
             private int pendingDrawsFrame = -1;
+
+            // The loop turn-back's orbit-only bodies per replayed set (todo
+            // LOOP-BODY-FIXED-PHASE-MISMATCH), rebuilt when the committed list or the loop units
+            // change; BeginFrame at the top of every walk.
+            private readonly LoopTurnBackBodiesCache loopTurnBackCache =
+                new LoopTurnBackBodiesCache();
+
+            /// <summary>
+            /// The seconds of <paramref name="bodyName"/>'s spin a leg drawn for the replay head at
+            /// <paramref name="headUT"/> is turned back by: the replay offset (live minus head) for an
+            /// orbit-only body of a looped recording's replayed set, 0 otherwise (a non-loop head is
+            /// the live UT, so the offset is 0 and the leg draws byte-identically). Logs the turn-back
+            /// once per recording and body, rate-limited.
+            /// </summary>
+            private double ResolveLegTurnBackSeconds(
+                int recordingIndex, string recordingId, string bodyName, CelestialBody body,
+                double currentUT, double headUT, IReadOnlyList<Recording> committed,
+                GhostPlaybackLogic.LoopUnitSet loopUnits)
+            {
+                LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+                double seconds = turnBack.TurnBackOnlyFor(bodyName);
+                if (seconds != 0.0)
+                    GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
+                        bodyName, seconds,
+                        GhostPlaybackLogic.LoopTurnBackDegrees(
+                            seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+                return seconds;
+            }
+
+            /// <summary>The loop turn-back of the replay head at <paramref name="headUT"/>
+            /// (default for a non-loop head), for the leg's Relative-shadow samples.</summary>
+            private LoopTurnBack ResolveLegLoopTurnBack(
+                int recordingIndex, double currentUT, double headUT, IReadOnlyList<Recording> committed,
+                GhostPlaybackLogic.LoopUnitSet loopUnits)
+            {
+                return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+            }
 
             /// <summary>READ-ONLY view of the walk-completed stamp for
             /// <see cref="DidOwnershipPublishRunOnFrame"/> (the enclosing type cannot reach a nested
@@ -1843,6 +1895,7 @@ namespace Parsek.Display
                 int frameForwardLegs = 0;
                 int frameForwardArcs = 0;
                 int frameForwardSkippedGapHold = 0;
+                loopTurnBackCache.BeginFrame();
                 for (int recordingIndex = 0; recordingIndex < committed.Count; recordingIndex++)
                 {
                     var rec = committed[recordingIndex];
@@ -2110,6 +2163,11 @@ namespace Parsek.Display
                             // a deorbit-tail leg gates on its own re-anchored head, so it draws whole.
                             clipHead = !deorbitTailLeg,
                             clipHeadUT = headUT,
+                            turnBackSeconds = ResolveLegTurnBackSeconds(
+                                recordingIndex, rec.RecordingId, leg.bodyName, body,
+                                currentUT, headUT, committed, loopUnits),
+                            turnBack = ResolveLegLoopTurnBack(
+                                recordingIndex, currentUT, headUT, committed, loopUnits),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
                             // the draw for the stitched descent member's seam-entry leg (owned draw,
                             // tracing on). Pure gate; false for every other population.
@@ -2175,7 +2233,12 @@ namespace Parsek.Display
                                 ownedByTreatment = false,
                                 ghostPid = secondaryGhostPid,
                                 forward = false,
-                                requireConicAnchor = false
+                                requireConicAnchor = false,
+                                turnBackSeconds = ResolveLegTurnBackSeconds(
+                                    recordingIndex, rec.RecordingId, secLeg.bodyName, secBody,
+                                    currentUT, secondaryHeadUT, committed, loopUnits),
+                                turnBack = ResolveLegLoopTurnBack(
+                                    recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits),
                             });
                             ParsekLog.VerboseRateLimited(DriverTag,
                                 "polyline-boundary-secondary." + rec.RecordingId,
@@ -2546,11 +2609,11 @@ namespace Parsek.Display
                     bool legDrawn = p.ownedByTreatment
                         ? Parsek.MapRender.TracedPathTreatment.TryDrawOwnedLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid,
-                            clipFromUT: clipFrom, clipToUT: clipTo)
+                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack)
                         : TryDrawLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex,
                             requireConicAnchor: p.requireConicAnchor,
-                            clipFromUT: clipFrom, clipToUT: clipTo);
+                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack);
                     if (legDrawn && p.hasClip) LogLegClipped(p, leg);
                     // Persist the lazily-inflated line + the lastDrawnFrame stamp back into the cached
                     // array (set.legs is the same array reference the dict holds).
@@ -3700,6 +3763,11 @@ namespace Parsek.Display
                                 hasClip = true,
                                 clipFromUT = fwdClip.From,
                                 clipToUT = fwdClip.To,
+                                turnBackSeconds = ResolveLegTurnBackSeconds(
+                                    member.index, member.rec.RecordingId, leg.bodyName, legBody,
+                                    currentUT, headUT, committed, loopUnits),
+                                turnBack = ResolveLegLoopTurnBack(
+                                    member.index, currentUT, headUT, committed, loopUnits),
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this

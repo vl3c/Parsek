@@ -550,6 +550,11 @@ namespace Parsek.Tests
             tree.Recordings[rec.RecordingId] = rec;
             MapLineGroup[] g = GroupsOf(LineOf(RecordingSections.BuildForTree(
                 new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts }), rec.RecordingId));
+            // The first orbit group opens at the first conic (281.16), the lane's pinned
+            // `Orbit [281.2,581.2]`: the flown ascent before it (points only, no section) is
+            // not absorbed into it (todo FRM-2-FIRST-ORBIT-GROUP-START-MOVED).
+            int firstOrbit = MapLineGroups.Find(g, 400.0);
+            Assert.Equal(281.16, g[firstOrbit].StartUT, 2);
             foreach (double head in new[] { 400.0, 1211.1 })
             {
                 RunWindows(new[] { rec }, g[MapLineGroups.Find(g, head)], head,

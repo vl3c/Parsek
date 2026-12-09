@@ -9,6 +9,12 @@ id = "GA-2-watch-capture-burn"
 # section 5). FLOWN ONCE, PASS: `2026-12-05_0206` on a DLL from 9cd3fc4b5 (readings below).
 # SPEC CHANGED AFTER IT (2026-12-05, the recorded roll and the seam-skip line): the pre-turn
 # jump and the warp-out seam are now gated; owes a re-flight on a DLL carrying that change.
+# Moved to cycle 3 on 2026-12-05 (LIVE-PROVEN `2026-12-05_0304`), and BACK TO CYCLE 1 on
+# 2026-12-09 with the loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH, owner ruling
+# 2026-12-09 "Burn stays with its orbit"): Minmus is orbit-only for this tree, so the
+# warp-out frames and the capture burn are turned back by Minmus's 241.2 deg extra turn and
+# join the conic. The warp-out seam is now an ease (or under the 0.5 deg seam floor, no
+# line), never a teleport; OWES A RE-FLIGHT on a DLL carrying the turn-back.
 #
 # WHY. The 1.0.4 play test (owner, 2026-12-04): a ghost set up for a braking burn coasted
 # engines-behind (the aligned attitude always put the nose along the velocity) and turned
@@ -64,6 +70,19 @@ id = "GA-2-watch-capture-burn"
 # the pre-turn jumpDeg about 114 while the loop mismatch stands, which REDS the new gate
 # under 30 (4.5 once the loop places the conic and the body-fixed frames in one frame).
 #
+# THE 2026-12-09 FIX (todo LOOP-BODY-FIXED-PHASE-MISMATCH). The 241.2 deg was the loop
+# placing the conic inertially at the loop UT and the Absolute frames with Minmus's current
+# rotation. The replayed set (this tree's loop unit) never lands on Minmus and never flies
+# its air, so in a looped replay its Minmus body-fixed frames, the pre-turn target and the
+# surface attitude seam are turned back by Minmus's rotation over the replay offset
+# (1,077,471.259 s). PRE-REGISTERED FOR THE RE-FLIGHT on cycle 1: `[Playback] Loop
+# turn-back: rec=<watched> body=Minmus surface=flight shiftSeconds=1077471.3 deg=241.2`;
+# the pre-turn jumpDeg about 4.5 (the frame-consistent reading above, gated under 30); at
+# the warp-out no `Attitude seam skipped: ... reason=teleport` (the position jump drops
+# from about 169.5 km to the 0.26 s sample step); an `Attitude seam: ... from=Aligned
+# to=Recorded jumpDeg=` under 20 if the residue passes the 0.5 deg seam floor, else none.
+# Kerbin (launched from, flown through the air of) keeps the phasing knob as before.
+#
 # NON-LOOP RESHAPE BLOCKED (checked 2026-12-05). The attitude feature is for the plain
 # replay a player sees after a rewind and in a Mission Rewatch, so the lane was to watch this
 # burn at its recorded UTs. This fixture cannot reach them: (1) no launch save: every
@@ -98,8 +117,10 @@ id = "GA-2-watch-capture-burn"
 #
 # THE CLOCK (V7M, measured to the digit on every flight since 2026-08-08):
 #   relaunchUt = 1,077,505.6991544911, ut0 = 34.44, so loop UT = recorded UT + 1,077,471.259.
-#   (cycle-1 values below; the steps fly cycle 3 = each value + 2,154,942.518:
-#   3509348.5 / 3509393.5 / seam 3509414.9 / 3509443.5)
+#   (cycle-1 values below; the steps fly them again since 2026-12-09; cycle 3 was each value
+#   + 2,154,942.518: 3509348.5 / 3509393.5 / seam 3509414.9 / 3509443.5)
+#   Check: 276934.74 + 1077471.259 = 1354405.999; 276979.74 -> 1354450.999;
+#   277001.13 -> 1354472.389; 277029.74 -> 1354500.999.
 #   1354406 = rec 276934.74  AP-1's / V7M's cycle-1 epoch; EnterWatchMode measured OK there
 #                            (phaseDist 144.4 km, inside the 200 km near watch);
 #   1354451 = rec 276979.74  end of the 10x leg, 21.4 s of game time before the run end
@@ -114,14 +135,13 @@ id = "GA-2-watch-capture-burn"
 # engines-ahead from the next recorded frame; the pre-turn and its done line, in that
 # order after the watch and the 1x leg's start, at rate 1, with a jumpDeg under 30 (the
 # first flight read 114.4, before the roll change) and no frame step of 15 deg or more;
-# the warp-out seam of the watched member after the pre-turn, eased (`Attitude seam: ...
-# from=Aligned to=Recorded jumpDeg=`) or skipped as a teleport (`Attitude seam skipped:
-# ... reason=teleport from=Aligned to=Recorded ut=27700[12].x jumpDeg=`), with jumpDeg
-# under 20 either way; no Aligned -> Recorded seam of 20 deg or more, no such skip at the
-# run end of 20 deg or more, no pre-turn for the run of 30 deg or more, no ease or
-# pre-turn step of 15 deg or more anywhere; no watch exit between the watch and the end
-# mark. REPORT-ONLY (read, not gated): the leftGame value, the coast line's rollDeg, the
-# skip line's posJumpM, `Coast attitude plan built:`.
+# the loop turn-back on Minmus for the watched member (shift and angle pinned to the clock);
+# the warp-out seam of the watched member an ease, never skipped as a teleport (no
+# `Attitude seam skipped: ... reason=teleport from=Aligned to=Recorded ut=27700[12].x`);
+# no Aligned -> Recorded seam of 20 deg or more, no pre-turn for the run of 30 deg or
+# more, no ease or pre-turn step of 15 deg or more anywhere; no watch exit between the
+# watch and the end mark. REPORT-ONLY (read, not gated): the leftGame value, the coast
+# line's rollDeg, the warp-out seam's jumpDeg when written, `Coast attitude plan built:`.
 #
 # WHY NOT ON AP-1 (checklist item 1): AP-1 flies the same moment, but its 600 s leg runs
 # at 50x, where the pre-turn starts at 60 s of game time left (the cap) and cannot finish before
@@ -140,7 +160,7 @@ id = "GA-2-watch-capture-burn"
 #     flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "LIVE-PROVEN 2026-12-05_0304 PASS attempt 1 on loop cycle 3 (tip 403c1895c): pre-turn jumpDeg 8.2, warp-out jumpDeg 0.0 (skipped as a teleport, posJumpM 6341, the loop frame residue of todo LOOP-BODY-FIXED-PHASE-MISMATCH); the first flight 2026-12-05_0206 on cycle 1 read 114.4 before the roll fix. AP-1's Minmus loop subject (minmus-orbit-recorded, loop cycle 3, where Minmus is within about 4 deg of its recorded turn): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
+description = "Back on loop cycle 1 since 2026-12-09 (loop turn-back, todo LOOP-BODY-FIXED-PHASE-MISMATCH); owes the re-flight. Was LIVE-PROVEN 2026-12-05_0304 PASS on cycle 3 (pre-turn jumpDeg 8.2, warp-out skipped as a teleport, posJumpM 6341); the first cycle-1 flight 2026-12-05_0206 read 114.4 and a ~170 km teleport. AP-1's Minmus loop subject (minmus-orbit-recorded): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. Minmus is orbit-only for the tree, so its body-fixed frames are turned back by Minmus's 241.2 deg extra turn and join the conic; the coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam is an ease, never a teleport, under 20 deg (no 15 deg frame step)."
 instanceProfile = "stock-minimal"
 tags = ["GA-2", "watch-mode", "ghost-attitude", "loop-playback", "minmus", "moon",
         "orbital-checkpoint", "capture-burn", "flown"]
@@ -162,18 +182,18 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
-  # Cycle 3 (loop UT = rec + 3,232,413.777; V7M measured relaunchUt 3,232,448.217), rec
-  # 276934.7: 66 s of game time before the capture warp-out, on rails. Cycle 3 because
-  # Minmus has turned only about 3.7 deg extra there (241.2 deg at cycle 1, todo
-  # LOOP-BODY-FIXED-PHASE-MISMATCH), so the loop frame mismatch does not swamp the attitude.
-  { cmd = "TimeJump", args = { ut = "3509348.5" }, expect = "OK", budget = 300 },
+  # Cycle 1 (loop UT = rec + 1,077,471.259), rec 276934.7: 66 s of game time before the
+  # capture warp-out, on rails. The loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH)
+  # puts Minmus's body-fixed frames with the conic on every cycle, so cycle 1's 241.2 deg
+  # extra turn no longer shows.
+  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   { cmd = "MissionMark", args = { label = "ga2-watch" },                     expect = "OK" },
   # To rec 276979.7 at 10x: 21.4 s left, above the 15 s a 10x pre-turn starts at.
-  { cmd = "WarpToUT", args = { ut = "3509393.5", maxRate = "10" },             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1354451", maxRate = "10" },             expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ga2-approach" },                  expect = "OK" },
   # 1x through the pre-turn, the warp-out seam (rec 277001.1) and the burn (to 277024.8).
-  { cmd = "WarpToUT", args = { ut = "3509443.5", maxRate = "1" },              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "1354501", maxRate = "1" },              expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ga2-done" },                      expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -205,10 +225,11 @@ required = [
   # recorded roll, so only the pointing residue is left; the first flight read 114.4 before
   # that change), with no frame step of 15 deg or more.
   "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?MISSIONMARK label=ga2-approach .*?\\[GhostAttitude\\] Attitude pre-turn: rec=\\1 runEnd=277001\\.1 remainingGame=[0-3]\\.[0-9] rate=1 jumpDeg=(?:[0-9]|[12][0-9])\\.[0-9] ut=27699[89]\\.[0-9].*?\\[GhostAttitude\\] Attitude pre-turn done: rec=\\1 maxStepDeg=(?:[0-9]|1[0-4])\\.[0-9]{2} frames=[1-9][0-9]* leftGame=[0-9]+\\.[0-9].*?MISSIONMARK label=ga2-done ",
-  # The warp-out seam of the watched member after its pre-turn: eased, or skipped as a
-  # teleport (the first flight skipped it, the loop cycle's conic and body-fixed frames
-  # disagree by about 170 km there), with an attitude jump under 20 deg either way.
-  "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?\\[GhostAttitude\\] Attitude pre-turn done: rec=\\1 .*?\\[GhostAttitude\\] Attitude seam(?:: rec=\\1 from=Aligned to=Recorded jumpDeg=(?:[0-9]|1[0-9])\\.[0-9] ease=1\\.5s ut=27700[12]\\.[0-9]| skipped: rec=\\1 reason=teleport from=Aligned to=Recorded ut=27700[12]\\.[0-9] jumpDeg=(?:[0-9]|1[0-9])\\.[0-9] posJumpM=[0-9]+).*?MISSIONMARK label=ga2-done ",
+  # The loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): Minmus is orbit-only for
+  # this tree, so the watched member's Minmus body-fixed stretch is turned back by the
+  # replay offset (the V7M clock above) and Minmus's 241.2 deg extra turn. Verbose,
+  # rate-limited per recording, body and surface; written from the pre-turn on.
+  "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?\\[Playback\\] Loop turn-back: rec=\\1 body=Minmus surface=flight shiftSeconds=1077471\\.[0-9] deg=24[01]\\.[0-9] .*?MISSIONMARK label=ga2-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -219,8 +240,9 @@ forbidden = [
   "\\[GhostAttitude\\] Coast attitude: rec=\\S+ run=\\[276411\\.3,277001\\.1\\] lead=engines-behind",
   # The turn-round at the warp-out the change removes (the build before read ~180 here).
   "\\[GhostAttitude\\] Attitude seam: rec=\\S+ from=Aligned to=Recorded jumpDeg=(?:[2-9][0-9]|[0-9]{3,})\\.",
-  # The same snap at the capture run's end when the seam is skipped as a teleport.
-  "\\[GhostAttitude\\] Attitude seam skipped: rec=\\S+ reason=teleport from=Aligned to=Recorded ut=27700[12]\\.[0-9] jumpDeg=(?:[2-9][0-9]|[0-9]{3,})\\.",
+  # The warp-out is an ease since the loop turn-back: no teleport skip at the capture run's
+  # end (cycle 1 read about 169.5 km there before it).
+  "\\[GhostAttitude\\] Attitude seam skipped: rec=\\S+ reason=teleport from=Aligned to=Recorded ut=27700[12]\\.[0-9]",
   # The capture run's pre-turn turns only the pointing residue (114.4 before the roll change).
   "\\[GhostAttitude\\] Attitude pre-turn: rec=\\S+ runEnd=277001\\.1 remainingGame=\\S+ rate=\\S+ jumpDeg=(?:[3-9][0-9]|[0-9]{3,})\\.",
   # Every ease and every pre-turn is an ease: no single frame turns the ghost 15 deg or more.

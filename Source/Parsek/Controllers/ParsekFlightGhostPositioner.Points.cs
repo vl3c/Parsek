@@ -26,11 +26,16 @@ namespace Parsek
             // Without a segment only `before` is meaningful (`after` is default).
             if (!hasSegment)
                 after = before;
+            // The anchor of the Relative section whose body-fixed shadow replaced an endpoint
+            // (null for an endpoint left as is): such a point follows its anchor in a loop.
+            string beforeShadowAnchor = null;
+            string afterShadowAnchor = null;
             if (flatPointSections != null
                 && points != null
                 && points.Count > 0
                 && !TryDispatchFlatPointEndpoints(
-                    flatPointSections, ref before, ref after, targetUT, recordingId, pointFrameSource))
+                    flatPointSections, ref before, ref after, targetUT, recordingId, pointFrameSource,
+                    out beforeShadowAnchor, out afterShadowAnchor))
             {
                 interpResult = InterpolationResult.Zero;
                 ghost.SetActive(false);
@@ -46,7 +51,7 @@ namespace Parsek
                     ghost.SetActive(false);
                     return;
                 }
-                PositionGhostAt(ghost, before, recordingId);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, beforeShadowAnchor);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -54,7 +59,7 @@ namespace Parsek
             // Degenerate segment (t == 0 from zero-duration segment)
             if (t == 0f && before.ut == after.ut)
             {
-                PositionGhostAt(ghost, before, recordingId);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, beforeShadowAnchor);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -97,17 +102,27 @@ namespace Parsek
             // M4b body-fixed derotation (identity when activeBodyFixedShiftSeconds == 0, every
             // non-knob path): resolve at the shifted longitude so a vacuum point replayed off the
             // rotation-aligned grid lands at its recorded INERTIAL position instead of riding the
-            // planet's extra rotation.
+            // planet's extra rotation. In a loop, a point on an orbit-only body is turned back by
+            // the whole replay offset instead (ResolveBodyFixedShiftSeconds), so it joins its
+            // conic. The shifted longitudes and rotation are what the LateUpdate re-apply reads.
+            // An endpoint the flat-point dispatch filled from a Relative section's body-fixed
+            // shadow follows that section's anchor: turned iff the anchor is drawn turned.
+            double shiftBefore = beforeShadowAnchor != null
+                ? ResolveAnchoredBodyFixedShiftSeconds(bodyBefore, beforeShadowAnchor)
+                : ResolveBodyFixedShiftSeconds(bodyBefore);
+            double shiftAfter = afterShadowAnchor != null
+                ? ResolveAnchoredBodyFixedShiftSeconds(bodyAfter, afterShadowAnchor)
+                : ReferenceEquals(bodyAfter, bodyBefore) && beforeShadowAnchor == null
+                    ? shiftBefore
+                    : ResolveBodyFixedShiftSeconds(bodyAfter);
+            double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                before.longitude, shiftBefore, bodyBefore);
+            double lonAfterShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                after.longitude, shiftAfter, bodyAfter);
             Vector3d posBefore = bodyBefore.GetWorldSurfacePosition(
-                before.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    before.longitude, activeBodyFixedShiftSeconds, bodyBefore),
-                effectiveAltBefore);
+                before.latitude, lonBeforeShifted, effectiveAltBefore);
             Vector3d posAfter = bodyAfter.GetWorldSurfacePosition(
-                after.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    after.longitude, activeBodyFixedShiftSeconds, bodyAfter),
-                effectiveAltAfter);
+                after.latitude, lonAfterShifted, effectiveAltAfter);
 
             Vector3d rawLerpPos = Vector3d.Lerp(posBefore, posAfter, t);
             Vector3d interpolatedPos = rawLerpPos;
@@ -220,10 +235,10 @@ namespace Parsek
             if (hasAnchorEps)
                 interpolatedPos += anchorEps;
 
+            interpolatedRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                interpolatedRot, shiftBefore, bodyBefore);
             ghost.transform.position = interpolatedPos;
-            ghost.transform.rotation = bodyBefore.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    interpolatedRot, activeBodyFixedShiftSeconds, bodyBefore);
+            ghost.transform.rotation = bodyBefore.bodyTransform.rotation * interpolatedRot;
 
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : targetUT;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
@@ -275,8 +290,8 @@ namespace Parsek
                 recordingId = recordingId,
                 bodyBefore = bodyBefore,
                 bodyAfter = bodyAfter,
-                latBefore = before.latitude, lonBefore = before.longitude, altBefore = effectiveAltBefore,
-                latAfter = after.latitude, lonAfter = after.longitude, altAfter = effectiveAltAfter,
+                latBefore = before.latitude, lonBefore = lonBeforeShifted, altBefore = effectiveAltBefore,
+                latAfter = after.latitude, lonAfter = lonAfterShifted, altAfter = effectiveAltAfter,
                 t = t,
                 pointUT = targetUT,
                 pointDeltaTimeSeconds = after.ut - before.ut,
@@ -474,19 +489,19 @@ namespace Parsek
                     point.recordedGroundClearance, ReferenceFrame.Absolute,
                     point.ut, recordingId);
 
-            // M4b body-fixed derotation (identity at shift 0): see InterpolateAndPosition.
+            // M4b body-fixed derotation and the loop turn-back (identity at shift 0): see
+            // InterpolateAndPosition.
+            double shift = ResolveBodyFixedShiftSeconds(body);
+            double lonShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                point.longitude, shift, body);
             Vector3d worldPos = body.GetWorldSurfacePosition(
-                point.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    point.longitude, activeBodyFixedShiftSeconds, body),
-                effectiveAltitude);
+                point.latitude, lonShifted, effectiveAltitude);
 
-            Quaternion sanitized = TrajectoryMath.SanitizeQuaternion(point.rotation);
+            Quaternion sanitized = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                TrajectoryMath.SanitizeQuaternion(point.rotation), shift, body);
 
             ghost.transform.position = worldPos;
-            ghost.transform.rotation = body.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    sanitized, activeBodyFixedShiftSeconds, body);
+            ghost.transform.rotation = body.bodyTransform.rotation * sanitized;
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : point.ut;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
             {
@@ -513,7 +528,7 @@ namespace Parsek
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
                 recordingId = recordingId,
                 bodyBefore = body,
-                latBefore = point.latitude, lonBefore = point.longitude, altBefore = effectiveAltitude,
+                latBefore = point.latitude, lonBefore = lonShifted, altBefore = effectiveAltitude,
                 pointUT = point.ut,
                 interpolatedRot = sanitized,
             });
@@ -586,6 +601,28 @@ namespace Parsek
         /// body-fixed shadow for a Relative-offset endpoint, or returns false when an
         /// endpoint has no body-fixed reading. Both outcomes are logged rate-limited.
         /// </summary>
+        // A single flat endpoint: one the dispatch took from a Relative section's body-fixed
+        // shadow (shadowAnchor non-null) follows that section's anchor in a loop.
+        private void PositionGhostAtFlatEndpoint(
+            GameObject ghost, TrajectoryPoint point, string recordingId, string shadowAnchor)
+        {
+            if (shadowAnchor == null)
+            {
+                PositionGhostAt(ghost, point, recordingId);
+                return;
+            }
+            string saved = activeRelativeAnchorRecordingId;
+            activeRelativeAnchorRecordingId = shadowAnchor;
+            try
+            {
+                PositionGhostAt(ghost, point, recordingId);
+            }
+            finally
+            {
+                activeRelativeAnchorRecordingId = saved;
+            }
+        }
+
         private static bool TryDispatchFlatPointEndpoints(
             List<TrackSection> sections,
             ref TrajectoryPoint before,
@@ -594,9 +631,32 @@ namespace Parsek
             string recordingId,
             string pointFrameSource)
         {
+            return TryDispatchFlatPointEndpoints(
+                sections, ref before, ref after, targetUT, recordingId, pointFrameSource, out _, out _);
+        }
+
+        private static bool TryDispatchFlatPointEndpoints(
+            List<TrackSection> sections,
+            ref TrajectoryPoint before,
+            ref TrajectoryPoint after,
+            double targetUT,
+            string recordingId,
+            string pointFrameSource,
+            out string beforeShadowAnchor,
+            out string afterShadowAnchor)
+        {
+            beforeShadowAnchor = null;
+            afterShadowAnchor = null;
             if (FlatPointFrameDispatch.TryDispatchEndpoints(
-                    sections, ref before, ref after, out int substituted))
+                    sections, ref before, ref after, out int substituted,
+                    out int beforeShadowSection, out int afterShadowSection))
             {
+                if (beforeShadowSection >= 0)
+                    beforeShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
+                        sections[beforeShadowSection].anchorRecordingId);
+                if (afterShadowSection >= 0)
+                    afterShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
+                        sections[afterShadowSection].anchorRecordingId);
                 if (substituted > 0)
                 {
                     ParsekLog.VerboseRateLimited("Playback",
