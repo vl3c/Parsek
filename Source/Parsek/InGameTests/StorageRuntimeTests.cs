@@ -195,7 +195,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "Storage",
-            Description = "Every live rewind point has its quicksave at Parsek/RewindPoints/<rpId>.sfs, loadable as a KSP save, with no temp file left in the save root")]
+            Description = "Every live rewind point has its quicksave at Parsek/RewindPoints/<rpId>.sfs[.gz], loadable as a KSP save, with no temp file left in the save root")]
         public void RewindPointQuicksavesOnDisk()
         {
             string saveDir = LiveSaveDirectory();
@@ -213,14 +213,14 @@ namespace Parsek.InGameTests
                 RewindPoint rp = rps[i];
                 if (rp == null || string.IsNullOrEmpty(rp.RewindPointId)) continue;
 
-                string path = RecordingPaths.ResolveSaveScopedPath(
-                    RecordingPaths.BuildRewindPointRelativePath(rp.RewindPointId));
-                InGameAssert.IsNotNull(path, "rewind-point path did not resolve for " + rp.RewindPointId);
-                InGameAssert.IsTrue(File.Exists(path), "rewind-point quicksave missing: " + path);
+                // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs; the record keeps
+                // the logical .sfs name.
+                string path = RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename);
+                InGameAssert.IsNotNull(path, "rewind-point quicksave missing for " + rp.RewindPointId);
                 long bytes = new FileInfo(path).Length;
                 InGameAssert.IsTrue(bytes > 0, "rewind-point quicksave is empty: " + path);
 
-                ConfigNode root = ConfigNode.Load(path);
+                ConfigNode root = RewindPointQuicksaveReader.LoadStoredQuicksaveNode(path);
                 InGameAssert.IsNotNull(root, "rewind-point quicksave does not parse: " + path);
                 ConfigNode game = root.GetNode("GAME");
                 InGameAssert.IsNotNull(game, "rewind-point quicksave has no GAME node: " + path);

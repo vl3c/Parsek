@@ -247,19 +247,21 @@ namespace Parsek.InGameTests
             census = null;
             error = null;
 
-            string path = RewindInvoker.ResolveAbsoluteQuicksavePath(rp);
-            if (string.IsNullOrEmpty(path))
+            string logical = RewindInvoker.ResolveAbsoluteQuicksavePath(rp);
+            if (string.IsNullOrEmpty(logical))
             {
                 error = $"rp='{rp.RewindPointId ?? "<null>"}' has no resolvable quicksave path.";
                 return false;
             }
-            if (!File.Exists(path))
+            // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs.
+            string path = RewindInvoker.ResolveStoredQuicksavePath(rp);
+            if (string.IsNullOrEmpty(path))
             {
-                error = $"quicksave sidecar missing on disk: '{path}'.";
+                error = $"quicksave sidecar missing on disk: '{logical}' (either stored name).";
                 return false;
             }
 
-            ConfigNode root = ConfigNode.Load(path);
+            ConfigNode root = RewindPointQuicksaveReader.LoadStoredQuicksaveNode(path);
             ConfigNode game = root != null && root.HasNode("GAME") ? root.GetNode("GAME") : root;
             ConfigNode flightState = game != null ? game.GetNode("FLIGHTSTATE") : null;
             if (flightState == null)

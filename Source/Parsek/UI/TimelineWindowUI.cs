@@ -3217,11 +3217,10 @@ namespace Parsek
             return saveExists;
         }
 
-        private static bool DoesRewindSaveExistUncached(string resolvedSave)
+        /// <summary>The launch save exists, compressed or plain (the resolver's order).</summary>
+        internal static bool DoesRewindSaveExistUncached(string resolvedSave)
         {
-            string savePath = RecordingPaths.ResolveSaveScopedPath(
-                RecordingPaths.BuildRewindSaveRelativePath(resolvedSave));
-            return !string.IsNullOrEmpty(savePath) && System.IO.File.Exists(savePath);
+            return RecordingPaths.ResolveRewindSavePath(resolvedSave) != null;
         }
 
         private GUIStyle GetStyleForColor(Color color)

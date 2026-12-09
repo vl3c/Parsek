@@ -565,6 +565,29 @@ namespace Parsek.Tests
                 && l.Contains("Rewind point file deleted on revert: rp=rp_flight path=Parsek/RewindPoints/rp_flight.sfs"));
         }
 
+        // catches: the revert pass deleting only <rpId>.sfs, so a compressed point's file (and a
+        // crashed compressed write's temp) outlives the revert (design-recorder-format-step.md 8.6.3).
+        [Fact]
+        public void StockRevert_RevertedFlightCompressedRpFiles_EveryStoredNameDeleted()
+        {
+            UseTempSaveRoot();
+            string plain = WriteRewindPointFile("rp_flight");
+            string gz = RewindFileContainer.CompressedPathFor(plain);
+            string gzTemp = gz + FileIOUtils.SafeWriteTempSuffix;
+            File.Move(plain, gz);
+            File.WriteAllText(gzTemp, "partial");
+            var memory = RevertedFlightMemory();
+
+            var loaded = Load(memory, SaveNode(null), EarlyLoadKind.InSession);
+            int deleted = loaded.DeleteRevertedFlightRewindPointFiles(LoadKind.StockRevert);
+
+            Assert.Equal(1, deleted);
+            Assert.False(File.Exists(gz), "the reverted flight's compressed point file must go with the revert");
+            Assert.False(File.Exists(gzTemp));
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]")
+                && l.Contains("Rewind point file deleted on revert: rp=rp_flight path=Parsek/RewindPoints/rp_flight.sfs.gz"));
+        }
+
         [Theory]
         [InlineData("QuickloadFlight")]
         [InlineData("InSessionOther")]

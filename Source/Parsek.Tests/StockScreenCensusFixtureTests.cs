@@ -178,7 +178,13 @@ namespace Parsek.Tests
             Assert.Equal(RecordingStore.CurrentRecordingSchemaGeneration, rec.RecordingSchemaGeneration);
 
             string recDir = Path.Combine(StockScreenCensusFixture.TargetDir(RepoRoot()), "Parsek", "Recordings");
-            var loaded = new Recording { RecordingId = StockScreenCensusFixture.FlightRecordingId };
+            // The fixture's flight keeps the row layout it was committed in (format 1).
+            Assert.Equal(TrajectorySidecarBinary.V1FormatVersion, rec.RecordingFormatVersion);
+            var loaded = new Recording
+            {
+                RecordingId = StockScreenCensusFixture.FlightRecordingId,
+                RecordingFormatVersion = rec.RecordingFormatVersion,
+            };
             Assert.True(RecordingSidecarStore.LoadRecordingFilesFromPathsForTesting(
                 loaded,
                 Path.Combine(recDir, StockScreenCensusFixture.FlightRecordingId + ".prec"),

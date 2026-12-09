@@ -1353,6 +1353,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The merge leaves the target at the newer trajectory layout of its two inputs
+        /// (design-recorder-format-step.md 4.1, owner ruling R8): v1 + v1 stays v1, any pair
+        /// holding a v2 piece becomes v2, so a newer-layout piece is never written back in an
+        /// older layout. The pass marks the target dirty, so the next sidecar write encodes the
+        /// target's old samples in the newer layout, losslessly. No decision reads the number:
+        /// <see cref="CanAutoMerge"/> compares no layout. Returns true when the number moved.
+        /// </summary>
+        internal static bool LiftMergeTargetLayout(Recording target, Recording absorbed)
+        {
+            if (target == null || absorbed == null)
+                return false;
+            int was = target.RecordingFormatVersion;
+            int lifted = Math.Max(was, absorbed.RecordingFormatVersion);
+            if (lifted == was)
+                return false;
+            target.RecordingFormatVersion = lifted;
+            ParsekLog.Verbose("Optimizer",
+                $"MergeInto: layout lifted {was.ToString(CultureInfo.InvariantCulture)} -> " +
+                $"{lifted.ToString(CultureInfo.InvariantCulture)} for '{target.RecordingId}' " +
+                $"(absorbed '{absorbed.RecordingId}' is {absorbed.RecordingFormatVersion.ToString(CultureInfo.InvariantCulture)})");
+            return true;
+        }
+
+        /// <summary>
         /// Merges recording B into recording A (A absorbs B).
         /// Points, events, sections, and orbit segments are concatenated.
         /// Returns B's RecordingId (caller deletes files + removes from store).
@@ -1377,6 +1401,8 @@ namespace Parsek
                     "nothing merged, nothing removed");
                 return null;
             }
+
+            LiftMergeTargetLayout(target, absorbed);
 
             bool normalizeEvaBoundaryMerge = CanMergeContinuousEvaAtmoSurfaceBoundary(target, absorbed);
 

@@ -616,9 +616,13 @@ namespace Parsek.Tests
             // key, adds no field and changes no binary layout, so it is NOT a schema
             // change. Generation 5 stays reserved for the co-op shape change.
             Assert.Equal(4, RecordingStore.CurrentRecordingSchemaGeneration);
-            Assert.Equal(1, RecordingStore.CurrentRecordingFormatVersion);
+            // The recording format moved 1 -> 2 for the column trajectory layout (a layout bump,
+            // design-recorder-format-step.md 6.1); the generation did not.
+            Assert.Equal(2, RecordingStore.CurrentRecordingFormatVersion);
 
             string reason;
+            Assert.True(RecordingStore.IsRecordingSchemaCompatible(2, 4, out reason));
+            Assert.Null(reason);
             Assert.True(RecordingStore.IsRecordingSchemaCompatible(1, 4, out reason));
             Assert.Null(reason);
 

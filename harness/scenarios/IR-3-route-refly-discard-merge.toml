@@ -224,6 +224,17 @@ required = [
   "TryActivate: route=\\S+ now Active ",
   "launchfromeditor complete scene=FLIGHT vessel=CS Flea Probe pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=[0-9.]+[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0",
+  # THE COMPRESSED POINT (design-recorder-format-step.md 8.6, 10.4; NOT FLOWN with these three
+  # tokens): stored as <rpId>.sfs.gz, expanded (whole-file check) by Re-Fly 1's staging copy
+  # and again by the Discard Re-fly's load of the same point.
+  # NEEDS RECORDING LAYOUT 2 UNDER IT: ruling R10 keeps a point plain while any slot names a
+  # layout-1 recording (RewindPointPlainRule.FirstLayoutOlderBuildsHoldInert = 2), and before
+  # step 3 (the bump, PR 3103) every new recording is layout 1, so on the step 5 branch alone
+  # this point is written `kept plain`. The pin stays compressed: the lane is flown on main,
+  # where step 3 lands first.
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) [\\s\\S]*?\\[RewindSave\\] Wrote rp=\\1 path=Parsek/RewindPoints[\\\\/]\\1\\.sfs\\.gz bytes=[1-9][0-9]* raw=[1-9][0-9]*",
+  "(?s)MISSIONMARK label=ir3-refly1-armed (?:(?!MISSIONMARK label=ir3-refly1-started ).)*Rewind point expanded: rp=rp_[0-9a-f]{32} stored=[0-9]+ raw=[0-9]+ crc=ok",
+  "(?s)MISSIONMARK label=ir3-refly1-delivered (?:(?!MISSIONMARK label=ir3-discarded ).)*Rewind point expanded: rp=rp_[0-9a-f]{32} stored=[0-9]+ raw=[0-9]+ crc=ok",
   "committree committed=true",
   "stashslot complete rp=rp_[0-9a-f]{32} slot=0 tip=\\S+ tipMergeState=Immutable->CommittedProvisional stashed=true unfinishedFlight=true",
   # BEFORE the delivery: activated, nothing run.
@@ -269,6 +280,9 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  "Missing rewind-point quicksave",
+  "Rewind point damaged: ",
+  "Rewind point compression failed",
   "listhandles rejected",
   "readvesselresources rejected",
   "readvesselresources expect [^\\r\\n]*match=false",

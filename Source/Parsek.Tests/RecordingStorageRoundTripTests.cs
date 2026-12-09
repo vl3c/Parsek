@@ -13,6 +13,11 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class RecordingStorageRoundTripTests : IDisposable
     {
+        // The row-layout (PSK0 v1) codec still reads and writes every recording committed before
+        // the column layout; the cells that pin its encoder, its sparse point lists and its
+        // flat-fallback / section-authoritative decisions stamp their recordings with it.
+        private const int V1Layout = TrajectorySidecarBinary.V1FormatVersion;
+
         private readonly List<string> logLines = new List<string>();
         private readonly string tempDir;
 
@@ -270,7 +275,7 @@ namespace Parsek.Tests
         {
             var original = BuildSectionAuthoritativeCodecFixture();
             original.RecordingId = "section-authoritative-predicted";
-            original.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            original.RecordingFormatVersion = V1Layout;
 
             var predictedFlat = original.OrbitSegments[1];
             predictedFlat.isPredicted = true;
@@ -298,7 +303,7 @@ namespace Parsek.Tests
             TrajectorySidecarProbe probe;
             Assert.True(RecordingSidecarStore.TryProbeTrajectorySidecar(path, out probe));
             Assert.Equal(TrajectorySidecarEncoding.BinaryV0, probe.Encoding);
-            Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, probe.FormatVersion);
+            Assert.Equal(V1Layout, probe.FormatVersion);
             Assert.Contains(logLines, l =>
                 l.Contains("[RecordingStore]") &&
                 l.Contains("WriteBinaryTrajectoryFile") &&
@@ -324,7 +329,7 @@ namespace Parsek.Tests
         {
             var original = BuildSectionAuthoritativeCodecFixture();
             original.RecordingId = "predicted-tail-fallback";
-            original.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            original.RecordingFormatVersion = V1Layout;
             double appendedStartUT = original.OrbitSegments[original.OrbitSegments.Count - 1].endUT;
             original.OrbitSegments.Add(MakeOrbitSegment(
                 appendedStartUT,
@@ -343,7 +348,7 @@ namespace Parsek.Tests
             TrajectorySidecarProbe probe;
             Assert.True(RecordingSidecarStore.TryProbeTrajectorySidecar(path, out probe));
             Assert.Equal(TrajectorySidecarEncoding.BinaryV0, probe.Encoding);
-            Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, probe.FormatVersion);
+            Assert.Equal(V1Layout, probe.FormatVersion);
             Assert.Contains(logLines, l =>
                 l.Contains("[RecordingStore]") &&
                 l.Contains("WriteBinaryTrajectoryFile") &&
@@ -403,7 +408,7 @@ namespace Parsek.Tests
             var original = new Recording
             {
                 RecordingId = "orbit-only-predicted-tail",
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingFormatVersion = V1Layout,
                 ExplicitEndUT = terminalUT,
                 TerminalStateValue = TerminalState.Destroyed
             };
@@ -469,7 +474,7 @@ namespace Parsek.Tests
             var rec = new Recording
             {
                 RecordingId = "current-predicted",
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion
+                RecordingFormatVersion = V1Layout
             };
             rec.OrbitSegments.Add(MakeOrbitSegment(100.0, 220.0, isPredicted: true));
 
@@ -480,8 +485,8 @@ namespace Parsek.Tests
             TrajectorySidecarProbe probe;
             Assert.True(RecordingSidecarStore.TryProbeTrajectorySidecar(path, out probe));
             Assert.Equal(TrajectorySidecarEncoding.BinaryV0, probe.Encoding);
-            Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, rec.RecordingFormatVersion);
-            Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, probe.FormatVersion);
+            Assert.Equal(V1Layout, rec.RecordingFormatVersion);
+            Assert.Equal(V1Layout, probe.FormatVersion);
             Assert.DoesNotContain(logLines, l => l.Contains("version=4->5"));
             Assert.Contains(logLines, l =>
                 l.Contains("[RecordingStore]") &&
@@ -505,7 +510,7 @@ namespace Parsek.Tests
             var original = new Recording
             {
                 RecordingId = "bg-mixed-fallback",
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingFormatVersion = V1Layout,
                 VesselName = "Background Booster"
             };
             original.Points.Add(new TrajectoryPoint
@@ -662,7 +667,7 @@ namespace Parsek.Tests
             var original = new Recording
             {
                 RecordingId = "legacy-bg-orbit-bridge",
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingFormatVersion = V1Layout,
                 VesselName = "Kerbal X Probe"
             };
             original.Points.Add(first);
@@ -1609,7 +1614,7 @@ namespace Parsek.Tests
             Recording rec = RecordingStorageFixtures.MaterializeTrajectory(
                 RecordingStorageFixtures.AtmosphericActiveMultiSection().Builder);
             rec.RecordingId = "current-binary";
-            rec.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            rec.RecordingFormatVersion = V1Layout;
 
             string path = Path.Combine(tempDir, "current-binary.prec");
 
@@ -1621,7 +1626,7 @@ namespace Parsek.Tests
             Assert.True(RecordingSidecarStore.TryProbeTrajectorySidecar(path, out probe));
 
             Assert.Equal(TrajectorySidecarEncoding.BinaryV0, probe.Encoding);
-            Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, probe.FormatVersion);
+            Assert.Equal(V1Layout, probe.FormatVersion);
             Assert.True(new FileInfo(path).Length > 0);
             // The probe asserts only "binary, current version". The SPARSE
             // half the name claims is a separate decision
@@ -1649,7 +1654,7 @@ namespace Parsek.Tests
             var rec = new Recording
             {
                 RecordingId = "sparse-defaults",
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingFormatVersion = V1Layout,
                 RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration,
                 VesselName = "Sparse Defaults"
             };
@@ -1747,7 +1752,7 @@ namespace Parsek.Tests
             var rec = new Recording
             {
                 RecordingId = recId,
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingFormatVersion = V1Layout,
                 VesselName = "Background Booster",
                 VesselPersistentId = pid
             };
@@ -2140,7 +2145,7 @@ namespace Parsek.Tests
             using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8))
             {
                 writer.Write(new byte[] { (byte)'P', (byte)'S', (byte)'K', (byte)'0' });
-                writer.Write(RecordingStore.CurrentRecordingFormatVersion);
+                writer.Write(V1Layout);
                 writer.Write(RecordingStore.CurrentRecordingSchemaGeneration);
                 writer.Write(1);
                 writer.Write("truncated-points-test");
@@ -2179,7 +2184,7 @@ namespace Parsek.Tests
             using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8))
             {
                 writer.Write(new byte[] { (byte)'P', (byte)'S', (byte)'K', (byte)'0' });
-                writer.Write(RecordingStore.CurrentRecordingFormatVersion);
+                writer.Write(V1Layout);
                 writer.Write(RecordingStore.CurrentRecordingSchemaGeneration);
                 writer.Write(1);
                 writer.Write("truncated-sparse-test");
@@ -2298,7 +2303,7 @@ namespace Parsek.Tests
             var original = new Recording
             {
                 RecordingId = "sparse-body-funds-mixed",
-                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingFormatVersion = V1Layout,
                 RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration
             };
             for (int i = 0; i < 8; i++)
