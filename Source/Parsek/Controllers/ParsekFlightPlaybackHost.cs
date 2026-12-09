@@ -3069,17 +3069,18 @@ namespace Parsek
                     break;
                 }
             }
-            string path = RewindInvoker.ResolveAbsoluteQuicksavePath(rp);
-            if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+            // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs.
+            string path = RewindInvoker.ResolveStoredQuicksavePath(rp);
+            if (string.IsNullOrEmpty(path))
             {
                 ParsekLog.Warn(ClaimedVesselHoldGhost.Tag,
                     $"Re-Fly invoke hold reload: rewind point save unreadable rp={rewindPointId} " +
-                    $"path='{path ?? "<none>"}'");
+                    $"path='{RewindInvoker.ResolveAbsoluteQuicksavePath(rp) ?? "<none>"}'");
                 return null;
             }
             try
             {
-                ConfigNode root = ConfigNode.Load(path);
+                ConfigNode root = RewindPointQuicksaveReader.LoadStoredQuicksaveNode(path);
                 if (root == null) return null;
                 ConfigNode game = root.HasNode("GAME") ? root.GetNode("GAME") : root;
                 return game?.GetNode("FLIGHTSTATE");

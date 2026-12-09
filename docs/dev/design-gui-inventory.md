@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-09, Re-Fly points (todo RECORDER-FORMAT-STEP, owner ruling R9,
+`docs/dev/design-recorder-format-step.md` 8.6.7; held for 1.0.5): one more screen message producer
+joins (3.14, **101**, was 100): `Cannot Re-Fly: the saved game for this separation is damaged`,
+posted once per Re-Fly confirm click whose compressed point fails its check after the cached gate
+check passed (`RewindInvoker.StartInvoke`, at the staging copy). The Fly button, its tooltip and
+the confirm dialog are unchanged (the gate's own refusal of a damaged point is its existing
+tooltip reason). No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-09 (todo RECORDER-FORMAT-STEP, owner ruling R9,
 `docs/dev/design-recorder-format-step.md` 8.5; held for 1.0.5): one screen message producer joins
 (3.14, **100**, was 99): `Cannot rewind: the saved game for this launch is damaged`, posted once
@@ -1670,7 +1678,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (100 producers)
+### 3.14 Screen messages (101 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1706,13 +1714,16 @@ or the return save failing) and the teleport outcome after the entry reload (`Te
 is off ...` or why it did not run), both in `CheatTeleportTestMode`, one per event. One has
 joined (100, 2026-12-09, owner ruling R9, `docs/dev/design-recorder-format-step.md` 8.5):
 `Cannot rewind: the saved game for this launch is damaged` (`RewindLauncher.ExecuteRewindSaveLoad`),
-one per Rewind-to-Launch click whose compressed launch save fails its check.
+one per Rewind-to-Launch click whose compressed launch save fails its check. One more has
+joined (101, 2026-12-09, owner ruling R9, design 8.6.7): `Cannot Re-Fly: the saved game for this
+separation is damaged` (`RewindInvoker.StartInvoke`), one per Re-Fly confirm click whose
+compressed point fails its check.
 
 | trigger class | producers | notes |
 |---|---|---|
 | Recorder lifecycle | 7 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 2) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording unstashed (revert)`, `Recording discarded - vessel idle on pad` |
 | Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit IS announced |
-| Re-Fly / rewind | 11 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 1, `RevertInterceptor` 1, `RewindLauncher` 1) | the `RewindLauncher` one is the damaged compressed launch save (one per click, 2026-12-09) |
+| Re-Fly / rewind | 12 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 2, `RevertInterceptor` 1, `RewindLauncher` 1) | the `RewindLauncher` one is the damaged compressed launch save and the second `RewindInvoker` one the damaged compressed Re-Fly point (one per click each, 2026-12-09) |
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |

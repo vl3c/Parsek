@@ -475,6 +475,55 @@ namespace Parsek.Tests
             finally { HighLogic.LoadedScene = GameScenes.LOADING; }
         }
 
+        // catches: the deferred write not consulting the slot layout resolver (ruling R10): an
+        // all-current point must land as <rpId>.sfs.gz, a point with an old-layout slot as <rpId>.sfs.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DeferredRun_StoresCompressedUnlessASlotHasAnOldLayout(bool slotZeroOld)
+        {
+            var vessels = new Dictionary<uint, VesselSnapshot>
+            {
+                { 100u, new VesselSnapshot(100u, 1001u, true) },
+                { 200u, new VesselSnapshot(200u, 2001u, true) }
+            };
+            var recMap = new Dictionary<string, uint> { { "rec0", 100u }, { "rec1", 200u } };
+
+            var (_, rp, bp, ctx) = PrepareDeferredBodyFixture(vessels, recMap);
+            int current = RecordingSchema.CurrentRecordingFormatVersion;
+            ctx.SlotRecordingLayoutResolver = id =>
+                id == "rec0" && slotZeroOld ? current - 1 : (int?)current;
+            try
+            {
+                RewindPointAuthor.ExecuteDeferredBody(rp, bp, ctx);
+
+                string plain = Path.Combine(tempDir, "RewindPoints", rp.RewindPointId + ".sfs");
+                string gz = plain + ".gz";
+                Assert.Equal("Parsek/RewindPoints/" + rp.RewindPointId + ".sfs", rp.QuicksaveFilename);
+                Assert.False(File.Exists(Path.Combine(tempDir, "Parsek_TempRP_" + rp.RewindPointId + ".sfs")));
+                if (slotZeroOld)
+                {
+                    Assert.True(File.Exists(plain));
+                    Assert.False(File.Exists(gz));
+                    Assert.Equal("FLIGHTSTATE { UT = 100 }\n", File.ReadAllText(plain));
+                    Assert.Contains(logLines, l => l.Contains("Rewind point kept plain: rp=" + rp.RewindPointId
+                        + " reason=old-layout-slot slot=0 rec=rec0"));
+                    Assert.Contains(logLines, l => l.Contains("Wrote rp=" + rp.RewindPointId)
+                        && l.Contains(".sfs bytes="));
+                }
+                else
+                {
+                    Assert.False(File.Exists(plain));
+                    Assert.True(File.Exists(gz));
+                    Assert.Equal("FLIGHTSTATE { UT = 100 }\n",
+                        System.Text.Encoding.UTF8.GetString(RewindFileContainer.ReadPlainBytes(gz)));
+                    Assert.Contains(logLines, l => l.Contains("[RewindSave]") && l.Contains("Wrote rp=" + rp.RewindPointId)
+                        && l.Contains(".sfs.gz bytes=") && l.Contains(" raw=25 ") && l.Contains("storeMs="));
+                }
+            }
+            finally { HighLogic.LoadedScene = GameScenes.LOADING; }
+        }
+
         [Fact]
         public void DeferredRun_PopulatesRootPartPidMap_FromRootParts()
         {

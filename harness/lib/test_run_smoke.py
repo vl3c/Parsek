@@ -1671,6 +1671,21 @@ class InjectPostconditionTests(unittest.TestCase):
         open(os.path.join(rp_dir, "rp_b9_root.sfs"), "w").close()
         self.assertEqual([], run._inject_postcondition_missing(save, "rewind-b9"))
 
+    def test_postcondition_accepts_a_compressed_point_quicksave(self):
+        # design-recorder-format-step.md 8.6.3: a point quicksave is stored plain
+        # (<rpId>.sfs) or compressed (<rpId>.sfs.gz); either satisfies the preset.
+        save = os.path.join(self.tmp, "postcond-compressed")
+        rec = os.path.join(save, "Parsek", "Recordings")
+        os.makedirs(rec, exist_ok=True)
+        open(os.path.join(rec, "a.prec"), "w").close()
+        rp_dir = os.path.join(save, "Parsek", "RewindPoints")
+        os.makedirs(rp_dir, exist_ok=True)
+        open(os.path.join(rp_dir, "rp_b9_root.sfs.gz.tmp"), "w").close()
+        self.assertEqual(["Parsek/RewindPoints/rp_b9_root.sfs"],
+                         run._inject_postcondition_missing(save, "rewind-b9"))
+        open(os.path.join(rp_dir, "rp_b9_root.sfs.gz"), "w").close()
+        self.assertEqual([], run._inject_postcondition_missing(save, "rewind-b9"))
+
     def test_metadata_only_preset_is_proven_by_its_tree_id_not_by_sidecars(self):
         save = os.path.join(self.tmp, "postcond-metadata-only")
         os.makedirs(save, exist_ok=True)

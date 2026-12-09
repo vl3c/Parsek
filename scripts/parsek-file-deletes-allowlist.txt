@@ -56,6 +56,12 @@ Source/Parsek/LogIO/PreParsekBackup.cs 2
 Source/Parsek/Rewind/RevertInterceptor.cs 2
 # Re-Fly save-root temp quicksave.
 Source/Parsek/Rewind/RewindInvoker.cs 1
+# The private system-temp copy a compressed point quicksave is expanded into for its
+# ConfigNode.Load (LoadStoredQuicksaveNode; outside the save folder).
+Source/Parsek/Rewind/RewindPointQuicksaveReader.cs 1
+# Rewind-point authoring (TryStoreRootQuicksave): the root temp written by SaveGame, deleted
+# after its compressed copy is written into Parsek/RewindPoints.
+Source/Parsek/Rewind/RewindPointAuthor.cs 1
 # Save-root temp copies of a rewind save.
 Source/Parsek/Rewind/RewindLauncher.cs 2
 # Harness screenshot command: its own output file.

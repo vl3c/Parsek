@@ -17,6 +17,8 @@ Not released yet.
 
 - **Rewind-to-Launch saves made from now on take about a tenth of the space.** An older Parsek
   cannot rewind to a launch saved after the update. (RECORDER-FORMAT-STEP)
+- **Re-Fly points saved from now on take about a tenth of the space.** An older Parsek cannot
+  Re-Fly a separation saved after the update. (RECORDER-FORMAT-STEP)
 - **Cheat teleports now ask first and take the game off the Parsek timeline;** load the return
   save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)

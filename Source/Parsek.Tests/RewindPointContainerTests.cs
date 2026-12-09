@@ -1,0 +1,364 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// design-recorder-format-step.md 8.6.3: every site that checks for, reads or deletes a
+    /// Re-Fly point's file reads <c>&lt;rpId&gt;.sfs.gz</c> as the point's file while the record
+    /// keeps the logical <c>&lt;rpId&gt;.sfs</c>, and a damaged compressed point refuses the
+    /// Re-Fly with one message and keeps both the record and the file (ruling R9).
+    /// </summary>
+    [Collection("Sequential")]
+    public class RewindPointContainerTests : IDisposable
+    {
+        private const string RpId = "rp_gz";
+        private const string LogicalName = "Parsek/RewindPoints/rp_gz.sfs";
+        private const string QuicksaveBody =
+            "GAME\n{\n\tversion = 1.12.5\n\tFLIGHTSTATE\n\t{\n\t\tversion = B\n\t\tUT = 100\n\t}\n}\n";
+
+        private readonly List<string> logLines = new List<string>();
+        private readonly List<string> screenMessages = new List<string>();
+        private readonly GameScenes previousScene;
+        private readonly string saveRoot;
+
+        public RewindPointContainerTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.ScreenMessageSinkForTesting = (message, _) => screenMessages.Add(message);
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            RewindInvokeContext.Clear();
+            RewindInvoker.PreconditionCache.InvalidateForTesting();
+            RewindInvoker.ResolveAbsoluteQuicksavePathOverrideForTesting = null;
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = _ => true;
+            RewindInvoker.NowUtProviderForTesting = () => 500.0;
+            RewindPointReaper.ResetTestOverrides();
+            RevertInterceptor.ResetTestOverrides();
+            ParsekFileCollector.ResetForTesting();
+
+            previousScene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            saveRoot = Path.Combine(Path.GetTempPath(), "parsek-rp-gz-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path.Combine(saveRoot, "Parsek", "RewindPoints"));
+            RecordingPaths.SaveRootOverrideForTesting = saveRoot;
+        }
+
+        public void Dispose()
+        {
+            HighLogic.LoadedScene = previousScene;
+            RecordingPaths.SaveRootOverrideForTesting = null;
+            RewindInvokeContext.Clear();
+            RewindInvoker.PreconditionCache.InvalidateForTesting();
+            RewindInvoker.ResolveAbsoluteQuicksavePathOverrideForTesting = null;
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = null;
+            RewindInvoker.NowUtProviderForTesting = null;
+            RewindPointReaper.ResetTestOverrides();
+            RevertInterceptor.ResetTestOverrides();
+            ParsekFileCollector.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            try { if (Directory.Exists(saveRoot)) Directory.Delete(saveRoot, true); }
+            catch { }
+        }
+
+        private string PlainPath => Path.Combine(saveRoot, "Parsek", "RewindPoints", RpId + ".sfs");
+        private string CompressedPath => RewindFileContainer.CompressedPathFor(PlainPath);
+
+        /// <summary>Stores the point the way the writer does for a current-layout point.</summary>
+        private string StoreCompressed(string body = QuicksaveBody)
+        {
+            string src = Path.Combine(saveRoot, "Parsek_TempRP_" + RpId + ".sfs");
+            File.WriteAllText(src, body);
+            Assert.True(RewindFileContainer.TryWriteCompressedFromPlain(src, PlainPath, out _, out string reason), reason);
+            File.Delete(src);
+            Assert.False(File.Exists(PlainPath));
+            return CompressedPath;
+        }
+
+        private void FlipCrc(string path)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            bytes[bytes.Length - 8] ^= 0x01;
+            File.WriteAllBytes(path, bytes);
+        }
+
+        private static RewindPoint Rp()
+            => new RewindPoint
+            {
+                RewindPointId = RpId,
+                BranchPointId = "bp_gz",
+                SessionProvisional = false,
+                UT = 100.0,
+                QuicksaveFilename = LogicalName,
+                ChildSlots = new List<ChildSlot>
+                {
+                    new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "rec_a", Controllable = true },
+                    new ChildSlot { SlotIndex = 1, OriginChildRecordingId = "rec_b", Controllable = true },
+                },
+            };
+
+        private ParsekScenario InstallScenario(RewindPoint rp)
+        {
+            var scenario = new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(),
+                RecordingRewindRetirements = new List<RecordingRewindRetirement>(),
+                LedgerTombstones = new List<LedgerTombstone>(),
+                RewindPoints = new List<RewindPoint> { rp },
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            EffectiveState.ResetCachesForTesting();
+            return scenario;
+        }
+
+        // ------------------------------------------------------------- path resolution
+
+        // catches: the resolver reading only <rpId>.sfs (every compressed point reads as missing).
+        [Fact]
+        public void ResolveRewindPointQuicksavePath_FindsEitherStoredName_RecordUnchanged()
+        {
+            var rp = Rp();
+            Assert.Null(RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename));
+
+            StoreCompressed();
+            Assert.Equal(Path.GetFullPath(CompressedPath), RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename));
+            Assert.Equal(Path.GetFullPath(CompressedPath), RewindInvoker.ResolveStoredQuicksavePath(rp));
+            Assert.Equal(Path.GetFullPath(PlainPath), RewindInvoker.ResolveAbsoluteQuicksavePath(rp));
+            Assert.Equal(LogicalName, rp.QuicksaveFilename);
+        }
+
+        // ------------------------------------------------------------- the gate
+
+        // catches: CanInvoke's existence check or deep parse blind to the compressed name.
+        [Fact]
+        public void CanInvoke_CompressedPoint_Passes()
+        {
+            var rp = Rp();
+            InstallScenario(rp);
+            StoreCompressed();
+
+            Assert.True(RewindInvoker.CanInvoke(rp, out string reason), reason);
+            Assert.False(rp.Corrupted);
+        }
+
+        // catches: the deep parse reading the gzip bytes instead of the save (a compressed point
+        // whose craft lost a part would be offered and then fail inside the load).
+        [Fact]
+        public void CanInvoke_CompressedPointWithAMissingPart_RefusesNamingThePart()
+        {
+            var rp = Rp();
+            InstallScenario(rp);
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = name => name != "gonePart";
+            StoreCompressed("GAME\n{\n\tFLIGHTSTATE\n\t{\n\t\tVESSEL\n\t\t{\n\t\t\tPART\n\t\t\t{\n"
+                + "\t\t\t\tname = gonePart\n\t\t\t}\n\t\t}\n\t}\n}\n");
+
+            Assert.False(RewindInvoker.CanInvoke(rp, out string reason));
+            Assert.Equal("Missing parts: gonePart", reason);
+            Assert.True(rp.Corrupted);
+        }
+
+        // catches: a damaged compressed point offered for Re-Fly (or deleted) instead of refused.
+        [Fact]
+        public void CanInvoke_DamagedCompressedPoint_RefusesAsDamaged_KeepsTheFile()
+        {
+            var rp = Rp();
+            InstallScenario(rp);
+            FlipCrc(StoreCompressed());
+            byte[] before = File.ReadAllBytes(CompressedPath);
+
+            Assert.False(RewindInvoker.CanInvoke(rp, out string reason));
+            Assert.Equal("Quicksave file is damaged (crc-mismatch)", reason);
+            Assert.True(rp.Corrupted);
+            Assert.Equal(LogicalName, rp.QuicksaveFilename);
+            Assert.Equal(before, File.ReadAllBytes(CompressedPath));
+        }
+
+        // ------------------------------------------------------------- staging
+
+        // catches: the staging copy handing LoadGame the gzip bytes instead of the save.
+        [Fact]
+        public void CopyQuicksaveToSaveRoot_ExpandsByteIdentically_AndLogs()
+        {
+            var rp = Rp();
+            StoreCompressed();
+
+            RewindInvoker.CopyQuicksaveToSaveRoot(rp, "sess_x", out string tempPath, out string loadName);
+
+            Assert.Equal("Parsek_Rewind_sess_x", loadName);
+            Assert.Equal(Path.Combine(saveRoot, "Parsek_Rewind_sess_x.sfs"), tempPath);
+            Assert.Equal(Encoding.UTF8.GetBytes(QuicksaveBody), File.ReadAllBytes(tempPath));
+            Assert.True(File.Exists(CompressedPath), "the stored point stays");
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Rewind point expanded: rp=rp_gz stored=")
+                && l.Contains("raw=" + QuicksaveBody.Length) && l.Contains("crc=ok"));
+        }
+
+        // catches: a plain point (R10, or written before the update) no longer staged as before.
+        [Fact]
+        public void CopyQuicksaveToSaveRoot_PlainPoint_CopiedAsBefore_NoExpandLine()
+        {
+            var rp = Rp();
+            File.WriteAllText(PlainPath, QuicksaveBody);
+
+            RewindInvoker.CopyQuicksaveToSaveRoot(rp, "sess_p", out string tempPath, out _);
+
+            Assert.Equal(QuicksaveBody, File.ReadAllText(tempPath));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind point expanded"));
+        }
+
+        // catches: HandleQuicksaveMissing clearing the record of a point whose file is the .gz.
+        [Fact]
+        public void HandleQuicksaveMissing_CompressedPoint_KeepsTheRecord_MissingPoint_ClearsIt()
+        {
+            var rp = Rp();
+            StoreCompressed();
+            RewindInvoker.HandleQuicksaveMissing(rp);
+            Assert.Equal(LogicalName, rp.QuicksaveFilename);
+            Assert.False(rp.Corrupted);
+
+            File.Delete(CompressedPath);
+            RewindInvoker.HandleQuicksaveMissing(rp);
+            Assert.Null(rp.QuicksaveFilename);
+            Assert.True(rp.Corrupted);
+        }
+
+        // catches (R9): a point damaged after the cached gate check either loads nothing silently,
+        // posts two messages, or loses its record / file.
+        [Fact]
+        public void DamagedPoint_AtClick_PostsOneMessage_AndKeepsTheRecord()
+        {
+            var rp = Rp();
+            InstallScenario(rp);
+            StoreCompressed();
+            Assert.True(RewindInvoker.CanInvoke(rp, rp.ChildSlots[0], out string reason), reason);
+            FlipCrc(CompressedPath);
+            byte[] damaged = File.ReadAllBytes(CompressedPath);
+
+            RewindInvoker.StartInvoke(rp, rp.ChildSlots[0]);
+
+            Assert.Equal(new[] { RewindInvoker.ReFlyPointDamagedMessage }, screenMessages.ToArray());
+            Assert.Equal("Cannot Re-Fly: the saved game for this separation is damaged", screenMessages[0]);
+            Assert.False(RewindInvokeContext.Pending);
+            Assert.Equal(LogicalName, rp.QuicksaveFilename);
+            Assert.Equal(damaged, File.ReadAllBytes(CompressedPath));
+            Assert.Empty(Directory.GetFiles(saveRoot, "Parsek_Rewind_*.sfs"));
+            Assert.Contains(logLines, l => l.Contains("[ERROR]")
+                && l.Contains("Rewind point damaged: rp=rp_gz reason=crc-mismatch"));
+        }
+
+        // ------------------------------------------------------------- Discard Re-fly
+
+        // catches: Discard Re-fly ending the session and then refusing the load of a compressed point.
+        [Fact]
+        public void RevertInterceptor_QuicksaveExists_FindsTheCompressedPoint()
+        {
+            var rp = Rp();
+            Assert.False(RevertInterceptor.QuicksaveExists(rp));
+            StoreCompressed();
+            Assert.True(RevertInterceptor.QuicksaveExists(rp));
+        }
+
+        // ------------------------------------------------------------- the invoke hold reload
+
+        // catches: the Re-Fly invoke hold reload reading only <rpId>.sfs (missed by 8.6.3's list).
+        [Fact]
+        public void ReadRewindPointFlightState_ReadsTheCompressedPoint()
+        {
+            var rp = Rp();
+            var scenario = InstallScenario(rp);
+            StoreCompressed();
+
+            ConfigNode flightState = ParsekFlightPlaybackHost.ReadRewindPointFlightState(scenario, RpId);
+
+            Assert.NotNull(flightState);
+            Assert.Equal("B", flightState.GetValue("version"));
+            Assert.Empty(Directory.GetFiles(saveRoot, "*.sfs", SearchOption.TopDirectoryOnly));
+        }
+
+        // ------------------------------------------------------------- the load-time sweep
+
+        // catches: the missing-quicksave sweep sealing and reaping every compressed point.
+        [Fact]
+        public void LoadTimeSweep_CompressedPoint_ConcludesNothing_MissingPoint_Seals()
+        {
+            var tip = new Recording { RecordingId = "rec_a", MergeState = MergeState.CommittedProvisional };
+            RecordingStore.AddCommittedInternal(tip);
+            var rp = Rp();
+            rp.ChildSlots.RemoveAt(1);
+            var scenario = InstallScenario(rp);
+            RewindPointReaper.ReleaseQuicksaveForTesting = _ => true;
+            RewindPointReaper.ResolveQuicksaveAbsolutePathForTesting = id => id == RpId ? PlainPath : null;
+            StoreCompressed();
+
+            Assert.Equal(0, LoadTimeSweep.SweepMissingRewindPointQuicksaves(scenario));
+            Assert.Equal(MergeState.CommittedProvisional, tip.MergeState);
+            Assert.Single(scenario.RewindPoints);
+
+            File.Delete(CompressedPath);
+            LoadTimeSweep.SweepMissingRewindPointQuicksaves(scenario);
+            Assert.Equal(MergeState.Immutable, tip.MergeState);
+            Assert.Contains(logLines, l => l.Contains("Missing rewind-point quicksave concluded slot=0 rp=rp_gz"));
+        }
+
+        // ------------------------------------------------------------- the file collector
+
+        // catches: the collector keeping or deleting by the .sfs name only (a referenced .gz deleted,
+        // an unreferenced one kept forever) or leaving a crashed compressed write's temp.
+        [Fact]
+        public void Collector_ReferencedGzKept_UnreferencedGzAndWriteTempCollected()
+        {
+            ParsekFileCollector.SaveDirectoryOverrideForTesting = saveRoot;
+            File.WriteAllText(Path.Combine(saveRoot, "persistent.sfs"),
+                "GAME\n{\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t\tREWIND_POINTS\n\t\t{\n"
+                + "\t\t\tPOINT\n\t\t\t{\n\t\t\t\trewindPointId = rp_gz\n\t\t\t}\n\t\t}\n\t}\n}\n");
+            var scenario = new ParsekScenario { RewindPoints = new List<RewindPoint>() };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            string dir = Path.Combine(saveRoot, "Parsek", "RewindPoints");
+            string kept = StoreCompressed();
+            string orphanGz = Path.Combine(dir, "rp_orphan.sfs.gz");
+            string orphanPlain = Path.Combine(dir, "rp_orphan2.sfs");
+            string writeTemp = Path.Combine(dir, "rp_crashed.sfs.gz.tmp");
+            string unrelated = Path.Combine(dir, "notes.txt");
+            File.WriteAllBytes(orphanGz, File.ReadAllBytes(kept));
+            File.WriteAllText(orphanPlain, QuicksaveBody);
+            File.WriteAllText(writeTemp, "partial");
+            File.WriteAllText(unrelated, "x");
+
+            var result = ParsekFileCollector.Run("test", scenario);
+
+            Assert.True(result.Ran);
+            Assert.True(File.Exists(kept));
+            Assert.False(File.Exists(orphanGz));
+            Assert.False(File.Exists(orphanPlain));
+            Assert.False(File.Exists(writeTemp));
+            Assert.True(File.Exists(unrelated));
+            Assert.Equal(2, result.RewindPointFilesDeleted);
+            Assert.Contains(logLines, l => l.Contains("Rewind point file collected: rp=rp_orphan file=rp_orphan.sfs.gz"));
+        }
+
+        [Theory]
+        [InlineData("rp_1.sfs", "rp_1")]
+        [InlineData("rp_1.sfs.gz", "rp_1")]
+        [InlineData("rp_1.sfs.gz.tmp", null)]
+        [InlineData("rp_1.sfs.tmp", null)]
+        [InlineData("rp_1.txt", null)]
+        public void RewindPointFileId_StemsEitherStoredName(string fileName, string expected)
+        {
+            Assert.Equal(expected, ParsekFileCollector.RewindPointFileId(fileName));
+        }
+    }
+}

@@ -181,6 +181,22 @@ namespace Parsek
         internal const string RewindPointsSubdir = "Parsek/RewindPoints";
 
         /// <summary>
+        /// The stored quicksave of a Re-Fly point (design-recorder-format-step.md 8.6.2): the
+        /// record keeps the logical <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> name, and the
+        /// file on disk is <c>&lt;rpId&gt;.sfs.gz</c> when it exists, else <c>&lt;rpId&gt;.sfs</c>
+        /// when it exists, else null (also for a point with no quicksave name or no save
+        /// context). Every reader of a point's file resolves through this. It takes the
+        /// record's quicksave name, not the point: a RewindPoint reference here pulls
+        /// RecordingPaths and its callers into the architecture type knot.
+        /// </summary>
+        internal static string ResolveRewindPointQuicksavePath(string quicksaveFilename)
+        {
+            if (string.IsNullOrEmpty(quicksaveFilename))
+                return null;
+            return RewindFileContainer.ResolveExisting(ResolveSaveScopedPath(quicksaveFilename));
+        }
+
+        /// <summary>
         /// Ensures <c>saves/&lt;save&gt;/Parsek/RewindPoints/</c> exists; returns
         /// the absolute directory path or <c>null</c> if the KSP root or current
         /// save folder cannot be resolved.

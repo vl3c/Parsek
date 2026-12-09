@@ -86,11 +86,11 @@ namespace Parsek.InGameTests
             string root = KSPUtil.ApplicationRootPath ?? "";
             string saveFolder = HighLogic.SaveFolder ?? "";
             string saveRoot = Path.GetFullPath(Path.Combine(root, "saves", saveFolder));
-            string rewindDir = Path.Combine(saveRoot, "Parsek", "RewindPoints");
-            string expectedPath = Path.Combine(rewindDir, rp.RewindPointId + ".sfs");
+            // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs.
+            string expectedPath = RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename);
 
-            InGameAssert.IsTrue(File.Exists(expectedPath),
-                $"Expected RP file at '{expectedPath}'");
+            InGameAssert.IsTrue(!string.IsNullOrEmpty(expectedPath),
+                $"Expected RP file for rp={rp.RewindPointId} under Parsek/RewindPoints/ (either stored name)");
 
             // No stray Parsek_TempRP_*.sfs in save root.
             string[] stray = Directory.Exists(saveRoot)

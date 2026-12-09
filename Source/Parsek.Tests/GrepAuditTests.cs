@@ -35,6 +35,12 @@ namespace Parsek.Tests
     /// culture-sensitive <c>ParsekLog.*</c> format specifiers stand on that pin;
     /// this gate is what keeps the "Parsek starts no threads" premise true.</para>
     ///
+    /// <para><b>Rewind file paths</b> (design-recorder-format-step.md R-6): runs
+    /// <c>scripts/grep-audit-rewind-file-paths.ps1</c>, i.e. a <c>File.Exists</c> /
+    /// <c>File.Copy</c> / <c>ConfigNode.Load</c> in a file that builds a rewind point or
+    /// launch save path, outside the pinned allowlist, is a build break: a reader on the
+    /// logical <c>.sfs</c> path misses every compressed file.</para>
+    ///
     /// <para>When <c>pwsh</c> is unavailable on PATH, each gate falls back to an
     /// equivalent managed scan (same patterns, same allowlist semantics) so the
     /// gate still runs instead of silently skipping — e.g. on a future CI runner
@@ -65,6 +71,57 @@ namespace Parsek.Tests
         public void GrepAudit_OnlyTheCollectorDeletesParsekFiles()
         {
             RunGrepAuditScript("grep-audit-parsek-file-deletes.ps1", RunManagedParsekFileDeletesAudit);
+        }
+
+        [Fact]
+        public void GrepAudit_RewindFilePathReadsAreAllowlisted()
+        {
+            RunGrepAuditScript("grep-audit-rewind-file-paths.ps1", RunManagedRewindFilePathsAudit);
+        }
+
+        [Fact]
+        public void RewindFilePaths_PlantedPlainPathRead_IsRed()
+        {
+            // The gate's own red (design-recorder-format-step.md R-6): a .sfs-only read of a
+            // rewind point planted in an unlisted file, and a second one planted in a pinned
+            // file (its count moves), both fail; the unplanted tree passes.
+            string repoRoot = ResolveRepoRoot();
+            string[] allowlist = File.ReadAllLines(
+                Path.Combine(repoRoot, "scripts", "rewind-file-paths-allowlist.txt"));
+            var files = LoadParsekSourceFiles(repoRoot);
+            Assert.Empty(RewindFilePathViolations(allowlist, files));
+
+            var planted = new Dictionary<string, string[]>(files, StringComparer.OrdinalIgnoreCase);
+            planted["Source/Parsek/Missions/MissionStore.cs"] = new[]
+            {
+                "string p = RecordingPaths.ResolveSaveScopedPath(rp.QuicksaveFilename);",
+                "bool present = File.Exists(p);",
+            };
+            var unlisted = RewindFilePathViolations(allowlist, planted);
+            Assert.Contains(unlisted, v => v.StartsWith("Source/Parsek/Missions/MissionStore.cs:2:", StringComparison.Ordinal));
+
+            var pinned = new Dictionary<string, string[]>(files, StringComparer.OrdinalIgnoreCase);
+            var gate = new List<string>(pinned["Source/Parsek/Rewind/RewindInvoker.Gate.cs"]);
+            gate.Add("ConfigNode extra = ConfigNode.Load(ResolveAbsoluteQuicksavePath(rp));");
+            pinned["Source/Parsek/Rewind/RewindInvoker.Gate.cs"] = gate.ToArray();
+            var moved = RewindFilePathViolations(allowlist, pinned);
+            Assert.Contains(moved, v => v.Contains("Source/Parsek/Rewind/RewindInvoker.Gate.cs: pinned 1"));
+
+            // The scan reads code, not comments: the same read inside comments passes.
+            var commented = new Dictionary<string, string[]>(files, StringComparer.OrdinalIgnoreCase);
+            commented["Source/Parsek/Missions/MissionStore.cs"] = new[]
+            {
+                "string p = RecordingPaths.ResolveSaveScopedPath(rp.QuicksaveFilename);",
+                "// bool present = File.Exists(p);",
+                "/* File.Copy(p, q); */ int x = 0;",
+                "string s = \"//\" + \"x\"; bool b = File.Exists(p); /* a",
+                "   ConfigNode.Load(p) */",
+            };
+            var stillRed = RewindFilePathViolations(allowlist, commented);
+            Assert.Contains(stillRed, v => v.StartsWith("Source/Parsek/Missions/MissionStore.cs:4:", StringComparison.Ordinal));
+            Assert.DoesNotContain(stillRed, v => v.StartsWith("Source/Parsek/Missions/MissionStore.cs:2:", StringComparison.Ordinal));
+            Assert.DoesNotContain(stillRed, v => v.StartsWith("Source/Parsek/Missions/MissionStore.cs:3:", StringComparison.Ordinal));
+            Assert.DoesNotContain(stillRed, v => v.StartsWith("Source/Parsek/Missions/MissionStore.cs:5:", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -482,6 +539,202 @@ namespace Parsek.Tests
                         "{0}: pinned {1} delete-family hit(s), found 0 (stale entry)", kvp.Key, kvp.Value));
             }
             return violations;
+        }
+
+        internal static readonly string[] RewindFilePathTokens =
+        {
+            "BuildRewindPointRelativePath",
+            "RewindPointsSubdir",
+            "QuicksaveFilename",
+            "BuildRewindSaveRelativePath",
+            "ResolveAbsoluteQuicksavePath",
+            "ResolveQuicksaveAbsolutePath",
+            "\"RewindPoints\"",
+        };
+
+        internal static readonly string[] RewindFileReadTokens =
+        {
+            "File.Exists(",
+            "File.Copy(",
+            "ConfigNode.Load(",
+        };
+
+        /// <summary>
+        /// Strips C# line and block comments outside string and char literals (regular,
+        /// verbatim and interpolated strings), line by line with the block state carried
+        /// across lines; the mirror of <c>Remove-CSharpComments</c> in
+        /// <c>scripts/grep-audit-rewind-file-paths.ps1</c>.
+        /// </summary>
+        internal static string[] StripCSharpComments(string[] lines)
+        {
+            var output = new string[lines.Length];
+            bool inBlock = false;
+            for (int n = 0; n < lines.Length; n++)
+            {
+                string line = lines[n] ?? string.Empty;
+                var sb = new StringBuilder();
+                bool inStr = false, verbatim = false, inChar = false;
+                int i = 0;
+                while (i < line.Length)
+                {
+                    char c = line[i];
+                    if (inBlock)
+                    {
+                        if (c == '*' && i + 1 < line.Length && line[i + 1] == '/') { inBlock = false; i += 2; continue; }
+                        i++;
+                        continue;
+                    }
+                    if (inStr)
+                    {
+                        sb.Append(c);
+                        if (verbatim)
+                        {
+                            if (c == '"')
+                            {
+                                if (i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i += 2; continue; }
+                                inStr = false;
+                            }
+                        }
+                        else
+                        {
+                            if (c == '\\')
+                            {
+                                if (i + 1 < line.Length) sb.Append(line[i + 1]);
+                                i += 2;
+                                continue;
+                            }
+                            if (c == '"') inStr = false;
+                        }
+                        i++;
+                        continue;
+                    }
+                    if (inChar)
+                    {
+                        sb.Append(c);
+                        if (c == '\\')
+                        {
+                            if (i + 1 < line.Length) sb.Append(line[i + 1]);
+                            i += 2;
+                            continue;
+                        }
+                        if (c == '\'') inChar = false;
+                        i++;
+                        continue;
+                    }
+                    if (c == '/' && i + 1 < line.Length && line[i + 1] == '/') break;
+                    if (c == '/' && i + 1 < line.Length && line[i + 1] == '*') { inBlock = true; i += 2; continue; }
+                    if (c == '"')
+                    {
+                        inStr = true;
+                        verbatim = (i > 0 && line[i - 1] == '@')
+                            || (i > 1 && (line.Substring(i - 2, 2) == "$@" || line.Substring(i - 2, 2) == "@$"));
+                        sb.Append(c);
+                        i++;
+                        continue;
+                    }
+                    if (c == '\'') { inChar = true; sb.Append(c); i++; continue; }
+                    sb.Append(c);
+                    i++;
+                }
+                output[n] = sb.ToString();
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Managed mirror of <c>scripts/grep-audit-rewind-file-paths.ps1</c>, pure over the
+        /// allowlist lines and the (repo-relative path, raw lines) set: in a file whose
+        /// comment-stripped text names a rewind file path builder, every
+        /// <c>File.Exists(</c> / <c>File.Copy(</c> / <c>ConfigNode.Load(</c> line counts; an
+        /// unlisted file with a hit, a pinned file whose count differs and a pinned entry with
+        /// no hits are violations. Owner entries allow any count.
+        /// </summary>
+        internal static List<string> RewindFilePathViolations(
+            IEnumerable<string> allowlistLines, IDictionary<string, string[]> files)
+        {
+            var owners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var pins = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var violations = new List<string>();
+            foreach (string rawLine in allowlistLines)
+            {
+                string entry = rawLine.Trim();
+                if (entry.Length == 0 || entry.StartsWith("#", StringComparison.Ordinal))
+                    continue;
+                string[] parts = entry.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                string path = parts[0].Replace('\\', '/');
+                if (parts.Length > 2)
+                {
+                    violations.Add("bad allowlist entry: " + entry);
+                    continue;
+                }
+                if (parts.Length == 2)
+                {
+                    if (int.TryParse(parts[1], out int n)) pins[path] = n;
+                    else violations.Add("bad allowlist count: " + entry);
+                }
+                else
+                    owners.Add(path);
+            }
+
+            var filesWithHits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kvp in files.OrderBy(k => k.Key, StringComparer.Ordinal))
+            {
+                string rel = kvp.Key;
+                string[] lines = StripCSharpComments(kvp.Value);
+                bool namesPath = lines.Any(l => RewindFilePathTokens.Any(t => l.IndexOf(t, StringComparison.Ordinal) >= 0));
+                if (!namesPath)
+                    continue;
+                var hits = new List<string>();
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    foreach (string token in RewindFileReadTokens)
+                    {
+                        if (lines[i].IndexOf(token, StringComparison.Ordinal) >= 0)
+                        {
+                            hits.Add(string.Format("{0}:{1}: {2}", rel, i + 1, lines[i].Trim()));
+                            break;
+                        }
+                    }
+                }
+                if (hits.Count == 0)
+                    continue;
+                filesWithHits.Add(rel);
+                if (owners.Contains(rel))
+                    continue;
+                if (pins.TryGetValue(rel, out int pin))
+                {
+                    if (pin != hits.Count)
+                    {
+                        violations.Add(string.Format(
+                            "{0}: pinned {1} rewind-path read hit(s), found {2}", rel, pin, hits.Count));
+                        violations.AddRange(hits.Select(h => "  " + h));
+                    }
+                    continue;
+                }
+                violations.AddRange(hits);
+            }
+
+            foreach (var kvp in pins)
+            {
+                if (!filesWithHits.Contains(kvp.Key))
+                    violations.Add(string.Format(
+                        "{0}: pinned {1} rewind-path read hit(s), found 0 (stale entry)", kvp.Key, kvp.Value));
+            }
+            return violations;
+        }
+
+        private static void RunManagedRewindFilePathsAudit(string repoRoot)
+        {
+            string allowlistPath = Path.Combine(repoRoot, "scripts", "rewind-file-paths-allowlist.txt");
+            Assert.True(File.Exists(allowlistPath), "allowlist not found: " + allowlistPath);
+            var files = LoadParsekSourceFiles(repoRoot);
+            var violations = RewindFilePathViolations(File.ReadAllLines(allowlistPath), files);
+            Assert.True(violations.Count == 0,
+                "managed rewind file path audit failed. A rewind point or launch save is stored as "
+                    + "<name>.sfs.gz or <name>.sfs while its record keeps the logical .sfs name "
+                    + "(design-recorder-format-step.md 8.2, 8.6.2, R-6); resolve the stored file and read it "
+                    + "through RewindFileContainer, or re-read the site and update its pin.\n"
+                    + string.Join("\n", violations));
         }
 
         private static void RunManagedParsekFileDeletesAudit(string repoRoot)

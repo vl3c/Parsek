@@ -7,10 +7,12 @@ tier = "nightly"
 # decoupler once. Both halves carry a ModuleCommand (the crewed pod stack and the RC-L01
 # "Kerbal X Probe" core), so the split is multi-controllable and the coalescer's
 # `TryAuthorRewindPointForBreakup` authors a real rewind point - RewindPointAuthor saves to the
-# save root and SafeMoves the file into Parsek/RewindPoints/<rpId>.sfs, logging
-# `[RewindSave] Wrote rp=... path=... bytes=N`. Then RunTests drives the `Storage` category,
-# whose RewindPointQuicksavesOnDisk cell reads every live RP's quicksave back: present at the
-# production path, non-empty, parses as a KSP save with a GAME / FLIGHTSTATE and at least one
+# save root and stores the file compressed as Parsek/RewindPoints/<rpId>.sfs.gz (the record keeps
+# the logical <rpId>.sfs; design-recorder-format-step.md 8.6), logging
+# `[RewindSave] Wrote rp=... path=....sfs.gz bytes=N raw=M`. Both slots record in this run at
+# the current layout, so ruling R10 never keeps this point plain: the lane proves compression. Then RunTests drives the `Storage` category,
+# whose RewindPointQuicksavesOnDisk cell reads every live RP's quicksave back through the stored
+# file resolver (either name): present, non-empty, parses as a KSP save with a GAME / FLIGHTSTATE and at least one
 # VESSEL, its UT within 5 s of the RP's UT, and no `Parsek_TempRP_<id>.sfs` left in the save
 # root. The path cell also validates the live RP id. The mirror cell self-skips (this sandbox
 # save has no committed recording); ST-1 runs it on the earned career.
@@ -30,7 +32,7 @@ tier = "nightly"
 # has no decoupler, and stock spawnEVA refuses the Parsek stand-in sitting in it (ST-1
 # runs `2026-09-25_2039` / `_2043`: `evaexit refused reason=eva-refused (spawnEVA
 # returned null)`, with the vessel already unpacked on the second).
-description = "Author a rewind point through an in-orbit decoupler split on the attached Kerbal X (GS-2's road), then run the Storage in-game category: the RP quicksave is read back from Parsek/RewindPoints/<rpId>.sfs, loads as a KSP save at the RP's UT with no temp file left, and the live RP id passes path validation."
+description = "Author a rewind point through an in-orbit decoupler split on the attached Kerbal X (GS-2's road), then run the Storage in-game category: the RP quicksave is stored compressed as Parsek/RewindPoints/<rpId>.sfs.gz, is read back through the stored-file resolver, loads as a KSP save at the RP's UT with no temp file left, and the live RP id passes path validation."
 instanceProfile = "stock-minimal"
 tags = ["ST-2", "ingame-batch", "storage", "rewind", "staging", "orbital", "kerbin", "sandbox"]
 
@@ -86,7 +88,8 @@ count = { min = 2, max = 2 }
 required = [
   "Controllable split children: \\[[0-9]+,[0-9]+\\]",
   "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
-  "\\[RewindSave\\] Wrote rp=rp_[0-9a-f]{32} path=Parsek/RewindPoints[\\\\/]rp_[0-9a-f]{32}\\.sfs bytes=[1-9][0-9]*",
+  # Compressed (design-recorder-format-step.md 8.6, 10.4): the stored name and both sizes.
+  "\\[RewindSave\\] Wrote rp=rp_[0-9a-f]{32} path=Parsek/RewindPoints[\\\\/]rp_[0-9a-f]{32}\\.sfs\\.gz bytes=[1-9][0-9]* raw=[1-9][0-9]*",
   "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=Storage scene=FLIGHT",
   # vessels=4, re-pinned 2026-10-09 (branch `release-check-final`): the automation instance runs
   # the player default DECLUTTER_KSC = True since the 2026-09-27 re-provision (KSS S6), and stock
@@ -97,7 +100,9 @@ required = [
   "path validation on live save: rejected=47 invalidCharIds=39 acceptedRecordings=0 resolvedOnDisk=0 acceptedRewindPoints=1",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]",
-             "Split type=EVA: no Rewind Point"]
+             "Split type=EVA: no Rewind Point",
+             "Rewind point kept plain: ",
+             "Rewind point compression failed"]
 
 [runtime]
 # 300 LoadGame + 300 mission + 540 RunTests + fast verbs + boot and margin.
