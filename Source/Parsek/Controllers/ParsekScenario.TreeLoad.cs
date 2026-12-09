@@ -75,6 +75,44 @@ namespace Parsek
             if (parked != null && parked.Recordings != null)
                 ids.AddRange(parked.Recordings.Keys);
             GroupHierarchyStore.DropRetainedMembershipOfLoadedRecordings(ids, "cold-load");
+            FoldBackManualFoldersAfterColdLoad(parked);
+        }
+
+        /// <summary>
+        /// The Recordings tab has no manual folders (owner ruling 2026-12-09): once the cold load's
+        /// trees and their save membership are in memory, every recording goes back into its
+        /// mission's own folder and the folders a player made by hand are dropped
+        /// (<see cref="GroupHierarchyStore.ApplyManualFolderFoldBack"/>).
+        /// </summary>
+        internal static void FoldBackManualFoldersAfterColdLoad(RecordingTree parked)
+        {
+            var trees = new List<RecordingTree>();
+            var treeRecordingIds = new HashSet<string>(StringComparer.Ordinal);
+            void AddTree(RecordingTree tree)
+            {
+                if (tree == null || trees.Contains(tree)) return;
+                trees.Add(tree);
+                if (tree.Recordings == null) return;
+                foreach (var rec in tree.Recordings.Values)
+                    if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
+                        treeRecordingIds.Add(rec.RecordingId);
+            }
+            var committedTrees = RecordingStore.CommittedTrees;
+            for (int i = 0; i < committedTrees.Count; i++)
+                AddTree(committedTrees[i]);
+            AddTree(PendingTreeSlot.PendingTree);
+            AddTree(parked);
+
+            var others = new List<Recording>();
+            var seen = new HashSet<Recording>();
+            foreach (Recording rec in RecordingFileJanitor.BuildKnownRecordingsForCleanup())
+            {
+                if (rec == null || !seen.Add(rec)) continue;
+                if (!string.IsNullOrEmpty(rec.RecordingId) && treeRecordingIds.Contains(rec.RecordingId))
+                    continue;
+                others.Add(rec);
+            }
+            GroupHierarchyStore.ApplyManualFolderFoldBack(trees, others, "cold-load");
         }
 
         /// <summary>
