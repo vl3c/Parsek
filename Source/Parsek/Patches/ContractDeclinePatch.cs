@@ -89,9 +89,8 @@ namespace Parsek.Patches
                             (reserve.Snapshot != null ? reserve.Snapshot.Describe() : ""));
                         CommittedActionDialog.ShowBlocked(
                             "Cannot decline \"" + (string.IsNullOrEmpty(title) ? keyString : title) + "\"",
-                            ClickReservationGate.ContractReason(ClickReservation.EvaluateContractClick(reserve.Snapshot,
-                                ClickReservation.EffectOf(ContractClick.Decline, reserve.Money, nowUT,
-                                    reserve.RepLossDeclined, reserve.CurrentReputation, false)), ContractClick.Decline),
+                            ClickReservationGate.DeclineReason(ClickReservation.EvaluateContractClick(reserve.Snapshot,
+                                ClickReservation.DeclineEffect(reserve.RepLossDeclined, reserve.CurrentReputation))),
                             "");
                         return false;
                     }

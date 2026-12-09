@@ -100,8 +100,7 @@ namespace Parsek
         /// <summary>
         /// Pure: the click-reservation layer of a part decision (committed-value rule 3): a
         /// part no committed purchase blocks is refused when buying it now would spend funds
-        /// a later cost on the timeline, or an open contract's penalty while such a cost lies
-        /// ahead, needs. The tooltip, the editor and R&amp;D backstops and purchase-all all
+        /// a later cost on the timeline needs. The tooltip, the editor and R&amp;D backstops and purchase-all all
         /// read the decision, so the greyed set and the refused set stay one.
         /// </summary>
         internal static Decision LayerReserve(Decision d, PurchaseRefusal r)

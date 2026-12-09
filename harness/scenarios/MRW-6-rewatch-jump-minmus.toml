@@ -42,7 +42,11 @@ id = "MRW-6-rewatch-jump-minmus"
 #      warp back to 1x`); the next jump starts from where it stopped.
 #   4. A row behind the clock is refused (`Liftoff`, `jump-refused:jump-target-passed`): time
 #      only moves forward in a rewatch.
-#   5. `Rewatch op=stop` restores the folder (`verified=True`) and returns cold; the save after
+#   5. The ghost icon menu (todo REWATCH-GHOST-MENU-NO-TARGET, design 12 item 6; owner
+#      2026-12-09): on the watched ghost's map icon in Minmus SOI, `Rewatch op=probe
+#      check=ghostmenu` opens the left click's own menu and reads `Focus,Refresh_Watch`, no
+#      Set As Target (the flight's active vessel is the camera drone).
+#   6. `Rewatch op=stop` restores the folder (`verified=True`) and returns cold; the save after
 #      equals the save before the entry (careerCompare mrw6-ref vs mrw6-after, gating).
 #
 # LOCAL FIXTURE RULES (harness/fixtures/local-saves/README.md): tier operator; no committed
@@ -60,7 +64,7 @@ id = "MRW-6-rewatch-jump-minmus"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch jumps on the owner's Minmus III lander (operator-local fixture minmus3-c1, c1-career): Rewatch op=start enters the pad countdown; op=profile opens the Profile the way F does; op=jump row=<key> warps forward to non-consecutive moments (the circularization burn, Entered Minmus SOI, the Minmus orbit burns, the touchdown), each arriving at 1x under 1 s from target; op=jumpstop stops a running jump on the row's x and time warp goes back to 1x; a passed row (Liftoff) is refused; op=stop restores the folder (verified) and the save after equals the save before (careerCompare)."
+description = "Mission Rewatch jumps on the owner's Minmus III lander (operator-local fixture minmus3-c1, c1-career): Rewatch op=start enters the pad countdown; op=profile opens the Profile the way F does; op=jump row=<key> warps forward to non-consecutive moments (the circularization burn, Entered Minmus SOI, the Minmus orbit burns, the touchdown), each arriving at 1x under 1 s from target; op=jumpstop stops a running jump on the row's x and time warp goes back to 1x; the ghost icon menu on the watched ghost offers Focus and Refresh Watch, no Set As Target; a passed row (Liftoff) is refused; op=stop restores the folder (verified) and the save after equals the save before (careerCompare)."
 instanceProfile = "c1-career"
 tags = ["MRW-6", "rewatch", "far-watch", "watch-mode", "minmus", "career", "save-compare",
         "warp-rails", "operator-local-fixture", "mission-profile", "flown"]
@@ -74,7 +78,7 @@ craft              = []
 kind = "seam"
 
 # Budget arithmetic: LoadGame 300 + SaveGame 120 + Rewatch start 420 + six jumps 240 each +
-# jumpstop 60 + WarpToUT 60 + Rewatch stop 420 + SaveGame 120 + the inert steps = about 3000;
+# jumpstop 60 + ghost menu probe 60 + WarpToUT 60 + Rewatch stop 420 + SaveGame 120 + the inert steps = about 3000;
 # runtime 3600.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
@@ -88,6 +92,9 @@ steps = [
   { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762.44" },     label = "j1", expect = "OK", budget = 240 },
   # Entered Minmus SOI, across the transfer coast.
   { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:SoiEntry:655726.27" }, label = "j2", expect = "OK", budget = 240 },
+  # The ghost icon menu on the watched ghost's map icon (in Minmus SOI it is on rails with a map
+  # vessel): Focus and Refresh Watch, no Set As Target (the active vessel is the camera drone).
+  { cmd = "Rewatch",    args = { op = "probe", check = "ghostmenu" },               label = "gm",  expect = "OK", budget = 60 },
   # The touchdown's > pressed, answered once the warp runs; then its x stops it mid-coast.
   { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374.12", await = "start" }, label = "j3", expect = "OK", budget = 240 },
   { cmd = "Rewatch",    args = { op = "jumpstop" },                                   label = "xs",  expect = "OK", budget = 60 },
@@ -134,6 +141,9 @@ required = [
   "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374\\.12 [^\\n]*errS=-?0\\.[0-9]+ ",
   # The x: the running jump to the touchdown stops and time warp goes back to 1x.
   "\\[Rewatch\\] Jump cancelled reason=profile-stop row=event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374\\.12 [^\\n]*time warp back to 1x",
+  # The ghost icon menu in the rewatch: no Set As Target, from the click's own body.
+  "\\[TestCommands\\] rewatch probe check=GhostMenu rec=[0-9]+ entries=Focus,Refresh_Watch setAsTarget=hidden",
+  "\\[GhostMap\\] Ghost icon menu: Set As Target hidden for '[^'\\n]*' recIndex=[0-9]+: a Mission Rewatch flight has no ship to target from",
   # The passed row is refused, nothing moves.
   "\\[Rewatch\\] Jump refused reason=jump-target-passed row=event:aeeec27038ea49be9bbe2cba35a61067:Liftoff:520155\\.53 ",
   # The jumps in order: two arrivals, the stop, two more arrivals, the refusal.

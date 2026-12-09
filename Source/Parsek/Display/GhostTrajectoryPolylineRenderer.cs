@@ -3630,12 +3630,12 @@ namespace Parsek.Display
                 // head-gated pass) is a candidate when it is body-fixed (an anchorable head leg is
                 // rotated onto the conic seam by the draw-time anchor, so it already connects).
                 //
-                // DESCENT TRIGGER: this head-leg block reads rec/set DIRECTLY (not chainRunMemberScratch),
-                // so a descent member reaching the forward pass as `rec` (it does during its Descent window:
-                // primaryRenders is true there) would add its body-fixed descent leg as a bridge candidate
-                // here and DecideSeamBridges would bridge INTO/OUT OF it. A descent member must be fully out
-                // of the run, so skip the head-leg block entirely for it - its descent line comes only from
-                // its own trigger-gated primary pass.
+                // DESCENT TRIGGER: a descent member reaching the forward pass as `rec` (it does during
+                // its Descent window: primaryRenders is true there) is not in chainRunMemberScratch and
+                // would otherwise add its body-fixed descent leg as a bridge candidate, and
+                // DecideSeamBridges would bridge INTO/OUT OF it. A descent member must be fully out of
+                // the run, so AddHeadLegBridgeCandidate adds nothing for it - its descent line comes
+                // only from its own trigger-gated primary pass.
                 bridgeLegScratch.Clear();
                 // The head leg's member: the run's own recording when one of its legs holds the
                 // head, else the chain member that does (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE: a
@@ -4396,6 +4396,11 @@ namespace Parsek.Display
                 bool boundaryOverlapSecondary, BodySurfaceProvider surface, HashSet<string> suppressedIds)
             {
                 headLegHoldsScratch.Clear();
+                if (IsDescentTriggerMember(recordingIndex, loopUnits)) return;
+                // A looped chain's driver is its active member; its siblings are renderHidden (their
+                // legs do not draw), so only a non-loop chain hands the head leg to another member.
+                bool otherMembersEligible = !boundaryOverlapSecondary
+                    && (loopUnits == null || !loopUnits.IsMember(recordingIndex));
                 int driverMember = -1;
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
@@ -4405,7 +4410,7 @@ namespace Parsek.Display
                     bool holds = false;
                     if (isDriver)
                         holds = LegSetHoldsHead(set, headUT);
-                    else if (!boundaryOverlapSecondary
+                    else if (otherMembersEligible
                         && ClassifyPolylineStaticSkip(member.rec, suppressedIds) == PolylineStaticSkipReason.None
                         && member.rec.StartUT <= headUT && member.rec.EndUT >= headUT)
                     {

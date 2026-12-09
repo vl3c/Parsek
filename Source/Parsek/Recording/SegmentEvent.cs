@@ -13,7 +13,8 @@ namespace Parsek
         PartRemoved       = 6,  // part removed (e.g. inventory removal) without split
         PartAdded         = 7,  // part added (e.g. inventory placement) without merge
         TimeJump          = 8,  // discrete UT skip preserving physics bubble geometry
-        FlagPickedUp      = 9   // the recorded EVA kerbal took a planted flag down (details: FlagPickUp.FormatDetails)
+        FlagPickedUp      = 9,  // the recorded EVA kerbal took a planted flag down (details: FlagPickUp.FormatDetails)
+        CrossBodyTeleport = 10  // the recorded vessel was teleported to another body (details: CrossBodyTeleportMarker.FormatDetails)
     }
 
     public struct SegmentEvent

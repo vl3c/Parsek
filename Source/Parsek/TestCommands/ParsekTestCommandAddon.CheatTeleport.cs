@@ -12,7 +12,8 @@ namespace Parsek.TestCommands
     /// made inside the teleport test mode's player scope (<see cref="CheatTeleportPlayerScope"/>),
     /// which the Set Orbit button's own scope patch opens around its body: the intercept skips the
     /// call and opens the confirm dialog exactly as for the player's click. <c>confirm=1</c>
-    /// presses the dialog's Teleport button through its own callback.</para>
+    /// presses the dialog's Teleport button through its own callback. <c>op=orbit-direct</c>
+    /// makes the same call outside the scope (another mod's direct call), which stock runs.</para>
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -54,6 +55,23 @@ namespace Parsek.TestCommands
                     + " sma=" + sma.ToString("R", CultureInfo.InvariantCulture)
                     + " radius=" + cb.Radius.ToString("R", CultureInfo.InvariantCulture)
                     + " atmosphere=" + atmosphere.ToString("R", CultureInfo.InvariantCulture));
+                return;
+            }
+            if (TestCommandCheatTeleport.IsDirect(opArg))
+            {
+                // Outside the player scope: no intercept, stock runs the call itself, as for
+                // another mod's direct call, and the PostOrbitSet postfix (CheatTeleportPatch)
+                // hands it to the recorder.
+                string fromBody = active.mainBody != null ? active.mainBody.name : null;
+                FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0.0, sma, 0.0, 0.0, 0.0, 0.0, 0.0);
+                // Stock moves the active vessel it read itself; it never switches vessels.
+                string toBody = active.mainBody != null ? active.mainBody.name : null;
+                string vesselName = active.vesselName;
+                double directUt = Planetarium.GetUniversalTime();
+                ParsekLog.Info(Tag, TestCommandCheatTeleport.FormatDirectLine(vesselName, fromBody, toBody,
+                    bodyIndex, sma, directUt));
+                SetExecResult("OK", TestCommandCheatTeleport.BuildDirectOkPayload(body, sma, vesselName,
+                    fromBody, toBody, directUt), null);
                 return;
             }
             // Parsek inert here (already off the timeline, a non-Parsek mode, a held save): the

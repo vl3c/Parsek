@@ -20,8 +20,11 @@ namespace Parsek
         // ------------------------------------------------------------------ line types
 
         /// <summary>CommittedEnd: a past commit's line end (3.2). OrganizedEnd: the point the
-        /// organized rows reach, a decision boundary that reads nothing (revision 5).</summary>
-        internal enum FenceKind { Split = 0, Undock, Fork, CommittedEnd, OrganizedEnd }
+        /// organized rows reach, a decision boundary that reads nothing (revision 5). Teleport:
+        /// a recorded teleport to another body (a <see cref="SegmentEventType.CrossBodyTeleport"/>
+        /// marker, 3.1 revision 7): it reads nothing, and the body change behind it is not an
+        /// SOI change, so neither coast beside it reads the other body as reached.</summary>
+        internal enum FenceKind { Split = 0, Undock, Fork, CommittedEnd, OrganizedEnd, Teleport }
 
         /// <summary>A decision boundary of the line (3.1, FENCE).</summary>
         internal sealed class Fence
@@ -220,6 +223,8 @@ namespace Parsek
                 fences.Add(new Fence { UT = ce, Kind = FenceKind.CommittedEnd, RecordingContinues = true });
             if (!double.IsNaN(line.OrganizedUntilUT))
                 fences.Add(new Fence { UT = line.OrganizedUntilUT, Kind = FenceKind.OrganizedEnd, RecordingContinues = true });
+            // Recorded data, not a decision boundary of the tree: read whatever IgnoreFences says.
+            fences.AddRange(TeleportFences(line, opt.Log));
             j.Items = BuildItems(j.Secs, firings, fences, opt.ReverseSameInstantFences);
             ResolveCoasts(j);
             BuildManeuvers(j);
@@ -1677,6 +1682,42 @@ namespace Parsek
                 ff.SnapshotUT = sep.UT;
             }
             SortFences(line.Fences);
+        }
+
+        /// <summary>
+        /// The teleport fences of a line (3.1 revision 7): one per
+        /// <see cref="SegmentEventType.CrossBodyTeleport"/> marker on any of its pieces (a
+        /// marker two pieces both carry is one fence). A recording with no marker, every
+        /// recording made before the marker existed among them, gets none, so its judgment
+        /// is unchanged.
+        /// </summary>
+        internal static List<Fence> TeleportFences(LineInput line, bool log = true)
+        {
+            var fences = new List<Fence>();
+            if (line == null) return fences;
+            foreach (LinePiece p in line.Pieces)
+            {
+                List<SegmentEvent> events = p.Rec?.SegmentEvents;
+                if (events == null) continue;
+                foreach (SegmentEvent e in events)
+                {
+                    if (e.type != SegmentEventType.CrossBodyTeleport || double.IsNaN(e.ut)) continue;
+                    bool dup = false;
+                    foreach (Fence f in fences)
+                        if (Math.Abs(f.UT - e.ut) <= FenceSnapSeconds) { dup = true; break; }
+                    if (dup) continue;
+                    fences.Add(new Fence
+                    {
+                        UT = e.ut, Kind = FenceKind.Teleport, RecordingContinues = true,
+                        RecordedFromUT = p.Rec.StartUT,
+                    });
+                    if (log)
+                        ParsekLog.Verbose("SplitRuleV4", string.Format(CultureInfo.InvariantCulture,
+                            "Teleport fence: line={0} rec={1} ut={2:F2} ({3}): the body change is a teleport, not an SOI change",
+                            line.Key ?? "(none)", p.Rec.RecordingId ?? "(none)", e.ut, e.details ?? "no details"));
+                }
+            }
+            return fences;
         }
 
         /// <summary>Fences in UT order; at one instant a separation comes before the fork that

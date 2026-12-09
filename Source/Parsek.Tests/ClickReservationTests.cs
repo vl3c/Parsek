@@ -11,11 +11,12 @@ namespace Parsek.Tests
     /// <summary>
     /// Phase 4 of the committed-value rule (plan section 2.5, design 3.13 rule 3): the click
     /// predicates. A purchase is refused when its cost is above what the pool can spend now
-    /// (funds and science: the target less the open contracts' fail penalties; reputation:
-    /// the running value less what the committed costs ahead need, less the penalties), and a
-    /// Mission Control Accept / Decline / Cancel when it would leave the spendable amount
-    /// below <c>min(0, spendable)</c>. Everything is inert while no committed cost lies ahead
-    /// (V's ruling, plan 2.2), and every mark reads the decision its backstop reads.
+    /// (funds and science: the target; reputation: the running value less what the committed
+    /// costs ahead need), and a Mission Control Decline when it would leave the spendable
+    /// amount below <c>min(0, spendable)</c>. Open contracts' fail penalties are not held, and
+    /// neither Accept nor Cancel is refused for a penalty (owner ruling 2026-12-09). Everything is
+    /// inert while no committed cost lies ahead (V's ruling, plan 2.2), and every mark reads
+    /// the decision its backstop reads.
     /// </summary>
     [Collection("Sequential")]
     public class ClickReservationTests : IDisposable
@@ -33,7 +34,6 @@ namespace Parsek.Tests
         private double liveFunds = double.NaN;
         private double liveScience = double.NaN;
         private double liveRep = double.NaN;
-        private readonly List<OpenContractPenalty> open = new List<OpenContractPenalty>();
 
         public ClickReservationTests()
         {
@@ -64,7 +64,6 @@ namespace Parsek.Tests
             CommittedFutureIndexCache.NowUtProviderForTesting = () => Now;
             ClickReservationGate.LivePoolProviderForTesting = pool =>
                 pool == StockPool.Funds ? liveFunds : pool == StockPool.Science ? liveScience : liveRep;
-            ClickReservationGate.OpenContractsProviderForTesting = () => open;
             ClickReservationGate.RepLossDeclinedProviderForTesting = () => 1.0;
             CommittedActionDialog.TestHookForTesting = (action, reason, detail) =>
             {
@@ -125,11 +124,6 @@ namespace Parsek.Tests
             SetupReputationCost = repCost,
         };
 
-        private static GameAction Complete(string contractKey, double ut) => new GameAction
-        {
-            ActionId = "complete-" + contractKey, UT = ut, Type = GameActionType.ContractComplete, ContractId = contractKey,
-        };
-
         /// <summary>The L1.2 ledger: 120k, a committed 100k upgrade at day 50 (UT 5000).</summary>
         private void L12Ledger()
         {
@@ -137,6 +131,22 @@ namespace Parsek.Tests
             Ledger.AddAction(Upgrade("up", 5000, 100000));
             liveFunds = 20000; // the pool patch writes the target, 120k - 100k
         }
+
+        /// <summary>The L1.2 ledger before the pool patch: the live pool still shows 120k, so a
+        /// purchase stock allows can spend what the committed upgrade needs.</summary>
+        private void L12LedgerUnpatched()
+        {
+            L12Ledger();
+            liveFunds = 120000;
+        }
+
+        /// <summary>A committed accept of an open contract (no resolution on the ledger) with a
+        /// large fail penalty and a deadline after now.</summary>
+        private static GameAction OpenAccept(string key, double ut, float failPenalty) => new GameAction
+        {
+            ActionId = "accept-" + key, UT = ut, Type = GameActionType.ContractAccept, ContractId = key,
+            DeadlineUT = 4000, FundsPenalty = failPenalty,
+        };
 
         private static ClickReservationSnapshot Snap(double fundsSpendable, bool fundsAhead,
             double repSpendable = 0, bool repAhead = false)
@@ -156,53 +166,49 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ the pure model
 
         [Fact]
-        public void Compose_FundsSpendableIsTheTargetLessTheOpenPenalties_WhenACostLiesAhead()
+        public void Compose_FundsSpendableIsTheTarget_WhenACostLiesAhead()
         {
-            var r = ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 20000, 50000);
-            Assert.Equal(-30000.0, r.Spendable, 6);
-            Assert.Equal(50000.0, r.OpenRes, 6);
-        }
-
-        [Fact]
-        public void Compose_NoCostAhead_CountsNoOpenPenalty()
-        {
-            var r = ClickReservation.Compose(StockPool.Funds, false, 20000, 0, 20000, 50000);
-            Assert.Equal(0.0, r.OpenRes, 6);
+            var r = ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 20000);
             Assert.Equal(20000.0, r.Spendable, 6);
+            Assert.Equal(20000.0, r.Target, 6);
+            Assert.Equal(0.0, r.Need, 6);
+            Assert.Equal(20000.0, ClickReservation.Compose(StockPool.Funds, false, 20000, 0, 20000).Spendable, 6);
         }
 
         [Fact]
         public void Compose_TheTargetIsReadNoHigherThanTheLivePool_AndNoLowerThanZero()
         {
-            Assert.Equal(15000.0, ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 15000, 0).Spendable, 6);
-            Assert.Equal(0.0, ClickReservation.Compose(StockPool.Funds, true, -5000, 0, double.NaN, 0).Spendable, 6);
+            Assert.Equal(15000.0, ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 15000).Spendable, 6);
+            Assert.Equal(0.0, ClickReservation.Compose(StockPool.Funds, true, -5000, 0, double.NaN).Spendable, 6);
         }
 
         [Fact]
-        public void Compose_ReputationIsRunningLessNeedLessPenalties()
+        public void Compose_ReputationIsRunningLessNeed()
         {
-            var r = ClickReservation.Compose(StockPool.Reputation, true, 60, 40, 60, 5);
-            Assert.Equal(15.0, r.Spendable, 6);
+            var r = ClickReservation.Compose(StockPool.Reputation, true, 60, 40, 60);
+            Assert.Equal(20.0, r.Spendable, 6);
             // A negative running value stays negative (reputation has no floor at 0).
-            Assert.Equal(-50.0, ClickReservation.Compose(StockPool.Reputation, true, -10, 40, double.NaN, 0).Spendable, 6);
+            Assert.Equal(-50.0, ClickReservation.Compose(StockPool.Reputation, true, -10, 40, double.NaN).Spendable, 6);
         }
 
         [Fact]
-        public void EvaluatePurchase_L12_AnyPurchaseIsRefused_WhileThePenaltyAndTheUpgradeNeedTheMoney()
+        public void EvaluatePurchase_L12_OnlyTheCommittedUpgradeIsHeld()
         {
-            // L1.2: 120k, a 50k open penalty, a committed 100k upgrade: spendable -30k.
+            // L1.2: 120k, a committed 100k upgrade: 20k spendable. The live pool still shows
+            // 120k (not yet patched), so stock would allow 25k; the reservation refuses it.
             var snap = ClickReservationSnapshot.Inert(Now);
-            snap.Funds = ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 20000, 50000);
-            var r = ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 10000);
+            snap.Funds = ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 120000);
+            var r = ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 25000);
             Assert.True(r.Refused);
-            Assert.Equal(-30000.0, r.Spendable, 6);
+            Assert.Equal(20000.0, r.Spendable, 6);
+            Assert.False(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 20000).Refused);
         }
 
         [Fact]
-        public void EvaluatePurchase_IsInert_WithNoCostAhead_WhateverThePenalties()
+        public void EvaluatePurchase_IsInert_WithNoCostAhead()
         {
             var snap = ClickReservationSnapshot.Inert(Now);
-            snap.Funds = ClickReservation.Compose(StockPool.Funds, false, 20000, 0, 20000, 1e9);
+            snap.Funds = ClickReservation.Compose(StockPool.Funds, false, 20000, 0, 20000);
             Assert.False(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 19000).Refused);
             Assert.False(ClickReservation.EvaluatePurchase(ClickReservationSnapshot.Inert(Now), StockPool.Reputation, 1e6).Refused);
         }
@@ -211,7 +217,7 @@ namespace Parsek.Tests
         public void EvaluatePurchase_APlainShortageStaysStocks()
         {
             var snap = ClickReservationSnapshot.Inert(Now);
-            snap.Funds = ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 20000, 50000);
+            snap.Funds = ClickReservation.Compose(StockPool.Funds, true, 20000, 0, 20000);
             // Stock refuses 25k itself (live 20k): Parsek does not.
             Assert.False(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 25000).Refused);
         }
@@ -220,7 +226,7 @@ namespace Parsek.Tests
         public void EvaluatePurchase_AllowsWhatTheSpendableCovers()
         {
             var snap = ClickReservationSnapshot.Inert(Now);
-            snap.Funds = ClickReservation.Compose(StockPool.Funds, true, 80000, 0, 80000, 50000);
+            snap.Funds = ClickReservation.Compose(StockPool.Funds, true, 30000, 0, 80000);
             Assert.False(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 30000).Refused);
             Assert.True(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 30001).Refused);
         }
@@ -236,46 +242,9 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void InverseLerp_IsUnitysClampedForm()
+        public void DeclineEffect_ChargesRepLossDeclined()
         {
-            Assert.Equal(0.5, ClickReservation.InverseLerp(100, 300, 200), 9);
-            Assert.Equal(0.0, ClickReservation.InverseLerp(100, 300, 50), 9);
-            Assert.Equal(1.0, ClickReservation.InverseLerp(100, 300, 900), 9);
-            Assert.Equal(0.0, ClickReservation.InverseLerp(100, 100, 900), 9);
-            // No deadline (0): stock's cancel penalty is the advance.
-            Assert.Equal(0.0, ClickReservation.InverseLerp(100, 0, 900), 9);
-        }
-
-        [Fact]
-        public void EffectOf_Accept_PaysTheAdvanceAndReservesThePenalties()
-        {
-            var m = new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000, ReputationFailure = 10 };
-            var e = ClickReservation.EffectOf(ContractClick.Accept, m, Now, 1, 0, false);
-            Assert.Equal(5000.0, e.FundsDelta, 6);
-            Assert.Equal(30000.0, e.FundsAddedReserve, 6);
-            Assert.Equal(ClickReservation.CurvedLoss(10, 0), e.ReputationAddedReserve, 6);
-            Assert.True(e.ReputationAddedReserve > 9.5 && e.ReputationAddedReserve < 10.5);
-        }
-
-        [Fact]
-        public void EffectOf_Cancel_ChargesTheStockLerpAndReleasesItsOwnReserve()
-        {
-            var m = new ContractMoney
-            {
-                FundsAdvance = 5000, FundsFailure = 25000, ReputationFailure = 21, DateAccepted = 0, DateDeadline = 2000,
-            };
-            var e = ClickReservation.EffectOf(ContractClick.Cancel, m, Now, 1, 0, true);
-            // t = 0.5: funds Lerp(5k, 25k) = 15k; reputation Lerp(1, 21) = 11 (curved).
-            Assert.Equal(-15000.0, e.FundsDelta, 6);
-            Assert.Equal(-25000.0, e.FundsAddedReserve, 6);
-            Assert.Equal(-ClickReservation.CurvedLoss(11, 0), e.ReputationDelta, 6);
-            Assert.Equal(-ClickReservation.CurvedLoss(21, 0), e.ReputationAddedReserve, 6);
-        }
-
-        [Fact]
-        public void EffectOf_Decline_ChargesRepLossDeclined()
-        {
-            var e = ClickReservation.EffectOf(ContractClick.Decline, default(ContractMoney), Now, 3, 0, false);
+            var e = ClickReservation.DeclineEffect(3, 0);
             Assert.Equal(-ClickReservation.CurvedLoss(3, 0), e.ReputationDelta, 6);
             Assert.Equal(0.0, e.FundsDelta, 6);
         }
@@ -289,59 +258,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EvaluateContractClick_AcceptThatDigsIntoTheReserveIsRefused()
-        {
-            var accept = ClickReservation.EffectOf(ContractClick.Accept,
-                new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000 }, Now, 1, 0, false);
-            var r = ClickReservation.EvaluateContractClick(Snap(20000, true), accept);
-            Assert.True(r.Refused);
-            Assert.Equal(StockPool.Funds, r.Pool);
-            Assert.Equal(5000.0, r.Shortfall, 6); // 20k + 5k - 30k = -5k, below min(0, 20k)
-            var small = ClickReservation.EffectOf(ContractClick.Accept,
-                new ContractMoney { FundsAdvance = 5000, FundsFailure = 10000 }, Now, 1, 0, false);
-            Assert.False(ClickReservation.EvaluateContractClick(Snap(20000, true), small).Refused);
-        }
-
-        [Fact]
-        public void EvaluateContractClick_AClickThatImprovesAShortPoolIsNeverRefused()
-        {
-            // Spendable -30k (L1.2). Cancelling the open contract releases its 50k reserve
-            // and charges at most its fail penalty: the pool improves.
-            var m = new ContractMoney { FundsAdvance = 10000, FundsFailure = 50000, DateAccepted = 0, DateDeadline = 4000 };
-            var cancel = ClickReservation.EffectOf(ContractClick.Cancel, m, Now, 0, 0, true);
-            Assert.False(ClickReservation.EvaluateContractClick(Snap(-30000, true), cancel).Refused);
-            // An Accept whose advance pays its own reserve leaves a short pool where it was.
-            var even = ClickReservation.EffectOf(ContractClick.Accept,
-                new ContractMoney { FundsAdvance = 10000, FundsFailure = 10000 }, Now, 0, 0, false);
-            Assert.False(ClickReservation.EvaluateContractClick(Snap(-30000, true), even).Refused);
-            // One that adds more than it pays is refused.
-            var worse = ClickReservation.EffectOf(ContractClick.Accept,
-                new ContractMoney { FundsAdvance = 10000, FundsFailure = 20000 }, Now, 0, 0, false);
-            Assert.True(ClickReservation.EvaluateContractClick(Snap(-30000, true), worse).Refused);
-        }
-
-        [Fact]
-        public void EvaluateContractClick_ACancelWithoutTheReleaseCanBeRefused()
-        {
-            // A Cancel whose own reserve was not counted (no cost ahead for funds when it was
-            // built is not this case): a large cancel penalty on a pool with little room.
-            var m = new ContractMoney { FundsAdvance = 10000, FundsFailure = 50000, DateAccepted = 0, DateDeadline = 1000 };
-            var cancel = ClickReservation.EffectOf(ContractClick.Cancel, m, Now, 0, 0, false);
-            Assert.True(ClickReservation.EvaluateContractClick(Snap(20000, true), cancel).Refused);
-        }
-
-        [Fact]
         public void EvaluateContractClick_IsInert_WithNoCostAhead()
         {
-            var worse = ClickReservation.EffectOf(ContractClick.Accept,
-                new ContractMoney { FundsAdvance = 0, FundsFailure = 1e9, ReputationFailure = 1e6 }, Now, 1e6, 0, false);
+            var worse = ClickReservation.DeclineEffect(1e6, 0);
             Assert.False(ClickReservation.EvaluateContractClick(Snap(-30000, false, -50, false), worse).Refused);
         }
 
         [Fact]
         public void EvaluateContractClick_ADeclineIsRefusedOnlyByReputation()
         {
-            var decline = ClickReservation.EffectOf(ContractClick.Decline, default(ContractMoney), Now, 5, 0, false);
+            var decline = ClickReservation.DeclineEffect(5, 0);
             var r = ClickReservation.EvaluateContractClick(Snap(-30000, true, 2, true), decline);
             Assert.True(r.Refused);
             Assert.Equal(StockPool.Reputation, r.Pool);
@@ -376,7 +302,7 @@ namespace Parsek.Tests
         {
             var t = ReservationExplanation.ClickReserve();
             Assert.Equal("Reserved for later costs", t.Title);
-            Assert.Equal("Reserved for later costs and contract penalties, blocked by timeline.", t.Body);
+            Assert.Equal("Reserved for later costs, blocked by timeline.", t.Body);
             Assert.Equal("Needs 100,000 funds, 0 free.",
                 ReservationExplanation.ClickReservePurchaseDetail(StockPool.Funds, 100000, -30000));
             Assert.Equal("Short by 5.5 reputation.", ReservationExplanation.ClickReserveShortDetail(StockPool.Reputation, 5.5));
@@ -386,25 +312,12 @@ namespace Parsek.Tests
         [Fact]
         public void ReasonText_MissionControlClicksNameTheirOwnPenalty()
         {
-            // A refused Accept may find nothing reserved at all (the free pool is the whole
-            // live pool): the sentence names the contract's own failure penalty, never money held.
-            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline.",
-                ReservationExplanation.ContractAcceptReserve(StockPool.Funds));
-            Assert.Equal("Failure penalty is more than free reputation, blocked by timeline.",
-                ReservationExplanation.ContractAcceptReserve(StockPool.Reputation));
-            Assert.Equal("Funds are already short and the failure penalty is more than the advance, blocked by timeline.",
-                ReservationExplanation.ContractAcceptReserve(StockPool.Funds, true));
-            Assert.Equal("Reputation is already short and the failure penalty adds to it, blocked by timeline.",
-                ReservationExplanation.ContractAcceptReserve(StockPool.Reputation, true));
-            Assert.Equal("Decline penalty would spend reputation reserved for later costs and contract penalties, blocked by timeline.",
+            Assert.Equal("Decline penalty would spend reputation reserved for later costs, blocked by timeline.",
                 ReservationExplanation.ContractDeclineReserve(StockPool.Reputation));
-            Assert.Equal("Cancel penalty would spend funds reserved for later costs and contract penalties, blocked by timeline.",
-                ReservationExplanation.ContractCancelReserve(StockPool.Funds, false));
-            Assert.Equal("Cancel penalties would spend funds reserved for later costs and contract penalties, blocked by timeline.",
-                ReservationExplanation.ContractCancelReserve(StockPool.Funds, true));
-            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 2,500 funds.",
-                ClickReservationGate.ContractReason(new ContractClickRefusal
-                    { Refused = true, Pool = StockPool.Funds, Shortfall = 2500 }, ContractClick.Accept));
+            Assert.Equal("Decline penalty would spend reputation reserved for later costs, blocked by timeline. "
+                + "Short by 2.5 reputation.",
+                ClickReservationGate.DeclineReason(new ContractClickRefusal
+                    { Refused = true, Pool = StockPool.Reputation, Shortfall = 2.5 }));
         }
 
         // ------------------------------------------------------------------ the gate over the ledger
@@ -414,7 +327,7 @@ namespace Parsek.Tests
         {
             Ledger.AddAction(FundsSeed(120000));
             Ledger.AddAction(Earn("e", 500, 1000));
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000, ReputationNominal = 10 });
+            Ledger.AddAction(OpenAccept("y", 400, 50000f));
             liveFunds = 121000;
             var snap = ClickReservationGate.Current();
             Assert.False(snap.AnyCostAhead);
@@ -428,7 +341,6 @@ namespace Parsek.Tests
             Ledger.AddAction(FundsSeed(120000));
             Ledger.AddAction(Upgrade("up", 500, 100000));
             liveFunds = 20000;
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
             Assert.False(ClickReservationGate.Current().AnyCostAhead);
             Assert.Equal(0, ClickReservationGate.ProbeCount);
         }
@@ -436,42 +348,45 @@ namespace Parsek.Tests
         [Fact]
         public void Gate_L12_ThePurchaseIsRefusedAndTheReasonNamesTheNumbers()
         {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000, ReputationNominal = 0 });
+            L12LedgerUnpatched();
             var snap = ClickReservationGate.Current();
             Assert.True(snap.Funds.CostAhead);
             Assert.Equal(20000.0, snap.Funds.Target, 3);
-            Assert.Equal(50000.0, snap.Funds.OpenRes, 3);
-            Assert.Equal(-30000.0, snap.Funds.Spendable, 3);
-            Assert.Equal(1, snap.OpenContractsCounted);
+            Assert.Equal(20000.0, snap.Funds.Spendable, 3);
+            Assert.DoesNotContain("openRes", snap.Describe());
+            Assert.DoesNotContain("openContracts", snap.Describe());
 
-            var r = ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 10000, "test upgrade");
+            var r = ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 25000, "test upgrade");
             Assert.True(r.Refused);
             Assert.Contains(logLines, l => l.Contains("[ClickReserve]") && l.Contains("Purchase refused")
                 && l.Contains("test upgrade"));
-            Assert.Equal("Reserved for later costs and contract penalties, blocked by timeline. Needs 10,000 funds, 0 free.",
+            Assert.Equal("Reserved for later costs, blocked by timeline. Needs 25,000 funds, 20,000 free.",
                 ClickReservationGate.PurchaseReason(r));
         }
 
         [Fact]
-        public void Gate_WithoutAnOpenContract_TheTargetIsSpendable()
+        public void Gate_TheTargetIsSpendable()
         {
             L12Ledger();
             Assert.False(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 20000, "t").Refused);
         }
 
+        // Owner ruling 2026-12-09: an open Active contract's fail penalty is not held. Two
+        // committed accepts with no resolution on the ledger and fail penalties far above the
+        // pool leave the spendable at the target and refuse no purchase the target covers.
         [Fact]
-        public void Gate_AContractWithACommittedOutcomeIsNotCountedTwice()
+        public void Gate_OpenActiveContractsWithBigPenalties_HoldNothing()
         {
             L12Ledger();
-            Ledger.AddAction(Complete("y", 3000));
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
-            open.Add(new OpenContractPenalty { Key = "z", Funds = 7000 });
+            Ledger.AddAction(OpenAccept("y", 400, 50000f));
+            Ledger.AddAction(OpenAccept("z", 450, 65000f));
+            liveFunds = 20000;
             var snap = ClickReservationGate.Current();
-            Assert.Equal(7000.0, snap.Funds.OpenRes, 3);
-            Assert.Equal(1, snap.OpenContractsCounted);
-            Assert.True(snap.CountedContractKeys.Contains("z"));
-            Assert.False(snap.CountedContractKeys.Contains("y"));
+            Assert.True(snap.Funds.CostAhead);
+            Assert.Equal(20000.0, snap.Funds.Spendable, 3);
+            Assert.False(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 20000, "upgrade").Refused);
+            Assert.False(LaunchReservation.EvaluateLaunchNow(19999).Refused);
+            Assert.Equal(0, dialogCount);
         }
 
         [Fact]
@@ -509,12 +424,12 @@ namespace Parsek.Tests
         [Fact]
         public void Gate_ReplayBypassesEveryDecision()
         {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
+            L12LedgerUnpatched();
+            Assert.True(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 25000, "before").Refused);
             GameStateRecorder.IsReplayingActions = true;
             try
             {
-                Assert.False(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 10000, "t").Refused);
+                Assert.False(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 25000, "t").Refused);
             }
             finally
             {
@@ -527,23 +442,22 @@ namespace Parsek.Tests
         [Fact]
         public void Gate_AFaultFailsOpenToTheInertSnapshot_AndWarns()
         {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
-            Assert.True(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 10000, "before").Refused);
+            L12LedgerUnpatched();
+            Assert.True(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 25000, "before").Refused);
             ClickReservationGate.SnapshotFaultForTesting = () => { throw new InvalidOperationException("boom"); };
             var snap = ClickReservationGate.Current();
             Assert.False(snap.AnyCostAhead);
-            Assert.False(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 10000, "during").Refused);
-            Assert.False(LaunchReservation.EvaluateLaunchNow(15000).Refused);
+            Assert.False(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 25000, "during").Refused);
+            Assert.False(LaunchReservation.EvaluateLaunchNow(25000).Refused);
             // The Mission Control backstops read the same snapshot: no refusal, no dialog.
             dialogCount = 0;
-            Assert.Null(ClickReservationGate.InputFor(new ContractMoney { FundsFailure = 1e9 }, snap, 1.0).Snapshot.AnyCostAhead
+            Assert.Null(ClickReservationGate.InputFor(snap, 1.0).Snapshot.AnyCostAhead
                 ? (object)"refusing" : null);
             Assert.Equal(0, dialogCount);
             Assert.Contains(logLines, l => l.Contains("[ClickReserve]") && l.Contains("[WARN]")
                 && l.Contains("failing open") && l.Contains("boom"));
             ClickReservationGate.SnapshotFaultForTesting = null;
-            Assert.True(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 10000, "after").Refused);
+            Assert.True(ClickReservationGate.EvaluatePurchaseNow(StockPool.Funds, 25000, "after").Refused);
         }
 
         // ------------------------------------------------------------------ Mission Control
@@ -551,68 +465,60 @@ namespace Parsek.Tests
         private static CommittedFutureIndex EmptyIndex() =>
             CommittedFutureIndex.Build(new GameAction[0], id => false, id => null, null);
 
-        private static ContractReserveInput Input(ClickReservationSnapshot snap, ContractMoney money) =>
-            ClickReservationGate.InputFor(money, snap, 1.0);
+        private static ContractReserveInput Input(ClickReservationSnapshot snap) =>
+            ClickReservationGate.InputFor(snap, 1.0);
+
+        // Owner ruling 2026-12-09: Accept only pays an advance, so a fail penalty of any size
+        // never refuses it, whether the pool has room, none at all, or is already short. The
+        // reservation input carries no contract money at all.
+        [Fact]
+        public void McDecide_AnAcceptWithAHugeFailPenalty_IsNotRefused()
+        {
+            foreach (var snap in new[] { Snap(20000, true), Snap(70813, true), Snap(-10000, true) })
+            {
+                var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
+                    ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, Input(snap));
+                Assert.False(MissionControlStockAnnotation.BlocksAccept(d));
+                Assert.False(d.Blocked);
+                Assert.Equal(StockUiDecorationKind.None, d.Kind);
+                dialogCount = 0;
+                Assert.True(ContractAcceptPatch.ShouldAllowAccept("c1", "Orbit Kerbin", Contract.State.Offered, false, false));
+                Assert.Equal(0, dialogCount);
+                Assert.True(ContractConfiguratorCompat.FilterCanAccept(true, d, false));
+            }
+        }
+
+        // Owner ruling 2026-12-09: a Cancel's charge lands on the pool like a failure and the
+        // walk floors it into debt (design 3.13 part 4), so the reservation never refuses one,
+        // even on a pool already short.
+        [Fact]
+        public void McDecide_ACancelIsNeverRefusedForItsPenalty()
+        {
+            foreach (var snap in new[] { Snap(20000, true), Snap(0, true, 0, true), Snap(-30000, true, -5, true) })
+            {
+                var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Active,
+                    ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, Input(snap));
+                Assert.False(MissionControlStockAnnotation.BlocksCancel(d));
+                Assert.False(d.Blocked);
+                dialogCount = 0;
+                Assert.True(ContractCancelPatch.ShouldAllowCancel("c1", "Orbit Kerbin"));
+                Assert.Equal(0, dialogCount);
+            }
+        }
 
         [Fact]
-        public void McDecide_ARefusedAcceptIsAContractReserveBlock_NeverMarked()
+        public void McDecide_ARefusedDeclineLeavesAcceptOpen()
         {
-            var money = new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000 };
             var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
                 ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
-                Input(Snap(20000, true), money));
+                Input(Snap(20000, true, 0.5, true)));
             Assert.Equal(StockUiDecorationKind.ContractReserve, d.Kind);
             Assert.True(d.Blocked);
             Assert.False(d.Marked);
-            Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
-            Assert.False(MissionControlStockAnnotation.BlocksDecline(d));
-            Assert.Equal(MissionControlStockAnnotation.SlotDetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
-            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 5,000 funds.",
-                d.Why);
-        }
-
-        [Fact]
-        public void McDecide_AnAcceptWithNothingReserved_NamesItsOwnPenalty()
-        {
-            // The case that read wrong in play: 70,813 funds all free, no Active contract, a
-            // committed cost ahead; the offer pays 31,429 up front and fails for 135,000.
-            // 70,813 + 31,429 - 135,000 = -32,758.
-            var money = new ContractMoney { FundsAdvance = 31429, FundsFailure = 135000 };
-            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
-                Input(Snap(70813, true), money));
-            Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
-            Assert.Equal("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 32,758 funds.",
-                d.Why);
-            Assert.DoesNotContain(ReservationExplanation.ClickReserve().Body, d.Why);
-        }
-
-        [Fact]
-        public void McDecide_AnAcceptIntoAnAlreadyShortPool_SaysSo()
-        {
-            // Spendable already below 0: Accept is refused whenever the penalty is above the
-            // advance, and the shortfall is penalty - advance, not the gap to free funds.
-            var money = new ContractMoney { FundsAdvance = 5000, FundsFailure = 6000 };
-            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
-                Input(Snap(-10000, true), money));
-            Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
-            Assert.Equal("Funds are already short and the failure penalty is more than the advance, blocked by timeline. "
-                + "Short by 1,000 funds.", d.Why);
-        }
-
-        [Fact]
-        public void McDecide_AcceptAndDeclineBothRefused_GiveBothReasons()
-        {
-            var money = new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000 };
-            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
-                Input(Snap(20000, true, 0.5, true), money));
-            Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
+            Assert.False(MissionControlStockAnnotation.BlocksAccept(d));
             Assert.True(MissionControlStockAnnotation.BlocksDecline(d));
-            Assert.Equal(MissionControlStockAnnotation.DetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
-            Assert.StartsWith("Failure penalty is more than free funds plus the advance, blocked by timeline. Short by 5,000 funds. "
-                + "Decline penalty would spend reputation reserved for later costs and contract penalties, blocked by timeline. Short by ",
+            Assert.Equal(MissionControlStockAnnotation.DeclineDetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
+            Assert.StartsWith("Decline penalty would spend reputation reserved for later costs, blocked by timeline. Short by ",
                 d.Why);
             Assert.EndsWith(" reputation.", d.Why);
         }
@@ -620,8 +526,7 @@ namespace Parsek.Tests
         [Fact]
         public void McDecide_IsUnchangedWithNoCostAheadOrNoInput()
         {
-            var money = new ContractMoney { FundsAdvance = 0, FundsFailure = 1e9, ReputationFailure = 1e5 };
-            foreach (var input in new[] { null, Input(ClickReservationSnapshot.Inert(Now), money) })
+            foreach (var input in new[] { null, Input(ClickReservationSnapshot.Inert(Now)) })
             {
                 foreach (var state in new[] { Contract.State.Offered, Contract.State.Active })
                 {
@@ -634,46 +539,25 @@ namespace Parsek.Tests
             }
         }
 
-        // Review of c86c5b9 (obs 2): stock first, as for purchases. A click stock itself
+        // Review of c86c5b9 (obs 2): stock first, as for purchases. A Decline stock itself
         // refuses gets no Parsek heading or reason, and its backstop leaves it to stock.
         [Fact]
-        public void McDecide_AClickStockRefusesIsLeftToStock()
+        public void McDecide_ADeclineStockRefusesIsLeftToStock()
         {
-            var money = new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000, ReputationFailure = 10,
-                DateAccepted = 0, DateDeadline = 4000 };
-            var stockRefusesAccept = Input(Snap(20000, true, 0.5, true), money);
-            stockRefusesAccept.StockAllowsAccept = false;
+            var stockRefusesDecline = Input(Snap(20000, true, 0.5, true));
+            stockRefusesDecline.StockAllowsDecline = false;
             var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k", Contract.State.Offered,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, stockRefusesAccept);
-            Assert.False(MissionControlStockAnnotation.BlocksAccept(d));
-            Assert.True(MissionControlStockAnnotation.BlocksDecline(d)); // stock allows Decline: still refused
-            Assert.True(ContractAcceptPatch.ShouldAllowAccept("k", "K", Contract.State.Offered, false, false,
-                double.PositiveInfinity, stockRefusesAccept));
-
-            var stockRefusesBoth = Input(Snap(20000, true, 0.5, true), money);
-            stockRefusesBoth.StockAllowsAccept = false;
-            stockRefusesBoth.StockAllowsDecline = false;
-            d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k", Contract.State.Offered,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, stockRefusesBoth);
+                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, stockRefusesDecline);
             Assert.False(d.Blocked);
             Assert.Equal(StockUiDecorationKind.None, d.Kind);
             Assert.Equal("stock text", MissionControlStockAnnotation.ComposeDetailText("stock text", d));
             dialogCount = 0;
-            Assert.True(ContractDeclinePatch.ShouldAllowDecline("k", "K", stockRefusesBoth));
+            Assert.True(ContractDeclinePatch.ShouldAllowDecline("k", "K", stockRefusesDecline));
             Assert.Equal(0, dialogCount);
-
-            var stockRefusesCancel = Input(Snap(5000, true), money);
-            stockRefusesCancel.StockAllowsCancel = false;
-            d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k", Contract.State.Active,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, stockRefusesCancel);
-            Assert.False(MissionControlStockAnnotation.BlocksCancel(d));
-            Assert.True(ContractCancelPatch.ShouldAllowCancel("k", "K", stockRefusesCancel));
-            // The same inputs with stock allowing are refused (the cells above are not vacuous).
-            var allowed = Input(Snap(5000, true), money);
-            Assert.True(MissionControlStockAnnotation.BlocksCancel(MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k",
-                Contract.State.Active, ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, allowed)));
-            Assert.True(MissionControlStockAnnotation.BlocksAccept(MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k",
-                Contract.State.Offered, ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, allowed)));
+            // The same inputs with stock allowing are refused (the cell above is not vacuous).
+            Assert.True(MissionControlStockAnnotation.BlocksDecline(MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k",
+                Contract.State.Offered, ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
+                Input(Snap(20000, true, 0.5, true)))));
         }
 
         [Fact]
@@ -685,7 +569,7 @@ namespace Parsek.Tests
             }, id => false, id => null, null);
             var d = MissionControlStockAnnotation.Decide(index, Now, "c1", Contract.State.Offered,
                 ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
-                Input(Snap(20000, true), new ContractMoney { FundsFailure = 1e9 }));
+                Input(Snap(20000, true)));
             Assert.Equal(StockUiDecorationKind.ContractAccept, d.Kind);
             Assert.Equal(StockUiReserveButtons.None, d.ReserveButtons);
         }
@@ -695,7 +579,7 @@ namespace Parsek.Tests
         {
             var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
                 ReservationExplanation.DefaultDateFormatter, null, true, double.PositiveInfinity,
-                Input(Snap(20000, true), new ContractMoney { FundsFailure = 1e9 }));
+                Input(Snap(20000, true)));
             Assert.False(d.Blocked);
         }
 
@@ -704,31 +588,18 @@ namespace Parsek.Tests
         {
             var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Offered,
                 ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
-                Input(Snap(1e9, false, 0.5, true), default(ContractMoney)));
+                Input(Snap(1e9, false, 0.5, true)));
             Assert.Equal(StockUiDecorationKind.ContractReserve, d.Kind);
             Assert.False(MissionControlStockAnnotation.BlocksAccept(d));
             Assert.True(MissionControlStockAnnotation.BlocksDecline(d));
             Assert.Equal(MissionControlStockAnnotation.DeclineDetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
-            Assert.StartsWith("Decline penalty would spend reputation reserved for later costs and contract penalties, "
+            Assert.StartsWith("Decline penalty would spend reputation reserved for later costs, "
                 + "blocked by timeline. Short by ", d.Why);
             bool accept, decline, cancel;
             MissionControlStockAnnotation.GreyedButtons(d, out accept, out decline, out cancel);
             Assert.False(accept);
             Assert.True(decline);
             Assert.False(cancel);
-        }
-
-        [Fact]
-        public void McDecide_ARefusedCancelGreysCancel()
-        {
-            var m = new ContractMoney { FundsAdvance = 10000, FundsFailure = 50000, DateAccepted = 0, DateDeadline = 1000 };
-            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "c1", Contract.State.Active,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, Input(Snap(20000, true), m));
-            Assert.Equal(StockUiDecorationKind.ContractReserve, d.Kind);
-            Assert.True(MissionControlStockAnnotation.BlocksCancel(d));
-            Assert.Equal(MissionControlStockAnnotation.CancelDetailHeading, MissionControlStockAnnotation.DetailHeadingFor(d));
-            Assert.StartsWith("Cancel penalty would spend funds reserved for later costs and contract penalties, "
-                + "blocked by timeline. Short by ", d.Why);
         }
 
         [Fact]
@@ -742,7 +613,7 @@ namespace Parsek.Tests
             Assert.True(slots.BlocksNewAcceptNow);
             var d = MissionControlStockAnnotation.Decide(index, Now, "c1", Contract.State.Offered,
                 ReservationExplanation.DefaultDateFormatter, slots, false, double.PositiveInfinity,
-                Input(Snap(1e9, false, 0.5, true), default(ContractMoney)));
+                Input(Snap(1e9, false, 0.5, true)));
             Assert.Equal(StockUiDecorationKind.ContractSlot, d.Kind);
             Assert.True(MissionControlStockAnnotation.BlocksAccept(d));
             Assert.True(MissionControlStockAnnotation.BlocksDecline(d));
@@ -753,33 +624,28 @@ namespace Parsek.Tests
         public void McBackstops_PairWithTheGreyedButtons_OverAGrid()
         {
             // Pairing rule: each backstop refuses exactly when the decision greys its button.
-            var moneys = new[]
-            {
-                new ContractMoney { FundsAdvance = 0, FundsFailure = 0 },
-                new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000, ReputationFailure = 10 },
-                new ContractMoney { FundsAdvance = 10000, FundsFailure = 50000, ReputationFailure = 30, DateAccepted = 0, DateDeadline = 4000 },
-            };
+            var repLosses = new[] { 0.0, 1.0, 8.0 };
             var snaps = new[]
             {
                 Snap(20000, true, 3, true), Snap(-30000, true, -5, true), Snap(1e6, false, 0.5, true),
                 Snap(0, false), ClickReservationSnapshot.Inert(Now),
             };
             int cells = 0, refusals = 0;
-            foreach (var m in moneys)
+            foreach (var loss in repLosses)
             {
                 foreach (var s in snaps)
                 {
-                    var input = Input(s, m);
+                    var input = ClickReservationGate.InputFor(s, loss);
                     var offered = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k", Contract.State.Offered,
                         ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, input);
                     var active = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k", Contract.State.Active,
                         ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, input);
                     dialogCount = 0;
-                    bool acceptAllowed = ContractAcceptPatch.ShouldAllowAccept("k", "K", Contract.State.Offered, false, false,
-                        double.PositiveInfinity, input);
+                    bool acceptAllowed = ContractAcceptPatch.ShouldAllowAccept("k", "K", Contract.State.Offered, false, false);
                     bool declineAllowed = ContractDeclinePatch.ShouldAllowDecline("k", "K", input);
-                    bool cancelAllowed = ContractCancelPatch.ShouldAllowCancel("k", "K", input);
-                    Assert.Equal(MissionControlStockAnnotation.BlocksAccept(offered), !acceptAllowed);
+                    bool cancelAllowed = ContractCancelPatch.ShouldAllowCancel("k", "K");
+                    Assert.True(acceptAllowed);
+                    Assert.False(MissionControlStockAnnotation.BlocksAccept(offered));
                     Assert.Equal(MissionControlStockAnnotation.BlocksDecline(offered), !declineAllowed);
                     Assert.Equal(MissionControlStockAnnotation.BlocksCancel(active), !cancelAllowed);
                     int refused = (acceptAllowed ? 0 : 1) + (declineAllowed ? 0 : 1) + (cancelAllowed ? 0 : 1);
@@ -793,30 +659,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void McAcceptBackstop_ShowsTheSameReasonAsThePanel()
+        public void McDeclineBackstop_ShowsTheSameReasonAsThePanel()
         {
-            var money = new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000 };
-            var input = Input(Snap(20000, true), money);
+            var input = Input(Snap(20000, true, 0.5, true));
             var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k", Contract.State.Offered,
                 ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity, input);
-            Assert.False(ContractAcceptPatch.ShouldAllowAccept("k", "Orbit Kerbin", Contract.State.Offered, false, false,
-                double.PositiveInfinity, input));
-            Assert.Equal("Cannot accept \"Orbit Kerbin\"", dialogAction);
+            Assert.False(ContractDeclinePatch.ShouldAllowDecline("k", "Orbit Kerbin", input));
+            Assert.Equal("Cannot decline \"Orbit Kerbin\"", dialogAction);
             Assert.Equal(d.Why, dialogReason);
-            Assert.Contains(logLines, l => l.Contains("[ContractAcceptPatch]") && l.Contains("reserved for later costs"));
             var detail = MissionControlStockAnnotation.ComposeDetailText("stock text", d);
-            Assert.Contains(MissionControlStockAnnotation.SlotDetailHeading, detail);
+            Assert.Contains(MissionControlStockAnnotation.DeclineDetailHeading, detail);
             Assert.Contains(d.Why, detail);
-        }
-
-        [Fact]
-        public void McFilterCanAccept_ReadsTheReserveToo()
-        {
-            var d = MissionControlStockAnnotation.Decide(EmptyIndex(), Now, "k", Contract.State.Offered,
-                ReservationExplanation.DefaultDateFormatter, null, false, double.PositiveInfinity,
-                Input(Snap(20000, true), new ContractMoney { FundsAdvance = 5000, FundsFailure = 30000 }));
-            Assert.False(ContractConfiguratorCompat.FilterCanAccept(true, d, false));
-            Assert.True(ContractConfiguratorCompat.FilterCanAccept(true, d, true));
         }
 
         // ------------------------------------------------------------------ purchases
@@ -841,22 +694,21 @@ namespace Parsek.Tests
         [Fact]
         public void FacilityUpgradeBackstop_RefusesForTheReserve_AndOpensNoScope()
         {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
+            L12LedgerUnpatched();
             bool allowed = FacilityUpgradeSpendPatch.BlockOrOpenScope("SpaceCenter/Administration", null,
-                "SpaceCenter/Administration", true, 20000, 10000);
+                "SpaceCenter/Administration", true, 120000, 25000);
             Assert.False(allowed);
             Assert.Equal(1, dialogCount);
             Assert.Equal(ReservationExplanation.ClickReserve().Body, dialogReason);
-            Assert.Equal("Needs 10,000 funds, 0 free.", dialogDetail);
+            Assert.Equal("Needs 25,000 funds, 20,000 free.", dialogDetail);
         }
 
         [Fact]
         public void FacilityUpgradeBackstop_IsInertWithNoCostAhead()
         {
             Ledger.AddAction(FundsSeed(120000));
+            Ledger.AddAction(OpenAccept("y", 400, 500000f));
             liveFunds = 120000;
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 500000 });
             bool allowed = FacilityUpgradeSpendPatch.BlockOrOpenScope("SpaceCenter/Administration", null,
                 "SpaceCenter/Administration", true, 120000, 10000);
             Assert.True(allowed);
@@ -867,9 +719,9 @@ namespace Parsek.Tests
         [Fact]
         public void HireBackstopAndMark_ReadOneDecision()
         {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
-            KerbalHirePatch.HireCostProviderForTesting = () => 2000;
+            L12LedgerUnpatched();
+            double hireCost = 25000;
+            KerbalHirePatch.HireCostProviderForTesting = () => hireCost;
             var r = KerbalHirePatch.EvaluateHireReserveNow();
             Assert.True(r.Refused);
             var mark = ClickReservationGate.LayerPurchase(new StockUiDecoration
@@ -883,8 +735,7 @@ namespace Parsek.Tests
             Assert.True(KerbalHirePatch.TryRefuseHireReserve("Bob"));
             Assert.Equal("Cannot hire \"Bob\"", dialogAction);
 
-            open.Clear();
-            ClickReservationGate.Invalidate();
+            hireCost = 2000;
             Assert.False(KerbalHirePatch.EvaluateHireReserveNow().Refused);
             Assert.False(KerbalHirePatch.TryRefuseHireReserve("Bob"));
         }
@@ -895,7 +746,7 @@ namespace Parsek.Tests
             var refused = new PurchaseRefusal { Refused = true, Pool = StockPool.Funds, Cost = 800, Spendable = 100 };
             var d = StockUiPartPurchase.LayerReserve(new StockUiPartPurchase.Decision { PartName = "p", UT = double.NaN }, refused);
             Assert.True(d.Blocked);
-            Assert.Equal("Reserved for later costs and contract penalties, blocked by timeline. Needs 800 funds, 100 free.", d.Why);
+            Assert.Equal("Reserved for later costs, blocked by timeline. Needs 800 funds, 100 free.", d.Why);
             var committed = new StockUiPartPurchase.Decision { PartName = "p", Blocked = true, Why = "c", UT = 5 };
             Assert.Equal("c", StockUiPartPurchase.LayerReserve(committed, refused).Why);
         }
@@ -903,26 +754,24 @@ namespace Parsek.Tests
         [Fact]
         public void PartUpgrade_TheGreyedTooltipAndTheBackstopReadTheReserve()
         {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
+            L12LedgerUnpatched();
             GameStateRecorder.BypassEntryPurchaseAfterResearchProviderForTesting = () => false;
             StockUiPartUpgradePurchase.UnlockedInStockProviderForTesting = n => false;
-            var up = new PartUpgradeHandler.Upgrade { name = "ReactionWheelTorqueUpgrade", title = "Wheel", entryCost = 4000f };
+            var up = new PartUpgradeHandler.Upgrade { name = "ReactionWheelTorqueUpgrade", title = "Wheel", entryCost = 25000f };
 
             var d = StockUiPartUpgradePurchase.DecideLive(up);
             Assert.True(d.Blocked);
-            Assert.Equal("Reserved for later costs and contract penalties, blocked by timeline. Needs 4,000 funds, 0 free.", d.Why);
+            Assert.Equal("Reserved for later costs, blocked by timeline. Needs 25,000 funds, 20,000 free.", d.Why);
             Assert.True(StockUiPartUpgradePurchase.TryBlockPurchase(up, "test", showDialog: true));
             Assert.Equal("Cannot purchase \"Wheel\"", dialogAction);
             Assert.Equal(d.Why, dialogReason);
             Assert.Contains(logLines, l => l.Contains("[ClickReserve]") && l.Contains("part upgrade ReactionWheelTorqueUpgrade"));
 
-            // A free upgrade, an unlocked one, or no open penalty: nothing to refuse.
+            // A free upgrade, or one the spendable covers: nothing to refuse.
             Assert.False(StockUiPartUpgradePurchase.DecideLive(
                 new PartUpgradeHandler.Upgrade { name = "free", entryCost = 0f }).Blocked);
-            open.Clear();
-            ClickReservationGate.Invalidate();
-            Assert.False(StockUiPartUpgradePurchase.DecideLive(up).Blocked);
+            Assert.False(StockUiPartUpgradePurchase.DecideLive(
+                new PartUpgradeHandler.Upgrade { name = "cheap", title = "Cheap", entryCost = 4000f }).Blocked);
         }
 
         [Fact]
@@ -979,7 +828,7 @@ namespace Parsek.Tests
             {
                 double need = ClickReservation.CurvedLoss(committed, rep);
                 var snap = ClickReservationSnapshot.Inert(Now);
-                snap.Reputation = ClickReservation.Compose(StockPool.Reputation, true, rep, need, rep, 0);
+                snap.Reputation = ClickReservation.Compose(StockPool.Reputation, true, rep, need, rep);
                 // Coarse below the boundary, every unit across it (where the raw and the
                 // curved comparison disagree); the curve costs one step per unit of loss.
                 double top = Math.Floor(snap.Reputation.Spendable);
@@ -1022,7 +871,6 @@ namespace Parsek.Tests
             StrategyReservationGate.ActiveStrategyIdsProviderForTesting = () => new List<string>();
             StrategyReservationGate.SlotLimitProviderForTesting = () => 5;
             StrategyReservationGate.SetupCostsProviderForTesting = id => new double[] { 1e9, 1e9, 1e9 };
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 1e9, ReputationNominal = 1e3 });
             ReservationText text;
             Assert.False(StrategyReservationGate.TryRefuseActivation("any", true, out text));
         }
@@ -1036,7 +884,7 @@ namespace Parsek.Tests
             Assert.False(LaunchReservation.LaunchTestResult(true, refused));
             Assert.True(LaunchReservation.LaunchTestResult(true, default(PurchaseRefusal)));
             Assert.False(LaunchReservation.LaunchTestResult(false, default(PurchaseRefusal)));
-            Assert.Equal("Not enough funds.\n\nReserved for later costs and contract penalties, blocked by timeline. "
+            Assert.Equal("Not enough funds.\n\nReserved for later costs, blocked by timeline. "
                 + "Needs 12,000 funds, 3,000 free.", LaunchReservation.ComposeWarningDescription("Not enough funds.", refused));
             Assert.Equal("stock", LaunchReservation.ComposeWarningDescription("stock", default(PurchaseRefusal)));
         }
@@ -1054,14 +902,11 @@ namespace Parsek.Tests
         [Fact]
         public void Launch_TheMarkAndTheBackstopReadOneDecision()
         {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
-            var r = LaunchReservation.EvaluateLaunchNow(15000);
+            L12LedgerUnpatched();
+            var r = LaunchReservation.EvaluateLaunchNow(25000);
             Assert.True(r.Refused);
             Assert.False(LaunchReservation.LaunchTestResult(true, r));
             Assert.False(LaunchReservation.LaunchButtonInteractable(true, r.Refused, false).Value);
-            open.Clear();
-            ClickReservationGate.Invalidate();
             var ok = LaunchReservation.EvaluateLaunchNow(15000);
             Assert.False(ok.Refused);
             Assert.True(LaunchReservation.LaunchTestResult(true, ok));
@@ -1076,9 +921,9 @@ namespace Parsek.Tests
             Assert.False(LaunchReservation.SiteButtonInteractable(true, true).Value);
             Assert.True(LaunchReservation.SiteButtonInteractable(false, true).Value);
             Assert.Null(LaunchReservation.SiteButtonInteractable(false, false));
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "y", Funds = 50000 });
-            var r = LaunchReservation.EvaluateLaunchNow(15000);
+            L12LedgerUnpatched();
+            var r = LaunchReservation.EvaluateLaunchNow(25000);
+            Assert.True(r.Refused);
             Assert.Equal(!LaunchReservation.LaunchTestResult(true, r), !LaunchReservation.SiteButtonInteractable(r.Refused, false).GetValueOrDefault(true));
         }
 
@@ -1105,128 +950,59 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ tooltip
 
         [Fact]
-        public void Tooltip_OpenPenaltiesGetTheirOwnLine_TotalMinusReservedStaysTheBar()
+        public void Tooltip_TotalMinusReservedIsTheBar()
         {
-            // Worked ruling L1.2: the bar shows 20k, the 50k penalty is more than the bar,
-            // so nothing is free (floored at 0, never a negative "Free").
-            string withOpen = CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0", 0, 50000);
-            Assert.Equal("Total: 120,000\nReserved: 100,000\nContract penalties: 50,000\nFree: 0", withOpen);
-            string without = CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0");
-            Assert.Equal("Total: 120,000\nReserved: 100,000", without);
-            Assert.Equal(without, CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0", 0, 0));
+            // Worked ruling L1.2: 120k on the ledger, a committed 100k upgrade, the bar shows 20k.
+            Assert.Equal("Total: 120,000\nReserved: 100,000",
+                CurrencyReservationOverlay.BuildTooltipFromLedger(120000, 20000, 20000, 20000, "N0"));
         }
 
         [Fact]
-        public void Tooltip_OwnersSteamCareer_LinesAddUpToTheBarAndTheRefusal()
+        public void OwnersSteamCareer_TheClickLimitIsTheBar()
         {
-            // The owner's career of 2026-12-09 (todo FUNDS-TOOLTIP-DOES-NOT-ADD-UP): ledger
-            // balance 248,321, later committed costs 169,981, bar 78,340, two open contracts'
-            // penalties 65,987, and the editor Launch refusal "Needs 16,159 funds, 12,353 free".
+            // The owner's career of 2026-12-09 (todo CONTRACT-PENALTY-HOLD-REMOVED): ledger
+            // balance 248,321, later committed costs 169,981, bar 78,340, and two open
+            // contracts whose fail penalties (65,987) used to be held, limiting clicks to 12,353.
+            // Only committed costs are reserved now: the click limit is the bar.
             string text = CurrencyReservationOverlay.BuildTooltipFromLedger(
                 runningBalance: 248321.0, available: 78340.004272461, minProjected: 78340.004272461,
-                displayed: 78340.004327774, format: "N0", debt: 0, openRes: 65987.2479929924);
-            Assert.Equal(
-                "Total: 248,321\nReserved: 169,981\nContract penalties: 65,987\nFree: 12,353", text);
+                displayed: 78340.004327774, format: "N0", debt: 0);
+            Assert.Equal("Total: 248,321\nReserved: 169,981", text);
+
+            var snap = ClickReservationSnapshot.Inert(Now);
+            snap.Funds = ClickReservation.Compose(StockPool.Funds, true, 78340.004272461, 0, 78340.004327774);
+            Assert.Equal(78340.004272461, snap.Funds.Spendable, 6);
+            Assert.False(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 70000).Refused);
+            Assert.False(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 16159).Refused);
+            Assert.False(ClickReservation.EvaluatePurchase(snap, StockPool.Funds, 78340).Refused);
         }
 
         // ------------------------------------------------------------------ Regenerate contracts
 
-        /// <summary>Advance 15k, no fail penalty, accepted at 0, deadline 4000: a cancel at
-        /// UT 1000 (t = 0.25) charges 11,250 funds and releases nothing.</summary>
-        private static ContractSystemRebuildContractsScopePatch.ActiveContract AdvanceOnly(string key) =>
-            new ContractSystemRebuildContractsScopePatch.ActiveContract(key, "Contract " + key,
-                new ContractMoney { FundsAdvance = 15000, FundsFailure = 0, DateAccepted = 0, DateDeadline = 4000 });
+        private static ContractSystemRebuildContractsScopePatch.ActiveContract Active(string key) =>
+            new ContractSystemRebuildContractsScopePatch.ActiveContract(key, "Contract " + key);
 
+        // Owner ruling 2026-12-09: Regenerate's cancels are not judged against the click
+        // reservation. With 20k spendable before a committed 100k upgrade it runs whatever
+        // the summed cancel penalties come to; only a committed resolution blocks it.
         [Fact]
-        public void RebuildReserve_JudgesTheSummedCancelPenaltiesOfEveryActiveContract()
+        public void Rebuild_IsAllowed_WhateverTheSummedCancelPenalties()
         {
-            ContractClickEffect summed;
-            var one = ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                Snap(20000, true), new[] { AdvanceOnly("a") }, Now, 1.0, out summed);
-            Assert.False(one.Refused);
-            Assert.Equal(-11250.0, summed.FundsDelta, 6);
-
-            var both = ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                Snap(20000, true), new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed);
-            Assert.True(both.Refused);
-            Assert.Equal(StockPool.Funds, both.Pool);
-            Assert.Equal(2500.0, both.Shortfall, 6); // 20k - 2 x 11,250
-            Assert.Equal(-22500.0, summed.FundsDelta, 6);
-
-            // Inert without a committed cost ahead, or with nothing to cancel.
-            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                Snap(20000, false), new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed).Refused);
-            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                ClickReservationSnapshot.Inert(Now), new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed).Refused);
-            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                Snap(20000, true), null, Now, 1.0, out summed).Refused);
-            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                null, new[] { AdvanceOnly("a") }, Now, 1.0, out summed).Refused);
-        }
-
-        [Fact]
-        public void RebuildReserve_ACountedContractReleasesItsOwnReserve()
-        {
-            // Spendable -30k with "big"'s 50k fail penalty counted. Cancelling a and b alone
-            // digs 22,500 deeper; with big cancelled too its 50k reserve is released (its own
-            // cancel charges 20k at t = 0.25), so the pool ends better than it started.
-            var big = new ContractSystemRebuildContractsScopePatch.ActiveContract("big", "Big",
-                new ContractMoney { FundsAdvance = 10000, FundsFailure = 50000, DateAccepted = 0, DateDeadline = 4000 });
-            var snap = Snap(-30000, true);
-            snap.CountedContractKeys.Add("big");
-            ContractClickEffect summed;
-
-            Assert.True(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                snap, new[] { AdvanceOnly("a"), AdvanceOnly("b") }, Now, 1.0, out summed).Refused);
-            Assert.False(ContractSystemRebuildContractsScopePatch.EvaluateRebuildReserve(
-                snap, new[] { AdvanceOnly("a"), AdvanceOnly("b"), big }, Now, 1.0, out summed).Refused);
-            Assert.Equal(-42500.0, summed.FundsDelta, 6);
-            Assert.Equal(-50000.0, summed.FundsAddedReserve, 6);
-        }
-
-        [Fact]
-        public void Rebuild_IsRefused_WhenTheSummedCancelPenaltiesSpendReservedFunds()
-        {
-            // L1.2: 20k spendable before a committed 100k upgrade. Each contract's own Cancel
-            // fits (11,250), so the Cancel button allows either one, but Regenerate cancels both.
             L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "a", Funds = 0 });
-            open.Add(new OpenContractPenalty { Key = "b", Funds = 0 });
-            var a = AdvanceOnly("a");
-            var b = AdvanceOnly("b");
-            var snap = ClickReservationGate.Current();
-            Assert.True(ContractCancelPatch.ShouldAllowCancel("a", "Contract a", Input(snap, a.Money)));
-            Assert.True(ContractCancelPatch.ShouldAllowCancel("b", "Contract b", Input(snap, b.Money)));
-            Assert.Equal(0, dialogCount);
+            var a = Active("a");
+            var b = Active("b");
+            Assert.True(ContractCancelPatch.ShouldAllowCancel("a", "Contract a"));
+            Assert.True(ContractCancelPatch.ShouldAllowCancel("b", "Contract b"));
 
             bool allowed = ContractSystemRebuildContractsScopePatch.ShouldAllowRebuildContracts(new[] { a, b });
 
-            Assert.False(allowed);
-            Assert.False(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
-            Assert.Equal(1, dialogCount);
-            Assert.Equal("Cannot regenerate contracts", dialogAction);
-            Assert.Equal("Cancel penalties would spend funds reserved for later costs and contract penalties, "
-                + "blocked by timeline. Short by 2,500 funds.",
-                dialogReason);
-            Assert.Equal("", dialogDetail);
-            Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
-                && l.Contains("blocking ContractSystem.RebuildContracts - the summed cancel penalties of 2 Active contract(s)")
-                && l.Contains("pool=Funds shortfall=2500") && l.Contains("fundsDelta=-22500"));
-        }
-
-        [Fact]
-        public void Rebuild_IsAllowed_WhenTheSummedCancelPenaltiesFitTheReservation()
-        {
-            L12Ledger();
-            open.Add(new OpenContractPenalty { Key = "a", Funds = 0 });
-
-            bool allowed = ContractSystemRebuildContractsScopePatch.ShouldAllowRebuildContracts(new[] { AdvanceOnly("a") });
-
             Assert.True(allowed);
             Assert.Equal(0, dialogCount);
+            Assert.False(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
             Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
                 && l.Contains("allowing ContractSystem.RebuildContracts - no Active contract has a committed resolution")
-                && l.Contains("their summed penalties fit the reservation (fundsDelta=-11250"));
+                && l.Contains("active=2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("summed cancel penalties"));
         }
     }
 }

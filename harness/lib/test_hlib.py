@@ -19606,7 +19606,8 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string BodyKey = "%s";' % hlib.CHEATTELEPORT_BODY_KEY, text)
         self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
         self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
-        self.assertEqual(("orbit",), hlib.CHEATTELEPORT_OPS)
+        self.assertEqual(("orbit", "orbit-direct"), hlib.CHEATTELEPORT_OPS)
+        self.assertIn('internal const string DirectOrbitOp = "%s";' % hlib.CHEATTELEPORT_DIRECT_OP, text)
         self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
                           hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY),
                          hlib.CHEATTELEPORT_ARG_KEYS)
@@ -19635,6 +19636,10 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn("FindPopupByName(CheatTeleportTestMode.ConfirmDialogName)", applier)
         self.assertIn("FindButtonByText(popup, CheatTeleportTestMode.ConfirmButton)", applier)
         self.assertIn("DialogGuiButtonOptionSelectedMethod.Invoke(button, null);", applier)
+        # op=orbit-direct: the same call with no scope, answered before the scope opens.
+        direct = applier.index("if (TestCommandCheatTeleport.IsDirect(opArg))")
+        self.assertLess(direct, applier.index("CheatTeleportPlayerScope.Open("))
+        self.assertIn("FlightGlobals.fetch.SetShipOrbit(", applier[direct:applier.index("CheatTeleportPlayerScope.Open(")])
 
     def test_the_verb_is_registered_on_every_axis(self):
         verb = hlib.CHEATTELEPORT_VERB
@@ -19662,6 +19667,10 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
                               v(0, {"op": "orbit", "body": "Kerbin", "sma": bad})[0])
         self.assertIn("cheatteleport-confirm-arg-invalid",
                       v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "confirm": "yes"})[0])
+        self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000"}))
+        self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "0"}))
+        self.assertIn("cheatteleport-confirm-arg-invalid",
+                      v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "1"})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
@@ -20472,7 +20481,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
         needs = text[text.index("internal static bool CheckNeedsTarget("):]
         needs = needs[:needs.index("}")]
         named = {"mapfocus": "MapFocus", "mapmenu": "MapMenu", "switch": "Switch", "cycle": "Cycle",
-                 "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab"}
+                 "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
+                 "ghostmenu": "GhostMenu"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)
