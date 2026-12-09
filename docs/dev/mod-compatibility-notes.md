@@ -146,6 +146,14 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   `Waterfall.ShaderLoader.GetShader`, no compile-time reference. The effects are written only when the
   lamp's level or, for a beam, the ghost's air density moves; reentry FX and ghost length skip
   `Waterfall_FX_` subtrees.
+  Waterfall shares each template's EFFECT node (the game database's own node) between every part
+  using the template, and a part whose TEMPLATE sets `overrideParentTransform` writes that name into
+  the shared node when it starts. A part with no override attaches under whatever name the last such
+  part wrote: the ground lights write `spotlight` into `waterfall-floodlight-1`, so the legacy
+  Illuminator Mk2 (`spotLight2`, model transform `Spot`) builds nothing until an Illuminator Mk2 v2
+  writes `Spot` back. The ghost reads that shared node at its build
+  (`WaterfallLightFxPlan.ResolveLiveParentName`), as a real part starting then would
+  (GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)
 

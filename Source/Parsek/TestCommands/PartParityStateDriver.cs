@@ -504,6 +504,7 @@ namespace Parsek.TestCommands
                     $"{(run.SeparatePart != null ? "'" + run.SeparatePart.partInfo?.name + "' pid=" + run.SeparatePart.persistentId.ToString(Ic) : "<not found>")} " +
                     $"node={run.SeparateNode}");
             }
+            PartParityWaterfallProbe.LogRealPart(wc.CaseId, part, "stowed");
             run.SignatureBefore = Signature(part, run.Option);
             run.ReachedBeforePress = run.Option.Action != null
                 && PartParityStateRules.StateReached(run.Option, Observe(part, run.Option, out _, out _));
@@ -1072,6 +1073,7 @@ namespace Parsek.TestCommands
             wc.Skin = PartParitySkinRules.NewProof(wc.SkinOption, wc.RealVariant, wc.Entry?.B9Modules);
             wc.Skin.Real = PartParityCaseAuthoring.LiveSkinName(part, wc.Skin, out string realMember);
             wc.SkinRealMember = realMember;
+            PartParityWaterfallProbe.LogRealPart(wc.CaseId, part, "prepare");
 
             ClassifyReal(wc, null, out List<Renderer> realShown, out List<Renderer> realHidden);
             run.ContextHidden = 0;
