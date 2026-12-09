@@ -659,7 +659,13 @@ namespace Parsek
         // committed-tree-attach + structural-mutation cleanup runs on the
         // Esc/Revert Discard path too.
 
-        private static bool QuicksaveExists(RewindPoint rp)
+        /// <summary>
+        /// Discard Re-fly step 8: the origin point's stored quicksave exists under either name
+        /// (<c>&lt;rpId&gt;.sfs.gz</c> or <c>&lt;rpId&gt;.sfs</c>). Steps 3-7 have already ended
+        /// the session, so a reader blind to the compressed name would end every Discard
+        /// Re-fly of a compressed point and then refuse the load.
+        /// </summary>
+        internal static bool QuicksaveExists(RewindPoint rp)
         {
             var override_ = DiscardReFlyQuicksaveExistsForTesting;
             if (override_ != null)
@@ -677,8 +683,7 @@ namespace Parsek
                 return false;
             try
             {
-                string abs = RewindInvoker.ResolveAbsoluteQuicksavePath(rp);
-                return !string.IsNullOrEmpty(abs) && File.Exists(abs);
+                return !string.IsNullOrEmpty(RewindInvoker.ResolveStoredQuicksavePath(rp));
             }
             catch (Exception ex)
             {

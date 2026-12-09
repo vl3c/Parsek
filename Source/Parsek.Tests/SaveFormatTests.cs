@@ -9,9 +9,10 @@ namespace Parsek.Tests
     /// <summary>
     /// The 1.0 save-format registry (<see cref="SaveFormat"/>): the pure classification, the
     /// upgrade-step lookup, the save-wide stamp, and the upgrade lane the recording gate, the
-    /// sidecar probes and the tree loader route an Upgradable stamp through. Nothing is
-    /// Upgradable today (every Current equals its Baseline), so the lane is exercised by raising a
-    /// format's current value through the test seam and registering a test step.
+    /// sidecar probes and the tree loader route an Upgradable stamp through. Besides the save-wide
+    /// stamp, the recording format and the PSK0 trajectory are Upgradable at 1 (their steps are
+    /// decode branches: a v1 recording keeps its own layout); every other lane is exercised by
+    /// raising a format's current value through the test seam and registering a test step.
     /// </summary>
     [Collection("Sequential")]
     public class SaveFormatTests : IDisposable
@@ -98,7 +99,7 @@ namespace Parsek.Tests
             Assert.Equal(Mission.CurrentSelectionSchemaGeneration, SaveFormat.MissionSelection.Current);
             Assert.Equal(SaveFormat.CurrentSaveFormat, SaveFormat.Save.Current);
 
-            // The 1.0 baseline (owner ruling 2026-11-04): today's values, so nothing is Upgradable.
+            // The 1.0 baseline (owner ruling 2026-11-04): never moves, whatever Current reaches.
             var baselines = SaveFormat.All.ToDictionary(f => f.Name, f => f.Baseline);
             Assert.Equal(1, baselines["save"]);
             Assert.Equal(1, baselines["recording-format"]);
@@ -236,7 +237,7 @@ namespace Parsek.Tests
         [InlineData(-1, null, "generation-older")]
         [InlineData(1, null, "generation-newer")]
         [InlineData(0, 0, null)]
-        [InlineData(0, -1, "format-version-mismatch")]
+        [InlineData(0, -2, "format-version-mismatch")]
         [InlineData(0, 1, "format-version-mismatch")]
         public void RecordingGate_Today_KeepsItsReasons(int generationOffset, int? formatOffset, string reason)
         {
@@ -249,6 +250,85 @@ namespace Parsek.Tests
             Assert.Equal(reason == null, ok);
             Assert.Equal(reason, actual);
             Assert.False(upgrade);
+        }
+
+        // ---------------------------------------------------------------- recording format 2 (layout steps)
+
+        // design-recorder-format-step.md 6.1 / 6.2: the recording format and the PSK0 trajectory
+        // move 1 -> 2 together, each through one registered decode-branch step (null delegate).
+        [Fact]
+        public void RecordingFormatAndTrajectory_AreAtTwo_WithOneDecodeBranchStepEach()
+        {
+            Assert.Equal(2, RecordingSchema.CurrentRecordingFormatVersion);
+            Assert.Equal(2, TrajectorySidecarBinary.CurrentBinaryVersion);
+            Assert.Equal(TrajectorySidecarV2.FormatVersion, TrajectorySidecarBinary.CurrentBinaryVersion);
+            foreach (SaveFormatInfo f in new[] { SaveFormat.RecordingFormat, SaveFormat.TrajectoryBinary })
+            {
+                Assert.Equal(1, SaveFormat.RegisteredStepCount(f));
+                Assert.True(SaveFormat.TryGetUpgradePath(f, 1, out List<SaveFormatUpgradeStep> path), f.Name);
+                SaveFormatUpgradeStep step = Assert.Single(path);
+                Assert.Equal(1, step.From);
+                Assert.Null(step.UpgradeNode);
+                Assert.False(string.IsNullOrEmpty(step.Description));
+            }
+        }
+
+        // design 6.3, row by row, on the new build (the first two columns of the table).
+        [Theory]
+        [InlineData(1, 1, true, true, null)]                      // Upgradable with a step: kept 1
+        [InlineData(2, 2, true, false, null)]                     // Current
+        [InlineData(3, 3, false, false, "format-version-mismatch")] // Newer
+        [InlineData(0, 0, false, false, "format-version-mismatch")] // pre-baseline / missing
+        public void RecordingGate_Table63(int metadata, int header, bool accepted, bool upgrade, string reason)
+        {
+            bool ok = RecordingStore.IsRecordingSchemaCompatible(metadata, Gen, out string actual, out bool needsUpgrade);
+            Assert.Equal(accepted, ok);
+            Assert.Equal(reason, actual);
+            Assert.Equal(upgrade, needsUpgrade);
+            Assert.Equal(accepted, TrajectorySidecarBinary.IsSupportedBinaryVersion(header));
+            Assert.Equal(accepted ? null : "format-version-mismatch",
+                TrajectorySidecarBinary.BuildUnsupportedReason(header, Gen));
+            if (accepted)
+                Assert.True(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(header, Gen, metadata, Gen));
+        }
+
+        // design 6.3: the disagreeing pairs (metadata 2 over a header-1 file, metadata 1 over a
+        // header-2 file) never agree, so neither file is read as the other layout.
+        [Fact]
+        public void RecordingGate_Table63_DisagreeingStampsNeverAgree()
+        {
+            Assert.False(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(1, Gen, 2, Gen));
+            Assert.False(RecordingSidecarStore.SidecarStampsAgreeWithMetadata(2, Gen, 1, Gen));
+            Assert.False(RecordingSidecarStore.IsAcceptableSidecarVersionLag(1, 2));
+            Assert.False(RecordingSidecarStore.IsAcceptableSidecarVersionLag(2, 1));
+            Assert.True(RecordingSidecarStore.IsAcceptableSidecarVersionLag(1, 1));
+            Assert.True(RecordingSidecarStore.IsAcceptableSidecarVersionLag(2, 2));
+        }
+
+        // A v1 recording loads through the registered step and keeps its own number: the step is
+        // a decode branch, so the node is unchanged and nothing logs an upgrade to 2.
+        [Fact]
+        public void LoadRecordingFrom_FormatOne_KeepsOne_AndLogsNoUpgrade()
+        {
+            ConfigNode recNode = RecordingNode("sf-v1");
+            recNode.SetValue("recordingFormatVersion", "1", true);
+            string before = recNode.ToString();
+
+            var rec = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(recNode, rec);
+
+            Assert.Equal(1, rec.RecordingFormatVersion);
+            Assert.Equal(Gen, rec.RecordingSchemaGeneration);
+            Assert.Equal(before, recNode.ToString());
+            Assert.DoesNotContain(logLines, l => l.Contains("[SaveFormat]") && l.Contains("Upgraded recording-format"));
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][SaveFormat]")
+                && l.Contains("Kept recording-format recording sf-v1 at 1 (current 2)")
+                && l.Contains("decode-branch step(s), no node change"));
+
+            // Written back as it was loaded: format 1, never relabelled.
+            var saved = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(saved, rec);
+            Assert.Equal("1", saved.GetValue("recordingFormatVersion"));
         }
 
         [Fact]

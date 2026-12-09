@@ -868,27 +868,16 @@ namespace Parsek
             List<uint> controllablePids,
             IReadOnlyList<(Vessel vessel, Recording rec)> pairs)
         {
-            var slots = new List<ChildSlot>();
-            var recIdToPid = new Dictionary<string, uint>(StringComparer.Ordinal);
-
-            int slotIndex = 0;
+            var pidPairs = new List<(uint vesselPid, Recording rec)>(pairs.Count);
             for (int i = 0; i < pairs.Count; i++)
             {
                 var (vessel, rec) = pairs[i];
-                if (vessel == null || rec == null) continue;
-                if (!controllablePids.Contains(vessel.persistentId)) continue;
-                if (string.IsNullOrEmpty(rec.RecordingId)) continue;
-
-                slots.Add(new ChildSlot
-                {
-                    SlotIndex = slotIndex++,
-                    OriginChildRecordingId = rec.RecordingId,
-                    Controllable = true,
-                    Disabled = false,
-                    DisabledReason = null
-                });
-                recIdToPid[rec.RecordingId] = vessel.persistentId;
+                if (vessel == null) continue;
+                pidPairs.Add((vessel.persistentId, rec));
             }
+            // The context carries the slot pid and layout resolvers built from these pairs
+            // (the layout one decides a plain or a compressed quicksave, ruling R10).
+            var slots = RewindPointAuthor.BuildSlotsFromRecordings(pidPairs, controllablePids, out var ctx);
 
             if (slots.Count < 2)
             {
@@ -897,12 +886,6 @@ namespace Parsek
                     $"produced only {slots.Count} entries (bp={bp.Id}); skipping RP");
                 return;
             }
-
-            var ctx = new RewindPointAuthorContext
-            {
-                RecordingResolver = recId =>
-                    recIdToPid.TryGetValue(recId ?? "", out var pid) ? (uint?)pid : null
-            };
 
             RewindPointAuthor.Begin(bp, slots, controllablePids, ctx);
         }

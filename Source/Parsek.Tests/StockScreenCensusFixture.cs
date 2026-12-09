@@ -373,7 +373,11 @@ namespace Parsek.Tests
             // A pad hop: the pad at launch, up, and back down near it at recovery.
             const double padLat = -0.097207;
             const double padLon = -74.557671;
-            var b = new RecordingBuilder(FlightName).WithRecordingId(FlightRecordingId);
+            // The committed fixture's flight was recorded at recording format 1 (the row layout)
+            // and keeps it: a committed recording is never re-encoded, so the builder that must
+            // reproduce its bytes stamps 1, not the format a new recording takes.
+            var b = new RecordingBuilder(FlightName).WithRecordingId(FlightRecordingId)
+                .WithFormatVersion(TrajectorySidecarBinary.V1FormatVersion);
             b.AddPoint(FlightStartUT, padLat, padLon, 68.5);
             b.AddPoint(FlightStartUT + 20, padLat, padLon, 900);
             b.AddPoint(FlightStartUT + 60, padLat - 0.001, padLon + 0.002, 1600);

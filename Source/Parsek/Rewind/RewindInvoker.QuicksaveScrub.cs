@@ -19,15 +19,56 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Copies the RP's quicksave from
-        /// <c>saves/&lt;save&gt;/Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> to
+        /// The point's stored quicksave (design-recorder-format-step.md 8.6.2): the logical
+        /// path of <see cref="ResolveAbsoluteQuicksavePath"/> resolved to the file on disk,
+        /// <c>&lt;rpId&gt;.sfs.gz</c> first, then <c>&lt;rpId&gt;.sfs</c>; null when neither
+        /// exists. Every existence check and read of a point's file goes through this.
+        /// </summary>
+        internal static string ResolveStoredQuicksavePath(RewindPoint rp)
+        {
+            if (rp == null || string.IsNullOrEmpty(rp.QuicksaveFilename))
+                return null;
+            if (ResolveAbsoluteQuicksavePathOverrideForTesting != null)
+                return RewindFileContainer.ResolveExisting(ResolveAbsoluteQuicksavePathOverrideForTesting(rp));
+            return RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename);
+        }
+
+        /// <summary>
+        /// The save folder the Re-Fly staging copy is written into (LoadGame reads only that
+        /// directory): the test save root when one is set
+        /// (<see cref="RecordingPaths.SaveRootOverrideForTesting"/>, null in the game), else
+        /// the install's <c>saves/&lt;folder&gt;</c>; null when the install paths are missing.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static string ResolveStagingSaveRoot(out bool rootSet, out bool folderSet)
+        {
+            string overrideRoot = RecordingPaths.SaveRootOverrideForTesting;
+            if (!string.IsNullOrEmpty(overrideRoot))
+            {
+                rootSet = true;
+                folderSet = true;
+                return overrideRoot;
+            }
+            string root = KSPUtil.ApplicationRootPath ?? "";
+            string saveFolder = HighLogic.SaveFolder ?? "";
+            rootSet = !string.IsNullOrEmpty(root);
+            folderSet = !string.IsNullOrEmpty(saveFolder);
+            if (!rootSet || !folderSet)
+                return null;
+            return Path.Combine(root, "saves", saveFolder);
+        }
+
+        /// <summary>
+        /// Copies (or, for a compressed point, expands) the RP's stored quicksave from
+        /// <c>saves/&lt;save&gt;/Parsek/RewindPoints/&lt;rpId&gt;.sfs[.gz]</c> to
         /// <c>saves/&lt;save&gt;/Parsek_Rewind_&lt;sessionId&gt;.sfs</c> (save
         /// root), because KSP's <c>GamePersistence.LoadGame(fileName, folder, ...)</c>
         /// does not accept subdirectory paths.
         /// <para>
         /// Returns the absolute temp path (for post-load deletion) and the
         /// base filename without the <c>.sfs</c> extension (to pass to
-        /// <c>LoadGame</c>). Throws on I/O failure.
+        /// <c>LoadGame</c>). Throws on I/O failure, and
+        /// <see cref="RewindFileDamagedException"/> for a damaged compressed quicksave.
         /// </para>
         /// </summary>
         internal static void CopyQuicksaveToSaveRoot(
@@ -37,32 +78,41 @@ namespace Parsek
             tempAbsolutePath = null;
             tempLoadName = null;
 
-            string sourceAbs = ResolveAbsoluteQuicksavePath(rp);
-            if (string.IsNullOrEmpty(sourceAbs) || !File.Exists(sourceAbs))
+            // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs; KSP loads only a
+            // plain file, so a compressed one is expanded into the temp.
+            string sourceAbs = ResolveStoredQuicksavePath(rp);
+            if (string.IsNullOrEmpty(sourceAbs))
             {
                 ParsekLog.Error(InvokeTag,
                     $"CopyQuicksaveToSaveRoot: source missing " +
-                    $"rp={rp?.RewindPointId} source='{sourceAbs ?? "<null>"}'");
+                    $"rp={rp?.RewindPointId} source='{ResolveAbsoluteQuicksavePath(rp) ?? "<null>"}'");
                 return;
             }
 
-            string root = KSPUtil.ApplicationRootPath ?? "";
-            string saveFolder = HighLogic.SaveFolder ?? "";
-            if (string.IsNullOrEmpty(root) || string.IsNullOrEmpty(saveFolder))
+            string saveRoot = ResolveStagingSaveRoot(out bool rootSet, out bool folderSet);
+            if (string.IsNullOrEmpty(saveRoot))
             {
                 ParsekLog.Error(InvokeTag,
                     $"CopyQuicksaveToSaveRoot: missing KSP paths " +
-                    $"rootSet={!string.IsNullOrEmpty(root)} saveSet={!string.IsNullOrEmpty(saveFolder)}");
+                    $"rootSet={rootSet} saveSet={folderSet}");
                 return;
             }
 
-            string saveRoot = Path.Combine(root, "saves", saveFolder);
             string tempName = "Parsek_Rewind_" + sessionId;
             string destAbs = Path.Combine(saveRoot, tempName + ".sfs");
 
-            File.Copy(sourceAbs, destAbs, overwrite: true);
+            // A damaged compressed file throws RewindFileDamagedException before the temp is
+            // written.
+            RewindFileStats expanded = RewindFileContainer.ExpandTo(sourceAbs, destAbs);
             tempAbsolutePath = destAbs;
             tempLoadName = tempName;
+            if (expanded.Compressed)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Info(InvokeTag,
+                    $"Rewind point expanded: rp={rp.RewindPointId} stored={expanded.StoredBytes.ToString(ic)} " +
+                    $"raw={expanded.RawBytes.ToString(ic)} crc=ok");
+            }
             ParsekLog.Verbose(InvokeTag,
                 $"CopyQuicksaveToSaveRoot: '{sourceAbs}' -> '{destAbs}' loadName='{tempName}'");
         }

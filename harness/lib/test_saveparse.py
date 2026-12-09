@@ -34,6 +34,7 @@ must NEVER read as "zero rows" (parsed=False, and with a block declared the
 evaluator raises a named mismatch).
 """
 
+import gzip
 import importlib.util
 import os
 import re
@@ -5397,6 +5398,28 @@ class RewindPointFileFacetTests(unittest.TestCase):
         self.assertEqual(2, obs["rewind"]["rewindPointFiles"])
         self.assertEqual(1, obs["rewind"]["unlistedRewindPointFiles"])
 
+    def test_compressed_point_files_are_counted_and_matched_by_either_suffix(self):
+        # design-recorder-format-step.md 8.6.3: a point is stored <rpId>.sfs.gz or
+        # <rpId>.sfs. A listing blind to .gz would pass rewindPointFiles = 0 (STR-3)
+        # vacuously after a revert stopped deleting the compressed file.
+        snap = saveparse.with_rewind_point_files(
+            self.snap, ["rp_b9_root.sfs.gz", "rp_gone.sfs.gz", "rp_old.sfs",
+                        "rp_crash.sfs.gz.tmp", "rp_x.gz"])
+        self.assertEqual(("rp_b9_root.sfs.gz", "rp_gone.sfs.gz", "rp_old.sfs"),
+                         snap.rewind_point_files)
+        self.assertEqual(("rp_gone.sfs.gz", "rp_old.sfs"),
+                         saveparse.unlisted_rewind_point_files(snap))
+        obs = saveparse.observed_structure_facets(snap)
+        self.assertEqual(3, obs["rewind"]["rewindPointFiles"])
+        self.assertEqual(2, obs["rewind"]["unlistedRewindPointFiles"])
+
+    def test_logical_name_of_a_stored_point_file(self):
+        self.assertEqual("rp_a.sfs", saveparse.rewind_point_file_logical_name("rp_a.sfs"))
+        self.assertEqual("rp_a.sfs", saveparse.rewind_point_file_logical_name("rp_a.sfs.gz"))
+        self.assertEqual("rp_a.SFS", saveparse.rewind_point_file_logical_name("rp_a.SFS.GZ"))
+        self.assertIsNone(saveparse.rewind_point_file_logical_name("rp_a.sfs.gz.tmp"))
+        self.assertIsNone(saveparse.rewind_point_file_logical_name("notes.txt"))
+
     def test_empty_listing_is_a_measured_zero(self):
         snap = saveparse.with_rewind_point_files(self.snap, [])
         obs = saveparse.observed_structure_facets(snap)
@@ -6661,10 +6684,16 @@ class StockLoadabilityTests(unittest.TestCase):
         dirty = {}
         for dirpath, _, files in os.walk(fixtures_root):
             for fn in sorted(files):
-                if not fn.endswith(".sfs"):
+                # A compressed Re-Fly point (`<rpId>.sfs.gz`) is parsed decoded.
+                if not (fn.endswith(".sfs") or fn.endswith(".sfs.gz")):
                     continue
                 path = os.path.join(dirpath, fn)
-                res = saveparse.parse_sfs(_read(path))
+                if fn.endswith(".gz"):
+                    with open(path, "rb") as fh:
+                        text = gzip.decompress(fh.read()).decode("utf-8", errors="replace")
+                else:
+                    text = _read(path)
+                res = saveparse.parse_sfs(text)
                 rel = os.path.relpath(path, HARNESS_ROOT)
                 self.assertTrue(res.ok, "%s: %s" % (rel, res.error))
                 scanned += 1

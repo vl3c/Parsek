@@ -532,12 +532,13 @@ namespace Parsek
             ParsekLog.Info(Tag, string.Format(ic, "Rewinding mission={0} root={1} save={2}",
                 treeId, root.RecordingId, owner != null ? owner.RewindSaveFileName ?? "(none)" : "(none)"));
             bool loaded = false;
+            bool damagedSaveAnnounced = false;
             // The rewind's own Space Center load (synchronous inside InitiateRewind) passes the
             // scene-load gate once; any other load during the rewind wait aborts the rewatch.
             ownSceneLoadExpected = GameScenes.SPACECENTER.ToString();
             try
             {
-                loaded = RewindLauncher.InitiateRewind(root);
+                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced);
             }
             catch (Exception ex)
             {
@@ -558,10 +559,26 @@ namespace Parsek
                 SetState(RewatchState.Idle, "rewind-refused");
                 ClearVisitMessage();
                 ClearVisit();
-                ParsekLog.ScreenMessage("Rewatch could not start: the launch save did not load", 5f);
+                // A damaged compressed save already posted its own message: one per click (R9).
+                if (ShouldPostRewindRefusedMessage(damagedSaveAnnounced))
+                    ParsekLog.ScreenMessage(RewindRefusedMessage, 5f);
+                else
+                    ParsekLog.Info(Tag, "Rewind-refused message skipped: the damaged-save message was shown");
                 return false;
             }
             return true;
+        }
+
+        /// <summary>The screen message of a Rewatch whose Rewind-to-Launch did not load.</summary>
+        internal const string RewindRefusedMessage = "Rewatch could not start: the launch save did not load";
+
+        /// <summary>
+        /// Pure: whether a refused rewind posts <see cref="RewindRefusedMessage"/>; not when the
+        /// launcher already posted its damaged-save message for the same click (ruling R9).
+        /// </summary>
+        internal static bool ShouldPostRewindRefusedMessage(bool damagedSaveAnnounced)
+        {
+            return !damagedSaveAnnounced;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

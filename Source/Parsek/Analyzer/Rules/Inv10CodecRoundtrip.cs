@@ -17,7 +17,11 @@ namespace Parsek.Analyzer.Rules
     //     mutated by SaveRecordingInto's generation stamp);
     //   - RecordingManifestCodec serialize/deserialize (in-memory ConfigNode);
     //   - TrajectorySidecarBinary Write/Read (to a scratch temp file, NEVER the
-    //     analyzed save).
+    //     analyzed save), in the recording's own layout (design-recorder-format-step.md
+    //     4.1): the file must come back in that layout;
+    //   - the lossless contract between the two layouts (design 5.5): a copy written
+    //     in the row layout (1) and a copy written in the column layout (2) must read
+    //     back to the same point, orbit and section lists, bit for bit (PointBitsEqual).
     // A non-round-tripping field -> FAIL naming the field. Comparison is NaN-aware
     // (a stable NaN round-trips equal, edge case 25) and null/empty-string aware.
     // Any codec exception is contained as a WARN, never propagated, so the
@@ -45,6 +49,7 @@ namespace Parsek.Analyzer.Rules
                 TreeRecordRoundTrip(rec, findings);
                 ManifestRoundTrip(rec, findings);
                 TrajectoryRoundTrip(rec, findings);
+                LayoutCrossCheck(rec, findings);
             }
 
             return findings;
@@ -121,6 +126,18 @@ namespace Parsek.Analyzer.Rules
                             rec.RecordingId, probe.FailureReason ?? "unsupported")));
                     return;
                 }
+                // The layout follows the recording: a recording is written in its own layout
+                // and reads back in it (a number that names no layout is written as row layout).
+                int ownLayout = TrajectorySidecarBinary.IsWritableLayout(rec.RecordingFormatVersion)
+                    ? rec.RecordingFormatVersion
+                    : TrajectorySidecarBinary.V1FormatVersion;
+                if (probe.FormatVersion != ownLayout)
+                {
+                    findings.Add(Fail(rec.RecordingId,
+                        Inv("INV10 roundtrip recording={0} field=Layout error=layout-drift own={1} file={2}",
+                            rec.RecordingId, ownLayout, probe.FormatVersion)));
+                    return;
+                }
                 var rec2 = new Recording();
                 TrajectorySidecarBinary.Read(tmp, rec2, probe);
 
@@ -135,9 +152,166 @@ namespace Parsek.Analyzer.Rules
             }
             finally
             {
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                DeleteScratch(tmp);
             }
         }
+
+        // --- both layouts (the lossless contract) ---
+
+        private static void LayoutCrossCheck(Recording rec, List<Finding> findings)
+        {
+            string tmp1 = Path.Combine(Path.GetTempPath(),
+                "parsek-inv10-v1-" + Guid.NewGuid().ToString("N") + ".prec");
+            string tmp2 = Path.Combine(Path.GetTempPath(),
+                "parsek-inv10-v2-" + Guid.NewGuid().ToString("N") + ".prec");
+            try
+            {
+                // Clones, so neither write's checkpoint-section promotion touches the model.
+                Recording asV1 = Recording.DeepClone(rec);
+                asV1.RecordingFormatVersion = TrajectorySidecarBinary.V1FormatVersion;
+                Recording asV2 = Recording.DeepClone(rec);
+                asV2.RecordingFormatVersion = TrajectorySidecarV2.FormatVersion;
+                TrajectorySidecarBinary.Write(tmp1, asV1, sidecarEpoch: 1);
+                TrajectorySidecarBinary.Write(tmp2, asV2, sidecarEpoch: 1);
+                Recording read1 = ReadLayout(tmp1, TrajectorySidecarBinary.V1FormatVersion, rec.RecordingId, findings);
+                Recording read2 = ReadLayout(tmp2, TrajectorySidecarV2.FormatVersion, rec.RecordingId, findings);
+                if (read1 == null || read2 == null)
+                    return;
+
+                if (!PointListsBitEqual(rec.RecordingId, "Points", read1.Points, read2.Points, findings))
+                    return;
+                if (!OrbitListsBitEqual(rec.RecordingId, "OrbitSegments", read1.OrbitSegments, read2.OrbitSegments, findings))
+                    return;
+                int s1 = read1.TrackSections?.Count ?? 0;
+                int s2 = read2.TrackSections?.Count ?? 0;
+                if (s1 != s2)
+                {
+                    findings.Add(Fail(rec.RecordingId,
+                        Inv("INV10 layouts recording={0} field=TrackSections error=v1-v2-count v1={1} v2={2}",
+                            rec.RecordingId, s1, s2)));
+                    return;
+                }
+                for (int i = 0; i < s1; i++)
+                {
+                    TrackSection a = read1.TrackSections[i];
+                    TrackSection b = read2.TrackSections[i];
+                    string at = i.ToString(CultureInfo.InvariantCulture);
+                    if (!PointListsBitEqual(rec.RecordingId, "TrackSections[" + at + "].frames", a.frames, b.frames, findings)
+                        || !PointListsBitEqual(rec.RecordingId, "TrackSections[" + at + "].bodyFixedFrames",
+                            a.bodyFixedFrames, b.bodyFixedFrames, findings)
+                        || !OrbitListsBitEqual(rec.RecordingId, "TrackSections[" + at + "].checkpoints",
+                            a.checkpoints, b.checkpoints, findings))
+                        return;
+                }
+            }
+            catch (Exception ex)
+            {
+                findings.Add(Warn(rec.RecordingId,
+                    Inv("INV10 codec-threw recording={0} seam=layouts ex={1}", rec.RecordingId, ex.GetType().Name)));
+            }
+            finally
+            {
+                DeleteScratch(tmp1);
+                DeleteScratch(tmp2);
+            }
+        }
+
+        // The rule's scratch files live under the system temp directory, never under a save.
+        private static void DeleteScratch(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
+
+        private static Recording ReadLayout(string path, int layout, string recId, List<Finding> findings)
+        {
+            if (!TrajectorySidecarBinary.TryProbe(path, out TrajectorySidecarProbe probe) || !probe.Supported)
+            {
+                findings.Add(Warn(recId,
+                    Inv("INV10 codec-threw recording={0} seam=layouts-probe layout={1} reason={2}",
+                        recId, layout, probe.FailureReason ?? "unsupported")));
+                return null;
+            }
+            if (probe.FormatVersion != layout)
+            {
+                findings.Add(Fail(recId,
+                    Inv("INV10 layouts recording={0} field=Layout error=layout-drift asked={1} file={2}",
+                        recId, layout, probe.FormatVersion)));
+                return null;
+            }
+            var read = new Recording();
+            TrajectorySidecarBinary.Read(path, read, probe);
+            return read;
+        }
+
+        private static bool PointListsBitEqual(
+            string recId, string field, List<TrajectoryPoint> v1, List<TrajectoryPoint> v2, List<Finding> findings)
+        {
+            int c1 = v1?.Count ?? 0;
+            int c2 = v2?.Count ?? 0;
+            if (c1 != c2)
+            {
+                findings.Add(Fail(recId,
+                    Inv("INV10 layouts recording={0} field={1} error=v1-v2-count v1={2} v2={3}", recId, field, c1, c2)));
+                return false;
+            }
+            for (int i = 0; i < c1; i++)
+            {
+                if (!TrajectorySidecarV2.PointBitsEqual(v1[i], v2[i]))
+                {
+                    findings.Add(Fail(recId,
+                        Inv("INV10 layouts recording={0} field={1} error=v1-v2-point-bits at={2}", recId, field, i)));
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool OrbitListsBitEqual(
+            string recId, string field, List<OrbitSegment> v1, List<OrbitSegment> v2, List<Finding> findings)
+        {
+            int c1 = v1?.Count ?? 0;
+            int c2 = v2?.Count ?? 0;
+            if (c1 != c2)
+            {
+                findings.Add(Fail(recId,
+                    Inv("INV10 layouts recording={0} field={1} error=v1-v2-count v1={2} v2={3}", recId, field, c1, c2)));
+                return false;
+            }
+            for (int i = 0; i < c1; i++)
+            {
+                if (!OrbitBitsEqual(v1[i], v2[i]))
+                {
+                    findings.Add(Fail(recId,
+                        Inv("INV10 layouts recording={0} field={1} error=v1-v2-orbit-bits at={2}", recId, field, i)));
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool OrbitBitsEqual(OrbitSegment a, OrbitSegment b)
+        {
+            return DoubleBits(a.startUT) == DoubleBits(b.startUT) && DoubleBits(a.endUT) == DoubleBits(b.endUT)
+                && DoubleBits(a.inclination) == DoubleBits(b.inclination)
+                && DoubleBits(a.eccentricity) == DoubleBits(b.eccentricity)
+                && DoubleBits(a.semiMajorAxis) == DoubleBits(b.semiMajorAxis)
+                && DoubleBits(a.longitudeOfAscendingNode) == DoubleBits(b.longitudeOfAscendingNode)
+                && DoubleBits(a.argumentOfPeriapsis) == DoubleBits(b.argumentOfPeriapsis)
+                && DoubleBits(a.meanAnomalyAtEpoch) == DoubleBits(b.meanAnomalyAtEpoch)
+                && DoubleBits(a.epoch) == DoubleBits(b.epoch)
+                && string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal)
+                && a.isPredicted == b.isPredicted
+                && SingleBits(a.orbitalFrameRotation.x) == SingleBits(b.orbitalFrameRotation.x)
+                && SingleBits(a.orbitalFrameRotation.y) == SingleBits(b.orbitalFrameRotation.y)
+                && SingleBits(a.orbitalFrameRotation.z) == SingleBits(b.orbitalFrameRotation.z)
+                && SingleBits(a.orbitalFrameRotation.w) == SingleBits(b.orbitalFrameRotation.w)
+                && SingleBits(a.angularVelocity.x) == SingleBits(b.angularVelocity.x)
+                && SingleBits(a.angularVelocity.y) == SingleBits(b.angularVelocity.y)
+                && SingleBits(a.angularVelocity.z) == SingleBits(b.angularVelocity.z);
+        }
+
+        private static ulong DoubleBits(double d) => TrajectoryColumnCodec.DoubleToBits(d);
+        private static uint SingleBits(float f) => TrajectoryColumnCodec.SingleToBits(f);
 
         // --- comparison helpers ---
 
