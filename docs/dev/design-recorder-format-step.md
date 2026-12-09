@@ -1634,6 +1634,9 @@ mixed-layout lane by construction. Named lanes and what each adds:
   `some-recordings-format-version-mismatch`, save, then re-provision the new build and assert
   the missions and their compressed Re-Fly points are back. Needs a two-DLL lane shape the
   harness does not have yet (open point P2).
+  NOT BUILT, by owner ruling 2026-12-09: an older build opening a newer save is a rare case and
+  the CHANGELOG states the cost; the inert hold it relies on is the one older builds already use
+  for any newer-format recording, so the risk is accepted rather than tested.
 
 ### 10.5 Performance
 
@@ -1721,7 +1724,7 @@ rebased onto a later main, re-check before merging:
    `FirstLayoutOlderBuildsHoldInert` (2), never with Current, so at Current 1 every point stays
    plain and an older build keeps it. Still merge it after 3, so points actually compress (and
    ST-2, RF-14 and IR-3, which pin the compressed write, see layout-2 slots).
-6. **DG-1** once the harness can fly two DLLs in one lane.
+6. **DG-1**: not built (owner ruling 2026-12-09, accepted risk; see 10.4).
 
 The order is the merge order once 1.0.4 is out; the drafts can be built and reviewed in any
 order that respects the dependencies (5 after 4, 2 after 1, 3 after 2).
