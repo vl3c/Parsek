@@ -94,7 +94,7 @@ Not released yet.
 
 ### Fixed
 
-- **Dev: a milestone's reputation reward under one point no longer logs a false earnings
+- **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
   only the ground below differs. (LOOP-BODY-FIXED-PHASE-MISMATCH)
