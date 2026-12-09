@@ -1,0 +1,477 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // Loop turn-back (owner ruling 2026-12-09, "Burn stays with its orbit"; todo
+    // LOOP-BODY-FIXED-PHASE-MISMATCH; design-mission-periodicity.md, dead end 3's exception).
+    //
+    // A looped replay draws a recorded on-rails conic where it was in space at the recorded
+    // UT, and an off-rails (Absolute, body-fixed lat/lon/alt) stretch against the body's
+    // CURRENT rotation. Unless the body turned whole days over the replay offset the two sit
+    // apart. For a body the replayed set never lands on and never flies through the air or a
+    // low (Approach) pass of, the body-fixed stretch is turned back by the body's rotation over
+    // the replay offset (live UT minus the drawn UT), so it is drawn where it was relative to its
+    // orbit; only the ground passing below differs from the original flight. Every other body
+    // keeps today's rules (body-fixed, with the M4b phasing knob's own derotation).
+    internal static partial class GhostPlaybackLogic
+    {
+        /// <summary>Below this replay offset no turn-back applies (float dust).</summary>
+        internal const double LoopTurnBackMinSeconds = LoopTurnBack.MinSeconds;
+
+
+
+        private static bool IsUsableTurnBackOffset(double offsetSeconds)
+            => LoopTurnBack.IsUsableOffset(offsetSeconds);
+
+        /// <summary>
+        /// The longitude shift for an Absolute body-fixed point on <paramref name="bodyName"/>
+        /// drawn by a loop: the whole replay offset <paramref name="loopReplayOffsetSeconds"/>
+        /// (live UT minus the drawn UT) when the body is orbit-only for the replay set, otherwise
+        /// the phasing knob's <paramref name="knobShiftSeconds"/> (today's rule, 0 without the
+        /// knob). The two never add: the knob shift is the part of the replay offset the knob
+        /// moved past the schedule's rotation-aligned time
+        /// (<c>knob = (live - launch) - (loopUT - spanStart)</c>, so
+        /// <c>offset = live - loopUT = knob + (launch - spanStart)</c>), and the turn-back undoes
+        /// the body's whole turn since the recorded instant, the knob's part included. Identity
+        /// (the knob shift) for a null set, an offset under <see cref="LoopTurnBackMinSeconds"/>
+        /// (every non-loop placement passes 0) or a body that is not orbit-only. Pure.
+        /// </summary>
+        internal static double ResolveLoopBodyFixedShiftSeconds(
+            string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds,
+            LoopTurnBackBodies bodies)
+            => LoopTurnBack.ResolveShiftSeconds(bodyName, knobShiftSeconds, loopReplayOffsetSeconds, bodies);
+
+        /// <summary>
+        /// The state's turn-back for an Absolute point on <paramref name="bodyName"/>
+        /// (<see cref="ResolveLoopBodyFixedShiftSeconds"/> over the fields the engine stamps).
+        /// The knob shift for a null state's 0. Pure.
+        /// </summary>
+        internal static double ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
+        {
+            if (state == null)
+                return 0.0;
+            return ResolveLoopBodyFixedShiftSeconds(
+                bodyName, state.bodyFixedShiftSeconds, state.loopReplayOffsetSeconds, state.loopTurnBackBodies);
+        }
+
+        /// <summary>
+        /// A positioner entry drawing <paramref name="state"/> at <paramref name="drawnUT"/>:
+        /// writes the placement's replay offset (the engine-stamped live UT minus the drawn UT;
+        /// 0 outside a loop, where the engine stamps no bodies) on the state and returns the
+        /// turn-back inputs. Pure over the state.
+        /// </summary>
+        internal static LoopTurnBack BeginLoopTurnBackPlacement(GhostPlaybackState state, double drawnUT)
+        {
+            if (state == null)
+                return default(LoopTurnBack);
+            double offset = 0.0;
+            if (state.loopTurnBackBodies != null
+                && !double.IsNaN(drawnUT) && !double.IsInfinity(drawnUT))
+                offset = state.loopTurnBackLiveUT - drawnUT;
+            state.loopReplayOffsetSeconds = offset;
+            return new LoopTurnBack(offset, state.loopTurnBackBodies);
+        }
+
+        /// <summary>
+        /// The engine's stamp of one driven ghost: the loop's surface-coupled bodies (null for a
+        /// ghost that is not looping this frame) and the frame's live UT. A null state is a no-op.
+        /// </summary>
+        internal static void StampLoopTurnBack(GhostPlaybackState state, LoopTurnBackBodies bodies, double liveUT)
+        {
+            if (state == null)
+                return;
+            state.loopTurnBackBodies = bodies;
+            state.loopTurnBackLiveUT = liveUT;
+            if (bodies == null)
+                state.loopReplayOffsetSeconds = 0.0;
+        }
+
+        /// <summary>The state's stamped turn-back inputs (default for a null state). Pure.</summary>
+        internal static LoopTurnBack StateLoopTurnBack(GhostPlaybackState state)
+        {
+            return state == null
+                ? default(LoopTurnBack)
+                : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies);
+        }
+
+        /// <summary>
+        /// Environments that keep a body-fixed stretch on its ground: the same four the
+        /// scheduler's rotation rule reads (MissionPeriodicity.IsRotationConstrainingEnvironment):
+        /// surface (mobile or stationary), atmospheric, and an airless-body Approach pass. Pure.
+        /// </summary>
+        internal static bool IsSurfaceCoupledEnvironment(SegmentEnvironment env)
+        {
+            return env == SegmentEnvironment.Atmospheric
+                || env == SegmentEnvironment.SurfaceMobile
+                || env == SegmentEnvironment.SurfaceStationary
+                || env == SegmentEnvironment.Approach;
+        }
+
+        /// <summary>A re-aim window carries no sections; its recorded data is its inner trajectory's.</summary>
+        internal static IPlaybackTrajectory UnwrapForTurnBack(IPlaybackTrajectory traj)
+            => LoopTurnBackBodies.Unwrap(traj);
+
+        /// <summary>
+        /// Adds to <paramref name="into"/> every body <paramref name="traj"/> is surface-coupled
+        /// to: the body of each surface, atmospheric or Approach section (its body-fixed frames,
+        /// its frames, or its checkpoints name it), the body it ended Landed, Splashed or
+        /// Destroyed on, and, for a trajectory with points but no sections (nothing classifies
+        /// them), every body its points name. Conservative: an unknown reads as coupled. Pure.
+        /// </summary>
+        internal static void CollectSurfaceCoupledBodies(IPlaybackTrajectory traj, HashSet<string> into)
+        {
+            traj = UnwrapForTurnBack(traj);
+            if (traj == null || into == null)
+                return;
+
+            List<TrackSection> sections = traj.TrackSections;
+            if (sections != null && sections.Count > 0)
+            {
+                for (int s = 0; s < sections.Count; s++)
+                {
+                    TrackSection section = sections[s];
+                    if (!IsSurfaceCoupledEnvironment(section.environment))
+                        continue;
+                    AddFrameBodies(section.bodyFixedFrames, into);
+                    AddFrameBodies(section.frames, into);
+                    if (section.checkpoints != null)
+                        for (int c = 0; c < section.checkpoints.Count; c++)
+                            AddBody(section.checkpoints[c].bodyName, into);
+                }
+            }
+            else if (traj.Points != null)
+            {
+                for (int p = 0; p < traj.Points.Count; p++)
+                    AddBody(traj.Points[p].bodyName, into);
+            }
+
+            TerminalState? terminal = traj.TerminalStateValue;
+            if (terminal == TerminalState.Landed
+                || terminal == TerminalState.Splashed
+                || terminal == TerminalState.Destroyed)
+            {
+                AddBody(traj.EndpointBodyName, into);
+                if (traj.SurfacePos.HasValue)
+                    AddBody(traj.SurfacePos.Value.body, into);
+                if (string.IsNullOrEmpty(traj.EndpointBodyName)
+                    && traj.Points != null && traj.Points.Count > 0)
+                    AddBody(traj.Points[traj.Points.Count - 1].bodyName, into);
+            }
+        }
+
+        // A section's frames are single-body in practice; reading the first and the last keeps
+        // the scan O(sections) and still catches a boundary sample on the other side.
+        private static void AddFrameBodies(List<TrajectoryPoint> frames, HashSet<string> into)
+        {
+            if (frames == null || frames.Count == 0)
+                return;
+            AddBody(frames[0].bodyName, into);
+            AddBody(frames[frames.Count - 1].bodyName, into);
+        }
+
+        private static void AddBody(string bodyName, HashSet<string> into)
+        {
+            if (!string.IsNullOrEmpty(bodyName))
+                into.Add(bodyName);
+        }
+
+        /// <summary>
+        /// The committed indices that loop together with <paramref name="index"/>: the members
+        /// of its loop unit (a mission loop, the scheduler's included set), or the recording
+        /// alone for a standalone (Recordings-tab) loop; plus every loop-synced debris riding one
+        /// of them. A loop-synced debris resolves through its parent, so a parent and its debris
+        /// always read the same set (a debris that crashes on a body keeps the parent's stretches
+        /// near it on the ground too, and the separation point stays shared). The loop-synced
+        /// children are read from <paramref name="childrenByParent"/> (parent index -> the
+        /// indices whose LoopSyncParentIdx names it, built over the same list) instead of a scan
+        /// of the whole list; null scans. Pure.
+        /// </summary>
+        internal static void CollectLoopReplayedSet(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units, List<int> into,
+            Dictionary<int, List<int>> childrenByParent)
+        {
+            if (into == null)
+                return;
+            into.Clear();
+            if (trajectories == null || index < 0 || index >= trajectories.Count)
+                return;
+
+            int root = index;
+            IPlaybackTrajectory self = trajectories[index];
+            if (self != null && self.LoopSyncParentIdx >= 0 && self.LoopSyncParentIdx < trajectories.Count)
+                root = self.LoopSyncParentIdx;
+
+            if (units != null && units.TryGetUnitForMember(root, out LoopUnit unit)
+                && unit.MemberIndices != null && unit.MemberIndices.Length > 0)
+            {
+                for (int m = 0; m < unit.MemberIndices.Length; m++)
+                {
+                    int idx = unit.MemberIndices[m];
+                    if (idx >= 0 && idx < trajectories.Count && !into.Contains(idx))
+                        into.Add(idx);
+                }
+                if (!into.Contains(root))
+                    into.Add(root);
+            }
+            else
+            {
+                into.Add(root);
+            }
+
+            int baseCount = into.Count;
+            if (childrenByParent != null)
+            {
+                for (int k = 0; k < baseCount; k++)
+                {
+                    if (!childrenByParent.TryGetValue(into[k], out List<int> children))
+                        continue;
+                    for (int c = 0; c < children.Count; c++)
+                        if (!into.Contains(children[c]))
+                            into.Add(children[c]);
+                }
+                return;
+            }
+            for (int j = 0; j < trajectories.Count; j++)
+            {
+                IPlaybackTrajectory t = trajectories[j];
+                if (t == null || t.LoopSyncParentIdx < 0)
+                    continue;
+                bool ridesMember = false;
+                for (int k = 0; k < baseCount; k++)
+                {
+                    if (into[k] == t.LoopSyncParentIdx) { ridesMember = true; break; }
+                }
+                if (ridesMember && !into.Contains(j))
+                    into.Add(j);
+            }
+        }
+
+        /// <summary>
+        /// Builds the surface-coupled body set of the replay set <paramref name="members"/>
+        /// (indices into <paramref name="trajectories"/>). Pure.
+        /// </summary>
+        internal static LoopTurnBackBodies BuildLoopTurnBackBodies(
+            IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories)
+        {
+            var coupled = new HashSet<string>(StringComparer.Ordinal);
+            int count = members != null ? members.Count : 0;
+            var ids = new string[count];
+            var sections = new object[count];
+            for (int k = 0; k < count; k++)
+            {
+                int idx = members[k];
+                IPlaybackTrajectory t = trajectories != null && idx >= 0 && idx < trajectories.Count
+                    ? UnwrapForTurnBack(trajectories[idx])
+                    : null;
+                ids[k] = t?.RecordingId;
+                sections[k] = t?.TrackSections;
+                CollectSurfaceCoupledBodies(t, coupled);
+            }
+            return new LoopTurnBackBodies(coupled, ids, sections);
+        }
+
+        /// <summary>
+        /// The turn-back bodies of the loop replay set <paramref name="index"/> belongs to
+        /// (<see cref="CollectLoopReplayedSet"/>),
+        /// read through <paramref name="cache"/>: an entry is re-validated against its set's ids
+        /// and section lists on every read and rebuilt when a member changed; the cache is
+        /// cleared when the list or the unit set changes. Null for an index outside the list or
+        /// a null cache.
+        /// </summary>
+        internal static LoopTurnBackBodies ResolveLoopTurnBackBodies(
+            LoopTurnBackBodiesCache cache, int index,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            if (cache == null || trajectories == null || index < 0 || index >= trajectories.Count)
+                return null;
+            cache.Validate(trajectories, units);
+            Dictionary<int, List<int>> children = cache.ChildrenByParent(trajectories);
+            List<int> scratch = cache.Scratch;
+            CollectLoopReplayedSet(index, trajectories, units, scratch, children);
+            if (cache.TryGet(index, out LoopTurnBackBodies cached) && cached.Matches(scratch, trajectories))
+                return cached;
+            LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
+            int[] members = scratch.ToArray();
+            // Stored before the anchors resolve, so an anchor whose own set names this one back
+            // (two vessels recorded relative to each other) reads it instead of recursing.
+            cache.Store(index, built);
+            FillLoopTurnBackDrawnWith(built, members, cache, trajectories, units);
+            return built;
+        }
+
+        /// <summary>
+        /// True when index <paramref name="i"/> is drawn on a loop clock: a Mission loop unit
+        /// member, a standalone (Recordings-tab) loop, or a loop-synced debris whose parent loops
+        /// either way. The engine's own dispatch gates (GhostPlaybackEngine.IsLoopDrivenIndex);
+        /// the map, Tracking Station and Space Center sample a recording onto a loop clock under
+        /// the same rules. Pure.
+        /// </summary>
+        internal static bool IsLoopDrawnIndex(
+            int i, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            if (trajectories == null || i < 0 || i >= trajectories.Count)
+                return false;
+            IPlaybackTrajectory traj = trajectories[i];
+            if (traj == null)
+                return false;
+            if ((units != null && units.IsMember(i)) || GhostPlaybackEngine.ShouldLoopPlayback(traj))
+                return true;
+            int parentIdx = traj.LoopSyncParentIdx;
+            if (parentIdx < 0 || parentIdx >= trajectories.Count)
+                return false;
+            return GhostPlaybackEngine.ShouldLoopPlayback(trajectories[parentIdx])
+                || (units != null && units.OwnerByIndex.ContainsKey(parentIdx));
+        }
+
+        /// <summary>
+        /// Fills <paramref name="built"/>'s recording id -> drawn-with map (owner ruling 2026-12-09,
+        /// "a Relative placement turns iff its anchor is drawn turned"): every member maps to the
+        /// set; every recording a member's Relative section names as its anchor maps to the set
+        /// that anchor is itself drawn with (its own replay set when it is drawn on a loop clock,
+        /// <see cref="IsLoopDrawnIndex"/>; null when it plays on the live clock or is not in the
+        /// list), and that set's members and its own drawn-with entries map as it maps them (a
+        /// continuation an anchor pose walks into, and the recording below a Relative anchor a
+        /// chained pose names). Build time only (the answer is cached with the set).
+        /// </summary>
+        internal static void FillLoopTurnBackDrawnWith(
+            LoopTurnBackBodies built, int[] members, LoopTurnBackBodiesCache cache,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            if (built == null)
+                return;
+            var map = new Dictionary<string, LoopTurnBackBodies>(StringComparer.Ordinal);
+            IReadOnlyList<string> ids = built.MemberIds;
+            for (int k = 0; k < ids.Count; k++)
+                if (!string.IsNullOrEmpty(ids[k]))
+                    map[ids[k]] = built;
+            built.SetDrawnWith(map);
+            if (members == null || trajectories == null)
+                return;
+            for (int k = 0; k < members.Length; k++)
+            {
+                int idx = members[k];
+                if (idx < 0 || idx >= trajectories.Count)
+                    continue;
+                IPlaybackTrajectory t = UnwrapForTurnBack(trajectories[idx]);
+                List<TrackSection> sections = t?.TrackSections;
+                if (sections == null)
+                    continue;
+                for (int s = 0; s < sections.Count; s++)
+                {
+                    if (sections[s].referenceFrame != ReferenceFrame.Relative)
+                        continue;
+                    string anchorId = NormalizeTurnBackAnchorId(sections[s].anchorRecordingId);
+                    if (anchorId.Length == 0 || map.ContainsKey(anchorId))
+                        continue;
+                    LoopTurnBackBodies anchorBodies = null;
+                    int anchorIdx = cache != null ? cache.IndexOfRecording(anchorId, trajectories) : -1;
+                    if (anchorIdx >= 0 && IsLoopDrawnIndex(anchorIdx, trajectories, units))
+                        anchorBodies = ResolveLoopTurnBackBodies(cache, anchorIdx, trajectories, units);
+                    map[anchorId] = anchorBodies;
+                    if (anchorBodies == null || ReferenceEquals(anchorBodies, built))
+                        continue;
+                    IReadOnlyList<string> anchorMembers = anchorBodies.MemberIds;
+                    for (int a = 0; a < anchorMembers.Count; a++)
+                        if (!string.IsNullOrEmpty(anchorMembers[a]) && !map.ContainsKey(anchorMembers[a]))
+                            map[anchorMembers[a]] = anchorBodies;
+                    anchorBodies.CopyDrawnWithInto(map);
+                }
+            }
+        }
+
+        /// <summary>A Relative section's anchor recording id as the turn-back keys it: trimmed,
+        /// "" for none (a live loop anchor). Pure.</summary>
+        internal static string NormalizeTurnBackAnchorId(string anchorRecordingId)
+        {
+            if (string.IsNullOrWhiteSpace(anchorRecordingId))
+                return string.Empty;
+            return anchorRecordingId.Trim();
+        }
+
+
+        /// <summary>
+        /// The turn-back of a map / Tracking Station / KSC sample: a recording the sample seam
+        /// mapped onto a loop clock (<paramref name="sampleUT"/> differs from
+        /// <paramref name="liveUT"/>, ResolveTrackingStationSampleUT) replays with offset
+        /// <c>liveUT - sampleUT</c> over its replay set's bodies; every other recording is
+        /// sampled at the live UT and gets the default (nothing turned). Pure apart from the cache.
+        /// </summary>
+        internal static LoopTurnBack ResolveSampleLoopTurnBack(
+            int index, double liveUT, double sampleUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
+            LoopTurnBackBodiesCache cache)
+        {
+            double offset = liveUT - sampleUT;
+            if (cache == null || !IsUsableTurnBackOffset(offset))
+                return default(LoopTurnBack);
+            LoopTurnBackBodies bodies = ResolveLoopTurnBackBodies(cache, index, trajectories, units);
+            return bodies == null ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+        }
+
+        /// <summary>
+        /// The turn-back angle in degrees within [0, 360) for <paramref name="shiftSeconds"/> of
+        /// a body turning once per <paramref name="rotationPeriodSeconds"/>; NaN for a degenerate
+        /// period. For logs and tests. Pure.
+        /// </summary>
+        internal static double LoopTurnBackDegrees(double shiftSeconds, double rotationPeriodSeconds)
+        {
+            if (double.IsNaN(rotationPeriodSeconds) || double.IsInfinity(rotationPeriodSeconds)
+                || Math.Abs(rotationPeriodSeconds) <= double.Epsilon
+                || double.IsNaN(shiftSeconds) || double.IsInfinity(shiftSeconds))
+                return double.NaN;
+            double deg = (shiftSeconds * 360.0 / rotationPeriodSeconds) % 360.0;
+            if (deg < 0.0) deg += 360.0;
+            return deg;
+        }
+
+        private struct LoopTurnBackLog
+        {
+            public string Surface;
+            public string RecordingId;
+            public string BodyName;
+            public double ShiftSeconds;
+            public double Degrees;
+        }
+
+        private static readonly Func<LoopTurnBackLog, string> LoopTurnBackFormatter = FormatLoopTurnBackLine;
+
+        private static string FormatLoopTurnBackLine(LoopTurnBackLog s)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "Loop turn-back: rec=" + (s.RecordingId ?? "(none)")
+                + " body=" + (s.BodyName ?? "(none)")
+                + " surface=" + (s.Surface ?? "?")
+                + " shiftSeconds=" + s.ShiftSeconds.ToString("F1", ic)
+                + " deg=" + s.Degrees.ToString("F1", ic)
+                + " (orbit-only body: the body-fixed stretch is drawn with its orbit)";
+        }
+
+        /// <summary>
+        /// One Verbose line (rate-limited per surface, recording and body) when a loop placement
+        /// turns a body-fixed stretch back: the recording, the body, the shift in seconds and in
+        /// degrees. The composed keys are cached on <paramref name="bodies"/> (bounded by its
+        /// members x bodies x surfaces), so a call that does not emit allocates nothing after the
+        /// first per triple. No-op for a null set.
+        /// </summary>
+        internal static void LogLoopTurnBackApplied(LoopTurnBackBodies bodies,
+            string surface, string recordingId, string bodyName, double shiftSeconds, double degrees)
+        {
+            if (bodies == null || !ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed("Playback",
+                bodies.LogKey(surface, recordingId, bodyName),
+                new LoopTurnBackLog
+                {
+                    Surface = surface,
+                    RecordingId = recordingId,
+                    BodyName = bodyName,
+                    ShiftSeconds = shiftSeconds,
+                    Degrees = degrees,
+                },
+                LoopTurnBackFormatter,
+                5.0);
+        }
+    }
+}

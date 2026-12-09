@@ -415,7 +415,8 @@ namespace Parsek
                     e.relativeAnchorRecordingId,
                     e.anchorSectionIndex,
                     e.pointUT,
-                    out ParsekFlight.RelativeAnchorPose lateRecordedPose);
+                    out ParsekFlight.RelativeAnchorPose lateRecordedPose,
+                    e.relativeLoopTurnBack);
                 if (haveAnchor)
                 {
                     anchorPos = lateRecordedPose.worldPos;

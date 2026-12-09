@@ -222,6 +222,7 @@ namespace Parsek
                                 out anchorWorld))
                         {
                             source = "absolute-section";
+                            anchorWorld = TurnContinuityAnchorBack(lastPoint.bodyName, anchorWorld);
                             return true;
                         }
                     }
@@ -234,10 +235,29 @@ namespace Parsek
             if (TryResolveTrajectoryPointWorldPosition(lastPoint, out anchorWorld))
             {
                 source = "flat-point";
+                anchorWorld = TurnContinuityAnchorBack(lastPoint.bodyName, anchorWorld);
                 return true;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// A loop's body-fixed continuity anchor on an orbit-only body, turned back by the replay
+        /// offset like the recorded stretch it ends (ResolveBodyFixedTurnBackOnlySeconds), so the
+        /// offset it measures against the conic is the original flight's. Identity outside a loop
+        /// and for every other body.
+        /// </summary>
+        private Vector3d TurnContinuityAnchorBack(string bodyName, Vector3d anchorWorld)
+        {
+            if (!activeLoopTurnBack.IsActive)
+                return anchorWorld;
+            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
+            double shift = ResolveBodyFixedTurnBackOnlySeconds(body);
+            if (shift == 0.0
+                || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
+                return anchorWorld;
+            return turn.Apply(body.position, anchorWorld);
         }
 
         /// <summary>

@@ -96,13 +96,15 @@ namespace Parsek
             }
 
             /// <summary>
-            /// The attitude companion of <see cref="ShiftLongitudeDegrees"/>: rigidly rotating the
-            /// recorded state about the body's spin axis by <c>-angle</c> maps the recorded
-            /// surface-relative rotation to <c>AngleAxis(-angle, localUp) * srfRel</c> (the spin
-            /// axis is the body's local +Y, the same axis lat/lon are defined about; composing
-            /// <c>bodyRot * AngleAxis(-angle, up) * srfRel</c> equals rotating the applied world
-            /// rotation about the body's world spin axis). Identity for zero/NaN shift or a
-            /// degenerate period. Pure apart from Unity quaternion math.
+            /// The attitude companion of <see cref="ShiftLongitudeDegrees"/>: the same rigid turn
+            /// about the body's spin axis applied to the recorded surface-relative rotation. In the
+            /// body-local frame <c>srfRelRotation</c> lives in (stock <c>GetRelSurfaceNVector</c> =
+            /// <c>SphericalVector(lat, lon).xzy</c>: lon 0 on +x, lon 90 on +z, north on +y) the
+            /// position at <c>lon - angle</c> is <c>AngleAxis(+angle, up)</c> times the position at
+            /// <c>lon</c> (Unity's AngleAxis about +y turns +x toward -z), so the attitude is
+            /// <c>AngleAxis(+angle, up) * srfRel</c>; the opposite sign turns it twice the angle
+            /// away from its position (todo LOOP-BODY-FIXED-PHASE-MISMATCH, GA-2's 127 deg
+            /// pre-turn). Identity for zero/NaN shift or a degenerate period. Pure.
             /// </summary>
             internal static Quaternion ShiftSurfaceRelativeRotation(
                 Quaternion srfRel, double shiftSeconds, CelestialBody body)
@@ -112,7 +114,7 @@ namespace Parsek
                 double angle = RotationAngleAtUT(body, shiftSeconds);
                 if (angle == 0.0)
                     return srfRel;
-                return Quaternion.AngleAxis((float)(-angle), Vector3.up) * srfRel;
+                return PureMultiply(PureAngleAxis((float)(angle % 360.0), Vector3.up), srfRel);
             }
 
             /// <summary>
@@ -231,7 +233,7 @@ namespace Parsek
                 }
             }
 
-            private static double ResolveRotationPeriod(CelestialBody body)
+            internal static double ResolveRotationPeriod(CelestialBody body)
             {
                 var seam = RotationPeriodForTesting;
                 if (seam != null)

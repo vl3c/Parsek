@@ -94,6 +94,8 @@ Not released yet.
 
 ### Fixed
 
+- **In a looped replay a burn near a moon or planet the mission never lands on stays on its orbit;**
+  only the ground below differs. (LOOP-BODY-FIXED-PHASE-MISMATCH)
 - **A kerbal left floating on EVA when you leave the flight is no longer deleted at the next**
   launch and then declared dead. (RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA)
 - **An open-top fairing's ghost panels no longer show a light line along one panel edge.**

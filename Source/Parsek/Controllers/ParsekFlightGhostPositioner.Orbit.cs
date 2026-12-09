@@ -13,6 +13,23 @@ namespace Parsek
             GhostPlaybackState state, double ut)
         {
             if (state?.ghost == null || traj?.OrbitSegments == null) return;
+            // The conic itself is never turned; the turn-back ambient serves the body-fixed reads
+            // inside (the tail slide's last point, a checkpoint section's frames, the pre-turn
+            // attitude target).
+            BeginLoopTurnBack(state, ut, traj.RecordingId);
+            try
+            {
+                PositionFromOrbitCore(index, traj, state, ut);
+            }
+            finally
+            {
+                EndLoopTurnBack();
+            }
+        }
+
+        private void PositionFromOrbitCore(int index, IPlaybackTrajectory traj,
+            GhostPlaybackState state, double ut)
+        {
             bool foundSegment = GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(
                 traj, ut, out OrbitSegment seg, out int segmentIndex);
             if (!foundSegment
@@ -187,7 +204,7 @@ namespace Parsek
             Vector3d endVelocity = (Vector3d)startTurn.ApplyVector((Vector3)TrajectoryMath.SwizzleZupBodyRelativeToWorld(
                 orbit.getOrbitalVelocityAtUT(seg.startUT)));
 
-            double shift = state.bodyFixedShiftSeconds;
+            double shift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, body.bodyName);
             Vector3d lastWorld = body.GetWorldSurfacePosition(
                 last.latitude,
                 TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(last.longitude, shift, body),
@@ -642,11 +659,12 @@ namespace Parsek
         private Quaternion ResolvePreTurnTargetBodyFixed(GhostCoastRun run)
         {
             Quaternion srfRel = TrajectoryMath.SanitizeQuaternion(run.PreTurnSurfaceRelative);
-            if (activeBodyFixedShiftSeconds == 0.0)
+            if (activeBodyFixedShiftSeconds == 0.0 && !activeLoopTurnBack.IsActive)
                 return srfRel;
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, run.PreTurnBodyName);
             return body != null
-                ? TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(srfRel, activeBodyFixedShiftSeconds, body)
+                ? TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                    srfRel, ResolveBodyFixedShiftSeconds(body), body)
                 : srfRel;
         }
 

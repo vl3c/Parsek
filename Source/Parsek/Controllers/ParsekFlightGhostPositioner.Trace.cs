@@ -338,6 +338,7 @@ namespace Parsek
             expected = Quaternion.identity;
             rotRef = "unresolved";
             double shiftSeconds = state != null ? state.bodyFixedShiftSeconds : 0.0;
+            LoopTurnBack turnBack = GhostPlaybackLogic.StateLoopTurnBack(state);
             List<TrackSection> sections = traj.TrackSections;
             int sectionIdx = sections != null && sections.Count > 0
                 ? TrajectoryMath.FindTrackSectionForUT(sections, playbackUT)
@@ -362,7 +363,7 @@ namespace Parsek
                         SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, checkpoint),
                         out expected, out rotRef);
                 return TryResolveSurfaceAttitudeForTrace(
-                    section.frames, playbackUT, shiftSeconds, "checkpoint-points", out expected, out rotRef);
+                    section.frames, playbackUT, shiftSeconds, turnBack, "checkpoint-points", out expected, out rotRef);
             }
 
             // 2. Body-fixed primary surface (parent-anchored debris).
@@ -374,13 +375,14 @@ namespace Parsek
                     return false;
                 }
                 return TryResolveSurfaceAttitudeForTrace(
-                    section.bodyFixedFrames, playbackUT, shiftSeconds, "body-fixed", out expected, out rotRef);
+                    section.bodyFixedFrames, playbackUT, shiftSeconds, turnBack, "body-fixed", out expected, out rotRef,
+                    GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId));
             }
 
             // 3. RELATIVE sections: recorded anchor only.
             if (hasSection && section.referenceFrame == ReferenceFrame.Relative)
                 return TryResolveRelativeAttitudeForTrace(
-                    traj, sectionIdx, section, playbackUT, out expected, out rotRef);
+                    traj, sectionIdx, section, playbackUT, turnBack, out expected, out rotRef);
 
             // 4. Absolute section frames (with the same boundary bridging the positioner uses).
             if (hasSection && ParsekFlight.TryGetAbsoluteSectionPlaybackFrames(section, out List<TrajectoryPoint> sectionFrames))
@@ -389,7 +391,7 @@ namespace Parsek
                         sections, sectionIdx, out List<TrajectoryPoint> bridged, out _))
                     sectionFrames = bridged;
                 return TryResolveSurfaceAttitudeForTrace(
-                    sectionFrames, playbackUT, shiftSeconds, "surface", out expected, out rotRef);
+                    sectionFrames, playbackUT, shiftSeconds, turnBack, "surface", out expected, out rotRef);
             }
 
             // 5. Flat recording: orbit segments first unless the UT is a surface span,
@@ -406,7 +408,7 @@ namespace Parsek
             }
 
             return TryResolveSurfaceAttitudeForTrace(
-                traj.Points, playbackUT, shiftSeconds, "points", out expected, out rotRef);
+                traj.Points, playbackUT, shiftSeconds, turnBack, "points", out expected, out rotRef);
         }
 
         private static Quaternion SignedAlignedOfrForTrace(GhostAttitudeSeams seams, IPlaybackTrajectory traj,
@@ -472,9 +474,11 @@ namespace Parsek
             List<TrajectoryPoint> points,
             double ut,
             double shiftSeconds,
+            LoopTurnBack turnBack,
             string refToken,
             out Quaternion expected,
-            out string rotRef)
+            out string rotRef,
+            string relativeAnchorRecordingId = null)
         {
             expected = Quaternion.identity;
             rotRef = refToken;
@@ -499,7 +503,12 @@ namespace Parsek
             }
 
             expected = body.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(srfRel, shiftSeconds, body);
+                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                    srfRel,
+                    relativeAnchorRecordingId != null
+                        ? turnBack.AnchoredShiftFor(relativeAnchorRecordingId, body.bodyName, shiftSeconds)
+                        : turnBack.ShiftFor(body.bodyName, shiftSeconds),
+                    body);
             return true;
         }
 
@@ -508,6 +517,7 @@ namespace Parsek
             int sectionIdx,
             TrackSection section,
             double ut,
+            LoopTurnBack turnBack,
             out Quaternion expected,
             out string rotRef)
         {
@@ -539,7 +549,8 @@ namespace Parsek
                     sectionIdx,
                     ut,
                     out ParsekFlight.RelativeAnchorPose anchorPose,
-                    out _))
+                    out _,
+                    turnBack))
             {
                 rotRef = "relative-anchor-unresolved";
                 return false;

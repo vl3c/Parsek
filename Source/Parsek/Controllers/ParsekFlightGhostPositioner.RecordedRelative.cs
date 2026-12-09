@@ -50,10 +50,20 @@ namespace Parsek
             // TrackGhostAppearance. Without this signal, the engine's
             // unconditional SetActive(true) at the end of the frame would
             // re-show the just-hidden ghost at its stale (0,0,0) transform.
-            InterpolateAndPositionRecordedRelative(state.ghost, traj, sectionFrames, ref playbackIdx,
-                ut, target, traj.RecordingFormatVersion,
-                index, traj.VesselName, state,
-                ParsekFlight.ShouldAutoActivateGhost(state), out interpResult);
+            // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the recorded anchor pose turns
+            // iff its anchor is drawn turned, and the body-fixed fallback with it.
+            BeginLoopTurnBack(state, ut, traj.RecordingId);
+            try
+            {
+                InterpolateAndPositionRecordedRelative(state.ghost, traj, sectionFrames, ref playbackIdx,
+                    ut, target, traj.RecordingFormatVersion,
+                    index, traj.VesselName, state,
+                    ParsekFlight.ShouldAutoActivateGhost(state), out interpResult);
+            }
+            finally
+            {
+                EndLoopTurnBack();
+            }
             state.SetInterpolated(interpResult);
             state.playbackIndex = playbackIdx;
         }
@@ -420,6 +430,7 @@ namespace Parsek
                 anchorSectionIndex = target.SectionIndex,
                 relativeAnchorRecordingId = target.AnchorRecordingId,
                 relativeLoopLiveAnchor = false,
+                relativeLoopTurnBack = activeLoopTurnBack,
                 pointUT = targetUT,
             });
 
@@ -573,6 +584,7 @@ namespace Parsek
                 anchorSectionIndex = target.SectionIndex,
                 relativeAnchorRecordingId = target.AnchorRecordingId,
                 relativeLoopLiveAnchor = false,
+                relativeLoopTurnBack = activeLoopTurnBack,
                 pointUT = playbackUT,
             });
             return true;
@@ -632,18 +644,29 @@ namespace Parsek
 
             int absolutePlaybackIdx = playbackIdx;
             bool ghostWasActive = state.ghost.activeSelf;
-            InterpolateAndPosition(
-                state.ghost,
-                target.Section.bodyFixedFrames,
-                null,
-                ref absolutePlaybackIdx,
-                targetUT,
-                recordingIndex * 10000,
-                out interpResult,
-                allowActivation: ParsekFlight.ShouldAutoActivateGhost(state),
-                skipOrbitSegments: true,
-                recordingId: target.RecordingId,
-                sectionIndex: target.SectionIndex);
+            // The section's body-fixed shadow follows the section's anchor (loop turn-back).
+            string savedRelativeAnchor = activeRelativeAnchorRecordingId;
+            activeRelativeAnchorRecordingId =
+                GhostPlaybackLogic.NormalizeTurnBackAnchorId(target.Section.anchorRecordingId);
+            try
+            {
+                InterpolateAndPosition(
+                    state.ghost,
+                    target.Section.bodyFixedFrames,
+                    null,
+                    ref absolutePlaybackIdx,
+                    targetUT,
+                    recordingIndex * 10000,
+                    out interpResult,
+                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state),
+                    skipOrbitSegments: true,
+                    recordingId: target.RecordingId,
+                    sectionIndex: target.SectionIndex);
+            }
+            finally
+            {
+                activeRelativeAnchorRecordingId = savedRelativeAnchor;
+            }
 
             if (!GhostPlaybackEngine.IsInterpolationResultValid(interpResult))
             {
