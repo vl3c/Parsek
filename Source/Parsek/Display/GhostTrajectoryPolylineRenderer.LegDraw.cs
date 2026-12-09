@@ -154,6 +154,27 @@ namespace Parsek.Display
         // ------------------------------------------------------------------
 
         /// <summary>
+        /// The longitude a leg point is drawn at: the recorded body-fixed longitude, turned back by
+        /// <paramref name="turnBackSeconds"/> of the body's spin when the leg is an off-rails stretch
+        /// near an orbit-only body in a looped replay (todo LOOP-BODY-FIXED-PHASE-MISMATCH; the
+        /// seconds come from <see cref="GhostPlaybackLogic.LoopTurnBack.TurnBackOnlyFor"/>, 0 for
+        /// every other leg, so a non-loop or landing-body leg draws byte-identically). The conic
+        /// anchor re-captures from the raw longitudes, so an anchored leg ignores this.
+        /// </summary>
+        internal static double LegDrawLongitude(
+            double lonDeg, bool[] relativeShadow, int i, double turnBackSeconds, CelestialBody body)
+            => LegPointTurnBackSeconds(relativeShadow, i, turnBackSeconds) == 0.0
+                ? lonDeg
+                : TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, turnBackSeconds, body);
+
+        /// <summary>The turn-back one leg sample takes: the leg's, or 0 for a Relative-section
+        /// shadow sample. Pure.</summary>
+        internal static double LegPointTurnBackSeconds(bool[] relativeShadow, int i, double turnBackSeconds)
+            => relativeShadow != null && i >= 0 && i < relativeShadow.Length && relativeShadow[i]
+                ? 0.0
+                : turnBackSeconds;
+
+        /// <summary>
         /// Builds (lazily, once), positions, fills, conic-anchors, and draws a
         /// single non-orbital leg's own VectorLine for ONE frame, exactly as the
         /// Driver's per-leg inner loop did inline. Scene-agnostic: every input it
@@ -176,7 +197,8 @@ namespace Parsek.Display
             ref LegPolyline leg, Recording rec, CelestialBody body,
             int targetLayer, int drawFrame, string recordingId, int legIndex,
             bool requireConicAnchor = false,
-            double clipFromUT = double.NaN, double clipToUT = double.NaN)
+            double clipFromUT = double.NaN, double clipToUT = double.NaN,
+            double turnBackSeconds = 0.0)
         {
             int m = leg.PointCount;
             if (m < 2) return false;
@@ -249,7 +271,7 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], leg.lons[i], leg.alts[i]);
+                        leg.lats[i], LegDrawLongitude(leg.lons[i], leg.relativeShadow, i, turnBackSeconds, body), leg.alts[i]);
                     Vector3d rel = world - bodyPos;
                     leg.scratchScaledSpace[i] = bodyCentreScaled + (Vector3)(rel * invScale);
                     if (parityRel != null)
@@ -275,7 +297,7 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], leg.lons[i], leg.alts[i]);
+                        leg.lats[i], LegDrawLongitude(leg.lons[i], leg.relativeShadow, i, turnBackSeconds, body), leg.alts[i]);
                     leg.scratchScaledSpace[i] =
                         (Vector3)ScaledSpace.LocalToScaledSpace(world);
                 }

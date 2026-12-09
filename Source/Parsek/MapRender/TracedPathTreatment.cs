@@ -63,13 +63,14 @@ namespace Parsek.MapRender
         internal static bool TryDrawOwnedLeg(
             ref GhostTrajectoryPolylineRenderer.LegPolyline leg, Recording rec, CelestialBody body,
             int targetLayer, int drawFrame, string recordingId, int legIndex, uint pid,
-            double clipFromUT = double.NaN, double clipToUT = double.NaN)
+            double clipFromUT = double.NaN, double clipToUT = double.NaN,
+            double turnBackSeconds = 0.0)
         {
             // The leg clip (design-map-lines-by-section.md 3.2) is the Driver's, passed through
             // unchanged, so an owned leg draws the same partial range as a Driver-direct one.
             bool drawn = GhostTrajectoryPolylineRenderer.TryDrawLeg(
                 ref leg, rec, body, targetLayer, drawFrame, recordingId, legIndex,
-                clipFromUT: clipFromUT, clipToUT: clipToUT);
+                clipFromUT: clipFromUT, clipToUT: clipToUT, turnBackSeconds: turnBackSeconds);
 
             // §13 traced-drive line (design §13): the treatment owns this leg this frame. Rate-limited
             // per pid so a steady non-orbital phase does not spam. Reuses the recorded leg span as the

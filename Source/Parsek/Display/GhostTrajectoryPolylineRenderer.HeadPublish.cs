@@ -70,7 +70,8 @@ namespace Parsek.Display
         /// </summary>
         internal static PolylineHeadPoint ComputeLegHead(
             Recording rec, LegPolyline leg, int legIndex, CelestialBody body, double headUT,
-            double drawFromUT, double drawToUT, int frame, ref Orbit conicBefore, ref Orbit conicAfter)
+            double drawFromUT, double drawToUT, int frame, ref Orbit conicBefore, ref Orbit conicAfter,
+            double turnBackSeconds = 0.0)
         {
             var head = new PolylineHeadPoint
             {
@@ -102,8 +103,8 @@ namespace Parsek.Display
             else
             {
                 head.BodyRelative = PolylineHeadMath.LerpHead(
-                    LiveBodyRelative(body, bodyPos, leg, idx),
-                    LiveBodyRelative(body, bodyPos, leg, idx + 1),
+                    LiveBodyRelative(body, bodyPos, leg, idx, turnBackSeconds),
+                    LiveBodyRelative(body, bodyPos, leg, idx + 1, turnBackSeconds),
                     frac);
             }
             head.State = PolylineHeadState.OnLeg;
@@ -157,8 +158,10 @@ namespace Parsek.Display
 
         /// <summary>Sample <paramref name="i"/> as the draw's live capture places it, minus the
         /// body centre (the live spin, as <see cref="TryDrawLeg"/>).</summary>
-        private static Vector3d LiveBodyRelative(CelestialBody body, Vector3d bodyPos, LegPolyline leg, int i)
-            => body.GetWorldSurfacePosition(leg.lats[i], leg.lons[i], leg.alts[i]) - bodyPos;
+        private static Vector3d LiveBodyRelative(
+            CelestialBody body, Vector3d bodyPos, LegPolyline leg, int i, double turnBackSeconds)
+            => body.GetWorldSurfacePosition(
+                leg.lats[i], LegDrawLongitude(leg.lons[i], leg.relativeShadow, i, turnBackSeconds, body), leg.alts[i]) - bodyPos;
 
         /// <summary>Sample <paramref name="i"/> on its own recorded rotation basis, minus the body
         /// centre: the conic anchor's inertial re-capture (<see cref="TryAnchorLegToConicSeam"/>).</summary>
@@ -239,7 +242,7 @@ namespace Parsek.Display
                     PolylineHeadPoint head = ComputeLegHead(
                         p.rec, set.legs[p.legIndex], p.legIndex, p.body, p.clipHeadUT,
                         p.hasClip ? p.clipFromUT : double.NaN, p.hasClip ? p.clipToUT : double.NaN,
-                        drawFrame, ref headConicBefore, ref headConicAfter);
+                        drawFrame, ref headConicBefore, ref headConicAfter, p.turnBackSeconds);
                     publishedHeads[p.recordingId] = head;
                     if (head.State == PolylineHeadState.OnLeg)
                     {

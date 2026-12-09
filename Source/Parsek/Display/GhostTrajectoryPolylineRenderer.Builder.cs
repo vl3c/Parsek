@@ -310,6 +310,7 @@ namespace Parsek.Display
                 run.Add(p);
             }
             FlushPolylineRun(run, runBody, legs);
+            StampRelativeShadowMasks(legs, rec.TrackSections);
 
             BuildInvocationCountForTesting++;
             // Per-recording rate limit: a descent rebuilds the polyline (cache
@@ -374,6 +375,64 @@ namespace Parsek.Display
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Marks, per leg, the samples that came from a Relative section's body-fixed shadow
+        /// (inside a Relative section's span and outside every Absolute one), so the loop turn-back
+        /// (todo LOOP-BODY-FIXED-PHASE-MISMATCH) leaves them where the flight marker leaves its
+        /// shadow placements: the RELATIVE contract is never re-derived from a turned shadow. A leg
+        /// with no such sample keeps a null mask. Pure.
+        /// </summary>
+        internal static void StampRelativeShadowMasks(List<LegPolyline> legs, List<TrackSection> sections)
+        {
+            if (legs == null || sections == null || sections.Count == 0)
+                return;
+            bool anyRelative = false;
+            for (int s = 0; s < sections.Count; s++)
+            {
+                if (sections[s].referenceFrame == ReferenceFrame.Relative)
+                {
+                    anyRelative = true;
+                    break;
+                }
+            }
+            if (!anyRelative)
+                return;
+            for (int li = 0; li < legs.Count; li++)
+            {
+                LegPolyline leg = legs[li];
+                double[] uts = leg.recordedUTs;
+                if (uts == null)
+                    continue;
+                bool[] mask = null;
+                for (int i = 0; i < uts.Length; i++)
+                {
+                    if (!IsRelativeShadowUT(uts[i], sections))
+                        continue;
+                    if (mask == null)
+                        mask = new bool[uts.Length];
+                    mask[i] = true;
+                }
+                leg.relativeShadow = mask;
+                legs[li] = leg;
+            }
+        }
+
+        private static bool IsRelativeShadowUT(double ut, List<TrackSection> sections)
+        {
+            bool inRelative = false;
+            for (int s = 0; s < sections.Count; s++)
+            {
+                TrackSection section = sections[s];
+                if (ut < section.startUT || ut > section.endUT)
+                    continue;
+                if (section.referenceFrame == ReferenceFrame.Absolute)
+                    return false;
+                if (section.referenceFrame == ReferenceFrame.Relative)
+                    inRelative = true;
+            }
+            return inRelative;
         }
 
         /// <summary>
