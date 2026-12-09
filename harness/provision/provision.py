@@ -248,16 +248,33 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _git_isolated_env(repo_dir: str) -> Dict[str, str]:
-    """Environment for a git command aimed at ``repo_dir``. GIT_CEILING_DIRECTORIES
-    stops git's repository discovery at ``repo_dir``'s parent: a cache folder
-    whose ``.git`` is missing, empty or broken makes the command FAIL instead of
-    git walking up into the enclosing Parsek worktree (the cache lives under
-    ``harness/provision/.cache``) and reading, re-pointing and fetching into the
-    shared Parsek repository (todo PROVISION-GIT-CACHE-WALKS-UP)."""
+# Variables that point a git command at a repository other than the one its
+# -C folder holds. `git bisect run` started in a linked worktree exports
+# GIT_DIR=<repo>/.git/worktrees/<name> to the step it runs, so a provision run
+# from a bisect step would otherwise read and write the shared Parsek repository
+# for every `git -C <cache>` call (todo PROVISION-GIT-CACHE-WALKS-UP).
+_GIT_REPO_ENV_KEYS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+                      "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+                      "GIT_NAMESPACE", "GIT_PREFIX")
+
+
+def _git_env_without_repo_overrides() -> Dict[str, str]:
+    """os.environ minus every variable that redirects git to another repository,
+    so a git command acts on the folder it names."""
     env = dict(os.environ)
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"):
+    for key in _GIT_REPO_ENV_KEYS:
         env.pop(key, None)
+    return env
+
+
+def _git_isolated_env(repo_dir: str) -> Dict[str, str]:
+    """Environment for a git command aimed at a cache or override clone
+    ``repo_dir``: no inherited repository override (see _GIT_REPO_ENV_KEYS),
+    and GIT_CEILING_DIRECTORIES at ``repo_dir``'s parent, so a folder whose
+    ``.git`` is missing, empty or broken makes the command FAIL instead of git
+    walking up into the enclosing Parsek worktree (the cache lives under
+    ``harness/provision/.cache``)."""
+    env = _git_env_without_repo_overrides()
     env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(os.path.abspath(repo_dir))
     return env
 
@@ -362,7 +379,8 @@ def _shallow_clone_source(ctx: ProvisionContext, comp: str, repo_url: str,
         shutil.rmtree(_long(cache_dir), ignore_errors=True)
     cmd = ["git", "clone", "--filter=blob:none", "--no-checkout", repo_url, cache_dir]
     log(ctx, "Info", "Source", "%s clone %s -> %s" % (comp, repo_url, cache_dir))
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True,
+                         env=_git_isolated_env(cache_dir))
     if res.returncode != 0:
         abort(ctx, "Source", "EC-4",
               "git clone %s failed: %s" % (repo_url, (res.stderr or "").strip()[:200]))
@@ -3088,7 +3106,8 @@ def _stamp_krpc_settings(ctx: ProvisionContext) -> None:
 
 def _git_head(repo: str) -> str:
     out = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True,
+                         env=_git_env_without_repo_overrides())
     return (out.stdout or "").strip()
 
 
