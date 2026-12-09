@@ -90,11 +90,13 @@ Review notes, not changed: (1) the keep reads only the recordings of the EVA ves
 
 ---
 
-## REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE: a milestone's reputation reward under 1.0 logs a false earnings-window mismatch [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`); open; diagnostic Warn only, the reputation pool is right; low]
+## ~~REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE~~: a milestone's reputation reward under 1.0 logs a false earnings-window mismatch [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`); FIXED 2026-12-09, branch `claude/project-thread-sgp9wu-rep-window-subthreshold` (1.0.5); xUnit `EarningsReconciliationTests` (`IsUnobservableWindowRepLeg_*`, `Reconcile_SubThresholdMilestoneRep_*`, `Reconcile_AboveThresholdMilestoneRep_NoStoreEvent_StillWarns`); diagnostic Warn only, the reputation pool is right; low]
 
 Three `Earnings reconciliation (rep): store delta=0.0 vs ledger emitted delta=0.7 ... missing earning channel?` Warns at the 21:33:43 commit (windows [3192786.0,3192931.4], [3191600.6,3192739.2], [3207121.9,3207212.8]). Each window holds a +0.7 milestone reputation award that `GameStateRecorder` ignored as below its 1.0 threshold (`Ignored ReputationChanged delta=+0.7 below threshold=1.0` at 21:13:57, 21:15:14 and 21:27:32), so the store side reads 0. REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD fixed the same thing for the post-walk reconcile (`IsUnobservableReputationLeg`); the commit-time window reconcile in `LedgerOrchestrator` has no such skip.
 
 Fix: give the window reconcile the same unobservable-leg skip (an emitted reputation leg under the threshold with no store event is expected), with unit cells beside `PostWalkActionReconcilerTests`.
+
+**Fix:** the emitted side of `LedgerOrchestrator.ReconcileEarningsWindow` leaves out a row's reputation leg when `LedgerOrchestrator.IsUnobservableWindowRepLeg` holds: the leg is one `GameStateRecorder` would not capture (`PostWalkActionReconciler.IsUnobservableReputationLeg` with the row's post-walk reason key from `ClassifyPostWalk`, so ContractDecline / StrategyInput stay captured at any size) and the store side has no in-scope `ReputationChanged` under that key within 0.1 s of the row. One Verbose line per window (`ReconcileEarningsWindow: left N reputation leg(s) totalling X off the emitted side ...`) replaces the Warn. A leg at or above the threshold, or one that met an event at its UT, stays counted, so a real mismatch still Warns. Take-back legs are unchanged.
 
 ---
 

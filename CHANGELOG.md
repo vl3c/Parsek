@@ -100,6 +100,8 @@ Not released yet.
 
 ### Fixed
 
+- **Dev: a milestone or contract reputation change under one point no longer logs a false
+  warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **A refused Mission Control Accept now says the failure penalty is more than free funds,**
   instead of claiming money is already reserved. (CONTRACT-ACCEPT-REFUSAL-WORDING)
 - **The funds hover now adds up to the bar:** held contract penalties get their own line, then
