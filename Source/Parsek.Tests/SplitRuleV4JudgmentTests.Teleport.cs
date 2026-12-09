@@ -96,6 +96,29 @@ namespace Parsek.Tests
             Assert.Contains(storedPlain.Recordings.Values, r => r.SegmentRole == "transfer");
         }
 
+        // The mirror direction: a Mun orbit, a burn that keeps it, then a jump down to Kerbin's
+        // parent side (child -> parent). Without the marker the Mun coast reads Kerbin reached by
+        // its own SOI change (an escape the burn never made); with it the burn keeps its kind.
+        // catches: the fence guarding only a jump into a child body.
+        [Fact]
+        public void Teleport_MarkerFromAMoonToItsPlanet_IsAFence_NoLeavingCut()
+        {
+            Func<bool, Recording> make = marker =>
+            {
+                Recording r = Build(marker ? "tp-up-m" : "tp-up-p", 0,
+                    MunOrbit(3000), Burn(60, "Mun"), MunOrbit(3000), Lko(3000));
+                if (marker)
+                    r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(6060, "Mun", "Kerbin", TeleportCause.CheatMenu));
+                return r;
+            };
+            SplitRuleV4.Judgment plain = Judge(make(false));
+            SplitRuleV4.Judgment marked = Judge(make(true));
+            output.WriteLine("plain: " + Dump(plain));
+            output.WriteLine("marked: " + Dump(marked));
+            Assert.Contains(plain.Verdicts, c => c.Rule != SplitRuleV4.Rule.None);
+            Assert.DoesNotContain(marked.Verdicts, c => c.Rule != SplitRuleV4.Rule.None);
+        }
+
         // catches: the marker carried by two pieces of one line (a chain overlap) read as two
         // fences, or the fence list depending on which piece carries it.
         [Fact]
