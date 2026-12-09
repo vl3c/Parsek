@@ -797,6 +797,9 @@ the updates below record how each verb arrived.
 > timeline (todo CHEAT-TELEPORT-TEST-MODE, lane CHEAT-2). Full contract below
 > (`#### CheatTeleport`).
 
+> Update (CheatTeleport, 2026-12-09): one ADDITIVE op, `op=orbit-direct` (the same call outside
+> the player scope; single-phase; no implemented-verb count change).
+
 > Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
 > table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
 > named non-active, unloaded vessel on the home world in FLIGHT: the one recovery a game makes
@@ -5880,6 +5883,18 @@ complete: outcome= vessel= ut= elapsed=` / `cheatteleport failed: reason= ...` (
 `cheatteleport rejected reason=` (Warn). Pure half `TestCommandCheatTeleport`, applier
 `ParsekTestCommandAddon.CheatTeleport.cs`, xUnit `TestCommandCheatTeleportTests`, mirrored by
 `CheatTeleportSourceSyncTests` (`CHEATTELEPORT_REASONS`, `validate_cheat_teleport_step`).
+
+**op=orbit-direct** (additive, 2026-12-09, todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, lane
+CHEAT-3). The same `FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0, sma, 0, 0, 0, 0, 0)` call made
+OUTSIDE the player scope, which is what another mod's direct call is: no intercept and no dialog,
+stock moves the active vessel, the game stays on the timeline, and Parsek's `PostOrbitSet` postfix
+hands the teleport to the recorder (`FlightRecorder.OnCheatTeleport`, the cross-body marker). It
+shares the arg reasons and the active-vessel, body and `sma` refusals; `confirm=1` is refused
+`cheatteleport-confirm-arg-invalid` (no dialog to press); the inert refusal does not apply (the
+call is made before it, as a mod's would be). SINGLE-PHASE: once the call returns it logs
+`cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel= from= to=
+bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
+(`from` / `to` the active vessel's main body before and after the call).
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 

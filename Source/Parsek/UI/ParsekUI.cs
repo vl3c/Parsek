@@ -1064,14 +1064,17 @@ namespace Parsek
             return true;
         }
 
-        private static bool IsOpaqueStyleSkinReady(GUISkin skin)
+        /// <summary>True when the skin's window background exists, so an opaque copy can be built.</summary>
+        internal static bool IsOpaqueStyleSkinReady(GUISkin skin)
         {
             return skin != null
                 && skin.window != null
                 && skin.window.normal.background != null;
         }
 
-        private static bool AreAllOpaqueStyleBackgroundsPresent(GUIStyle style)
+        /// <summary>True when every background texture of an opaque style is still alive
+        /// (a scene change can destroy them, which leaves the style drawing nothing).</summary>
+        internal static bool AreAllOpaqueStyleBackgroundsPresent(GUIStyle style)
         {
             return style != null
                 && style.normal.background != null
@@ -1193,23 +1196,7 @@ namespace Parsek
             if (opaqueWindowStyle == null)
                 return;
 
-            try
-            {
-                var destroyedBackgrounds = new HashSet<int>();
-                DestroyOpaqueBackground(opaqueWindowStyle.normal.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onNormal.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.focused.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onFocused.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.active.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onActive.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.hover.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onHover.background, destroyedBackgrounds);
-            }
-            catch (Exception ex)
-            {
-                if (!IsHeadlessUiObjectFailure(ex))
-                    throw;
-            }
+            DestroyOpaqueStyleBackgrounds(opaqueWindowStyle);
             opaqueWindowStyle = null;
             hasOpaqueWindowStyleScene = false;
         }
@@ -1224,6 +1211,33 @@ namespace Parsek
             sharedEmptyStateStyle = null;
             sharedEmptyStateStyleSource = null;
             versionStyle = null;
+        }
+
+        /// <summary>
+        /// Destroys the background textures <see cref="BuildOpaqueWindowStyleFromSource"/>
+        /// made for <paramref name="style"/> (each once). Safe headless.
+        /// </summary>
+        internal static void DestroyOpaqueStyleBackgrounds(GUIStyle style)
+        {
+            if (style == null)
+                return;
+            try
+            {
+                var destroyedBackgrounds = new HashSet<int>();
+                DestroyOpaqueBackground(style.normal.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onNormal.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.focused.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onFocused.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.active.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onActive.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.hover.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onHover.background, destroyedBackgrounds);
+            }
+            catch (Exception ex)
+            {
+                if (!IsHeadlessUiObjectFailure(ex))
+                    throw;
+            }
         }
 
         private static void DestroyOpaqueBackground(

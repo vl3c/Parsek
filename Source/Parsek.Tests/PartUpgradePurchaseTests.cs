@@ -273,7 +273,7 @@ namespace Parsek.Tests
             var d = StockUiPartUpgradePurchase.LayerReserve(
                 new StockUiPartUpgradePurchase.Decision { UpgradeName = Wheel, UT = double.NaN }, refused);
             Assert.True(d.Blocked);
-            Assert.Equal("Reserved for later costs and contract penalties, blocked by timeline. Needs 4,000 funds, 100 free.", d.Why);
+            Assert.Equal("Reserved for later costs, blocked by timeline. Needs 4,000 funds, 100 free.", d.Why);
             var committed = new StockUiPartUpgradePurchase.Decision { UpgradeName = Wheel, Blocked = true, Why = "c", UT = 5 };
             Assert.Equal("c", StockUiPartUpgradePurchase.LayerReserve(committed, refused).Why);
             Assert.False(StockUiPartUpgradePurchase.LayerReserve(
