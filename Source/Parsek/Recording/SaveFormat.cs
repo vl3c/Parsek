@@ -281,8 +281,9 @@ namespace Parsek
             {
                 // Every step is a decode branch (a layout the reader keeps, e.g. a v1 recording's
                 // trajectory layout): the node is unchanged and the data keeps its own number, so
-                // nothing was upgraded. Verbose, since it fires once per such recording per load.
-                ParsekLog.Verbose(Tag,
+                // nothing was upgraded. It fires once per such recording per load, so it is rate
+                // limited on one key per format (an old career holds hundreds of v1 recordings).
+                ParsekLog.VerboseRateLimited(Tag, "kept-decode-branch-" + format.Name,
                     $"Kept {format.Name} {context ?? ""} at {from.ToString(CultureInfo.InvariantCulture)} " +
                     $"(current {format.Current.ToString(CultureInfo.InvariantCulture)}): " +
                     $"{path.Count.ToString(CultureInfo.InvariantCulture)} decode-branch step(s), no node change");
