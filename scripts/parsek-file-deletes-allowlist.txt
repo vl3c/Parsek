@@ -42,6 +42,10 @@ Source/Parsek/Harness/CareerStartSnapshot.cs 2
 # capture and after its compressed copy is written), and the plain fallback's move INTO
 # Parsek/Saves.
 Source/Parsek/Recording/FlightRecorder.StartRecording.cs 3
+# Rewind file container: the compressed copy TryWriteCompressedFromPlain itself wrote in the
+# same call when it fails its read-back (the name was free before the write, so no save can
+# name it); the caller then takes its plain fallback.
+Source/Parsek/LogIO/RewindFileContainer.cs 1
 # Ledger baselines under Parsek/GameState.
 Source/Parsek/GameActions/GameStateStore.cs 1
 # The save-root parsek_rw_*.sfs temp copies a crashed rewind left behind (LoadExternalFiles,
