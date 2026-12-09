@@ -12,6 +12,8 @@ Not released yet.
 
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
+- **A ghost's map icon menu no longer offers Set As Target in a rewatch**: there is no ship of yours
+  to target from. (REWATCH-GHOST-MENU-NO-TARGET)
 - **[ or ] now asks before leaving a rewatch** (Leave / Cancel), so a stray key press no longer
   ends it. (REWATCH-KEY-LEAVE-CONFIRM)
 
@@ -102,6 +104,8 @@ Not released yet.
 
 ### Fixed
 
+- **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
+  new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **A refused Mission Control Accept now says the failure penalty is more than free funds,**

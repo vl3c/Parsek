@@ -449,6 +449,26 @@ namespace Parsek.TestCommands
                     payload.Add(new KeyValuePair<string, string>("activeAfter", ActiveVesselPidOrZero().ToString(ic)));
                     break;
                 }
+                case RewatchProbeCheck.GhostMenu:
+                {
+                    // The left click's own body on the watched ghost's map icon, then closed.
+                    int watched = flight.WatchedRecordingIndex;
+                    if (watched < 0 || !GhostMapPresence.TryGetGhostMapVesselForRecording(watched, out Vessel ghost))
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason,
+                            "watched=" + watched.ToString(ic) + " ghostMapVessel=false");
+                        return;
+                    }
+                    DialogGUIBase[] entries = Parsek.Patches.GhostIconClickPatch.OpenGhostIconMenu(ghost, "seam");
+                    var labels = new List<string>();
+                    for (int i = 0; entries != null && i < entries.Length; i++)
+                    {
+                        var button = entries[i] as DialogGUIButton;
+                        if (button != null)
+                            labels.Add(button.GetString != null ? button.GetString() : button.OptionText);
+                    }
+                    Parsek.Patches.GhostIconClickPatch.DismissCurrentMenu();
+                    TestCommandRewatch.AddGhostMenuPayload(payload, watched, labels, Parsek.Patches.GhostIconClickPatch.SetAsTargetLabel);
                 case RewatchProbeCheck.LeaveKey:
                 {
                     // The [ key's own body (ParsekFlight hands [ ] to the far watch while it runs).

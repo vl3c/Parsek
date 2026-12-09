@@ -263,6 +263,8 @@ namespace Parsek.Tests
         [InlineData("probe", null, "cycle", null, null)]
         [InlineData("probe", null, "gates", null, null)]
         [InlineData("probe", null, "maptab", null, null)]
+        [InlineData("probe", null, "ghostmenu", null, null)]
+        [InlineData("probe", null, "ghostmenu", "123", "arg-unread")]
         [InlineData("probe", null, "leavekey", null, null)]
         [InlineData("probe", null, "leavecancel", null, null)]
         [InlineData("probe", null, "leaveconfirm", null, null)]
@@ -294,7 +296,7 @@ namespace Parsek.Tests
                 RewatchState.Watching, "t", "r", true, 11.5, 2774188063u));
             Assert.EndsWith("otherVesselPid=2774188063", status);
             Assert.Contains("probe", TestCommandRewatch.OpValues);
-            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
+            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu",
                 "leavekey", "leavecancel", "leaveconfirm" }, TestCommandRewatch.CheckValues);
         }
 
@@ -350,6 +352,47 @@ namespace Parsek.Tests
             Assert.DoesNotContain("NotWhileWatchingFarText", fly);
         }
 
+        // ------------------------------------------------------------------ the ghost icon menu
+
+        // catches: Set As Target offered in a rewatch flight, where the active vessel is the drone.
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void GhostIconMenu_SetAsTargetHiddenOnlyInARewatchFlight(bool rewatchFlight, bool expected)
+        {
+            Assert.Equal(expected, GhostIconClickPatch.ShowsSetAsTarget(rewatchFlight));
+        }
+
+        [Fact]
+        public void GhostMenuProbePayload_ListsTheEntriesAndTheTargetEntry()
+        {
+            var hidden = new List<KeyValuePair<string, string>>();
+            TestCommandRewatch.AddGhostMenuPayload(hidden, 3, new[] { "Focus", "Refresh Watch" },
+                GhostIconClickPatch.SetAsTargetLabel);
+            Assert.Equal("rec=3 entries=Focus,Refresh_Watch setAsTarget=hidden",
+                TestCommandRewatch.FormatPayload(hidden));
+            var shown = new List<KeyValuePair<string, string>>();
+            TestCommandRewatch.AddGhostMenuPayload(shown, 0, new[] { "Focus", "Set As Target", "Watch" },
+                GhostIconClickPatch.SetAsTargetLabel);
+            Assert.Equal("rec=0 entries=Focus,Set_As_Target,Watch setAsTarget=shown",
+                TestCommandRewatch.FormatPayload(shown));
+        }
+
+        // catches: the click and the seam building different menus, or the entry added unconditionally.
+        [Fact]
+        public void Wiring_TheGhostIconMenuReadsTheRewatchFlight()
+        {
+            string patch = ReadSource("Patches", "GhostVesselLoadPatch.cs");
+            int prefix = patch.IndexOf("static bool Prefix(OrbitRendererBase __instance", StringComparison.Ordinal);
+            int open = patch.IndexOf("OpenGhostIconMenu(__instance.vessel, \"icon click\")", prefix, StringComparison.Ordinal);
+            Assert.True(prefix >= 0 && open > prefix, "the left click opens the menu through OpenGhostIconMenu");
+            Assert.Contains("ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip)", patch);
+            int gate = patch.IndexOf("if (showSetAsTarget)", StringComparison.Ordinal);
+            int entry = patch.IndexOf("new DialogGUIButton(SetAsTargetLabel", StringComparison.Ordinal);
+            Assert.True(gate >= 0 && entry > gate, "the Set As Target entry sits behind the rewatch gate");
+            Assert.Equal(1, CountOf(patch, "SetAsTargetLabel, () =>"));
+            string seam = ReadSource("TestCommands", "ParsekTestCommandAddon.Rewatch.cs");
+            Assert.Contains("GhostIconClickPatch.OpenGhostIconMenu(ghost, \"seam\")", seam);
         // ------------------------------------------------------------------ [ or ] asks first
 
         // catches: [ or ] leaving a rewatch with no confirmation (owner request 2026-12-09), a

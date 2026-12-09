@@ -24,8 +24,12 @@ PINNED_ORIGIN = "https://example.invalid/fork/KRPC.MechJeb.git"
 
 
 def _git(cwd, *args):
+    # The inherited repo-redirect variables are dropped here too: under a
+    # `git bisect run` step GIT_DIR names the real repository, and an unscrubbed
+    # `init` in setUp would rewrite that repository's config.
     return subprocess.run(["git", "-C", cwd] + list(args),
-                          capture_output=True, text=True, check=True)
+                          capture_output=True, text=True, check=True,
+                          env=provision._git_env_without_repo_overrides())
 
 
 @unittest.skipUnless(shutil.which("git"), "git executable not on PATH")
@@ -121,6 +125,35 @@ class GitCacheGuardTests(unittest.TestCase):
         self.assertEqual(self._outer_origin(), OUTER_ORIGIN)
         self.assertEqual(_git(real, "config", "--get", "remote.origin.url").stdout.strip(),
                          PINNED_ORIGIN)
+
+
+    def test_a_dot_git_borrowing_another_repos_common_dir_is_not_its_own_repo(self):
+        # A copied linked-worktree admin folder: show-toplevel is the cache, but
+        # config and refs live in the outer repository.
+        _git(self.outer, "-c", "user.name=t", "-c", "user.email=t@t",
+             "commit", "-q", "--allow-empty", "-m", "init")
+        dot = os.path.join(self.cache, ".git")
+        with open(os.path.join(dot, "commondir"), "w") as f:
+            f.write(os.path.join(self.outer, ".git") + "\n")
+        with open(os.path.join(dot, "HEAD"), "w") as f:
+            f.write("ref: refs/heads/master\n")
+        self.assertFalse(provision._git_is_own_repo(self.cache))
+        self.assertEqual(self._outer_origin(), OUTER_ORIGIN)
+
+    def test_the_test_helper_ignores_an_inherited_git_dir(self):
+        saved = os.environ.get("GIT_DIR")
+        os.environ["GIT_DIR"] = os.path.join(self.outer, ".git")
+        try:
+            probe = os.path.join(self.tmp, "probe")
+            os.makedirs(probe)
+            _git(probe, "init", "-q")
+        finally:
+            if saved is None:
+                os.environ.pop("GIT_DIR", None)
+            else:
+                os.environ["GIT_DIR"] = saved
+        self.assertTrue(os.path.isdir(os.path.join(probe, ".git")))
+        self.assertEqual(_git(self.outer, "config", "--get", "core.bare").stdout.strip(), "false")
 
 
 if __name__ == "__main__":

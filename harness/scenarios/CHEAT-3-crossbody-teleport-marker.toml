@@ -1,0 +1,144 @@
+schema = 1
+id = "CHEAT-3-crossbody-teleport-marker"
+tier = "nightly"
+# =====================================================================================
+# CHEAT-3: A RECORDED TELEPORT TO ANOTHER BODY LEAVES ITS MARKER, AND THE COMMIT'S SPLIT
+# PASS READS IT AS A FENCE, LIVE (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, PR #3115,
+# docs/dev/design-split-rule-v4.md 3.1 FENCE, design-cheat-menu-compatibility.md section 6).
+# AUTHORED 2026-12-09 in a cloud session, NEVER FLOWN.
+#
+# WHAT IT COVERS, end to end in one flight:
+#   1. a teleport another mod makes: `CheatTeleport op=orbit-direct` calls stock's
+#      FlightGlobals.SetShipOrbit OUTSIDE the teleport test mode's player scope, so there is
+#      no intercept and no dialog: stock moves the recorded Kerbal X from its ~100 km Kerbin
+#      orbit to a 100 km circular Mun orbit (sma 300 km) and the game stays on the timeline;
+#   2. Parsek's PostOrbitSet postfix hands it to the recorder (`Cheat teleport detected`,
+#      from=Kerbin to=Mun), and the recorder writes the `CrossBodyTeleport` segment event
+#      straight onto the active tree recording (`cross-body teleport marker written Kerbin ->
+#      Mun ... on tree recording <id>`);
+#   3. the scene exit finalizes and auto-commits the tree (S0.7's chain), and the commit's
+#      version-4 split pass reads the marker on the committed recording as a teleport fence
+#      (Verbose `[SplitRuleV4] Teleport fence: ... (from=Kerbin;to=Mun;cause=cheat)`), judges
+#      the one line with no cut and leaves one row.
+#
+# WHAT IT DOES NOT PROVE. The flight has no burn, so the version-4 judgment would cut nothing
+# here even without the marker (a cut needs a maneuver). The "no transfer cut behind a burn"
+# claim is the xUnit cells' (`SplitRuleV4JudgmentTests.Teleport.cs`, through the real pass);
+# this lane proves the live half those cells stand in for: the stock call reaches the
+# recorder, the marker is written on the recording the commit stores, and the pass that
+# judges it reads the fence. A burn needs an autopilot mission (no seam verb throttles), which
+# would turn a two-minute lane into a mission lane for a claim xUnit already pins.
+#
+# THE HOST: `eva2-lko-crewed` with S0.7's flight (StartRecording, then ExitToSpaceCenter under
+# autoMerge), plus the teleport and two 1x waits. Not merged into S0.7: the teleport changes
+# the tree S0.7 pins (its terminal body and its not-idle line).
+#
+# PINS (predicted, not measured): the action is regexed over the three outcomes that write
+# the marker; CrossBodyHandledBySoi is expected (PrepForOrbitSet puts the vessel on rails, the
+# Mun orbit is a coast). `Split rules v4: judged lines=1 pending-pieces=1 ... cut-set=0` and
+# `Organized: rows=1 (judged=1 eva-or-debris=0) still-pending=0 cuts placed=0` assume the
+# commit's pass sees this tree alone (the fixture has no committed trees). Recordings 1..1.
+# No batch, so no BATCH_COMPLETE tally (not in INTERIM_PIN_IDS).
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - `cheatteleport-body-not-found` / `-sma-below-surface` (REJECTED): the body table; the
+#     rejected line names the body, radius and atmosphere.
+#   - no `Cheat teleport detected` line: the postfix did not run (`CheatTeleportPatch` not
+#     bound, or Parsek inert in this game); read the `[Recorder]` lines around the
+#     `cheatteleport direct:` line.
+#   - `action=NoLiveRecording` / `OtherVessel` in the detected line: the recorder was not live
+#     or the teleported vessel was not the recorded one; no marker is written by design.
+#   - the marker line says `on recorder buffer`: no active tree recording at the teleport; the
+#     buffered marker then reaches the commit only if the recorder flushes it.
+#   - no `Teleport fence:` line but the marker line present: the marker did not survive to the
+#     committed recording, or the pass did not judge the line (read `Split rules v4: judged`).
+#   - `cut-set=` above 0 or `rows=` above 1: a cut with no burn, a finding on the version-4
+#     judgment of a teleported line.
+#   - WarpToUT 427 refused as in the past: the LoadGame unpack wait ran long; raise it.
+#
+# FAST-LANE CHECKLIST: (1) reuse: S0.7's flight on S0.7's host, the teleport added (not merged:
+# see THE HOST); (2) both waits are explicit-UT 1x WarpToUT steps; (3) dwells are minimal: ~3 s
+# of Kerbin orbit so the recording holds a Kerbin stretch, ~10 s on the Mun for stock's unpack
+# hold and a few samples; (4) no burn; (5) no coast; (6) retry `once` (the outcome is
+# deterministic, but the boot is not); (7) recordings 1..1, the pass counts exact; (8) nightly
+# like CHEAT-1 / CHEAT-2: one flight load and one Space Center load, about 2 min expected;
+# (9) flight_efficiency.py after the first green flight.
+#
+# FLY IT: on the PC, with the turn or a copy lease, from this worktree:
+#   python harness/provision/provision.py --profile stock-minimal   (or --lease)
+#   python harness/run.py --id CHEAT-3-crossbody-teleport-marker     (add --lease when leased)
+# =====================================================================================
+description = "A teleport to another body made outside the player scope (another mod's direct FlightGlobals.SetShipOrbit, driven by CheatTeleport op=orbit-direct) moves the recorded Kerbal X from Kerbin orbit to a Mun orbit while recording: the recorder writes the CrossBodyTeleport marker onto the active tree recording, the scene exit auto-commits the tree, and the commit's version-4 split pass reads the marker as a teleport fence and leaves one row with no cut."
+instanceProfile = "stock-minimal"
+tags = ["CHEAT-3", "cheats", "teleport", "split-rule-v4", "live-recording", "auto-merge", "sandbox", "mun"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# autoMerge=true is S0.7's supported shape for ExitToSpaceCenter (the merge modal no seam verb
+# can answer otherwise). The fixture loads at UT ~421.2 and the seam LoadGame waits for the
+# unpack, so the first wait leaves about 3 s of recorded Kerbin orbit before the teleport.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge",          value = "true" },    expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging",     value = "true" },    expect = "OK" },
+  { cmd = "StartRecording",                                                            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "427", maxRate = "1" },                      expect = "OK", budget = 120 },
+  # The mod's call: Set Orbit to a 100 km circular equatorial Mun orbit, no player scope.
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Mun", sma = "300000" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "437", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                              expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "mun", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# One: the teleported Kerbal X, one line, one row (predicted).
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # 1. the stock call outside the player scope (the seam's own line)
+  "cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=Kerbal X from=Kerbin to=Mun bodyIndex=[0-9]+ sma=300000 ut=",
+  # 2. the recorder sees it and writes the marker onto the active tree recording
+  "\\[Recorder\\] Cheat teleport detected \\(Alt\\+F12 Set Orbit / Rendezvous / Set Position\\): vessel='Kerbal X' pid=[0-9]+ from=Kerbin to=Mun ut=[0-9.]+ action=(CrossBodyHandledBySoi|OnRailsToAbsolute|OffRailsCrossBody) cause=cheat",
+  "\\[Recorder\\] Cheat teleport: cross-body teleport marker written Kerbin -> Mun at UT=[0-9.]+ action=(CrossBodyHandledBySoi|OnRailsToAbsolute|OffRailsCrossBody) on tree recording [0-9a-f]+ \\(split rule 4 reads it as a fence, not a transfer\\)",
+  # 3. the scene exit commits the tree (S0.7's chain)
+  "Stashed pending tree 'Kerbal X' \\(1 recordings, state=Finalized\\)",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='Kerbal X' recordings=1 ",
+  # 4. the commit's version-4 pass reads the marker as a fence and cuts nothing
+  "\\[SplitRuleV4\\] Teleport fence: line=.* rec=[0-9a-f]+ ut=[0-9.]+ \\(from=Kerbin;to=Mun;cause=cheat\\): the body change is a teleport, not an SOI change",
+  "\\[Optimizer\\] Split rules v4: judged lines=1 pending-pieces=1 normalized=[0-9]+ cut-set=0 ",
+  "\\[Optimizer\\] Organized: rows=1 \\(judged=1 eva-or-debris=0\\) still-pending=0 cuts placed=0 ",
+  "exittospacecenter complete scene=SPACECENTER game-loaded=true elapsed=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # the marker must go onto the tree recording, never only into the buffer
+  "cross-body teleport marker written .* on recorder buffer",
+  # a player-scope intercept would take the game off the timeline
+  "\\[CheatTeleport\\] Confirm dialog shown: ",
+  "\\[OffTimeline\\] Off the Parsek timeline",
+  "Maneuver cut placed: ",
+  "Cheat teleport handling failed: ",
+]
+
+[runtime]
+# LoadGame 300 + WarpToUT 120 x2 + ExitToSpaceCenter 120 + the fast verbs + margin.
+budgetSeconds = 720
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
