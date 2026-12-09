@@ -193,7 +193,7 @@ members = [
 "Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 2, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:213; C Patches/ClaimedVesselDisposalGate.cs:236 (the future-use arm skips a ghost map ProtoVessel too)" }
 "Parsek.ClaimedVesselDisposalGate::IsHeldLive(uint32,string,string,Parsek.GhostChain&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:129" }
 "Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
-"Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:761" }
+"Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:773" }
 "Parsek.FarWatchController::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "far-watch-gaps 2026-11-28, item 17: the end spawn's target by pid, never a ghost map ProtoVessel (as DeferredActivateVessel); a spawned recording's pid is never the drone's" }
 "Parsek.GameStateRecorder::ResolveRescueCarrierRecordingIdLive(ProtoCrewMember)" = { count = 1, codes = ["DRONE-NA"], audit = "C GameActions/GameStateRecorder.Handlers.cs:1232" }
 "Parsek.GhostMapPresence::DescribeVessel(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.TargetingAndSelection.cs:479" }
