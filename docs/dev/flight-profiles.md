@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 172 |
 | seam-only lanes | 630 |
-| LIVE-PROVEN date in status row | 683 |
-| no LIVE-PROVEN date | 119 |
+| LIVE-PROVEN date in status row | 684 |
+| no LIVE-PROVEN date | 118 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -103,7 +103,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 2 | - | - | 2 | - | - | 2 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
-| MAPBR | 1 | - | - | 1 | - | 1 | - |
+| MAPBR | 1 | - | - | 1 | - | 1 | 1 |
 | MC | 7 | - | 3 | 4 | - | 1 | 6 |
 | MF | 1 | - | 1 | - | - | - | 1 |
 | MINE | 14 | - | 14 | - | - | - | 14 |
@@ -401,7 +401,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 528 | 140 | 457 | RF 30, RW 27, FW 26, V 26, B 24, QL 23, EVA 20, GUI 19 +115 |
+| Kerbin | 528 | 140 | 458 | RF 30, RW 27, FW 26, V 26, B 24, QL 23, EVA 20, GUI 19 +115 |
 | Mun | 84 | 15 | 73 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +21 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1743,7 +1743,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| MAPBR-1-rewatch-seam-bridge-later-piece | operator | b2-lko-craft | b4_reentry | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-09, NOT YET FLOWN |
+| MAPBR-1-rewatch-seam-bridge-later-piece | operator | b2-lko-craft | b4_reentry | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-09 |
 
 ### MC (7)
 
