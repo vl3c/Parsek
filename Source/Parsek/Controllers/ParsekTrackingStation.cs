@@ -86,8 +86,8 @@ namespace Parsek
             new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
 
         // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
-        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache markerLoopTurnBackCache =
-            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+        private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
+            new LoopTurnBackBodiesCache();
 
         // Slice (iii) TS port: reusable per-recording head-UT buffer for the per-instance overlap marker
         // branch (mirror of ParsekFlightMapMarkers.overlapHeadUtBuffer). Cleared (not reallocated) per overlap recording inside
@@ -2060,7 +2060,7 @@ namespace Parsek
             out string reason,
             out GhostMapPlacementResolver.PlacementRefusal refusal,
             double bodyFixedShiftSeconds = 0.0,
-            GhostPlaybackLogic.LoopTurnBack turnBack = default(GhostPlaybackLogic.LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             bool placed = placementResolver.TryResolve(
                 recording, recordingIndex, currentUT, bodyFixedShiftSeconds, ref cachedIndex,

@@ -1417,8 +1417,8 @@ namespace Parsek.Display
             // The loop turn-back's orbit-only bodies per replayed set (todo
             // LOOP-BODY-FIXED-PHASE-MISMATCH), rebuilt when the committed list or the loop units
             // change; BeginFrame at the top of every walk.
-            private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache loopTurnBackCache =
-                new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+            private readonly LoopTurnBackBodiesCache loopTurnBackCache =
+                new LoopTurnBackBodiesCache();
 
             /// <summary>
             /// The seconds of <paramref name="bodyName"/>'s spin a leg drawn for the replay head at
@@ -1432,10 +1432,10 @@ namespace Parsek.Display
                 double currentUT, double headUT, IReadOnlyList<Recording> committed,
                 GhostPlaybackLogic.LoopUnitSet loopUnits)
             {
-                GhostPlaybackLogic.LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
                 double seconds = turnBack.TurnBackOnlyFor(bodyName);
-                if (seconds != 0.0 && ParsekLog.IsVerboseEnabled)
+                if (seconds != 0.0)
                     GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
                         bodyName, seconds,
                         GhostPlaybackLogic.LoopTurnBackDegrees(

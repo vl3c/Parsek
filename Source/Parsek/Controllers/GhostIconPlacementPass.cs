@@ -46,8 +46,8 @@ namespace Parsek
             Tag, "Icon placement", "icon-place-ts-", null);
         private readonly Dictionary<int, int> cachedIndices = new Dictionary<int, int>();
         // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
-        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache loopTurnBackCache =
-            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+        private readonly LoopTurnBackBodiesCache loopTurnBackCache =
+            new LoopTurnBackBodiesCache();
         private readonly Dictionary<uint, OrbitRendererBase.DrawMode> savedDrawModes =
             new Dictionary<uint, OrbitRendererBase.DrawMode>();
         private readonly List<uint> pidBuffer = new List<uint>();
@@ -751,7 +751,7 @@ namespace Parsek
             }
             double shift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                 idx, ut, sampleUT, loopUnits);
-            GhostPlaybackLogic.LoopTurnBack turnBack = GhostMapPresence.ResolveCommittedSampleLoopTurnBack(
+            LoopTurnBack turnBack = GhostMapPresence.ResolveCommittedSampleLoopTurnBack(
                 idx, ut, sampleUT, loopUnits, loopTurnBackCache);
             if (!cachedIndices.TryGetValue(idx, out int cachedIndex))
                 cachedIndex = -1;
@@ -809,7 +809,7 @@ namespace Parsek
         internal static PoseResolution ResolveRecordedPose(
             GhostMapPlacementResolver resolver, Recording rec, int recordingIndex,
             double sampleUT, double bodyFixedShiftSeconds, ref int cachedIndex,
-            GhostPlaybackLogic.LoopTurnBack turnBack = default(GhostPlaybackLogic.LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             bool placed = resolver.TryResolve(rec, recordingIndex, sampleUT, bodyFixedShiftSeconds,
                 ref cachedIndex, out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);

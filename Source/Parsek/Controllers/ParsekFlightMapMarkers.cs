@@ -49,8 +49,8 @@ namespace Parsek
         // The plain-icon position: the one resolver the Tracking Station reads too.
         private readonly GhostMapPlacementResolver placementResolver;
         // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
-        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache markerLoopTurnBackCache =
-            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+        private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
+            new LoopTurnBackBodiesCache();
 
         internal ParsekFlightMapMarkers(ParsekFlight flight)
         {
@@ -545,7 +545,7 @@ namespace Parsek
 
                     // Loop turn-back: a looping recording's body-fixed stretch on an orbit-only
                     // body is turned back by the replay offset, as the flight positioner draws it.
-                    GhostPlaybackLogic.LoopTurnBack markerTurnBack =
+                    LoopTurnBack markerTurnBack =
                         GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                             kvp.Key, currentUT, sampleUT, committed,
                             flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache);
@@ -904,7 +904,7 @@ namespace Parsek
             out Vector3 worldPos,
             out GhostMapPlacementResolver.PlacementRefusal refusal,
             double bodyFixedShiftSeconds = 0.0,
-            GhostPlaybackLogic.LoopTurnBack turnBack = default(GhostPlaybackLogic.LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             worldPos = Vector3.zero;
             Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count

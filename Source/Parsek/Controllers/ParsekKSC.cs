@@ -154,8 +154,8 @@ namespace Parsek
 
         // The loop turn-back's orbit-only bodies per replayed set (todo
         // LOOP-BODY-FIXED-PHASE-MISMATCH); BeginFrame once per Update.
-        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache kscLoopTurnBackCache =
-            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+        private readonly LoopTurnBackBodiesCache kscLoopTurnBackCache =
+            new LoopTurnBackBodiesCache();
         private GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
         private string lastLoopUnitSignature;
 
@@ -2226,11 +2226,11 @@ namespace Parsek
             KscPoseResolution pose;
             double replayOffsetSeconds = ResolveKscReplayOffsetSeconds(targetUT);
             // [ERS-exempt] reason: same index-keyed contract as the Update walk.
-            GhostPlaybackLogic.LoopTurnBack loopTurnBack = recIdx >= 0
+            LoopTurnBack loopTurnBack = recIdx >= 0
                 ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recIdx, targetUT - replayOffsetSeconds, targetUT,
                     RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache)
-                : default(GhostPlaybackLogic.LoopTurnBack);
+                : default(LoopTurnBack);
             if (!TryInterpolateKscPlaybackPose(
                     rec,
                     ref cachedIndex,

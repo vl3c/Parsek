@@ -87,10 +87,10 @@ namespace Parsek.Tests
             return rec;
         }
 
-        private static GhostPlaybackLogic.LoopTurnBack TurnBackFor(Recording rec, double offset)
+        private static LoopTurnBack TurnBackFor(Recording rec, double offset)
         {
             var list = new List<IPlaybackTrajectory> { rec };
-            return new GhostPlaybackLogic.LoopTurnBack(
+            return new LoopTurnBack(
                 offset, GhostPlaybackLogic.BuildLoopTurnBackBodies(new List<int> { 0 }, list));
         }
 
@@ -126,7 +126,7 @@ namespace Parsek.Tests
         }
 
         private static ParsekKSC.KscPoseResolution KscPose(
-            Recording rec, double targetUT, GhostPlaybackLogic.LoopTurnBack turnBack)
+            Recording rec, double targetUT, LoopTurnBack turnBack)
         {
             int cachedIndex = 0;
             int cachedKey = ParsekKSC.KscFlatPointFrameSourceKey;
@@ -199,7 +199,7 @@ namespace Parsek.Tests
         public void MapPlacement_OrbitOnlySamplesTakeTheOffset_ShadowAndLandingKeepTheKnob()
         {
             var rec = KerbinOrbitOnlyRecording();
-            GhostPlaybackLogic.LoopTurnBack turnBack = TurnBackFor(rec, LoopOffsetSeconds);
+            LoopTurnBack turnBack = TurnBackFor(rec, LoopOffsetSeconds);
             const double knob = 123.0;
 
             var samples = new GhostMapPlacementResolver.PlacementPlan
@@ -225,7 +225,7 @@ namespace Parsek.Tests
 
             // Non-loop (default turn-back) and a landing body keep the knob, as today.
             Assert.Equal(knob, GhostMapPlacementResolver.ResolvePlacementShiftSeconds(
-                samples, knob, default(GhostPlaybackLogic.LoopTurnBack)));
+                samples, knob, default(LoopTurnBack)));
             rec.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, "Kerbin", 200, 300));
             Assert.Equal(knob, GhostMapPlacementResolver.ResolvePlacementShiftSeconds(
                 samples, knob, TurnBackFor(rec, LoopOffsetSeconds)));
@@ -236,16 +236,16 @@ namespace Parsek.Tests
         {
             var rec = KerbinOrbitOnlyRecording();
             var list = new List<IPlaybackTrajectory> { rec };
-            var cache = new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+            var cache = new LoopTurnBackBodiesCache();
             cache.BeginFrame();
 
             // A non-loop head is the live UT: offset 0, nothing turned.
-            GhostPlaybackLogic.LoopTurnBack live = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+            LoopTurnBack live = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 0, 1077650.0, 1077650.0, list, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
             Assert.False(live.IsActive);
             Assert.Equal(0.0, live.TurnBackOnlyFor("Kerbin"));
 
-            GhostPlaybackLogic.LoopTurnBack loop = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+            LoopTurnBack loop = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 0, 150.0 + LoopOffsetSeconds, 150.0, list, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
             Assert.True(loop.IsActive);
             Assert.Equal(LoopOffsetSeconds, loop.TurnBackOnlyFor("Kerbin"), 6);
@@ -257,7 +257,7 @@ namespace Parsek.Tests
         public void Ksc_LoopPose_OrbitOnlyBody_IsTurnedBackWithItsSpin()
         {
             var rec = KerbinOrbitOnlyRecording();
-            ParsekKSC.KscPoseResolution plain = KscPose(rec, 150.0, default(GhostPlaybackLogic.LoopTurnBack));
+            ParsekKSC.KscPoseResolution plain = KscPose(rec, 150.0, default(LoopTurnBack));
             ParsekKSC.KscPoseResolution turned = KscPose(rec, 150.0, TurnBackFor(rec, LoopOffsetSeconds));
 
             // The segment pose sits between lon 10 and 20 at t=0.5; the turned pose is the same
@@ -277,7 +277,7 @@ namespace Parsek.Tests
         {
             var landing = KerbinOrbitOnlyRecording();
             landing.TrackSections.Insert(0, Section(SegmentEnvironment.SurfaceStationary, "Kerbin", 0, 100));
-            ParsekKSC.KscPoseResolution plain = KscPose(landing, 150.0, default(GhostPlaybackLogic.LoopTurnBack));
+            ParsekKSC.KscPoseResolution plain = KscPose(landing, 150.0, default(LoopTurnBack));
             ParsekKSC.KscPoseResolution looped = KscPose(landing, 150.0, TurnBackFor(landing, LoopOffsetSeconds));
             Assert.Equal(0.0, (plain.WorldPos - looped.WorldPos).magnitude);
             Assert.Equal(plain.WorldRot.x, looped.WorldRot.x);

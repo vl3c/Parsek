@@ -157,7 +157,7 @@ namespace Parsek.Display
         /// The longitude a leg point is drawn at: the recorded body-fixed longitude, turned back by
         /// <paramref name="turnBackSeconds"/> of the body's spin when the leg is an off-rails stretch
         /// near an orbit-only body in a looped replay (todo LOOP-BODY-FIXED-PHASE-MISMATCH; the
-        /// seconds come from <see cref="GhostPlaybackLogic.LoopTurnBack.TurnBackOnlyFor"/>, 0 for
+        /// seconds come from <see cref="LoopTurnBack.TurnBackOnlyFor"/>, 0 for
         /// every other leg, so a non-loop or landing-body leg draws byte-identically). The conic
         /// anchor re-captures from the raw longitudes, so an anchored leg ignores this.
         /// </summary>

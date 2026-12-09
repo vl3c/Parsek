@@ -9,12 +9,12 @@ namespace Parsek
     // positioner reads the stamp at each entry (GhostPlaybackLogic.BeginLoopTurnBackPlacement).
     internal partial class GhostPlaybackEngine
     {
-        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache loopTurnBackCache =
-            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
+        private readonly LoopTurnBackBodiesCache loopTurnBackCache =
+            new LoopTurnBackBodiesCache();
 
         // The scope of the entry UpdatePlaybackEntry is driving: the bodies a state created during
         // its dispatch (CreatePendingSpawnState) is stamped with, and the live UT.
-        private GhostPlaybackLogic.LoopTurnBackBodies loopTurnBackScopeBodies;
+        private LoopTurnBackBodies loopTurnBackScopeBodies;
         private double loopTurnBackScopeLiveUT;
 
         /// <summary>
@@ -43,7 +43,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, IReadOnlyList<IPlaybackTrajectory> trajectories, double liveUT)
         {
             loopTurnBackScopeBodies = IsLoopDrivenIndex(i, traj, trajectories)
-                ? loopTurnBackCache.Resolve(i, trajectories, currentLoopUnits)
+                ? GhostPlaybackLogic.ResolveLoopTurnBackBodies(loopTurnBackCache, i, trajectories, currentLoopUnits)
                 : null;
             loopTurnBackScopeLiveUT = liveUT;
 

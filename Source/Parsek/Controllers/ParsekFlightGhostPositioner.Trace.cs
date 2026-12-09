@@ -338,7 +338,7 @@ namespace Parsek
             expected = Quaternion.identity;
             rotRef = "unresolved";
             double shiftSeconds = state != null ? state.bodyFixedShiftSeconds : 0.0;
-            GhostPlaybackLogic.LoopTurnBack turnBack = GhostPlaybackLogic.StateLoopTurnBack(state);
+            LoopTurnBack turnBack = GhostPlaybackLogic.StateLoopTurnBack(state);
             List<TrackSection> sections = traj.TrackSections;
             int sectionIdx = sections != null && sections.Count > 0
                 ? TrajectoryMath.FindTrackSectionForUT(sections, playbackUT)
@@ -375,7 +375,7 @@ namespace Parsek
                     return false;
                 }
                 return TryResolveSurfaceAttitudeForTrace(
-                    section.bodyFixedFrames, playbackUT, shiftSeconds, default(GhostPlaybackLogic.LoopTurnBack), "body-fixed", out expected, out rotRef);
+                    section.bodyFixedFrames, playbackUT, shiftSeconds, default(LoopTurnBack), "body-fixed", out expected, out rotRef);
             }
 
             // 3. RELATIVE sections: recorded anchor only.
@@ -473,7 +473,7 @@ namespace Parsek
             List<TrajectoryPoint> points,
             double ut,
             double shiftSeconds,
-            GhostPlaybackLogic.LoopTurnBack turnBack,
+            LoopTurnBack turnBack,
             string refToken,
             out Quaternion expected,
             out string rotRef)

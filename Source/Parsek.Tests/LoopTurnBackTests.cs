@@ -103,7 +103,7 @@ namespace Parsek.Tests
             return rec;
         }
 
-        private static GhostPlaybackLogic.LoopTurnBackBodies BodiesOf(params IPlaybackTrajectory[] trajs)
+        private static LoopTurnBackBodies BodiesOf(params IPlaybackTrajectory[] trajs)
         {
             var list = new List<IPlaybackTrajectory>(trajs);
             var members = new List<int>();
@@ -246,11 +246,11 @@ namespace Parsek.Tests
                 },
                 new Dictionary<int, int> { { 0, 0 }, { 1, 0 } });
 
-            var cache = new GhostPlaybackLogic.LoopTurnBackBodiesCache();
-            Assert.False(cache.Resolve(0, list, units).IsOrbitOnly("Minmus"));
-            Assert.False(cache.Resolve(1, list, units).IsOrbitOnly("Minmus"));
+            var cache = new LoopTurnBackBodiesCache();
+            Assert.False(GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 0, list, units).IsOrbitOnly("Minmus"));
+            Assert.False(GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 1, list, units).IsOrbitOnly("Minmus"));
             // A standalone loop of the unrelated orbiter reads only itself.
-            Assert.True(cache.Resolve(2, list, units).IsOrbitOnly("Minmus"));
+            Assert.True(GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 2, list, units).IsOrbitOnly("Minmus"));
         }
 
         [Fact]
@@ -268,15 +268,15 @@ namespace Parsek.Tests
             var list = new List<IPlaybackTrajectory> { parent, debris };
 
             var set = new List<int>();
-            GhostPlaybackLogic.CollectLoopReplayedSet(1, list, null, set);
+            GhostPlaybackLogic.CollectLoopReplayedSet(1, list, null, set, null);
             Assert.Equal(new[] { 0, 1 }, set.ToArray());
-            GhostPlaybackLogic.CollectLoopReplayedSet(0, list, null, set);
+            GhostPlaybackLogic.CollectLoopReplayedSet(0, list, null, set, null);
             Assert.Equal(new[] { 0, 1 }, set.ToArray());
 
             // The debris crashes on Minmus, so the parent's Minmus stretches stay on the ground too.
-            var cache = new GhostPlaybackLogic.LoopTurnBackBodiesCache();
-            Assert.False(cache.Resolve(0, list, null).IsOrbitOnly("Minmus"));
-            Assert.False(cache.Resolve(1, list, null).IsOrbitOnly("Minmus"));
+            var cache = new LoopTurnBackBodiesCache();
+            Assert.False(GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 0, list, null).IsOrbitOnly("Minmus"));
+            Assert.False(GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 1, list, null).IsOrbitOnly("Minmus"));
         }
 
         [Fact]
@@ -294,15 +294,15 @@ namespace Parsek.Tests
         {
             var rec = Ga2LikeRecording();
             var list = new List<IPlaybackTrajectory> { rec };
-            var cache = new GhostPlaybackLogic.LoopTurnBackBodiesCache();
-            var first = cache.Resolve(0, list, null);
-            Assert.Same(first, cache.Resolve(0, list, null));
+            var cache = new LoopTurnBackBodiesCache();
+            var first = GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 0, list, null);
+            Assert.Same(first, GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 0, list, null));
             Assert.True(first.IsOrbitOnly("Minmus"));
 
             var landed = Ga2LikeRecording();
             landed.TerminalStateValue = TerminalState.Landed;
             list[0] = landed;
-            var second = cache.Resolve(0, list, null);
+            var second = GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, 0, list, null);
             Assert.NotSame(first, second);
             Assert.False(second.IsOrbitOnly("Minmus"));
         }
@@ -319,8 +319,8 @@ namespace Parsek.Tests
             Assert.Equal(-120.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", -120.0, double.NaN, bodies));
             // Outside a loop there is no set: every body keeps the knob shift whatever the offset.
             Assert.Equal(-120.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", -120.0, LoopOffsetSeconds, null));
-            Assert.False(default(GhostPlaybackLogic.LoopTurnBack).IsActive);
-            Assert.Equal(7.0, default(GhostPlaybackLogic.LoopTurnBack).ShiftFor("Minmus", 7.0));
+            Assert.False(default(LoopTurnBack).IsActive);
+            Assert.Equal(7.0, default(LoopTurnBack).ShiftFor("Minmus", 7.0));
         }
 
         [Fact]
@@ -334,7 +334,7 @@ namespace Parsek.Tests
         [Fact]
         public void TurnBackStruct_ShiftsOnlyOrbitOnlyBodies()
         {
-            var turnBack = new GhostPlaybackLogic.LoopTurnBack(LoopOffsetSeconds, BodiesOf(Ga2LikeRecording()));
+            var turnBack = new LoopTurnBack(LoopOffsetSeconds, BodiesOf(Ga2LikeRecording()));
             Assert.True(turnBack.IsActive);
             Assert.Equal(LoopOffsetSeconds, turnBack.ShiftFor("Minmus", -50.0));
             Assert.Equal(-50.0, turnBack.ShiftFor("Kerbin", -50.0));

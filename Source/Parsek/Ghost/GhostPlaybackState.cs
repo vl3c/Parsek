@@ -73,7 +73,7 @@ namespace Parsek
         // (live UT minus the drawn UT, 0 outside a loop) and turns an Absolute body-fixed point on
         // an orbit-only body back by it (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds).
         // Never persisted.
-        internal GhostPlaybackLogic.LoopTurnBackBodies loopTurnBackBodies;
+        internal LoopTurnBackBodies loopTurnBackBodies;
         internal double loopTurnBackLiveUT;
         internal double loopReplayOffsetSeconds;
         public Dictionary<uint, List<uint>> partTree;

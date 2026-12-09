@@ -110,7 +110,7 @@ namespace Parsek
             KscBodyStateLookup bodyStateLookup = null,
             KscTailTurnLookup tailTurnLookup = null,
             double replayOffsetSeconds = 0.0,
-            GhostPlaybackLogic.LoopTurnBack loopTurnBack = default(GhostPlaybackLogic.LoopTurnBack))
+            LoopTurnBack loopTurnBack = default(LoopTurnBack))
         {
             pose = KscPoseResolution.Failure("none", "recording-null", null);
             if (rec == null)
@@ -249,7 +249,7 @@ namespace Parsek
         /// </summary>
         internal static bool ApplyKscLoopTurnBack(
             ref KscPoseResolution pose, Recording rec, TrackSection? section, string bodyName,
-            GhostPlaybackLogic.LoopTurnBack loopTurnBack,
+            LoopTurnBack loopTurnBack,
             KscBodyStateLookup bodyStateLookup, KscTailTurnLookup tailTurnLookup)
         {
             if (section.HasValue && section.Value.referenceFrame != ReferenceFrame.Absolute)
@@ -272,7 +272,7 @@ namespace Parsek
         /// identity unless the body is orbit-only for the replayed set and the offset is
         /// usable.</summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscLoopTurnBack(
-            string bodyName, GhostPlaybackLogic.LoopTurnBack loopTurnBack,
+            string bodyName, LoopTurnBack loopTurnBack,
             KscTailTurnLookup tailTurnLookup, out double seconds)
         {
             seconds = loopTurnBack.TurnBackOnlyFor(bodyName);
@@ -300,7 +300,7 @@ namespace Parsek
             out KscPoseResolution pose,
             KscTailTurnLookup tailTurnLookup = null,
             double replayOffsetSeconds = 0.0,
-            GhostPlaybackLogic.LoopTurnBack loopTurnBack = default(GhostPlaybackLogic.LoopTurnBack))
+            LoopTurnBack loopTurnBack = default(LoopTurnBack))
         {
             if (!HomeWorld.IsHomeBodyName(tailSegment.bodyName))
             {
@@ -414,7 +414,7 @@ namespace Parsek
             out KscPoseResolution pose,
             KscTailTurnLookup tailTurnLookup = null,
             double replayOffsetSeconds = 0.0,
-            GhostPlaybackLogic.LoopTurnBack loopTurnBack = default(GhostPlaybackLogic.LoopTurnBack))
+            LoopTurnBack loopTurnBack = default(LoopTurnBack))
         {
             if (!HomeWorld.IsHomeBodyName(slideSegment.bodyName))
             {

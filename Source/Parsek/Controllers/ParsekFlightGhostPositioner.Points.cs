@@ -609,8 +609,8 @@ namespace Parsek
                 PositionGhostAt(ghost, point, recordingId);
                 return;
             }
-            GhostPlaybackLogic.LoopTurnBack saved = activeLoopTurnBack;
-            activeLoopTurnBack = default(GhostPlaybackLogic.LoopTurnBack);
+            LoopTurnBack saved = activeLoopTurnBack;
+            activeLoopTurnBack = default(LoopTurnBack);
             try
             {
                 PositionGhostAt(ghost, point, recordingId);

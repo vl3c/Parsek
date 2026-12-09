@@ -18,129 +18,12 @@ namespace Parsek
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>Below this replay offset no turn-back applies (float dust).</summary>
-        internal const double LoopTurnBackMinSeconds = 1e-3;
+        internal const double LoopTurnBackMinSeconds = LoopTurnBack.MinSeconds;
 
-        /// <summary>
-        /// The bodies of one loop replay set that a body-fixed stretch must stay coupled to: a
-        /// body with a surface, atmospheric or Approach section in any member, or a member that
-        /// ended Landed, Splashed or Destroyed on it. Every other body is "orbit-only" for the
-        /// set and its Absolute stretches are turned back with the conics. Immutable once built.
-        /// </summary>
-        internal sealed class LoopTurnBackBodies
-        {
-            private readonly HashSet<string> surfaceCoupled;
-            private readonly string[] memberIds;
-            private readonly object[] memberSections;
 
-            internal LoopTurnBackBodies(HashSet<string> surfaceCoupled, string[] memberIds, object[] memberSections)
-            {
-                this.surfaceCoupled = surfaceCoupled ?? new HashSet<string>(StringComparer.Ordinal);
-                this.memberIds = memberIds ?? Array.Empty<string>();
-                this.memberSections = memberSections ?? Array.Empty<object>();
-            }
-
-            /// <summary>The surface-coupled bodies (read-only view, for logs and tests).</summary>
-            internal IEnumerable<string> SurfaceCoupledBodies => surfaceCoupled;
-
-            /// <summary>The recording ids of the replay set this was built from.</summary>
-            internal IReadOnlyList<string> MemberIds => memberIds;
-
-            /// <summary>
-            /// True when a body-fixed stretch on <paramref name="bodyName"/> is turned back in a
-            /// loop: the set never lands on it nor flies through its air. A null or empty name is
-            /// never orbit-only. Pure.
-            /// </summary>
-            internal bool IsOrbitOnly(string bodyName)
-            {
-                return !string.IsNullOrEmpty(bodyName) && !surfaceCoupled.Contains(bodyName);
-            }
-
-            private Dictionary<(string, string, string), string> logKeys;
-
-            /// <summary>The composed rate-limit key of one turn-back log triple (cached).</summary>
-            internal string LogKey(string surface, string recordingId, string bodyName)
-            {
-                var k = (surface, recordingId, bodyName);
-                if (logKeys == null)
-                    logKeys = new Dictionary<(string, string, string), string>();
-                if (!logKeys.TryGetValue(k, out string key))
-                {
-                    key = ParsekLog.ComposeKey("Playback", "loop-turn-back|" + (surface ?? "?")
-                        + "|" + (recordingId ?? "(none)") + "|" + (bodyName ?? "(none)"));
-                    logKeys[k] = key;
-                }
-                return key;
-            }
-
-            /// <summary>
-            /// True when this set was built from the same member trajectories (ids and section
-            /// lists) <paramref name="members"/> names now, so a cached answer is still good. Pure.
-            /// </summary>
-            internal bool Matches(IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories)
-            {
-                if (members == null || trajectories == null || members.Count != memberIds.Length)
-                    return false;
-                for (int k = 0; k < members.Count; k++)
-                {
-                    int idx = members[k];
-                    if (idx < 0 || idx >= trajectories.Count)
-                        return false;
-                    IPlaybackTrajectory t = UnwrapForTurnBack(trajectories[idx]);
-                    if (t == null
-                        || !string.Equals(t.RecordingId, memberIds[k], StringComparison.Ordinal)
-                        || !ReferenceEquals(t.TrackSections, memberSections[k]))
-                        return false;
-                }
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// A loop placement's turn-back inputs: the replay offset (live UT minus the drawn UT,
-        /// 0 outside a loop) and the replay set's surface-coupled bodies (null outside a loop).
-        /// <c>default</c> turns nothing back.
-        /// </summary>
-        internal struct LoopTurnBack
-        {
-            public double ReplayOffsetSeconds;
-            public LoopTurnBackBodies Bodies;
-
-            internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
-            {
-                ReplayOffsetSeconds = replayOffsetSeconds;
-                Bodies = bodies;
-            }
-
-            /// <summary>True when some body-fixed point could be turned back. Pure.</summary>
-            internal bool IsActive => Bodies != null && IsUsableTurnBackOffset(ReplayOffsetSeconds);
-
-            /// <summary>
-            /// The longitude shift (the <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/>
-            /// argument) for an Absolute body-fixed point on <paramref name="bodyName"/>
-            /// (<see cref="ResolveLoopBodyFixedShiftSeconds"/>). Pure.
-            /// </summary>
-            internal double ShiftFor(string bodyName, double knobShiftSeconds)
-            {
-                return ResolveLoopBodyFixedShiftSeconds(
-                    bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
-            }
-
-            /// <summary>
-            /// The turn-back alone (no knob): the replay offset for an orbit-only body, else 0.
-            /// For placements the phasing knob never shifted (checkpoint frames, a tail's
-            /// continuity anchor), so knob loops keep today's behaviour there. Pure.
-            /// </summary>
-            internal double TurnBackOnlyFor(string bodyName)
-            {
-                return ResolveLoopBodyFixedShiftSeconds(bodyName, 0.0, ReplayOffsetSeconds, Bodies);
-            }
-        }
 
         private static bool IsUsableTurnBackOffset(double offsetSeconds)
-        {
-            return !double.IsNaN(offsetSeconds) && !double.IsInfinity(offsetSeconds)
-                && Math.Abs(offsetSeconds) >= LoopTurnBackMinSeconds;
-        }
+            => LoopTurnBack.IsUsableOffset(offsetSeconds);
 
         /// <summary>
         /// The longitude shift for an Absolute body-fixed point on <paramref name="bodyName"/>
@@ -158,11 +41,7 @@ namespace Parsek
         internal static double ResolveLoopBodyFixedShiftSeconds(
             string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds,
             LoopTurnBackBodies bodies)
-        {
-            if (bodies == null || !IsUsableTurnBackOffset(loopReplayOffsetSeconds))
-                return knobShiftSeconds;
-            return bodies.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
-        }
+            => LoopTurnBack.ResolveShiftSeconds(bodyName, knobShiftSeconds, loopReplayOffsetSeconds, bodies);
 
         /// <summary>
         /// The state's turn-back for an Absolute point on <paramref name="bodyName"/>
@@ -232,12 +111,7 @@ namespace Parsek
 
         /// <summary>A re-aim window carries no sections; its recorded data is its inner trajectory's.</summary>
         internal static IPlaybackTrajectory UnwrapForTurnBack(IPlaybackTrajectory traj)
-        {
-            int guard = 0;
-            while (traj is Parsek.Reaim.ReaimedTrajectory window && window.Inner != null && guard++ < 8)
-                traj = window.Inner;
-            return traj;
-        }
+            => LoopTurnBackBodies.Unwrap(traj);
 
         /// <summary>
         /// Adds to <paramref name="into"/> every body <paramref name="traj"/> is surface-coupled
@@ -309,19 +183,10 @@ namespace Parsek
         /// alone for a standalone (Recordings-tab) loop; plus every loop-synced debris riding one
         /// of them. A loop-synced debris resolves through its parent, so a parent and its debris
         /// always read the same set (a debris that crashes on a body keeps the parent's stretches
-        /// near it on the ground too, and the separation point stays shared). Pure.
-        /// </summary>
-        internal static void CollectLoopReplayedSet(
-            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units, List<int> into)
-        {
-            CollectLoopReplayedSet(index, trajectories, units, into, null);
-        }
-
-        /// <summary>
-        /// <see cref="CollectLoopReplayedSet(int, IReadOnlyList{IPlaybackTrajectory}, LoopUnitSet, List{int})"/>
-        /// with the loop-synced children read from <paramref name="childrenByParent"/> (parent
-        /// index -> the indices whose LoopSyncParentIdx names it, built over the same list) instead
-        /// of a scan of the whole list. Null scans. Pure.
+        /// near it on the ground too, and the separation point stays shared). The loop-synced
+        /// children are read from <paramref name="childrenByParent"/> (parent index -> the
+        /// indices whose LoopSyncParentIdx names it, built over the same list) instead of a scan
+        /// of the whole list; null scans. Pure.
         /// </summary>
         internal static void CollectLoopReplayedSet(
             int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units, List<int> into,
@@ -408,95 +273,30 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Per-consumer cache of <see cref="LoopTurnBackBodies"/> by committed index, so a
-        /// per-frame loop placement reads a dictionary instead of walking sections. An entry is
-        /// re-validated against its replay set's ids and section lists on every read (a member
-        /// that changed rebuilds it); the loop-synced children map is rebuilt once per
-        /// <see cref="BeginFrame"/> on the first read. Cleared when the unit set or the list
-        /// changes. Not thread-safe (main thread).
+        /// The turn-back bodies of the loop replay set <paramref name="index"/> belongs to
+        /// (<see cref="CollectLoopReplayedSet"/>),
+        /// read through <paramref name="cache"/>: an entry is re-validated against its set's ids
+        /// and section lists on every read and rebuilt when a member changed; the cache is
+        /// cleared when the list or the unit set changes. Null for an index outside the list or
+        /// a null cache.
         /// </summary>
-        internal sealed class LoopTurnBackBodiesCache
+        internal static LoopTurnBackBodies ResolveLoopTurnBackBodies(
+            LoopTurnBackBodiesCache cache, int index,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
         {
-            private IReadOnlyList<IPlaybackTrajectory> source;
-            private int sourceCount = -1;
-            private LoopUnitSet sourceUnits;
-            private bool childrenStale = true;
-            private readonly Dictionary<int, LoopTurnBackBodies> byIndex = new Dictionary<int, LoopTurnBackBodies>();
-            private readonly Dictionary<int, List<int>> childrenByParent = new Dictionary<int, List<int>>();
-            private readonly List<int> scratch = new List<int>();
-
-            /// <summary>Number of cached entries (tests).</summary>
-            internal int Count => byIndex.Count;
-
-            /// <summary>Marks the loop-synced children map stale (once per playback frame).</summary>
-            internal void BeginFrame()
-            {
-                childrenStale = true;
-            }
-
-            /// <summary>
-            /// The turn-back bodies of the loop replay set <paramref name="index"/> belongs to
-            /// (<see cref="CollectLoopReplayedSet(int, IReadOnlyList{IPlaybackTrajectory}, LoopUnitSet, List{int})"/>);
-            /// null for an index outside the list.
-            /// </summary>
-            internal LoopTurnBackBodies Resolve(
-                int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
-            {
-                if (trajectories == null || index < 0 || index >= trajectories.Count)
-                    return null;
-                if (!ReferenceEquals(trajectories, source) || trajectories.Count != sourceCount
-                    || !ReferenceEquals(units, sourceUnits))
-                {
-                    byIndex.Clear();
-                    source = trajectories;
-                    sourceCount = trajectories.Count;
-                    sourceUnits = units;
-                    childrenStale = true;
-                }
-                if (childrenStale)
-                {
-                    RebuildChildren(trajectories);
-                    childrenStale = false;
-                }
-
-                CollectLoopReplayedSet(index, trajectories, units, scratch, childrenByParent);
-                if (byIndex.TryGetValue(index, out LoopTurnBackBodies cached)
-                    && cached.Matches(scratch, trajectories))
-                    return cached;
-                LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
-                byIndex[index] = built;
-                return built;
-            }
-
-            private void RebuildChildren(IReadOnlyList<IPlaybackTrajectory> trajectories)
-            {
-                foreach (var list in childrenByParent.Values)
-                    list.Clear();
-                for (int j = 0; j < trajectories.Count; j++)
-                {
-                    IPlaybackTrajectory t = trajectories[j];
-                    int parent = t != null ? t.LoopSyncParentIdx : -1;
-                    if (parent < 0 || parent >= trajectories.Count)
-                        continue;
-                    if (!childrenByParent.TryGetValue(parent, out List<int> children))
-                    {
-                        children = new List<int>();
-                        childrenByParent[parent] = children;
-                    }
-                    children.Add(j);
-                }
-            }
-
-            internal void Clear()
-            {
-                byIndex.Clear();
-                childrenByParent.Clear();
-                source = null;
-                sourceCount = -1;
-                sourceUnits = null;
-                childrenStale = true;
-            }
+            if (cache == null || trajectories == null || index < 0 || index >= trajectories.Count)
+                return null;
+            cache.Validate(trajectories, units);
+            Dictionary<int, List<int>> children = cache.ChildrenByParent(trajectories);
+            List<int> scratch = cache.Scratch;
+            CollectLoopReplayedSet(index, trajectories, units, scratch, children);
+            if (cache.TryGet(index, out LoopTurnBackBodies cached) && cached.Matches(scratch, trajectories))
+                return cached;
+            LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
+            cache.Store(index, built);
+            return built;
         }
+
 
         /// <summary>
         /// The turn-back of a map / Tracking Station / KSC sample: a recording the sample seam
@@ -513,7 +313,7 @@ namespace Parsek
             double offset = liveUT - sampleUT;
             if (cache == null || !IsUsableTurnBackOffset(offset))
                 return default(LoopTurnBack);
-            LoopTurnBackBodies bodies = cache.Resolve(index, trajectories, units);
+            LoopTurnBackBodies bodies = ResolveLoopTurnBackBodies(cache, index, trajectories, units);
             return bodies == null ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
         }
 
@@ -543,19 +343,6 @@ namespace Parsek
         }
 
         private static readonly Func<LoopTurnBackLog, string> LoopTurnBackFormatter = FormatLoopTurnBackLine;
-
-        internal static string FormatLoopTurnBackLine(string surface, string recordingId, string bodyName,
-            double shiftSeconds, double degrees)
-        {
-            return FormatLoopTurnBackLine(new LoopTurnBackLog
-            {
-                Surface = surface,
-                RecordingId = recordingId,
-                BodyName = bodyName,
-                ShiftSeconds = shiftSeconds,
-                Degrees = degrees,
-            });
-        }
 
         private static string FormatLoopTurnBackLine(LoopTurnBackLog s)
         {

@@ -1249,9 +1249,9 @@ namespace Parsek
         /// over the committed list, the index space this class keys on). Default (nothing turned)
         /// for a recording sampled at the live UT.
         /// </summary>
-        internal static GhostPlaybackLogic.LoopTurnBack ResolveCommittedSampleLoopTurnBack(
+        internal static LoopTurnBack ResolveCommittedSampleLoopTurnBack(
             int index, double liveUT, double sampleUT, GhostPlaybackLogic.LoopUnitSet units,
-            GhostPlaybackLogic.LoopTurnBackBodiesCache cache)
+            LoopTurnBackBodiesCache cache)
         {
             return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 index, liveUT, sampleUT, RecordingStore.CommittedRecordings, units, cache);

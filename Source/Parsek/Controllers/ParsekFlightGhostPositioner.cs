@@ -36,8 +36,8 @@ namespace Parsek
         // non-loop caller. An Absolute body-fixed point resolves its longitude shift through
         // ResolveBodyFixedShiftSeconds, which keeps the knob shift for every body but an
         // orbit-only body of the loop.
-        private GhostPlaybackLogic.LoopTurnBack activeLoopTurnBack;
-        private GhostPlaybackLogic.LoopTurnBackBodies activeLoopTurnBackLogBodies;
+        private LoopTurnBack activeLoopTurnBack;
+        private LoopTurnBackBodies activeLoopTurnBackLogBodies;
         private string activeLoopTurnBackRecordingId;
 
         // Per-member last re-aim ghost frame, for seam-teleport detection (segment change -> log the jump).
@@ -109,7 +109,7 @@ namespace Parsek
 
         private void EndLoopTurnBack()
         {
-            activeLoopTurnBack = default(GhostPlaybackLogic.LoopTurnBack);
+            activeLoopTurnBack = default(LoopTurnBack);
             activeLoopTurnBackLogBodies = null;
             activeLoopTurnBackRecordingId = null;
         }

@@ -378,12 +378,12 @@ namespace Parsek
         /// <summary>
         /// The longitude shift (seconds) a body-fixed placement of <paramref name="plan"/> uses:
         /// the phasing knob's <paramref name="knobShiftSeconds"/>, or, in a loop, the replay
-        /// offset for a sample on an orbit-only body (<see cref="GhostPlaybackLogic.LoopTurnBack"/>),
+        /// offset for a sample on an orbit-only body (<see cref="LoopTurnBack"/>),
         /// the flight positioner's rule. A Relative shadow sample keeps the knob shift; an orbit
         /// tail reads no shift. Pure.
         /// </summary>
         internal static double ResolvePlacementShiftSeconds(
-            PlacementPlan plan, double knobShiftSeconds, GhostPlaybackLogic.LoopTurnBack turnBack)
+            PlacementPlan plan, double knobShiftSeconds, LoopTurnBack turnBack)
         {
             switch (plan.Source)
             {
@@ -431,7 +431,7 @@ namespace Parsek
         internal bool TryResolve(
             Recording rec, int recordingIndex, double ut, double bodyFixedShiftSeconds,
             ref int cachedIndex, out GhostMapPlacement placement,
-            GhostPlaybackLogic.LoopTurnBack turnBack = default(GhostPlaybackLogic.LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             PlacementPlan plan = Plan(rec, ut, ref cachedIndex);
             placement = new GhostMapPlacement
