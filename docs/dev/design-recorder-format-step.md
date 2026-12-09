@@ -1086,6 +1086,9 @@ these corrections and additions:
   hit; `RewindFileContainer.cs` owns the stored-file reads; every other hit is pinned per file
   with a count (21 today, each re-read: logical-path existence probes of a resolved path, plain
   temps, the rewind-save copy inside `RewindLauncher`). A new hit or a moved count reds.
+- **Generator option:** `ScenarioWriter.CompressRewindPointQuicksaves` stores each injected
+  point quicksave as `<rpId>.sfs.gz` (the same plain bytes, gzipped); off on every existing
+  fixture, which stay plain (`RewindB9FixtureTests.Inject_CompressedOption_WritesTheSameSidecarAsSfsGz`).
 - **R9 call site** as 8.6.7, with the gate refusal `Quicksave file is damaged (<reason>)` from
   `RewindInvoker.PartLoaderPrecondition.DamagedQuicksaveReason`.
 - **Type shapes kept out of the dependency knot** (`scripts/arch` canaries): the R10 rule takes
@@ -1447,6 +1450,31 @@ A Re-Fly point taken in that flight is written plain when a slot names an old-la
     8.6.4 replay cell red; the unresolved branch returning false (compress on an unknown id) ->
     the unresolved-slot and null-resolver cells red; `<=` / `<` swapped so the current layout
     reads old -> the all-current cell red.
+
+Done at the build for 9-14 (step 5, 2026-12-09; each applied by hand, the named cells read red,
+reverted): (9) the sweep's resolver replaced by `File.Exists` on the logical path reds
+`RewindPointContainerTests.LoadTimeSweep_CompressedPoint_ConcludesNothing_MissingPoint_Seals`;
+(10) the gate's existence check on the logical path reds the three `CanInvoke` cells of
+`RewindPointContainerTests` and the click cell; the deep parse back on `ConfigNode.Load` of the
+stored path reds `CanInvoke_CompressedPointWithAMissingPart_RefusesNamingThePart` and
+`CanInvoke_DamagedCompressedPoint_RefusesAsDamaged_KeepsTheFile` (headless, `ConfigNode.Load`
+of the gzip bytes finds no PART node and no damage, so the plain pass cell alone stays green); (11)
+`HandleQuicksaveMissing` on `File.Exists` reds
+`HandleQuicksaveMissing_CompressedPoint_KeepsTheRecord_MissingPoint_ClearsIt` and the click cell;
+(12) the collector stem `.sfs`-only reds
+`Collector_ReferencedGzKept_UnreferencedGzAndWriteTempCollected` and the `.sfs.gz` row of
+`RewindPointFileId_StemsEitherStoredName`; the revert delete `.sfs`-only reds
+`InSessionStagedListsCarryTests.StockRevert_RevertedFlightCompressedRpFiles_EveryStoredNameDeleted`;
+(13) `with_rewind_point_files` `.sfs`-only, and `unlisted_rewind_point_files` matching the bare
+name, each red `test_saveparse.RewindPointFileFacetTests.test_compressed_point_files_are_counted_and_matched_by_either_suffix`;
+(14) always compress reds the old-layout cells of `RewindPointPlainRuleTests` (any position, a
+disabled slot, the writer and the 8.6.4 replay) and
+`RewindPointAuthorTests.DeferredRun_StoresCompressedUnlessASlotHasAnOldLayout(slotZeroOld: True)`;
+an unresolved slot skipped reds `UnresolvedSlot_EmptyId_UnknownId_NullResolver_AllPlain`, and a
+null resolver read as compress reds it too (and two `RewindPointAuthorTests` cells that author
+with no context); `<=` in place of `<` reds `AllSlotsCurrent_Compressed`,
+`LayoutComparison_IsStrictlyBelowCurrent`, the all-current writer cells and the `slotZeroOld:
+False` deferred-run cell.
 
 ### 10.4 Harness lanes
 
