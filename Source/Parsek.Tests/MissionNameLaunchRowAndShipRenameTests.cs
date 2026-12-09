@@ -363,18 +363,18 @@ namespace Parsek.Tests
         [Fact]
         public void RemapMissionGroupUIState_MovesTheRootAndItsAutoSubfolders()
         {
-            var expanded = new HashSet<string> { "Kerbal X #3", "Kerbal X #3 / Debris", "Other" };
-            var knownEmpty = new List<string> { "Kerbal X #3 / Crew" };
-            int moved = RecordingsTableUI.RemapMissionGroupUIState(expanded, knownEmpty, "Kerbal X #3", "Mun Run");
+            var expanded = new HashSet<string>
+                { "Kerbal X #3", "Kerbal X #3 / Debris", "Kerbal X #3 / Crew", "Other" };
+            int moved = RecordingsTableUI.RemapMissionGroupUIState(expanded, "Kerbal X #3", "Mun Run");
             Assert.Equal(3, moved);
             Assert.Contains("Mun Run", expanded);
             Assert.Contains("Mun Run / Debris", expanded);
+            Assert.Contains("Mun Run / Crew", expanded);
             Assert.Contains("Other", expanded);
             Assert.DoesNotContain("Kerbal X #3", expanded);
-            Assert.Equal(new List<string> { "Mun Run / Crew" }, knownEmpty);
 
-            Assert.Equal(0, RecordingsTableUI.RemapMissionGroupUIState(expanded, knownEmpty, null, "X"));
-            Assert.Equal(0, RecordingsTableUI.RemapMissionGroupUIState(expanded, knownEmpty, "Mun Run", "Mun Run"));
+            Assert.Equal(0, RecordingsTableUI.RemapMissionGroupUIState(expanded, null, "X"));
+            Assert.Equal(0, RecordingsTableUI.RemapMissionGroupUIState(expanded, "Mun Run", "Mun Run"));
         }
     }
 }

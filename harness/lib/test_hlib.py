@@ -23942,23 +23942,26 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         # owned by UiAction, so `state = "True"` fails pre-launch on BOTH ops at once.
         self.assertEqual("UiAction",
                          hlib.VERB_SCOPED_CLOSED_ARGS[hlib.UIACTION_STATE_KEY][0])
-        # `recording=` is OPEN valued (a save-specific RecordingId, plus the picker's
-        # `first`), so it must NOT be a closed row - a closed set would reject every real
+        # `recording=` is OPEN valued (a save-specific RecordingId), so it must NOT be a
+        # closed row - a closed set would reject every real
         # id pre-launch.
         self.assertEqual("recording", hlib.UIACTION_RECORDING_KEY)
         self.assertNotIn(hlib.UIACTION_RECORDING_KEY, hlib.VERB_SCOPED_CLOSED_ARGS)
 
     def test_uiaction_recording_arg_is_flagged_on_ops_that_ignore_it(self):
-        """The mirror direction of the cell above: `recording=` is read by op=picker and
-        op=playback ONLY, so anywhere else it is sent and silently ignored - the failure
-        this validator exists to catch before a KSP boot."""
+        """The mirror direction of the cell above: `recording=` is read by op=playback
+        ONLY, so anywhere else it is sent and silently ignored - the failure this
+        validator exists to catch before a KSP boot. op=picker names it only to refuse it
+        (its own block reports the window or the conflict, once)."""
         errors = hlib.validate_ui_action_step(
             0, {"op": "open", "window": "missions", "recording": "rec_17"})
         self.assertTrue(
-            any("only op=picker and op=playback read it" in e for e in errors), errors)
-        # And the two owners are silent about it.
-        self.assertEqual([], hlib.validate_ui_action_step(
-            1, {"op": "picker", "window": "missions", "recording": "first"}))
+            any("only op=playback reads it" in e for e in errors), errors)
+        picker = hlib.validate_ui_action_step(
+            1, {"op": "picker", "window": "missions", "recording": "first"})
+        self.assertEqual(1, len(picker), picker)
+        self.assertIn("picker-unsupported-window", picker[0])
+        # And the owner is silent about it.
         self.assertEqual([], hlib.validate_ui_action_step(
             2, {"op": "playback", "state": "true", "recording": "first"}))
 
@@ -23999,15 +24002,20 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
     def test_uiaction_picker_selectors_are_per_window(self):
         self.assertTrue(any(
             "picker-arg-missing" in e for e in hlib.validate_ui_action_step(
-                0, {"op": "picker", "window": "missions"})))
+                0, {"op": "picker", "window": "logistics"})))
         self.assertTrue(any(
             "picker-arg-conflict" in e for e in hlib.validate_ui_action_step(
-                1, {"op": "picker", "window": "missions", "route": "R"})))
+                1, {"op": "picker", "window": "logistics", "group": "G"})))
         self.assertTrue(any(
             "picker-unsupported-window" in e for e in hlib.validate_ui_action_step(
                 2, {"op": "picker", "window": "settings", "group": "G"})))
-        self.assertEqual([], hlib.validate_ui_action_step(
-            3, {"op": "picker", "window": "missions", "group": "Apollo"}))
+        # The Missions window's folder picker went with the manual folders (2026-12-09).
+        for args in ({"op": "picker", "window": "missions", "group": "Apollo"},
+                     {"op": "picker", "window": "missions", "recording": "first"}):
+            with self.subTest(args=args):
+                self.assertTrue(any(
+                    "picker-unsupported-window" in e
+                    for e in hlib.validate_ui_action_step(3, args)))
         self.assertEqual([], hlib.validate_ui_action_step(
             4, {"op": "picker", "window": "logistics", "route": "Mun Depot"}))
 

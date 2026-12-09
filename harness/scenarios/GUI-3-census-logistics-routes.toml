@@ -46,10 +46,10 @@ tier = "operator"
 #     window's independent sets - groups, chains, vessels and legs; the `Events (N)`
 #     digests were a fifth until Missions Model 1 removed that foldout - through their own
 #     production key enumerations);
-#   - BOTH group-picker titles: `Manage Groups` (`recording=first`) and `Set Parent Group`
-#     (`group=Kerbal X #3`). Those are two of the three window hosts the seam's window
-#     table deliberately excludes, reached through their own production openers;
-#   - the Logistics round-trip LINK PICKER, the third excluded host;
+#   - the Logistics round-trip LINK PICKER, the one window host the seam's window table
+#     deliberately excludes, reached through its own production opener. The two
+#     group-picker titles (`Manage Groups`, `Set Parent Group`) this lane photographed
+#     until 2026-12-09 went with the manual folders (todo MANUAL-FOLDERS-REMOVED);
 #   - one attempt at a POPULATED TOOLTIP ECHO STRIP on the main window, via `op=find` ->
 #     `op=pointer`. MEASURED 2026-09-11: the cursor LANDS and the hover does NOT PAINT, so
 #     `ib-main-tooltip-logistics-advanced` is a picture of the UN-hovered window - see the
@@ -71,18 +71,15 @@ tier = "operator"
 # GUI-1 and GUI-2 both read INVALID on their first flight, each on ONE step, and BOTH
 # still harvested every picture they had taken by then (the always-collect leg runs on a
 # driver-INVALID run exactly as it does on a PASS). So the ordering rule here is that a
-# step whose answer is a QUESTION goes as late as its own capture allows. The two
-# questions this lane asks are the `Set Parent Group` picker (whether
-# `GroupPickerPresentation.BuildTreeModel` publishes the auto-generated root group under
-# exactly the name the recording carries) and the link picker (whether
-# `OpenLinkPickerForTesting` opens over a route with no arming click), and both sit in the
-# last third.
+# step whose answer is a QUESTION goes as late as its own capture allows. The question
+# this lane asks is the link picker (whether `OpenLinkPickerForTesting` opens over a route
+# with no arming click), and it sits in the last third.
 #
-# THE PICKERS ARE NOT CLOSED BY A SEAM OP, and nothing needs one: the Advanced -> Basic
-# complexity switch closes the gated, lock-owning windows, the group picker INCLUDED, so
-# the Basic pass at the bottom starts from a clean screen. That is also why every picker
-# capture sits at the END of the Advanced pass - a picker left standing over a later
-# capture would be an overlay under a label that does not name it.
+# THE PICKER IS NOT CLOSED BY A SEAM OP, and nothing needs one: closing the Logistics
+# window closes its link picker, and the Advanced -> Basic complexity switch closes the
+# gated windows, so the Basic pass at the bottom starts from a clean screen. That is also
+# why the picker capture sits at the END of the Advanced pass - a picker left standing
+# over a later capture would be an overlay under a label that does not name it.
 #
 # `op=open window=main` FIRST IS A PRECONDITION, not just the natural order: the settle
 # for a non-`main` `open` / `rect` REFUSES while the host's `showUI` is false
@@ -135,10 +132,10 @@ tier = "operator"
 #     (`New (not yet run)`, `Next launch window T-1y 291d 5h 22m 0s`, `Delivers per cycle:
 #     LiquidFuel 257.8, Oxidizer 315.1`), `Paused Routes` with `Route: KSC -> Mun`, and a
 #     `Dismissed (2)` disclosure. `op=expand key=all` answered `changed=5 expanded=5 total=5`.
-#   - BOTH QUESTIONS ANSWERED YES. `Set Parent Group` resolved `group=Kerbal X #3`, so
-#     `GroupPickerPresentation.BuildTreeModel` does publish the auto-generated root group
-#     under the name the recording carries; and the link picker opened with no arming click
-#     (`Link 'Route: KSC -> Duna' with:` over the one other route).
+#   - BOTH QUESTIONS ANSWERED YES (two then, one now). `Set Parent Group` resolved
+#     `group=Kerbal X #3` (that picker is gone since 2026-12-09); and the link picker
+#     opened with no arming click (`Link 'Route: KSC -> Duna' with:` over the one other
+#     route).
 #   - The Structure openers reported `steps=4` on the route and `steps=38` on the mission
 #     (`steps=11` on the mission since the Log rework: `2026-10-01_1633`, PR #1945),
 #     and the windows are titled after their subjects rather than reading "Nothing to show.".
@@ -166,7 +163,7 @@ tier = "operator"
 #     carries a DISMISSED list, not live candidates, which the inventory's 6.1 row already
 #     says. A populated Candidates picture still wants a `rover-route-recorded` lane.
 #   - `op=dialog` answered `open=false count=0`, so nothing stood over any capture.
-description = "GUI census wave 2, the populated Logistics host: photograph the Logistics window with two routes and a dismissed list, collapsed then fully expanded, the Structure window opened ON a route and ON a mission, the Missions and Recordings tabs expanded over a four-mission corpus, both group-picker titles, the round-trip link picker and one populated tooltip echo strip."
+description = "GUI census wave 2, the populated Logistics host: photograph the Logistics window with two routes and a dismissed list, collapsed then fully expanded, the Structure window opened ON a route and ON a mission, the Missions and Recordings tabs expanded over a four-mission corpus, the round-trip link picker and one populated tooltip echo strip."
 instanceProfile = "stock-minimal"
 tags = ["gui-census", "screenshots", "ui", "logistics", "GUI-3", "pending-operator"]
 
@@ -289,7 +286,7 @@ steps = [
   { cmd = "DumpGuiTree", args = { label = "ib-missions-recordings-expanded-advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "close", window = "missions" }, expect = "OK" },
 
-  # --- the Logistics link picker, one of the three excluded window hosts ---
+  # --- the Logistics link picker, the one excluded window host ---
   # A QUESTION, and placed here for that reason: `OpenLinkPickerForTesting` wraps the same
   # private `OpenLinkPicker` a row click reaches, but no committed run has ever opened it
   # without an arming mouse position, so the popup's rect comes from wherever the cursor
@@ -303,29 +300,6 @@ steps = [
   { cmd = "DumpGuiTree", args = { label = "ib-logistics-linkpicker-advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "close", window = "logistics" }, expect = "OK" },
 
-  # --- both group-picker titles, over the Missions window that arms them ---
-  # The MODE is derived from which opener ran (`groupPopupGroup != null`), not from an arg,
-  # so these two steps are the only way to photograph the two titles apart.
-  { cmd = "UiAction", args = { op = "open", window = "missions" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "rect", window = "missions", x = "0", y = "8", w = "1355", h = "700" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
-  # `recording=first` exists because a committed spec cannot name a save-specific recording
-  # id and the popup looks the same over any row; the payload reports the id it resolved.
-  { cmd = "UiAction", args = { op = "picker", window = "missions", recording = "first" }, expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "ib-missions-grouppicker-manage-advanced" }, expect = "OK" },
-  { cmd = "DumpGuiTree", args = { label = "ib-missions-grouppicker-manage-advanced" }, expect = "OK" },
-  # THE SECOND QUESTION. `group=` resolves through `EnumerateGroupNamesForTesting`, which
-  # walks the PRODUCTION `GroupPickerPresentation.BuildTreeModel`, and the name asked for
-  # here is the `autoGeneratedRootGroupName` the fixture's first tree carries verbatim. If
-  # the tree model publishes it under another spelling this step is a REJECTED whose own
-  # message LISTS the names that exist - which is the reading, and every capture above it
-  # is already on disk.
-  { cmd = "UiAction", args = { op = "picker", window = "missions", group = "Kerbal X #3" }, expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "ib-missions-grouppicker-setparent-advanced" }, expect = "OK" },
-  { cmd = "DumpGuiTree", args = { label = "ib-missions-grouppicker-setparent-advanced" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "close", window = "missions" }, expect = "OK" },
-
   # THE NEGATIVE DIALOG ASSERTION. See the header: no seam path raises a Parsek modal and
   # leaves it standing, so the only thing `op=dialog` can prove on a census is that none
   # is up - which matters, because a modal nobody expected would sit over every capture
@@ -333,9 +307,8 @@ steps = [
   { cmd = "UiAction", args = { op = "dialog" }, expect = "OK" },
 
   # --- Basic pass ---
-  # The mode switch also closes the gated, lock-owning windows - the group picker INCLUDED
-  # - so the two captures below start from a clean screen without a close op for a window
-  # the table does not carry.
+  # The mode switch also closes the gated, lock-owning windows, so the two captures below
+  # start from a clean screen without a close op for a window the table does not carry.
   { cmd = "UiAction", args = { op = "complexity", mode = "basic" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "ib-main-basic" }, expect = "OK" },
@@ -378,7 +351,7 @@ allowedAnomalies = []
 # THE FIVE CENSUS-OP LINES ARE PINNED WITH THEIR VALUE FIELDS REGEXED. `changed=` /
 # `expanded=` / `total=` / `steps=` are counts of whatever the save happened to hold, so a
 # literal would pin the fixture's row arithmetic rather than the op's behaviour; the
-# TOKENS (`key=all`, `state=true`, `target=mission`, `picker=manage`) are literal, because
+# TOKENS (`key=all`, `state=true`, `target=mission`, `picker=link`) are literal, because
 # those are the claim.
 required = [
   # --- describe echoes, in step order ---
@@ -400,10 +373,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction target window=structure target=mission id=02382fcdcb1a465388529350c0879cd6 .*steps=[0-9]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction target window=structure target=mission id=.* steps=[0-9]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction target window=routehistory target=route id=8f644e71b1164df3bb735330127d2ee7 .*steps=[0-9]+",
-  # --- the three popups the window table excludes, each reporting open=true ---
+  # --- the one popup the window table excludes, reporting open=true ---
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction picker window=logistics picker=link target=71a983a16dc04d78bc2a2b90f1d184b0 open=true",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction picker window=missions picker=manage target=.* open=true",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction picker window=missions picker=setparent target=Kerbal X #3 open=true",
   # --- the negative dialog assertion (see the header) ---
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dialog open=false count=0",
   # --- one capture, proving the write-and-settle path end to end ---
@@ -420,8 +391,6 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-missions-missions-expanded-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-missions-recordings-expanded-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-logistics-linkpicker-advanced .*patched=17/17",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-missions-grouppicker-manage-advanced .*patched=17/17",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-missions-grouppicker-setparent-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-main-basic .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-logistics-basic .*patched=17/17",
 ]

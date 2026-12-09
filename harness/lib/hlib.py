@@ -3594,9 +3594,8 @@ SAVEGAME_REFUSED_GUI_MOCK_REASON = "save-refused-gui-mock"
 # mock-window-unsupported after a boot, so the validator refuses it here instead.
 UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = ("kerbals", "structure", "profile")
 
-# `op=playback`'s OPTIONAL recording selector, and `op=picker window=missions`'s. OPEN
-# valued (a RecordingId is a save-specific generated token, plus the picker's own `first`
-# convenience), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table
+# `op=playback`'s OPTIONAL recording selector. OPEN valued (a RecordingId is a
+# save-specific generated token), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table
 # models closed vocabularies. ABSENT on `op=playback` means EVERY recording, which is the
 # select-all header toggle's own path and the only form a COMMITTED spec can write.
 UIACTION_RECORDING_KEY = "recording"
@@ -3777,10 +3776,10 @@ UIACTION_COMMIT_KEY = "commit"
 UIACTION_COMMIT_VALUES: Tuple[str, ...] = ("true", "false")
 
 # The windows each row-armed popup belongs to, mirroring
-# TestCommandUiState.TryParsePicker: `missions` takes group= (Set Parent Group) or
-# recording= (Manage Groups), `logistics` takes route= (the round-trip link picker).
+# TestCommandUiState.TryParsePicker: `logistics` takes route= (the round-trip link
+# picker). The Missions window's folder picker (group= / recording=) went with the manual
+# folders (2026-12-09), so op=picker there answers picker-unsupported-window.
 UIACTION_PICKER_ARGS: Dict[str, Tuple[str, ...]] = {
-    "missions": ("group", "recording"),
     "logistics": ("route",),
 }
 
@@ -3820,8 +3819,9 @@ ANSWERMERGE_EXIT_INVALID_REASON = "answermergedialog-exit-arg-invalid"
 # write invented history; the pre-switch dialog needs a live Vessel and RE-SPAWNS ITSELF
 # on non-button teardown; the ghost icon menu is spawned inside a Harmony Prefix over a
 # live ghost in map view; the Tracking Station popup's host scene runs no ParsekUI at
-# all; Re-Fly invoke / revert need a RewindPoint and a live session marker; Disband Group
-# needs a live group closure. All of those stay FILED with their reason. The three
+# all; Re-Fly invoke / revert need a RewindPoint and a live session marker. All of those
+# stay FILED with their reason (Disband Group was one until it went with the manual
+# folders, 2026-12-09). The three
 # Logistics confirms LEFT that list in wave 6: each needs a live Route / RouteCandidate,
 # and each of those is resolvable from the store the window already draws, which is the
 # same standard the recording-backed rows meet.
@@ -7311,11 +7311,11 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
         # the only form a committed spec can write (a RecordingId is save-specific), so
         # there is nothing to check beyond its presence being legal.
     elif op != "picker" and UIACTION_RECORDING_KEY in step_args:
-        # The two ops that read it are op=picker (window=missions, Manage Groups) and
-        # op=playback. Anywhere else the arg is sent and silently ignored, which is the
-        # failure this whole validator exists to catch pre-launch.
+        # The one op that reads it is op=playback (op=picker refuses it as a conflict,
+        # checked in its own block below). Anywhere else the arg is sent and silently
+        # ignored, which is the failure this whole validator exists to catch pre-launch.
         errors.append(
-            "driver.steps[%d].args.%s: only op=picker and op=playback read it, but this "
+            "driver.steps[%d].args.%s: only op=playback reads it, but this "
             "step is op=%s -- the arg would be silently ignored"
             % (index, UIACTION_RECORDING_KEY, op))
 

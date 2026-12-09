@@ -50,7 +50,6 @@ namespace Parsek.Tests
                 ui.HandleGroupHeaderClick(g, c, ref e, m, t);
                 return e;
             }
-            public int ManageCell(bool a, bool d) => (int)RecordingsTableUI.ResolveGroupManageCell(a, d);
             public IEnumerable<int> LoopScope(HashSet<int> d, List<int> a) => RecordingsTableUI.ResolveGroupLoopScope(d, a);
             public bool AnyWatched(int w, HashSet<int> d, IReadOnlyList<Recording> c)
                 => RecordingsTableUI.IsAnyGroupDescendantWatched(w, d, c);
@@ -85,15 +84,6 @@ namespace Parsek.Tests
                 name + ": golden differs; the shipped helper prints\n<<<" + shipped + ">>>");
             Assert.True(oracle == shipped,
                 name + ": oracle and shipped differ\n--- oracle\n" + oracle + "\n--- shipped\n" + shipped);
-        }
-
-        // The enum's order is the oracle's branch numbering (0 = G + S, 1 = G + X, 2 = G).
-        [Fact]
-        public void ManageCell_EnumOrderIsTheBranchOrder()
-        {
-            Assert.Equal(0, (int)RecordingsTableUI.GroupManageCell.GroupAndSegments);
-            Assert.Equal(1, (int)RecordingsTableUI.GroupManageCell.GroupAndDisband);
-            Assert.Equal(2, (int)RecordingsTableUI.GroupManageCell.GroupOnly);
         }
 
         // ---- Readable direct checks, one behaviour each ----

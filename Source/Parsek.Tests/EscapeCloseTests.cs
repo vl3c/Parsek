@@ -108,12 +108,12 @@ namespace Parsek.Tests
         {
             var open = new List<EscapeCloseCandidate>
             {
-                C("main", 1, main: true), C("recordings", 7), C("group-picker", 4, parent: "recordings"),
+                C("main", 1, main: true), C("logistics", 7), C("link-picker", 4, parent: "logistics"),
                 C("timeline", 2),
             };
             var d = ParsekEscapeClose.Decide(false, false, false, open);
             Assert.Equal(EscapeCloseOutcome.CloseWindow, d.Outcome);
-            Assert.Equal("group-picker", open[d.Target].Name);
+            Assert.Equal("link-picker", open[d.Target].Name);
             Assert.Equal("picker-of-front", d.Reason);
         }
 
@@ -298,7 +298,6 @@ namespace Parsek.Tests
                 {
                     { "main", 4242 },
                     { "recordings", RecordingsTableUI.WindowIdKey.GetHashCode() },
-                    { "group-picker", GroupPickerUI.WindowIdKey.GetHashCode() },
                     { "timeline", TimelineWindowUI.WindowIdKey.GetHashCode() },
                     { "kerbals", KerbalsWindowUI.WindowIdKey.GetHashCode() },
                     { "logistics", LogisticsWindowUI.WindowIdKey.GetHashCode() },
@@ -312,7 +311,6 @@ namespace Parsek.Tests
                 };
                 Assert.Equal(expected.OrderBy(k => k.Key), byName.OrderBy(k => k.Key));
                 Assert.True(table.Single(w => w.Name == "main").IsMain);
-                Assert.Equal("recordings", table.Single(w => w.Name == "group-picker").ParentName);
                 Assert.Equal("logistics", table.Single(w => w.Name == "link-picker").ParentName);
                 Assert.Equal(1, table.Count(w => w.IsMain));
             });
@@ -369,7 +367,6 @@ namespace Parsek.Tests
                 .ToArray();
             Assert.Equal(new[]
             {
-                "GroupPickerUI.cs",               // group-picker
                 "KerbalsWindowUI.cs",             // kerbals
                 "LogTableWindowFrame.cs",         // mission-log, route-history, profile
                 "LogisticsWindowUI.LinkPicker.cs", // link-picker

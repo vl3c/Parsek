@@ -10,8 +10,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The small selector windows (the group picker in its Manage Groups and Set Parent
-    /// Group modes, and the Logistics round-trip link picker) share
+    /// The small selector windows (today the Logistics round-trip link picker) share
     /// <see cref="PickerWindowLayout"/>: placement next to the clicked control or centred
     /// over the parent window, clamped on screen, and the main windows' table look.
     ///
@@ -203,7 +202,7 @@ namespace Parsek.Tests
         [Fact]
         public void EveryPickerMinimumHoldsItsTwoFullWidthButtons()
         {
-            foreach (float minW in new[] { GroupPickerUI.GroupPopupMinW, LogisticsWindowUI.LinkPickerMinW })
+            foreach (float minW in new[] { LogisticsWindowUI.LinkPickerMinW })
                 Assert.True(minW >= 2f * PickerWindowLayout.ButtonWidth + PickerWindowLayout.ButtonGap,
                     "minimum width " + minW.ToString(CultureInfo.InvariantCulture)
                     + " cannot hold two Missions-width buttons");
@@ -288,9 +287,8 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("GroupPickerUI.cs", "DrawGroupPopupContents")]
         [InlineData("LogisticsWindowUI.LinkPicker.cs", "DrawLinkPickerContents")]
-        public void BothPickersDrawTheHouseTableLook(string file, string method)
+        public void ThePickerDrawsTheHouseTableLook(string file, string method)
         {
             string body = MethodBody(Prepared("UI", file), method);
             int gap = body.IndexOf("PickerWindowLayout.DrawTitleGap()", StringComparison.Ordinal);
@@ -307,9 +305,7 @@ namespace Parsek.Tests
                 + heading + " list=" + list + " end=" + endList + ")");
             // Entries live inside the list, each in a shared row.
             Assert.Contains("PickerWindowLayout.BeginEntryRow()",
-                file == "GroupPickerUI.cs"
-                    ? body + MethodBody(Prepared("UI", file), "DrawGroupPopupNode")
-                    : body.Substring(list, endList - list));
+                body.Substring(list, endList - list));
             // No bare scroll view (the entries would sit on the window background again)
             // and no ad-hoc button widths.
             Assert.DoesNotContain("GUILayout.BeginScrollView(", body);
@@ -345,18 +341,9 @@ namespace Parsek.Tests
             Assert.Equal(ParsekUI.WindowContentTopGapPx, value);
         }
 
-        [Fact]
-        public void GroupPickerEntryTextUsesTheSharedTableCellStyle()
-        {
-            string node = MethodBody(Prepared("UI", "GroupPickerUI.cs"), "DrawGroupPopupNode");
-            Assert.Contains("PickerWindowLayout.BeginEntryRow()", node);
-            Assert.Contains("parentUI.GetTableCellStyle()", node);
-        }
-
         [Theory]
-        [InlineData("GroupPickerUI.cs", "Draw", "groupPopupRect")]
         [InlineData("LogisticsWindowUI.LinkPicker.cs", "DrawLinkPicker", "linkPickerRect")]
-        public void BothPickersPlaceTheirFirstOpenRectBeforeTheScreenFit(
+        public void ThePickerPlacesItsFirstOpenRectBeforeTheScreenFit(
             string file, string method, string rectField)
         {
             string body = MethodBody(Prepared("UI", file), method);
@@ -372,22 +359,11 @@ namespace Parsek.Tests
         [Fact]
         public void SeamOpenersPassNoClickPointSoThePickerCentresOverItsWindow()
         {
-            string recordings = Prepared("UI", "RecordingsTableUI.cs");
-            foreach (string opener in new[]
-                     {
-                         "TryOpenGroupPickerForGroupForTesting", "TryOpenGroupPickerForRecordingForTesting",
-                     })
-                Assert.Contains("PickerWindowLayout.NoClickPoint", MethodBody(recordings, opener));
-            // RecordingsTableUI is a partial class: the whole-file needle reads every file of it.
-            Assert.Contains("groupPicker.Draw(recordingsWindowRect)",
-                SourceScanText.StripCommentsAndMaskLiterals(RecordingsTableUISourceFiles.ReadAll(
-                    Path.Combine(RepoRoot(), "Source", "Parsek", "UI"))));
-
             string logistics = Prepared("UI", "LogisticsWindowUI.cs");
             Assert.Contains("PickerWindowLayout.NoClickPoint",
                 MethodBody(logistics, "OpenLinkPickerForTesting"));
             // The production Link round-trip click converts its GUI-space click to the
-            // host's scaled-root space, as the Recordings G buttons do, so the picker opens
+            // host's scaled-root space, so the picker opens
             // next to the button at any UI scale (ParsekUiScale).
             // LogisticsWindowUI is a partial class: the whole-file needle reads every file of it.
             Assert.Contains("OpenLinkPicker(route, ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition))",
