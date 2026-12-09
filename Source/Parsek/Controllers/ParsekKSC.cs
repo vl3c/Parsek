@@ -151,6 +151,11 @@ namespace Parsek
         // before its first loop instance is left out, so its first run plays as an ordinary
         // recording), and the per-recording loop just reads that.
         private GhostPlaybackLogic.LoopUnitSet currentLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+
+        // The loop turn-back's orbit-only bodies per replayed set (todo
+        // LOOP-BODY-FIXED-PHASE-MISMATCH); BeginFrame once per Update.
+        private readonly GhostPlaybackLogic.LoopTurnBackBodiesCache kscLoopTurnBackCache =
+            new GhostPlaybackLogic.LoopTurnBackBodiesCache();
         private GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
         private string lastLoopUnitSignature;
 
@@ -399,6 +404,7 @@ namespace Parsek
             // state by committed recording index. See TODO(phase 6+) above.
             var committed = RecordingStore.CommittedRecordings;
             double currentUT = Planetarium.GetUniversalTime();
+            kscLoopTurnBackCache.BeginFrame();
             kscLedgerClock.Advance(currentUT);
             // Time passes here (KSC warp) with no scene change: a Recovered flight's crew
             // hold that the clock has just reached is released by one recalculation.
@@ -957,7 +963,8 @@ namespace Parsek
                     state, rec,
                     ref state.playbackIndex,
                     ref state.kscPlaybackFrameSourceKey,
-                    targetUT);
+                    targetUT,
+                    recIdx);
 
                 // Distance culling: skip expensive part events for ghosts too far from camera
                 bool canRunRuntimeEvents = positioned && ShouldApplyRuntimeGhostEvents(pauseMenuOpen, IsGhostInCullRange(state.ghost));
@@ -1654,7 +1661,8 @@ namespace Parsek
                 bool primaryPositioned = InterpolateAndPositionKsc(primaryState, rec,
                     ref primaryState.playbackIndex,
                     ref primaryState.kscPlaybackFrameSourceKey,
-                    loopUT);
+                    loopUT,
+                    recIdx);
 
                 bool canRunPrimaryEvents = primaryPositioned && ShouldApplyRuntimeGhostEvents(pauseMenuOpen, IsGhostInCullRange(primaryState.ghost));
                 if (canRunPrimaryEvents)
@@ -1771,7 +1779,8 @@ namespace Parsek
                 bool positioned = InterpolateAndPositionKsc(ovState, rec,
                     ref ovState.playbackIndex,
                     ref ovState.kscPlaybackFrameSourceKey,
-                    loopUT);
+                    loopUT,
+                    recIdx);
 
                 bool canRunOverlapEvents = positioned && ShouldApplyRuntimeGhostEvents(pauseMenuOpen, IsGhostInCullRange(ovState.ghost));
                 if (canRunOverlapEvents)
@@ -1817,7 +1826,8 @@ namespace Parsek
                 rec,
                 ref state.playbackIndex,
                 ref state.kscPlaybackFrameSourceKey,
-                endUT);
+                endUT,
+                recIdx);
         }
 
         /// <summary>
@@ -2209,10 +2219,18 @@ namespace Parsek
             GhostPlaybackState state, Recording rec,
             ref int cachedIndex,
             ref int cachedFrameSourceKey,
-            double targetUT)
+            double targetUT,
+            int recIdx = -1)
         {
             GameObject ghost = state != null ? state.ghost : null;
             KscPoseResolution pose;
+            double replayOffsetSeconds = ResolveKscReplayOffsetSeconds(targetUT);
+            // [ERS-exempt] reason: same index-keyed contract as the Update walk.
+            GhostPlaybackLogic.LoopTurnBack loopTurnBack = recIdx >= 0
+                ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    recIdx, targetUT - replayOffsetSeconds, targetUT,
+                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache)
+                : default(GhostPlaybackLogic.LoopTurnBack);
             if (!TryInterpolateKscPlaybackPose(
                     rec,
                     ref cachedIndex,
@@ -2223,7 +2241,8 @@ namespace Parsek
                     out pose,
                     TryLookupKscBodyState,
                     TryLookupKscTailTurn,
-                    ResolveKscReplayOffsetSeconds(targetUT)))
+                    replayOffsetSeconds,
+                    loopTurnBack))
             {
                 if (pose.FailureReason == "relative-anchor-unresolved")
                 {
