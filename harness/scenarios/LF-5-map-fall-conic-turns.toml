@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # LF-5: A LOOPED MISSION'S STAGE ON A SUBORBITAL ARC ABOVE THE ATMOSPHERE: ITS MAP CONIC
 # TURNS WITH THE PLANET, ON THE FLIGHT MAP AND IN THE TRACKING STATION.
-# AUTHORED 2026-12-10, NEVER FLOWN. Every pin is predicted from the code.
+# AUTHORED 2026-12-10, LIVE-PROVEN 2026-12-10 (`2026-12-10_2326` PASS attempt 1; 18 turned lines
+# in the map window, 8 in the Tracking Station window). Pins predicted from the code, all met.
 # =====================================================================================
 #
 # WHAT IT PROVES (todo LOOP-FALL-KSC-TS-SINGLE-COPY, option B). A loop replay of a predicted

@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 172 |
 | seam-only lanes | 634 |
-| LIVE-PROVEN date in status row | 688 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 689 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -95,7 +95,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LABX | 1 | - | - | 1 | - | 1 | 1 |
 | LAY | 1 | - | - | 1 | - | 1 | 1 |
 | LDL | 1 | - | - | 1 | - | - | 1 |
-| LF | 5 | - | 2 | 3 | - | - | 4 |
+| LF | 5 | - | 2 | 3 | - | - | 5 |
 | LFH | 1 | - | - | 1 | - | - | 1 |
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 1 | - | - | 1 | - | - | 1 |
@@ -402,7 +402,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 532 | 140 | 462 | RF 30, RW 27, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +116 |
+| Kerbin | 532 | 140 | 463 | RF 30, RW 27, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +116 |
 | Mun | 84 | 15 | 74 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +21 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1689,7 +1689,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LF-2-loop-armed-rewind-first-run-real | nightly | pad-runway-pair | seam | Kerbin | rewind-to-launch, reload, save, warp +2 | - | LIVE-PROVEN 2026-09-23 |
 | LF-3-predicted-fall-outlasts-loop-period | operator | gs1-armed-chute-drop | seam | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-11-24 |
 | LF-4-ksc-fall-per-launch | operator | gs1-armed-chute-drop | seam | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-12-08 |
-| LF-5-map-fall-conic-turns | operator | graze-low-probe-stack | seam | Kerbin | warp, scene-change | - | AUTHORED 2026-12-10, NOT FLOWN |
+| LF-5-map-fall-conic-turns | operator | graze-low-probe-stack | seam | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-12-10 |
 
 ### LFH (1)
 
