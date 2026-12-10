@@ -471,6 +471,63 @@ namespace Parsek.TestCommands
                     TestCommandRewatch.AddGhostMenuPayload(payload, watched, labels, Parsek.Patches.GhostIconClickPatch.SetAsTargetLabel);
                     break;
                 }
+                case RewatchProbeCheck.NextKey:
+                case RewatchProbeCheck.PrevKey:
+                {
+                    // The ] / [ key's own body (ParsekFlight hands [ ] to the far watch while it runs).
+                    FarWatchController fw = flight.FarWatch;
+                    if (fw == null || !fw.IsRunning)
+                    {
+                        RejectRewatch(TestCommandRewatch.NoFlightReason, "farWatchRunning=false");
+                        return;
+                    }
+                    int before = flight.WatchedRecordingIndex;
+                    fw.OnCycleKey(args.Check == RewatchProbeCheck.PrevKey);
+                    payload.Add(new KeyValuePair<string, string>("watchedBefore", before.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("watchedAfter", flight.WatchedRecordingIndex.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("dialog", RewatchLeaveConfirmDialog.IsOpen ? "open" : "closed"));
+                    payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
+                case RewatchProbeCheck.PauseExit:
+                {
+                    // Stock's pause menu, its Space Center button's own (wrapped) click: in the
+                    // visit it asks first and the menu stays open behind the question.
+                    if (!PauseMenu.exists)
+                    {
+                        RejectRewatch(TestCommandRewatch.NoFlightReason, "pauseMenu=false");
+                        return;
+                    }
+                    if (!PauseMenu.isOpen)
+                        PauseMenu.Display();
+                    if (!TryFindPauseMenuButton("spacecenter", out DialogGUIButton button, out int labelIndex))
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "button=spacecenter");
+                        return;
+                    }
+                    bool interactable = button.OptionInteractableCondition == null || button.OptionInteractableCondition();
+                    if (interactable)
+                        button.onOptionSelected?.Invoke();
+                    payload.Add(new KeyValuePair<string, string>("labelIndex", labelIndex.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("interactable", interactable ? "true" : "false"));
+                    payload.Add(new KeyValuePair<string, string>("dialog", RewatchLeaveConfirmDialog.IsOpen ? "open" : "closed"));
+                    payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
+                case RewatchProbeCheck.LeaveCancel:
+                case RewatchProbeCheck.LeaveConfirm:
+                {
+                    bool pressed = RewatchLeaveConfirmDialog.TryPress(args.Check == RewatchProbeCheck.LeaveConfirm);
+                    // A player's Cancel leaves the pause menu standing; they close it with Esc
+                    // and the rewatch runs on (a paused game would hold the visit's clock).
+                    if (args.Check == RewatchProbeCheck.LeaveCancel && PauseMenu.exists && PauseMenu.isOpen)
+                        PauseMenu.Close();
+                    payload.Add(new KeyValuePair<string, string>("pressed", pressed ? "true" : "false"));
+                    payload.Add(new KeyValuePair<string, string>("pauseMenu", PauseMenu.exists && PauseMenu.isOpen ? "open" : "closed"));
+                    payload.Add(new KeyValuePair<string, string>("dialog", RewatchLeaveConfirmDialog.IsOpen ? "open" : "closed"));
+                    payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
                 case RewatchProbeCheck.Gates:
                 {
                     Recording root = RewatchSession.ResolveRoot(RewatchSession.MissionTreeId);

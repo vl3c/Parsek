@@ -89,8 +89,8 @@ namespace Parsek.Tests
         [Fact]
         public void LeaveRewatchConfirm_NamesTheDestination()
         {
-            string toKsc = FarWatchPauseMenuPatch.BuildLeaveRewatchConfirmMessage(menuExit: false);
-            string toMenu = FarWatchPauseMenuPatch.BuildLeaveRewatchConfirmMessage(menuExit: true);
+            string toKsc = RewatchLeaveConfirmDialog.BuildMessage(menuExit: false);
+            string toMenu = RewatchLeaveConfirmDialog.BuildMessage(menuExit: true);
             Assert.StartsWith("Leave the rewatch?", toKsc);
             Assert.Contains("the Space Center loads", toKsc);
             Assert.Contains("the main menu loads", toMenu);

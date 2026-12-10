@@ -63,8 +63,8 @@ namespace Parsek
     internal static class RewatchHooks
     {
         /// <summary>
-        /// End the visit (the far watch's end, [ or ]): the mission's end and the player's
-        /// keys start the Ending countdown, any other reason leaves; the leave and its restore
+        /// End the visit (the far watch's end): the mission's end and a player's exit start
+        /// the Ending countdown, any other reason leaves; the leave and its restore
         /// run only from the session's own Update, never inside the caller.
         /// </summary>
         internal static Action<RewatchLeaveReason> Leave;
@@ -107,7 +107,7 @@ namespace Parsek
         /// <summary>The visit is in its flight (Entering, Watching, Ending): the pause menu's exits leave the rewatch.</summary>
         internal static Func<bool> IsInVisitFlight;
         /// <summary>
-        /// A pause-menu exit in the visit (design 6.1): the same end request as [ or ], with the
+        /// A pause-menu exit in the visit (design 6.1), the player's only way out: an end request with the
         /// destination after the restore (the main menu for Main Menu / Quit, else the Space Center).
         /// </summary>
         internal static Action<bool> RequestPauseMenuExit;

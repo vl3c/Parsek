@@ -215,8 +215,8 @@ namespace Parsek
         private static RewatchLeaveReason pendingLeaveReason;
 
         /// <summary>
-        /// An end request (the far watch's end, [ or ], the W* button; design 4, 6.1): the
-        /// mission's end and the player's keys in Watching start the Ending countdown (a state
+        /// An end request (the far watch's end, a pause-menu exit; design 4, 6.1): the
+        /// mission's end and the player's exits in Watching start the Ending countdown (a state
         /// change only); everything else leaves from the next <see cref="Tick"/>. Never runs a
         /// leave or a restore itself, so a far-watch or playback-policy callback that asks for
         /// the end is never unwound by the restore and the scene load.
@@ -252,8 +252,9 @@ namespace Parsek
         /// <summary>
         /// A pause-menu exit in the visit (design 6.1, step 3): Space Center and Tracking
         /// Station come back to the Space Center at the time Rewatch was pressed, Main Menu (and
-        /// a scenario's Quit) to the main menu, both after the restore. The same end request as
-        /// [ or ]: in Watching it starts the countdown, in Ending it skips the rest. The
+        /// a scenario's Quit) to the main menu, both after the restore. In Watching it starts
+        /// the countdown, in Ending it skips the rest (the only player exit, owner ruling
+        /// 2026-12-09 22:50Z: [ and ] step through the mission's vessels instead). The
         /// destination is taken only by a request the session acts on.
         /// </summary>
         internal static void RequestPauseMenuExit(bool toMainMenu)
@@ -646,7 +647,7 @@ namespace Parsek
         // ------------------------------------------------------------------ ending (4)
 
         /// <summary>
-        /// Watching -> Ending (design 4): the mission ended, or [ ] / W* was pressed. The far
+        /// Watching -> Ending (design 4): the mission ended, or a pause-menu exit was confirmed. The far
         /// watch keeps the camera where it holds it; the countdown runs from the session's
         /// Update (<see cref="TickEnding"/>).
         /// </summary>
@@ -669,7 +670,7 @@ namespace Parsek
         /// One Update of the Ending countdown: time warp goes to 1x first (again if the player
         /// warps meanwhile; the count waits for 1x), then one number a second of real time at
         /// 1x, then the leave. Runs once; after a failed restore the visit stays in Ending and
-        /// [ or ] leaves again.
+        /// a pause-menu exit leaves again.
         /// </summary>
         private static void TickEnding()
         {

@@ -57,7 +57,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             Func<int, bool> isEligible,
             int currentWatchedIndex,
-            string cursorRecordingId)
+            string cursorRecordingId,
+            bool backward = false)
         {
             if (committed == null || committed.Count == 0 || isEligible == null)
                 return CycleResolution.Empty;
@@ -71,7 +72,7 @@ namespace Parsek
                 : null;
 
             var rotation = GhostPlaybackLogic.AdvanceGroupWatchCursor(
-                descendants, committed, isEligible, cursorRecordingId, watchedId);
+                descendants, committed, isEligible, cursorRecordingId, watchedId, backward);
 
             if (rotation.NextRecordingId == null)
                 return CycleResolution.Empty;

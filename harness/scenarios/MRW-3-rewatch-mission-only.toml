@@ -2,7 +2,8 @@ schema = 1
 id = "MRW-3-rewatch-mission-only"
 # =====================================================================================
 # MISSION REWATCH, STEP 2 (MISSION-ONLY): IN A REWATCH THE CAMERA STAYS ON THE MISSION,
-# NOTHING SWITCHES VESSEL, ONLY [ ] LEAVE, AND PARSEK'S TIME ACTIONS ARE GREYED.
+# NOTHING SWITCHES VESSEL, [ ] STEP (W DOES NOTHING), ONLY THE PAUSE MENU LEAVES (IT ASKS
+# FIRST), AND PARSEK'S TIME ACTIONS ARE GREYED.
 #
 # AUTHORED 2026-12-01 (branch `rewatch-step2`, docs/dev/design-mission-rewatch.md 8 row 2
 # and 11 "As built, step 2"; owner rulings 2026-12-01 10:23Z, 15:34Z, 15:53Z, 18:14Z; the
@@ -15,11 +16,15 @@ id = "MRW-3-rewatch-mission-only"
 # the Space Center exit auto-merges it). The rewound world holds one other real vessel,
 # the fixture's asteroid `Ast. OTI-107` (unowned, in orbit): it is the switch, map menu
 # and alarm Jump target (`Rewatch op=status` reports its pid as `otherVesselPid`). The
-# mission has one recording, so W has no other member to step to: the lane proves the
-# no-op and that the rule ran (a mission with two flying members is owed to a later lane).
+# mission has one recording, so [ and ] have no other member to step to: the lane proves the
+# no-op and that the rule ran (the step's direction between two members is proven by xUnit,
+# `AdvanceGroupWatchCursor_ForwardAndBackward`; a two-member flight is owed to a later lane).
 #
 # WHAT IT PROVES (each through the real entry point, `Rewatch op=probe` driving it):
-#   1. W (the key's own body): `[Rewatch] W: no other vessel of the mission is flying`.
+#   1. W (the key's own body) does nothing in a rewatch (owner ruling 2026-12-09 22:50Z,
+#      todo REWATCH-KEYS-STEP-ESC-LEAVES); ] and [ (`check=nextkey` / `prevkey`, the keys'
+#      own body) step through the mission's vessels: `[Rewatch] Cycle key ]: no other vessel
+#      of the mission is flying`, and the visit stays Watching with no dialog.
 #   2. A player's watch exit (Stop Watching / W*): refused, the watch stays.
 #   3. Map focus on another body (PlanetariumCamera.SetTarget on the Mun): refused, the
 #      map camera keeps its target; stock's Tab cycling is off for the visit.
@@ -36,12 +41,18 @@ id = "MRW-3-rewatch-mission-only"
 #   7. The greyed Parsek actions: Rewind, Fast-forward, the mission's Warp to, the
 #      Timeline's Warp to, Real Spawn Control, another mission's Watch and the isolated
 #      test runs all read "Not available while rewatching" (`Gate <g>=rewatch`).
-#   8. The visit is still Watching after all of it; `op=stop` leaves and restores, and the
-#      save after equals the save before (careerCompare, gating).
+#   8. The visit is still Watching after all of it. The pause menu's Space Center button
+#      (`check=pauseexit`: stock's menu opened, the wrapped button's own click) asks first: the
+#      "Confirm: Leave Rewatch" dialog stands and nothing ends; its Cancel keeps the visit
+#      Watching (the probe then closes the pause menu, as the player's Esc would); the button
+#      again and its Leave close the menu and start the end countdown
+#      (`Ending reason=PauseMenuExit`).
+#   9. The count runs out and the visit leaves by itself and restores (a 1x WarpToUT through
+#      it, MRW-2's leg 2), and the save after equals the save before (careerCompare, gating).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: MRW-1's host and mission; the probes are seam calls inside one visit.
-#   2 no idle waits: one explicit-UT WarpToUT leg keyed on the captured root start.
+#   2 no idle waits: two explicit-UT WarpToUT legs keyed on the captured root start.
 #   3 minimal dwells: 1x to 20 s after liftoff, then the probes back to back.
 #   4/5 not applicable.
 #   6 fail fast: retry "none" (the hop is B1's own, flown green).
@@ -50,7 +61,7 @@ id = "MRW-3-rewatch-mission-only"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch step 2 on b1-pad-craft (MRW-1's host): in the visit's flight W stays on the mission, a watch exit, a map focus on the Mun, the asteroid's map menu Focus (greyed and refused), a SetActiveVessel switch and an alarm Jump are all refused, and Rewind / Fast-forward / Warp to / Real Spawn Control / another mission's Watch / isolated tests read Not available while rewatching; op=stop restores and careerCompare is clean."
+description = "Mission Rewatch step 2 on b1-pad-craft (MRW-1's host): in the visit's flight W stays on the mission, a watch exit, a map focus on the Mun, the asteroid's map menu Focus (greyed and refused), a SetActiveVessel switch and an alarm Jump are all refused, and Rewind / Fast-forward / Warp to / Real Spawn Control / another mission's Watch / isolated tests read Not available while rewatching; W does nothing and [ / ] step through the mission's vessels (none other here, the visit goes on); the pause menu's Space Center asks first (Confirm: Leave Rewatch; Cancel keeps the visit, Leave starts the countdown), the visit then leaves by itself, restores and careerCompare is clean."
 instanceProfile = "stock-minimal"
 tags = ["MRW-3", "rewatch", "far-watch", "watch-mode", "map", "kerbin", "save-compare", "flown"]
 
@@ -65,8 +76,8 @@ mission = "b1_pad_hop"
 
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: LoadGame 240 + mission 900 + ExitToSpaceCenter 120 + SaveGame 120 +
-# Rewatch start 300 + WarpToUT 120 + map view 2 x 60 + the probes 11 x 60 + Rewatch stop 300 +
-# SaveGame 120 = about 3000; runtime 3300.
+# Rewatch start 300 + WarpToUT 120 + map view 2 x 60 + the probes 15 x 60 + the leave's WarpToUT
+# 240 + SaveGame 120 = about 3180; runtime 3300.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -80,6 +91,8 @@ steps = [
   { cmd = "WarpToUT",          args = { ut = "${rw.startUT+20}", maxRate = "1" },          expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "cycle" },                   expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" },                 expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "prevkey" },                 expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "probe", check = "exitwatch" },               expect = "OK", budget = 60 },
   { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
   # The watched body is allowed (a double-click on Kerbin), then Tab puts the camera back on
@@ -94,7 +107,18 @@ steps = [
   { cmd = "Rewatch",           args = { op = "probe", check = "gates" },                   expect = "OK", budget = 60 },
   # Still in the visit after every refusal.
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
-  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  # The pause menu's Space Center asks first (owner ruling 2026-12-09 22:50Z, todo
+  # REWATCH-KEYS-STEP-ESC-LEAVES): the leave confirmation stands and the visit goes on; Cancel
+  # keeps it; the button again and Leave start the countdown, and the visit leaves by itself.
+  { cmd = "Rewatch",           args = { op = "probe", check = "pauseexit" },               expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "leavecancel" },             expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "pauseexit" },               expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "leaveconfirm" },            expect = "OK", budget = 60 },
+  # A 1x wait through the count, the leave, the restore and the cold return; it completes in
+  # the Space Center (the restored clock is the return point's, about the hop's end; MRW-2).
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+375}", maxRate = "1" },         expect = "OK", budget = 240 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   { cmd = "SaveGame",          args = { name = "mrw3-after" },                             expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
@@ -128,11 +152,15 @@ required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[Rewatch\\] Map Tab focus cycling off for the visit",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
-  # 1. W: the rewatch branch ran and found no other flying member.
-  "\\[Rewatch\\] W: no other vessel of the mission is flying \\(from rec=#[0-9]+, flying=[0-9]+\\)",
+  # 1. W does nothing; ] and [ step (no other flying member here) and never leave.
+  "\\[Rewatch\\] W does nothing in a rewatch \\(rec=#[0-9]+\\): \\[ or \\] step through the mission's vessels",
   "\\[TestCommands\\] rewatch probe check=Cycle ran=true watchedBefore=([0-9]+) watchedAfter=\\1",
+  "\\[Rewatch\\] Cycle key \\]: no other vessel of the mission is flying \\(from rec=#[0-9]+, flying=[0-9]+\\)",
+  "\\[TestCommands\\] rewatch probe check=NextKey watchedBefore=([0-9]+) watchedAfter=\\1 dialog=closed state=Watching",
+  "\\[Rewatch\\] Cycle key \\[: no other vessel of the mission is flying \\(from rec=#[0-9]+, flying=[0-9]+\\)",
+  "\\[TestCommands\\] rewatch probe check=PrevKey watchedBefore=([0-9]+) watchedAfter=\\1 dialog=closed state=Watching",
   # 2. The watch exit is refused and the watch stays.
-  "\\[Rewatch\\] Watch exit refused rec=#[0-9]+: only \\[ or \\] leave a rewatch",
+  "\\[Rewatch\\] Watch exit refused rec=#[0-9]+: only the pause menu leaves a rewatch",
   "\\[TestCommands\\] rewatch probe check=ExitWatch watchedBefore=[0-9]+ watching=true",
   # 3. Another body: refused, the map camera did not move.
   "\\[Rewatch\\] Map focus refused target=Mun kind=OtherBody ",
@@ -158,20 +186,35 @@ required = [
   "\\[Rewatch\\] Gate realSpawn=rewatch",
   "\\[Rewatch\\] Gate watchOtherMission=rewatch",
   "\\[Rewatch\\] Gate isolatedTests=rewatch",
-  # 8. The visit outlived every refusal, then the seam's stop left and restored.
-  "\\[Rewatch\\] Leave reason=Seam",
+  # 8. The pause menu's Space Center asks first: the confirmation stands, Cancel keeps the
+  # visit, Leave closes the menu and starts the count.
+  "\\[Rewatch\\] Pause menu button=[^\\n]+ asks to leave the rewatch: confirm dialog shown",
+  "\\[TestCommands\\] rewatch probe check=PauseExit labelIndex=4 interactable=true dialog=open state=Watching",
+  "\\[Rewatch\\] Pause menu button=[^\\n]+ leave cancelled: the rewatch goes on",
+  "\\[TestCommands\\] rewatch probe check=LeaveCancel pressed=true pauseMenu=closed dialog=closed state=Watching",
+  "\\[Rewatch\\] Pause menu button=[^\\n]+ leaves the rewatch dest=SPACECENTER",
+  "\\[Rewatch\\] Pause menu exit dest=SPACECENTER state=Watching step=StartCountdown",
+  "\\[TestCommands\\] rewatch probe check=LeaveConfirm pressed=true pauseMenu=closed dialog=closed state=Ending",
+  "\\[Rewatch\\] Ending reason=PauseMenuExit",
+  # 9. The visit outlived every refusal, then the confirmed leave counted down, left and restored.
+  "\\[Rewatch\\] Leave reason=PauseMenuExit",
   "\\[Rewatch\\] Return restore folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
-  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] W: no other vessel.*?\\[Rewatch\\] Watch exit refused.*?\\[Rewatch\\] Map focus refused target=Mun.*?\\[Rewatch\\] Map menu Focus refused.*?\\[Rewatch\\] Switch refused [^\\n]*via=SetActiveVessel.*?\\[Rewatch\\] Switch refused [^\\n]*via=Alarm Jump.*?\\[Rewatch\\] Gate rewind=rewatch.*?\\[Rewatch\\] Leave reason=Seam",
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] W does nothing in a rewatch.*?\\[Rewatch\\] Cycle key \\]: no other vessel.*?\\[Rewatch\\] Cycle key \\[: no other vessel.*?\\[Rewatch\\] Watch exit refused.*?\\[Rewatch\\] Map focus refused target=Mun.*?\\[Rewatch\\] Map menu Focus refused.*?\\[Rewatch\\] Switch refused [^\\n]*via=SetActiveVessel.*?\\[Rewatch\\] Switch refused [^\\n]*via=Alarm Jump.*?\\[Rewatch\\] Gate rewind=rewatch.*?\\[Rewatch\\] Pause menu button=[^\\n]+ asks to leave.*?\\[Rewatch\\] Pause menu button=[^\\n]+ leave cancelled.*?\\[Rewatch\\] Pause menu button=[^\\n]+ asks to leave.*?\\[Rewatch\\] Pause menu button=[^\\n]+ leaves the rewatch.*?\\[Rewatch\\] Ending reason=PauseMenuExit.*?\\[Rewatch\\] Leave reason=PauseMenuExit",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",
-  # Only the seam stop leaves; no refused control ended the visit or started the countdown.
-  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
-  "\\[Rewatch\\] Ending reason=",
+  # Only the confirmed pause-menu exit leaves; no key or refused control ended the visit or
+  # started the countdown, and the cancelled exit did not either.
+  "\\[Rewatch\\] Leave reason=(?!PauseMenuExit\\b)",
+  "\\[Rewatch\\] Ending reason=(?!PauseMenuExit\\b)",
+  "(?s)\\[Rewatch\\] Ending reason=.*?\\[Rewatch\\] Ending reason=",
+  "(?s)\\[Rewatch\\] Ending reason=.*?\\[Rewatch\\] Pause menu button=[^\\n]+ leaves the rewatch",
+  "\\[Rewatch\\] Cycle key [^\\n]*(asks to leave|leave confirmed)",
+  "\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=W",
   "\\[Rewatch\\] Scene load refused",
   # The map rule never refuses the mission, the drone or the watched body (Kerbin).
   "\\[Rewatch\\] Map focus refused [^\\n]*kind=(MissionGhost|Drone|WatchedBody)",

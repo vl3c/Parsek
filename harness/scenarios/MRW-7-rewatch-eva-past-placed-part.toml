@@ -7,7 +7,7 @@ id = "MRW-7-rewatch-eva-past-placed-part"
 #
 # AUTHORED 2026-12-10 (branch `rewatch-placed-part-exit`, PR 3122, todo
 # REWATCH-ENDS-AT-PLACED-GROUND-PART). In the owner's Steam play test of 2026-12-10 a rewatch
-# stepped with W to Jebediah's EVA on the Mun ended about 5 s after he placed a solar panel:
+# stepped (then with W, now with ]) to Jebediah's EVA on the Mun ended about 5 s after he placed a solar panel:
 # `MissionStructureBuilder.BuildBranchLinks` marked the placed part (child[0] of its
 # GroundPartPlaced branch point) the kerbal's continuation, so `RewatchJumpRows.WatchedLineEndUT`
 # read the part's Landed end as the kerbal line's end (`End approach: watched=<kerbal> ...
@@ -42,16 +42,17 @@ id = "MRW-7-rewatch-eva-past-placed-part"
 # the ground (the window the rewatch steps the watch in, before the part exists), place the
 # seismometer, stay on EVA 150 s past the placement (physics warp at 2x), board, stop, commit.
 #
-# THE WATCH STEP. `Rewatch op=probe check=cycle` runs the W key's body
-# (`ParsekFlight.CycleWatchLikeTheWKey` -> `WatchModeController.CycleToNextRewatchMember`,
-# `Step from=#a to=#b via=W`). It is pressed 4 s after the EVA, before the placement: the far
+# THE WATCH STEP. `Rewatch op=probe check=nextkey` runs the ] key's body
+# (`FarWatchController.OnCycleKey` -> `WatchModeController.StepRewatchMember`,
+# `Step from=#a to=#b via=]`; W does nothing in a rewatch since owner ruling 2026-12-09 22:50Z,
+# todo REWATCH-KEYS-STEP-ESC-LEAVES). It is pressed 4 s after the EVA, before the placement: the far
 # watch then follows the pod's continuation (the EVA branch point's identity child), and the
 # only other flying member is the kerbal (the placed part does not exist yet, the root ended at
-# the EVA), so W lands on the kerbal deterministically. No new seam op was needed.
+# the EVA), so ] lands on the kerbal deterministically (as W did before the ruling).
 #
 # WHAT IT PROVES:
 #   1. The rewatch starts on the in-run mission (`Rewatch op=start tree=latest`).
-#   2. W steps the watch from the pod to the EVA kerbal; the end approach reads the kerbal's
+#   2. ] steps the watch from the pod to the EVA kerbal; the end approach reads the kerbal's
 #      line as ending Boarded (no early end: the far watch's own end would follow the board).
 #   3. A warp to 120 s after the placement (the play test's part ended 13.5 s after its
 #      placement; here the part stays on the pad to the commit) leaves the visit Watching and
@@ -71,7 +72,7 @@ id = "MRW-7-rewatch-eva-past-placed-part"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch watching an EVA kerbal who placed a ground part (todo REWATCH-ENDS-AT-PLACED-GROUND-PART) on gloops-airshow with EVA-5's seismometer patch: record on the pad, EVA, place the seismometer, stay 150 s, board, commit; at the Space Center Rewatch op=start, W (op=probe check=cycle) steps the watch to the kerbal before the placement, the end approach reads his line's end past his board (not the part's Landed end), a warp past the part leaves the visit Watching on the kerbal; op=stop restores (verified), careerCompare clean."
+description = "Mission Rewatch watching an EVA kerbal who placed a ground part (todo REWATCH-ENDS-AT-PLACED-GROUND-PART) on gloops-airshow with EVA-5's seismometer patch: record on the pad, EVA, place the seismometer, stay 150 s, board, commit; at the Space Center Rewatch op=start, ] (op=probe check=nextkey) steps the watch to the kerbal before the placement, the end approach reads his line's end past his board (not the part's Landed end), a warp past the part leaves the visit Watching on the kerbal; op=stop restores (verified), careerCompare clean."
 instanceProfile = "stock-minimal"
 tags = ["MRW-7", "rewatch", "far-watch", "watch-mode", "eva", "ground-science", "kerbin", "save-compare", "flown"]
 
@@ -99,7 +100,7 @@ steps = [
   { cmd = "StartRecording",                                                                expect = "OK" },
   { cmd = "MissionMark",       args = { label = "mrw7 exit" },                             expect = "OK" },
   { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
-  # 10 s on the ground before the placement: the rewatch presses W inside this window.
+  # 10 s on the ground before the placement: the rewatch presses ] inside this window.
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+10}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "EvaGroundScience",  args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, label = "pl", expect = "OK", budget = 120 },
   # The kerbal stays on EVA well past the placed part's end (physics warp, 2x).
@@ -112,8 +113,8 @@ steps = [
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
   # 4 s after the EVA, before the placement, at 1x: the pod's continuation and the kerbal fly.
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
-  # The W key's body: the watch steps from the pod to the kerbal.
-  { cmd = "Rewatch",           args = { op = "probe", check = "cycle" },  label = "w",     expect = "OK", budget = 60 },
+  # The ] key's body: the watch steps from the pod to the kerbal.
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
   # Past the placed part's end, still well before the board (placement + 150 s).
   { cmd = "WarpToUT",          args = { ut = "${pl.ut+120}", maxRate = "10" },             expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
@@ -147,9 +148,9 @@ required = [
   "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
-  # THE STEP: W moves the watch to another member of the mission.
-  "\\[Rewatch\\] Step from=#([0-9]+) to=#(?!\\1\\b)[0-9]+ via=W ",
-  "\\[TestCommands\\] rewatch probe check=Cycle ran=true watchedBefore=([0-9]+) watchedAfter=(?!\\1\\b)[0-9]+",
+  # THE STEP: ] moves the watch to another member of the mission.
+  "\\[Rewatch\\] Step from=#([0-9]+) to=#(?!\\1\\b)[0-9]+ via=\\] ",
+  "\\[TestCommands\\] rewatch probe check=NextKey watchedBefore=([0-9]+) watchedAfter=(?!\\1\\b)[0-9]+ dialog=closed state=Watching",
   # THE FIX: the kerbal (the placement's parent recording) is watched on his own line, and
   # that line does not end at the placed part (placed at about UT 34, ended Landed about 13 s
   # later: a two-digit UT). It ends past the board (UT about 183, three digits) at the boarded
@@ -171,7 +172,7 @@ forbidden = [
   # The old code's reading of the kerbal's line: the placed part's Landed end, a two-digit UT
   # on this host (`End approach: watched=<kerbal> ... endUT=47.2 (ends-landed)`).
   "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] End approach: watched=\\1 [^\\n]*endUT=[0-9]{1,2}\\.[0-9] ",
-  "\\[Rewatch\\] W: no other vessel of the mission is flying",
+  "\\[Rewatch\\] Cycle key [^\\n]*: no other vessel of the mission is flying",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",

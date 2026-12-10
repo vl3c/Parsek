@@ -42,9 +42,10 @@ namespace Parsek
     /// <summary>
     /// The pure mission-only rule of a Mission Rewatch flight (docs/dev/design-mission-rewatch.md
     /// 2 and 8 row 2; owner rulings 2026-12-01 10:23Z, 15:34Z, 15:53Z and 18:14Z): only the
-    /// rewatched mission's vessels and EVA kerbals can be watched, W steps between them alone
-    /// (debris skipped), the camera never leaves them for another body or vessel, and only
-    /// `[` `]` leave. No Unity or KSP calls; the live sites feed plain values.
+    /// rewatched mission's vessels and EVA kerbals can be watched, `[` `]` step between them
+    /// alone (debris skipped; W does nothing, owner ruling 2026-12-09 22:50Z), the camera never
+    /// leaves them for another body or vessel, and only the pause menu's exits leave. No Unity
+    /// or KSP calls; the live sites feed plain values.
     /// </summary>
     internal static class RewatchMissionOnly
     {
@@ -62,7 +63,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A W step candidate in a rewatch: a vessel or EVA kerbal of the mission (never
+        /// A `[` `]` step candidate in a rewatch: a vessel or EVA kerbal of the mission (never
         /// debris) whose ghost is live and drawn. No body or range term: the far watch follows
         /// a member anywhere, and the drone moves to it.
         /// </summary>
@@ -73,8 +74,9 @@ namespace Parsek
 
         /// <summary>
         /// A player's watch exit in the visit (the Stop Watching entries, a W* toggle, a watch
-        /// press on the watched ghost) is refused: only `[` `]` leave a rewatch (owner ruling
-        /// 2026-12-01 15:34Z). The far watch's own exits carry other reasons and pass.
+        /// press on the watched ghost) is refused: only the pause menu leaves a rewatch (owner
+        /// rulings 2026-12-01 15:34Z, 2026-12-09 22:50Z). The far watch's own exits carry other
+        /// reasons and pass.
         /// </summary>
         internal static bool RefusesWatchExit(bool inVisitFlight, bool playerStop)
         {

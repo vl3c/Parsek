@@ -16,6 +16,8 @@ Not released yet.
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
 - **A ghost's map icon menu no longer offers Set As Target in a rewatch**: there is no ship of yours
   to target from. (REWATCH-GHOST-MENU-NO-TARGET)
+- **In a rewatch [ and ] step to the next / previous vessel of the mission**; W does nothing, and
+  you leave through the Esc menu, which asks first. (REWATCH-KEYS-STEP-ESC-LEAVES)
 
 ### Changed
 

@@ -307,7 +307,7 @@ namespace Parsek
         /// <summary>
         /// Every end request of a rewatch's far watch (5.4): there is no ship to hand back to,
         /// so the request goes to the rewatch session, which starts its Ending countdown (the
-        /// mission's end, [ or ]) or leaves from its own next Update; the far watch stays in
+        /// mission's end) or leaves from its own next Update; the far watch stays in
         /// Following and keeps the camera where it holds it. A switch request is refused instead
         /// (no vessel switch in a rewatch, design 2).
         /// </summary>

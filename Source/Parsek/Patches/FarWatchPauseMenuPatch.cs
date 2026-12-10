@@ -32,7 +32,7 @@ namespace Parsek
     /// Aborted with no hand-back (7.6), where a scene exit is the only way out.
     /// During a Mission Rewatch's visit (design-mission-rewatch.md 6.1, step 3) Space Center,
     /// Tracking Station, Main Menu (and a scenario's Quit) stay enabled and their click leaves
-    /// the rewatch the way [ or ] does (the countdown, a second press skips it), never stock's
+    /// the rewatch, the only way a player does (the countdown, a second press skips it), never stock's
     /// save-and-exit; Revert, Save and Load stay greyed. After a failed restore Main Menu and
     /// Quit are stock's own again (11.14).
     /// </summary>
@@ -174,17 +174,10 @@ namespace Parsek
         internal const string LeaveRewatchToMainMenuHoverText =
             "Leaves the rewatch: your save is put back, then the main menu";
 
-        internal const string LeaveRewatchConfirmDialogName = "ParsekRewatchLeaveConfirm";
-        internal const string LeaveRewatchConfirmTitle = "Confirm: Leave Rewatch";
-        internal const string LeaveRewatchConfirmButton = "Leave";
-        internal const string LeaveRewatchConfirmCancelButton = "Cancel";
-
-        /// <summary>Pure: the leave confirmation's body for the exit pressed.</summary>
-        internal static string BuildLeaveRewatchConfirmMessage(bool menuExit)
-        {
-            return "Leave the rewatch?\n\nYour save is put back as it was, then "
-                + (menuExit ? "the main menu" : "the Space Center") + " loads.";
-        }
+        internal const string LeaveRewatchConfirmDialogName = RewatchLeaveConfirmDialog.DialogName;
+        internal const string LeaveRewatchConfirmTitle = RewatchLeaveConfirmDialog.Title;
+        internal const string LeaveRewatchConfirmButton = RewatchLeaveConfirmDialog.LeaveButtonText;
+        internal const string LeaveRewatchConfirmCancelButton = RewatchLeaveConfirmDialog.CancelButtonText;
 
         /// <summary>
         /// An exit kept open in a rewatch asks first (owner request 2026-12-03: "buttons that
@@ -196,28 +189,20 @@ namespace Parsek
             string button = optionText ?? "(none)";
             ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + button
                 + " asks to leave the rewatch: confirm dialog shown");
-            PopupDialog.SpawnPopupDialog(
-                new UnityEngine.Vector2(0.5f, 0.5f), new UnityEngine.Vector2(0.5f, 0.5f),
-                new MultiOptionDialog(
-                    LeaveRewatchConfirmDialogName,
-                    BuildLeaveRewatchConfirmMessage(menuExit),
-                    LeaveRewatchConfirmTitle,
-                    HighLogic.UISkin,
-                    new DialogGUIButton(LeaveRewatchConfirmButton, () =>
+            RewatchLeaveConfirmDialog.Show(menuExit,
+                () =>
+                {
+                    // The state can change while the dialog stands: read the action again.
+                    if (!RewatchHooks.CallIsInVisitFlight())
                     {
-                        // The state can change while the dialog stands: read the action again.
-                        if (!RewatchHooks.CallIsInVisitFlight())
-                        {
-                            ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + button
-                                + " leave confirmed but the rewatch visit is over: nothing to leave");
-                            return;
-                        }
-                        LeaveRewatchFromPauseMenu(optionText, menuExit);
-                    }),
-                    new DialogGUIButton(LeaveRewatchConfirmCancelButton, () =>
                         ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + button
-                            + " leave cancelled: the rewatch goes on"))),
-                false, HighLogic.UISkin);
+                            + " leave confirmed but the rewatch visit is over: nothing to leave");
+                        return;
+                    }
+                    LeaveRewatchFromPauseMenu(optionText, menuExit);
+                },
+                () => ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + button
+                    + " leave cancelled: the rewatch goes on"));
         }
 
         /// <summary>

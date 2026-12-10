@@ -579,7 +579,7 @@ namespace Parsek.Tests
             RewatchSession.Tick();
             Assert.Empty(requests);
             Assert.True(RewatchSession.EndApproachHintActive);
-            Assert.Equal("warp held: mission ends in 7 s  |  [ ] leave", RewatchSession.ReadOverlayFacts().HintText);
+            Assert.Equal("warp held: mission ends in 7 s  |  Esc leave", RewatchSession.ReadOverlayFacts().HintText);
             warpIndex = 6;
             RewatchSession.Tick();
             Assert.Equal(0, warpIndex);
@@ -753,9 +753,9 @@ namespace Parsek.Tests
         {
             Assert.Equal(RewatchDecisions.OverlayHintText, RewatchDecisions.OverlayHint(false, 7.0));
             Assert.Equal(RewatchDecisions.OverlayHintText, RewatchDecisions.OverlayHint(true, double.NaN));
-            Assert.Equal("warp held: mission ends in 8 s  |  [ ] leave", RewatchDecisions.OverlayHint(true, 7.2));
-            Assert.Equal("warp held: mission ends in 5 s  |  [ ] leave", RewatchDecisions.OverlayHint(true, 5.0));
-            Assert.Equal("warp held: mission ends in 0 s  |  [ ] leave", RewatchDecisions.OverlayHint(true, -1.0));
+            Assert.Equal("warp held: mission ends in 8 s  |  Esc leave", RewatchDecisions.OverlayHint(true, 7.2));
+            Assert.Equal("warp held: mission ends in 5 s  |  Esc leave", RewatchDecisions.OverlayHint(true, 5.0));
+            Assert.Equal("warp held: mission ends in 0 s  |  Esc leave", RewatchDecisions.OverlayHint(true, -1.0));
         }
 
         // catches: the approach's warp change posting stock's rate message (the 2-argument SetRate),

@@ -10,7 +10,7 @@ namespace Parsek.Tests
     /// <summary>
     /// Mission Rewatch step 2, mission-only (docs/dev/design-mission-rewatch.md 2 and 8 row 2;
     /// owner rulings 2026-12-01 10:23Z, 15:34Z, 15:53Z and 18:14Z): only the rewatched
-    /// mission's vessels can be watched, W steps between them alone, only [ ] leave, no switch,
+    /// mission's vessels can be watched, [ ] step between them alone (W does nothing), only the pause menu leaves, no switch,
     /// no map focus off the mission, Parsek's time and spawn actions greyed with the rewatch's
     /// text. Pure decisions, the seam's probe grammar and the wiring of the live sites.
     /// </summary>
@@ -76,10 +76,54 @@ namespace Parsek.Tests
             Assert.Equal(3, r.NextIndex);
             Assert.Equal(2, r.TotalEligible);
 
+            // [ walks back from the watched one, wrapping: from a, the last member b; from b, a.
+            WatchModeController.CycleResolution back = WatchModeController.ResolveCycleTarget(
+                committed, eligible, 0, "a", backward: true);
+            Assert.True(back.HasTarget);
+            Assert.Equal(3, back.NextIndex);
+            Assert.True(back.IsWrap);
+            WatchModeController.CycleResolution backFromB = WatchModeController.ResolveCycleTarget(
+                committed, eligible, 3, "b", backward: true);
+            Assert.Equal(0, backFromB.NextIndex);
+            Assert.False(backFromB.IsWrap);
+
             // One member flying: no step (the watch stays, nothing toggles off).
             Func<int, bool> onlyA = idx => idx == 0;
             WatchModeController.CycleResolution none = WatchModeController.ResolveCycleTarget(committed, onlyA, 0, null);
             Assert.False(none.HasTarget);
+            Assert.False(WatchModeController.ResolveCycleTarget(committed, onlyA, 0, "a", backward: true).HasTarget);
+        }
+
+        private static Recording RecAt(string id, double startUT)
+        {
+            var r = new Recording { RecordingId = id };
+            r.Points.Add(new TrajectoryPoint { ut = startUT });
+            return r;
+        }
+
+        // catches: [ and ] not being each other's undo, or a backward walk off by one (three
+        // members in launch order; the cursor is the watched one).
+        [Theory]
+        [InlineData("a", false, "b")]
+        [InlineData("b", false, "c")]
+        [InlineData("c", false, "a")]
+        [InlineData("a", true, "c")]
+        [InlineData("b", true, "a")]
+        [InlineData("c", true, "b")]
+        [InlineData(null, true, "c")]
+        [InlineData(null, false, "a")]
+        public void AdvanceGroupWatchCursor_ForwardAndBackward(string watched, bool backward, string expected)
+        {
+            var committed = new List<Recording>
+            {
+                RecAt("c", 30),
+                RecAt("a", 10),
+                RecAt("b", 20),
+            };
+            var all = new HashSet<int> { 0, 1, 2 };
+            GhostPlaybackLogic.GroupWatchAdvanceResult r = GhostPlaybackLogic.AdvanceGroupWatchCursor(
+                all, committed, idx => true, watched, watched, backward);
+            Assert.Equal(expected, r.NextRecordingId);
         }
 
         // catches: Stop Watching, a W* toggle or Watch on the watched ghost ending a rewatch.
@@ -265,6 +309,13 @@ namespace Parsek.Tests
         [InlineData("probe", null, "maptab", null, null)]
         [InlineData("probe", null, "ghostmenu", null, null)]
         [InlineData("probe", null, "ghostmenu", "123", "arg-unread")]
+        [InlineData("probe", null, "nextkey", null, null)]
+        [InlineData("probe", null, "prevkey", null, null)]
+        [InlineData("probe", null, "pauseexit", null, null)]
+        [InlineData("probe", null, "leavecancel", null, null)]
+        [InlineData("probe", null, "leaveconfirm", null, null)]
+        [InlineData("probe", null, "prevkey", "Mun", "arg-unread")]
+        [InlineData("probe", null, "leavekey", null, "check-invalid")]
         [InlineData("probe", null, "exitwatch", null, null)]
         [InlineData("probe", null, "mapfocus", "Mun", null)]
         [InlineData("probe", null, "mapmenu", "123", null)]
@@ -292,8 +343,8 @@ namespace Parsek.Tests
                 RewatchState.Watching, "t", "r", true, 11.5, 2774188063u));
             Assert.EndsWith("otherVesselPid=2774188063", status);
             Assert.Contains("probe", TestCommandRewatch.OpValues);
-            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu" },
-                TestCommandRewatch.CheckValues);
+            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu",
+                "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm" }, TestCommandRewatch.CheckValues);
         }
 
         // ------------------------------------------------------------------ wiring
@@ -308,7 +359,8 @@ namespace Parsek.Tests
             Assert.Contains("RewatchMissionOnly.DecideMissionWatchPress(", src);
         }
 
-        // catches: a player's watch exit or the W cycle bypassing the rewatch rule.
+        // catches: a player's watch exit bypassing the rewatch rule, or W stepping again in a
+        // rewatch (owner ruling 2026-12-09 22:50Z: W does nothing there).
         [Fact]
         public void Wiring_TheWatchExitAndTheCycleReadTheRule()
         {
@@ -318,9 +370,15 @@ namespace Parsek.Tests
             int release = watch.IndexOf("ReleaseWatchOverlayInput(", exit, StringComparison.Ordinal);
             Assert.True(exit >= 0 && guard > exit && guard < release, "the exit guard runs first in ExitWatchMode");
             int cycle = watch.IndexOf("internal void CycleToNextWatchable()", StringComparison.Ordinal);
-            int branch = watch.IndexOf("CycleToNextRewatchMember(committed, rewatchTreeId)", cycle, StringComparison.Ordinal);
+            int branch = watch.IndexOf("W does nothing in a rewatch", cycle, StringComparison.Ordinal);
+            int missionCopy = watch.IndexOf("TryCycleToNewerMissionCopyInFarWatch()", cycle, StringComparison.Ordinal);
             int todays = watch.IndexOf("IsGhostWithinVisualRange(idx)", cycle, StringComparison.Ordinal);
-            Assert.True(cycle >= 0 && branch > cycle && branch < todays, "the rewatch branch comes before today's eligibility");
+            Assert.True(cycle >= 0 && branch > cycle && branch < missionCopy && branch < todays,
+                "the rewatch's inert W comes before every W step");
+            int stepEnd = watch.IndexOf("internal static bool IsVesselSituationSafe(", StringComparison.Ordinal);
+            int step = watch.IndexOf("internal bool StepRewatchMember(bool backward)", StringComparison.Ordinal);
+            Assert.True(step > 0 && stepEnd > step);
+            Assert.DoesNotContain("CycleToNextRewatchMember(", watch.Substring(cycle, step - cycle));
 
             string far = ReadSource("Controllers", "FarWatchController.cs");
             Assert.Contains("IsRewatchMemberIndex(recordingIndex)", far);
@@ -389,6 +447,52 @@ namespace Parsek.Tests
             Assert.Equal(1, CountOf(patch, "SetAsTargetLabel, () =>"));
             string seam = ReadSource("TestCommands", "ParsekTestCommandAddon.Rewatch.cs");
             Assert.Contains("GhostIconClickPatch.OpenGhostIconMenu(ghost, \"seam\")", seam);
+        }
+
+        // ------------------------------------------------------------------ [ ] step, the pause menu leaves
+
+        [Fact]
+        public void LeaveConfirm_IsThePauseMenusDialog()
+        {
+            Assert.Equal("ParsekRewatchLeaveConfirm", RewatchLeaveConfirmDialog.DialogName);
+            Assert.Equal(RewatchLeaveConfirmDialog.DialogName, FarWatchPauseMenuPatch.LeaveRewatchConfirmDialogName);
+            Assert.Equal("Confirm: Leave Rewatch", RewatchLeaveConfirmDialog.Title);
+            Assert.Contains("the Space Center", RewatchLeaveConfirmDialog.BuildMessage(false));
+            Assert.False(RewatchLeaveConfirmDialog.TryPress(true), "no dialog stands, nothing to press");
+        }
+
+        // catches: [ or ] leaving a rewatch again (owner ruling 2026-12-09 22:50Z: they step
+        // through the mission's vessels, only the pause menu leaves), or the step losing its
+        // direction on the way from the key to the watch.
+        [Fact]
+        public void Wiring_TheCycleKeyStepsAndNeverLeavesARewatch()
+        {
+            string far = ReadSource("Controllers", "FarWatchController.cs");
+            int key = far.IndexOf("internal void OnCycleKey(bool prev)", StringComparison.Ordinal);
+            int rewatchBranch = far.IndexOf("if (rewatch)", key, StringComparison.Ordinal);
+            int step = far.IndexOf("host.StepRewatchMemberByKey(prev)", key, StringComparison.Ordinal);
+            int branchReturn = far.IndexOf("return;", step, StringComparison.Ordinal);
+            int end = far.IndexOf("RequestEnd(FarWatchEndReason.PlayerStop)", key, StringComparison.Ordinal);
+            Assert.True(key >= 0 && rewatchBranch > key && step > rewatchBranch && branchReturn > step,
+                "the rewatch branch steps and returns");
+            Assert.True(end > branchReturn, "only the plain far watch reaches the end request");
+            Assert.DoesNotContain("RewatchLeaveConfirmDialog", far.Substring(key, end - key));
+
+            string flight = ReadSource("Controllers", "ParsekFlight.cs");
+            Assert.Contains("return watchMode.StepRewatchMember(previous);", flight);
+
+            string seam = ReadSource("TestCommands", "ParsekTestCommandAddon.Rewatch.cs");
+            Assert.Contains("fw.OnCycleKey(args.Check == RewatchProbeCheck.PrevKey)", seam);
+            Assert.Contains("TryFindPauseMenuButton(\"spacecenter\"", seam);
+            Assert.Contains("RewatchLeaveConfirmDialog.TryPress(", seam);
+        }
+
+        // catches: the hint still telling the player that [ ] leave.
+        [Fact]
+        public void OverlayHint_NamesTheStepAndThePauseMenuLeave()
+        {
+            Assert.Equal("[ ] vessel  |  V camera  |  F forward  |  Esc leave", RewatchDecisions.OverlayHintText);
+            Assert.DoesNotContain("W ", RewatchDecisions.OverlayHintText);
         }
 
         private static int CountOf(string text, string token)
