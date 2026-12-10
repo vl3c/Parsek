@@ -1673,6 +1673,7 @@ anchor, attitude and surface velocity turn together, and a turned pose re-applie
 Flight mesh (loop states only, `state.loopCycleIndex >= 0`) and the KSC ghost. On the map and in
 the Tracking Station (read 2026-12-10, todo LOOP-FALL-KSC-TS-SINGLE-COPY): the polyline draws a
 ground-reaching predicted conic as body-fixed points sampled at their own instants, so a looped
-fall below the atmosphere and the icon placed on its head are already turned; the map vessel's
-conic (a coast above the atmosphere), its forward arc and the placement resolver's orbit-tail and
-slide placements (plain markers, icon fallback) are not. Orbiting tails are unchanged.
+fall below the atmosphere and the icon placed on its head are already turned, and the placement
+resolver's orbit-tail and slide placements (plain markers, icon fallback) turn by the same rule
+(`GhostMapPlacementResolver.ResolveTailTurnSeconds`, 2026-12-10); the map vessel's conic (a coast
+above the atmosphere) and its forward arc are not. Orbiting tails are unchanged.
