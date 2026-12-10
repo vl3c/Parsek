@@ -204,6 +204,9 @@ namespace Parsek
             Item prev = i > 0 ? ctx.Items[i - 1] : null;
             Item b = ctx.Items[i];
             if (prev == null) return default(ProfileOrbit);
+            // A marked cross-body teleport: the orbit before it is another body's, so nothing
+            // is known about the orbit this burn starts on.
+            if (IsTeleportAt(ctx, i)) return default(ProfileOrbit);
             if (prev.Type == ItemType.Coast) return prev.EndOrbit;
             if (prev.Type == ItemType.Burn) return prev.After;
             return IsFloorExit(prev) ? Falling(ctx, b.Body, ProfileEvidenceTier.Structural) : default(ProfileOrbit);

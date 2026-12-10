@@ -373,8 +373,9 @@ namespace Parsek
             Maneuver m = b.Maneuver;
             bool first = m == null || m.First == k, last = m == null || m.Last == k;
             // A burn straight after a marked cross-body teleport: the line starts over on the
-            // new body from the orbit the burn starts on, as a coast there would.
-            if (IsTeleportAt(st.Ctx, k)) BeginFromOrbit(st, b.Start, b.Before, b.Body, RuleTeleport);
+            // new body. The orbit before the burn is unknown there (BurnBeforeOrbit), so the
+            // phase is read from the orbit the burn leaves on that body.
+            if (IsTeleportAt(st.Ctx, k)) BeginFromOrbit(st, b.Start, b.After, b.Body, RuleTeleport);
             if (k > 0 && st.Ctx.Items[k - 1].Type == ItemType.Floor && st.Current == ProfilePhaseKind.Ascent)
                 CloseAscentAtBurn(st, b);
             switch (b.BurnKind)

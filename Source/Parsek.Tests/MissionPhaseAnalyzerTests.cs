@@ -1033,6 +1033,25 @@ namespace Parsek.Tests
             Assert.Empty(Events(plan, ProfileEventKind.SoiEntry));
         }
 
+        // catches: a burn straight after a marked teleport read from the old body's orbit: an
+        // escaping Kerbin coast teleported to the Mun opened a Transfer on the Mun (review of
+        // PR 3133).
+        [Fact]
+        public void CrossBodyTeleport_Marked_ABurnRightAfterIsNotReadFromTheOldBodysOrbit()
+        {
+            Recording r = new ProfilePiece("tpx")
+                .Cp(0, 1000, "Kerbin", -900000, 1.3)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Mun", 100000, 100000).Engine(1000, 1009)
+                .Cp(1010, 9000, "Mun", 300000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 300000, 0.01, 9000).Build();
+            r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(1000, "Kerbin", "Mun", TeleportCause.CheatMenu));
+            PhasePlan plan = Analyze(r);
+            Assert.DoesNotContain(plan.Phases, ph => ph.Body == "Mun" && ph.Kind == ProfilePhaseKind.Transfer);
+            Assert.Contains(plan.Phases, ph => ph.Body == "Mun" && ph.Kind == ProfilePhaseKind.Orbit);
+            Assert.True(plan.Phases.Last().StartUT <= 1000 + 1e-6, Trace(plan));
+            Assert.Empty(Events(plan, ProfileEventKind.SoiEntry));
+        }
+
         // catches: a flyby read as an arrival (no capture between the SOI entry and exit makes
         // a Flyby sub-phase inside the transfer) and an arrival read as a flyby.
         [Fact]

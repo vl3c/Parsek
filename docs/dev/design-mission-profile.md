@@ -294,8 +294,9 @@ items with a `CrossBodyTeleport` segment event in the gap (0.05 s snap; the same
 4 reads as a fence) is `MissionPhaseAnalyzer.IsTeleportAt`. There `AddBoundaryEvents` writes no
 event, `MarkDirectEncounters` marks no encounter, `BuildVisits` opens the new visit without
 `EnteredByExit` (rule (ii) reads no arrival), and grouping opens the new body's phase from the
-first item's orbit (`BeginFromOrbit`, rule `teleport`, for a coast and for a burn alike) instead
-of `OnSoiChange`. The map line groups then cut there on the section edge (`section:<phase>`, not
+first item's orbit (`BeginFromOrbit`, rule `teleport`) instead of `OnSoiChange`; a burn straight
+after the teleport has no known orbit before it (`BurnBeforeOrbit`) and opens the phase from
+the orbit after it. The map line groups then cut there on the section edge (`section:<phase>`, not
 `soi`), since they take their SOI cuts from the Profile's SOI events. A recording without the
 marker reads as before.
 
