@@ -333,6 +333,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Display text for a flag plant: "Flag: Mun Base planted by Jebediah Kerman on Mun".
+        /// A part the recorder did not capture is left out ("Flag planted on Mun" when the flag
+        /// has no name, no "planted by" without a kerbal, no "on" without a body).
+        /// </summary>
+        internal static string GetFlagPlantText(string flagSiteName, string placedBy, string bodyName)
+        {
+            string text = string.IsNullOrEmpty(flagSiteName)
+                ? "Flag planted"
+                : "Flag: " + flagSiteName + (string.IsNullOrEmpty(placedBy) ? "" : " planted");
+            if (!string.IsNullOrEmpty(placedBy))
+                text += " by " + placedBy;
+            if (!string.IsNullOrEmpty(bodyName))
+                text += " on " + bodyName;
+            return text;
+        }
+
+        /// <summary>
         /// Display text for a vessel spawn event with situation context.
         /// Uses VesselSituation if available ("Orbiting Kerbin", "Landed on Mun"),
         /// falls back to terminal state name, falls back to no parenthetical.

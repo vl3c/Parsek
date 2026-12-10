@@ -176,6 +176,7 @@ namespace Parsek
                 case ProfileEventKind.Pass: return "Pass " + Math.Max(1, e.Count).ToString(Ic);
                 case ProfileEventKind.Reflown: return "Flown again from here";
                 case ProfileEventKind.Recovered: return "Recovered";
+                case ProfileEventKind.FlagPlanted: return MissionStructureListBuilder.FlagPlantedLabel(name);
                 default: return EndLabel(e.Anchor?.Terminal, endBody);
             }
         }
@@ -200,6 +201,16 @@ namespace Parsek
             return d.AfterLineEnd
                 ? label + ": " + verb + " by another mission after this recording ended; not recorded here."
                 : label + ": " + verb + " by another mission, which recorded it; named here, not expanded.";
+        }
+
+        /// <summary>The hover of a flag row: <c>"Flag planted: Mun Base, by Jebediah Kerman on
+        /// the Mun."</c>, each part left out when it is not recorded. Pure.</summary>
+        internal static string FlagHover(string label, string kerbal, string body)
+        {
+            string text = label ?? "";
+            if (!string.IsNullOrEmpty(kerbal)) text += ", by " + kerbal;
+            if (!string.IsNullOrEmpty(body)) text += " on " + body;
+            return text + ".";
         }
 
         private static string EvaLabel(ProfileEvent e, string name)

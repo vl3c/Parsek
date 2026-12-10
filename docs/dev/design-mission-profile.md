@@ -275,6 +275,7 @@ never becomes a line (as in the Missions tab).
 | Switched to | `Switched to <vessel>` | the first recording of a vessel that joined the tree at a vessel switch (`VesselSwitchContinuation`); its line starts there, top level unless its identity already has a line, which it then continues |
 | EVA / Board | `EVA: <kerbal>` / `Boarded: <kerbal>` | EVA / Board branch points |
 | Ground parts | `Part placed: <part>` / `Inventory transfer` | `GroundPartPlaced` / `InventoryTransfer` branch points, on the EVA line that made them |
+| Flag planted | `Flag planted: <flag name>` (`Flag planted` with no name); hover `Flag planted: <name>, by <kerbal> on <body>.` | `Recording.FlagEvents` of the line's recordings (owner request 2026-12-09): the kerbal's line, or, for a short EVA drawn as one row (section 5), the vessel it left; a plant on two of a line's recordings is one event. The Summary lists the flags (`Flag planted: <name> (<body>)`), a phase hover counts them, and in a rewatch the row is a jump target with the ordinary 10 s lead |
 | Parachutes | `Parachutes deployed` | first `ParachuteSemiDeployed` / `ParachuteDeployed` of a reentry |
 | Touchdown / Splashdown | `Touchdown` / `Splashdown` | surface boundary at the end of a descent / reentry (splashdown when the terminal or the boundary point says splashed) |
 | Re-flown | `Flown again from here` | the rewind UT of a supersede bridge (section 5) |

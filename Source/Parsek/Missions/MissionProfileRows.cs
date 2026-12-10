@@ -105,6 +105,8 @@ namespace Parsek
         public int Phases;
         public int Events;
         public int Burns;
+        // Flag plants placed on the drawn lines (the build log's flags=).
+        public int Flags;
         // Maneuvers of two or more burns (design 4.8.2) and the burns they hold.
         public int Maneuvers;
         public int ManeuverBurns;

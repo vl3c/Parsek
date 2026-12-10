@@ -1337,7 +1337,11 @@ holder), `Data went with
 <part>`, each `(<titles>, <situation>)` for the subjects of one moment with the source in the
 hover (the situation names its body when the Location column does not: `in space high over the
 Mun`); and `Data aboard: <titles> (<holder>)` at the end of a vessel that was not recovered,
-destroyed, docked or boarded, read from its end snapshot (every flight). Not shown: throttle, RCS, jetpack thrust, heat glow, robotic motion (the recorder
+destroyed, docked or boarded, read from its end snapshot (every flight). Flag rows
+(`MissionStructureList.Flags.cs`, `Recording.FlagEvents`): `Flag planted: <flag name>` (`Flag
+planted` for a flag with no name) for each flag a kerbal of the mission planted, the kerbal in
+the Vessel column and the flag's body as its Location (no biome is recorded with a flag); a plant
+seen on two recordings of the tree is one row. Not shown: throttle, RCS, jetpack thrust, heat glow, robotic motion (the recorder
 cannot tell a moved hinge from a turning rover wheel), parts destroyed, and the recorder's own
 start seeds, restatements, end close-outs and engine flicker (an off-on gap up to 5 s, an on-off
 blip up to 0.5 s). Location: `<body> orbit` for an

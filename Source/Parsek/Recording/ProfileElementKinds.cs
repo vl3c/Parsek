@@ -62,6 +62,8 @@ namespace Parsek
         Reflown,
         Recovered,
         End,
+        // A kerbal planted a flag (Recording.FlagEvents), on the line that recorded it.
+        FlagPlanted,
     }
 
     /// <summary>What a burn did (table 4.4).</summary>

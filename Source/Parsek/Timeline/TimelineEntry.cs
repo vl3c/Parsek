@@ -5,9 +5,9 @@ namespace Parsek
 {
     /// <summary>
     /// Discriminator for timeline entries — covers every event source.
-    /// 30 types total: 5 recording lifecycle, 23 game actions (1:1 with GameActionType),
+    /// 31 types total: 5 recording lifecycle, 23 game actions (1:1 with GameActionType),
     /// 1 legacy (pre-ledger events), 1 cheat (the Alt+F12 menu's and the debug console's
-    /// funds / science / reputation changes, grouped).
+    /// funds / science / reputation changes, grouped), 1 flag plant (a recorded flag).
     /// </summary>
     public enum TimelineEntryType
     {
@@ -47,7 +47,10 @@ namespace Parsek
         LegacyEvent,
 
         // Cheat (1): one row for a run of cheat currency changes (TimelineBuilder.CompactCheatEntries)
-        Cheat
+        Cheat,
+
+        // Recording event (1): a kerbal planted a flag (Recording.FlagEvents), a Details row
+        FlagPlant
     }
 
     /// <summary>
