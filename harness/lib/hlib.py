@@ -5456,7 +5456,7 @@ REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "
 # so); SINGLE-PHASE, OK `open= toggled= tree= mission=`. It reads no other key.
 REWATCH_PROFILE_OP = "profile"
 REWATCH_SHOW_VALUES: Tuple[str, ...] = ("open", "close", "toggle")
-# op=jumpstop does what the running row's `x` does (cancel reason profile-stop), TWO-PHASE, OK
+# op=jumpstop does what the running row's `1x` does (cancel reason profile-stop), TWO-PHASE, OK
 # `reason= rateIndex= ut= started=` once the jump reads Cancelled at 1x. It reads no key.
 REWATCH_JUMPSTOP_OP = "jumpstop"
 # op=jump (design-mission-rewatch.md 13) warps to a mission moment the way a Profile row's `>`
@@ -5467,7 +5467,7 @@ REWATCH_JUMP_TO_VALUES: Tuple[str, ...] = ("next", "last")
 # op=jump's optional reply timing: await=arrive (the default) answers at the arrival at 1x,
 # await=start answers once the session reads the jump running above 1x (or already arrived),
 # OK `row= targetUT= fromUT= ut= rate= seams= started=true outcome=`, so a later op=jumpstop
-# can press the `x` mid-jump. The press is the same either way; no other op reads await.
+# can press the `1x` mid-jump. The press is the same either way; no other op reads await.
 REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
 # its real code in the visit's flight: check=<one of these>, a target exactly for the three
