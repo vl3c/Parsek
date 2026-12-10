@@ -907,6 +907,11 @@ namespace Parsek
         /// </summary>
         private void HandleLogisticsDefocus(IReadOnlyList<Route> routes)
         {
+            // A rewatch puts the save back when it ends: an edit open when it starts is
+            // dropped on the Layout pass (so the frame's passes agree), never committed.
+            if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
+                CancelEditsForRewatch();
+
             if (Event.current.type != EventType.MouseDown)
                 return;
 
@@ -925,6 +930,29 @@ namespace Parsek
                     CommitIntervalEdit(route);
                 else
                     ClearIntervalEdit();
+            }
+        }
+
+        /// <summary>
+        /// Drops the route rename, the interval edit and the link picker left open when a
+        /// rewatch started, each with one Info line; never commits them.
+        /// </summary>
+        internal void CancelEditsForRewatch()
+        {
+            if (renamingRouteId != null)
+            {
+                ClearRouteRename();
+                RewatchEditLock.LogCancelled("logistics-rename");
+            }
+            if (intervalEditRouteId != null)
+            {
+                ClearIntervalEdit();
+                RewatchEditLock.LogCancelled("logistics-interval");
+            }
+            if (linkPickerOpen)
+            {
+                linkPickerOpen = false;
+                RewatchEditLock.LogCancelled("logistics-link");
             }
         }
 

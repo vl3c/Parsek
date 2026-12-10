@@ -678,6 +678,8 @@ namespace Parsek
         {
             if (mission == null || string.IsNullOrEmpty(headLegId))
                 return false;
+            if (RewatchEditLock.RefuseEdit("mission-interval-include"))
+                return false;
             bool changed = include
                 ? mission.ExcludedIntervalKeys.Remove(headLegId)
                 : mission.ExcludedIntervalKeys.Add(headLegId);
@@ -686,6 +688,31 @@ namespace Parsek
             ParsekLog.Info("Mission",
                 $"Mission '{mission.Name}' interval '{headLegId}' included={include}");
             return true;
+        }
+
+        /// <summary>
+        /// Drops every open editor of this tab uncommitted (a rewatch started while one was
+        /// open; its save is put back when it ends). Writes private fields only.
+        /// </summary>
+        internal void CancelEditsForRewatch()
+        {
+            if (renamingMissionId != null)
+            {
+                RewatchEditLock.LogCancelled("mission-rename");
+                renamingMissionId = null;
+                renamingMissionFocused = false;
+                activeMissionRenameRect = default;
+            }
+            if (renamingVesselKey != null)
+            {
+                RewatchEditLock.LogCancelled("mission-ship-rename");
+                ClearVesselRowRename();
+            }
+            if (loopPeriodFocusedMissionId != null)
+            {
+                RewatchEditLock.LogCancelled("mission-loop-period");
+                CommitMissionLoopPeriodEdit(null);
+            }
         }
 
         // Inline mission-title rename (double-click the name), mirroring the recordings
@@ -1213,6 +1240,12 @@ namespace Parsek
             // `basicUiMode` field this used to assign was never read anywhere, and its
             // comment claimed Basic renders "#" as a label while DrawColumnHeader makes it a
             // sort button in BOTH modes - a dead field with a false contract on it.
+
+            // A rewatch puts the save back when it ends: an edit open when one starts is
+            // dropped uncommitted. Layout pass only (the first of a frame), so the editor's
+            // disappearance changes no control count between this frame's passes.
+            if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
+                CancelEditsForRewatch();
 
             // Click outside an active rename field -> commit (mirrors the recordings
             // window's defocus handling).

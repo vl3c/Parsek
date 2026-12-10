@@ -95,7 +95,7 @@ namespace Parsek
                     // every other row action in this window.
                     GUILayout.BeginHorizontal(GUILayout.Width(interactColumnWidth));
                     GUILayout.Space(MissionsWindowUI.InteractCellInset);
-                    if (GUILayout.Button(new GUIContent("Delete",
+                    if (RewatchEditLock.Button("logistics-delete-dormant", new GUIContent("Delete",
                             "Delete this dormant route. It will never re-materialize."),
                             detailSlotButtonStyle, GUILayout.Width(InteractSingleWidth)))
                         pendingConfirmDeleteDormantRoute = route;
@@ -251,7 +251,7 @@ namespace Parsek
                 GUILayout.Space(MissionsWindowUI.InteractCellInset);
                 if (!string.IsNullOrEmpty(m.TreeId))
                 {
-                    if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.DismissButtonLabel,
+                    if (RewatchEditLock.Button("logistics-dismiss-candidate", new GUIContent(LogisticsRoutePresentation.DismissButtonLabel,
                             LogisticsRoutePresentation.DismissButtonTooltip),
                             detailSlotButtonStyle, GUILayout.Width(InteractSingleWidth)))
                     {
@@ -312,7 +312,7 @@ namespace Parsek
                 // every other row action in this window.
                 GUILayout.BeginHorizontal(GUILayout.Width(interactColumnWidth));
                 GUILayout.Space(MissionsWindowUI.InteractCellInset);
-                if (GUILayout.Button(new GUIContent("Restore",
+                if (RewatchEditLock.Button("logistics-restore-candidate", new GUIContent("Restore",
                         "Offer this mission as a supply run candidate again."),
                         detailSlotButtonStyle, GUILayout.Width(InteractSingleWidth)))
                 {

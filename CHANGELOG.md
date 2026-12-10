@@ -20,6 +20,8 @@ Not released yet.
   you leave through the Esc menu, which asks first. (REWATCH-KEYS-STEP-ESC-LEAVES)
 - **The Profile's stop button for a running rewatch warp reads 1x,** centred, so it says the press
   drops the warp back to 1x.
+- **Edits in Parsek windows are greyed during a rewatch** instead of being lost when it ends.
+  (MISSION-REWATCH)
 
 ### Changed
 
