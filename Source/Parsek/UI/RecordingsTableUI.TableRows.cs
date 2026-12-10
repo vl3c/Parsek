@@ -131,12 +131,12 @@ namespace Parsek
             GUILayout.BeginHorizontal(colHdrCellContainerStyle,
                 GUILayout.Width(HeaderMergedEnableIndexWidth),
                 GUILayout.Height(ColHeaderHeight));
-            bool newAllEnabled = GUILayout.Toggle(allEnabled,
+            bool newAllEnabled = RewatchEditLock.Toggle("recordings-enable-all", allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every recording at once - including ones "
                     + "hidden by the current filters."),
                 GUILayout.Width(ColW_Enable));
-            if (newAllEnabled != allEnabled)
+            if (newAllEnabled != allEnabled && !RewatchEditLock.RefuseEdit("recordings-enable-all"))
             {
                 for (int i = 0; i < committed.Count; i++)
                     RecordingStore.SetRecordingPlaybackEnabled(committed[i], newAllEnabled);
@@ -201,19 +201,22 @@ namespace Parsek
             GUILayout.FlexibleSpace();
             GUILayout.Label(new GUIContent("Loop", loopHeaderTooltip), boldHeaderInnerLabel);
             bool prevAllLoopEnabled = GUI.enabled;
-            if (headerRouteBound) GUI.enabled = false;
+            bool headerRewatchLocked = RewatchEditLock.IsLocked;
+            if (headerRouteBound || headerRewatchLocked) GUI.enabled = false;
             bool headerLoopDrawnEnabled = GUI.enabled;
             bool newAllLoop = GUILayout.Toggle(headerLoopAgg.AllLoop,
                 new GUIContent("", loopHeaderTooltip));
             // The header's own tooltip is the generic what-it-does sentence, so the
             // carrier gets the short aggregate reason instead of echoing 180 characters.
             DisabledHoverEcho.CarryLastControl(
-                headerLoopDrawnEnabled, LoopToggleDisabledReason(null));
+                headerLoopDrawnEnabled,
+                RewatchEditLock.ReasonFirst(headerRewatchLocked, LoopToggleDisabledReason(null)));
             GUI.enabled = prevAllLoopEnabled;
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrLoop");
-            if (newAllLoop != headerLoopAgg.AllLoop)
+            if (newAllLoop != headerLoopAgg.AllLoop
+                && !RewatchEditLock.RefuseEdit("recordings-loop-all"))
             {
                 if (headerRouteBound)
                 {
@@ -256,12 +259,14 @@ namespace Parsek
             GUILayout.BeginHorizontal(colHdrCellContainerStyle, GUILayout.Width(ColW_Hide), GUILayout.Height(ColHeaderHeight));
             GUILayout.FlexibleSpace();
             GUILayout.Label(new GUIContent("Archive", archiveHeaderTooltip), boldHeaderInnerLabel);
-            bool newHideActive = GUILayout.Toggle(GroupHierarchyStore.HideActive,
-                new GUIContent("", archiveHeaderTooltip));
+            // The filter is saved with the save's folders, so a rewatch greys it too.
+            bool newHideActive = RewatchEditLock.Toggle("recordings-archive-filter",
+                GroupHierarchyStore.HideActive, new GUIContent("", archiveHeaderTooltip));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrArchive");
-            if (newHideActive != GroupHierarchyStore.HideActive)
+            if (newHideActive != GroupHierarchyStore.HideActive
+                && !RewatchEditLock.RefuseEdit("recordings-archive-filter"))
             {
                 GroupHierarchyStore.HideActive = newHideActive;
                 ParsekLog.Info("UI", $"Hide active toggled: {GroupHierarchyStore.HideActive}");
@@ -297,7 +302,7 @@ namespace Parsek
             bool captureThisRow = alignmentDebugArmed && !alignmentDebugRowCaptured;
 
             // Enable checkbox (always at column 0)
-            bool enabled = GUILayout.Toggle(rec.PlaybackEnabled,
+            bool enabled = RewatchEditLock.Toggle("recording-enable", rec.PlaybackEnabled,
                 new GUIContent("",
                     "Play this recording back as a ghost. Unticked, the flight stays recorded but no ghost appears anywhere - world, map or Tracking Station."),
                 rowToggle, GUILayout.Width(ColW_Enable));
@@ -420,7 +425,8 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevRowLoopEnabled = GUI.enabled;
-                if (rowRouteBound) GUI.enabled = false;
+                bool rowRewatchLocked = RewatchEditLock.IsLocked;
+                if (rowRouteBound || rowRewatchLocked) GUI.enabled = false;
                 bool rowLoopDrawnEnabled = GUI.enabled;
                 bool loop = GUILayout.Toggle(
                     rec.LoopPlayback,
@@ -431,7 +437,8 @@ namespace Parsek
                     rowToggle);
                 // Named reason: this row knows exactly which route took its loop over.
                 DisabledHoverEcho.CarryLastControl(
-                    rowLoopDrawnEnabled, LoopToggleDisabledReason(RouteBindingTooltipName(rec)));
+                    rowLoopDrawnEnabled,
+                    RewatchEditLock.ReasonFirst(rowRewatchLocked, LoopToggleDisabledReason(RouteBindingTooltipName(rec))));
                 GUI.enabled = prevRowLoopEnabled;
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -528,7 +535,7 @@ namespace Parsek
             // Hide checkbox
             GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
             GUILayout.FlexibleSpace();
-            bool hidden = GUILayout.Toggle(rec.Hidden,
+            bool hidden = RewatchEditLock.Toggle("recording-archive", rec.Hidden,
                 new GUIContent("",
                     "Archive this recording so it drops out of the list while the Archive filter is on. Nothing is deleted."),
                 rowToggle);
@@ -590,6 +597,8 @@ namespace Parsek
         /// </summary>
         internal static void ApplyRecordingPlaybackEnabledToggle(Recording rec, bool enabled)
         {
+            if (RewatchEditLock.RefuseEdit("recording-enable"))
+                return;
             // GUI-P1: the sole writer, shared with the select-all / group / chain-block
             // toggles below so all four hide and restore identically.
             RecordingStore.SetRecordingPlaybackEnabled(rec, enabled);
@@ -651,6 +660,8 @@ namespace Parsek
         /// </summary>
         internal void ApplyRecordingLoopToggle(Recording rec, int ri, bool loop, bool rowRouteBound)
         {
+            if (RewatchEditLock.RefuseEdit("recording-loop"))
+                return;
             if (rowRouteBound)
             {
                 ParsekLog.Info("RouteGuard",
@@ -715,6 +726,8 @@ namespace Parsek
         /// </summary>
         internal void ApplyRecordingArchiveToggle(Recording rec, bool hidden)
         {
+            if (RewatchEditLock.RefuseEdit("recording-archive"))
+                return;
             // Phase 14 of Rewind-to-Staging (design §7.33 / §7.30): an
             // Unfinished Flight is a diagnostic of an unresolved split
             // sibling. Hiding would sweep the re-fly opportunity out of
@@ -798,14 +811,24 @@ namespace Parsek
                 // does not wrap would otherwise demand its full width and push the columns.
                 string nameLabel = TreeCaret.InlineEmptySlot
                     + MissionPresentation.EscapeRichText(name);
-                if (GUILayout.Button(
+                bool renameLocked = RewatchEditLock.IsLocked;
+                bool nameClicked = GUILayout.Button(
                         new GUIContent(nameLabel,
                             "Click to select; double-click to rename this recording."),
-                        rowNameLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
+                        rowNameLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                // The name stays live (it selects); while a rewatch runs its hover says the
+                // rename is refused, published over the button's own.
+                DisabledHoverEcho.CarryLastControl(!renameLocked, RewatchEditLock.RenameLockedHover);
+                if (nameClicked)
                 {
                     float now2 = Time.realtimeSinceStartup;
-                    if (lastClickedRecordingId != null && lastClickedRecordingId == rec.RecordingId
-                        && now2 - lastClickTime < DoubleClickThreshold)
+                    bool doubleClick = lastClickedRecordingId != null && lastClickedRecordingId == rec.RecordingId
+                        && now2 - lastClickTime < DoubleClickThreshold;
+                    if (doubleClick && RewatchEditLock.RefuseEdit("recording-rename"))
+                    {
+                        lastClickedRecordingId = null;
+                    }
+                    else if (doubleClick)
                     {
                         // Commit any active rename first
                         if (renamingRecordingId != null)
@@ -913,13 +936,13 @@ namespace Parsek
             for (int m = 0; m < members.Count; m++)
                 if (committed[members[m]].PlaybackEnabled) blockEnabledCount++;
             bool blockAllEnabled = members.Count > 0 && blockEnabledCount == members.Count;
-            bool blockNewEnabled = GUILayout.Toggle(blockAllEnabled,
+            bool blockNewEnabled = RewatchEditLock.Toggle("recordings-block-enable", blockAllEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every segment of this flight."),
                 rowToggle, GUILayout.Width(ColW_Enable));
             if (string.IsNullOrEmpty(blockName)) blockName = logKind;
             string logId = !string.IsNullOrEmpty(chainIdForPopup) ? chainIdForPopup : blockName;
-            if (blockNewEnabled != blockAllEnabled)
+            if (blockNewEnabled != blockAllEnabled && !RewatchEditLock.RefuseEdit("recordings-block-enable"))
             {
                 for (int m = 0; m < members.Count; m++)
                     RecordingStore.SetRecordingPlaybackEnabled(committed[members[m]], blockNewEnabled);
@@ -994,7 +1017,8 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevBlockLoopEnabled = GUI.enabled;
-                if (blockRouteBound) GUI.enabled = false;
+                bool blockRewatchLocked = RewatchEditLock.IsLocked;
+                if (blockRouteBound || blockRewatchLocked) GUI.enabled = false;
                 bool blockLoopDrawnEnabled = GUI.enabled;
                 bool blockNewLoop = GUILayout.Toggle(
                     blockLoopAgg.AllLoop,
@@ -1004,11 +1028,13 @@ namespace Parsek
                             "Replay every segment of this flight together on a repeating schedule."),
                     rowToggle);
                 DisabledHoverEcho.CarryLastControl(
-                    blockLoopDrawnEnabled, LoopToggleDisabledReason(null));
+                    blockLoopDrawnEnabled,
+                    RewatchEditLock.ReasonFirst(blockRewatchLocked, LoopToggleDisabledReason(null)));
                 GUI.enabled = prevBlockLoopEnabled;
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
-                if (blockNewLoop != blockLoopAgg.AllLoop)
+                if (blockNewLoop != blockLoopAgg.AllLoop
+                    && !RewatchEditLock.RefuseEdit("recordings-block-loop"))
                 {
                     if (blockRouteBound)
                     {
