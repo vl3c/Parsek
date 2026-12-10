@@ -133,8 +133,6 @@ namespace Parsek.Tests
                     windows.Select(w => w.Value).Distinct(ReferenceEqualityComparer.Instance).Count());
                 Assert.False(ParsekWindowSet.Of(ui).GetStructureListUI().IsRouteHistory);
                 Assert.True(ParsekWindowSet.Of(ui).GetRouteHistoryUI().IsRouteHistory);
-                // The table's runtime-only empty groups are the ParsekUI's own list.
-                Assert.Same(ParsekWindowSet.Of(ui).GetRecordingsTableUI().KnownEmptyGroups, ui.KnownEmptyGroups);
             }
         }
 

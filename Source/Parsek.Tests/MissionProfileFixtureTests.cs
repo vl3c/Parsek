@@ -580,6 +580,13 @@ namespace Parsek.Tests
                         continue;
                     }
                     missions++;
+                    // A caret exactly where rows hang under it (a childless caret folds nothing).
+                    var parentKeys = new HashSet<string>(b.Profile.Rows.Where(r => r.ParentKey != null)
+                        .Select(r => r.ParentKey), StringComparer.Ordinal);
+                    foreach (MissionProfileRow r in b.Profile.Rows)
+                        if (r.HasCaret != parentKeys.Contains(r.Key ?? ""))
+                            problems.Add(fixture + "/" + tree.Id + ": row '" + r.Element + "' hasCaret="
+                                + r.HasCaret + " with " + (r.HasCaret ? "no" : "some") + " children");
                     if (!TabRowSignatures(b.TabRows).SequenceEqual(LineSignatures(b.Profile)))
                         problems.Add(fixture + "/" + tree.Id + ": line set differs from the tab rows");
                     foreach (MissionProfileLine l in MissionProfileLineBuilder.All(b.Profile.Lines))

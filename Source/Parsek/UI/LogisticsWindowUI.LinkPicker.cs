@@ -37,7 +37,7 @@ namespace Parsek
 
         /// <summary>
         /// Draws the M4c round-trip link picker as its own window on top of the
-        /// logistics window when armed (mirrors <c>GroupPickerUI.Draw</c>: a separate
+        /// logistics window when armed (a separate
         /// <see cref="ClickThruBlocker.GUILayoutWindow"/> rather than a nested one).
         /// Synchronous — the Link button commits through <see cref="RouteStore.LinkRoutes"/>
         /// inside the draw pass, so the deferred-field trap does not apply.

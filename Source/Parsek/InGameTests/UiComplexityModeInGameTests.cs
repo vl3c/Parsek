@@ -245,8 +245,6 @@ namespace Parsek.InGameTests
             ParsekWindowSet.Of(ui).GetKerbalsUI().IsOpen = true;
             ParsekWindowSet.Of(ui).GetSpawnControlUI().IsOpen = true;
             ParsekWindowSet.Of(ui).GetTestRunnerUI().IsOpen = true;
-            ParsekWindowSet.Of(ui).GetRecordingsTableUI().GroupPickerForTesting
-                .OpenForGroup("ParsekUiModeTest", UnityEngine.Vector2.zero);
         }
 
         /// <summary>

@@ -180,12 +180,6 @@ namespace Parsek
                 "Sort by status - counting down to launch, flying now, or finished.");
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrStatus");
 
-            // Group column header
-            GUILayout.Label(new GUIContent("Group",
-                "Folders each recording belongs to. Use the G button on a row to change them."),
-                colHdr, GUILayout.Width(ColW_Group), GUILayout.Height(ColHeaderHeight));
-            if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrGroup");
-
             // Select-all loop header + checkbox. Non-loopable recordings (debris
             // and pure orbital coasts that are not player-viewable) are excluded
             // from both the aggregate and the bulk write; see ComputeLoopAggregate,
@@ -402,18 +396,10 @@ namespace Parsek
             GUILayout.Label(statusContent, statusStyle, GUILayout.Width(ColW_Status));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowStatus");
 
-            // Group assignment button. No row carries a delete: recordings are never
-            // player-deletable (a deletion breaks the timeline and the ledger); the per-row
-            // Archive checkbox is the only way to stop seeing one.
-            if (DrawBodyCenteredButton(
-                    new GUIContent("G", "Choose which folders this recording belongs to."),
-                    ColW_Group))
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                groupPicker.OpenForRecording(ri, mousePos);
-                ParsekLog.Verbose("UI", $"Group popup opened for recording index={ri} name='{rec.VesselName}'");
-            }
-            if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowGroup");
+            // No row carries a delete: recordings are never player-deletable (a deletion
+            // breaks the timeline and the ledger); the per-row Archive checkbox is the only
+            // way to stop seeing one. No row moves a recording between folders either: the
+            // folders are the missions' own (owner ruling 2026-12-09).
 
             // Loop checkbox + Period cell are both gated by ShouldSuppressRowLoopUi
             // (Unfinished Flights virtual group, or a non-loopable recording: debris
@@ -990,19 +976,6 @@ namespace Parsek
                 : blockStatusOrder == 1 ? statusStyleActive
                 : statusStylePast;
             GUILayout.Label(blockStatusText, blockStatusStyle, GUILayout.Width(ColW_Status));
-
-            // Aggregated blocks expose group assignment but no disband button.
-            if (DrawBodyCenteredButton(
-                    new GUIContent("G", "Choose which folders every segment of this flight belongs to."),
-                    ColW_Group))
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                if (!string.IsNullOrEmpty(chainIdForPopup))
-                    groupPicker.OpenForChain(chainIdForPopup, mousePos);
-                else
-                    groupPicker.OpenForRecordings(members, mousePos);
-                ParsekLog.Verbose("UI", $"Group popup opened for {logKind.ToLowerInvariant()} '{blockName}'");
-            }
 
             // Aggregate Loop toggle. Chain/block writes call ApplyAutoLoopRange
             // (auto-narrow on enable, clear on disable), matching the per-row

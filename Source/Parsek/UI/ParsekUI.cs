@@ -119,9 +119,6 @@ namespace Parsek
             return nearbyCount > 0 ? string.Empty : "No recorded craft is passing nearby";
         }
 
-        // Runtime-only empty groups — delegated to RecordingsTableUI
-        internal List<string> KnownEmptyGroups => recordingsTableUI.KnownEmptyGroups;
-
         // Host-supplied callback invoked when the user clicks the main window Close
         // button. Host (ParsekFlight / ParsekKSC) wires this to hide the window and
         // un-press the toolbar button.
@@ -448,7 +445,7 @@ namespace Parsek
         /// The work that must happen WHEN the mode takes effect. Runs from the deferred
         /// latch in <see cref="ApplyPendingUiComplexityModeIfAny"/>, never mid-OnGUI.
         /// <para>Advanced -> Basic: force-closes every gated window and releases its input
-        /// lock (design 7.2 step 2, edge case 2), closes the group picker (edge case 4), and
+        /// lock (design 7.2 step 2, edge case 2), closes the logistics link picker, and
         /// clamps the Missions window's transient tab (design 7.4).</para>
         /// <para>Basic -> Advanced: no window is closed. Advanced only ever reveals surfaces,
         /// and every window reopens on demand with its state intact (philosophy 2).</para>
@@ -507,8 +504,8 @@ namespace Parsek
             internal readonly string Name;
 
             /// <summary>
-            /// The KSP input lock id this surface owns, or null when it owns none (the group
-            /// picker). Carried here so the in-game lock-leak test can assert straight
+            /// The KSP input lock id this surface owns, or null when it owns none (the logistics
+            /// link picker). Carried here so the in-game lock-leak test can assert straight
             /// against <c>InputLockManager</c> without duplicating the id strings.
             /// </summary>
             internal readonly string InputLockId;
@@ -546,17 +543,13 @@ namespace Parsek
         /// <summary>
         /// The EXPLICIT design 7.2 close set, in close order. Deliberately NOT derived from
         /// <see cref="Cleanup"/> (which omits logistics and the test runner) and not
-        /// from <c>HiddenSurfaces(Basic)</c> alone, because three entries map to no
+        /// from <c>HiddenSurfaces(Basic)</c> alone, because two entries map to no
         /// <see cref="UiSurface"/>:
         /// <list type="bullet">
         ///   <item><description><c>TestRunner</c> - its launcher lives in the hidden
         ///     Diagnostics settings section, so an open instance would have no reopen path in
         ///     Basic. The SEPARATE global Ctrl+Shift+T <c>ParsekTestRunnerGlobal</c> window
         ///     has its own lock and is never gated (edge case 13).</description></item>
-        ///   <item><description><c>GroupPicker</c> - reachable only from the hidden
-        ///     Recordings tab, but an already-open picker keeps drawing from
-        ///     <c>RecordingsTableUI.DrawIfOpen</c> regardless of tab (edge case 4). It owns
-        ///     no input lock.</description></item>
         ///   <item><description><c>LogisticsLinkPicker</c> - the round-trip link picker is
         ///     armed from the Logistics detail block's Link control, which Basic hides
         ///     (<see cref="UiSurface.LogisticsRouteTuning"/>), but an already-open picker
@@ -588,12 +581,6 @@ namespace Parsek
                     () => testRunnerUI.IsOpen,
                     () => testRunnerUI.HasInputLock,
                     () => { testRunnerUI.IsOpen = false; testRunnerUI.ReleaseInputLock(); }),
-                new GatedWindowCloseTarget(
-                    "GroupPicker",
-                    null, // owns no input lock: reachability rule, not a lock rule
-                    () => recordingsTableUI.IsGroupPickerOpen,
-                    () => false,
-                    () => recordingsTableUI.CloseGroupPickerForModeChange()),
                 new GatedWindowCloseTarget(
                     "LogisticsLinkPicker",
                     null, // owns no input lock: the Link control that opens it is Advanced-only

@@ -493,6 +493,23 @@ namespace Parsek.Display
             => Vector3d.Dot(nextStartRel - prevEndRel, travelDir) > 0.0;
 
         /// <summary>
+        /// PURE (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE): which chain-run member supplies the head
+        /// leg's seam bridge candidate? <paramref name="memberHoldsHead"/>[i] is true when one of
+        /// member i's legs holds the head. The run's driver (<paramref name="driverMember"/>) wins
+        /// when it holds the head; else the first other member that does; -1 when none does (the
+        /// icon rides a conic, so there is no head leg). xUnit-testable.
+        /// </summary>
+        internal static int ResolveHeadLegMember(int driverMember, IList<bool> memberHoldsHead)
+        {
+            if (memberHoldsHead == null) return -1;
+            if (driverMember >= 0 && driverMember < memberHoldsHead.Count && memberHoldsHead[driverMember])
+                return driverMember;
+            for (int i = 0; i < memberHoldsHead.Count; i++)
+                if (i != driverMember && memberHoldsHead[i]) return i;
+            return -1;
+        }
+
+        /// <summary>
         /// PURE: is this conic outside the drawn part of the run, so no seam bridge may reach into it?
         /// The run draws from the icon forward and stops at the next orbit (owner ruling 2026-12-01):
         /// a conic the ghost has passed (its end at or behind the head) and a future orbit starting at

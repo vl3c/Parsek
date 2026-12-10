@@ -516,10 +516,11 @@ namespace Parsek.Tests
         {
             // The "WHAT IS NOT HERE" comment is what a reviewer reads to learn why a modal
             // has no picture, so a stale clause is worse than no clause: it sends the next
-            // wave looking for a door that now exists. Disband Group's half stays.
+            // wave looking for a door that now exists. Disband Group's half went with the
+            // manual folders (2026-12-09): no such dialog exists to file.
             string src = ReadParsekSource("TestCommands/TestCommandUiDialogRaise.cs");
             Assert.DoesNotContain("the three Logistics confirms", src);
-            Assert.Contains("Disband Group", src);
+            Assert.DoesNotContain("Disband Group", src);
         }
 
         [Fact]

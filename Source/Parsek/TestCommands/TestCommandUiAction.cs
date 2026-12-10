@@ -53,9 +53,8 @@ namespace Parsek.TestCommands
         /// <c>IsOpen</c> that leaves the window empty.</summary>
         Target = 10,
 
-        /// <summary><c>op=picker window=missions group=|recording=</c> or
-        /// <c>op=picker window=logistics route=</c>: open a popup that a ROW arms, the way
-        /// that row's own button arms it.</summary>
+        /// <summary><c>op=picker window=logistics route=</c>: open a popup that a ROW arms,
+        /// the way that row's own button arms it.</summary>
         Picker = 11,
 
         /// <summary><c>op=dialog</c>: read-only report of the live Parsek
@@ -595,18 +594,17 @@ namespace Parsek.TestCommands
         // payload reads down the same list a reviewer sees on screen, and a census spec's
         // capture labels sort into that order too. `main` leads because it hosts the rest.
         //
-        // THE TWO DELIBERATE EXCLUSIONS, derived from a grep of every
+        // THE ONE DELIBERATE EXCLUSION, derived from a grep of every
         // ClickThruBlocker.GUILayoutWindow / GUILayout.Window host under Source/Parsek
         // rather than from memory, so "twelve windows" is a claim about the whole program:
-        //   - GroupPickerUI (UI/GroupPickerUI.cs, "Set Parent Group" / "Manage Groups") is
-        //     a real window with its own rect and its own input lock, and it IS in the
-        //     Advanced -> Basic close set. It is excluded because it cannot be opened
-        //     MEANINGFULLY: it is a popup over a SELECTION (a recording row, a group node),
-        //     so raising its flag with no selection armed would photograph an empty picker
-        //     - the GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET shape, and worse.
         //   - LogisticsWindowUI's round-trip LINK PICKER (UI/LogisticsWindowUI.cs, its own
-        //     GUILayoutWindow drawn from DrawIfOpen) is excluded for exactly that reason:
-        //     it is armed from a Logistics ROW and carries that row's source state.
+        //     GUILayoutWindow drawn from DrawIfOpen) is a real window, and it IS in the
+        //     Advanced -> Basic close set. It is excluded because it cannot be opened
+        //     MEANINGFULLY: it is armed from a Logistics ROW and carries that row's source
+        //     state, so raising its flag with no row armed would photograph an empty
+        //     picker - the GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET shape.
+        // The Recordings tab's folder picker was the other exclusion until it went with the
+        // manual folders (owner ruling 2026-12-09).
         // TestRunnerShortcut (InGameTests/TestRunnerShortcut.cs) WAS the third exclusion
         // and is now a row: it shares the Test Runner title but is a separate MonoBehaviour
         // drawn from its OWN OnGUI, so it needed an accessor rather than a driveable
