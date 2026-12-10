@@ -115,6 +115,9 @@ Not released yet.
 
 ### Fixed
 
+- **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
+  or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
+
 - **Dev: the map log no longer reports a ghost's transfer orbit as a Parsek-drawn line** when
   the stock orbit line draws it. (MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7)
 - **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
