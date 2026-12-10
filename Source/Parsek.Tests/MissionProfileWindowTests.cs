@@ -92,6 +92,47 @@ namespace Parsek.Tests
             Assert.Empty(MissionProfileWindowUI.VisibleRowIndices(null, k => false));
         }
 
+        // catches: a caret drawn on a row nothing hangs under (a phase with no events, a line
+        // header with nothing below it), where a click folds nothing (owner report 2026-12-09),
+        // or a caret dropped from a row that does have children.
+        [Fact]
+        public void DropChildlessCarets_KeepsCaretsOnlyWhereRowsHangUnder()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            var rows = new List<MissionProfileRow>
+            {
+                R("summary", null), R("fact", "summary"), R("line", null), R("phase1", "line"),
+                R("ev1", "phase1"), R("phase2", "line"), R("lonely", null),
+            };
+            rows[5].StartsCollapsed = true;
+            Assert.Equal(4, MissionProfileBuilder.DropChildlessCarets(rows));
+            Assert.Equal(new[] { "summary", "line", "phase1" },
+                rows.Where(r => r.HasCaret).Select(r => r.Key).ToArray());
+            Assert.False(rows[5].StartsCollapsed);
+            Assert.Contains(lines, l => l.Contains("[Profile]")
+                && l.Contains("Profile rows: dropped 4 caret(s) on rows with no children"));
+            // A second pass finds nothing left to drop; null tolerated.
+            Assert.Equal(0, MissionProfileBuilder.DropChildlessCarets(rows));
+            Assert.Equal(0, MissionProfileBuilder.DropChildlessCarets(null));
+        }
+
+        // catches: the gallery Mun Return (the GUI-4 state the lane's caret clause reads) no
+        // longer building a childless row, which would red that clause with no defect behind it.
+        [Fact]
+        public void GalleryMunReturn_DropsAtLeastOneChildlessCaret()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MissionProfile p = GuiMockProfileStates.BuildMunReturn();
+            Assert.Contains(lines, l => l.Contains("[Parsek][VERBOSE][Profile] Profile rows: dropped ")
+                && l.Contains(" caret(s) on rows with no children"));
+            var parents = new HashSet<string>(p.Rows.Where(r => r.ParentKey != null).Select(r => r.ParentKey));
+            Assert.All(p.Rows, r => Assert.Equal(parents.Contains(r.Key ?? ""), r.HasCaret));
+        }
+
         // catches: a cyclic ParentKey chain spinning the draw forever.
         [Fact]
         public void VisibleRows_ACycleTerminates()
