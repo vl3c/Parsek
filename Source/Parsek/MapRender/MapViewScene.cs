@@ -31,10 +31,21 @@ namespace Parsek.MapRender
         // GhostMapPresence, threading the policy's exact per-frame loop units (engine.CurrentLoopUnits
         // via CurrentLoopUnitsForPresence). Faithful relocation (no behavior change, no gate) of the
         // former policy.CheckPendingMapVessels(currentUT) call. The policy == null guard is preserved.
+        // The drive asks FlightRecorder.FindVesselByPid for every ghost's real vessel each frame;
+        // the scope answers those lookups from one index per vessel-list change instead of a
+        // scan per lookup (todo MAP-ICON-FRAME-COST; same answers, see FirstByPidIndex).
         public override void DriveMapPresence(double currentUT)
         {
             if (policy == null) return;
-            GhostMapPresence.UpdateFlightMapGhostLifecycle(currentUT, policy.CurrentLoopUnitsForPresence);
+            VesselPidLookupScope.Begin();
+            try
+            {
+                GhostMapPresence.UpdateFlightMapGhostLifecycle(currentUT, policy.CurrentLoopUnitsForPresence);
+            }
+            finally
+            {
+                VesselPidLookupScope.End();
+            }
         }
     }
 }

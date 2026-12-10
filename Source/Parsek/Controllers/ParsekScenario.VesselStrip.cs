@@ -340,6 +340,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Every vessel of the loaded world by pid, with its launch guid and its root part's
+        /// flightID, for <see cref="ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches"/>. A vessel
+        /// with no parts or an out-of-range root index carries a zero root uid (never matched).
+        /// </summary>
+        internal static Dictionary<uint, ReFlyInvokeHold.RootPartWitness> CollectRootPartWitnesses(
+            List<ProtoVessel> vessels)
+        {
+            var map = new Dictionary<uint, ReFlyInvokeHold.RootPartWitness>();
+            if (vessels == null)
+                return map;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                var pv = vessels[i];
+                if (pv == null || pv.persistentId == 0u || map.ContainsKey(pv.persistentId))
+                    continue;
+                uint rootUid = 0u;
+                List<ProtoPartSnapshot> parts = pv.protoPartSnapshots;
+                if (parts != null && pv.rootIndex >= 0 && pv.rootIndex < parts.Count
+                    && parts[pv.rootIndex] != null)
+                    rootUid = parts[pv.rootIndex].flightID;
+                string guid = pv.vesselID != Guid.Empty ? pv.vesselID.ToString("N") : null;
+                map[pv.persistentId] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid);
+            }
+            return map;
+        }
+
+        /// <summary>
         /// Puts back the persisted spawn-death count (<c>spawnDeathCount</c>) the in-session
         /// tree-mutable-state reset zeroed, the same way the cold-load codec reads it, so
         /// <see cref="VesselSpawner.MaxSpawnDeathCycles"/> binds across scene changes: a vessel

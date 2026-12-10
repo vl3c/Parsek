@@ -695,6 +695,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: does <paramref name="vesselNode"/> hold a PART whose <c>uid</c> (the part's
+        /// flightID, assigned per launch) is <paramref name="flightId"/>? False for a null node
+        /// or a zero id.
+        /// </summary>
+        internal static bool ContainsPartFlightId(ConfigNode vesselNode, uint flightId)
+        {
+            if (vesselNode == null || flightId == 0u) return false;
+            ConfigNode[] partNodes = vesselNode.GetNodes("PART");
+            if (partNodes == null) return false;
+            for (int i = 0; i < partNodes.Length; i++)
+            {
+                if (partNodes[i] != null
+                    && uint.TryParse(partNodes[i].GetValue("uid"), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out uint uid)
+                    && uid == flightId)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Regenerate per-part identity fields (persistentId, flightID, missionID, launchID)
         /// on all PART sub-nodes. Returns old→new persistentId mapping for robotics patching. (#234)
         /// When <paramref name="uidMap"/> is non-null it receives the old -> new part flightID

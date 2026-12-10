@@ -162,15 +162,16 @@ namespace Parsek
                 string[] crewNames = partNode.GetValues("crew");
                 if (crewNames == null || crewNames.Length == 0) continue;
 
-                var rewrittenList = new List<string>(crewNames.Length);
-                bool partChanged = false;
+                // Built only once a seat is renamed: a part whose crew all keep their names
+                // (every periodic backup without a stand-in) allocates nothing here.
+                List<string> rewrittenList = null;
 
                 for (int i = 0; i < crewNames.Length; i++)
                 {
                     string name = crewNames[i];
                     if (string.IsNullOrEmpty(name))
                     {
-                        rewrittenList.Add(name);
+                        if (rewrittenList != null) rewrittenList.Add(name);
                         continue;
                     }
 
@@ -178,18 +179,23 @@ namespace Parsek
 
                     if (original != null && !string.Equals(original, name, System.StringComparison.Ordinal))
                     {
+                        if (rewrittenList == null)
+                        {
+                            rewrittenList = new List<string>(crewNames.Length);
+                            for (int k = 0; k < i; k++)
+                                rewrittenList.Add(crewNames[k]);
+                        }
                         rewrittenList.Add(original);
                         RecordSeatedStandIn(snapshot, original, name);
-                        partChanged = true;
                         rewritten++;
                     }
-                    else
+                    else if (rewrittenList != null)
                     {
                         rewrittenList.Add(name);
                     }
                 }
 
-                if (partChanged)
+                if (rewrittenList != null)
                 {
                     partNode.RemoveValues("crew");
                     for (int i = 0; i < rewrittenList.Count; i++)

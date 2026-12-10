@@ -123,7 +123,7 @@ namespace Parsek.Tests
             foreach (var t in trees)
                 ers.AddRange(t.Recordings.Values);
             return ParsekScenario.ScanCommittedFutureUses(
-                world, null, trees, GhostChainWalker.ComputeAllGhostChains(trees, cutoff, supersedes: null),
+                world, null, null, trees, GhostChainWalker.ComputeAllGhostChains(trees, cutoff, supersedes: null),
                 ers, new List<GameAction>(), null, cutoff, replays, revertLaunches, out changeClaims);
         }
 

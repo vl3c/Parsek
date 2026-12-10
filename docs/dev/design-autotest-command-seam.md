@@ -5039,10 +5039,27 @@ folds its sections into the next sample. When the window is full the pure half s
 invariant culture, ms with 3 decimals:
 `frameprobe label=<l> frames=<N> scene=<scene> mapView=<True|False> frameMsAvg= frameMsP50=
 frameMsP95= frameMsMax= ghostMapVesselsMax= ghostStatesMax= presenceMsAvg= presenceMsMax=
-directorMsAvg= directorMsMax= placementMsAvg= placementMsMax= gcGen0=`
-(`TestCommandFrameProbe.LineKeys`). A section average and maximum are over the frames that
-entered it; a section never entered prints `n/a`, so a build without the placement pass reads
-`placementMsAvg=n/a`. `gcGen0` is the generation-0 collection delta over the window. OK
+directorMsAvg= directorMsMax= placementMsAvg= placementMsMax= gcGen0= iconDriveMsAvg=
+iconDriveMsMax= iconDriveCallsAvg= orbitLineMsAvg= orbitLineMsMax= orbitLineCallsAvg=
+orbitArcMsAvg= orbitArcMsMax= orbitArcCallsAvg= vesselPatchesMsAvg= vesselPatchesMsMax=
+vesselPatchesCallsAvg= probedMsAvg=`
+(`TestCommandFrameProbe.LineKeys`; the keys after `gcGen0` were appended 2026-12-10, todo
+MAP-ICON-FRAME-COST, so a reader keyed on the old ones still matches). A pass's average and
+maximum are over the frames that entered it; a section never entered prints `n/a`, so a build
+without the placement pass reads `placementMsAvg=n/a`. `gcGen0` is the generation-0
+collection delta over the window. Four more sections time the Parsek code stock runs per
+vessel through Harmony patches, each patch body wrapped in a try / finally: `iconDrive` (the
+`OrbitDriver.updateFromParameters` Prefix, every vessel every physics tick), `orbitLine` (the
+`OrbitRendererBase.LateUpdate` Postfix, every orbit renderer every frame), `orbitArc` (the
+`UpdateSpline` Prefix) and `vesselPatches` (the small per-vessel patches: `CheckKill`,
+`updateSituation`, `CheckDominantBody`, `SplineOpacityUpdate`, `OrbitCast`, and the
+recorders' `CalculatePhysicsStats` hook, whose time includes the active recorder's sampling
+while a recording runs). Their average, maximum and `CallsAvg` (calls a frame, 1 decimal) are
+over EVERY sampled frame, since a physics-tick patch runs zero, one or two times a frame.
+Every section is SELF time: a section timed inside another (an icon drive stock runs while the
+presence drive builds a map vessel) is charged to the inner one only, so the sections of a
+frame add up without counting time twice, and `probedMsAvg` is their sum averaged over every
+sampled frame; `frameMsAvg - probedMsAvg` is the time outside every timed Parsek body. OK
 payload: the same keys and values. ERROR `frameprobe-timeout` when the budget expires before
 the window fills (a full window on the expiry frame is still OK). The disarm also runs from the
 addon's two-phase clear, so a completion that throws never leaves the timers armed.

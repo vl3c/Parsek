@@ -198,7 +198,11 @@ namespace Parsek.Tests
                 Assert.Equal("frameprobe label=all-on frames=600 scene=FLIGHT mapView=True "
                     + "frameMsAvg=24.875 frameMsP50=16.500 frameMsP95=33.250 frameMsMax=33.250 "
                     + "ghostMapVesselsMax=243 ghostStatesMax=12 presenceMsAvg=0.500 presenceMsMax=0.750 "
-                    + "directorMsAvg=2.000 directorMsMax=2.500 placementMsAvg=n/a placementMsMax=n/a gcGen0=3",
+                    + "directorMsAvg=2.000 directorMsMax=2.500 placementMsAvg=n/a placementMsMax=n/a gcGen0=3 "
+                    + "iconDriveMsAvg=n/a iconDriveMsMax=n/a iconDriveCallsAvg=n/a orbitLineMsAvg=n/a "
+                    + "orbitLineMsMax=n/a orbitLineCallsAvg=n/a orbitArcMsAvg=n/a orbitArcMsMax=n/a "
+                    + "orbitArcCallsAvg=n/a vesselPatchesMsAvg=n/a vesselPatchesMsMax=n/a "
+                    + "vesselPatchesCallsAvg=n/a probedMsAvg=2.500",
                     line);
             }
             finally
@@ -215,7 +219,10 @@ namespace Parsek.Tests
             Assert.Equal("frameprobe label=x frames=30 scene=? mapView=False frameMsAvg=n/a frameMsP50=n/a "
                 + "frameMsP95=n/a frameMsMax=n/a ghostMapVesselsMax=-1 ghostStatesMax=-1 presenceMsAvg=n/a "
                 + "presenceMsMax=n/a directorMsAvg=n/a directorMsMax=n/a placementMsAvg=n/a "
-                + "placementMsMax=n/a gcGen0=0", line);
+                + "placementMsMax=n/a gcGen0=0 iconDriveMsAvg=n/a iconDriveMsMax=n/a iconDriveCallsAvg=n/a "
+                + "orbitLineMsAvg=n/a orbitLineMsMax=n/a orbitLineCallsAvg=n/a orbitArcMsAvg=n/a "
+                + "orbitArcMsMax=n/a orbitArcCallsAvg=n/a vesselPatchesMsAvg=n/a vesselPatchesMsMax=n/a "
+                + "vesselPatchesCallsAvg=n/a probedMsAvg=n/a", line);
         }
 
         [Fact]
@@ -251,7 +258,7 @@ namespace Parsek.Tests
             var ms = new double[FrameCostProbe.SectionCount];
             var calls = new int[FrameCostProbe.SectionCount];
             FrameCostProbe.TakeFrame(ms, calls);
-            Assert.Equal(new[] { 0, 0, 0 }, calls);
+            Assert.Equal(new[] { 0, 0, 0, 0, 0, 0, 0 }, calls);
         }
 
         [Fact]
@@ -270,16 +277,138 @@ namespace Parsek.Tests
             var ms = new double[FrameCostProbe.SectionCount];
             var calls = new int[FrameCostProbe.SectionCount];
             FrameCostProbe.TakeFrame(ms, calls);
-            Assert.Equal(new[] { 0, 2, 1 }, calls);
+            Assert.Equal(new[] { 0, 2, 1, 0, 0, 0, 0 }, calls);
             Assert.True(ms[(int)FrameCostSection.Director] >= 0.0);
             Assert.Equal(0.0, ms[(int)FrameCostSection.Presence]);
 
             FrameCostProbe.TakeFrame(ms, calls);
-            Assert.Equal(new[] { 0, 0, 0 }, calls);
+            Assert.Equal(new[] { 0, 0, 0, 0, 0, 0, 0 }, calls);
 
             FrameCostProbe.Disarm();
             Assert.False(FrameCostProbe.Armed);
             Assert.Equal(0L, FrameCostProbe.Begin());
+        }
+
+        // ----- the per-vessel patch sections and self time -----
+
+        [Fact]
+        public void Summarize_PatchSections_AverageOverEveryFrame_AndProbedAddsAllSections()
+        {
+            var samples = new FrameProbeSamples(4);
+            // Icon drive runs on frames 1 and 3 only (a physics-tick patch), the orbit line every
+            // frame, the orbit arc never, the vessel patches once.
+            samples.Add(20.0, 243, 0, new[] { 1.0, 0.0, 0.0, 2.0, 0.5, 0.0, 0.0 }, new[] { 1, 0, 0, 486, 243, 0, 0 });
+            samples.Add(20.0, 243, 0, new[] { 1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0 }, new[] { 1, 0, 0, 0, 243, 0, 0 });
+            samples.Add(20.0, 243, 0, new[] { 1.0, 0.0, 0.0, 4.0, 0.5, 0.0, 0.0 }, new[] { 1, 0, 0, 486, 243, 0, 0 });
+            samples.Add(20.0, 243, 0, new[] { 1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.8 }, new[] { 1, 0, 0, 0, 243, 0, 4 });
+            FrameProbeSummary s = samples.Summarize();
+
+            Assert.Equal(1.5, s.PatchMsAvg[0].Value, 9);      // (2 + 0 + 4 + 0) / 4
+            Assert.Equal(4.0, s.PatchMsMax[0].Value, 9);
+            Assert.Equal(243.0, s.PatchCallsAvg[0].Value, 9);  // 972 / 4
+            Assert.Equal(0.5, s.PatchMsAvg[1].Value, 9);
+            Assert.Equal(243.0, s.PatchCallsAvg[1].Value, 9);
+            Assert.Null(s.PatchMsAvg[2]);
+            Assert.Null(s.PatchMsMax[2]);
+            Assert.Null(s.PatchCallsAvg[2]);
+            Assert.Equal(0.2, s.PatchMsAvg[3].Value, 9);
+            Assert.Equal(1.0, s.PatchCallsAvg[3].Value, 9);
+            // presence 1.0 + icon 1.5 + line 0.5 + patches 0.2
+            Assert.Equal(3.2, s.ProbedMsAvg.Value, 9);
+
+            string line = TestCommandFrameProbe.FormatLine(
+                TestCommandFrameProbe.BuildFields("all-on", 4, "FLIGHT", true, s, 1));
+            Assert.Contains(" iconDriveMsAvg=1.500 iconDriveMsMax=4.000 iconDriveCallsAvg=243.0 ", line);
+            Assert.Contains(" orbitArcMsAvg=n/a orbitArcMsMax=n/a orbitArcCallsAvg=n/a ", line);
+            Assert.EndsWith(" vesselPatchesMsAvg=0.200 vesselPatchesMsMax=0.800 vesselPatchesCallsAvg=1.0 probedMsAvg=3.200", line);
+        }
+
+        [Fact]
+        public void PatchSectionConstants_CoverTheSectionsAfterThePasses()
+        {
+            Assert.Equal((int)FrameCostSection.IconDrive, TestCommandFrameProbe.FirstPatchSection);
+            Assert.Equal(FrameCostProbe.SectionCount - (int)FrameCostSection.IconDrive,
+                TestCommandFrameProbe.PatchSectionCount);
+            Assert.Equal((int)FrameCostSection.VesselPatches, FrameCostProbe.SectionCount - 1);
+        }
+
+        [Theory]
+        [InlineData(null, "n/a")]
+        [InlineData(double.NaN, "n/a")]
+        [InlineData(0.0, "0.0")]
+        [InlineData(486.25, "486.3")]
+        public void FormatCalls(double? calls, string expected)
+        {
+            Assert.Equal(expected, TestCommandFrameProbe.FormatCalls(calls));
+        }
+
+        [Fact]
+        public void FrameCostProbe_Nested_ChargesTheOuterSectionItsSelfTimeOnly()
+        {
+            FrameCostProbe.Arm();
+            long outer = FrameCostProbe.Begin();
+            SpinTicks(20000);
+            long inner = FrameCostProbe.Begin();
+            SpinTicks(200000);
+            FrameCostProbe.End(FrameCostSection.IconDrive, inner);
+            FrameCostProbe.End(FrameCostSection.OrbitLine, outer);
+
+            var ms = new double[FrameCostProbe.SectionCount];
+            var calls = new int[FrameCostProbe.SectionCount];
+            FrameCostProbe.TakeFrame(ms, calls);
+            Assert.Equal(1, calls[(int)FrameCostSection.IconDrive]);
+            Assert.Equal(1, calls[(int)FrameCostSection.OrbitLine]);
+            // The inner span is ten times the outer's own span: with self time the outer section
+            // reads less than the inner one; with inclusive time it would read more.
+            Assert.True(ms[(int)FrameCostSection.OrbitLine] < ms[(int)FrameCostSection.IconDrive],
+                string.Format(CultureInfo.InvariantCulture, "outer={0} inner={1}",
+                    ms[(int)FrameCostSection.OrbitLine], ms[(int)FrameCostSection.IconDrive]));
+        }
+
+        [Fact]
+        public void FrameCostProbe_SkippedInnerEnd_OuterStillCloses_AndTakeFrameEmptiesTheStack()
+        {
+            FrameCostProbe.Arm();
+            long outer = FrameCostProbe.Begin();
+            FrameCostProbe.Begin(); // never ended
+            FrameCostProbe.End(FrameCostSection.Presence, outer);
+
+            var ms = new double[FrameCostProbe.SectionCount];
+            var calls = new int[FrameCostProbe.SectionCount];
+            FrameCostProbe.TakeFrame(ms, calls);
+            Assert.Equal(1, calls[(int)FrameCostSection.Presence]);
+
+            // A section left open past TakeFrame: the next frame's sections are top level again.
+            FrameCostProbe.Begin();
+            FrameCostProbe.TakeFrame(ms, calls);
+            long a = FrameCostProbe.Begin();
+            FrameCostProbe.End(FrameCostSection.Director, a);
+            FrameCostProbe.TakeFrame(ms, calls);
+            Assert.Equal(new[] { 0, 1, 0, 0, 0, 0, 0 }, calls);
+        }
+
+        [Fact]
+        public void FrameCostProbe_DeeperThanTheStack_StillCountsEverySection()
+        {
+            FrameCostProbe.Arm();
+            int depth = FrameCostProbe.MaxDepth + 4;
+            var starts = new long[depth];
+            for (int i = 0; i < depth; i++)
+                starts[i] = FrameCostProbe.Begin();
+            for (int i = depth - 1; i >= 0; i--)
+                FrameCostProbe.End(FrameCostSection.VesselPatches, starts[i]);
+
+            var ms = new double[FrameCostProbe.SectionCount];
+            var calls = new int[FrameCostProbe.SectionCount];
+            FrameCostProbe.TakeFrame(ms, calls);
+            Assert.Equal(depth, calls[(int)FrameCostSection.VesselPatches]);
+            Assert.True(ms[(int)FrameCostSection.VesselPatches] >= 0.0);
+        }
+
+        private static void SpinTicks(long ticks)
+        {
+            long until = System.Diagnostics.Stopwatch.GetTimestamp() + ticks;
+            while (System.Diagnostics.Stopwatch.GetTimestamp() < until) { }
         }
     }
 }

@@ -69,6 +69,29 @@ namespace Parsek
             public double UT;
             public string RecordingId;
             public string Kind;
+            /// <summary>
+            /// Only on a dock or board claim whose launch resolved to nothing: the snapshots the
+            /// claiming tree recorded of the vessel the dock or board made (the branch point's
+            /// child recordings' ghost and vessel snapshots), the evidence
+            /// <see cref="AdoptPartWitnessedClaimLaunches"/> reads. Null otherwise.
+            /// </summary>
+            public List<ConfigNode> MergedSnapshots;
+        }
+
+        /// <summary>
+        /// One vessel of a world for <see cref="AdoptPartWitnessedClaimLaunches"/>: its launch
+        /// guid and the flightID (<c>uid</c>) of its root part.
+        /// </summary>
+        internal struct RootPartWitness
+        {
+            public string LaunchGuid;
+            public uint RootPartUid;
+
+            public RootPartWitness(string launchGuid, uint rootPartUid)
+            {
+                LaunchGuid = launchGuid;
+                RootPartUid = rootPartUid;
+            }
         }
 
         /// <summary>
@@ -302,7 +325,9 @@ namespace Parsek
         /// claiming recording <paramref name="claimantSkipped"/> names (it no longer plays: a
         /// Re-Fly superseded it, or it is the session's own replaced flight) is dropped and
         /// counted in <paramref name="skipped"/>. Unlike the chain walker it keeps the claims of
-        /// trees whose leaves have all ended.
+        /// trees whose leaves have all ended. A claim whose launch resolves to nothing carries the
+        /// claiming tree's snapshots of the merged vessel (<see cref="ChangeClaim.MergedSnapshots"/>)
+        /// for <see cref="AdoptPartWitnessedClaimLaunches"/>.
         /// </summary>
         internal static List<ChangeClaim> CollectChangeClaims(
             IReadOnlyList<RecordingTree> committedTrees,
@@ -332,14 +357,17 @@ namespace Parsek
                         skipped++;
                         continue;
                     }
+                    string launchGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
+                        tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid);
                     result.Add(new ChangeClaim
                     {
                         Pid = bp.TargetVesselPersistentId,
-                        LaunchGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
-                            tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid),
+                        LaunchGuid = launchGuid,
                         UT = bp.UT,
                         RecordingId = claimant,
                         Kind = bp.Type == BranchPointType.Dock ? "dock" : "board",
+                        MergedSnapshots = VesselLaunchIdentity.NormalizeGuid(launchGuid) == null
+                            ? CollectMergedSnapshots(tree, bp) : null,
                     });
                 }
             }
@@ -379,6 +407,106 @@ namespace Parsek
                 adopted++;
             }
             return adopted;
+        }
+
+        /// <summary>
+        /// Pure: the snapshots <paramref name="tree"/> recorded of the vessel the merge branch
+        /// point <paramref name="bp"/> made: each child recording's ghost snapshot (its start
+        /// shape, taken right after the dock or board) and vessel snapshot. Empty when the tree
+        /// holds none.
+        /// </summary>
+        internal static List<ConfigNode> CollectMergedSnapshots(RecordingTree tree, BranchPoint bp)
+        {
+            var result = new List<ConfigNode>();
+            if (tree?.Recordings == null || bp?.ChildRecordingIds == null) return result;
+            for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+            {
+                string id = bp.ChildRecordingIds[c];
+                Recording child;
+                if (string.IsNullOrEmpty(id) || !tree.Recordings.TryGetValue(id, out child) || child == null)
+                    continue;
+                if (child.GhostVisualSnapshot != null) result.Add(child.GhostVisualSnapshot);
+                if (child.VesselSnapshot != null) result.Add(child.VesselSnapshot);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: owner rule "a vessel a committed mission interacts with is sealed" (rewind design
+        /// 1.8) for a dock or board claim whose launch resolved to nothing (no stamped partner
+        /// guid and no recording of the claiming tree on the partner's pid). Such a claim matched
+        /// no vessel, because a pid alone is craft-baked: a later launch of the same craft carries
+        /// it. A part's flightID (<c>uid</c>) is not: stock assigns every part a fresh random one
+        /// at launch (<c>ShipConstruction.AssembleForLaunch</c> calls
+        /// <c>GetUniqueFlightID(flightState)</c> per part, KSP 1.12.5) and a part keeps it through a
+        /// dock. So the vessel of <paramref name="worldRootParts"/> with the claim's pid is the
+        /// partner when its ROOT part is a part of the vessel the claiming tree recorded right
+        /// after the dock or board (<see cref="ChangeClaim.MergedSnapshots"/>); the claim then
+        /// takes that vessel's launch guid and the classifier matches it as usual. The root part,
+        /// not any part: the merged vessel also holds the claimer's own parts, and a vessel the
+        /// claimer undocked from earlier could carry the partner's pid while holding some of them,
+        /// but never its own root. A claim with a guid is never touched, and one with no snapshot,
+        /// no root uid or no root match stays unmatched (counted in <paramref name="refused"/>),
+        /// never held on its pid alone. Returns how many claims took a guid (the callers' summary
+        /// lines carry it as <c>partWitnessClaims=</c>).
+        /// </summary>
+        internal static int AdoptPartWitnessedClaimLaunches(
+            IList<ChangeClaim> claims,
+            IReadOnlyDictionary<uint, RootPartWitness> worldRootParts,
+            out int refused)
+        {
+            refused = 0;
+            if (claims == null || worldRootParts == null || worldRootParts.Count == 0)
+                return 0;
+            var ic = CultureInfo.InvariantCulture;
+            int adopted = 0;
+            for (int i = 0; i < claims.Count; i++)
+            {
+                ChangeClaim claim = claims[i];
+                if (claim == null || claim.Pid == 0u) continue;
+                if (VesselLaunchIdentity.NormalizeGuid(claim.LaunchGuid) != null) continue;
+                RootPartWitness world;
+                if (!worldRootParts.TryGetValue(claim.Pid, out world)) continue;
+                string reason = null;
+                if (VesselLaunchIdentity.NormalizeGuid(world.LaunchGuid) == null)
+                    reason = "world-vessel-no-guid";
+                else if (world.RootPartUid == 0u)
+                    reason = "world-vessel-no-root-uid";
+                else if (claim.MergedSnapshots == null || claim.MergedSnapshots.Count == 0)
+                    reason = "no-merged-snapshot";
+                else if (!AnySnapshotHoldsPart(claim.MergedSnapshots, world.RootPartUid))
+                    reason = "root-part-not-in-merged-vessel";
+                string pidText = claim.Pid.ToString(ic);
+                string recText = claim.RecordingId ?? "<none>";
+                if (reason != null)
+                {
+                    refused++;
+                    ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                        "part-witness-refused-" + pidText + "-" + recText + "-" + reason,
+                        "Unstamped " + (claim.Kind ?? "?") + " claim not matched: pid=" + pidText
+                        + " rec=" + recText + " ut=" + claim.UT.ToString("F1", ic)
+                        + " reason=" + reason + " - a pid alone is no launch identity, the vessel stays");
+                    continue;
+                }
+                claim.LaunchGuid = world.LaunchGuid;
+                adopted++;
+                ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                    "part-witness-adopted-" + pidText + "-" + recText,
+                    "Unstamped " + (claim.Kind ?? "?") + " claim matched by part identity: pid=" + pidText
+                    + " rec=" + recText + " ut=" + claim.UT.ToString("F1", ic)
+                    + " rootPartUid=" + world.RootPartUid.ToString(ic)
+                    + " launchGuid=" + world.LaunchGuid
+                    + " - the vessel's root part is in the claiming flight's merged vessel");
+            }
+            return adopted;
+        }
+
+        private static bool AnySnapshotHoldsPart(List<ConfigNode> snapshots, uint flightId)
+        {
+            for (int i = 0; i < snapshots.Count; i++)
+                if (VesselSnapshotOps.ContainsPartFlightId(snapshots[i], flightId))
+                    return true;
+            return false;
         }
 
         /// <summary>One vessel of the rewind's world and the kerbals aboard it.</summary>

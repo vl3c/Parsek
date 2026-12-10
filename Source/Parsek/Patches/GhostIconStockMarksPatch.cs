@@ -132,26 +132,36 @@ namespace Parsek.Patches
             __state = ___lineOpacity;
         }
 
+        // Runs inside stock's per-renderer opacity update, every frame: timed as the FrameProbe's
+        // vessel patches section (one bool read while no probe window is open).
         static void Postfix(OrbitRendererBase __instance, float __state,
             ref float ___lineOpacity, ref float ___CamVsSmaRatio)
         {
-            if (__instance.vessel == null)
-                return;
-            uint pid = __instance.vessel.persistentId;
-            if (!GhostMapPresence.IsGhostMapVessel(pid))
-                return;
-            bool placed = GhostTargetApproachMarksPatch.TryReadFreshPlacement(pid, out GhostIconMode mode)
-                && mode == GhostIconMode.Placed;
-            if (!ShouldRefade(placed, __instance.isFocused, ___CamVsSmaRatio))
-                return;
-            CelestialBody body = __instance.driver != null ? __instance.driver.referenceBody : null;
-            if (body == null || MapView.MapCamera == null)
-                return;
-            float ratio = ComputeCamVsRadiusRatio(
-                MapView.MapCamera.Distance, body.Radius, ScaledSpace.InverseScaleFactor);
-            ___CamVsSmaRatio = ratio;
-            ___lineOpacity = ComputePlacedOpacity(__state, ratio,
-                __instance.lowerCamVsSmaRatio, __instance.upperCamVsSmaRatio, Time.deltaTime);
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
+            {
+                if (__instance.vessel == null)
+                    return;
+                uint pid = __instance.vessel.persistentId;
+                if (!GhostMapPresence.IsGhostMapVessel(pid))
+                    return;
+                bool placed = GhostTargetApproachMarksPatch.TryReadFreshPlacement(pid, out GhostIconMode mode)
+                    && mode == GhostIconMode.Placed;
+                if (!ShouldRefade(placed, __instance.isFocused, ___CamVsSmaRatio))
+                    return;
+                CelestialBody body = __instance.driver != null ? __instance.driver.referenceBody : null;
+                if (body == null || MapView.MapCamera == null)
+                    return;
+                float ratio = ComputeCamVsRadiusRatio(
+                    MapView.MapCamera.Distance, body.Radius, ScaledSpace.InverseScaleFactor);
+                ___CamVsSmaRatio = ratio;
+                ___lineOpacity = ComputePlacedOpacity(__state, ratio,
+                    __instance.lowerCamVsSmaRatio, __instance.upperCamVsSmaRatio, Time.deltaTime);
+            }
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.VesselPatches, frameCostT0);
+            }
         }
     }
 }
