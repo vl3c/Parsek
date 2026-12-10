@@ -31,6 +31,11 @@ tier = "nightly"
 #     docs/dev/design-teleport-test-mode.md): the Set Orbit / Rendezvous / Set Position
 #     button scopes, the console /rendezvous scope and the three FlightGlobals intercepts.
 #     `Teleport test mode binding: bound=7/7`.
+#   - CheatRunShowsAsOneTimelineRow (SPACECENTER, owner request 2026-12-09, todo
+#     TIMELINE-CHEAT-AND-EVA-ROWS): stock's AddFunds +100000, CheatAddScience +100 and
+#     AddReputation +10 under Cheating, one after the other, and the Timeline built from the
+#     live state carries ONE T1 Cheat row for all three, visible in Overview, reading
+#     "Cheat: +100000 funds +100 sci +<rep> rep" (reputation passes stock's curve).
 #   - TeleportCallReachesStockOutsideThePlayerScopeOnly (SPACECENTER): a direct
 #     SetShipOrbitRendezvous reaches stock (which throws with no active vessel); inside the
 #     player scope Parsek takes it over and refuses it (no vessel in flight), no dialog.
@@ -38,8 +43,9 @@ tier = "nightly"
 # THE HOST: `fresh-career` (H48's): career singletons, no vessel (LoadGame lands at the
 # Space Center), no recording, no Active contract, a ledger with nothing to adjust.
 #
-# PINS: total=9 is attribute-exact (9 `[InGameTest(Category = "CheatMenuBlocks")]`; 3 any
-# scene, 5 SPACECENTER, 1 FLIGHT). The two teleport test mode cells were added 2026-12-08
+# PINS: total=10 is attribute-exact (10 `[InGameTest(Category = "CheatMenuBlocks")]`; 3 any
+# scene, 6 SPACECENTER, 1 FLIGHT). The Timeline cheat row cell was added 2026-12-09 and is
+# predicted to pass on the fresh-career host (passed=9 skipped=1). The two teleport test mode cells were added 2026-12-08
 # after the first flight and have NOT flown: passed=8 is their predicted reading (both pass
 # on the fresh-career host); a red on either is read from its own line below first. The split is interim (`passed=[1-9][0-9]*`): predicted
 # passed=6 skipped=1 when a HackGravity widget is loaded at the Space Center, passed=5
@@ -100,13 +106,15 @@ count = { min = 0, max = 0 }
 required = [
   # total=9 attribute-exact; split pinned whole off the first flight (2026-12-07_2231, 6 / 1)
   # plus the two teleport test mode cells (2026-12-08, not yet flown, predicted to pass).
-  "BATCH_COMPLETE v1 total=9 passed=8 failed=0 skipped=1 category=CheatMenuBlocks scene=SPACECENTER",
+  # 2026-12-09: + the Timeline cheat row cell (predicted to pass), total 9 -> 10.
+  "BATCH_COMPLETE v1 total=10 passed=9 failed=0 skipped=1 category=CheatMenuBlocks scene=SPACECENTER",
   "\\[CheatMenuBlocksTest\\] Cheat patch binding: bound=13/13",
   "\\[CheatMenuBlocksTest\\] Teleport test mode binding: bound=7/7",
   "\\[CheatMenuBlocksTest\\] Teleport scope: outside=stock\\(NullReferenceException\\) inside=taken-over refused=NotInFlight dialogs=0",
   "\\[CheatMenuBlocksTest\\] Cheat funds cycle: rows=4 amounts=\\[\\+12345 -12345 \\+777 -777\\] reason=Cheating adjustments=0",
   "\\[CheatMenuBlocksTest\\] Cheat science cycle: rows=4 amounts=\\[\\+25 -25 \\+7\\.5 -7\\.5\\] reason=Cheating adjustments=0",
   "\\[CheatMenuBlocksTest\\] Cheat reputation cycle: rows=4 amounts=\\[\\+[0-9.]+ -[0-9.]+ [+-][0-9.]+ [+-][0-9.]+\\] reason=Cheating adjustments=0",
+  "\\[CheatMenuBlocksTest\\] Cheat timeline row: rows=3 entries=1 type=Cheat tier=T1 overview=True text=\"Cheat: \\+100000 funds \\+100 sci \\+[0-9.]+ rep\"",
   "\\[CheatMenuBlocksTest\\] Regenerate contracts allowed on the live index: active=[0-9]+ blockers=0",
 ]
 forbidden = [
