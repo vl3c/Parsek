@@ -34,6 +34,8 @@ namespace Parsek
         private static string nextShipFromRecordingId;
         private static string nextShipFromLineId;
         private static double nextShipFromEndUT = double.NaN;
+        // The old line's end the pick measures from (its end, or its explosion's UT), NaN when unknown.
+        private static double nextShipFromPickEndUT = double.NaN;
         private static double nextShipCounted;
         private static float nextShipLastReal;
         private static bool nextShipCountingAt1x;
@@ -120,6 +122,8 @@ namespace Parsek
         /// </summary>
         private static void TickNextShipCountdown()
         {
+            if (TickNextShipDeadline())
+                return;
             float now = RealNow();
             int rateIndex;
             float rate;
@@ -165,6 +169,45 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The old ship is still watched in an approach's countdown (design 14.1 rule 3): when the
+        /// clock reaches <see cref="RewatchDecisions.NextShipCutShortLeadSeconds"/> before its end
+        /// (a warp the count dropped, a late decision) the jump happens at once; inside
+        /// <see cref="RewatchDecisions.NextShipMinJumpLeadSeconds"/> no jump can land in time, so
+        /// the end countdown runs instead and blocks the old ship's real spawn under the camera.
+        /// True when the countdown's Update was taken.
+        /// </summary>
+        private static bool TickNextShipDeadline()
+        {
+            if (!string.Equals(nextShipSource, NextShipSourceApproach, StringComparison.Ordinal)
+                || !RewatchEndApproach.HasEnd(nextShipFromEndUT))
+                return false;
+            double now = NowUT();
+            double secondsToOldEnd = nextShipFromEndUT - now;
+            switch (RewatchDecisions.DecideNextShipDeadline(secondsToOldEnd))
+            {
+                case RewatchNextShipDeadline.JumpNow:
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip countdown cut short target={0} from={1} secondsToOldEnd={2} shown={3} ({4} s counted): the jump happens now, before the old line's end",
+                        nextShipTarget.RecordingId ?? "(none)", nextShipFromRecordingId ?? "(none)",
+                        secondsToOldEnd.ToString("0.00", ic), nextShipShown, nextShipCounted.ToString("0.0", ic)));
+                    DoNextShipJump();
+                    return true;
+                case RewatchNextShipDeadline.EndInstead:
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip countdown too late target={0} from={1} secondsToOldEnd={2} minLeadS={3}: no jump lands before the old line's end; the end countdown runs",
+                        nextShipTarget.RecordingId ?? "(none)", nextShipFromRecordingId ?? "(none)",
+                        secondsToOldEnd.ToString("0.00", ic),
+                        RewatchDecisions.NextShipMinJumpLeadSeconds.ToString("0.0", ic)));
+                    ClearVisitMessage();
+                    ResetNextShipFields();
+                    BeginEnding(RewatchLeaveReason.MissionEnded);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
         /// The next-ship decision at the watched line's end (design 14): from the approach (the
         /// decision point before the end) or the far watch's end. True when a countdown started.
         /// </summary>
@@ -174,10 +217,10 @@ namespace Parsek
             double now = NowUT();
             string body = ReadNextShipWatchedBody();
             List<RewatchNextShipCandidate> rows = CollectNextShipRows(end.LineId, from);
-            RewatchLineEndDecision d = RewatchDecisions.DecideLineEnd(end.EndsInExplosion, farWatchEnded,
-                jumpRunning || jumpPending, rows, body, RewatchDecisions.EndCountdownSeconds, now);
             double lineEnd = RewatchEndApproach.HasEnd(end.EndUT) ? end.EndUT
                 : (end.EndsInExplosion ? end.ExplosionUT : double.NaN);
+            RewatchLineEndDecision d = RewatchDecisions.DecideLineEnd(end.EndsInExplosion, farWatchEnded,
+                jumpRunning || jumpPending, rows, body, RewatchDecisions.EndCountdownSeconds, now, lineEnd);
             switch (d.Step)
             {
                 case RewatchLineEndStep.WaitForExplosion:
@@ -199,7 +242,7 @@ namespace Parsek
                         t.RecordingId ?? "(none)", t.Name ?? "", t.Body ?? "(none)",
                         double.IsNaN(t.Distance) ? "?" : t.Distance.ToString("0", ic), FormatUTOrNone(t.LineEndUT),
                         d.Pick.SameBody ? "true" : "false"));
-                    BeginNextShipCountdown(t, end, from, source, now);
+                    BeginNextShipCountdown(t, end, from, source, now, lineEnd);
                     return true;
             }
         }
@@ -212,7 +255,7 @@ namespace Parsek
         }
 
         private static void BeginNextShipCountdown(RewatchNextShipCandidate target, RewatchLineEnd end, string from,
-            string source, double now)
+            string source, double now, double pickEndUT)
         {
             nextShipPhase = RewatchNextShipPhase.Counting;
             nextShipTarget = target;
@@ -220,6 +263,7 @@ namespace Parsek
             nextShipFromRecordingId = from;
             nextShipFromLineId = end.LineId;
             nextShipFromEndUT = end.EndUT;
+            nextShipFromPickEndUT = pickEndUT;
             double secondsToOldEnd = string.Equals(source, NextShipSourceApproach, StringComparison.Ordinal)
                 && RewatchEndApproach.HasEnd(end.EndUT) ? end.EndUT - now : double.NaN;
             nextShipCounted = RewatchDecisions.NextShipInitialCountedSeconds(secondsToOldEnd);
@@ -238,9 +282,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The jump at the countdown's end: the target is checked again (still flying, not past
-        /// its line's end); a target gone is replaced silently by a fresh pick; with none left
-        /// the end countdown runs. The camera moves through the watch controller's step, as [ ]
+        /// The jump at the countdown's end: the target is checked again with the pick's own rule
+        /// at the jump's clock (still flying, and on for <see cref="RewatchDecisions.NextShipMinFlySeconds"/>
+        /// past the later of now and the old line's end); a target gone is replaced silently by a
+        /// fresh pick; with none left the end countdown runs. The camera moves through the watch controller's step, as [ ]
         /// does; no second message.
         /// </summary>
         private static void DoNextShipJump()
@@ -253,12 +298,12 @@ namespace Parsek
             for (int i = 0; i < rows.Count; i++)
                 if (string.Equals(rows[i].RecordingId, target.RecordingId, StringComparison.Ordinal))
                     still.Add(rows[i]);
-            RewatchNextShipPick keep = RewatchDecisions.PickNextShip(still, body, 0.0, now);
+            RewatchNextShipPick keep = RewatchDecisions.PickNextShip(still, body, 0.0, now, nextShipFromPickEndUT);
             if (keep.Found)
                 target = keep.Target;
             else
             {
-                RewatchNextShipPick repick = RewatchDecisions.PickNextShip(rows, body, 0.0, now);
+                RewatchNextShipPick repick = RewatchDecisions.PickNextShip(rows, body, 0.0, now, nextShipFromPickEndUT);
                 if (!repick.Found)
                 {
                     ParsekLog.Info(Tag, string.Format(ic,
@@ -456,6 +501,7 @@ namespace Parsek
             nextShipFromRecordingId = null;
             nextShipFromLineId = null;
             nextShipFromEndUT = double.NaN;
+            nextShipFromPickEndUT = double.NaN;
             nextShipCounted = 0.0;
             nextShipLastReal = 0f;
             nextShipCountingAt1x = false;

@@ -93,11 +93,13 @@ id = "MRW-9-rewatch-crash-next-ship"
 # THE CRASH-JUMP FIX. On 2026-12-10 the jump after a crash was refused (the far watch's
 # watch mode had already exited after the wreck hold, so the hand-over found no watched
 # ghost: `Step to rec=... via=next-ship refused: no-rewatch-ghost-watched`, then `NextShip
-# jump did not take`); a fix is in flight on another branch. This lane forbids both lines and
-# keys its pins on the design 14.2 tokens, which that fix does not change; the pick's `from=`
-# and `line=`, the jump's `oldLineEndUT=` / `leadS=` and the rekey's `from=` are read
-# loosely, because what the session knows of the crashed line after the watch exited is
-# exactly what the fix may change. Fly it on a build carrying that fix.
+# jump did not take`). Fixed on the lane's own branch (`claude/project-thread-v02l0b`): the
+# hand-over asks for the visit's rewatch far watch, not a watched ghost, and enters the watch
+# afresh on the booster (`Step from=#-1 ...`). This lane forbids both refusal lines and keys
+# its pins on the design 14.2 tokens; the pick's `from=` and `line=`, the jump's
+# `oldLineEndUT=` / `leadS=` and the rekey's `from=` are read loosely. It is the live proof
+# that the far watch re-keys to the new ghost after that fresh entry (xUnit drives the
+# hand-over itself, not the far watch's follow).
 #
 # NOT COVERED HERE (xUnit `MissionRewatchNextShipTests` only until a lane flies them): S1 (the
 # approach's pick, MRW-8), the other-planet pick, the player's [ ] or pause menu during the

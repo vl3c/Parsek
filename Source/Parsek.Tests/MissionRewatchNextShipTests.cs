@@ -356,6 +356,69 @@ namespace Parsek.Tests
             Assert.Equal("watched=1 debris=1 noGhost=1 noLineEnd=1 endsSoon=2", RewatchDecisions.FormatNextShipSkips(p));
         }
 
+        // catches (review finding, owner item 7): a ship ending at the same moment as the watched
+        // one, or within a countdown after it, picked; the jump would land on a ship that ends
+        // under the camera (or turns real) at once.
+        [Fact]
+        public void Pick_ShipEndingWithTheWatchedOne_OrWithinACountdownAfterIt_IsSkipped()
+        {
+            RewatchNextShipCandidate watchedRow = Joined("rec-capsule", "Kerbin", 0.0, EndUT, watchedLine: true);
+            // The reviewer's case: the approach's decision point, both lines ending at EndUT.
+            RewatchNextShipPick p = RewatchDecisions.PickNextShip(
+                new[] { watchedRow, Joined("rec-lander", "Kerbin", 5.0, EndUT) }, "Kerbin", 5.0, EndUT - 6.0);
+            Assert.False(p.Found);
+            Assert.Equal(1, p.SkippedEndsSoon);
+            Assert.Equal(RewatchDecisions.NextShipWhyNoneFlying, p.Why);
+            // Ending inside the margin after the old end: skipped; past it: kept.
+            Assert.False(RewatchDecisions.PickNextShip(
+                new[] { watchedRow, Joined("rec-lander", "Kerbin", 5.0, EndUT + 4.9) }, "Kerbin", 5.0, EndUT - 6.0).Found);
+            Assert.True(RewatchDecisions.PickNextShip(
+                new[] { watchedRow, Joined("rec-lander", "Kerbin", 5.0, EndUT + 5.1) }, "Kerbin", 5.0, EndUT - 6.0).Found);
+            // Ending under a second after the jump (EndUT - 1): skipped.
+            Assert.False(RewatchDecisions.PickNextShip(
+                new[] { watchedRow, Joined("rec-lander", "Kerbin", 5.0, EndUT - 0.2) }, "Kerbin", 5.0, EndUT - 6.0).Found);
+            // The watched end passed explicitly wins over the rows (no watched row here).
+            RewatchNextShipCandidate[] lone = { Joined("rec-lander", "Kerbin", 5.0, EndUT + 4.5) };
+            Assert.True(RewatchDecisions.PickNextShip(lone, "Kerbin", 5.0, EndUT - 6.0).Found);
+            Assert.False(RewatchDecisions.PickNextShip(lone, "Kerbin", 5.0, EndUT - 6.0, EndUT).Found);
+            // The crash path: the far watch's end 5 s after the explosion; the jump 5 s later.
+            double boom = 1000.0;
+            Assert.False(RewatchDecisions.PickNextShip(
+                new[] { Joined("rec-lander", "Kerbin", 5.0, boom + 12.0) }, "Kerbin", 5.0, boom + 5.0, boom).Found);
+            Assert.True(RewatchDecisions.PickNextShip(
+                new[] { Joined("rec-lander", "Kerbin", 5.0, boom + 16.0) }, "Kerbin", 5.0, boom + 5.0, boom).Found);
+            // The jump's re-check (no countdown left) keeps the same floor.
+            Assert.False(RewatchDecisions.PickNextShip(
+                new[] { watchedRow, Joined("rec-lander", "Kerbin", 5.0, EndUT) }, "Kerbin", 0.0, EndUT - 1.0).Found);
+        }
+
+        [Fact]
+        public void FlyFloor_LaterOfJumpAndOldEnd_PlusOneCountdown()
+        {
+            Assert.Equal(5.0, RewatchDecisions.NextShipMinFlySeconds);
+            Assert.True(double.IsNaN(RewatchDecisions.NextShipFlyFloorUT(double.NaN, double.NaN)));
+            Assert.Equal(105.0, RewatchDecisions.NextShipFlyFloorUT(100.0, double.NaN));
+            Assert.Equal(105.0, RewatchDecisions.NextShipFlyFloorUT(double.NaN, 100.0));
+            Assert.Equal(109.0, RewatchDecisions.NextShipFlyFloorUT(100.0, 104.0));
+            Assert.Equal(109.0, RewatchDecisions.NextShipFlyFloorUT(104.0, 100.0));
+        }
+
+        // catches: a jump left to land after (or inside 0.5 s of) the old line's end, where the
+        // watched ship's completion would turn it real under the camera.
+        [Fact]
+        public void Deadline_JumpsEarlyWhileItCan_ElseTheEndCountdown()
+        {
+            Assert.Equal(RewatchNextShipDeadline.None, RewatchDecisions.DecideNextShipDeadline(double.NaN));
+            Assert.Equal(RewatchNextShipDeadline.None, RewatchDecisions.DecideNextShipDeadline(5.0));
+            Assert.Equal(RewatchNextShipDeadline.None, RewatchDecisions.DecideNextShipDeadline(0.76));
+            Assert.Equal(RewatchNextShipDeadline.JumpNow, RewatchDecisions.DecideNextShipDeadline(0.75));
+            Assert.Equal(RewatchNextShipDeadline.JumpNow, RewatchDecisions.DecideNextShipDeadline(0.5));
+            Assert.Equal(RewatchNextShipDeadline.EndInstead, RewatchDecisions.DecideNextShipDeadline(0.49));
+            Assert.Equal(RewatchNextShipDeadline.EndInstead, RewatchDecisions.DecideNextShipDeadline(-3.0));
+            Assert.True(RewatchDecisions.NextShipJumpLeadSeconds > RewatchDecisions.NextShipCutShortLeadSeconds);
+            Assert.True(RewatchDecisions.NextShipCutShortLeadSeconds > RewatchDecisions.NextShipMinJumpLeadSeconds);
+        }
+
         [Fact]
         public void Pick_Ties_EarlierLineStartThenRecordingId_UnknownDistanceLast()
         {
@@ -430,6 +493,18 @@ namespace Parsek.Tests
                 MemberLine("L-open", 0.0, double.NaN, "rec-open"),
             }, "L-capsule", EndUT));
             Assert.False(RewatchDecisions.HasPotentialNextShip(null, "L-capsule", EndUT));
+            // A line ending with the watched one, or within a countdown after it, takes no camera.
+            Assert.False(RewatchDecisions.HasPotentialNextShip(new List<RewatchMemberLine>
+            {
+                MemberLine("L-capsule", 0.0, EndUT, "rec-capsule"),
+                MemberLine("L-same", 0.0, EndUT, "rec-same"),
+                MemberLine("L-soon", 0.0, EndUT + 4.0, "rec-soon"),
+            }, "L-capsule", EndUT));
+            Assert.True(RewatchDecisions.HasPotentialNextShip(new List<RewatchMemberLine>
+            {
+                MemberLine("L-capsule", 0.0, EndUT, "rec-capsule"),
+                MemberLine("L-later", 0.0, EndUT + 5.5, "rec-later"),
+            }, "L-capsule", EndUT));
             Assert.False(RewatchDecisions.HasPotentialNextShip(MissionLines(), "L-capsule", double.NaN));
 
             Assert.Equal(EndUT - RewatchDecisions.NextShipJumpLeadSeconds, RewatchDecisions.ApproachEndUT(EndUT, true));
@@ -534,6 +609,105 @@ namespace Parsek.Tests
             Assert.Equal(RewatchState.Ending, RewatchSession.State);
             Assert.Empty(transfers);
             Assert.Contains(logLines, l => l.Contains("NextShip none source=approach") && l.Contains("endsSoon=1"));
+        }
+
+        // catches (review finding, owner item 7): two lines ending at the same moment handing
+        // the camera from one to the other instead of ending the rewatch.
+        [Fact]
+        public void S4b_TwoLinesEndingAtTheSameMoment_TheRewatchEnds()
+        {
+            rows = new List<RewatchNextShipCandidate> { Ship("rec-capsule", "Kerbin", 0.0), Ship("rec-lander", "Kerbin", 5.0) };
+            lineEnd = Line(EndUT, "ends-recovered", new List<RewatchMemberLine>
+            {
+                MemberLine("L-capsule", 60000.0, EndUT, "rec-capsule"),
+                MemberLine("L-lander", 61000.0, EndUT, "rec-lander"),
+            });
+            Assert.False(lineEnd.PotentialNext);
+            Watching();
+            ut = EndUT - 30.0;
+            double at = double.NaN;
+            Run(() => { if (RewatchSession.State == RewatchState.Ending) { at = ut; return true; } return false; });
+            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+            Assert.InRange(at, EndUT - 5.0, EndUT - 4.95);
+            Assert.Empty(transfers);
+            Assert.Contains(logLines, l => l.Contains("NextShip none source=approach step=EndRewatch why=none-flying") && l.Contains("endsSoon=1"));
+        }
+
+        // catches (review finding): a three-ship chain whose second ship ends under a second
+        // after the jump (or within a countdown of the old end) picked over the third.
+        [Theory]
+        [InlineData(-0.2)]
+        [InlineData(3.0)]
+        public void S4c_ThreeShips_TheSecondEndsTooSoon_TheThirdIsPicked(double landerEndAfterOldEnd)
+        {
+            rows = new List<RewatchNextShipCandidate>
+            {
+                Ship("rec-capsule", "Kerbin", 0.0, name: "Capsule"),
+                Ship("rec-lander", "Kerbin", 10.0, name: "Lander"),
+                Ship("rec-probe", "Mun", 1.0e7, name: "Probe"),
+            };
+            lineEnd = Line(EndUT, "ends-recovered", new List<RewatchMemberLine>
+            {
+                MemberLine("L-capsule", 60000.0, EndUT, "rec-capsule"),
+                MemberLine("L-lander", 61000.0, EndUT + landerEndAfterOldEnd, "rec-lander"),
+                MemberLine("L-probe", 62000.0, EndUT + 9000.0, "rec-probe"),
+            });
+            Watching();
+            ut = EndUT - 30.0;
+            Run(() => transfers.Count > 0);
+            Assert.Equal(new[] { "rec-probe" }, transfers.ToArray());
+            Assert.Contains(logLines, l => l.Contains("NextShip pick source=approach step=CountdownThenJump why=closest-anywhere")
+                && l.Contains("endsSoon=1") && l.Contains("target=rec-probe"));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+        }
+
+        [Fact]
+        public void S4d_ThreeShipsButOnlyTheSecondIsLeft_AndItEndsTooSoon_TheRewatchEnds()
+        {
+            rows = new List<RewatchNextShipCandidate> { Ship("rec-capsule", "Kerbin", 0.0), Ship("rec-lander", "Kerbin", 10.0) };
+            lineEnd = Line(EndUT, "ends-recovered", new List<RewatchMemberLine>
+            {
+                MemberLine("L-capsule", 60000.0, EndUT, "rec-capsule"),
+                MemberLine("L-lander", 61000.0, EndUT - 0.2, "rec-lander"),
+            });
+            Watching();
+            ut = EndUT - 30.0;
+            Run(() => RewatchSession.State == RewatchState.Ending);
+            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+            Assert.Empty(transfers);
+        }
+
+        // catches (review finding): a count that runs late (game time carried on by a warp the
+        // count dropped) leaving the watched ship to turn real under the camera.
+        [Fact]
+        public void S1b_TheCountRunsLate_JumpsEarly_OrEndsWhenNoJumpCanLandInTime()
+        {
+            TwoShips();
+            Watching();
+            ut = EndUT - 30.0;
+            Run(() => RewatchSession.NextShipPhase == RewatchNextShipPhase.Counting);
+            ut = EndUT - 0.7;
+            RewatchSession.Tick();
+            Assert.Equal(new[] { "rec-lander" }, transfers.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]") && l.Contains("NextShip countdown cut short target=rec-lander from=rec-capsule secondsToOldEnd=0.70"));
+            Assert.Contains(logLines, l => l.Contains("NextShip jump target=rec-lander") && l.Contains("leadS=0.70"));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+        }
+
+        [Fact]
+        public void S1c_TheCountRunsPastTheMinimumLead_TheEndCountdownRuns()
+        {
+            TwoShips();
+            Watching();
+            ut = EndUT - 30.0;
+            Run(() => RewatchSession.NextShipPhase == RewatchNextShipPhase.Counting);
+            ut = EndUT - 0.3;
+            RewatchSession.Tick();
+            Assert.Empty(transfers);
+            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+            Assert.Equal(RewatchNextShipPhase.None, RewatchSession.NextShipPhase);
+            Assert.Contains(logLines, l => l.Contains("NextShip countdown too late target=rec-lander from=rec-capsule secondsToOldEnd=0.30 minLeadS=0.5"));
+            Assert.Contains(logLines, l => l.Contains("Ending reason=MissionEnded"));
         }
 
         // catches (S5 / S6, owner item 1 and D6): a crash's countdown starting before its

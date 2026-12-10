@@ -47,8 +47,8 @@ id = "MRW-8-rewatch-next-ship"
 #     a WarpToUT target before the approach's own start is never clamped).
 #   Leg 2 (`${rw.startUT+115}`, maxRate 1): the approach's decision 6 s before the pod's end
 #     (`End approach: ... another ship may take the camera`: the booster's line outlives
-#     podEnd - 1, so the approach aims at podEnd - 1), the pick, the 5 s count at 1x, the jump
-#     1 s before podEnd, the rekey, the pod's end spawn behind the camera at podEnd, and at
+#     podEnd + 5, the pick's floor, so the approach aims at podEnd - 1), the pick, the 5 s
+#     count at 1x, the jump 1 s before podEnd, the rekey, the pod's end spawn behind the camera at podEnd, and at
 #     least 10 s of the booster under watch. It ends at least 20 s before the booster's own
 #     approach could start (boosterEnd - 8).
 #   The probe at about startUT + 115: the pod is real and loaded, the visit is Watching.

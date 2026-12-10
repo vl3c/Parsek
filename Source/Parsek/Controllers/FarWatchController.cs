@@ -1766,12 +1766,14 @@ namespace Parsek
                 default:
                     // A rewatch's end countdown keeps the far watch in place for seconds after its
                     // target is gone and this branch then repeats every frame: one line per target.
-                    // Once the rewatch's leave has started the loss is its designed end: Info.
+                    // Once the rewatch's leave has started, or while its next-ship hand-over holds
+                    // the drone after a crash, the loss is designed: Info.
                     string lostKey = "follow-lost-target-" + (ghostRecordingId ?? "null");
                     string lostLine = string.Format(ic,
                         "follow watch lost its watch-mode target rec=#{0} id={1}; ending the watch",
                         ghostIndex, ghostRecordingId ?? "(null)");
-                    if (FarWatchTransitions.IsLostTargetPartOfRewatchLeave(rewatch, RewatchSession.State))
+                    if (FarWatchTransitions.IsLostTargetPartOfRewatchLeave(rewatch, RewatchSession.State,
+                            RewatchSession.NextShipPhase != RewatchNextShipPhase.None))
                         ParsekLog.InfoRateLimited(Tag, lostKey, lostLine + " (rewatch leave under way)");
                     else
                         ParsekLog.WarnRateLimited(Tag, lostKey, lostLine);
