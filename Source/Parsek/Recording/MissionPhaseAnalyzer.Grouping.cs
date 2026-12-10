@@ -246,7 +246,11 @@ namespace Parsek
                 }
                 return;
             }
-            if (!SameBodyStrict(prev.Body, it.Body)) OnSoiChange(st, k);
+            if (!SameBodyStrict(prev.Body, it.Body))
+            {
+                if (IsTeleportAt(ctx, k)) BeginFromOrbit(st, it.Start, it, RuleTeleport);
+                else OnSoiChange(st, k);
+            }
         }
 
         // A child line released in space whose own recording does not show where it went opens

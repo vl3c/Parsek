@@ -374,6 +374,9 @@ namespace Parsek
             public double PhasesEndUT = double.NaN;
             // The line's engine and RCS event UTs, sorted; built on the first measurement.
             public List<double> ThrustEventUTs;
+            // UTs of the line's CrossBodyTeleport markers (todo
+            // CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT), built on the first ask.
+            public List<double> TeleportUTs;
             public readonly Dictionary<string, RecordingOptimizer.BodyFacts> FactsCache =
                 new Dictionary<string, RecordingOptimizer.BodyFacts>(StringComparer.Ordinal);
 

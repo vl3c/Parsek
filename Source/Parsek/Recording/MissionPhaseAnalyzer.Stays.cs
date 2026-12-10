@@ -64,7 +64,7 @@ namespace Parsek
                 if (open == null || IsSoiChangeAt(ctx, i))
                 {
                     open = new Visit { First = i, Body = it.Body };
-                    if (i > 0)
+                    if (i > 0 && !IsTeleportAt(ctx, i))
                         open.EnteredByExit = string.Equals(ctx.Facts(ctx.Items[i - 1].Body).ParentName, it.Body,
                             StringComparison.Ordinal);
                     ctx.Visits.Add(open);
@@ -82,6 +82,45 @@ namespace Parsek
             Item a = ctx.Items[i - 1], b = ctx.Items[i];
             return IsSpaceItem(a) && IsSpaceItem(b) && !string.IsNullOrEmpty(a.Body) && !string.IsNullOrEmpty(b.Body)
                    && !SameBodyStrict(a.Body, b.Body);
+        }
+
+        internal const string RuleTeleport = "teleport";
+
+        // How far a CrossBodyTeleport marker may sit outside the gap between the two items.
+        private const double TeleportSnapSeconds = 0.05;
+
+        // Item i starts on another body than item i - 1 and a CrossBodyTeleport marker sits at
+        // that change: the vessel was moved there (another mod's SetShipOrbit), it never flew an
+        // SOI change. Split rule 4 reads the same marker as a fence (SplitRuleV4.TeleportFences).
+        // The Profile reads the change as no SOI event, no transfer and no encounter: the line
+        // starts over on the new body as a space start would (todo
+        // CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT).
+        private static bool IsTeleportAt(Ctx ctx, int i)
+        {
+            if (i <= 0 || i >= ctx.Items.Count) return false;
+            Item a = ctx.Items[i - 1], b = ctx.Items[i];
+            if (SameBodyStrict(a.Body, b.Body)) return false;
+            List<double> uts = TeleportUTs(ctx);
+            if (uts.Count == 0) return false;
+            double lo = Math.Min(a.End, b.Start) - TeleportSnapSeconds;
+            double hi = Math.Max(a.End, b.Start) + TeleportSnapSeconds;
+            foreach (double ut in uts)
+                if (ut >= lo && ut <= hi) return true;
+            return false;
+        }
+
+        private static List<double> TeleportUTs(Ctx ctx)
+        {
+            if (ctx.TeleportUTs != null) return ctx.TeleportUTs;
+            var uts = new List<double>();
+            foreach (Recording r in ctx.Line.Pieces)
+            {
+                if (r?.SegmentEvents == null) continue;
+                foreach (SegmentEvent e in r.SegmentEvents)
+                    if (e.type == SegmentEventType.CrossBodyTeleport && !double.IsNaN(e.ut)) uts.Add(e.ut);
+            }
+            ctx.TeleportUTs = uts;
+            return uts;
         }
 
         // ------------------------------------------------------------------ coast facts
