@@ -35,7 +35,8 @@ Not released yet.
   save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **Flag plants show in the Timeline's Details, the Mission Log and as Mission Profile events**
   you can warp to in a rewatch. (FLAG-PLANT-EVENTS)
-- **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
+- **The map view runs faster with many ghosts:** less per-frame logging and vessel lookup work.
+  (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **A ghost's orbit line no longer cuts through a planet on the map.**
@@ -119,6 +120,9 @@ Not released yet.
 
 - **With StageRecovery installed, a stage it recovers now ends recovered in Parsek,** not crashed:
   no Re-Fly offer, no second payout. (ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY)
+
+- **A ship an older recorded flight docked to or boarded is a ghost after a rewind** to before it,
+  even when that flight later ended recovered or lost. (SEALED-FATE-RULINGS-2026-11-30)
 
 - **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
   or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
