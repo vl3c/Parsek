@@ -225,6 +225,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the first run's ordinary ghost of a falling member is kept at its unit's handover:
+        /// the slot holds a ghost no loop path created
+        /// (<see cref="ShouldRetireOrdinaryStateAtUnitHandover"/>) and its recording has not ended, so its
+        /// fall plays on, on the real clock, beside the loop copies. Pure.
+        /// </summary>
+        internal static bool ShouldKeepFirstRunFall(GhostPlaybackState state, double currentUT, double endUT)
+        {
+            return ShouldRetireOrdinaryStateAtUnitHandover(state) && !(currentUT > endUT);
+        }
+
+        /// <summary>
         /// Loop unit follower dispatch. Routes a unit member onto the unit's SHARED mission clock
         /// instead of its own per-recording loop clock. Each member runs this independently per
         /// frame (no shared mutable cache, design D3): it computes the shared spanLoopUT and renders
