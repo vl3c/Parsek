@@ -105,6 +105,9 @@ Not released yet.
 
 ### Fixed
 
+- **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
+  (POST-SWITCH-BASELINE-SEED-BACKDATED)
+
 - **A ship left orbiting while you fly another keeps its orbit recorded after you load a save**
   made mid-flight. (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
 - **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
