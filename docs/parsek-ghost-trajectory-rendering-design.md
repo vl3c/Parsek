@@ -1153,6 +1153,7 @@ Logged via `VerboseRateLimited` with shared key `"pipeline-frame-summary"` at 1.
 The pipeline never silently substitutes a wrong-but-plausible result. Every fallback path emits at least one `Warn` line at `Pipeline-<Stage>` tag. Specific cases:
 
 - Spline fit fails → `Pipeline-Smoothing` Warn, fall through to existing `BracketPointAtUT`.
+  A sample that repeats the previous kept sample exactly (same UT, same latitude, longitude and altitude: a boundary or debris seed repeated at a section start, a structural snapshot at the UT of the last sample) is not a failure: the fit skips it (`CatmullRomFit.IsExactDuplicateSample`, counted as `exactDuplicatesSkipped=` on the `Spline fit:` line). A different position at the same UT, or a UT going back, still fails the fit (todo SPLINE-FIT-DUPLICATE-SAMPLE).
 - Anchor `ε` magnitude exceeds bubble radius → `Pipeline-Anchor` Warn, ε kept (not zeroed) but flagged as suspect.
 - Terrain raycast misses on `SurfaceMobile` → `Pipeline-Terrain` Warn, recorded altitude used.
 - Outlier-cluster rate exceeds threshold → `Pipeline-Outlier` Warn, low-fidelity tag set on diagnostics screen.

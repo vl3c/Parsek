@@ -118,6 +118,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost's path is no longer drawn in straight lines where a recording repeats one point;**
+  it stays smooth. (SPLINE-FIT-DUPLICATE-SAMPLE)
 - **With StageRecovery installed, a stage it recovers now ends recovered in Parsek,** not crashed:
   no Re-Fly offer, no second payout. (ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY)
 - **Flying a ship again right after its older flight ends no longer re-cuts that flight's rows;**
