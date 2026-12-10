@@ -2118,6 +2118,18 @@ namespace Parsek
             return watchMode.StepRewatchMember(previous);
         }
 
+        /// <summary>The next-ship jump of a Mission Rewatch (design-mission-rewatch.md 14).</summary>
+        internal bool StepRewatchMemberToRecording(string recordingId)
+        {
+            return watchMode.TransferRewatchToRecording(recordingId);
+        }
+
+        /// <summary>The rewatched mission's ghost rows for the next-ship pick (design-mission-rewatch.md 14).</summary>
+        internal List<RewatchNextShipCandidate> CollectRewatchShipRowsForSession(string rewatchTreeId, string watchedBody)
+        {
+            return watchMode.CollectRewatchShipRows(rewatchTreeId, watchedBody);
+        }
+
         /// <summary>HandoverOut -> Following: the ship's recorder is backgrounded (or there is none).</summary>
         internal bool IsRecorderBackgroundedOrIdleForFarWatch()
         {

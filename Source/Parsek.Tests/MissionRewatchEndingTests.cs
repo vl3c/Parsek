@@ -141,6 +141,19 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the session's end
 
+        // catches (design 14): the far watch's end with no other mission ship flying jumping or
+        // waiting instead of the end countdown, and the decision not logged.
+        [Fact]
+        public void MissionEnd_NoOtherShip_TheNextShipDecisionEndsTheRewatch()
+        {
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            RewatchSession.NextShipRowsForTesting = () => new List<RewatchNextShipCandidate>();
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+            Assert.Equal(RewatchNextShipPhase.None, RewatchSession.NextShipPhase);
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]") && l.Contains("NextShip none source=far-watch-end step=EndRewatch why=no-other-vessel"));
+        }
+
         // catches: the rewatch leaving (restore + Space Center load) the instant the mission
         // ended, with nothing on screen (owner report 2026-12-01 17:06Z), or counting down
         // while time warp still runs (17:10Z).

@@ -126,6 +126,12 @@ namespace Parsek
         /// <summary>Stop a running jump (the target row's `x`), from the next Update.</summary>
         internal static Action<string> RequestCancelJump;
 
+        /// <summary>
+        /// The end of the original pass of the mission line holding a recording, NaN when unknown
+        /// (design 14: `[` `]` skip a loop repeat after it).
+        /// </summary>
+        internal static Func<string, double> MemberLineEndUT;
+
         /// <summary>The answer of <see cref="GhostRecordingIndexForPid"/> for a vessel that is no ghost.</summary>
         internal const int NotAGhostMapVessel = -2;
 
@@ -195,6 +201,18 @@ namespace Parsek
             JumpFacts = jumpFacts;
             RequestJump = requestJump;
             RequestCancelJump = requestCancelJump;
+        }
+
+        /// <summary>The next-ship reads (design 14), installed by the session.</summary>
+        internal static void InstallNextShip(Func<string, double> memberLineEndUT)
+        {
+            MemberLineEndUT = memberLineEndUT;
+        }
+
+        /// <summary>A member line's original-pass end; NaN (no loop term) until the session installs it.</summary>
+        internal static double CallMemberLineEndUT(string recordingId)
+        {
+            return MemberLineEndUT != null ? MemberLineEndUT(recordingId) : double.NaN;
         }
 
         /// <summary>The jump facts for a tree; not in the visit until the session installs them.</summary>

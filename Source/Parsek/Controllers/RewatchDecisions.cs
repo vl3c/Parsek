@@ -147,7 +147,7 @@ namespace Parsek
         Start,
     }
 
-    internal static class RewatchDecisions
+    internal static partial class RewatchDecisions
     {
         internal const string Tag = "Rewatch";
 

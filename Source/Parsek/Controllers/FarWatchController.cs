@@ -507,6 +507,9 @@ namespace Parsek
                 // A rewatch is left only through the pause menu (owner ruling 2026-12-09 22:50Z):
                 // ] steps to the next vessel of the mission, [ to the previous one.
                 bool stepped = host != null && host.StepRewatchMemberByKey(prev);
+                // The player's step wins over a next-ship countdown (design-mission-rewatch.md 14, S8).
+                if (stepped)
+                    RewatchSession.NotePlayerMemberStep();
                 ParsekLog.Verbose(Tag, string.Format(ic,
                     "cycle key {0} pressed in a rewatch state={1}: {2}", prev ? "[" : "]", state,
                     stepped ? "stepped to another vessel of the mission" : "no step, the watch goes on"));

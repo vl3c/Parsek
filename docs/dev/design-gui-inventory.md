@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-10, the end of the whole mission (owner interview 2026-12-10, todo
+REWATCH-WHOLE-MISSION-END, `docs/dev/design-mission-rewatch.md` 14): one screen message joins
+(**101** producers, was 100): the next-ship countdown `Next: <vessel> in N` (N = 5..1, one
+message replaced each second through the visit's one message, `RewatchSession.TickNextShipCountdown`),
+when the watched vessel's flight ends and another mission vessel still flies; the jump after it
+posts nothing. The end-approach hint reads `warp held: next vessel in N s  |  Esc leave` when a
+next vessel may take the camera. No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-09, Mission Rewatch keys (owner ruling 22:50Z, todo
 REWATCH-KEYS-STEP-ESC-LEAVES, `docs/dev/design-mission-rewatch.md` 11.17): wording only. In a
 rewatch `]` / `[` step to the next / previous vessel of the mission and W does nothing; only the
@@ -1735,7 +1743,10 @@ one per Rewind-to-Launch click whose compressed launch save fails its check. One
 joined (101, 2026-12-09, owner ruling R9, design 8.6.7): `Cannot Re-Fly: the saved game for this
 separation is damaged` (`RewindInvoker.StartInvoke`), one per Re-Fly confirm click whose
 compressed point fails its check. One has left (100, 2026-12-09, todo MANUAL-FOLDERS-REMOVED):
-the group picker's `Cannot move STASH entries to manual groups`, with the picker.
+the group picker's `Cannot move STASH entries to manual groups`, with the picker. One has joined
+(101, 2026-12-10, todo REWATCH-WHOLE-MISSION-END, design-mission-rewatch.md 14): the next-ship
+countdown `Next: <vessel> in N` (`RewatchSession.TickNextShipCountdown`, one message replaced each
+second, so one countdown is one event).
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1745,7 +1756,7 @@ the group picker's `Cannot move STASH entries to manual groups`, with the picker
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
-| Mission Rewatch | 4 (`RewatchSession`, three through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end, `[` `]` or a pause-menu exit, 11.17), `Restoring your save...` on every leave, and `Warping to <row> (<body>), T+<time>` when a jump starts (13); the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
+| Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
 | Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |

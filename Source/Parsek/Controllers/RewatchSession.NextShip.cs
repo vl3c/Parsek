@@ -1,0 +1,488 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
+namespace Parsek
+{
+    /// <summary>Where the next-ship hand-over stands (docs/dev/design-mission-rewatch.md 14).</summary>
+    internal enum RewatchNextShipPhase
+    {
+        None,
+        /// <summary>"Next: &lt;ship&gt; in N" counts down at 1x; the warp raise is blocked.</summary>
+        Counting,
+        /// <summary>The camera was handed over (the jump, or a player's step that dropped a countdown); waiting for the far watch to follow it.</summary>
+        AwaitRekey,
+    }
+
+    /// <summary>
+    /// The end of the whole mission (docs/dev/design-mission-rewatch.md 14; owner interview
+    /// 2026-12-10): when the watched ship's line ends and another mission ship still flies, the
+    /// visit stays in Watching, counts "Next: &lt;ship&gt; in N" down at 1x, then moves the camera
+    /// to that ship; only when no ship is left does the end countdown take the visit back. The
+    /// decisions are pure in <see cref="RewatchDecisions"/> (<c>RewatchDecisions.NextShip.cs</c>).
+    /// </summary>
+    internal static partial class RewatchSession
+    {
+        private const string NextShipSourceApproach = "approach";
+        private const string NextShipSourceFarWatchEnd = "far-watch-end";
+        private const string NextShipRekeyJump = "jump";
+        private const string NextShipRekeyPlayerStep = "player-step";
+
+        private static RewatchNextShipPhase nextShipPhase = RewatchNextShipPhase.None;
+        private static RewatchNextShipCandidate nextShipTarget;
+        private static string nextShipSource;
+        private static string nextShipFromRecordingId;
+        private static string nextShipFromLineId;
+        private static double nextShipFromEndUT = double.NaN;
+        private static double nextShipCounted;
+        private static float nextShipLastReal;
+        private static bool nextShipCountingAt1x;
+        private static int nextShipShown;
+        private static int nextShipWarpDrops;
+        private static float nextShipRekeyStartReal;
+        private static string nextShipRekeyReason;
+        // The line end the approach decided has no next ship (watched recording, line, end UT):
+        // its own countdown then runs at the line's end as before.
+        private static string nextShipEndDecidedKey;
+        // The explosion wait was logged for this line end.
+        private static string nextShipWaitLoggedKey;
+        private static int nextShipJumps;
+        private static int nextShipCountdowns;
+
+        /// <summary>Test seam: the mission's ghost rows before the line join (null = the far watch's live rows).</summary>
+        internal static Func<List<RewatchNextShipCandidate>> NextShipRowsForTesting;
+        /// <summary>Test seam: the camera hand-over to a recording id; true when it took (null = the watch controller's).</summary>
+        internal static Func<string, bool> NextShipTransferForTesting;
+        /// <summary>Test seam: the watched ship's body (null = the drone's).</summary>
+        internal static Func<string> WatchedBodyForTesting;
+
+        internal static RewatchNextShipPhase NextShipPhase => nextShipPhase;
+        internal static string NextShipTargetId => nextShipPhase == RewatchNextShipPhase.None ? null : nextShipTarget.RecordingId;
+        /// <summary>Jumps to a next ship this visit.</summary>
+        internal static int NextShipJumps => nextShipJumps;
+        /// <summary>Next-ship countdowns started this visit.</summary>
+        internal static int NextShipCountdowns => nextShipCountdowns;
+
+        /// <summary>
+        /// One Watching Update of the hand-over: true while a countdown or its hand-over owns the
+        /// Update (the end approach then waits).
+        /// </summary>
+        private static bool TickNextShip()
+        {
+            switch (nextShipPhase)
+            {
+                case RewatchNextShipPhase.Counting:
+                    TickNextShipCountdown();
+                    return true;
+                case RewatchNextShipPhase.AwaitRekey:
+                    return TickNextShipRekey();
+                default:
+                    return false;
+            }
+        }
+
+        private static bool TickNextShipRekey()
+        {
+            string watched = ReadWatchedRecordingId();
+            float real = RealNow();
+            double waited = Math.Max(0.0, real - nextShipRekeyStartReal);
+            if (!string.IsNullOrEmpty(watched) && !string.Equals(watched, nextShipFromRecordingId, StringComparison.Ordinal))
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "NextShip rekeyed from={0} to={1} via={2} realS={3}",
+                    nextShipFromRecordingId ?? "(none)", watched, nextShipRekeyReason ?? "(none)", waited.ToString("0.00", ic)));
+                ResetNextShipFields();
+                return false;
+            }
+            if (waited < RewatchDecisions.NextShipRekeyTimeoutRealSeconds)
+                return true;
+            if (string.Equals(nextShipRekeyReason, NextShipRekeyJump, StringComparison.Ordinal))
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "NextShip jump did not take target={0} from={1} watched={2} realS={3}: the end countdown runs",
+                    nextShipTarget.RecordingId ?? "(none)", nextShipFromRecordingId ?? "(none)", watched ?? "(none)",
+                    waited.ToString("0.00", ic)));
+                ResetNextShipFields();
+                BeginEnding(RewatchLeaveReason.MissionEnded);
+                return true;
+            }
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "NextShip rekey wait over via={0} from={1} watched={2} realS={3}: the approach resumes",
+                nextShipRekeyReason ?? "(none)", nextShipFromRecordingId ?? "(none)", watched ?? "(none)",
+                waited.ToString("0.00", ic)));
+            ResetNextShipFields();
+            return false;
+        }
+
+        /// <summary>
+        /// The countdown: time warp to 1x first (the raise is blocked; a warp set anyway is
+        /// dropped and the count waits), one number a second of real time at 1x, then the jump.
+        /// </summary>
+        private static void TickNextShipCountdown()
+        {
+            float now = RealNow();
+            int rateIndex;
+            float rate;
+            ReadWarp(out rateIndex, out rate);
+            bool paused = ReadPaused();
+            bool at1x = !paused && RewatchDecisions.IsWarpAt1x(rateIndex, rate);
+            if (at1x && nextShipCountingAt1x)
+                nextShipCounted += Math.Max(0.0, now - nextShipLastReal);
+            nextShipLastReal = now;
+            nextShipCountingAt1x = at1x;
+            int number;
+            RewatchEndingStep step = RewatchDecisions.DecideEndingTick(paused, rateIndex, rate, nextShipCounted,
+                nextShipShown, out number);
+            switch (step)
+            {
+                case RewatchEndingStep.Paused:
+                    ParsekLog.VerboseRateLimited(Tag, "next-ship-paused",
+                        "NextShip countdown: the game is paused; the countdown waits", 2.0);
+                    break;
+                case RewatchEndingStep.DropWarp:
+                    nextShipWarpDrops++;
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip countdown: time warp to 1x from rateIndex={0} rate={1} (drop {2}; the countdown waits for 1x, {3} s counted)",
+                        rateIndex, rate.ToString("0.##", ic), nextShipWarpDrops, nextShipCounted.ToString("0.0", ic)));
+                    DropWarpTo1x();
+                    break;
+                case RewatchEndingStep.WaitWarp:
+                    ParsekLog.VerboseRateLimited(Tag, "next-ship-warp-wait",
+                        "NextShip countdown: waiting for the rate to reach 1x rate=" + rate.ToString("0.##", ic), 1.0);
+                    break;
+                case RewatchEndingStep.Show:
+                    nextShipShown = number;
+                    ShowVisitMessage(RewatchDecisions.NextShipCountdownText(nextShipTarget.Name, number), 2f);
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip countdown {0} target={1} name=\"{2}\" ({3} s counted at 1x)",
+                        number, nextShipTarget.RecordingId ?? "(none)", nextShipTarget.Name ?? "",
+                        nextShipCounted.ToString("0.0", ic)));
+                    break;
+                case RewatchEndingStep.Leave:
+                    DoNextShipJump();
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The next-ship decision at the watched line's end (design 14): from the approach (the
+        /// decision point before the end) or the far watch's end. True when a countdown started.
+        /// </summary>
+        private static bool DecideNextShipAtLineEnd(RewatchLineEnd end, bool farWatchEnded, string source)
+        {
+            string from = ReadWatchedRecordingId();
+            double now = NowUT();
+            string body = ReadNextShipWatchedBody();
+            List<RewatchNextShipCandidate> rows = CollectNextShipRows(end.LineId, from);
+            RewatchLineEndDecision d = RewatchDecisions.DecideLineEnd(end.EndsInExplosion, farWatchEnded,
+                jumpRunning || jumpPending, rows, body, RewatchDecisions.EndCountdownSeconds, now);
+            double lineEnd = RewatchEndApproach.HasEnd(end.EndUT) ? end.EndUT
+                : (end.EndsInExplosion ? end.ExplosionUT : double.NaN);
+            switch (d.Step)
+            {
+                case RewatchLineEndStep.WaitForExplosion:
+                    NoteNextShipWaitForExplosion(end, now);
+                    return false;
+                case RewatchLineEndStep.EndRewatch:
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip none source={0} step=EndRewatch why={1} from={2} line={3} lineEndUT={4} now={5} candidates={6} {7} body={8}: the end countdown runs",
+                        source, d.Why ?? "(none)", from ?? "(none)", end.LineId ?? "(none)", FormatUTOrNone(lineEnd),
+                        RewatchDecisions.FormatUT(now), d.Pick.Candidates, RewatchDecisions.FormatNextShipSkips(d.Pick),
+                        body ?? "(none)"));
+                    return false;
+                default:
+                    RewatchNextShipCandidate t = d.Pick.Target;
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip pick source={0} step=CountdownThenJump why={1} from={2} line={3} lineEndUT={4} now={5} candidates={6} {7} target={8} name=\"{9}\" body={10} distM={11} targetEndUT={12} sameBody={13}",
+                        source, d.Why ?? "(none)", from ?? "(none)", end.LineId ?? "(none)", FormatUTOrNone(lineEnd),
+                        RewatchDecisions.FormatUT(now), d.Pick.Candidates, RewatchDecisions.FormatNextShipSkips(d.Pick),
+                        t.RecordingId ?? "(none)", t.Name ?? "", t.Body ?? "(none)",
+                        double.IsNaN(t.Distance) ? "?" : t.Distance.ToString("0", ic), FormatUTOrNone(t.LineEndUT),
+                        d.Pick.SameBody ? "true" : "false"));
+                    BeginNextShipCountdown(t, end, from, source, now);
+                    return true;
+            }
+        }
+
+        /// <summary>The far watch's end in Watching (design 14): a ship still flying takes the camera after a countdown.</summary>
+        private static bool TryNextShipOnFarWatchEnd()
+        {
+            RewatchLineEnd end = ReadWatchedLineEnd(ReadWatchedRecordingId());
+            return DecideNextShipAtLineEnd(end, true, NextShipSourceFarWatchEnd);
+        }
+
+        private static void BeginNextShipCountdown(RewatchNextShipCandidate target, RewatchLineEnd end, string from,
+            string source, double now)
+        {
+            nextShipPhase = RewatchNextShipPhase.Counting;
+            nextShipTarget = target;
+            nextShipSource = source;
+            nextShipFromRecordingId = from;
+            nextShipFromLineId = end.LineId;
+            nextShipFromEndUT = end.EndUT;
+            double secondsToOldEnd = string.Equals(source, NextShipSourceApproach, StringComparison.Ordinal)
+                && RewatchEndApproach.HasEnd(end.EndUT) ? end.EndUT - now : double.NaN;
+            nextShipCounted = RewatchDecisions.NextShipInitialCountedSeconds(secondsToOldEnd);
+            nextShipLastReal = 0f;
+            nextShipCountingAt1x = false;
+            nextShipShown = 0;
+            nextShipWarpDrops = 0;
+            nextShipRekeyReason = null;
+            nextShipCountdowns++;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "NextShip countdown start target={0} from={1} source={2} initialCountedS={3} secondsToOldEnd={4}",
+                target.RecordingId ?? "(none)", from ?? "(none)", source,
+                nextShipCounted.ToString("0.0", ic),
+                double.IsNaN(secondsToOldEnd) ? "none" : secondsToOldEnd.ToString("0.0", ic)));
+            ApplyEndingWarpLock(true, "next-ship-countdown");
+        }
+
+        /// <summary>
+        /// The jump at the countdown's end: the target is checked again (still flying, not past
+        /// its line's end); a target gone is replaced silently by a fresh pick; with none left
+        /// the end countdown runs. The camera moves through the watch controller's step, as [ ]
+        /// does; no second message.
+        /// </summary>
+        private static void DoNextShipJump()
+        {
+            double now = NowUT();
+            string body = ReadNextShipWatchedBody();
+            List<RewatchNextShipCandidate> rows = CollectNextShipRows(nextShipFromLineId, nextShipFromRecordingId);
+            RewatchNextShipCandidate target = nextShipTarget;
+            var still = new List<RewatchNextShipCandidate>();
+            for (int i = 0; i < rows.Count; i++)
+                if (string.Equals(rows[i].RecordingId, target.RecordingId, StringComparison.Ordinal))
+                    still.Add(rows[i]);
+            RewatchNextShipPick keep = RewatchDecisions.PickNextShip(still, body, 0.0, now);
+            if (keep.Found)
+                target = keep.Target;
+            else
+            {
+                RewatchNextShipPick repick = RewatchDecisions.PickNextShip(rows, body, 0.0, now);
+                if (!repick.Found)
+                {
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip none source=jump step=EndRewatch why={0} from={1} target={2} now={3} candidates={4} {5}: the target is gone and no other ship flies; the end countdown runs",
+                        repick.Why ?? "(none)", nextShipFromRecordingId ?? "(none)", target.RecordingId ?? "(none)",
+                        RewatchDecisions.FormatUT(now), repick.Candidates, RewatchDecisions.FormatNextShipSkips(repick)));
+                    ClearVisitMessage();
+                    ResetNextShipFields();
+                    BeginEnding(RewatchLeaveReason.MissionEnded);
+                    return;
+                }
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "NextShip jump retarget from={0} to={1} name=\"{2}\" why={3}",
+                    target.RecordingId ?? "(none)", repick.Target.RecordingId ?? "(none)", repick.Target.Name ?? "",
+                    repick.Why ?? "(none)"));
+                target = repick.Target;
+            }
+            bool took = NextShipTransferForTesting != null
+                ? NextShipTransferForTesting(target.RecordingId)
+                : TransferToRecordingCore(target.RecordingId);
+            ClearVisitMessage();
+            double lead = RewatchEndApproach.HasEnd(nextShipFromEndUT) ? nextShipFromEndUT - now : double.NaN;
+            if (!took)
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "NextShip jump did not take target={0} from={1} now={2}: the watch refused the hand-over; the end countdown runs",
+                    target.RecordingId ?? "(none)", nextShipFromRecordingId ?? "(none)", RewatchDecisions.FormatUT(now)));
+                ResetNextShipFields();
+                BeginEnding(RewatchLeaveReason.MissionEnded);
+                return;
+            }
+            nextShipJumps++;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "NextShip jump target={0} name=\"{1}\" body={2} from={3} now={4} oldLineEndUT={5} leadS={6} countedS={7} warpDrops={8} source={9}",
+                target.RecordingId ?? "(none)", target.Name ?? "", target.Body ?? "(none)",
+                nextShipFromRecordingId ?? "(none)", RewatchDecisions.FormatUT(now), FormatUTOrNone(nextShipFromEndUT),
+                double.IsNaN(lead) ? "none" : lead.ToString("0.00", ic), nextShipCounted.ToString("0.0", ic),
+                nextShipWarpDrops, nextShipSource ?? "(none)"));
+            nextShipTarget = target;
+            nextShipPhase = RewatchNextShipPhase.AwaitRekey;
+            nextShipRekeyReason = NextShipRekeyJump;
+            nextShipRekeyStartReal = RealNow();
+            ApplyEndingWarpLock(RewatchDecisions.EndingBlocksWarpRaise(state), "next-ship-jump");
+        }
+
+        /// <summary>
+        /// A player's [ or ] that moved the camera (S8): the player wins; a running countdown is
+        /// dropped and the approach starts again on the ship the far watch follows next.
+        /// </summary>
+        internal static void NotePlayerMemberStep()
+        {
+            if (state != RewatchState.Watching || nextShipPhase != RewatchNextShipPhase.Counting)
+                return;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "NextShip countdown dropped why={0} target={1} from={2} ({3} s counted)",
+                NextShipRekeyPlayerStep, nextShipTarget.RecordingId ?? "(none)", nextShipFromRecordingId ?? "(none)",
+                nextShipCounted.ToString("0.0", ic)));
+            ClearVisitMessage();
+            string from = ReadWatchedRecordingId() ?? nextShipFromRecordingId;
+            ResetNextShipFields();
+            nextShipPhase = RewatchNextShipPhase.AwaitRekey;
+            nextShipFromRecordingId = from;
+            nextShipRekeyReason = NextShipRekeyPlayerStep;
+            nextShipRekeyStartReal = RealNow();
+            ApplyEndingWarpLock(RewatchDecisions.EndingBlocksWarpRaise(state), "next-ship-" + NextShipRekeyPlayerStep);
+        }
+
+        /// <summary>A hand-over in progress is dropped (an end request that is not the mission's end, the Ending).</summary>
+        private static void DropNextShip(string why, bool releaseLock)
+        {
+            if (nextShipPhase == RewatchNextShipPhase.None)
+                return;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "NextShip countdown dropped why={0} target={1} phase={2}",
+                why ?? "(none)", nextShipTarget.RecordingId ?? "(none)", nextShipPhase));
+            if (nextShipPhase == RewatchNextShipPhase.Counting)
+                ClearVisitMessage();
+            ResetNextShipFields();
+            if (releaseLock)
+                ApplyEndingWarpLock(RewatchDecisions.EndingBlocksWarpRaise(state), "next-ship-" + (why ?? "dropped"));
+        }
+
+        private static string NextShipEndKey(RewatchLineEnd end)
+        {
+            return (endApproachRecordingId ?? "") + "|" + (end.LineId ?? "") + "|" + end.EndUT.ToString("R", ic);
+        }
+
+        private static bool IsNextShipEndDecided(RewatchLineEnd end)
+        {
+            return nextShipEndDecidedKey != null
+                && string.Equals(nextShipEndDecidedKey, NextShipEndKey(end), StringComparison.Ordinal);
+        }
+
+        private static void MarkNextShipEndDecided(RewatchLineEnd end)
+        {
+            nextShipEndDecidedKey = NextShipEndKey(end);
+        }
+
+        /// <summary>One line per line end: the explosion plays first; the far watch's end after the wreck hold decides.</summary>
+        private static void NoteNextShipWaitForExplosion(RewatchLineEnd end, double now)
+        {
+            string key = (endApproachRecordingId ?? "") + "|" + (end.LineId ?? "") + "|" + end.ExplosionUT.ToString("R", ic);
+            if (string.Equals(key, nextShipWaitLoggedKey, StringComparison.Ordinal))
+                return;
+            nextShipWaitLoggedKey = key;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "NextShip wait source=approach step=WaitForExplosion why={0} from={1} line={2} explosionUT={3} now={4}: the explosion plays, the far watch's end after the wreck hold decides",
+                RewatchDecisions.NextShipWhyExplosionFirst, endApproachRecordingId ?? "(none)", end.LineId ?? "(none)",
+                FormatUTOrNone(end.ExplosionUT), RewatchDecisions.FormatUT(now)));
+        }
+
+        /// <summary>
+        /// The original-pass end of the line holding <paramref name="recordingId"/> (owner item 5),
+        /// from the visit's cached Profile lines while they are current; NaN when unknown.
+        /// </summary>
+        internal static double MemberLineEndUT(string recordingId)
+        {
+            if (!endApproachCached || endApproachEnd.MemberLines == null
+                || endApproachStateVersion != RecordingStore.StateVersion
+                || !string.Equals(endApproachTreeId, missionTreeId, StringComparison.Ordinal))
+                return double.NaN;
+            RewatchMemberLine line = RewatchJumpRows.FindMemberLine(endApproachEnd.MemberLines, recordingId);
+            return line != null ? line.EndUT : double.NaN;
+        }
+
+        private static List<RewatchNextShipCandidate> CollectNextShipRows(string watchedLineId, string watchedRecordingId)
+        {
+            List<RewatchNextShipCandidate> raw = NextShipRowsForTesting != null
+                ? NextShipRowsForTesting()
+                : CollectNextShipRowsCore(missionTreeId, ReadNextShipWatchedBody());
+            return RewatchDecisions.JoinMemberLines(raw, endApproachEnd.MemberLines, watchedLineId, watchedRecordingId);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<RewatchNextShipCandidate> CollectNextShipRowsCore(string treeId, string watchedBody)
+        {
+            try
+            {
+                ParsekFlight flight = ParsekFlight.Instance;
+                if (flight == null || string.IsNullOrEmpty(treeId))
+                    return new List<RewatchNextShipCandidate>();
+                return flight.CollectRewatchShipRowsForSession(treeId, watchedBody)
+                    ?? new List<RewatchNextShipCandidate>();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "NextShip rows threw " + ex.GetType().Name + ": " + ex.Message);
+                return new List<RewatchNextShipCandidate>();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool TransferToRecordingCore(string recordingId)
+        {
+            try
+            {
+                ParsekFlight flight = ParsekFlight.Instance;
+                return flight != null && flight.StepRewatchMemberToRecording(recordingId);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "NextShip hand-over threw " + ex.GetType().Name + ": " + ex.Message);
+                return false;
+            }
+        }
+
+        private static string ReadNextShipWatchedBody()
+        {
+            return WatchedBodyForTesting != null ? WatchedBodyForTesting() : ReadNextShipWatchedBodyCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ReadNextShipWatchedBodyCore()
+        {
+            try
+            {
+                return WatchedBodyName();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static string FormatUTOrNone(double ut)
+        {
+            return RewatchEndApproach.HasEnd(ut) ? RewatchDecisions.FormatUT(ut) : "none";
+        }
+
+        private static void ResetNextShipFields()
+        {
+            nextShipPhase = RewatchNextShipPhase.None;
+            nextShipTarget = default(RewatchNextShipCandidate);
+            nextShipSource = null;
+            nextShipFromRecordingId = null;
+            nextShipFromLineId = null;
+            nextShipFromEndUT = double.NaN;
+            nextShipCounted = 0.0;
+            nextShipLastReal = 0f;
+            nextShipCountingAt1x = false;
+            nextShipShown = 0;
+            nextShipWarpDrops = 0;
+            nextShipRekeyStartReal = 0f;
+            nextShipRekeyReason = null;
+        }
+
+        /// <summary>The hand-over's state leaves with the visit.</summary>
+        private static void ClearNextShip()
+        {
+            if (NextShipJumps > 0 || NextShipCountdowns > 0)
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "NextShip visit summary countdowns={0} jumps={1}", NextShipCountdowns, NextShipJumps));
+            ResetNextShipFields();
+            nextShipEndDecidedKey = null;
+            nextShipWaitLoggedKey = null;
+            nextShipJumps = 0;
+            nextShipCountdowns = 0;
+        }
+
+        private static void ResetNextShipTestSeams()
+        {
+            NextShipRowsForTesting = null;
+            NextShipTransferForTesting = null;
+            WatchedBodyForTesting = null;
+        }
+    }
+}

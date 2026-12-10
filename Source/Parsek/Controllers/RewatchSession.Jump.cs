@@ -107,7 +107,9 @@ namespace Parsek
             if (!IsWatchingMission(treeId))
                 return facts;
             facts.InVisit = true;
-            facts.Watching = state == RewatchState.Watching && !restoreQueued && !pendingLeave;
+            // A next-ship countdown or its hand-over offers no jump (design 14, S10).
+            facts.Watching = state == RewatchState.Watching && !restoreQueued && !pendingLeave
+                && nextShipPhase == RewatchNextShipPhase.None;
             facts.NowUT = NowUT();
             facts.Running = jumpRunning || jumpPending;
             // A queued press (a retarget included) is the target the cells show.
@@ -124,7 +126,8 @@ namespace Parsek
         internal static string RequestJump(RewatchJumpRequest request)
         {
             double now = NowUT();
-            string refusal = restoreQueued || pendingLeave ? RewatchJumpDrive.RefusedNotWatching
+            string refusal = restoreQueued || pendingLeave || nextShipPhase != RewatchNextShipPhase.None
+                ? RewatchJumpDrive.RefusedNotWatching
                 : RewatchJumpDrive.ValidateRequest(state, now, request);
             if (refusal != null)
             {
