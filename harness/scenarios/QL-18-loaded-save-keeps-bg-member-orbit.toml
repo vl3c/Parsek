@@ -1,0 +1,173 @@
+schema = 1
+id = "QL-18-loaded-save-keeps-bg-member-orbit"
+tier = "nightly"
+# =====================================================================================
+# QL-18 (todo BG-ONRAILS-ORBIT-LOST-AFTER-LOAD, PR 3127, branch bg-onrails-after-load).
+#
+# THE BUG. After a save made mid-flight was loaded, a background member of the active
+# recording tree that was already on rails got no open orbit segment: the restore builds
+# a fresh BackgroundRecorder whose constructor gives every member a minimal on-rails state
+# (hasOpenOrbitSegment = false), and a vessel already packed gets no go-on-rails event to
+# open one. Its orbit was not recorded until it next left rails, and the go-off-rails
+# closed nothing, so the member recording carried a hole between its last physics section
+# (before the save) and its next section (after the load) that no orbit segment bridged:
+# the analyzer's INV2-UNCOVERED-SPAN orbitBridged=False (owner's Steam play test
+# 2026-12-09, 55 min over the Mun).
+#
+# THE FLIGHT (gs2-orbital-stack, the Kerbal X stack parked in a ~100 km circular Kerbin
+# orbit, no trees in the save). StartRecording on Kerbal X, PartAction decouple splits off
+# the controllable "Kerbal X Probe", which the background recorder records loaded. A
+# DETACHED rails warp packs both halves: the probe's `Mode transition loaded->on-rails`
+# opens its orbit segment at the warp start. A FrameProbe holds 120 frames of that warp
+# (game time passes at the rails rate) and SaveGame writes `quicksave` WHILE THE PROBE IS
+# ON RAILS: the open segment is in memory only, no save writes it. A blocking WarpToUT
+# takes the warp over and ends it; StopRecording / CommitTree / StopRecording frees the
+# recorder exactly as QL-4c does, then `LoadGame name=quicksave playerLoad=true` is the
+# player's F9 of that save (Load classified Cold, coldReason=save-file: the owner's
+# shape). RestoreActiveTreeFromPending runs at onFlightReady, before the probe (a few tens
+# of metres away) unpacks, so the probe is a packed member at the attach.
+#
+# WHY IT REDS WITHOUT THE FIX. Before the fix the attach left the probe in the minimal
+# state: no `Restored on-rails member: orbit segment opened` line (a required token), and
+# at the unpack a moment later `Mode transition on-rails->loaded` closed nothing, so the
+# probe recording's last section before the save (ending at the warp start) and its first
+# section after the load are separated by the whole pre-save warp, uncovered and with no
+# orbit segment: INV2-UNCOVERED-SPAN orbitBridged=False on the probe recording. The
+# in-game RecordingInvariants batch after the commit walks the committed store through the
+# same INV2 rule and logs every WARN finding as `RecordingInvariants WARN <rule>`; the
+# INV2-UNCOVERED-SPAN form is FORBIDDEN below. (The offline analyzer row also runs INV2,
+# but an uncovered span is a WARN there and its row reds only on FAILs, so the in-game
+# walk is the gate for this finding.) With the fix the attach opens the probe's segment
+# at the recording's own last recorded UT (start=last-recorded), the unpack closes it into
+# an OrbitalCheckpoint section (`Orbit segment closed: ... checkpointSection=added`), and
+# the span is covered.
+#
+# THE ACTIVE RECORDING SHOWS THE SAME SHAPE, UNFIXED (reading run `2026-12-09_2323`,
+# PARSEK-FAIL on a token typo and on this). Kerbal X's own recording, the active one,
+# reads `RecordingInvariants WARN INV2-UNCOVERED-SPAN ... span=[426.05,515.30]
+# orbitBridged=False`: its rails orbit segment from the warp start was still open at the
+# save (the serialization checkpoint closed an empty OrbitalCheckpoint section,
+# `checkpoints=0 duration=88.95s`), so the quicksave holds no orbit for that span and the
+# F9 resumes the recorder at the save UT. Stock F5 is allowed during rails warp
+# (ClearToSaveStatus has no warp case), so a player reaches it. That is the active
+# recorder's twin of this bug, filed as todo ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP,
+# and the forbidden INV2 token below is scoped to the probe's recording for that reason.
+# The active recording is the unfixed control on every flight: the same save and load
+# leave it the span the probe would carry without the fix (its last physics frame to the
+# load), while the fixed probe carries none. Widen the token to every recording once that
+# todo is fixed.
+#
+# FLIGHTS. `2026-12-09_2323` PARSEK-FAIL (a token typo and the unscoped INV2 forbid, both
+# spec). `2026-12-09_2329` PARSEK-FAIL on one line only: the batch's final baseline restore
+# failed once on a Windows folder handle and recovered on its retry, which still logs
+# ERROR (todo BATCH-RESTORE-RETRY-LOGS-ERROR); every gate of the lane matched.
+# `2026-12-09_2337` PASS attempt 1, 201 s: `Restored on-rails member: orbit segment
+# opened pid=1109267508 ... startUT=425.95 currentUT=525.72 start=last-recorded`, the
+# unpack's `Orbit segment closed: pid=1109267508 UT=426.0-526.4 ... checkpointSection=added`,
+# INV2 only on the active recording.
+#
+# FAST-LANE CHECKLIST (harness/README.md). 1 reuse: no existing flight saves with a
+# background member on rails (ASR-3's decouple dwells at 1x and commits; QL-4c's
+# quicksave is a pad booster in physics), so a new spec. 2 no idle waits: every game-time
+# wait is a WarpToUT with an explicit UT; the one hold during the detached warp is a
+# FrameProbe frame count, because the save must land INSIDE the warp and no UT can be
+# named for it. 3 dwell minimum: 120 frames at the 50x Kerbin rails cap at 100 km is a
+# few hundred game seconds, far above the analyzer's 8 s uncovered-span floor, and short
+# enough that the slow decoupler separation (~0.2 m/s) keeps the probe inside the 200 m
+# unpack range at the load. 4 no burns. 5 no SOI coast. 6 deterministic: retry none.
+# 7 count window pinned to the flown 2 recordings. 8 tier nightly (201 s). 9
+# flight_efficiency on `_2337`: 106 s of seam steps, 83 s of them WarpToUT (the pre-load
+# hold to UT 1500, about 34 s, and the post-load warp to UT 1800, about 41 s); both could
+# end earlier (the gates need only the warp start, the save, the load and one unpack), a
+# trim left for a later flight.
+# =====================================================================================
+description = "QL-18 (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD): record Kerbal X in LKO, decouple Kerbal X Probe, SaveGame during a detached rails warp with the probe on rails, commit, then the player's F9 of that save (Cold save-file load). The restored recorder opens the probe's orbit segment from its last recorded UT, the unpack closes it into a checkpoint section, and after a further warp and an in-flight commit the in-game RecordingInvariants walk finds no INV2-UNCOVERED-SPAN."
+instanceProfile = "stock-minimal"
+tags = ["QL-18", "quickload", "background-recorder", "on-rails", "controlled-child",
+        "in-flight-commit", "kerbin", "sandbox", "ingame-batch", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs2-orbital-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Past the LoadGame race (fixture UT 416.91) at 1x, so recording starts unpacked.
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  # A few seconds of loaded background sampling before the warp, at 1x.
+  { cmd = "WarpToUT",       args = { ut = "426", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # The rails warp the save lands inside: both halves pack, the probe's segment opens.
+  { cmd = "WarpToUT",       args = { ut = "1500", detach = "true" },                 expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",     args = { label = "railswarp", frames = "120" },          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "quicksave" },                           expect = "OK", budget = 120 },
+  # Take the detached warp over and end it, then free the recorder for the load.
+  { cmd = "WarpToUT",       args = { ut = "1500" },                                  expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" },                              expect = "OK" },
+  # Several minutes of game time on the restored tree (rails, checkpoints run).
+  { cmd = "WarpToUT",       args = { ut = "1800" },                                  expect = "OK", budget = 300 },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "RecordingInvariants" },             expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "partaction applied button=decouple pid=[0-9]+ part='Decoupler\\.2' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "Controllable split children: \\[[0-9]+,[0-9]+\\]",
+  # The probe goes on rails in the pre-save warp, then the save is written.
+  "Mode transition loaded\\S{1,3}on-rails: pid=[0-9]+[\\s\\S]*?savegame name=quicksave folder=\\S+ saved=true",
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!Load classified: )[\\s\\S])*Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b",
+  # The fix: the restored packed member gets its orbit segment from its last recorded UT.
+  "Restored on-rails member: orbit segment opened pid=[0-9]+ rec=[0-9a-f]+ startUT=[0-9.]+ currentUT=[0-9.]+ start=last-recorded body=Kerbin sectionEnv=\\w+ reason=RestoreActiveTreeFromPending",
+  "Restored on-rails members: reason=RestoreActiveTreeFromPending onRails=1 opened=1 keptMinimal=0 skipped=0",
+  # ... and that segment is closed into a checkpoint section when the probe leaves rails.
+  "Restored on-rails member: orbit segment opened pid=([0-9]+)[\\s\\S]*?Orbit segment closed: pid=\\1 UT=[0-9.]+-[0-9.]+ body=Kerbin checkpointSection=added",
+  "committree committed=true",
+  "RecordingInvariants summary: fails=0 warns=[0-9]+ over recordings=[1-9][0-9]*",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RecordingInvariants scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The probe recording (run-local id, read off its backgrounding line, which the code
+  # before the fix wrote too) must carry no uncovered span. Scoped to the probe: the
+  # ACTIVE recording carries the same finding from the save inside the warp, a separate
+  # defect (todo ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP, see the header).
+  "Vessel backgrounded \\(loaded/physics\\): pid=[0-9]+ recId=([0-9a-f]+)[\\s\\S]*RecordingInvariants WARN INV2-UNCOVERED-SPAN target=\\1\\b",
+  "RecordingInvariants FAIL ",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -113,7 +113,6 @@ namespace Parsek
         private const float ColHeaderHeight = 32f;
         // "Launch Pad" measured ~69 px of text; 80 holds it with the cell padding.
         private const float ColW_Site = 80f;
-        private const float ColW_Group = 60f;
         // The header's merged [select-all toggle + "#"] cell: the two body cells it sits over
         // plus the 8 px of margin budget between them (see DrawRecordingsTableHeader). Named
         // outside the ColW_ family on purpose: it is a HEADER-only container around the two
@@ -164,13 +163,6 @@ namespace Parsek
         private float lastGroupClickTime;
         private const float DoubleClickThreshold = 0.3f;
 
-        // Group picker popup (extracted to GroupPickerUI)
-        private GroupPickerUI groupPicker;
-
-        // Runtime-only empty groups (not persisted)
-        internal List<string> KnownEmptyGroups = new List<string>();
-        List<string> IRecordingsTableWindow.KnownEmptyGroups => KnownEmptyGroups;
-
         // Cached phase label styles
         private GUIStyle phaseStyleAtmo;
         private GUIStyle phaseStyleExo;
@@ -219,66 +211,6 @@ namespace Parsek
         internal string PendingScrollToRecordingIdForTesting => pendingScrollToRecordingId;
         internal IReadOnlyCollection<string> ExpandedGroupsForTesting => expandedGroups;
 
-        // ----- GUI-census seam accessors (UiAction op=picker) -----
-        //
-        // The picker's two openers are wrapped HERE rather than called from the seam,
-        // because the recording one takes an INDEX into the committed list and this class
-        // is where that convention lives (the `G` button passes the draw loop's own `ri`).
-        // Resolving it in the seam would mean a second file deciding which list the index
-        // counts against, and this file is the one on the ERS allowlist.
-
-        /// <summary>Opens the "Set Parent Group" popup on a group, the way the folder row's
-        /// <c>G</c> button does, but with no click point, so it centres over this window.
-        /// False when no such group exists.</summary>
-        internal bool TryOpenGroupPickerForGroupForTesting(string groupName)
-        {
-            if (string.IsNullOrEmpty(groupName)) return false;
-            List<string> names = EnumerateGroupNamesForTesting();
-            if (!names.Contains(groupName)) return false;
-            groupPicker.OpenForGroup(groupName, PickerWindowLayout.NoClickPoint);
-            return groupPicker.IsOpen;
-        }
-
-        /// <summary>
-        /// Opens the "Manage Groups" popup on one recording, the way a recording row's
-        /// <c>G</c> button does, but with no click point, so it centres over this window.
-        /// <paramref name="recordingId"/> may be a recording id or the token the seam passes
-        /// for "the first row", since a committed spec cannot carry a save-specific id.
-        /// </summary>
-        internal bool TryOpenGroupPickerForRecordingForTesting(
-            string recordingId, bool takeFirst, out string resolvedId)
-        {
-            resolvedId = null;
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
-            int index = -1;
-            for (int i = 0; i < committed.Count; i++)
-            {
-                if (committed[i] == null) continue;
-                if (takeFirst) { index = i; break; }
-                if (string.Equals(committed[i].RecordingId, recordingId, System.StringComparison.Ordinal))
-                {
-                    index = i;
-                    break;
-                }
-            }
-            if (index < 0) return false;
-            resolvedId = committed[index].RecordingId;
-            groupPicker.OpenForRecording(index, PickerWindowLayout.NoClickPoint);
-            return groupPicker.IsOpen;
-        }
-
-        /// <summary>Every recording id the picker could be opened on, for the "what does
-        /// exist" reject message.</summary>
-        internal List<string> EnumerateRecordingIdsForTesting()
-        {
-            var ids = new List<string>();
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
-            for (int i = 0; i < committed.Count; i++)
-                if (committed[i] != null && !string.IsNullOrEmpty(committed[i].RecordingId))
-                    ids.Add(committed[i].RecordingId);
-            return ids;
-        }
-
         // ----- GUI-census seam accessors (UiAction op=expand) -----
         //
         // The read-only view above cannot ADD, and every leaf row in the Recordings tab is
@@ -313,18 +245,19 @@ namespace Parsek
 
         internal int ExpandedChainCountForTesting => expandedChains.Count;
 
-        /// <summary>Every group name the tab could draw a folder for, taken from the
-        /// PRODUCTION tree model the group picker builds - so the enumeration cannot
-        /// disagree with the tree the player sees (empty groups and hierarchy
-        /// included).</summary>
+        /// <summary>Every folder name the tab could draw: the folders the committed
+        /// recordings are in plus every name the nesting holds (the same names the tree data
+        /// build reads), sorted ordinally.</summary>
         internal List<string> EnumerateGroupNamesForTesting()
         {
-            GroupPickerTreeModel model = GroupPickerPresentation.BuildTreeModel(
-                RecordingGroupStore.GetGroupNames(RecordingStore.CommittedRecordings),
-                GroupHierarchyStore.GroupParents,
-                parentUI.KnownEmptyGroups,
-                null);
-            var names = new List<string>(model.AllNames);
+            var all = new HashSet<string>(
+                RecordingGroupStore.GetGroupNames(RecordingStore.CommittedRecordings));
+            foreach (KeyValuePair<string, string> kvp in GroupHierarchyStore.GroupParents)
+            {
+                if (!string.IsNullOrEmpty(kvp.Key)) all.Add(kvp.Key);
+                if (!string.IsNullOrEmpty(kvp.Value)) all.Add(kvp.Value);
+            }
+            var names = new List<string>(all);
             names.Sort(System.StringComparer.Ordinal);
             return names;
         }
@@ -394,33 +327,6 @@ namespace Parsek
             ApplyTabClamp(UiComplexityMode.Basic, "mode apply");
         }
 
-        /// <summary>
-        /// Closes the group picker popup as part of the Advanced -> Basic mode apply
-        /// (design 7.2 step 2, edge case 4). The picker is OWNED by this window and is
-        /// reachable only from the Recordings tab that Basic hides, but an already-open
-        /// picker survives the switch: it draws from <c>DrawIfOpen</c> regardless of the
-        /// selected tab, and would otherwise keep offering group mutations from a surface
-        /// the player can no longer reach. It holds no input lock, so this is a
-        /// reachability rule rather than a lock rule.
-        /// <para>This window itself is NOT closed - it survives as the Missions window.</para>
-        /// </summary>
-        public void CloseGroupPickerForModeChange()
-        {
-            if (groupPicker == null)
-                return;
-
-            groupPicker.Close();
-        }
-
-        /// <summary>Whether this window's group picker popup is currently open.</summary>
-        public bool IsGroupPickerOpen => groupPicker != null && groupPicker.IsOpen;
-
-        /// <summary>
-        /// Test seam: the group picker instance, so the close-set tests can open it the
-        /// same way a row's `G` button does.
-        /// </summary>
-        internal GroupPickerUI GroupPickerForTesting => groupPicker;
-
         // ----- the two in-place rename editors, for UiAction op=edit -----
         //
         // ARM plus COMMIT plus READ, rather than raw field access, because the arming is
@@ -477,11 +383,14 @@ namespace Parsek
             => CommitRecordingRename(EffectiveState.ComputeERS());
 
         /// <summary>Arms the group rename editor on a group NAME (the key this editor
-        /// uses) with a draft. False for an unknown group.</summary>
+        /// uses) with a draft. False for an unknown group, and for a folder that is not a
+        /// mission's root folder (the only folder a player can rename,
+        /// <see cref="CanRenameFolder"/>).</summary>
         internal bool TryBeginGroupRenameForTesting(string groupName, string draft)
         {
             if (string.IsNullOrEmpty(groupName)) return false;
             if (!EnumerateGroupNamesForTesting().Contains(groupName)) return false;
+            if (!CanRenameFolder(groupName)) return false;
             // The mirror of the recording-rename arm: commit the rival draft, never
             // discard it.
             if (renamingRecordingId != null)
@@ -761,7 +670,6 @@ namespace Parsek
         internal RecordingsTableUI(ParsekUI parentUI)
         {
             this.parentUI = parentUI;
-            this.groupPicker = new GroupPickerUI(parentUI);
         }
 
         public bool IsMouseOverOpenWindow(Vector2 mousePosition)
@@ -1026,9 +934,6 @@ namespace Parsek
             }
             parentUI.LogWindowPosition("Recordings", ref lastRecordingsWindowRect, recordingsWindowRect);
 
-            // Group picker popup (rendered outside recordings window to avoid scroll clipping)
-            groupPicker.Draw(recordingsWindowRect);
-
             // Lock camera controls (including scroll zoom) when mouse is over window.
             // ClickThroughBlocker uses ALLBUTCAMERAS which intentionally leaves camera
             // controls unlocked. We add our own lock for CAMERACONTROLS to block scroll zoom.
@@ -1166,32 +1071,27 @@ namespace Parsek
                     return;
                 }
                 string folderName = missionTree.AutoGeneratedRootGroupName ?? newName;
-                // Remap UI expansion / known-empty state for the root and any cascaded subgroups.
+                // Remap UI expansion state for the root and its cascaded subgroups.
                 RemapMissionGroupUIState(oldName, folderName);
                 ParsekLog.Info("UI",
                     $"Group '{oldName}' renamed to '{folderName}' (mission '{newName}'; linked to main mission + subgroups)");
                 return;
             }
 
-            // Plain group (user group, a subgroup renamed directly, or a chain block): no mission link.
-            if (!RecordingGroupStore.RenameGroup(
-                oldName, newName, RecordingStore.CommittedRecordings, RecordingStore.CommittedTrees))
-            {
-                ParsekLog.Warn("UI", $"Group rename rejected: '{newName}' already exists");
-                return;
-            }
-
-            GroupHierarchyStore.RenameGroupInHierarchy(oldName, newName);
-            RemapGroupUIState(oldName, newName);
-
-            ParsekLog.Info("UI", $"Group '{oldName}' renamed to '{newName}'");
+            // Only a mission's root folder is renamed here (CanRenameFolder gates the editor).
+            // Folders are the missions' own (owner ruling 2026-12-09): no other folder takes a
+            // hand rename.
+            ParsekLog.Warn("UI", $"Group rename refused: '{oldName}' is not a mission's root folder");
         }
 
-        // Carries a group's UI-only view state (expansion + known-empty bookkeeping) across a
-        // rename so the renamed folder keeps its expanded/known state.
-        private void RemapGroupUIState(string oldName, string newName)
+        /// <summary>True when the folder is a mission's root folder, the one folder the
+        /// player can rename (the mission rename, <c>MissionGroupLink.RenameMissionGroup</c>).
+        /// The auto "/ Debris" and "/ Crew" subfolders, standalone folders and folders an
+        /// old save named are not renamed by hand.</summary>
+        internal static bool CanRenameFolder(string groupName)
         {
-            RemapGroupUIState(expandedGroups, KnownEmptyGroups, oldName, newName);
+            return !string.IsNullOrEmpty(groupName)
+                && MissionGroupLink.FindTreeByRootGroup(groupName) != null;
         }
 
         /// <summary>
@@ -1203,31 +1103,31 @@ namespace Parsek
         /// </summary>
         internal void RemapMissionGroupUIState(string oldRoot, string newRoot)
         {
-            int moved = RemapMissionGroupUIState(expandedGroups, KnownEmptyGroups, oldRoot, newRoot);
+            int moved = RemapMissionGroupUIState(expandedGroups, oldRoot, newRoot);
             ParsekLog.Verbose("UI",
                 $"Folder view state remapped for mission rename '{oldRoot ?? "<null>"}' -> " +
                 $"'{newRoot ?? "<null>"}': moved={moved}");
         }
 
-        /// <summary>Pure: <see cref="RemapGroupUIState(HashSet{string}, List{string}, string, string)"/>
+        /// <summary>Pure: <see cref="RemapGroupUIState(HashSet{string}, string, string)"/>
         /// over a mission's root folder and its two auto subfolders. Returns the entries moved.</summary>
-        internal static int RemapMissionGroupUIState(HashSet<string> expanded, List<string> knownEmpty,
+        internal static int RemapMissionGroupUIState(HashSet<string> expanded,
             string oldRoot, string newRoot)
         {
             if (string.IsNullOrEmpty(oldRoot) || string.IsNullOrEmpty(newRoot) || oldRoot == newRoot)
                 return 0;
-            return RemapGroupUIState(expanded, knownEmpty, oldRoot, newRoot)
-                + RemapGroupUIState(expanded, knownEmpty,
+            return RemapGroupUIState(expanded, oldRoot, newRoot)
+                + RemapGroupUIState(expanded,
                     oldRoot + RecordingGroupStore.DebrisSubgroupSuffix,
                     newRoot + RecordingGroupStore.DebrisSubgroupSuffix)
-                + RemapGroupUIState(expanded, knownEmpty,
+                + RemapGroupUIState(expanded,
                     oldRoot + RecordingGroupStore.CrewSubgroupSuffix,
                     newRoot + RecordingGroupStore.CrewSubgroupSuffix);
         }
 
-        /// <summary>Pure: moves one folder's expansion and known-empty entries from
-        /// <paramref name="oldName"/> to <paramref name="newName"/>. Returns the entries moved.</summary>
-        internal static int RemapGroupUIState(HashSet<string> expanded, List<string> knownEmpty,
+        /// <summary>Pure: moves one folder's expansion entry from <paramref name="oldName"/>
+        /// to <paramref name="newName"/>. Returns the entries moved.</summary>
+        internal static int RemapGroupUIState(HashSet<string> expanded,
             string oldName, string newName)
         {
             if (string.IsNullOrEmpty(oldName) || string.IsNullOrEmpty(newName) || oldName == newName)
@@ -1238,81 +1138,7 @@ namespace Parsek
                 expanded.Add(newName);
                 moved++;
             }
-            int emptyIdx = knownEmpty != null ? knownEmpty.IndexOf(oldName) : -1;
-            if (emptyIdx >= 0)
-            {
-                knownEmpty[emptyIdx] = newName;
-                moved++;
-            }
             return moved;
-        }
-
-        private string GenerateUniqueGroupName()
-        {
-            var existing = RecordingGroupStore.GetGroupNames(RecordingStore.CommittedRecordings);
-            for (int i = 0; i < KnownEmptyGroups.Count; i++)
-                if (!existing.Contains(KnownEmptyGroups[i]))
-                    existing.Add(KnownEmptyGroups[i]);
-            // A folder only an unloaded recording names (an inert tree's) is taken too.
-            HashSet<string> retained = GroupHierarchyStore.CollectRetainedFolderNames();
-
-            for (int n = 1; ; n++)
-            {
-                string name = "Group " + n;
-                if (!existing.Contains(name) && !retained.Contains(name)) return name;
-            }
-        }
-
-        private void ShowDisbandGroupConfirmation(string groupName,
-            HashSet<int> descendants,
-            Dictionary<string, List<string>> grpChildren)
-        {
-            if (RecordingGroupStore.IsPermanentGroup(groupName, RecordingStore.CommittedTrees))
-            {
-                ParsekLog.Warn("UI", $"Disband blocked for permanent group '{groupName}'");
-                return;
-            }
-
-            int recCount = descendants.Count;
-            List<string> children;
-            grpChildren.TryGetValue(groupName, out children);
-            int childCount = children != null ? children.Count : 0;
-
-            // Determine parent group (null = root)
-            string parentName;
-            GroupHierarchyStore.TryGetGroupParent(groupName, out parentName);
-
-            string subText = "";
-            if (childCount > 0)
-            {
-                string dest = parentName != null ? $"move under \"{parentName}\"" : "become top-level";
-                subText = $"\n{childCount} sub-group(s) will {dest}.";
-            }
-            string recDest = parentName != null ? $"moved to \"{parentName}\"" : "become standalone";
-            string msg = $"Disband group \"{groupName}\"?\n\n" +
-                $"{recCount} recording(s) will be {recDest}.{subText}\n\n" +
-                "No recordings are deleted.";
-
-            string capturedName = groupName;
-            string capturedParent = parentName;
-            PopupDialog.SpawnPopupDialog(
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new MultiOptionDialog("ParsekDisbandGroupConfirm", msg,
-                    "Confirm: Disband Group", HighLogic.UISkin,
-                    new DialogGUIButton("Disband Group", () =>
-                    {
-                        int updated = RecordingGroupStore.ReplaceGroupOnAll(
-                            capturedName, capturedParent, RecordingStore.CommittedRecordings);
-                        GroupHierarchyStore.RemoveGroupFromHierarchy(capturedName);
-                        KnownEmptyGroups.Remove(capturedName);
-                        expandedGroups.Remove(capturedName);
-                        ParsekLog.Info("UI", $"Group '{capturedName}' disbanded ({updated} recordings moved to '{capturedParent ?? "(standalone)"}')");
-                    }),
-                    new DialogGUIButton("Cancel", () =>
-                    {
-                        ParsekLog.Verbose("UI", $"Disband group '{capturedName}' cancelled");
-                    })
-                ), false, HighLogic.UISkin);
         }
 
         /// <summary>The prefix of the end-place clause in a Status hover.</summary>

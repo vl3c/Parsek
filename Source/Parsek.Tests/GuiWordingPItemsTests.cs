@@ -48,10 +48,19 @@ namespace Parsek.Tests
             Assert.Contains("in use", MissionsWindowUI.MissionHeaderRenameHoverOriginal);
             Assert.Contains("= { }", MissionsWindowUI.MissionHeaderRenameHoverOriginal);
 
-            // RecordingsTableUI is a partial class: the whole-file needle reads every file of it.
-            string tableSource = RecordingsTableUISourceFiles.ReadAll(
-                Path.Combine(RepoRoot(), "Source", "Parsek", "UI"));
-            Assert.Contains("double-click to rename (a name in use, or one with = { }, is refused)", tableSource);
+            // Only a mission's root folder takes a double-click rename (the mission rename,
+            // which numbers a folder whose name is taken rather than refusing it), so its
+            // hover names the one refused shape; every other folder's hover offers no rename
+            // (owner ruling 2026-12-09, the manual folders removed).
+            Assert.Contains("double-click to rename the mission (a name with = { } is refused)",
+                RecordingsTableUI.GroupHeaderTooltipRenamable);
+            Assert.DoesNotContain("in use", RecordingsTableUI.GroupHeaderTooltipRenamable);
+            Assert.DoesNotContain("rename", RecordingsTableUI.GroupHeaderTooltipFixed);
+            // Both are consts picked at draw time, so the literal-tooltip scan cannot see
+            // them: budget them here against the Recordings window's one-line strip.
+            int budget = TooltipEchoBudgetTests.BudgetChars(RecordingsTableUI.DefaultWindowWidth, 1);
+            Assert.True(RecordingsTableUI.GroupHeaderTooltipRenamable.Length <= budget);
+            Assert.True(RecordingsTableUI.GroupHeaderTooltipFixed.Length <= budget);
         }
 
         [Fact]

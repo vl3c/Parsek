@@ -297,8 +297,9 @@ namespace Parsek.Tests
 
             Assert.Equal(G.StandIn, LedgerOrchestrator.Kerbals.Slots[G.Pilot].Chain.Single());
             Assert.Equal(G.StandIn, CrewReservationManager.CrewReplacements[G.Pilot]);
-            Assert.True(GroupHierarchyStore.TryGetGroupParent(G.RoverTreeName, out string parent));
-            Assert.Equal(G.LanderTreeName, parent);
+            // The golden nests the rover mission under the lander mission by hand; a cold load
+            // folds manual nestings back (owner ruling 2026-12-09), so it comes back to the top.
+            Assert.False(GroupHierarchyStore.TryGetGroupParent(G.RoverTreeName, out _));
             Assert.True(GroupHierarchyStore.IsGroupHidden(G.LanderTreeName + " / Debris"));
 
             Assert.NotEmpty(RewindVesselHold.Holds);

@@ -48,7 +48,34 @@ namespace Parsek
             EmitSummary(ctx, drawn);
             foreach (MissionProfileLine l in profile.Lines)
                 EmitLineTree(ctx, l, 0, null);
+            DropChildlessCarets(profile.Rows);
             AddGameTimeToHovers(ctx);
+        }
+
+        /// <summary>
+        /// A caret folds the rows under it, so a row no other row hangs under has none: a phase
+        /// with no events, or a line header whose line drew nothing below it, draws the empty
+        /// caret slot instead (the label stays aligned with its siblings'). Returns how many
+        /// carets it dropped. Pure.
+        /// </summary>
+        internal static int DropChildlessCarets(List<MissionProfileRow> rows)
+        {
+            if (rows == null) return 0;
+            var parents = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MissionProfileRow r in rows)
+                if (r != null && r.ParentKey != null) parents.Add(r.ParentKey);
+            int dropped = 0;
+            foreach (MissionProfileRow r in rows)
+            {
+                if (r == null || !r.HasCaret) continue;
+                if (r.Key != null && parents.Contains(r.Key)) continue;
+                r.HasCaret = false;
+                r.StartsCollapsed = false;
+                dropped++;
+            }
+            if (dropped > 0)
+                ParsekLog.Verbose(Tag, "Profile rows: dropped " + dropped.ToString(Ic) + " caret(s) on rows with no children");
+            return dropped;
         }
 
         // Every timed row's hover leads with the game date and time it happened at, so the

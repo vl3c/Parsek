@@ -50,13 +50,14 @@ namespace Parsek.Tests
         }
 
         // Every gated, lock-owning window plus the review additions that map to no
-        // launcher UiSurface (design 7.2: the Settings-launched test runner and the group
-        // picker; then the Logistics round-trip link picker, whose opener is
-        // LogisticsRouteTuning). Kerbals left the set with the 2026-09-22 owner
+        // launcher UiSurface (design 7.2: the Settings-launched test runner, then the
+        // Logistics round-trip link picker, whose opener is LogisticsRouteTuning; the
+        // Recordings tab's folder picker left the set with the manual folders, owner
+        // ruling 2026-12-09). Kerbals left the set with the 2026-09-22 owner
         // re-ruling: it draws in Basic.
         private static readonly string[] ExpectedCloseSet =
         {
-            "SpawnControl", "TestRunner", "GroupPicker", "LogisticsLinkPicker"
+            "SpawnControl", "TestRunner", "LogisticsLinkPicker"
         };
 
         // ------------------------------------------------------------------
@@ -65,7 +66,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// Design 13.1: pins the section 7.2 close set. Every lock-owning window whose
-        /// launcher Basic hides must be in the handler's list, plus the group picker close.
+        /// launcher Basic hides must be in the handler's list, plus the link picker close.
         /// This guards the exact drift failure `ParsekUI.Cleanup()` already exhibits (it
         /// omits logistics and the test runner), and it fails in BOTH directions -
         /// adding a window to the set without updating the design, or silently dropping one.
@@ -89,8 +90,8 @@ namespace Parsek.Tests
                     Assert.NotNull(target.CloseAndReleaseLock);
                 }
 
-                // The two windows own a distinct KSP input lock; the group picker owns none
-                // (edge case 4: a reachability rule, not a lock rule).
+                // The two windows own a distinct KSP input lock; the link picker owns none
+                // (a reachability rule, not a lock rule).
                 string[] lockOwners = set.Where(t => t.OwnsInputLock).Select(t => t.Name).ToArray();
                 Assert.Equal(
                     new[] { "SpawnControl", "TestRunner" },
@@ -98,7 +99,6 @@ namespace Parsek.Tests
                 // The Kerbals window is visible in Basic, so nothing may close it on the switch.
                 Assert.DoesNotContain(KerbalsWindowUI.KerbalsInputLockId,
                     set.Where(t => t.OwnsInputLock).Select(t => t.InputLockId));
-                Assert.Null(set.Single(t => t.Name == "GroupPicker").InputLockId);
                 Assert.Null(set.Single(t => t.Name == "LogisticsLinkPicker").InputLockId);
 
                 string[] lockIds = set.Where(t => t.OwnsInputLock).Select(t => t.InputLockId).ToArray();
@@ -126,7 +126,7 @@ namespace Parsek.Tests
         /// (design 13.3 states this rule for the in-game tests; it applies here too).
         /// </summary>
         [Fact]
-        public void ApplyingBasicClosesEveryGatedWindowAndTheGroupPicker()
+        public void ApplyingBasicClosesEveryGatedWindowAndTheLinkPicker()
         {
             var settings = new ParsekSettings { uiComplexityMode = (int)UiComplexityMode.Advanced };
             ParsekSettings.CurrentOverrideForTesting = settings;
@@ -149,7 +149,6 @@ namespace Parsek.Tests
 
                 Assert.Equal(UiComplexityMode.Basic, ParsekUI.AppliedUiComplexityMode);
                 Assert.All(set, t => Assert.False(t.IsOpen(), $"{t.Name} still open after entering Basic"));
-                Assert.False(ParsekWindowSet.Of(ui).GetRecordingsTableUI().IsGroupPickerOpen);
             }
             finally
             {
@@ -537,8 +536,6 @@ namespace Parsek.Tests
         {
             ParsekWindowSet.Of(ui).GetSpawnControlUI().IsOpen = true;
             ParsekWindowSet.Of(ui).GetTestRunnerUI().IsOpen = true;
-            // Opened the way a Recordings-tab row's `G` button opens it (edge case 4).
-            ParsekWindowSet.Of(ui).GetRecordingsTableUI().GroupPickerForTesting.OpenForGroup("test-group", Vector2.zero);
             // Opened through the production opener the detail block's Link control uses.
             Assert.True(ParsekWindowSet.Of(ui).GetLogisticsUI().OpenLinkPickerForTesting(
                 new Parsek.Logistics.Route { Id = "route-close-set", Name = "Close set route" }));

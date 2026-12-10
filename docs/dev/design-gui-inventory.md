@@ -3,6 +3,21 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-09 (owner ruling 2026-12-09, todo MANUAL-FOLDERS-REMOVED;
+`docs/parsek-missions-design.md` section 8): the manual folder feature of the Recordings tab is
+REMOVED. Gone: the bottom bar's `New Group` button, every row's, chain block's and folder's `G`
+(and a mission folder's `S`), the folder header's `X` and its `Confirm: Disband Group` dialog
+(`ParsekDisbandGroupConfirm`), the group picker window (row 14 of 3.0, `UI/GroupPickerUI.cs`
+with `Set Parent Group` / `Manage Groups`, and `GroupPickerPresentation`), and the Recordings
+tab's `Group` column. So the window count is **13** (was 14; row 14 stays an unused number), the
+dialog population is **22** (was 23), and the screen message producers are **100** (was 101:
+the picker's `Cannot move STASH entries to manual groups` toast). A folder header's double-click
+renames only a mission's root folder (`RecordingsTableUI.CanRenameFolder`); any other header only
+expands or collapses, and its hover says so. The seam's `op=picker` reaches only the Logistics
+link picker (`window=missions` answers `unsupported-window`). A cold load folds an older save's
+hand-made folders back into the missions' own folders (one Info log line, no message). The
+sections below keep their historical text where it describes the removed controls.
+
 SURFACE CHANGE 2026-12-09, Re-Fly points (todo RECORDER-FORMAT-STEP, owner ruling R9,
 `docs/dev/design-recorder-format-step.md` 8.6.7; held for 1.0.5): one more screen message producer
 joins (3.14, **101**, was 100): `Cannot Re-Fly: the saved game for this separation is damaged`,
@@ -485,9 +500,10 @@ not these lines.
 
 ### 3.0 Window index
 
-The 14 IMGUI windows Parsek draws, in the main window's own button order (the order
+The 13 IMGUI windows Parsek draws (14 before the 2026-12-09 removal of the group picker), in the main window's own button order (the order
 `TestCommands/TestCommandUiAction.cs` pins for the same reason). Rows 5 and 11 are unused
-numbers kept so the rows other sections cite keep their numbers; the Route History is row 8b,
+numbers kept so the rows other sections cite keep their numbers, and so is row 14 since the
+group picker's removal (2026-12-09); the Route History is row 8b,
 the second instance of row 8's class, and the Mission Profile row 8c (owner ruling 2026-11-22,
 `docs/dev/design-mission-profile.md` section 0).
 
@@ -508,7 +524,7 @@ the second instance of row 8's class, and the Mission Profile row 8c (owner ruli
 | 11 | (unused number) | - | - | - | - |
 | 12 | `Parsek - Test Runner` (Settings-launched) | `UI/TestRunnerUI.cs` | FLIGHT, SPACECENTER | `testrunner` | `ksc-testrunner-advanced`, and four GUI-12 states on `career-earned-ksc`: `cek-testrunner-idle-advanced`, `-collapsed-advanced`, `-category-advanced`, `-results-advanced` (3.11) |
 | 13 | `Parsek - Test Runner` (global Ctrl+Shift+T) | `InGameTests/TestRunnerShortcut.cs` | ANY scene but LOADING | `testrunnerglobal` | three GUI-12 states: `cek-testrunnerglobal-idle-advanced`, `-collapsed-advanced`, `-category-advanced` (3.11) |
-| 14 | `Set Parent Group` / `Manage Groups` | `UI/GroupPickerUI.cs` | as its host | excluded from the window table; reached by `op=picker picker=manage|setparent` | both titles on GUI-3 (`ib-missions-grouppicker-manage/setparent-advanced`) and GUI-4 (`bd-missions-grouppicker-manage/setparent-advanced`) |
+| 14 | (unused number: the group picker `Set Parent Group` / `Manage Groups`, `UI/GroupPickerUI.cs`, removed 2026-12-09 with the manual folders) | - | - | - | - |
 
 Two asymmetries in that table are mechanical facts, not presentation choices:
 
@@ -587,16 +603,14 @@ transient, never persisted. Input lock `Parsek_RecordingsWindow` on CAMERACONTRO
 mouse is inside. Minimum and first-open width 1355 (`DefaultWindowWidth`); on a narrower screen
 the window is capped to the screen and the pinned header scrolls sideways with the rows
 (`WideWindowScroll`, section 7). Bottom bar: the single-line tooltip echo strip, then
-`New Group` (Recordings tab only; hover `Create an empty folder and name it. Put recordings in
-it with the G button on each row.`) and `Close`, the resize handle and drag.
+`Close`, the resize handle and drag (the Recordings tab's `New Group` was removed 2026-12-09).
 
 Basic/Advanced: the only `IsVisible` call in `RecordingsTableUI.cs` is inside
 `VisibleTabCount`, which returns 2 in Advanced and **0** in Basic - zero, not one, because a
 one-entry toolbar is noise and the title already carries the identity. Its consumers are
 `ClampTabIndexForMode`, the tab-bar draw guard and the content dispatch, which is PINNED to
-the Missions tab when no toolbar draws. So Basic hides the tab bar, the whole Recordings table,
-`New Group` and every route to the group picker, which is why
-`CloseGroupPickerForModeChange` exists. The Missions tab reads `MissionsLoopControls` (below).
+the Missions tab when no toolbar draws. So Basic hides the tab bar and the whole Recordings
+table. The Missions tab reads `MissionsLoopControls` (below).
 
 **Missions tab.** Row model: one row per physical vessel or EVA kerbal, built by
 `MissionVesselRowBuilder.Build` (`MissionVesselRows.cs`); depth is SEPARATION LINEAGE only,
@@ -821,15 +835,14 @@ Aggregate cells: a folder's `Duration` is the SPAN its descendants cover
 (`GetGroupSpanDuration`: latest EndUT - earliest StartUT, dataless members skipped), the same
 figure a chain block shows, and the folder / chain Duration sort keys use it; the STASH row's
 Duration is blank. A subfolder's LABEL drops its parent's `parent + " / "` prefix when drawn
-under that parent (`GroupPickerPresentation.DisplayLabelUnderParent`; the group picker tree
-does the same), so a mission's auto subfolders read `Debris` / `Crew`. A leaf's `Period` cell
+under that parent (`FolderLabels.DisplayLabelUnderParent`), so a mission's auto subfolders read `Debris` / `Crew`. A leaf's `Period` cell
 is BLANK while its Loop is off, with the loop-off reason as the blank cell's hover
 (`LoopPeriodBlankCellTooltip`). A MISSION folder (a tree's auto-generated root group) draws no
 block row for its tree-root vessel: that vessel's segments are its own direct child rows
 (`FindRootVesselBlockIndex` / `FlattenAbsorbedBlock`), while every other vessel keeps its
 block. The mission row then writes Loop to those absorbed segments WITH the auto loop range
-and to its other loopable descendants WITHOUT (`SplitAbsorbedLoopWrite`), and its Group cell
-is `G` (folder parent) + `S` (every segment of the launched vessel).
+and to its other loopable descendants WITHOUT (`SplitAbsorbedLoopWrite`). The table has no
+`Group` column since 2026-12-09.
 
 Notable control semantics in the body:
 
@@ -843,8 +856,7 @@ Notable control semantics in the body:
 | `Archive` header toggle | `GroupHierarchyStore.HideActive` | the one header toggle that writes NOTHING to a recording; it is a view filter |
 | per-row Archive toggle | `rec.Hidden` + `NotifyTimelineOfArchiveChange` | a hide is REFUSED with a Warn + ScreenMessage when the row is an Unfinished Flight (`IsArchiveRefusedForUnfinishedFlight`); an un-hide never is |
 | folder / block Archive toggle | writes every descendant `Hidden` | the same refusal when any member is an Unfinished Flight |
-| `G` (+ `S` on a mission folder that absorbed its launched vessel's block) | `groupPicker.OpenForRecording / ForChain / ForRecordings / ForGroup`; `S` is `OpenForRecordings` over the absorbed segments | never disabled; adds later rejected by `CanAddToUserGroup` |
-| `X` on a folder | `ShowDisbandGroupConfirmation` (hover: its recordings and subfolders move up to the parent, nothing is deleted) | only for a non-permanent group. A recording row has no `X`: recordings are never player-deletable |
+| folder header double-click | inline rename through `MissionGroupLink.RenameMissionGroup` | only a mission's root folder (`CanRenameFolder`); any other header only expands or collapses. No `G`, `S` or `X` since 2026-12-09, and recordings are never player-deletable |
 | `W` / `W*` | `flight.EnterWatchMode(ri)` | `IsWatchButtonEnabled`; the column draws only in flight |
 | `FF` / `R` | `ShowFastForwardConfirmation` / `ShowRewindConfirmation` | `RewindLauncher.CanFastForward` / `CanRewind`, refusal as the hover; `R` is suppressed entirely on an unfinished-flight row. SHOWN ONCE: a row under a folder / block that DREW the same target (same committed index) draws a blank cell (`IsTimeTargetShownByEnclosingRow`, `ResolveChildEnclosingTimeTargets`); STASH resets the inherited targets, so its rows keep theirs |
 | `Fly` + `Seal` / `Stash` + `Seal` | `RewindInvoker.ShowDialog` / `UnfinishedFlightSealHandler.ShowConfirmation` / `UnfinishedFlightStashHandler.TryStash` | `ResolveReFlyColumnAction` |
@@ -856,20 +868,11 @@ once), GUI-1 `2026-10-01_1221`; `bd-missions-recordings-collapsed-advanced` /
 `-expanded-advanced`, GUI-4. No picture: STASH, the Watch column, route-bound greyed Loop
 toggles, an inline rename, the time-range filter strip.
 
-**Group picker** (window 14, `UI/GroupPickerUI.cs`): title `Set Parent Group` in group-parent
-mode, else `Manage Groups`; a `(None / Root level)` toggle, a recursive checkbox tree that
-SKIPS any group in `treeModel.CycleInvalid`, a new-group text field plus `+`, then `OK` /
-`Cancel`. `ApplyGroupPopupChanges` has four exclusive branches (group-parent, chain
-all-or-nothing, multi-recording per-recording, single recording). Removes are never gated. It
-has no tooltip strip. It draws in the shared picker look (`UI/PickerWindowLayout.cs`, below).
-Its heading (`GroupPickerPresentation.FormatHeading`) names what the choice is for:
-`Parent of 'G':` in group-parent mode, `Groups for 'V':` for one recording, `Groups for N
-recordings:` for a chain, a block or a multi-selection. The `(None / Root level)` toggle is the
-first entry row; `+` is 48 px, `OK` / `Cancel` 100 px. Minimum 260 x 220, first opened at
-320 x 360: next to the clicked `G` / `S` button, or centred over the Missions window when the
-seam opens it. Pictures: see row 14 of 3.0.
+**Group picker** (window 14): removed 2026-12-09 with the manual folders (todo
+MANUAL-FOLDERS-REMOVED); the Logistics link picker is the one picker left.
 
-**The shared picker look** (`UI/PickerWindowLayout.cs`, both pickers): the main windows'
+**The shared picker look** (`UI/PickerWindowLayout.cs`, the Logistics link picker; the group
+picker used it too until 2026-12-09): the main windows'
 5 px gap under the title bar (`ParsekUI.WindowContentTopGapPx`, the `GUILayout.Space` the
 Missions, Logistics, Kerbals, Settings and Log windows open with), a heading in the
 shared table section-header style (`ParsekUI.GetTableSectionHeaderStyle`), then the entries
@@ -1608,7 +1611,6 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |
 | `Confirm: Warp to Time` | `ParsekWarpToTimeConfirm` | `WarpToTimeController` | the Timeline `Warp to time` button | 2: `Warp`, `Cancel` |
-| `Confirm: Disband Group` | `ParsekDisbandGroupConfirm` | `RecordingsTableUI.ShowDisbandGroupConfirmation` | `X` on a non-permanent folder | 2: `Disband Group`, `Cancel` |
 | `Confirm: Rewind` | `ParsekRewindConfirm` | `RecordingsTableUI.ShowRewindConfirmation` | `R` / `Rewind` on a row, folder, block or mission | 2: `Rewind`, `Cancel` |
 | `Confirm: Fast-Forward` | `ParsekFastForwardConfirm` | `RecordingsTableUI.ShowFastForwardConfirmation` | `FF` / `Forward` on a row, folder, block or mission | 2: `Fast-Forward`, `Cancel` |
 | `Confirm: Warp to Launch` | `ParsekMissionWarpToWindowConfirm` | `MissionsWindowUI.ShowMissionWarpToWindowConfirmation` | an enabled mission `Warp to...` | 2: `Warp`, `Cancel` |
@@ -1682,7 +1684,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (101 producers)
+### 3.14 Screen messages (100 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1721,7 +1723,8 @@ joined (100, 2026-12-09, owner ruling R9, `docs/dev/design-recorder-format-step.
 one per Rewind-to-Launch click whose compressed launch save fails its check. One more has
 joined (101, 2026-12-09, owner ruling R9, design 8.6.7): `Cannot Re-Fly: the saved game for this
 separation is damaged` (`RewindInvoker.StartInvoke`), one per Re-Fly confirm click whose
-compressed point fails its check.
+compressed point fails its check. One has left (100, 2026-12-09, todo MANUAL-FOLDERS-REMOVED):
+the group picker's `Cannot move STASH entries to manual groups`, with the picker.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1735,7 +1738,7 @@ compressed point fails its check.
 | Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
-| Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |
+| Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
@@ -1802,9 +1805,10 @@ and the `SettingsSectionLooping` gate is read twice in `SettingsWindowUI.DrawSet
 (the section and its click-away commit). `UiSurfaceVisibility.HiddenSurfaces` feeds only the
 mode-change log line (`ParsekUI.FormatHiddenSurfaces`) and is the subject of a doc comment at
 `ParsekUI.cs:471` explaining why the real close set is the hand-written
-`BuildGatedWindowCloseSet`. That set has four targets - SpawnControl,
-TestRunner (maps to no `UiSurface`; its launcher lives in the hidden Diagnostics section),
-GroupPicker (a reachability rule, not a lock rule) and LogisticsLinkPicker (its opener is the
+`BuildGatedWindowCloseSet`. That set has three targets (GroupPicker left with the group
+picker, 2026-12-09) - SpawnControl,
+TestRunner (maps to no `UiSurface`; its launcher lives in the hidden Diagnostics section)
+and LogisticsLinkPicker (its opener is the
 Advanced-only Link control; no lock) - and deliberately omits the Missions, Mission Log, Route
 History, Timeline, Logistics and Settings windows.
 
@@ -2418,7 +2422,6 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | Real Spawn Control | 350 x 150 (`SpawnControlUI.MinWindowWidth` / `MinWindowHeight`) | 750 x rows (`SpawnControlPresentation.FirstOpenHeight`, 191 for one row) | yes | yes | yes |
 | Test Runner (Settings) | 320 x 600 (`TestRunnerUI.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 | yes | yes, 600 of 720 | yes |
 | Test Runner (global) | 320 x 600 (`TestRunnerShortcut.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 at a FIXED screen position (20, 60), not anchored to the main window | yes | yes | yes. GUI-12 commands it to 620x700 through `op=rect window=testrunnerglobal`, the same rect as its twin, so the two are comparable at a glance |
-| Group picker | 260 x 220 (`GroupPickerUI.GroupPopupMinW` / `GroupPopupMinH`) | 320 x 360 (`GroupPopupDefaultW` / `GroupPopupDefaultH`), next to the click or centred over the Missions window, clamped on screen (`PickerWindowLayout.PlaceOnOpen`) | yes | yes | yes |
 | Logistics link picker | 260 x 200 (`LogisticsWindowUI.LinkPickerMinW` / `LinkPickerMinH`) | 360 x 320 (`LinkPickerDefaultW` / `LinkPickerDefaultH`), next to the click or centred over the Logistics window, clamped on screen (`PickerWindowLayout.PlaceOnOpen`) | yes | yes | yes |
 
 Two windows are laid out wider than a 1280 px screen: Logistics (1410) and Missions (1355).

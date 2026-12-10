@@ -171,7 +171,10 @@ hover does the same. Examples (date prefix left out):
 
 ### 2.5 Collapse
 
-Phase rows and vessel-line headers have a caret; events have none, except a burn group (2.6). Collapse
+Phase rows and vessel-line headers have a caret; events have none, except a burn group (2.6) and an
+event a child line hangs under. A row nothing hangs under (a phase with no events, an event whose child
+line drew nothing) has no caret, only the empty slot that keeps its label aligned (owner report
+2026-12-09: a caret there folds nothing; `MissionProfileBuilder.DropChildlessCarets`). Collapse
 state lives in the window for the session (keyed by mission id and element key), is not saved, and
 survives a rebuild when the element key still exists. Everything is expanded on open (owner decision
 2026-11-22) except burn groups, which open closed (owner request 2026-12-01): the window keeps the
@@ -1629,7 +1632,7 @@ A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 
   from ELS rows tagged to the effective ids (`SumCareer`: science, funds and reputation earnings,
   spendings, penalties, milestones and contract results).
 - Draw: seven columns of 2.3; the Element cell carries the depth indent and a caret slot (a
-  clickable glyph on phases and line headers); Summary, line headers and each line's main phases bold
+  clickable glyph on a row other rows hang under); Summary, line headers and each line's main phases bold
   (`IsStrongRow`, owner 2026-12-03: "all main profile sections should be in bold text"; a sub-phase
   hangs under a phase row and stays in the body style), the Empty row muted,
   Spent in `StatusColorKind.Orange` whenever the row has a figure (`DrawsSpentInOrange`, the `~`

@@ -10,6 +10,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch no longer ends when a watched kerbal places a ground experiment;** it goes on until
+  the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
 - **A ghost's map icon menu no longer offers Set As Target in a rewatch**: there is no ship of yours
@@ -55,6 +57,8 @@ Not released yet.
   vessel info panel; it still cannot be flown, recovered or deleted. (VN-GHOST-RENAME-TS)
 - **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
   mission keeps the typed name. Parsek 1.0.4 shows such a save with no folders. (FOLDERS-BY-ID)
+- **The Recordings tab has no hand-made folders any more:** each mission keeps its own, and an
+  older save's are folded back into them. (MANUAL-FOLDERS-REMOVED)
 - **A renamed ship keeps its new name** in the career log's vessel recovered / terminated lines and
   as a supply route's depot origin. (STORED-NAME-LABELS)
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
@@ -107,10 +111,19 @@ Not released yet.
 
 ### Fixed
 
+- **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
+  (POST-SWITCH-BASELINE-SEED-BACKDATED)
+
+- **A ship left orbiting while you fly another keeps its orbit recorded after you load a save**
+  made mid-flight. (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
+- **Mission Profile rows with nothing under them no longer show a fold triangle** that did
+  nothing when clicked. (PROFILE-CARET-ON-CHILDLESS-ROW)
 - **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
   phase instead of stretching the last one. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
+- **The map's curve that joins a ghost's burn line to its next orbit shows again** when the ghost
+  flies a later piece of a mission, as in a rewatch. (MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **Open contracts no longer hold back funds:** only committed future costs are reserved; a

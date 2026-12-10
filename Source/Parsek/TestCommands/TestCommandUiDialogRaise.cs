@@ -258,7 +258,6 @@ namespace Parsek.TestCommands
         //     hosts no ParsekUI and therefore no UiAction at all.
         //   - Re-Fly invoke / Re-Fly revert: a RewindPoint with a child slot, and a live
         //     ReFlySessionMarker, respectively.
-        //   - Disband Group: a live group closure.
 
         private static readonly UiRaisableDialog[] DialogTable = new[]
         {

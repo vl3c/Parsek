@@ -133,7 +133,11 @@ namespace Parsek.Tests
             // Single-line strip: the window's whole help corpus was trimmed to fit one
             // wrapped line at 1355px = 189 chars (the loop-period header tooltip, formerly
             // 204, is the text that used to need the second line).
-            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 40, TooltipEchoBox.SingleLine };
+            // Floor 30 (2026-12-09): the manual folders went (owner ruling), and with them
+            // the Group column's G / S / X buttons, the chain block's G and the New Group
+            // button; the folder header's two hovers are consts picked at draw time,
+            // budgeted by GuiWordingPItemsTests.P9_RenameHovers_StateTheFolderNameRules.
+            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 30, TooltipEchoBox.SingleLine };
             // Missions is not its own window: MissionsWindowUI.DrawMissionsTabContent draws
             // INSIDE the Recordings window, so its tooltips echo in that window's strip and
             // are budgeted at that window's width and height - including its SINGLE-line

@@ -232,7 +232,6 @@ Source/Parsek/UI/RecordingsTableUI.cs
 Source/Parsek/UI/RecordingsTableUI.LoopPeriod.cs
 Source/Parsek/UI/RecordingsTableUI.RewindColumns.cs
 Source/Parsek/UI/RecordingsTableUI.Window.cs
-Source/Parsek/UI/GroupPickerUI.cs
 
 # TimelineWindowUI builds a `committedIndexById` lookup off the raw
 # CommittedRecordings list because the W button code path feeds ghost-engine

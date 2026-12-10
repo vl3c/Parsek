@@ -266,23 +266,9 @@ namespace Parsek
 
             GUILayout.BeginHorizontal();
 
-            if (GUILayout.Button(
-                    new GUIContent("New Group",
-                        "Create an empty folder and name it. Put recordings in it with the G button on each row."),
-                    GUILayout.Width(80)))
-            {
-                string newName = GenerateUniqueGroupName();
-                KnownEmptyGroups.Add(newName);
-                expandedGroups.Add(newName);
-                renamingGroup = newName;
-                renamingGroupText = newName;
-                ParsekLog.Info("UI", $"Group '{newName}' created");
-            }
-
             if (GUILayout.Button("Close"))
             {
                 showRecordingsWindow = false;
-                groupPicker.Close();
                 ParsekLog.Verbose("UI", "Recordings window closed via button");
             }
 
@@ -294,8 +280,7 @@ namespace Parsek
             GUI.DragWindow();
         }
 
-        // Bottom bar for the Missions tab: just a shared Close (the recordings-specific
-        // Info / New Group buttons live only on the recordings tab) plus the same window
+        // Bottom bar for the Missions tab: the shared Close plus the same window
         // chrome (resize handle + drag) so the merged window behaves identically on both tabs.
         private void DrawMissionsTabBottomBar()
         {
@@ -309,7 +294,6 @@ namespace Parsek
             if (GUILayout.Button("Close"))
             {
                 showRecordingsWindow = false;
-                groupPicker.Close();
                 ParsekLog.Verbose("UI", "Recordings window closed via button (Missions tab)");
             }
             GUILayout.EndHorizontal();
@@ -508,7 +492,7 @@ namespace Parsek
                 Dictionary<string, List<string>> grpChildren;
                 List<string> rootGrps;
                 HashSet<string> rootChainIds;
-                BuildGroupTreeData(committed, sortedIndices, KnownEmptyGroups,
+                BuildGroupTreeData(committed, sortedIndices,
                     out grpToRecs, out chainToRecs, out grpChildren,
                     out rootGrps, out rootChainIds, supersedes, retirements);
 

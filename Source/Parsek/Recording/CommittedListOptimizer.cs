@@ -717,6 +717,7 @@ namespace Parsek
             second.PreLaunchReputation = original.PreLaunchReputation;
             second.RecordingGroups = original.RecordingGroups != null
                 ? new List<string>(original.RecordingGroups) : null;
+            second.FolderMergeHold = original.FolderMergeHold;
             second.CreatingSessionId = original.CreatingSessionId;
             second.ProvisionalForRpId = original.ProvisionalForRpId;
             // NOTE: same pattern as RecordingTreeSplitter Pass 6 M3 fix.

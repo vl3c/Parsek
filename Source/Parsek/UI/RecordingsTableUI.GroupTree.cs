@@ -145,11 +145,13 @@ namespace Parsek
                 // Display label only: "Mission / Debris" drawn under "Mission" reads "Debris".
                 // The rename seed below, the stores and the census seam keep the full name.
                 // Every folder name is bold (owner, 2026-12-04: mission and Debris folders bold).
-                string groupLabel = GroupPickerPresentation.DisplayLabelUnderParent(
+                string groupLabel = FolderLabels.DisplayLabelUnderParent(
                     groupName, parentGroupName);
                 if (GUILayout.Button(
                     new GUIContent(BuildGroupHeaderLabel(arrow, groupLabel, memberCount),
-                        "Click to expand or collapse; double-click to rename (a name in use, or one with = { }, is refused)."),
+                        CanRenameFolder(groupName)
+                            ? GroupHeaderTooltipRenamable
+                            : GroupHeaderTooltipFixed),
                     rowFolderHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
                 {
                     float t = Time.realtimeSinceStartup;
@@ -185,58 +187,6 @@ namespace Parsek
                 : grpStatusOrder == 1 ? statusStyleActive
                 : statusStylePast;
             GUILayout.Label(grpStatusText, grpStatusStyle, GUILayout.Width(ColW_Status));
-
-            bool canDisbandGroup = !RecordingGroupStore.IsPermanentGroup(groupName, RecordingStore.CommittedTrees);
-
-            // Group management buttons: custom groups get G + X (wrapped to match the
-            // single-G footprint of permanent groups); system-owned groups keep only
-            // G via DrawBodyCenteredButton.
-            bool grpGClicked;
-            bool grpXClicked = false;
-            bool grpSegmentsClicked = false;
-            GroupManageCell manageCell = ResolveGroupManageCell(absorbedRootMembers != null, canDisbandGroup);
-            if (manageCell == GroupManageCell.GroupAndSegments)
-            {
-                // A mission folder that absorbed its launched vessel's block keeps that
-                // block's "every segment to folders" picker as the second half of the cell.
-                // No X here: a mission folder is a permanent (auto-generated tree) group.
-                DrawBodyCenteredTwoButtons(
-                    new GUIContent("G", "Choose which folder this folder sits inside."), true,
-                    new GUIContent("S", "Choose which folders every segment of the launched vessel belongs to."), true,
-                    ColW_Group, out grpGClicked, out grpSegmentsClicked);
-            }
-            else if (manageCell == GroupManageCell.GroupAndDisband)
-            {
-                DrawBodyCenteredTwoButtons(
-                    new GUIContent("G", "Choose which folder this folder sits inside."), true,
-                    new GUIContent("X", "Disband this folder. Its recordings and subfolders move up to the parent - nothing is deleted."), true,
-                    ColW_Group, out grpGClicked, out grpXClicked);
-            }
-            else
-            {
-                grpGClicked = DrawBodyCenteredButton(
-                    new GUIContent("G", "Choose which folder this folder sits inside."),
-                    ColW_Group);
-            }
-            if (grpGClicked)
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                groupPicker.OpenForGroup(groupName, mousePos);
-                ParsekLog.Verbose("UI", $"Group popup opened for group '{groupName}'");
-            }
-            if (grpXClicked)
-            {
-                ShowDisbandGroupConfirmation(groupName, descendants, grpChildren);
-                ParsekLog.Verbose("UI", $"Disband clicked for group '{groupName}'");
-            }
-            if (grpSegmentsClicked)
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                groupPicker.OpenForRecordings(absorbedRootMembers, mousePos);
-                ParsekLog.Verbose("UI",
-                    $"Group popup opened for the launched vessel's segments of '{groupName}' "
-                    + $"({absorbedRootMembers.Count.ToString(CultureInfo.InvariantCulture)} recordings)");
-            }
 
             // Aggregate Loop toggle. Group writes do not call ApplyAutoLoopRange
             // (so a user-customized LoopStartUT/LoopEndUT survives off/on toggle);
@@ -564,16 +514,26 @@ namespace Parsek
             return $"{arrow} {groupLabel} ({memberCount})";
         }
 
+        /// <summary>The folder header's hover on a mission's root folder, the one folder a
+        /// double-click renames (the mission rename).</summary>
+        internal const string GroupHeaderTooltipRenamable =
+            "Click to expand or collapse; double-click to rename the mission (a name with = { } is refused).";
+
+        /// <summary>The folder header's hover on every other folder.</summary>
+        internal const string GroupHeaderTooltipFixed = "Click to expand or collapse.";
+
         /// <summary>
         /// A click on the folder header at time <paramref name="t"/>. A second click on the
         /// same folder inside the double-click threshold arms the rename editor (committing
-        /// any live recording or folder rename first) and keeps the expansion; any other click
-        /// toggles <paramref name="expanded"/>.
+        /// any live recording or folder rename first) and keeps the expansion, but only on a
+        /// mission's root folder (<see cref="CanRenameFolder"/>); any other click toggles
+        /// <paramref name="expanded"/>.
         /// </summary>
         internal void HandleGroupHeaderClick(string groupName, IReadOnlyList<Recording> committed,
             ref bool expanded, int memberCount, float t)
         {
-            if (lastClickedGroup == groupName && t - lastGroupClickTime < DoubleClickThreshold)
+            if (lastClickedGroup == groupName && t - lastGroupClickTime < DoubleClickThreshold
+                && CanRenameFolder(groupName))
             {
                 // Commit any active rename first
                 if (renamingRecordingId != null)
@@ -594,32 +554,6 @@ namespace Parsek
                 lastGroupClickTime = t;
                 ParsekLog.Verbose("UI", $"Group '{groupName}' {(expanded ? "expanded" : "collapsed")} ({memberCount} recordings)");
             }
-        }
-
-        /// <summary>Which buttons a folder row's G cell draws.</summary>
-        internal enum GroupManageCell
-        {
-            /// <summary>G plus S: the folder absorbed its launched vessel's block.</summary>
-            GroupAndSegments,
-            /// <summary>G plus X: a custom folder the player may disband.</summary>
-            GroupAndDisband,
-            /// <summary>G alone: a permanent (system-owned) folder.</summary>
-            GroupOnly,
-        }
-
-        /// <summary>
-        /// The G cell of a folder row: a mission folder that absorbed its launched vessel's
-        /// block keeps that block's S picker (no X: a mission folder is permanent), a custom
-        /// folder gets X, a permanent one G alone.
-        /// </summary>
-        internal static GroupManageCell ResolveGroupManageCell(bool hasAbsorbedRootMembers, bool canDisbandGroup)
-        {
-            if (hasAbsorbedRootMembers)
-                return GroupManageCell.GroupAndSegments;
-            else if (canDisbandGroup)
-                return GroupManageCell.GroupAndDisband;
-            else
-                return GroupManageCell.GroupOnly;
         }
 
         /// <summary>
@@ -990,7 +924,6 @@ namespace Parsek
         /// </summary>
         internal static void BuildGroupTreeData(
             IReadOnlyList<Recording> committed, int[] sortedIndices,
-            List<string> KnownEmptyGroups,
             out Dictionary<string, List<int>> grpToRecs,
             out Dictionary<string, List<int>> chainToRecs,
             out Dictionary<string, List<string>> grpChildren,
@@ -1050,8 +983,6 @@ namespace Parsek
                 allGrpNames.Add(kvp.Key);
                 allGrpNames.Add(kvp.Value);
             }
-            for (int i = 0; i < KnownEmptyGroups.Count; i++)
-                allGrpNames.Add(KnownEmptyGroups[i]);
 
             foreach (var kvp in GroupHierarchyStore.GroupParents)
             {
