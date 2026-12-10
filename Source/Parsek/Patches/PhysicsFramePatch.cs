@@ -106,14 +106,18 @@ namespace Parsek.Patches
                 // Active vessel recording path
                 if (ActiveRecorder != null)
                 {
+                    // Collections inside the timed span (KSP's Boehm collector counts every
+                    // one at generation 0), so a collection pause reads apart from recorder work.
+                    int gcAtStart = System.GC.CollectionCount(0);
                     recordingStopwatch.Restart();
                     ActiveRecorder.OnPhysicsFrame(v);
                     recordingStopwatch.Stop();
+                    int gcCollections = System.GC.CollectionCount(0) - gcAtStart;
 
                     long elapsedUs = recordingStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
                     DiagnosticsState.recordingBudget.totalMicroseconds = elapsedUs;
 
-                    DiagnosticsComputation.CheckRecordingBudgetThreshold(elapsedUs, v.vesselName);
+                    DiagnosticsComputation.CheckRecordingBudgetThreshold(elapsedUs, v.vesselName, gcCollections);
                 }
 
                 if (hasPostSwitchAutoRecordWatch)

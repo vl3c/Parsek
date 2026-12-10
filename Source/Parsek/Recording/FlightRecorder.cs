@@ -767,6 +767,9 @@ namespace Parsek
         /// </summary>
         internal IReadOnlyList<ControllerInfo> StartControllers => pendingStartControllers;
         private double lastSnapshotRefreshUT = double.MinValue;
+        // Backup snapshot cost totals of the current leg; logged and reset when it stops
+        // (EmitSnapshotBackupSummary).
+        internal SnapshotBackupCostAccumulator snapshotBackupCosts;
         private double lastFinalizationCacheRefreshUT = double.MinValue;
 
         // On-rails state
@@ -1626,6 +1629,7 @@ namespace Parsek
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
             IsRecording = false;
+            EmitSnapshotBackupSummary("vessel-switch stop");
 
             // 5. Existing decision dispatch
             if (decision == VesselSwitchDecision.ChainToVessel)
@@ -2222,6 +2226,7 @@ namespace Parsek
             // Disconnect from Harmony patch (stop physics-frame sampling)
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
+            EmitSnapshotBackupSummary("background transition");
 
             // NOTE: IsRecording stays TRUE. The recording is still conceptually active,
             // just in background mode. The Harmony patch is disconnected so OnPhysicsFrame
