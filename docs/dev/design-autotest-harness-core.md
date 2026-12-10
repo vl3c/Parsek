@@ -373,7 +373,9 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 #   destinationVesselPids (M-C2/R9, the ROUTES node)                          -> ACTIVE (verifier 7b, report-only until gating = true)
 # [expectations.unityExceptions] maxTotal / maxParsekFrames / maxParsekThrowSite
 #   (raw Unity exception count, less the frameless ones logged after Parsek's quit
-#   marker - stock / mod scene teardown, todo L2-AFTER-QUIT-STOCK-NRE; Parsek frame
+#   marker - stock / mod scene teardown, todo L2-AFTER-QUIT-STOCK-NRE - and less the
+#   Parsek-free stacks named in hlib.UNITY_KNOWN_THIRD_PARTY_STACKS, todo
+#   MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE; Parsek frame
 #   anywhere on the stack; Parsek frame at the throw site - status doc
 #   known-gate 11)                                                           -> ACTIVE (verifier 6b, report-only until a key is armed)
 # [expectations.loop]   LoopStartUT / LoopEndUT / first-play floor (M-C2)     -> reserved (zero declarers)

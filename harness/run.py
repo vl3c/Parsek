@@ -4082,6 +4082,9 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                      "parsekFrames": killed_ue.parsek_frames,
                                      "afterQuit": killed_ue.after_quit,
                                      "afterQuitFrameless": killed_ue.after_quit_frameless,
+                                     "knownThirdParty": killed_ue.known_third_party,
+                                     "knownThirdPartySites":
+                                         dict(killed_ue.known_third_party_sites),
                                      "quitMarkerSeen": killed_stacks.quit_marker_seen,
                                      "uncountedExceptions": killed_stacks.uncounted,
                                      "parsekFrameSites": dict(killed_ue.parsek_frame_sites),
@@ -4361,6 +4364,8 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                      "parsekFrames": ue.parsek_frames,
                                      "afterQuit": ue.after_quit,
                                      "afterQuitFrameless": ue.after_quit_frameless,
+                                     "knownThirdParty": ue.known_third_party,
+                                     "knownThirdPartySites": dict(ue.known_third_party_sites),
                                      "quitMarkerSeen": ue_stacks.quit_marker_seen,
                                      "uncountedExceptions": ue_stacks.uncounted,
                                      "parsekFrameSites": dict(ue.parsek_frame_sites),
@@ -4373,10 +4378,12 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             short_circuited = True
         logger.info("Verify", "verify unityExceptions status=%s gating=%s total=%d counts=%s "
                               "parsekFrames=%d parsekThrowSite=%d parsekCaller=%d afterQuit=%d "
-                              "afterQuitFrameless=%d"
+                              "afterQuitFrameless=%d knownThirdParty=%d%s"
                     % (ue.status, ue.gating, ue.total, dict(ue.counts), ue.parsek_frames,
                        ue.parsek_throw_site, ue.parsek_caller, ue.after_quit,
-                       ue.after_quit_frameless or 0))
+                       ue.after_quit_frameless or 0, ue.known_third_party or 0,
+                       (" %s" % dict(ue.known_third_party_sites))
+                       if ue.known_third_party_sites else ""))
         if ue.total and ue.max_total is None:
             logger.warn("Verify", "unityExceptions saw %d raw Unity exception line(s) "
                                   "(REPORT-ONLY, not gating; arm with "

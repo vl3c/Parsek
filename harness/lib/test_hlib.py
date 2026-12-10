@@ -10486,6 +10486,66 @@ class UnityStackScanTests(unittest.TestCase):
         r = self._eval(self.STOCK_EXC, {"maxTotal": 0})
         self.assertEqual(("FAIL", 0), (r.status, r.after_quit_frameless))
 
+    # MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE: byte-shape of V1's 2026-12-10_0010 KSP.log record.
+    MJ_BGJOB = (
+        "[ERR 02:17:03.367] MechJeb module MechJebModuleNodeExecutor threw an exception in "
+        "OnFixedUpdate: System.NullReferenceException: Object reference not set to an "
+        "instance of an object\r\n"
+        "  at MechJebLib.Utils.BackgroundJob`1[T].StartJob (System.Object o) [0x00040] in "
+        "<c8fbacb18ffe476eaad091303402a335>:0 \r\n"
+        "  at MechJebLibBindings.FuelFlowSimulation.SimVesselManager.StartFuelFlowSimulationJob "
+        "() [0x00011] in <77166965b3574baf92fabfeeb83da918>:0 \r\n"
+        "  at MuMech.MechJebModuleStageStats.RunSimulation () [0x001f0] in <ef07>:0 \r\n"
+        "  at MuMech.MechJebModuleNodeExecutor.BurnTime (System.Double dv, System.Double& "
+        "halfBurnTime, System.Double& spoolupTime) [0x0003a] in <ef07>:0 \r\n"
+        "  at MuMech.MechJebModuleNodeExecutor.OnFixedUpdate () [0x00038] in <ef07>:0 \r\n"
+        "  at MuMech.MechJebCore.FixedUpdate () [0x00139] in <ef07>:0 \r\n"
+        "\r\n"
+        "[LOG 02:17:03.450] [Parsek][VERBOSE][Recorder] Part event: EngineThrottle\r\n")
+
+    def test_max_total_does_not_count_the_known_mechjeb_backgroundjob_nre(self):
+        st = hlib.scan_unity_exception_stacks(self.MJ_BGJOB)
+        self.assertEqual((1, 0, 0), (st.counts["NullReferenceException"], st.parsek_frames,
+                                     st.after_quit_frameless))
+        self.assertEqual((1, {"MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE": 1}),
+                         (st.known_third_party, st.known_third_party_sites))
+        r = self._eval(self.MJ_BGJOB * 3, {"maxTotal": 0})
+        self.assertEqual(("PASS", True, 3, 3), (r.status, r.gating, r.total,
+                                                r.known_third_party))
+        # Any other exception still reds a zero ceiling, naming what was set aside.
+        r = self._eval(self.MJ_BGJOB + self.STOCK_EXC, {"maxTotal": 0})
+        self.assertEqual(("unityExceptions.total 1 less 1 known third-party "
+                          "(MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE=1) > maxTotal 0 "
+                          "(NullReferenceException=2)",), r.mismatches)
+        # After the quit it is plain frameless teardown, counted once.
+        st = hlib.scan_unity_exception_stacks(self.QUIT + self.MJ_BGJOB)
+        self.assertEqual((1, 0), (st.after_quit_frameless, st.known_third_party))
+
+    def test_the_known_stack_allowance_is_exact(self):
+        # A Parsek frame anywhere on the stack: never set aside, and the frame still gates.
+        with_parsek = self.MJ_BGJOB.replace(
+            "  at MuMech.MechJebCore.FixedUpdate",
+            "  at Parsek.FlightRecorder.OnPhysicsFrame () [0x0] in <a>:0 \r\n"
+            "  at MuMech.MechJebCore.FixedUpdate")
+        st = hlib.scan_unity_exception_stacks(with_parsek)
+        self.assertEqual((0, 1), (st.known_third_party, st.parsek_frames))
+        self.assertEqual("FAIL", self._eval(with_parsek, {"maxTotal": 0}).status)
+        # Another MechJeb throw site, the required frame missing, or another exception
+        # class: all still count.
+        variants = (
+            self.MJ_BGJOB.replace("MechJebLib.Utils.BackgroundJob`1[T].StartJob",
+                                  "MechJebLib.Utils.BackgroundJob`1[T].Finish"),
+            self.MJ_BGJOB.replace("StartFuelFlowSimulationJob", "SomethingElse"),
+            self.MJ_BGJOB.replace("System.NullReferenceException",
+                                  "System.IndexOutOfRangeException"),
+            self.MJ_BGJOB.replace("MechJeb module MechJebModuleNodeExecutor threw",
+                                  "Another module threw"),
+        )
+        for v in variants:
+            st = hlib.scan_unity_exception_stacks(v)
+            self.assertEqual(0, st.known_third_party, v[:120])
+            self.assertEqual("FAIL", self._eval(v, {"maxTotal": 0}).status, v[:120])
+
     def test_frames_only_openers_after_the_quit_are_not_subtracted(self):
         # A frames-only block never fed ``counts``, so it must not shrink the total.
         exc = "[EXC 22:17:49.001] InvalidOperationException: Collection was modified\n"
