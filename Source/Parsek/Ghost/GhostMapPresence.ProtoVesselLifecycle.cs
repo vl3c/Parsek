@@ -1179,8 +1179,11 @@ namespace Parsek
         {
             if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel))
                 return;
+            var committedForTurn = RecordingStore.CommittedRecordings;
             ApplyOrbitToVessel(vessel, segment, string.Format(ic, "recording #{0}", recordingIndex),
-                loopEpochShiftSeconds);
+                loopEpochShiftSeconds,
+                committedForTurn != null && recordingIndex >= 0 && recordingIndex < committedForTurn.Count
+                    ? committedForTurn[recordingIndex] : null);
             // Diagnostic: which segment was actually applied to the map orbit (source + sma), and whether
             // the re-aimed list was threaded. A re-aim transfer should apply the synthesized sma; a
             // recorded sma here means the re-aimed segment was bypassed (e.g. a state-vector/checkpoint
@@ -1304,7 +1307,7 @@ namespace Parsek
         }
 
         private static void ApplyOrbitToVessel(Vessel vessel, OrbitSegment segment, string logContext,
-            double loopEpochShiftSeconds = 0.0)
+            double loopEpochShiftSeconds = 0.0, IPlaybackTrajectory traj = null)
         {
             if (vessel.orbitDriver == null)
             {
@@ -1367,15 +1370,24 @@ namespace Parsek
             // own icon). The transformation would have to apply to the entire ghost rendering
             // consistently to be valid; rotating one element in isolation breaks more than it fixes.
             // See docs/dev/todo-and-known-bugs.md.
+            //
+            // The R4b turn below is narrower and is applied everywhere: only a loop replay of a
+            // predicted path that ends on the ground of its own body turns, and the flight ghost,
+            // the Space Center ghost, the plain map marker and every map conic seed (this one, the
+            // creation orbit, the Director drive, the polyline arcs and anchors, the probe
+            // references) turn it by the same angle, so nothing is left on the old path
+            // (GhostPlaybackLogic.MapTailTurn.cs, todo LOOP-FALL-KSC-TS-SINGLE-COPY).
+            OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
+                traj, segment, loopEpochShiftSeconds, body, "apply-orbit");
             Orbit orb = vessel.orbitDriver.orbit;
             orb.SetOrbit(
-                segment.inclination,
-                segment.eccentricity,
-                segment.semiMajorAxis,
-                segment.longitudeOfAscendingNode,
-                segment.argumentOfPeriapsis,
-                segment.meanAnomalyAtEpoch,
-                segment.epoch,
+                drawn.inclination,
+                drawn.eccentricity,
+                drawn.semiMajorAxis,
+                drawn.longitudeOfAscendingNode,
+                drawn.argumentOfPeriapsis,
+                drawn.meanAnomalyAtEpoch,
+                drawn.epoch,
                 body);
 
             // Record the per-frame icon clock state BEFORE the first propagation so the
@@ -1627,14 +1639,18 @@ namespace Parsek
             // shift every FixedUpdate, so the baked node epoch governs ONLY the single creation frame and
             // never compounds. Non-loop / terminal / state-vector ghosts pass shift 0 -> byte-identical to
             // before. The recorded OrbitSegment is NOT mutated; only this live Orbit instance carries the bake.
+            // A looped ground-ending predicted tail is built turned with the planet (R4b, the same
+            // copy ApplyOrbitToVessel and the Director drive seed with).
+            OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
+                traj, segment, loopEpochShiftSeconds, body, "creation-orbit");
             Orbit orbit = new Orbit(
-                segment.inclination,
-                segment.eccentricity,
-                segment.semiMajorAxis,
-                segment.longitudeOfAscendingNode,
-                segment.argumentOfPeriapsis,
-                segment.meanAnomalyAtEpoch,
-                segment.epoch + loopEpochShiftSeconds,
+                drawn.inclination,
+                drawn.eccentricity,
+                drawn.semiMajorAxis,
+                drawn.longitudeOfAscendingNode,
+                drawn.argumentOfPeriapsis,
+                drawn.meanAnomalyAtEpoch,
+                drawn.epoch + loopEpochShiftSeconds,
                 body);
 
             return BuildAndLoadGhostProtoVesselCore(

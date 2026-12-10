@@ -509,8 +509,12 @@ namespace Parsek.Patches
                     {
                         // Bake epoch += shift, propagate at the live drive UT. This IS the icon's final
                         // resolved phase (the live re-propagation reuses these elements + the live clock).
+                        // A looped ground-ending predicted tail is seeded turned with the planet (R4b);
+                        // the stored seed stays raw for the identity reads.
+                        OrbitSegment drawnSeg = GhostMapPresence.TurnDisplayedSegmentForGhost(
+                            pid, dirSeg, shift, seedBody, "director-drive");
                         Parsek.MapRender.StockConicTreatment.SeedAndDriveLive(
-                            orbit, dirSeg, seedBody, shift, liveDriveUT);
+                            orbit, drawnSeg, seedBody, shift, liveDriveUT);
                         propagateUT = liveDriveUT;
                         directorDriveActive = true;
                     }

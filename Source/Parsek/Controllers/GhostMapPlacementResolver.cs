@@ -442,21 +442,22 @@ namespace Parsek
         /// (owner ruling R4b, the flight positioner's and the Space Center's rule): a loop replay
         /// (<paramref name="turnBack"/> active, its offset the live UT minus the drawn UT) of a
         /// predicted path that ends on the ground is turned with the planet by the drawn UT minus
-        /// the live UT plus the phasing knob's <paramref name="knobShiftSeconds"/>, the shift the
-        /// sample placements use on that body, so the turned tail stays on the samples it
-        /// continues. 0 for a sample placement, outside a loop, at a zero offset, or for a tail
-        /// that does not end on the ground. Pure.
+        /// the live UT plus the map's body-fixed shift on that body
+        /// (<see cref="GhostPlaybackLogic.MapBodyFixedShiftSeconds"/>, the loop turn-back alone,
+        /// never the phasing knob): the same turn every map conic of the tail takes
+        /// (<see cref="GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds"/>), so the marker rides
+        /// the turned line. 0 for a sample placement, outside a loop, at a zero offset, or for a
+        /// tail that does not end on the ground. Pure.
         /// </summary>
         internal static double ResolveTailTurnSeconds(
-            Recording rec, PlacementPlan plan, double ut, double knobShiftSeconds, LoopTurnBack turnBack)
+            Recording rec, PlacementPlan plan, LoopTurnBack turnBack)
         {
             if (plan.Source != PlacementSource.OrbitTail && plan.Source != PlacementSource.TailSlide)
                 return 0.0;
             if (!turnBack.IsActive)
                 return 0.0;
-            return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
-                rec, plan.Segment, isReplay: true, playbackUT: ut,
-                currentUT: ut + turnBack.ReplayOffsetSeconds, bodyFixedShiftSeconds: knobShiftSeconds);
+            return GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(
+                rec, plan.Segment, turnBack.ReplayOffsetSeconds, turnBack);
         }
 
         /// <summary>The refusal's log and caller reason string. Pure.</summary>
@@ -525,7 +526,7 @@ namespace Parsek
                     GhostPlaybackLogic.LoopTurnBackDegrees(
                         shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
             GhostPlaybackLogic.TailPlanetTurn tailTurn =
-                ResolveLiveTailTurn(rec, plan, ut, bodyFixedShiftSeconds, turnBack, body);
+                ResolveLiveTailTurn(rec, plan, ut, turnBack, body);
             Vector3d world;
             switch (plan.Source)
             {
@@ -562,10 +563,10 @@ namespace Parsek
         /// from the body this frame; inactive (the identity) for every other placement.
         /// </summary>
         internal GhostPlaybackLogic.TailPlanetTurn ResolveLiveTailTurn(
-            Recording rec, PlacementPlan plan, double ut, double knobShiftSeconds,
+            Recording rec, PlacementPlan plan, double ut,
             LoopTurnBack turnBack, CelestialBody body)
         {
-            double turnSeconds = ResolveTailTurnSeconds(rec, plan, ut, knobShiftSeconds, turnBack);
+            double turnSeconds = ResolveTailTurnSeconds(rec, plan, turnBack);
             if (turnSeconds == 0.0)
                 return default(GhostPlaybackLogic.TailPlanetTurn);
             GhostPlaybackLogic.TailPlanetTurn turn;

@@ -135,15 +135,17 @@ namespace Parsek.Tests
 
             // Drawn at 250 while the live clock reads 7450: offset 7200 s; the planet turn is the
             // drawn UT minus the live UT, the argument flight and the Space Center pass.
-            double seconds = GhostMapPlacementResolver.ResolveTailTurnSeconds(rec, tail, 250.0, 0.0, Loop(7200.0));
+            double seconds = GhostMapPlacementResolver.ResolveTailTurnSeconds(rec, tail, Loop(7200.0));
             Assert.Equal(-7200.0, seconds, 6);
             Assert.Equal(GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                     rec, tail.Segment, isReplay: true, playbackUT: 250.0, currentUT: 7450.0),
                 seconds, 6);
 
-            // The phasing knob the samples use is carried, as the flight positioner carries it.
-            Assert.Equal(-7150.0,
-                GhostMapPlacementResolver.ResolveTailTurnSeconds(rec, tail, 250.0, 50.0, Loop(7200.0)), 6);
+            // The same turn every map conic of the tail takes (option B): one shared function, and
+            // no phasing knob (the map's body-fixed shift on a fall's own body is 0).
+            Assert.Equal(GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(
+                    rec, tail.Segment, 7200.0, Loop(7200.0)),
+                seconds, 6);
         }
 
         [Fact]
@@ -153,7 +155,7 @@ namespace Parsek.Tests
             GhostMapPlacementResolver.PlacementPlan slide = PlanAt(late, 250.0);
             Assert.Equal(GhostMapPlacementResolver.PlacementSource.TailSlide, slide.Source);
             Assert.Equal(-7200.0,
-                GhostMapPlacementResolver.ResolveTailTurnSeconds(late, slide, 250.0, 0.0, Loop(7200.0)), 6);
+                GhostMapPlacementResolver.ResolveTailTurnSeconds(late, slide, Loop(7200.0)), 6);
         }
 
         [Fact]
@@ -164,24 +166,24 @@ namespace Parsek.Tests
 
             // Outside a loop (no turn-back bodies), a zero offset, an offset under the dust floor.
             Assert.Equal(0.0, GhostMapPlacementResolver.ResolveTailTurnSeconds(
-                rec, tail, 250.0, 0.0, default(LoopTurnBack)));
+                rec, tail, default(LoopTurnBack)));
             Assert.Equal(0.0, GhostMapPlacementResolver.ResolveTailTurnSeconds(
-                rec, tail, 250.0, 0.0, new LoopTurnBack(7200.0, null)));
+                rec, tail, new LoopTurnBack(7200.0, null)));
             Assert.Equal(0.0, GhostMapPlacementResolver.ResolveTailTurnSeconds(
-                rec, tail, 250.0, 0.0, Loop(0.0)));
+                rec, tail, Loop(0.0)));
             Assert.Equal(0.0, GhostMapPlacementResolver.ResolveTailTurnSeconds(
-                rec, tail, 250.0, 0.0, Loop(1e-4)));
+                rec, tail, Loop(1e-4)));
 
             // An orbiting tail is never turned.
             Recording orbiting = Crash(TerminalState.Orbiting);
             Assert.Equal(0.0, GhostMapPlacementResolver.ResolveTailTurnSeconds(
-                orbiting, PlanAt(orbiting, 250.0), 250.0, 0.0, Loop(7200.0)));
+                orbiting, PlanAt(orbiting, 250.0), Loop(7200.0)));
 
             // A sample placement keeps its own shift rule.
             GhostMapPlacementResolver.PlacementPlan samples = PlanAt(rec, 195.0);
             Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, samples.Source);
             Assert.Equal(0.0, GhostMapPlacementResolver.ResolveTailTurnSeconds(
-                rec, samples, 195.0, 0.0, Loop(7200.0)));
+                rec, samples, Loop(7200.0)));
         }
 
         [Fact]
@@ -218,7 +220,7 @@ namespace Parsek.Tests
             CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, KerbinMu);
 
             GhostPlaybackLogic.TailPlanetTurn turn = resolver.ResolveLiveTailTurn(
-                rec, PlanAt(rec, 250.0), 250.0, 0.0, Loop(1000.0), kerbin);
+                rec, PlanAt(rec, 250.0), 250.0, Loop(1000.0), kerbin);
 
             // Drawn minus live is -1000 s, which the fake planet maps to the equator probe at
             // +10 degrees: the tail turns east, with the planet.
@@ -244,13 +246,13 @@ namespace Parsek.Tests
             Recording orbiting = Crash(TerminalState.Orbiting);
 
             Assert.False(resolver.ResolveLiveTailTurn(
-                crash, PlanAt(crash, 250.0), 250.0, 0.0, default(LoopTurnBack), kerbin).Active);
+                crash, PlanAt(crash, 250.0), 250.0, default(LoopTurnBack), kerbin).Active);
             Assert.False(resolver.ResolveLiveTailTurn(
-                crash, PlanAt(crash, 250.0), 250.0, 0.0, Loop(0.0), kerbin).Active);
+                crash, PlanAt(crash, 250.0), 250.0, Loop(0.0), kerbin).Active);
             Assert.False(resolver.ResolveLiveTailTurn(
-                orbiting, PlanAt(orbiting, 250.0), 250.0, 0.0, Loop(1000.0), kerbin).Active);
+                orbiting, PlanAt(orbiting, 250.0), 250.0, Loop(1000.0), kerbin).Active);
             Assert.False(resolver.ResolveLiveTailTurn(
-                crash, PlanAt(crash, 195.0), 195.0, 0.0, Loop(1000.0), kerbin).Active);
+                crash, PlanAt(crash, 195.0), 195.0, Loop(1000.0), kerbin).Active);
             Assert.Empty(requested);
             Assert.DoesNotContain(logLines, l => l.Contains("loop tail turned with the planet"));
 
@@ -322,7 +324,7 @@ namespace Parsek.Tests
             string body = MethodBody(resolver, "internal bool TryResolve(");
             string compact = System.Text.RegularExpressions.Regex.Replace(body, @"\s+", " ");
 
-            Assert.Contains("ResolveLiveTailTurn(rec, plan, ut, bodyFixedShiftSeconds, turnBack, body)", compact);
+            Assert.Contains("ResolveLiveTailTurn(rec, plan, ut, turnBack, body)", compact);
             int tailCase = compact.IndexOf("case PlacementSource.OrbitTail:", StringComparison.Ordinal);
             int slideCase = compact.IndexOf("case PlacementSource.TailSlide:", StringComparison.Ordinal);
             Assert.True(tailCase >= 0 && slideCase > tailCase);
@@ -333,7 +335,10 @@ namespace Parsek.Tests
             Assert.Contains("shiftSeconds, out world, tailTurn)", slide);
 
             string live = MethodBody(resolver, "internal GhostPlaybackLogic.TailPlanetTurn ResolveLiveTailTurn(");
-            Assert.Contains("ResolveTailTurnSeconds(rec, plan, ut, knobShiftSeconds, turnBack)", live);
+            Assert.Contains("ResolveTailTurnSeconds(rec, plan, turnBack)", live);
+            string decide = MethodBody(resolver, "internal static double ResolveTailTurnSeconds(");
+            Assert.Contains("GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(", decide);
+            Assert.DoesNotContain("knob", decide);
             Assert.Contains("GhostPlaybackLogic.TryResolveTailPlanetTurn(body, turnSeconds, out turn)", live);
 
             string tailPosition = ReadSource("Source", "Parsek", "Ghost", "GhostPlaybackLogic.TailPosition.cs");

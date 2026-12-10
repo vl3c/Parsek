@@ -1283,10 +1283,12 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # It moved 2567 -> 2688 (and the unaccounted-drawn-recording pointer 544 -> 561)
     # on 2026-12-08: the Placed icon-teleport motion check of map icons step 6b
     # landed above both.
+    # It moved 2688 -> 2703 on 2026-12-10: the R4b turned references of the
+    # probe's parity lenses (todo LOOP-FALL-KSC-TS-SINGLE-COPY option B) landed above it.
     # The factory-parity guard moved 737 -> 757 on 2026-12-08: the chain signature
     # key struct of todo MAP-ICON-FRAME-COST landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:757"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2688"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2703"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS

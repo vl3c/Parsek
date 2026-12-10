@@ -702,7 +702,7 @@ namespace Parsek
                 // bounds so GhostOrbitIconDrivePatch drives the OrbitDriver at effUT = liveUT - shift
                 // every frame (slice i: the per-pid ghostOrbitEpochShift IS the phase, NOT an
                 // instanceKey). Mirrors the per-index segment contract (ApplyOrbitToVessel).
-                ApplyOrbitToVessel(vessel, segment, logContext, loopEpochShiftSeconds);
+                ApplyOrbitToVessel(vessel, segment, logContext, loopEpochShiftSeconds, rec);
             }
             else
             {

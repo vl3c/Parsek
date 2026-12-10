@@ -1,0 +1,152 @@
+schema = 1
+id = "LF-5-map-fall-conic-turns"
+tier = "operator"
+# =====================================================================================
+# LF-5: A LOOPED MISSION'S STAGE ON A SUBORBITAL ARC ABOVE THE ATMOSPHERE: ITS MAP CONIC
+# TURNS WITH THE PLANET, ON THE FLIGHT MAP AND IN THE TRACKING STATION.
+# AUTHORED 2026-12-10, NEVER FLOWN. Every pin is predicted from the code.
+# =====================================================================================
+#
+# WHAT IT PROVES (todo LOOP-FALL-KSC-TS-SINGLE-COPY, option B). A loop replay of a predicted
+# path that ends on the ground is turned with the planet (owner ruling R4b) in flight, at the
+# Space Center and by the plain map markers (option A). Above the atmosphere the map draws
+# that path as a conic (the map vessel's stock line and icon, the polyline's forward arcs);
+# those conics now seed from a copy of the segment whose node longitude is shifted with the
+# planet (`GhostPlaybackLogic.TurnMapTailSegment`), and every turned seed prints the
+# grep-stable line `Map conic turned with the planet (R4b loop tail): site=<seed site> ...`
+# (Verbose, rate-limited per site and recording). The lane requires that line in the flight
+# map window and in the Tracking Station window, and forbids the tracer's `icon-jump`
+# (mapRenderTracing armed): the turned conic must not throw the icon off its own line.
+#
+# THE HOST AND THE RECORDING: ASR-4's, verbatim up to the commit (`graze-low-probe-stack`:
+# the crewed Kerbal X at apoapsis of a 106 x 15 km Kerbin orbit at UT 416.9; the probe core
+# is decoupled and committed while it coasts; it ends Destroyed on its predicted first
+# pass, one predicted segment about 885 s long reaching its 15 km periapsis, measured on
+# `2026-11-21_1843`). Its periapsis is above the ground, so the stock conic owns the whole
+# coast and the map vessel shows it; the coast is above the atmosphere until about UT 1000,
+# so the map and Tracking Station windows below (UT 430 to 700) see it on its conic.
+# The probe is a controlled child, not debris, so the map and the Tracking Station draw it
+# (spent debris stays hidden there, owner ruling 2026-11-18).
+#
+# THE LOOP: armed in flight right after the commit (MissionConfig is FLIGHT-only, LF-4's
+# first flight), 60 s by seconds. A launch every 60 s from the recording's start puts several
+# replays of the probe's coast in the air at once, each drawn 60 s x k behind the live clock,
+# which is the replay offset the turn reads.
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - no `Map conic turned` line at all: read the `MissionLoopUnit:` line (members, unit,
+#     cadence, fallMembers) and `[GhostMap]` map-presence lines for the probe's recording;
+#     a loop copy whose seed source is a state vector or a terminal orbit never builds from
+#     the segment and so never turns (only the Segment / EndpointTail sources do).
+#   - the line present only with `site=director-drive`: expected (the Director re-seeds
+#     every FixedUpdate); `apply-orbit` / `creation-orbit` print on a reseed or a build.
+#   - the Tracking Station window has none: read `TS Mission loop units rebuilt` (its
+#     `fallCopies=True`) and `TS overlap per-instance markers` for the probe's recording.
+#   - `icon-jump` on the probe's pid at a cycle rollover: compare against the same frame of
+#     a run on the build before this change; a rollover re-seed that already jumped is not
+#     new, a jump by the turn's angle is.
+#   - the real probe still in the save: a predicted tail ghost hides behind its real vessel
+#     (owner ruling Q1b) for the first run only; the loop copies draw.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) ASR-4's flight is
+# reused step for step; (2) explicit-UT WarpToUT waits only; (3) the dwells are 170 s and
+# 100 s of game time at 10x; (4) n/a; (5) n/a; (6) deterministic seam steps, a refused verb
+# fails the run, retry `once` while unflown; (7) recordings 2..3 as ASR-4, tightened after
+# the first flight; (8) operator until flown; (9) flight_efficiency.py after the first green
+# flight.
+# =====================================================================================
+description = "Todo LOOP-FALL-KSC-TS-SINGLE-COPY option B: on graze-low-probe-stack the probe core is decoupled at apoapsis of a 106 x 15 km Kerbin orbit and committed while it coasts (ASR-4's recording; it ends Destroyed on its predicted pass); the mission is looped at 60 s in flight and watched in map view, then in the Tracking Station, above the atmosphere. The loop copies' map conics are seeded turned with the planet (the `Map conic turned with the planet` line in both windows) and the map tracer reports no icon-jump."
+instanceProfile = "stock-minimal"
+tags = ["LF", "LF-5", "loop-playback", "predicted-tail", "controlled-child", "scene-map",
+        "scene-ts", "kerbin", "sandbox", "pending-flight", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/graze-low-probe-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "mapRenderTracing", value = "true" },    expect = "OK" },
+
+  # ---- ASR-4's recording: the probe decoupled at apoapsis, committed while it coasts ----
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  { cmd = "PartAction",        args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "430", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "CommitTree",                                                                 expect = "OK", budget = 120 },
+  { cmd = "ListHandles",       args = { kind = "committed" }, label = "c0",             expect = "OK" },
+
+  # ---- the loop, armed in flight ----
+  { cmd = "MissionConfig",     args = { tree = "${c0.rec0tree}", loop = "true", unit = "sec", intervalSeconds = "60" }, expect = "OK" },
+
+  # ---- the flight map: several replays of the coast above the atmosphere ----
+  { cmd = "EnterMapView",                                                               expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "lf5-map" },                            expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "600", maxRate = "10" },                   expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "lf5-map-end" },                        expect = "OK" },
+  { cmd = "ExitMapView",                                                                expect = "OK" },
+
+  # ---- the Tracking Station: the same loop, the coast still above the atmosphere ----
+  { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "lf5-ts" },                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "700", maxRate = "10" },                   expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "lf5-ts-end" },                         expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D6  = ["basic-playback"]
+D11 = ["whole-mission-loop"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-map", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+# Every pin predicted from the code, none measured.
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "committree committed=true",
+  "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed ",
+  "MissionLoopUnit: [^\\r\\n]*unit=Sec cadence=60 ",
+  # THE FLIGHT MAP: a loop copy's conic is seeded turned with the planet.
+  "MISSIONMARK label=lf5-map(?:(?!MISSIONMARK label=lf5-map-end)[\\s\\S])*?\\[GhostMap\\] Map conic turned with the planet \\(R4b loop tail\\): site=(?:apply-orbit|creation-orbit|director-drive|forward-arc) rec=\\S+ body=Kerbin (?:(?!MISSIONMARK label=lf5-map-end)[\\s\\S])*?MISSIONMARK label=lf5-map-end",
+  # THE TRACKING STATION: the same.
+  "MISSIONMARK label=lf5-ts(?:(?!MISSIONMARK label=lf5-ts-end)[\\s\\S])*?\\[GhostMap\\] Map conic turned with the planet \\(R4b loop tail\\): site=(?:apply-orbit|creation-orbit|director-drive|forward-arc) rec=\\S+ body=Kerbin (?:(?!MISSIONMARK label=lf5-ts-end)[\\s\\S])*?MISSIONMARK label=lf5-ts-end",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig error",
+  # The map tracer: an icon thrown off its own (turned) orbit.
+  "icon-jump",
+]
+
+# REPORT-ONLY (gating absent): ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Destroyed = { min = 1, max = 1 }, SubOrbital = { min = 1, max = 1 } }
+
+[expectations.rewind]
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# ASR-4's budget (1800) plus a scene change and 270 s of game time at 10x.
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

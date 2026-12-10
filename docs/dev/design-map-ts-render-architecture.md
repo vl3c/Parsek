@@ -1673,7 +1673,15 @@ anchor, attitude and surface velocity turn together, and a turned pose re-applie
 Flight mesh (loop states only, `state.loopCycleIndex >= 0`) and the KSC ghost. On the map and in
 the Tracking Station (read 2026-12-10, todo LOOP-FALL-KSC-TS-SINGLE-COPY): the polyline draws a
 ground-reaching predicted conic as body-fixed points sampled at their own instants, so a looped
-fall below the atmosphere and the icon placed on its head are already turned, and the placement
-resolver's orbit-tail and slide placements (plain markers, icon fallback) turn by the same rule
-(`GhostMapPlacementResolver.ResolveTailTurnSeconds`, 2026-12-10); the map vessel's conic (a coast
-above the atmosphere) and its forward arc are not. Orbiting tails are unchanged.
+fall below the atmosphere and the icon placed on its head are already turned. Every display
+`Orbit` the map builds from such a segment (the map vessel's reseed `ApplyOrbitToVessel` and
+creation orbit, the Director drive before `StockConicTreatment.SeedAndDriveLive`, the polyline's
+forward arcs, bridge samples and conic anchor seams, the probe references) seeds from
+`GhostPlaybackLogic.TurnMapTailSegment`: a copy whose node longitude is shifted like a body-fixed
+longitude (`ShiftLongitudeDegrees(LAN, drawnUT - liveUT)`), which is the same rigid turn about the
+spin axis, and the placement resolver's orbit-tail and slide placements (plain markers, icon
+fallback) take the same turn (`ResolveMapTailPlanetTurnSeconds`, 2026-12-10, options A and B).
+The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds`, the loop
+turn-back alone, 0 on a fall's own body), never the phasing knob, so the conics, the markers and
+the polyline fill agree (todo LOOP-MAP-POLYLINE-PHASING-KNOB for the knob). Stored segments,
+seeds and every identity comparison stay raw. Orbiting tails are unchanged.
