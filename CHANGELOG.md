@@ -118,6 +118,9 @@ Not released yet.
 
 ### Fixed
 
+- **A ship an older recorded flight docked to or boarded is a ghost after a rewind** to before it,
+  even when that flight later ended recovered or lost. (SEALED-FATE-RULINGS-2026-11-30)
+
 - **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
   or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
 
