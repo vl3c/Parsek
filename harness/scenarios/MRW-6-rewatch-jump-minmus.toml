@@ -36,7 +36,7 @@ id = "MRW-6-rewatch-jump-minmus"
 #      Minmus SOI across the transfer coast; on to the Minmus orbit's burns, skipping the
 #      capture burn and about 5.9 days of game time; and to the touchdown, skipping the Descent
 #      phase row. Each arrives at 1x under 1 s from its target, the far watch still following.
-#   3. A running jump stops on the row's `x` (`op=jumpstop`, reason profile-stop): a jump to the
+#   3. A running jump stops on the row's `1x` (`op=jumpstop`, reason profile-stop): a jump to the
 #      touchdown started across the 5.9 day coast (`await=start` answers once it runs above 1x)
 #      is stopped, and time warp goes back to 1x (`Jump cancelled reason=profile-stop ... time
 #      warp back to 1x`); the next jump starts from where it stopped.

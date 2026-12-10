@@ -502,13 +502,20 @@ namespace Parsek
             // margins), like the Missions window's Watch and Warp to... buttons (owner,
             // 2026-12-02 20:43Z: "use the default button height for >>> for consistency");
             // only the horizontal margin is zeroed, as there, so the column is its width.
+            // The label sits in the middle of the button (owner, 2026-12-10): MiddleCenter
+            // centres it inside the padded rect, so the horizontal padding is made even and
+            // the horizontal content offset zeroed; a skin with uneven sides would push it off.
             GUIStyle skinButton = GUI.skin.button;
+            int sidePadding = CenteredSidePadding(skinButton.padding.left, skinButton.padding.right);
             jumpButtonStyle = new GUIStyle(skinButton)
             {
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
                 clipping = TextClipping.Clip,
                 margin = new RectOffset(0, 0, skinButton.margin.top, skinButton.margin.bottom),
+                padding = new RectOffset(sidePadding, sidePadding,
+                    skinButton.padding.top, skinButton.padding.bottom),
+                contentOffset = new Vector2(0f, skinButton.contentOffset.y),
             };
             jumpColumnWidth = MeasureJumpColumnWidth(parentUI.GetColumnHeaderStyle(), jumpButtonStyle);
         }
@@ -528,6 +535,13 @@ namespace Parsek
                 widest = Mathf.Max(widest, button.CalcSize(new GUIContent(RewatchJumpRows.CellTargetLabel)).x);
             }
             return ResolveJumpColumnWidth(widest);
+        }
+
+        /// <summary>The jump button's padding on each side: the larger of the skin's left and
+        /// right padding, never negative, so the label's centre is the button's (pure).</summary>
+        internal static int CenteredSidePadding(int skinLeft, int skinRight)
+        {
+            return Math.Max(0, Math.Max(skinLeft, skinRight));
         }
 
         /// <summary>The column width for a measured content width (pure: the floor and the slack).</summary>

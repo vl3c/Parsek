@@ -165,10 +165,11 @@ namespace Parsek.Tests
         public void JumpColumn_IsHeadedWarpTo_WithTripleChevronButtons()
         {
             // Owner 2026-12-02: the column reads "Warp to..." (the Missions window's own warp
-            // wording) and its buttons read ">>>"; the running jump's stop stays "x".
+            // wording) and its buttons read ">>>"; the running jump's stop reads "1x" (owner
+            // 2026-12-10: it says the press drops the warp to 1x).
             Assert.Equal("Warp to...", MissionProfileWindowUI.JumpColumnHeader);
             Assert.Equal(">>>", RewatchJumpRows.CellAheadLabel);
-            Assert.Equal("x", RewatchJumpRows.CellTargetLabel);
+            Assert.Equal("1x", RewatchJumpRows.CellTargetLabel);
         }
 
         [Theory]
@@ -187,6 +188,19 @@ namespace Parsek.Tests
             Assert.Equal(expected, MissionProfileWindowUI.ResolveJumpColumnWidth(measured));
             if (!float.IsNaN(measured) && measured > 0f)
                 Assert.True(MissionProfileWindowUI.ResolveJumpColumnWidth(measured) >= measured);
+        }
+
+        // catches: the jump button's label drawn off centre when the skin pads one side more
+        // than the other (owner 2026-12-10: the label sits in the middle of the button).
+        [Theory]
+        [InlineData(6, 6, 6)]
+        [InlineData(4, 10, 10)]
+        [InlineData(10, 4, 10)]
+        [InlineData(0, 0, 0)]
+        [InlineData(-3, -1, 0)]
+        public void JumpButtonSidePadding_IsEvenOnBothSides(int left, int right, int expected)
+        {
+            Assert.Equal(expected, MissionProfileWindowUI.CenteredSidePadding(left, right));
         }
 
         [Fact]

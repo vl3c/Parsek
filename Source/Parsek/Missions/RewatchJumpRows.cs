@@ -69,7 +69,8 @@ namespace Parsek
         internal const double MinAheadSeconds = 2.0;
 
         internal const string CellAheadLabel = ">>>";
-        internal const string CellTargetLabel = "x";
+        // "1x", not a bare "x": pressing it drops the warp to 1x (owner, 2026-12-10).
+        internal const string CellTargetLabel = "1x";
         internal const string AheadTooltip = "Warp to this moment (arrives 10 s before it)";
         internal const string AheadArrivalTooltip = "Warp to this moment (arrives 30 s before it)";
         internal const string TargetTooltip = "Warping here now. Press to stop the warp";

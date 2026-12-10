@@ -18,6 +18,8 @@ Not released yet.
   to target from. (REWATCH-GHOST-MENU-NO-TARGET)
 - **In a rewatch [ and ] step to the next / previous vessel of the mission**; W does nothing, and
   you leave through the Esc menu, which asks first. (REWATCH-KEYS-STEP-ESC-LEAVES)
+- **The Profile's stop button for a running rewatch warp reads 1x,** centred, so it says the press
+  drops the warp back to 1x.
 
 ### Changed
 
