@@ -115,8 +115,6 @@ Not released yet.
   list only controllable vessels. (DEBRIS-APPEAR-NO-TOAST)
 - **Fast-forward and warp messages give the jump in years, days, hours and minutes,** not a
   long count of seconds, on the game's calendar.
-- **A looped mission that docks with your station logs where it meets the station** and whether
-  the station still passes there; play is unchanged. (LOOPED-DOCK-LIVE-STATION)
 
 ### Fixed
 
