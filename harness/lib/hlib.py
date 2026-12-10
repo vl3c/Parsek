@@ -12471,6 +12471,41 @@ UNITY_QUIT_MARKERS: Tuple[str, ...] = (
 # figures (parsekFrames, its site, afterQuit) and ``uncounted``, so ``total`` and every
 # armed ``maxTotal`` are unchanged by construction.
 UNITY_EXC_RECORD = re.compile(r"^\[EXC\s+\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\]")
+# KNOWN THIRD-PARTY STACKS. A named allowance for one exact third-party stack that has
+# been measured as the other mod's own race, never something Parsek drives. An entry is
+# (todo id, header regex, throw-site regex, required frame regexes): a counted occurrence
+# matches when its header line matches, its throw site (the first non-transparent frame,
+# as for ``parsek_throw_site``) matches, every required frame is in its block, and the
+# block holds NO Parsek frame. A match is counted and reported as ``known_third_party``
+# (keyed by id in ``known_third_party_sites``) and ``maxTotal`` does not count it; it
+# never touches ``maxParsekFrames`` / ``maxParsekThrowSite``. Add an entry only with a
+# filed todo and an archive count; never one whose stack can carry a Parsek frame.
+# MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE: MechJeb's node executor asks its stage stats for a
+# burn time and MechJebLib's fuel-flow BackgroundJob.StartJob throws an NRE (45 of 8364
+# archived runs, July to December 2026, on lanes from B6 to V1; zero Parsek frames).
+UNITY_KNOWN_THIRD_PARTY_STACKS: Tuple[Tuple[str, "re.Pattern", "re.Pattern",
+                                            Tuple["re.Pattern", ...]], ...] = (
+    ("MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE",
+     re.compile(r"MechJeb module MechJebModule\w+ threw an exception in \w+: "
+                r"System\.NullReferenceException\b"),
+     re.compile(r"^\s*(?:at\s+)?MechJebLib\.Utils\.BackgroundJob`1\[T\][.:]StartJob\b"),
+     (re.compile(r"^\s*(?:at\s+)?MechJebLibBindings\.FuelFlowSimulation\.SimVesselManager"
+                 r"[.:]StartFuelFlowSimulationJob\b"),)),
+)
+
+
+def _match_known_third_party(header: str, throw_frame: Optional[str],
+                             frames: List[str]) -> Optional[str]:
+    """The id of the ``UNITY_KNOWN_THIRD_PARTY_STACKS`` entry a Parsek-free counted
+    block matches, else None (pure)."""
+    if throw_frame is None:
+        return None
+    for name, head_re, throw_re, required in UNITY_KNOWN_THIRD_PARTY_STACKS:
+        if head_re.search(header) is None or throw_re.match(throw_frame) is None:
+            continue
+        if all(any(r.match(f) is not None for f in frames) for r in required):
+            return name
+    return None
 UNITY_EVENT_HANDLER_EXCEPTION = re.compile(r"Exception handling event .*:\s*[\w.`+]*Exception\b")
 
 
@@ -12494,6 +12529,10 @@ class UnityStackScan:
     (counted patterns only, never a frames-only opener) logged after the first quit
     marker in a block with no Parsek frame: stock or third-party scene teardown after
     Parsek asked to quit, which an armed ``maxTotal`` does not count.
+    ``known_third_party`` is the part of ``counts`` (before the quit marker; after it the
+    block is already ``after_quit_frameless``) whose Parsek-free block matches an entry
+    of ``UNITY_KNOWN_THIRD_PARTY_STACKS``, keyed by entry id in
+    ``known_third_party_sites``; an armed ``maxTotal`` does not count it either.
     """
     counts: Dict[str, int]
     parsek_frames: int = 0
@@ -12505,6 +12544,8 @@ class UnityStackScan:
     parsek_caller: int = 0
     parsek_throw_site_sites: Dict[str, int] = field(default_factory=dict)
     after_quit_frameless: int = 0
+    known_third_party: int = 0
+    known_third_party_sites: Dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -12532,6 +12573,8 @@ class UnityExceptionResult:
     max_parsek_throw_site: Optional[int] = None
     parsek_throw_site_sites: Dict[str, int] = field(default_factory=dict)
     after_quit_frameless: Optional[int] = None
+    known_third_party: Optional[int] = None
+    known_third_party_sites: Dict[str, int] = field(default_factory=dict)
 
 
 def _normalize_parsek_frame(raw: str) -> str:
@@ -12562,6 +12605,8 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
     handler that threw reads as a throw site, and a stock handler reads as neither (its
     ``[EXC]`` twin carries any Parsek caller). A block with no frame line (a truncated
     stack) has no throw site and, having no Parsek frame either, counts in neither.
+    A counted, Parsek-free block before the quit marker that matches an entry of
+    ``UNITY_KNOWN_THIRD_PARTY_STACKS`` counts toward ``known_third_party``.
     """
     counts: Dict[str, int] = {name: 0 for name, _ in UNITY_EXCEPTION_PATTERNS}
     sites: Dict[str, int] = {}
@@ -12570,6 +12615,8 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
     parsek_throw_site = 0
     after_quit = 0
     after_quit_frameless = 0
+    known_third_party = 0
+    known_sites: Dict[str, int] = {}
     quit_seen = False
     uncounted = 0
     open_weight = 0          # pattern hits (1 for frames-only) of the open block
@@ -12578,13 +12625,22 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
     open_site: Optional[str] = None
     open_throw_seen = False  # the block's throw-site frame line has been read
     open_throw_site: Optional[str] = None   # that frame, when it is a Parsek frame
+    open_header = ""         # the open block's header line
+    open_throw_frame: Optional[str] = None  # the throw-site frame line, any assembly
+    open_frames: List[str] = []             # the open block's frame lines
 
     def close_block() -> None:
         nonlocal parsek_frames, parsek_throw_site, open_weight, open_site
         nonlocal open_throw_seen, open_throw_site, after_quit_frameless
-        nonlocal open_counted, open_after_quit
+        nonlocal open_counted, open_after_quit, known_third_party
+        nonlocal open_header, open_throw_frame, open_frames
         if open_weight and open_site is None and open_counted and open_after_quit:
             after_quit_frameless += open_weight
+        elif open_weight and open_site is None and open_counted:
+            known = _match_known_third_party(open_header, open_throw_frame, open_frames)
+            if known is not None:
+                known_third_party += open_weight
+                known_sites[known] = known_sites.get(known, 0) + open_weight
         if open_weight and open_site is not None:
             parsek_frames += open_weight
             sites[open_site] = sites.get(open_site, 0) + open_weight
@@ -12597,6 +12653,9 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
         open_throw_site = None
         open_counted = False
         open_after_quit = False
+        open_header = ""
+        open_throw_frame = None
+        open_frames = []
 
     for line in (log_text or "").splitlines():
         if "[Parsek]" in line:
@@ -12619,6 +12678,7 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
             open_weight = hits
             open_counted = counted
             open_after_quit = quit_seen
+            open_header = line
             if quit_seen:
                 after_quit += hits
             continue
@@ -12630,17 +12690,21 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
         m = UNITY_PARSEK_FRAME.match(line)
         if open_site is None and m is not None:
             open_site = _normalize_parsek_frame(m.group(1))
-        if not open_throw_seen and UNITY_STACK_FRAME.match(line) is not None:
+        is_frame = UNITY_STACK_FRAME.match(line) is not None
+        if is_frame:
+            open_frames.append(line)
+        if not open_throw_seen and is_frame:
             if UNITY_LOG_SITE_STOP_FRAME.match(line) is not None:
                 open_throw_seen = True       # engine throw site; the rest is the log site
             elif UNITY_THROW_SITE_TRANSPARENT_FRAME.match(line) is None:
                 open_throw_seen = True
+                open_throw_frame = line
                 if m is not None:
                     open_throw_site = _normalize_parsek_frame(m.group(1))
     close_block()
     return UnityStackScan(counts, parsek_frames, after_quit, quit_seen, sites, uncounted,
                           parsek_throw_site, parsek_frames - parsek_throw_site, throw_sites,
-                          after_quit_frameless)
+                          after_quit_frameless, known_third_party, known_sites)
 
 
 def scan_unity_exceptions(log_text: Optional[str]) -> Dict[str, int]:
@@ -12683,6 +12747,9 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
     ``OnDestroy``; todo L2-AFTER-QUIT-STOCK-NRE), so a zero ceiling stays a zero for the
     flight. ``total`` and ``counts`` still report every line, and an after-quit
     exception WITH a Parsek frame still counts (and feeds ``maxParsekFrames``).
+    It likewise does not count ``stacks.known_third_party`` (a named third-party stack
+    with no Parsek frame, ``UNITY_KNOWN_THIRD_PARTY_STACKS``), still reported in
+    ``total``.
 
     ``maxParsekFrames`` or ``maxParsekThrowSite`` armed with no ``stacks`` passed is
     FAIL-CLOSED ("unmeasured"): a ceiling that silently read as PASS because nobody
@@ -12698,7 +12765,9 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
     pc = stacks.parsek_caller if stacks is not None else None
     ts_sites = dict(stacks.parsek_throw_site_sites) if stacks is not None else {}
     aqf = stacks.after_quit_frameless if stacks is not None else None
-    gated_total = total - (aqf or 0)
+    ktp = stacks.known_third_party if stacks is not None else None
+    ktp_sites = dict(stacks.known_third_party_sites) if stacks is not None else {}
+    gated_total = total - (aqf or 0) - (ktp or 0)
 
     def _armed(key: str) -> Optional[int]:
         raw = block.get(key) if isinstance(block, dict) else None
@@ -12712,12 +12781,15 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
     if max_total is None and max_pf is None and max_pts is None:
         return UnityExceptionResult(UNITY_EXCEPTIONS_STATUS_REPORT, False, total, counts,
                                     None, tuple(), pf, aq, None, sites, pts, pc, None,
-                                    ts_sites, aqf)
+                                    ts_sites, aqf, ktp, ktp_sites)
     mismatches: List[str] = []
     if max_total is not None and gated_total > max_total:
         breakdown = ", ".join("%s=%d" % (n, counts.get(n, 0))
                               for n, _ in UNITY_EXCEPTION_PATTERNS if counts.get(n, 0))
         excluded = (" less %d frameless after quit" % aqf) if aqf else ""
+        if ktp:
+            excluded += " less %d known third-party (%s)" % (
+                ktp, ", ".join("%s=%d" % (k, ktp_sites[k]) for k in sorted(ktp_sites)))
         mismatches.append("unityExceptions.total %d%s > maxTotal %d (%s)"
                           % (gated_total, excluded, max_total, breakdown))
     if max_pf is not None:
@@ -12738,7 +12810,7 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
                               % (pts, max_pts, where))
     return UnityExceptionResult("FAIL" if mismatches else "PASS", True, total, counts,
                                 max_total, tuple(mismatches), pf, aq, max_pf, sites,
-                                pts, pc, max_pts, ts_sites, aqf)
+                                pts, pc, max_pts, ts_sites, aqf, ktp, ktp_sites)
 
 
 def validate_unity_exception_expectations(block: Optional[Dict]) -> List[str]:

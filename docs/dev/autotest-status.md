@@ -8101,6 +8101,17 @@ six publish or compare numbers the runner already measured.
     `UnityStackScanTests.PARSEK_EXC` (an `EnsureGhostOrbitRenderers` record) red on exactly `unityExceptions.parsekFrames 1 >
     maxParsekFrames 0 (Parsek.GhostMapPresence.EnsureGhostOrbitRenderers=1)`, and under the
     old `maxTotal = 3`-only block the same bytes PASS. Pinned in `ARMED_MAX_PARSEK_FRAMES`.
+    KNOWN THIRD-PARTY STACK ALLOWANCE 2026-12-10 (todo MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE):
+    `maxTotal` no longer counts a stack named in `hlib.UNITY_KNOWN_THIRD_PARTY_STACKS` when
+    its block has no Parsek frame. One entry: MechJeb's node executor NRE thrown at
+    `MechJebLib.Utils.BackgroundJob`1[T].StartJob` under
+    `SimVesselManager.StartFuelFlowSimulationJob` (45 of 8364 archived runs, 8 of them
+    PARSEK-FAIL). The row still reports it in `total` and as `knownThirdParty` /
+    `knownThirdPartySites`, and it never touches `maxParsekFrames` / `maxParsekThrowSite`.
+    Offline proof, no flight: V1's `2026-12-10_0010` KSP.log (the PARSEK-FAIL that filed it)
+    now PASSES its `maxTotal = 0` with `knownThirdParty=1`; the same stack with a Parsek
+    frame, another throw site, another exception class or the fuel-flow frame missing
+    still reds (`UnityStackScanTests`).
 
 12. ~~AN ORBITAL EVA RECORDS NOTHING~~ - **BOTH HALVES NOW CLOSED.** The PRODUCT
     defect was fixed 2026-08-01 and merged as `545e8099d` (PR #1408, branch
