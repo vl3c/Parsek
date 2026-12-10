@@ -1530,6 +1530,8 @@ namespace Parsek.Display
                 public double clipToUT;
             }
             private readonly List<BridgeLegCandidate> bridgeLegScratch = new List<BridgeLegCandidate>();
+            // Per chain-run member: does one of its legs hold the head (AddHeadLegBridgeCandidate)?
+            private readonly List<bool> headLegHoldsScratch = new List<bool>();
 
             // Flat UT-span projection of bridgeLegScratch (body + start/end UT) for the pure
             // intervening-continuation-leg predicate, rebuilt once per DecideSeamBridges call. Reusable
@@ -3628,49 +3630,20 @@ namespace Parsek.Display
                 // head-gated pass) is a candidate when it is body-fixed (an anchorable head leg is
                 // rotated onto the conic seam by the draw-time anchor, so it already connects).
                 //
-                // DESCENT TRIGGER: this head-leg block reads rec/set DIRECTLY (not chainRunMemberScratch),
-                // so a descent member reaching the forward pass as `rec` (it does during its Descent window:
-                // primaryRenders is true there) would add its body-fixed descent leg as a bridge candidate
-                // here and DecideSeamBridges would bridge INTO/OUT OF it. A descent member must be fully out
-                // of the run, so skip the head-leg block entirely for it - its descent line comes only from
-                // its own trigger-gated primary pass.
+                // DESCENT TRIGGER: a descent member reaching the forward pass as `rec` (it does during
+                // its Descent window: primaryRenders is true there) is not in chainRunMemberScratch and
+                // would otherwise add its body-fixed descent leg as a bridge candidate, and
+                // DecideSeamBridges would bridge INTO/OUT OF it. A descent member must be fully out of
+                // the run, so AddHeadLegBridgeCandidate adds nothing for it - its descent line comes
+                // only from its own trigger-gated primary pass.
                 bridgeLegScratch.Clear();
-                bool recIsDescentMember = IsDescentTriggerMember(recordingIndex, loopUnits);
-                bool recReaimLegFilter = TryResolveReaimedLegFilter(
-                    recordingIndex, rec, currentUT, loopUnits,
-                    out List<OrbitSegment> recReaimLegEffective, out string recReaimLegBody);
-                if (set.legs != null && !recIsDescentMember)
-                {
-                    for (int li = 0; li < set.legs.Length; li++)
-                    {
-                        var hl = set.legs[li];
-                        if (!ShouldDrawLegAtHeadUT(hl.startUT, hl.endUT, headUT)) continue;
-                        if (recReaimLegFilter
-                            && IsLegSupersededByReaimedConic(
-                                recReaimLegEffective, rec.OrbitSegments, recReaimLegBody,
-                                hl.bodyName, hl.startUT, hl.endUT))
-                            break;
-                        if (IsRunLegAnchorCandidate(rec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
-                            break;
-                        if (!WillLegDraw(hl.PointCount, true)) break;
-                        // The clip ApplyHeadLegClips gives this leg after the walk (none for the
-                        // boundary-overlap secondary, which stores no run answer).
-                        MapLegClip headBridgeClip = DecideRunLegClip(runWindow, true, hl.startUT, hl.endUT, headUT);
-                        bridgeLegScratch.Add(new BridgeLegCandidate
-                        {
-                            recordingId = rec.RecordingId,
-                            rec = rec,
-                            legIndex = li,
-                            startUT = hl.startUT,
-                            endUT = hl.endUT,
-                            bodyName = hl.bodyName,
-                            hasClip = !boundaryOverlapSecondary,
-                            clipFromUT = headBridgeClip.From,
-                            clipToUT = headBridgeClip.To,
-                        });
-                        break;
-                    }
-                }
+                // The head leg's member: the run's own recording when one of its legs holds the
+                // head, else the chain member that does (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE: a
+                // non-loop chain's run is driven by the first member the walk reaches, while the
+                // ghost may already ride a later piece's burn).
+                AddHeadLegBridgeCandidate(
+                    recordingIndex, rec, set, currentUT, headUT, loopUnits, runWindow,
+                    boundaryOverlapSecondary, surface, suppressedIds);
 
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
@@ -4400,6 +4373,119 @@ namespace Parsek.Display
                     }
                 }
                 return lookup.PieceOf(answer.Group, headOnConic, headConic);
+            }
+
+            /// <summary>
+            /// SEAM BRIDGE head-leg candidate (playtest 7, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE):
+            /// the body-fixed leg the icon rides is bridge-eligible on both sides (an anchorable head
+            /// leg is rotated onto its conic seam by the draw-time anchor and is left out). The leg is
+            /// read from the run's own recording when one of its legs holds the head; otherwise from
+            /// the chain member whose leg does (<see cref="ResolveHeadLegMember"/>). A non-loop chain's
+            /// run is driven by the first member the walk reaches, so once the ghost rides a later
+            /// piece (a burn cut into its own row) the leg it is on belongs to another member: read
+            /// only from the driver, that leg was never a candidate and the rotation gap between its
+            /// drawn end and the next conic showed with no bridge. A looped chain's driver is its
+            /// active member, which holds the head, so it reads as before. The boundary-overlap
+            /// secondary keeps its own recording only (it stores no run answer for the members).
+            /// A descent-trigger member is never a candidate: its line comes only from its own
+            /// trigger-gated primary pass.
+            /// </summary>
+            private void AddHeadLegBridgeCandidate(
+                int recordingIndex, Recording rec, LegPolylineSet set, double currentUT, double headUT,
+                GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,
+                bool boundaryOverlapSecondary, BodySurfaceProvider surface, HashSet<string> suppressedIds)
+            {
+                headLegHoldsScratch.Clear();
+                if (IsDescentTriggerMember(recordingIndex, loopUnits)) return;
+                // A looped chain's driver is its active member; its siblings are renderHidden (their
+                // legs do not draw), so only a non-loop chain hands the head leg to another member.
+                bool otherMembersEligible = !boundaryOverlapSecondary
+                    && (loopUnits == null || !loopUnits.IsMember(recordingIndex));
+                int driverMember = -1;
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                {
+                    var member = chainRunMemberScratch[mi];
+                    bool isDriver = ReferenceEquals(member.rec, rec);
+                    if (isDriver) driverMember = mi;
+                    bool holds = false;
+                    if (isDriver)
+                        holds = LegSetHoldsHead(set, headUT);
+                    else if (otherMembersEligible
+                        && ClassifyPolylineStaticSkip(member.rec, suppressedIds) == PolylineStaticSkipReason.None
+                        && member.rec.StartUT <= headUT && member.rec.EndUT >= headUT)
+                    {
+                        RefreshForRecording(member.rec, surface, liveGapSampler);
+                        holds = polylineCache.TryGetValue(member.rec.RecordingId, out var memberSet)
+                            && LegSetHoldsHead(memberSet, headUT);
+                    }
+                    headLegHoldsScratch.Add(holds);
+                }
+
+                int owner = ResolveHeadLegMember(driverMember, headLegHoldsScratch);
+                int ownerIndex;
+                Recording ownerRec;
+                LegPolylineSet ownerSet;
+                if (owner < 0 || owner == driverMember)
+                {
+                    // The driver's own legs (also the path when the driver is not a listed member).
+                    ownerIndex = recordingIndex;
+                    ownerRec = rec;
+                    ownerSet = set;
+                }
+                else
+                {
+                    ownerIndex = chainRunMemberScratch[owner].index;
+                    ownerRec = chainRunMemberScratch[owner].rec;
+                    if (!polylineCache.TryGetValue(ownerRec.RecordingId, out ownerSet)) return;
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-headmember." + rec.RecordingId,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge head leg on chain member: run={0} member={1} headUT={2:F1}",
+                            rec.RecordingId, ownerRec.RecordingId, headUT),
+                        5.0);
+                }
+
+                if (ownerSet.legs == null || IsDescentTriggerMember(ownerIndex, loopUnits)) return;
+                bool reaimLegFilter = TryResolveReaimedLegFilter(
+                    ownerIndex, ownerRec, currentUT, loopUnits,
+                    out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
+                for (int li = 0; li < ownerSet.legs.Length; li++)
+                {
+                    var hl = ownerSet.legs[li];
+                    if (!ShouldDrawLegAtHeadUT(hl.startUT, hl.endUT, headUT)) continue;
+                    if (reaimLegFilter
+                        && IsLegSupersededByReaimedConic(
+                            reaimLegEffective, ownerRec.OrbitSegments, reaimLegBody,
+                            hl.bodyName, hl.startUT, hl.endUT))
+                        break;
+                    if (IsRunLegAnchorCandidate(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
+                        break;
+                    if (!WillLegDraw(hl.PointCount, true)) break;
+                    // The clip ApplyHeadLegClips gives this leg after the walk (none for the
+                    // boundary-overlap secondary, which stores no run answer).
+                    MapLegClip headBridgeClip = DecideRunLegClip(runWindow, true, hl.startUT, hl.endUT, headUT);
+                    bridgeLegScratch.Add(new BridgeLegCandidate
+                    {
+                        recordingId = ownerRec.RecordingId,
+                        rec = ownerRec,
+                        legIndex = li,
+                        startUT = hl.startUT,
+                        endUT = hl.endUT,
+                        bodyName = hl.bodyName,
+                        hasClip = !boundaryOverlapSecondary,
+                        clipFromUT = headBridgeClip.From,
+                        clipToUT = headBridgeClip.To,
+                    });
+                    break;
+                }
+            }
+
+            private static bool LegSetHoldsHead(LegPolylineSet legSet, double headUT)
+            {
+                if (legSet.legs == null) return false;
+                for (int li = 0; li < legSet.legs.Length; li++)
+                    if (ShouldDrawLegAtHeadUT(legSet.legs[li].startUT, legSet.legs[li].endUT, headUT))
+                        return true;
+                return false;
             }
 
             /// <summary>
