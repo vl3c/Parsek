@@ -3019,6 +3019,24 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The loop-clock shift the phasing-loiter knob applies, at schedule entry
+        /// <paramref name="cycleIndex"/>, to a recorded event at <paramref name="eventUT"/>: the
+        /// kept-rev difference times the parking period for an event at or after the phasing run's
+        /// end, 0 before it (the scan's own model, the shift group of
+        /// <see cref="MissionPeriodicity.TryFindNextScheduleK"/>). False for a knob-less schedule
+        /// or an unresolved index. Read-only diagnostic accessor.
+        /// </summary>
+        internal bool TryGetLaunchEventShiftSeconds(long cycleIndex, double eventUT, out double shiftSeconds)
+        {
+            shiftSeconds = 0.0;
+            if (knob == null || cycleIndex < 0 || cycleIndex >= timings.Count)
+                return false;
+            if (eventUT >= knob.RunEndUT)
+                shiftSeconds = (timings[(int)cycleIndex].KeptRevs - knob.RecordedRevs) * knob.PeriodSeconds;
+            return true;
+        }
+
         // R3: fold one resolved launch's tolerance into the running aggregates. AllLaunchesWithinTolerance
         // can only flip true -> false (a single bounded-best launch makes the whole schedule "amber"); the
         // worst residual is the running max. Cheap: two scalar updates per launch, no allocation. A NaN
@@ -3124,7 +3142,7 @@ namespace Parsek
     /// bodies. Untested directly (it is the Unity-bound seam); the extractor/solver are tested
     /// against a fake IBodyInfo.
     /// </summary>
-    internal sealed class FlightGlobalsBodyInfo : IBodyInfo
+    internal sealed partial class FlightGlobalsBodyInfo : IBodyInfo
     {
         internal static readonly FlightGlobalsBodyInfo Instance = new FlightGlobalsBodyInfo();
 
