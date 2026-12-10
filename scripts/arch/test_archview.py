@@ -4174,12 +4174,16 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Recorder format step 1: the PSK0 reader / writer dispatches format 2 to
         # TrajectorySidecarV2, which calls the v1 row helpers back and reads
         # RecordingStore and TrajectoryTextSidecarCodec, so it joins: 461.
+        # Looped station dock step 1 (todo LOOPED-DOCK-LIVE-STATION): the loop unit builder
+        # calls StationMeetingDiagnostic, which reads the tree, the member windows, the
+        # relaunch schedule and MissionPeriodicity, and StationOrbitMatch, which it calls and
+        # which reads MissionPeriodicity's phase-anchor rule, so both join: 463.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [461, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [463, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4392,11 +4396,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # uncut side of the first four cuts, each three higher (460 -> 426, 426 -> 403,
         # 403 -> 385, 385 -> 368). TrajectorySidecarV2 (see the knot sizes above) sits on
         # the uncut side of the first four cuts, each one higher (461 -> 427, 427 -> 404,
-        # 404 -> 386, 386 -> 369).
+        # 404 -> 386, 386 -> 369). The station meeting pair (see the knot sizes above) sits on
+        # the uncut side of the first cut; the ghost playback cut drops StationMeetingDiagnostic
+        # with it, so the second cut starts two higher and lands one higher, and the third and
+        # fourth are one higher (463 -> 429, 429 -> 405, 405 -> 386, 386 -> 368).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 461)
-        self.assertEqual(first["sizeAfter"], 427)
+        self.assertEqual(first["sizeBefore"], 463)
+        self.assertEqual(first["sizeAfter"], 429)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4404,8 +4411,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 427)
-        self.assertEqual(second["sizeAfter"], 404)
+        self.assertEqual(second["sizeBefore"], 429)
+        self.assertEqual(second["sizeAfter"], 405)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4433,13 +4440,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # type, reached only from the scenario's cold load, so the scenario cut takes them
         # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 404)
-        self.assertEqual(third["sizeAfter"], 385)
+        self.assertEqual(third["sizeBefore"], 405)
+        self.assertEqual(third["sizeAfter"], 386)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 385)
-        self.assertEqual(fourth["sizeAfter"], 367)
+        self.assertEqual(fourth["sizeBefore"], 386)
+        self.assertEqual(fourth["sizeAfter"], 368)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
