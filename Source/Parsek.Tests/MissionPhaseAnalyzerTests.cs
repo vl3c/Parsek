@@ -1013,6 +1013,26 @@ namespace Parsek.Tests
             Assert.DoesNotContain(plan.Phases, ph => ph.Kind == ProfilePhaseKind.Transfer);
         }
 
+        // catches: a burn straight after a marked teleport left in the phase of the old body
+        // (the line must start over on the new body there too).
+        [Fact]
+        public void CrossBodyTeleport_Marked_ABurnRightAfterStartsOnTheNewBody()
+        {
+            Recording r = new ProfilePiece("tpb")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Mun", 100000, 100000).Engine(1000, 1009)
+                .Cp(1010, 9000, "Mun", 300000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 300000, 0.01, 9000).Build();
+            r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(1000, "Kerbin", "Mun", TeleportCause.CheatMenu));
+            PhasePlan plan = Analyze(r);
+            Assert.True(plan.Phases.Count >= 2, Trace(plan));
+            Assert.Equal("Kerbin", plan.Phases[0].Body);
+            Assert.True(plan.Phases[0].EndUT <= 1000 + 1e-6, Trace(plan));
+            Assert.All(plan.Phases.Skip(1), ph => Assert.Equal("Mun", ph.Body));
+            Assert.DoesNotContain(plan.Phases, ph => ph.Kind == ProfilePhaseKind.Transfer);
+            Assert.Empty(Events(plan, ProfileEventKind.SoiEntry));
+        }
+
         // catches: a flyby read as an arrival (no capture between the SOI entry and exit makes
         // a Flyby sub-phase inside the transfer) and an arrival read as a flyby.
         [Fact]

@@ -317,29 +317,31 @@ namespace Parsek
         }
 
         private static void BeginFromOrbit(GroupState st, double ut, Item coast, string rule)
+            => BeginFromOrbit(st, ut, coast.StartOrbit, coast.Body, rule);
+
+        private static void BeginFromOrbit(GroupState st, double ut, ProfileOrbit o, string body, string rule)
         {
-            ProfileOrbit o = coast.StartOrbit;
             // An open orbit coming in, and a closed one that only dips into the atmosphere,
             // read by their energy: arriving, and in orbit.
             if (o.Kind == ProfileOrbitKind.Falling && o.Periapsis == ProfilePeriapsis.InAir)
             {
                 Begin(st, ut, o.Energy == ProfileOrbitEnergy.Escaping ? ProfilePhaseKind.Transfer : ProfilePhaseKind.Orbit,
-                    coast.Body, rule);
+                    body, rule);
                 return;
             }
             switch (o.Kind)
             {
                 case ProfileOrbitKind.InOrbit:
-                    Begin(st, ut, ProfilePhaseKind.Orbit, coast.Body, rule);
+                    Begin(st, ut, ProfilePhaseKind.Orbit, body, rule);
                     break;
                 case ProfileOrbitKind.Leaving:
-                    Begin(st, ut, ProfilePhaseKind.Transfer, coast.Body, rule);
+                    Begin(st, ut, ProfilePhaseKind.Transfer, body, rule);
                     break;
                 case ProfileOrbitKind.Falling:
-                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, ReasonFallingNoAscent);
+                    Begin(st, ut, ProfilePhaseKind.Unclassified, body, rule, ReasonFallingNoAscent);
                     break;
                 default:
-                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, ReasonOrbitUnknown);
+                    Begin(st, ut, ProfilePhaseKind.Unclassified, body, rule, ReasonOrbitUnknown);
                     break;
             }
         }
@@ -370,6 +372,9 @@ namespace Parsek
             Item b = st.Ctx.Items[k];
             Maneuver m = b.Maneuver;
             bool first = m == null || m.First == k, last = m == null || m.Last == k;
+            // A burn straight after a marked cross-body teleport: the line starts over on the
+            // new body from the orbit the burn starts on, as a coast there would.
+            if (IsTeleportAt(st.Ctx, k)) BeginFromOrbit(st, b.Start, b.Before, b.Body, RuleTeleport);
             if (k > 0 && st.Ctx.Items[k - 1].Type == ItemType.Floor && st.Current == ProfilePhaseKind.Ascent)
                 CloseAscentAtBurn(st, b);
             switch (b.BurnKind)
