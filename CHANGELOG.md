@@ -10,6 +10,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch no longer ends when a watched kerbal places a ground experiment;** it goes on until
+  the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
 - **A ghost's map icon menu no longer offers Set As Target in a rewatch**: there is no ship of yours

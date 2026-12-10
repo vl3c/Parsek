@@ -531,6 +531,44 @@ namespace Parsek.Tests
             Assert.Contains(longEva.Rows, r => r.Element == "EVA: Jebediah Kerman");
         }
 
+        // catches: a ground part an EVA kerbal placed read as the kerbal's continuation (it is
+        // child[0] of its GroundPartPlaced branch point), so the kerbal's line took the part's
+        // Landed end seconds after placement and a Mission Rewatch watching the kerbal ended
+        // there (Steam play test 2026-12-10, todo REWATCH-ENDS-AT-PLACED-GROUND-PART).
+        [Fact]
+        public void PlacedGroundPart_IsNotTheKerbalsContinuation_TheLineEndsAtTheBoard()
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 100), 0, 100, 1);
+            Recording shipDuring = Leg(Orbiting("during", 100, 500), 100, 500, 1, TerminalState.Boarded);
+            Recording kerbal = Leg(new ProfilePiece("jeb", "Jebediah Kerman").Eva("Jebediah Kerman")
+                .Sec(SegmentEnvironment.SurfaceMobile, 100, 500), 100, 500, 9, TerminalState.Boarded);
+            kerbal.EvaCrewName = "Jebediah Kerman";
+            Recording panel = Leg(new ProfilePiece("panel", "Panel")
+                .Sec(SegmentEnvironment.SurfaceStationary, 150, 165), 150, 165, 20, TerminalState.Landed);
+            Recording panel2 = Leg(new ProfilePiece("panel2", "Panel")
+                .Sec(SegmentEnvironment.SurfaceStationary, 200, 215), 200, 215, 21, TerminalState.Landed);
+            Recording after = Leg(Orbiting("after", 500, 900), 500, 900, 1, TerminalState.Orbiting);
+            foreach (Recording r in new[] { ship, shipDuring, after }) r.VesselName = "Ship";
+            kerbal.VesselName = "Jebediah Kerman";
+            RecordingTree t = Tree("ship", new[] { ship, shipDuring, kerbal, panel, panel2, after }, new[]
+            {
+                BP("eva", BranchPointType.EVA, 100, new[] { "ship" }, new[] { "during", "jeb" }),
+                BP("place1", BranchPointType.GroundPartPlaced, 150, new[] { "jeb" }, new[] { "panel" }),
+                BP("place2", BranchPointType.GroundPartPlaced, 200, new[] { "jeb" }, new[] { "panel2" }),
+                BP("board", BranchPointType.Board, 500, new[] { "jeb", "during" }, new[] { "after" }),
+            });
+
+            MissionStructure s = MissionStructureBuilder.Build(t);
+            Assert.Equal("after", MissionThroughLineBuilder.ContinuationSuccessor(s, s.LegsById["jeb"]));
+
+            MissionProfile p = Build(t);
+            MissionProfileLine kerbalLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.IsPerson);
+            Assert.DoesNotContain(kerbalLine.Pieces, r => r.RecordingId == "panel" || r.RecordingId == "panel2");
+            double end = RewatchJumpRows.WatchedLineEndUT(p, "jeb", out string lineId, out string why);
+            Assert.True(double.IsNaN(end), "the kerbal's line must not end at the placed part: end=" + end + " why=" + why);
+            Assert.Equal("line-ends-boarded", why);
+        }
+
         // catches: the empty state missing (a tree with no recorded flight shows the Log's
         // one muted row) and a null tree throwing.
         [Fact]
