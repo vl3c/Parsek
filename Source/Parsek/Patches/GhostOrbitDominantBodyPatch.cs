@@ -97,7 +97,22 @@ namespace Parsek.Patches
                 pid, referenceBody ?? "(none)", mainBody ?? "(none)");
         }
 
+        // Runs inside stock's per-vessel orbit update, every physics tick: timed as the FrameProbe's
+        // vessel patches section (one bool read while no probe window is open).
         static bool Prefix(OrbitDriver __instance, Vector3d refPos, ref bool __result)
+        {
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
+            {
+                return PrefixCore(__instance, refPos, ref __result);
+            }
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.VesselPatches, frameCostT0);
+            }
+        }
+
+        private static bool PrefixCore(OrbitDriver __instance, Vector3d refPos, ref bool __result)
         {
             Vessel v = __instance != null ? __instance.vessel : null;
             if (v == null)

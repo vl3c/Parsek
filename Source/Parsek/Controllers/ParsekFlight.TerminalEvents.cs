@@ -145,24 +145,22 @@ namespace Parsek
         /// <para>Extracted so the skip is driven by a headless cell instead of inferred
         /// from the <c>pending.disassembled</c> field alone; the coroutine itself needs
         /// live Unity and cannot be run in the suite.</para>
+        /// <para>A stage StageRecovery recovered (<paramref name="stageRecovered"/>) keeps its
+        /// Recovered ending, so its predicted fall is not applied over it; false without the
+        /// mod, which leaves the answer as it was.</para>
         /// </summary>
         internal static bool ShouldApplyFinalizationCacheOnDeferredDestruction(
             bool isPhantomCrash,
             bool disassembled,
+            bool stageRecovered,
             bool hasBackgroundRecorder)
         {
             if (isPhantomCrash) return false;
             if (disassembled) return false;
+            if (stageRecovered) return false;
             return hasBackgroundRecorder;
         }
 
-        /// <summary>
-        /// Pure half of <c>DeferredDestructionCheck</c>'s terminal-destruction fallback:
-        /// it runs only when neither override claimed the recording AND the finalization
-        /// cache did not apply. <c>ApplyTerminalDestruction</c> stamps Destroyed and sets
-        /// <see cref="Recording.VesselDestroyed"/>, so reaching it for a pocket would
-        /// undo both halves of <see cref="ApplyDisassembledTerminal"/>'s contract.
-        /// </summary>
         /// <summary>
         /// A confirmed destruction sealed from the finalization cache sets
         /// <see cref="Recording.VesselDestroyed"/> like the live fallback
@@ -181,14 +179,112 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Pure half of <c>DeferredDestructionCheck</c>'s terminal-destruction fallback:
+        /// it runs only when neither override claimed the recording AND the finalization
+        /// cache did not apply. <c>ApplyTerminalDestruction</c> stamps Destroyed and sets
+        /// <see cref="Recording.VesselDestroyed"/>, so reaching it for a pocket would
+        /// undo both halves of <see cref="ApplyDisassembledTerminal"/>'s contract, and for
+        /// a stage StageRecovery recovered it would replace its Recovered ending
+        /// (<paramref name="stageRecovered"/> is false without the mod).
+        /// </summary>
         internal static bool ShouldApplyTerminalDestructionOnDeferredDestruction(
             bool isPhantomCrash,
             bool disassembled,
+            bool stageRecovered,
             bool cacheApplied)
         {
             if (isPhantomCrash) return false;
             if (disassembled) return false;
+            if (stageRecovered) return false;
             return !cacheApplied;
+        }
+
+        /// <summary>
+        /// Called by <c>ParsekScenario.OnVesselRecovered</c> in FLIGHT: when the recovered
+        /// vessel is one this flight's tree records in the background and StageRecovery is
+        /// loaded, the recovery is noted for the deferred destruction check that follows it
+        /// (StageRecovery recovers inside <c>Vessel.Die</c>, or right before it calls it). The
+        /// assembly is read only for a background member, so a stock recovery reads nothing.
+        /// </summary>
+        internal void NoteStageRecoveryOfBackgroundVessel(
+            uint vesselPid, string launchGuid, string vesselName, double recoveryUT,
+            List<string> recoveredCrew)
+        {
+            bool member = activeTree != null && activeTree.BackgroundMap != null
+                && activeTree.BackgroundMap.ContainsKey(vesselPid);
+            if (!member)
+                return;
+            bool srLoaded = StageRecoveryCompat.IsStageRecoveryLoaded();
+            if (!StageRecoveryCompat.ShouldNoteRecovery(true, member, srLoaded))
+            {
+                ParsekLog.Verbose(StageRecoveryCompat.Tag,
+                    $"Background vessel '{vesselName ?? ""}' pid={vesselPid} recovered in flight, " +
+                    "StageRecovery not loaded - not noted (the destruction path decides its ending)");
+                return;
+            }
+            stageRecoveryNotes[vesselPid] = new StageRecoveryCompat.Note
+            {
+                VesselPid = vesselPid,
+                LaunchGuid = launchGuid,
+                VesselName = vesselName,
+                RecoveryUT = recoveryUT,
+                Crew = recoveredCrew != null ? new List<string>(recoveredCrew) : null,
+            };
+            ParsekLog.Info(StageRecoveryCompat.Tag,
+                $"StageRecovery recovered background vessel '{vesselName ?? ""}' pid={vesselPid} " +
+                $"rec={activeTree.BackgroundMap[vesselPid]} " +
+                $"ut={recoveryUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                $"eventCrew={(recoveredCrew == null ? "unknown" : recoveredCrew.Count.ToString(CultureInfo.InvariantCulture))} - " +
+                "noted for its destruction check (StageRecovery empties the crew before its event; " +
+                "the ending reads the recording's crew)");
+        }
+
+        /// <summary>
+        /// Ends <paramref name="rec"/> Recovered at the StageRecovery note's recovery UT through
+        /// the stamp every other recovery of a not-yet-committed recording uses
+        /// (<see cref="ParsekScenario.ApplyTerminalEventStamp"/>: end at the recovery, vessel
+        /// snapshot dropped, crew recovered). Kept here, not on <see cref="StageRecoveryCompat"/>,
+        /// so that class stays free of the recording and scenario types. The ghost-visual snapshot is kept first so the
+        /// replay still has geometry. The recovered crew are resolved before the stamp drops the
+        /// end snapshot (<see cref="StageRecoveryCompat.ResolveRecoveredCrew"/>): StageRecovery
+        /// empties the vessel's crew before its event, so the note's list is usually empty.
+        /// </summary>
+        internal static void ApplyStageRecoveredEnding(
+            Recording rec, StageRecoveryCompat.Note note, string context)
+        {
+            if (rec == null || note == null)
+                return;
+            TerminalState? before = rec.TerminalStateValue;
+            List<string> crew = StageRecoveryCompat.ResolveRecoveredCrew(
+                note.Crew, rec.VesselSnapshot, rec.GhostVisualSnapshot, out string crewSource);
+            if (rec.GhostVisualSnapshot == null && rec.VesselSnapshot != null)
+                rec.GhostVisualSnapshot = rec.VesselSnapshot.CreateCopy();
+            ParsekScenario.ApplyTerminalEventStamp(
+                rec, TerminalState.Recovered, note.RecoveryUT, "StageRecoveryCompat", crew);
+            rec.VesselDestroyed = false;
+            rec.MarkFilesDirty();
+            ParsekLog.Info(StageRecoveryCompat.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Stage recovered by StageRecovery: rec={0} vessel='{1}' pid={2} terminal {3} -> Recovered " +
+                "endUT={4:F1} crew={5} crewSource={7} eventCrew={8} context={6} (no predicted fall, no spawn, " +
+                "no Re-Fly; its own payment pairs as the recovery row at commit)",
+                rec.RecordingId ?? "(null)",
+                rec.VesselName ?? note.VesselName ?? "",
+                note.VesselPid,
+                before.HasValue ? before.Value.ToString() : "<none>",
+                note.RecoveryUT,
+                crew == null ? "unknown" : crew.Count.ToString(CultureInfo.InvariantCulture),
+                context ?? "(none)",
+                crewSource,
+                note.Crew == null ? "unknown" : note.Crew.Count.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        private StageRecoveryCompat.Note TakeStageRecoveryNote(uint vesselPid)
+        {
+            if (!stageRecoveryNotes.TryGetValue(vesselPid, out StageRecoveryCompat.Note note))
+                return null;
+            stageRecoveryNotes.Remove(vesselPid);
+            return note;
         }
 
         /// <summary>
@@ -569,9 +665,22 @@ namespace Parsek
                     $"'{rec.RecordingId}' (pid={pending.vesselPid}) - finalization cache not applied");
             }
 
+            // StageRecovery recovered (and paid for) this stage as it was deleted: the ending
+            // is that recovery, not the predicted fall (todo
+            // ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY).
+            StageRecoveryCompat.Note stageRecoveryNote = TakeStageRecoveryNote(pending.vesselPid);
+            StageRecoveryCompat.EndingDecision stageRecoveryDecision = StageRecoveryCompat.DecideEnding(
+                stageRecoveryNote, pending.vesselPid, pending.capturedUT, isPhantomCrash, pending.disassembled);
+            bool stageRecovered = stageRecoveryDecision == StageRecoveryCompat.EndingDecision.EndRecovered;
+            if (stageRecovered)
+                ApplyStageRecoveredEnding(rec, stageRecoveryNote, "DeferredDestructionCheck");
+            else
+                StageRecoveryCompat.LogNotApplied(
+                    stageRecoveryDecision, stageRecoveryNote, pending.vesselPid, pending.capturedUT, rec.RecordingId);
+
             bool cacheApplied = false;
             if (ShouldApplyFinalizationCacheOnDeferredDestruction(
-                    isPhantomCrash, pending.disassembled, backgroundRecorder != null))
+                    isPhantomCrash, pending.disassembled, stageRecovered, backgroundRecorder != null))
             {
                 RecordingFinalizationCacheApplyResult cacheResult;
                 cacheApplied = backgroundRecorder.TryApplyFinalizationCacheForBackgroundEnd(
@@ -587,7 +696,7 @@ namespace Parsek
             }
 
             if (ShouldApplyTerminalDestructionOnDeferredDestruction(
-                    isPhantomCrash, pending.disassembled, cacheApplied))
+                    isPhantomCrash, pending.disassembled, stageRecovered, cacheApplied))
                 ApplyTerminalDestruction(pending, rec);
 
             packStates.Remove(pending.vesselPid);
@@ -600,6 +709,8 @@ namespace Parsek
 
             if (!string.IsNullOrEmpty(rec.EvaCrewName))
                 ParsekLog.Info("Flight", $"Background EVA vessel ended: pid={pending.vesselPid} recId={pending.recordingId}");
+            else if (stageRecovered)
+                ParsekLog.Info("Flight", $"Background vessel recovered by StageRecovery: pid={pending.vesselPid} recId={pending.recordingId}");
             else if (pending.disassembled)
                 // A designed outcome, not a loss: keep it off the WRN surface the log
                 // validator reads.

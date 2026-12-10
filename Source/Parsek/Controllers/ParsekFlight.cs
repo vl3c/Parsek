@@ -887,6 +887,11 @@ namespace Parsek
         readonly Dictionary<uint, (double packUT, Vessel.Situations situation)> packStates
             = new Dictionary<uint, (double, Vessel.Situations)>();
 
+        // Live-tree background vessels StageRecovery recovered this scene, read by the
+        // deferred destruction check that follows the recovery (StageRecoveryCompat).
+        readonly Dictionary<uint, StageRecoveryCompat.Note> stageRecoveryNotes
+            = new Dictionary<uint, StageRecoveryCompat.Note>();
+
         // Tree destruction merge dialog guard (prevents duplicate coroutines)
         private bool treeDestructionDialogPending;
 
