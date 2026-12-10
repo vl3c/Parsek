@@ -425,6 +425,7 @@ namespace Parsek
         private GUIStyle timelineDimStyle;
         private GUIStyle timelineStrikethroughStyle;
         private GUIStyle timelineBlueStyle;
+        private GUIStyle timelinePinkStyle;
         // The next row's countdown time label, in the house countdown amber.
         private GUIStyle timelineCountdownStyle;
         private GUIStyle toggleButtonStyle;
@@ -713,6 +714,9 @@ namespace Parsek
 
             timelineBlueStyle = new GUIStyle(GUI.skin.label);
             timelineBlueStyle.normal.textColor = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Cyan);
+
+            timelinePinkStyle = new GUIStyle(GUI.skin.label);
+            timelinePinkStyle.normal.textColor = TimelineEntryDisplay.CheatColor;
 
             timelineCountdownStyle = new GUIStyle(GUI.skin.label);
             timelineCountdownStyle.normal.textColor = ParsekUI.CountdownTextColor;
@@ -2256,6 +2260,8 @@ namespace Parsek
                 style = timelineStrikethroughStyle;
             else if (isFuture)
                 style = timelineDimStyle;
+            else if (entry.IsCheat)
+                style = timelinePinkStyle;
             else if (entry.IsPlayerAction)
                 style = timelineBlueStyle;
             else

@@ -36,7 +36,7 @@ Not released yet.
   pieces shows one icon; a target on a ghost moves to the ship it becomes. (MAP-ICON-GROUND-ENDINGS)
 - **A looped mission shows one map icon per replayed vessel,** the same one across its cuts and
   cycles; a copy waiting for its next run has no Tracking Station row. (MAP-ICON-LOOP-GROUPS)
-- **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
+- **Every cheat change to funds, science or reputation, up or down, is booked on the timeline;**
   a rewind to before it undoes it, as it does a contract completed from the debug menu.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
@@ -91,6 +91,9 @@ Not released yet.
   names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
 - **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
 - **The Timeline's Overview lists tech tree unlocks;** part purchases stay in Details.
+- **Cheats show on the Timeline's Overview as one pink row per run,** such as
+  "Cheat: +100000 funds +100 sci +10 rep". (TIMELINE-CHEAT-AND-EVA-ROWS)
+- **The Timeline's EVA and Board rows moved to Details;** Overview keeps launches and spawns.
 - **The Timeline no longer lists stock's automatic crew removals,** such as tourists leaving.
 - **The Timeline lists a crew assignment once per flight,** not again for each part of it.
 - **The Timeline's time column is narrower,** so event text sits closer to its time.
