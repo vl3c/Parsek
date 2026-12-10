@@ -126,7 +126,9 @@ namespace Parsek
         private void DrawMissionLoopToggle(Mission mission, bool missionRouteBound, Route bindingRoute)
         {
             bool prevGuiEnabled = GUI.enabled;
-            if (missionRouteBound)
+            // A rewatch greys it too (its save is put back when it ends); that reason first.
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            if (missionRouteBound || rewatchLocked)
                 GUI.enabled = false;
             GUILayout.Label(new GUIContent("Loop", MissionPresentation.LoopToggleTooltip),
                 loopCellLabelStyle, GUILayout.Width(LoopRowLabelWidth),
@@ -143,8 +145,8 @@ namespace Parsek
             // route owns the schedule the carrier names the route instead.
             DisabledHoverEcho.CarryLastControl(
                 missionLoopDrawnEnabled,
-                RecordingsTableUI.LoopToggleDisabledReason(
-                    bindingRoute != null ? bindingRoute.Name : null));
+                RewatchEditLock.ReasonFirst(rewatchLocked, RecordingsTableUI.LoopToggleDisabledReason(
+                    bindingRoute != null ? bindingRoute.Name : null)));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             EndLoopCellSlot();
@@ -251,6 +253,9 @@ namespace Parsek
             if (loopNow == mission.LoopPlayback)
                 return;
 
+            if (RewatchEditLock.RefuseEdit("mission-loop"))
+                return;
+
             if (missionRouteBound)
             {
                 ParsekLog.Info("RouteGuard",
@@ -300,6 +305,9 @@ namespace Parsek
             const float valueW = LoopPeriodValueWidth;
 
             bool enabled = mission.LoopPlayback;
+            // A rewatch greys the editable field and the unit button (its save is put back
+            // when it ends); the read-only states below draw as they do.
+            bool rewatchLocked = RewatchEditLock.IsLocked;
             bool auto = mission.LoopTimeUnit == LoopTimeUnit.Auto;
 
             string controlName = "MissionLoopPeriod_" + mission.Id;
@@ -418,7 +426,7 @@ namespace Parsek
                     : ParsekUI.FormatLoopValue(
                         ParsekUI.ConvertFromSeconds(mission.LoopIntervalSeconds, mission.LoopTimeUnit), mission.LoopTimeUnit);
 
-                GUI.enabled = enabled;
+                GUI.enabled = enabled && !rewatchLocked;
                 GUI.SetNextControlName(controlName);
                 Color prevManual = GUI.contentColor;
                 if (showEffective) GUI.contentColor = LoopPeriodClampColor;
@@ -426,8 +434,9 @@ namespace Parsek
                 GUILayout.TextField(shownText, loopCellFieldStyle, GUILayout.Width(valueW));
                 GUI.contentColor = prevManual;
                 loopPeriodEditRect = GUILayoutUtility.GetLastRect();
+                DisabledHoverEcho.CarryLastControl(!rewatchLocked, RewatchEditLock.DisabledReason(rewatchLocked));
                 EndLoopCellSlot();
-                if (enabled && GUI.GetNameOfFocusedControl() == controlName)
+                if (enabled && !rewatchLocked && GUI.GetNameOfFocusedControl() == controlName)
                 {
                     loopPeriodFocusedMissionId = mission.Id;
                     loopPeriodEditText = ParsekUI.FormatLoopValue(
@@ -446,7 +455,7 @@ namespace Parsek
                 bool submit = Event.current.type == EventType.KeyDown &&
                     (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
 
-                GUI.enabled = enabled;
+                GUI.enabled = enabled && !rewatchLocked;
                 GUI.SetNextControlName(controlName);
                 BeginLoopCellSlot(valueW);
                 string newText = GUILayout.TextField(
@@ -464,7 +473,7 @@ namespace Parsek
             }
 
             GUILayout.Space(LoopPeriodGap);
-            GUI.enabled = enabled;
+            GUI.enabled = enabled && !rewatchLocked;
             // T1.5: the unit button carries the cell's STATE tooltip (loop off / auto / raised by
             // the overlap cap) - a GUILayout.TextField takes no GUIContent, so the adjacent button
             // is where a hover can explain the field beside it.
@@ -475,9 +484,10 @@ namespace Parsek
             bool unitButtonClicked = GUILayout.Button(
                     new GUIContent(ParsekUI.UnitLabel(mission.LoopTimeUnit), periodStateTooltip),
                     loopCellUnitButtonStyle, GUILayout.Width(unitBtnW));
-            DisabledHoverEcho.CarryLastControl(unitButtonEnabled, periodStateTooltip);
+            DisabledHoverEcho.CarryLastControl(unitButtonEnabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, periodStateTooltip));
             EndLoopCellSlot();
-            if (unitButtonClicked)
+            if (unitButtonClicked && !RewatchEditLock.RefuseEdit("mission-loop-unit"))
             {
                 mission.LoopTimeUnit = RecordingsTableUI.CycleRecordingUnit(mission.LoopTimeUnit);
                 if (loopPeriodFocusedMissionId == mission.Id)
@@ -495,6 +505,9 @@ namespace Parsek
         // call with a null mission (just ends the edit).
         private void CommitMissionLoopPeriodEdit(Mission mission)
         {
+            // An edit left open when a rewatch started is dropped, never committed.
+            if (mission != null && RewatchEditLock.RefuseEdit("mission-loop-period"))
+                mission = null;
             if (mission != null)
                 CommitMissionLoopPeriod(mission, loopPeriodEditText);
             loopPeriodFocusedMissionId = null;
