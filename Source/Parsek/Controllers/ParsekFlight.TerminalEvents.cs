@@ -235,8 +235,9 @@ namespace Parsek
                 $"StageRecovery recovered background vessel '{vesselName ?? ""}' pid={vesselPid} " +
                 $"rec={activeTree.BackgroundMap[vesselPid]} " +
                 $"ut={recoveryUT.ToString("F1", CultureInfo.InvariantCulture)} " +
-                $"crew={(recoveredCrew == null ? "unknown" : recoveredCrew.Count.ToString(CultureInfo.InvariantCulture))} - " +
-                "noted for its destruction check");
+                $"eventCrew={(recoveredCrew == null ? "unknown" : recoveredCrew.Count.ToString(CultureInfo.InvariantCulture))} - " +
+                "noted for its destruction check (StageRecovery empties the crew before its event; " +
+                "the ending reads the recording's crew)");
         }
 
         /// <summary>
@@ -245,7 +246,9 @@ namespace Parsek
         /// (<see cref="ParsekScenario.ApplyTerminalEventStamp"/>: end at the recovery, vessel
         /// snapshot dropped, crew recovered). Kept here, not on <see cref="StageRecoveryCompat"/>,
         /// so that class stays free of the recording and scenario types. The ghost-visual snapshot is kept first so the
-        /// replay still has geometry.
+        /// replay still has geometry. The recovered crew are resolved before the stamp drops the
+        /// end snapshot (<see cref="StageRecoveryCompat.ResolveRecoveredCrew"/>): StageRecovery
+        /// empties the vessel's crew before its event, so the note's list is usually empty.
         /// </summary>
         internal static void ApplyStageRecoveredEnding(
             Recording rec, StageRecoveryCompat.Note note, string context)
@@ -253,23 +256,27 @@ namespace Parsek
             if (rec == null || note == null)
                 return;
             TerminalState? before = rec.TerminalStateValue;
+            List<string> crew = StageRecoveryCompat.ResolveRecoveredCrew(
+                note.Crew, rec.VesselSnapshot, rec.GhostVisualSnapshot, out string crewSource);
             if (rec.GhostVisualSnapshot == null && rec.VesselSnapshot != null)
                 rec.GhostVisualSnapshot = rec.VesselSnapshot.CreateCopy();
             ParsekScenario.ApplyTerminalEventStamp(
-                rec, TerminalState.Recovered, note.RecoveryUT, "StageRecoveryCompat", note.Crew);
+                rec, TerminalState.Recovered, note.RecoveryUT, "StageRecoveryCompat", crew);
             rec.VesselDestroyed = false;
             rec.MarkFilesDirty();
             ParsekLog.Info(StageRecoveryCompat.Tag, string.Format(CultureInfo.InvariantCulture,
                 "Stage recovered by StageRecovery: rec={0} vessel='{1}' pid={2} terminal {3} -> Recovered " +
-                "endUT={4:F1} crew={5} context={6} (no predicted fall, no spawn, no Re-Fly; " +
-                "its own payment pairs as the recovery row at commit)",
+                "endUT={4:F1} crew={5} crewSource={7} eventCrew={8} context={6} (no predicted fall, no spawn, " +
+                "no Re-Fly; its own payment pairs as the recovery row at commit)",
                 rec.RecordingId ?? "(null)",
                 rec.VesselName ?? note.VesselName ?? "",
                 note.VesselPid,
                 before.HasValue ? before.Value.ToString() : "<none>",
                 note.RecoveryUT,
-                note.Crew == null ? "unknown" : note.Crew.Count.ToString(CultureInfo.InvariantCulture),
-                context ?? "(none)"));
+                crew == null ? "unknown" : crew.Count.ToString(CultureInfo.InvariantCulture),
+                context ?? "(none)",
+                crewSource,
+                note.Crew == null ? "unknown" : note.Crew.Count.ToString(CultureInfo.InvariantCulture)));
         }
 
         private StageRecoveryCompat.Note TakeStageRecoveryNote(uint vesselPid)

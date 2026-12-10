@@ -206,6 +206,74 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ApplyStageRecoveredEnding_EventCrewStrippedByStageRecovery_ReadsTheRecordingsCrew()
+        {
+            // StageRecovery's RecoveryItem.RecoverKerbals takes the kerbals out of the stage's
+            // protoVessel before it fires onVesselRecovered: the note's crew list is empty.
+            Recording rec = CrewedStage();
+
+            ParsekFlight.ApplyStageRecoveredEnding(rec, NoteFor(StagePid, 1240.0), "test");
+            KerbalsModule.PopulateCrewEndStates(rec);
+
+            Assert.Equal(TerminalState.Recovered, rec.TerminalStateValue);
+            Assert.Equal(new List<string> { Jeb }, rec.RecoveredCrewNames);
+            Assert.Equal(KerbalEndState.Recovered, rec.CrewEndStates[Jeb]);
+            Assert.Contains(logLines, l => l.Contains("[StageRecoveryCompat]")
+                && l.Contains("Stage recovered by StageRecovery") && l.Contains("rec=rec-sr-stage")
+                && l.Contains("crew=1 crewSource=end-snapshot eventCrew=0"));
+        }
+
+        [Fact]
+        public void ApplyStageRecoveredEnding_NoEndSnapshot_ReadsTheStartSnapshotsCrew()
+        {
+            Recording rec = CrewedStage();
+            rec.GhostVisualSnapshot = rec.VesselSnapshot;
+            rec.VesselSnapshot = null;
+
+            ParsekFlight.ApplyStageRecoveredEnding(rec, NoteFor(StagePid, 1240.0), "test");
+
+            Assert.Equal(new List<string> { Jeb }, rec.RecoveredCrewNames);
+            Assert.Contains(logLines, l => l.Contains("Stage recovered by StageRecovery")
+                && l.Contains("crew=1 crewSource=start-snapshot eventCrew=0"));
+        }
+
+        [Fact]
+        public void ResolveRecoveredCrew_EveryBranch()
+        {
+            ConfigNode end = CrewedStageSnapshot();
+            var start = new ConfigNode("VESSEL");
+            start.AddNode("PART").AddValue("crew", "Bill Kerman");
+            string source;
+
+            // a non-empty event list is the answer
+            Assert.Equal(new List<string> { "Val Kerman" }, StageRecoveryCompat.ResolveRecoveredCrew(
+                new List<string> { "Val Kerman" }, end, start, out source));
+            Assert.Equal(StageRecoveryCompat.CrewSourceLive, source);
+
+            // empty or unread event list: the end snapshot, then the start snapshot
+            Assert.Equal(new List<string> { Jeb }, StageRecoveryCompat.ResolveRecoveredCrew(
+                new List<string>(), end, start, out source));
+            Assert.Equal(StageRecoveryCompat.CrewSourceEndSnapshot, source);
+            Assert.Equal(new List<string> { Jeb }, StageRecoveryCompat.ResolveRecoveredCrew(
+                null, end, start, out source));
+            Assert.Equal(StageRecoveryCompat.CrewSourceEndSnapshot, source);
+            Assert.Equal(new List<string> { "Bill Kerman" }, StageRecoveryCompat.ResolveRecoveredCrew(
+                new List<string>(), null, start, out source));
+            Assert.Equal(StageRecoveryCompat.CrewSourceStartSnapshot, source);
+
+            // an uncrewed end snapshot is an uncrewed stage
+            Assert.Empty(StageRecoveryCompat.ResolveRecoveredCrew(
+                new List<string>(), new ConfigNode("VESSEL"), start, out source));
+            Assert.Equal(StageRecoveryCompat.CrewSourceEndSnapshot, source);
+
+            // nothing to read: the event list as it was
+            Assert.Empty(StageRecoveryCompat.ResolveRecoveredCrew(new List<string>(), null, null, out source));
+            Assert.Equal(StageRecoveryCompat.CrewSourceLive, source);
+            Assert.Null(StageRecoveryCompat.ResolveRecoveredCrew(null, null, null, out source));
+            Assert.Equal(StageRecoveryCompat.CrewSourceNone, source);
+        }
+
+        [Fact]
         public void ApplyStageRecoveredEnding_KeepsAnExistingGhostSnapshot()
         {
             Recording rec = CrewedStage();

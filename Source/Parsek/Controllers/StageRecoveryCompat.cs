@@ -20,8 +20,9 @@ namespace Parsek
     /// stage a second time, on top of StageRecovery's payment, which is never taken back.</para>
     ///
     /// <para>The fix records that recovery as what it is: a live-tree background vessel that
-    /// StageRecovery recovered in FLIGHT ends Recovered at the recovery UT, with the crew it
-    /// recovered, instead of the predicted fall. A Recovered ending spawns nothing, offers no
+    /// StageRecovery recovered in FLIGHT ends Recovered at the recovery UT, with the crew that was
+    /// aboard (read from the recording, because StageRecovery empties the vessel's crew before
+    /// its event), instead of the predicted fall. A Recovered ending spawns nothing, offers no
     /// Re-Fly, and the commit pairs StageRecovery's own <c>FundsChanged(VesselRecovery)</c> with
     /// it as the stage's recovery row. Detection is by the loaded assembly's name only (no
     /// reference to StageRecovery); without the mod nothing is noted and the deletion path is
@@ -48,8 +49,51 @@ namespace Parsek
             internal string LaunchGuid;
             internal string VesselName;
             internal double RecoveryUT;
-            /// <summary>The crew aboard at the recovery event (null: not read).</summary>
+            /// <summary>
+            /// The crew the recovered vessel still listed at the recovery event (null: not
+            /// read). StageRecovery empties the vessel's crew before it fires the event, so this
+            /// is usually empty; <see cref="ResolveRecoveredCrew"/> reads the recording then.
+            /// </summary>
             internal List<string> Crew;
+        }
+
+        /// <summary>Where <see cref="ResolveRecoveredCrew"/> found the recovered crew.</summary>
+        internal const string CrewSourceLive = "live";
+        internal const string CrewSourceEndSnapshot = "end-snapshot";
+        internal const string CrewSourceStartSnapshot = "start-snapshot";
+        internal const string CrewSourceNone = "none";
+
+        /// <summary>
+        /// Pure: the crew a StageRecovery-recovered stage carried. StageRecovery's
+        /// <c>RecoveryItem.RecoverKerbals</c> takes the kerbals out of the stage's protoVessel
+        /// before it fires <c>onVesselRecovered</c>, so the event's crew list
+        /// (<paramref name="liveCrew"/>) is empty for a crewed stage. A non-empty live list is
+        /// used as it is; otherwise the recording's end snapshot
+        /// (<paramref name="endSnapshot"/>, the vessel's last seats) names them, and without one
+        /// its start snapshot (<paramref name="startSnapshot"/>, the ghost-visual snapshot the
+        /// crew end states also read). With neither, the live list is returned unchanged
+        /// (empty, or null when it could not be read).
+        /// </summary>
+        internal static List<string> ResolveRecoveredCrew(
+            List<string> liveCrew, ConfigNode endSnapshot, ConfigNode startSnapshot, out string source)
+        {
+            if (liveCrew != null && liveCrew.Count > 0)
+            {
+                source = CrewSourceLive;
+                return new List<string>(liveCrew);
+            }
+            if (endSnapshot != null)
+            {
+                source = CrewSourceEndSnapshot;
+                return VesselSnapshotOps.ExtractCrewNamesFromSnapshot(endSnapshot);
+            }
+            if (startSnapshot != null)
+            {
+                source = CrewSourceStartSnapshot;
+                return VesselSnapshotOps.ExtractCrewNamesFromSnapshot(startSnapshot);
+            }
+            source = liveCrew != null ? CrewSourceLive : CrewSourceNone;
+            return liveCrew != null ? new List<string>(liveCrew) : null;
         }
 
         /// <summary>Why <see cref="DecideEnding"/> did or did not end a recording Recovered.</summary>
