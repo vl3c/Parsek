@@ -276,9 +276,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Clears the spawn state of each recording <paramref name="plan"/> brings back or replays
-        /// from the landing point whose spawned vessel is not in <paramref name="worldVessels"/>
-        /// (<see cref="ShouldResetSpawnState"/>), so its end spawn runs again. Returns how many.
+        /// Clears the spawn state of each recording <paramref name="plan"/> brings back
+        /// (spawned holder or original) or replays from the landing point, so its end spawn runs
+        /// again: one with a spawn claim when its spawned vessel is not in
+        /// <paramref name="worldVessels"/> (<see cref="ShouldResetSpawnState"/>), one without a
+        /// claim (pid 0) whenever it carries spawn state (<see cref="HasTransientSpawnState"/>:
+        /// an earlier spawn or abandon would otherwise refuse the end spawn). The plain rewind's
+        /// playback reset does this for every recording; the rewind-point loads have no such reset.
+        /// Returns how many.
         /// </summary>
         internal static int ResetSpawnStateForRestoredWorld(
             RewindSpawnScope.RewindMaterializePlan plan,
@@ -295,21 +300,36 @@ namespace Parsek
                 if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
                     continue;
                 if (!plan.MaterializedHolderIds.Contains(rec.RecordingId)
+                    && !plan.MaterializedOriginalIds.Contains(rec.RecordingId)
                     && !plan.SpanningIds.Contains(rec.RecordingId))
                     continue;
-                if (!ShouldResetSpawnState(rec, worldVessels))
+                bool due = rec.SpawnedVesselPersistentId != 0
+                    ? ShouldResetSpawnState(rec, worldVessels)
+                    : HasTransientSpawnState(rec);
+                if (!due)
                     continue;
                 uint oldPid = rec.SpawnedVesselPersistentId;
+                bool oldSpawned = rec.VesselSpawned;
+                bool oldAbandoned = rec.SpawnAbandoned;
                 rec.ClearTransientSpawnState();
                 TerminalOrbitSpawnSafety.Clear(rec);
                 reset++;
                 ParsekLog.Info("Rewind",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Restored-world reconcile ({0}): reset spawn state of '{1}' (id={2}) pid={3}: " +
-                        "its vessel is not in the restored world; it spawns again at its end",
-                        context, rec.VesselName ?? "<unnamed>", rec.RecordingId, oldPid));
+                        "Restored-world reconcile ({0}): reset spawn state of '{1}' (id={2}) pid={3} " +
+                        "spawned={4} abandoned={5}: its vessel is not in the restored world; it spawns again at its end",
+                        context, rec.VesselName ?? "<unnamed>", rec.RecordingId, oldPid, oldSpawned, oldAbandoned));
             }
             return reset;
+        }
+
+        /// <summary>Pure: the recording carries any spawn state <see cref="Recording.ClearTransientSpawnState"/> clears.</summary>
+        internal static bool HasTransientSpawnState(Recording rec)
+        {
+            return rec != null
+                && (rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.SpawnAttempts > 0
+                    || rec.SpawnDeathCount > 0 || rec.CollisionBlockCount > 0 || rec.SpawnAbandoned
+                    || rec.WalkbackExhausted || rec.DuplicateBlockerRecovered || rec.SpawnedDebrisGone);
         }
 
         /// <summary>

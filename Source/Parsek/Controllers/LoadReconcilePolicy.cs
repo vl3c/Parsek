@@ -1251,7 +1251,9 @@ namespace Parsek
         // drawn and relays after any load). A cold load takes the save's latch, after the reset
         // cleared memory's; a plain rewind and a Re-Fly start keep memory's and add the copy of
         // the save they land in (a recording replaying when that save was written replays again
-        // from its UT); every other load keeps memory's.
+        // from its UT); every other load keeps memory's. A plain rewind, a Re-Fly start and a
+        // Discard Re-fly also latch the committed history the save they land in does not hold
+        // (the restored-world reconcile, todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE).
         private static LoadReconcileDecision DecidePlaybackReplayScope(LoadKind kind)
         {
             switch (kind)
@@ -1264,16 +1266,23 @@ namespace Parsek
                     return Today(LoadReconcileAction.Memory,
                         PlaybackReplayScopeMemory + "; RecordingStore.ExecuteRewindSaveLoad adds the rewind save's own "
                         + "copy (PlaybackScopeTracker.UnionFromScenarios over the parsed save; the OnLoad node is "
-                        + "persistent.sfs carrying the session's node)");
+                        + "persistent.sfs carrying the session's node), and ParsekScenario.LatchRewindMaterializedHistory "
+                        + "latches the committed history that save does not hold (the restored-world reconcile, "
+                        + "PlaybackScopeTracker.LatchForRewindMaterialize)");
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Memory,
                         "PlaybackScopeTracker is static memory, kept across the load; "
                         + "ParsekScenario.LoadPlaybackReplayScope adds the RP quicksave's own copy (the OnLoad node, "
-                        + "PlaybackScopeTracker.UnionFromSave)");
+                        + "PlaybackScopeTracker.UnionFromSave); after the strip the restored-world reconcile "
+                        + "(ParsekScenario.ReconcileRestoredWorldAtReFlyStart) latches the committed history the RP "
+                        + "quicksave does not hold (PlaybackScopeTracker.LatchForRewindMaterialize)");
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Memory,
                         PlaybackReplayScopeMemory + " (RevertInterceptor.SpliceLiveParsekScenarioNode carries the "
-                        + "session's node; the Re-Fly start already added the rewind point's copy)");
+                        + "session's node; the Re-Fly start already added the rewind point's copy); "
+                        + "ParsekScenario.ApplyDiscardReFlyVesselHolds runs the restored-world reconcile "
+                        + "(ReconcileRestoredWorldAfterDiscardReFly), which latches the committed history the rewind "
+                        + "point does not hold (PlaybackScopeTracker.LatchForRewindMaterialize)");
                 // Consumed in the prologue, before the revert detector: one cell for all three.
                 case LoadKind.StockRevert:
                 case LoadKind.QuickloadFlight:

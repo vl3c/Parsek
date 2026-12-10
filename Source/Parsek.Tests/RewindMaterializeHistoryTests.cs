@@ -851,6 +851,144 @@ namespace Parsek.Tests
             Assert.DoesNotContain("branch", latch);
         }
 
+        // ---- Review follow-ups: the resumed spawn, the original's spawn state, the wiring ----
+
+        [Fact]
+        public void ResumedSpawnedVesselTheSaveHolds_IsPresent_ThroughTheLinkRows()
+        {
+            // A resumed Parsek spawn: the recording reads as an adoption stamp (spawned pid ==
+            // recorded pid) while the vessel carries the spawn's fresh guid, linked to the
+            // recording's guid by a link row.
+            const string recordedGuid = "eeeeeeee00000000eeeeeeee00000001";
+            const string spawnGuid = "eeeeeeee00000000eeeeeeee00000002";
+            var rec = Ended("resumed", TerminalState.Landed, 500u, recordedGuid);
+            Stamp(rec, 500u);
+            var inv = Inventory(true);
+            inv.Vessels.Add((500u, spawnGuid));
+
+            Func<string, string, bool> saved = VesselLaunchIdentity.GuidLinkRule;
+            try
+            {
+                VesselLaunchIdentity.GuidLinkRule = null;
+                Assert.False(RewindSpawnScope.SaveHoldsVesselOf(inv, rec));
+                Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.MaterializeSpawnedHolder, Classify(rec, inv, out _));
+
+                VesselLaunchIdentity.GuidLinkRule = (live, recorded) =>
+                    VesselLaunchIdentity.NormalizeGuid(live) == spawnGuid
+                    && VesselLaunchIdentity.NormalizeGuid(recorded) == recordedGuid;
+                Assert.True(RewindSpawnScope.SaveHoldsVesselOf(inv, rec));
+                Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedPresent, Classify(rec, inv, out _));
+            }
+            finally
+            {
+                VesselLaunchIdentity.GuidLinkRule = saved;
+            }
+        }
+
+        [Fact]
+        public void ReconcileRestoredWorld_ResetsTheOriginalsSpawnState()
+        {
+            // An original (no spawn claim) that spawned or was abandoned earlier in the session:
+            // the rewind-point loads have no blanket playback reset, so without this its end
+            // spawn would read "already spawned" / "abandoned" and never run.
+            var spawned = Ended("spawned", TerminalState.Landed);
+            spawned.VesselSpawned = true;
+            spawned.SpawnAttempts = 2;
+            var abandoned = Ended("abandoned", TerminalState.Orbiting, 91u);
+            abandoned.SpawnAbandoned = true;
+            var untouched = Ended("clean", TerminalState.Landed, 92u);
+            var inv = RewindSpawnScope.RewindSaveInventory.FromScenarioNode(
+                ConfigNode.Parse("SCENARIO\n{\n  name = ParsekScenario\n}\n").GetNode("SCENARIO"), null);
+
+            var plan = ParsekScenario.ReconcileRestoredWorld(
+                new List<Recording> { spawned, abandoned, untouched }, inv, null, null, 1000, null,
+                RewindSpawnScope.RestoredWorldContextReFlyStart, null, null, null);
+
+            Assert.Equal(3, plan.MaterializedOriginalIds.Count);
+            Assert.False(spawned.VesselSpawned);
+            Assert.Equal(0, spawned.SpawnAttempts);
+            Assert.False(abandoned.SpawnAbandoned);
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (refly-start): reset spawn state of 'Craft spawned' (id=spawned) pid=0 spawned=True"));
+            Assert.Contains(logLines, l => l.Contains("reset spawn state of 'Craft abandoned'") && l.Contains("abandoned=True"));
+            Assert.DoesNotContain(logLines, l => l.Contains("reset spawn state of 'Craft clean'"));
+            Assert.False(ParsekScenario.HasTransientSpawnState(untouched));
+            Assert.False(ParsekScenario.HasTransientSpawnState(null));
+        }
+
+        private static string ReadParsekSource(params string[] parts)
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            var all = new List<string> { root, "Source", "Parsek" };
+            all.AddRange(parts);
+            return File.ReadAllText(Path.Combine(all.ToArray()));
+        }
+
+        private static string MethodBodyOf(string source, string signature)
+        {
+            int start = source.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, "signature not found: " + signature);
+            int brace = source.IndexOf('{', start);
+            int depth = 0;
+            for (int i = brace; i < source.Length; i++)
+            {
+                if (source[i] == '{') depth++;
+                else if (source[i] == '}' && --depth == 0)
+                    return source.Substring(brace, i - brace + 1);
+            }
+            throw new InvalidOperationException("unbalanced body: " + signature);
+        }
+
+        private static void AssertInOrder(string body, params string[] tokens)
+        {
+            int last = -1;
+            foreach (string token in tokens)
+            {
+                int at = body.IndexOf(token, last + 1, StringComparison.Ordinal);
+                Assert.True(at > last, "expected '" + token + "' after the previous step");
+                Assert.Equal(-1, body.IndexOf(token, at + 1, StringComparison.Ordinal));
+                last = at;
+            }
+        }
+
+        [Fact]
+        public void Wiring_ReFlyStart_ParksAtOnLoad_ReconcilesAfterTheMarkerWrite_BeforeTheHold()
+        {
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Controllers", "ParsekScenario.RewindLoad.cs"),
+                    "private static void DispatchRewindPostLoadIfPending("),
+                "ParkRestoredWorldSaveInventory(",
+                "RewindSpawnScope.RestoredWorldContextReFlyStart",
+                "RewindInvoker.ConsumePostLoad(loadedScenarioNode)");
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Rewind", "RewindInvoker.StripActivate.cs"),
+                    "private static void RunStripActivateMarker("),
+                "AtomicMarkerWrite(rp, selected, stripResult, sessionId)",
+                "ParsekScenario.ReconcileRestoredWorldAtReFlyStart(",
+                "HoldResurrectedVesselsWithCommittedFuture(stripResult, retireCutoffUT, sessionId)");
+        }
+
+        [Fact]
+        public void Wiring_DiscardReFly_ParksAfterTheLoad_BeforeTheSplice_ReconcilesAfterTheHold()
+        {
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Rewind", "RevertInterceptor.cs"),
+                    "internal static void DiscardReFlyHandler("),
+                "TryLoadGameAndAssign(tempPath, tempLoadName, rpId, sessionId)",
+                "ParsekScenario.ParkRestoredWorldSaveInventory(",
+                "RewindSpawnScope.RestoredWorldContextDiscardReFly",
+                "WriteRewindPointGameAsPersistent(");
+            string hold = MethodBodyOf(ReadParsekSource("Controllers", "ParsekScenario.RewindVesselHold.cs"),
+                "private void ApplyDiscardReFlyVesselHolds(");
+            AssertInOrder(hold,
+                "List<(uint pid, string guid)> landedVessels",
+                "ApplyRewindVesselHolds(cutoffUT, RewindHoldSourceDiscardReFly)",
+                "ReconcileRestoredWorldAfterDiscardReFly(landedVessels, cutoffUT)");
+            // The reconcile runs whether or not anything was held: no early return after the hold.
+            int afterHold = hold.IndexOf("ApplyRewindVesselHolds(cutoffUT", StringComparison.Ordinal);
+            Assert.Equal(-1, hold.IndexOf("return;", afterHold, StringComparison.Ordinal));
+        }
+
         // ---- The inventory reader ----
 
         [Fact]

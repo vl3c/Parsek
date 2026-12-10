@@ -159,9 +159,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a vessel of <paramref name="inventory"/> is the recording's spawn / adoption
-        /// endpoint (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedSpawn"/>, the post-load
-        /// reconcile's own test), or the vessel the recording flew
+        /// True when a vessel of <paramref name="inventory"/> holds the recording's spawn stamp
+        /// (<see cref="VesselLaunchIdentity.SpawnStampHeldBy"/>, the one spawn-stamp test, which
+        /// follows the link rows so a resumed spawned vessel with a fresh guid still counts), or
+        /// is the vessel the recording flew
         /// (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedLaunch"/>).
         /// </summary>
         internal static bool SaveHoldsVesselOf(RewindSaveInventory inventory, Recording rec)
@@ -172,7 +173,7 @@ namespace Parsek
             {
                 uint pid = inventory.Vessels[i].pid;
                 string guid = inventory.Vessels[i].guid;
-                if (VesselLaunchIdentity.LiveVesselIsRecordedSpawn(rec, pid, guid)
+                if (VesselLaunchIdentity.SpawnStampHeldBy(rec, pid, guid)
                     || VesselLaunchIdentity.LiveVesselIsRecordedLaunch(rec, pid, guid))
                     return true;
             }
