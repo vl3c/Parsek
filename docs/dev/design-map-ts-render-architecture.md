@@ -1139,8 +1139,11 @@ or `TracedPathTreatment`.
   `Conic` means shown) and skips the arc when stock shows the line. A ghost with no map vessel
   (pid 0) keeps the terminal-eligibility key. The stay test's `NoMapVesselEver` read is unchanged.
   The decide pass neither counts that tagged arc in the `Render run:` line's `runArcs+=` nor logs
-  its `Forward arc clipped:` nor publishes it as painted (`DecidePendingCurrentArcPid`,
-  `IsRunArcDecidedAtSelection`): the draw pass does all three, and only on a frame it draws the arc.
+  its `Forward arc clipped:` (`DecidePendingCurrentArcPid`, `IsRunArcDecidedAtSelection`): the draw
+  pass logs the clip, only on a frame it draws the arc, and the arc is never in that frame's
+  `runArcs+=` (the run line prints before the draw). Its painted publish stays at decide time: the
+  probe reads the painted set in LateUpdate, before the draw pass, and its coverage counts only
+  frames whose stock line is off, which are the frames the draw pass draws the arc.
   Counted at selection, a transfer coast whose line stock draws read as a run arc on every frame
   (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7, lane FRM-3).
 

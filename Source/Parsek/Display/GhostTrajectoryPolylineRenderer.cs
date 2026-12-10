@@ -1486,8 +1486,8 @@ namespace Parsek.Display
                 // decided this frame). 0 = an arc drawn unconditionally.
                 public uint currentArcPid;
                 // For a currentArcPid arc only: the member's recording id and the arc set's cache
-                // key, so the draw pass logs the arc's clip and its painted publish when it draws it
-                // (the decide pass does neither for it: IsRunArcDecidedAtSelection).
+                // key, so the draw pass logs the arc's clip when it draws it (the decide pass does
+                // not for it: IsRunArcDecidedAtSelection).
                 public string memberRecordingId;
                 public string arcCacheKey;
             }
@@ -2732,15 +2732,12 @@ namespace Parsek.Display
                         continue;
                     if (fp.arcIndex < 0 || fp.arcIndex >= fset.arcs.Length) continue;
                     var arc = fset.arcs[fp.arcIndex];
-                    if (fp.currentArcPid != 0u && fp.memberRecordingId != null)
+                    if (fp.currentArcPid != 0u && fp.memberRecordingId != null && fp.drawStartIndex > 0)
                     {
-                        // Drawn on a held line: the clip line and the painted publish the decide
-                        // pass leaves to this pass for the head's own arc.
-                        if (fp.drawStartIndex > 0)
-                            LogForwardArcClipped(fp.memberRecordingId, fp.arcCacheKey, fp.arcIndex, arc,
-                                fp.drawStartIndex);
-                        if (MapRenderTrace.IsEnabled)
-                            GhostMapPresence.NotePaintedRecordingLine(fp.memberRecordingId);
+                        // Drawn on a held line: the clip line the decide pass leaves to this pass
+                        // for the head's own arc (its painted publish stays at decide time).
+                        LogForwardArcClipped(fp.memberRecordingId, fp.arcCacheKey, fp.arcIndex, arc,
+                            fp.drawStartIndex);
                     }
                     // A stay ellipse (3.5) is counted apart: count= stays the run arcs' reading.
                     if (DrawForwardArc(
@@ -3888,17 +3885,22 @@ namespace Parsek.Display
                                     memberRecordingId = decidedNow ? null : member.rec.RecordingId,
                                     arcCacheKey = decidedNow ? null : cacheKey,
                                 });
+                                // PAINTED publish, keyed on the MEMBER (dictKey is namespaced for the
+                                // boundary-overlap secondary, so it is NOT a bare recording id). It
+                                // stays here for the head's own arc too: the probe reads the painted
+                                // set in LateUpdate, before the draw pass (onPreCull), and the set is
+                                // cleared before the next decide pass, so a draw-pass publish is never
+                                // read. The probe's coverage counts only frames whose stock line is
+                                // off, which are exactly the frames the draw pass draws this arc.
+                                if (MapRenderTrace.IsEnabled)
+                                    GhostMapPresence.NotePaintedRecordingLine(member.rec.RecordingId);
                                 // The head's own arc of a map vessel is the stock line's unless the
-                                // draw pass finds that line held this frame: it is counted, clip-logged
-                                // and published there, only when drawn.
+                                // draw pass finds that line held this frame: it is clip-logged there,
+                                // only when drawn, and never counted in this frame's runArcs+=.
                                 if (!decidedNow) continue;
                                 if (drawStart > 0)
                                     LogForwardArcClipped(member.rec.RecordingId, cacheKey, a, fset.arcs[a], drawStart);
                                 frameForwardArcs++;
-                                // PAINTED publish, keyed on the MEMBER (dictKey is namespaced for the
-                                // boundary-overlap secondary, so it is NOT a bare recording id).
-                                if (MapRenderTrace.IsEnabled)
-                                    GhostMapPresence.NotePaintedRecordingLine(member.rec.RecordingId);
                             }
                         }
                     }
