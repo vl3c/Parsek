@@ -954,6 +954,104 @@ namespace Parsek.Tests
             Assert.Single(Events(plan, ProfileEventKind.SoiEntry));
         }
 
+        // ------------------------------------------------------------------ cross-body teleport
+        // (todo CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT): a CrossBodyTeleport marker at a
+        // space-to-space body change means the vessel was moved there; the Profile reads no SOI
+        // event, no transfer and no encounter, and starts over on the new body.
+
+        private static Recording TeleportedToMun(string id, bool marker)
+        {
+            Recording r = new ProfilePiece(id)
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Cp(1000, 9000, "Mun", 300000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 300000, 0.01, 9000).Build();
+            if (marker)
+                r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(1000, "Kerbin", "Mun", TeleportCause.CheatMenu));
+            return r;
+        }
+
+        // catches: a marked teleport from Kerbin orbit to a Mun orbit read as a transfer with an
+        // SOI entry the vessel never flew.
+        [Fact]
+        public void CrossBodyTeleport_Marked_IsNoSoiEventAndNoTransfer()
+        {
+            PhasePlan plan = Analyze(TeleportedToMun("tp", marker: true));
+            Assert.True(Kinds(plan) == "Orbit,Orbit", Trace(plan));
+            Assert.Equal("Kerbin", plan.Phases[0].Body);
+            Assert.Equal("Mun", plan.Phases[1].Body);
+            Assert.Empty(Events(plan, ProfileEventKind.SoiEntry));
+            Assert.Empty(Events(plan, ProfileEventKind.SoiExit));
+        }
+
+        // catches: the marker read where there is none: the same body change unmarked stays an
+        // SOI entry (every recording made before the marker existed).
+        [Fact]
+        public void CrossBodyTeleport_NoMarker_StillAnSoiEntry_Unchanged()
+        {
+            PhasePlan plan = Analyze(TeleportedToMun("tp0", marker: false));
+            Assert.Single(Events(plan, ProfileEventKind.SoiEntry));
+            Assert.Contains(plan.Phases, ph => ph.Kind == ProfilePhaseKind.Transfer);
+        }
+
+        // catches: the coast before a marked teleport read as an encounter in hindsight, which
+        // names the burn before it a transfer to the teleport's body.
+        [Fact]
+        public void CrossBodyTeleport_Marked_TheCoastBeforeIsNoEncounter()
+        {
+            Recording r = new ProfilePiece("tpe")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1030).Engine(999, 1029)
+                .Cp(1030, 3000, "Kerbin", LkoSma + 50000, LkoEcc)
+                .Cp(3000, 9000, "Mun", 300000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 300000, 0.01, 9000).Build();
+            r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(3000, "Kerbin", "Mun", TeleportCause.CheatMenu));
+            PhasePlan plan = Analyze(r);
+            ProfileEvent burn = Burns(plan).Single();
+            Assert.True(string.IsNullOrEmpty(burn.After.Encounter), Trace(plan));
+            Assert.NotEqual(ProfileBurnKind.Transfer, burn.BurnKind);
+            Assert.Empty(Events(plan, ProfileEventKind.SoiEntry));
+            Assert.DoesNotContain(plan.Phases, ph => ph.Kind == ProfilePhaseKind.Transfer);
+        }
+
+        // catches: a burn straight after a marked teleport left in the phase of the old body
+        // (the line must start over on the new body there too).
+        [Fact]
+        public void CrossBodyTeleport_Marked_ABurnRightAfterStartsOnTheNewBody()
+        {
+            Recording r = new ProfilePiece("tpb")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Mun", 100000, 100000).Engine(1000, 1009)
+                .Cp(1010, 9000, "Mun", 300000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 300000, 0.01, 9000).Build();
+            r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(1000, "Kerbin", "Mun", TeleportCause.CheatMenu));
+            PhasePlan plan = Analyze(r);
+            Assert.True(plan.Phases.Count >= 2, Trace(plan));
+            Assert.Equal("Kerbin", plan.Phases[0].Body);
+            Assert.True(plan.Phases[0].EndUT <= 1000 + 1e-6, Trace(plan));
+            Assert.All(plan.Phases.Skip(1), ph => Assert.Equal("Mun", ph.Body));
+            Assert.DoesNotContain(plan.Phases, ph => ph.Kind == ProfilePhaseKind.Transfer);
+            Assert.Empty(Events(plan, ProfileEventKind.SoiEntry));
+        }
+
+        // catches: a burn straight after a marked teleport read from the old body's orbit: an
+        // escaping Kerbin coast teleported to the Mun opened a Transfer on the Mun (review of
+        // PR 3133).
+        [Fact]
+        public void CrossBodyTeleport_Marked_ABurnRightAfterIsNotReadFromTheOldBodysOrbit()
+        {
+            Recording r = new ProfilePiece("tpx")
+                .Cp(0, 1000, "Kerbin", -900000, 1.3)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Mun", 100000, 100000).Engine(1000, 1009)
+                .Cp(1010, 9000, "Mun", 300000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 300000, 0.01, 9000).Build();
+            r.SegmentEvents.Add(CrossBodyTeleportMarker.Create(1000, "Kerbin", "Mun", TeleportCause.CheatMenu));
+            PhasePlan plan = Analyze(r);
+            Assert.DoesNotContain(plan.Phases, ph => ph.Body == "Mun" && ph.Kind == ProfilePhaseKind.Transfer);
+            Assert.Contains(plan.Phases, ph => ph.Body == "Mun" && ph.Kind == ProfilePhaseKind.Orbit);
+            Assert.True(plan.Phases.Last().StartUT <= 1000 + 1e-6, Trace(plan));
+            Assert.Empty(Events(plan, ProfileEventKind.SoiEntry));
+        }
+
         // catches: a flyby read as an arrival (no capture between the SOI entry and exit makes
         // a Flyby sub-phase inside the transfer) and an arrival read as a flyby.
         [Fact]

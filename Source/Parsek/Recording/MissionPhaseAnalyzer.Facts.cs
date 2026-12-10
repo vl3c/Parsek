@@ -911,6 +911,7 @@ namespace Parsek
                 if (c.Type != ItemType.Coast || !IsSpaceItem(next) || SameBodyStrict(c.Body, next.Body))
                     continue;
                 if (string.IsNullOrEmpty(c.Body) || string.IsNullOrEmpty(next.Body)) continue;
+                if (IsTeleportAt(ctx, i + 1)) continue;
                 c.EncounterBody = next.Body;
                 c.DirectEncounter = true;
                 c.EncounterIsExit = string.Equals(ctx.Facts(c.Body).ParentName, next.Body, StringComparison.Ordinal);

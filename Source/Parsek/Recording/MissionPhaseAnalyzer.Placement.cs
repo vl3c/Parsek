@@ -89,7 +89,8 @@ namespace Parsek
                 if (IsSpaceItem(prev) && it.Regime == ProfileRegime.Air && it.PassStart)
                     AddPassEntryEvent(ctx, events, k);
                 if (IsSpaceItem(prev) && IsSpaceItem(it) && !SameBodyStrict(prev.Body, it.Body)
-                    && !string.IsNullOrEmpty(prev.Body) && !string.IsNullOrEmpty(it.Body))
+                    && !string.IsNullOrEmpty(prev.Body) && !string.IsNullOrEmpty(it.Body)
+                    && !IsTeleportAt(ctx, k))
                     events.Add(SoiEvent(ctx, prev, it));
             }
             foreach (PassGroup g in ctx.PassGroups)

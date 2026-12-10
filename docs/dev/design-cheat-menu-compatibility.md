@@ -184,9 +184,9 @@ active tree recording and the commit pass's `Teleport fence:` line.
   at the click, and `TimeJumpManager.Placement` passes the reference body it has already set on
   the orbit as `oldBody`, so the recorder never sees a body change there. Rule 3 is frozen
   and every new recording is stamped 4, so it never sees the marker; recordings made before the
-  marker carry none and keep their judgment. Still open: the Mission Profile and the map line
-  groups read the marked body change as an SOI change (todo
-  CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT).
+  marker carry none and keep their judgment. The Mission Profile reads the marker too: no SOI
+  event, transfer or encounter at it, and the map line groups cut there on a section edge, not
+  an SOI one (todo CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT, `design-mission-profile.md` 3.2).
 - Gravity changed by something other than Hack Gravity (a mod writing a body's `GeeASL` or
   `PhysicsGlobals.GravitationalAcceleration`, or stock's legacy IMGUI debug toolbar, which sets the
   current body's `GeeASL` to 0.01 but is added to no scene) is not refused, since it may be a
