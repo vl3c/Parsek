@@ -80,6 +80,10 @@ namespace Parsek
 
             SortEntries(entries);
             int compactedMilestoneRows = CompactAdjacentMilestoneEntries(entries);
+            int compactedCheatRows = CompactCheatEntries(entries);
+            if (compactedCheatRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Grouped {compactedCheatRows.ToString(IC)} cheat row(s) into the cheat row before them");
 
             ParsekLog.Verbose("Timeline",
                 compactedMilestoneRows > 0
@@ -224,6 +228,59 @@ namespace Parsek
             }
 
             return compactedRows;
+        }
+
+        /// <summary>
+        /// Two cheat rows are one run when the later one comes at most this long after the
+        /// earlier one (game time): a player pressing the Alt+F12 buttons or typing console
+        /// commands one after the other, never cheats an hour apart.
+        /// </summary>
+        internal const double CheatGroupMaxGapSeconds = 60.0;
+
+        /// <summary>
+        /// Folds each run of cheat rows into its first row (owner request 2026-12-09): a
+        /// <see cref="TimelineEntryType.Cheat"/> row absorbs the cheat rows that come right
+        /// after it in the sorted list with no other row between, each at most
+        /// <see cref="CheatGroupMaxGapSeconds"/> after the run's previous row, and with the
+        /// same counted / not-counted state. The run's row keeps its first member's UT and
+        /// reads the net change of each currency (<see cref="TimelineEntryDisplay.GetCheatText"/>).
+        /// Returns how many rows were folded.
+        /// </summary>
+        internal static int CompactCheatEntries(List<TimelineEntry> entries)
+        {
+            if (entries == null || entries.Count < 2) return 0;
+            int folded = 0;
+            int i = 0;
+            while (i < entries.Count)
+            {
+                TimelineEntry anchor = entries[i];
+                if (anchor == null || anchor.Type != TimelineEntryType.Cheat)
+                {
+                    i++;
+                    continue;
+                }
+                double lastUT = anchor.UT;
+                int j = i + 1;
+                bool grew = false;
+                while (j < entries.Count)
+                {
+                    TimelineEntry next = entries[j];
+                    if (next == null || next.Type != TimelineEntryType.Cheat
+                        || next.IsEffective != anchor.IsEffective
+                        || !(next.UT - lastUT <= CheatGroupMaxGapSeconds))
+                        break;
+                    if (anchor.CheatActions == null) anchor.CheatActions = new List<GameAction>();
+                    if (next.CheatActions != null) anchor.CheatActions.AddRange(next.CheatActions);
+                    lastUT = next.UT;
+                    entries.RemoveAt(j);
+                    folded++;
+                    grew = true;
+                }
+                if (grew)
+                    anchor.DisplayText = TimelineEntryDisplay.GetCheatText(anchor.CheatActions);
+                i++;
+            }
+            return folded;
         }
 
         // ---- Recording Collector ----
@@ -414,7 +471,7 @@ namespace Parsek
                 Type = startType,
                 DisplayText = displayText,
                 Source = TimelineSource.Recording,
-                Tier = TimelineEntryDisplay.GetTier(startType),
+                Tier = TimelineEntryDisplay.GetRecordingStartTier(isEva),
                 DisplayColor = Color.white,
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName
@@ -509,7 +566,7 @@ namespace Parsek
                 Type = spawnType,
                 DisplayText = displayText,
                 Source = TimelineSource.Recording,
-                Tier = TimelineEntryDisplay.GetTier(spawnType),
+                Tier = TimelineEntryDisplay.GetVesselSpawnTier(isEva, rec.TerminalStateValue),
                 DisplayColor = Color.white,
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName
@@ -995,6 +1052,7 @@ namespace Parsek
             // accept it closes; each re-accept carries its own deadline.
             var contractAcceptHistory = GameActionDisplay.BuildContractAcceptHistory(ledgerActions);
             int contractExpiredRows = 0;
+            int cheatRows = 0;
             var completesByContract = BuildContractCompleteIndex(ledgerActions);
             int facilityBuildingRowsCompacted;
             List<GameAction> compactedActions =
@@ -1053,6 +1111,16 @@ namespace Parsek
 
                 var entryType = TimelineEntryDisplay.MapGameActionType(action.Type);
                 var tier = TimelineEntryDisplay.GetGameActionTier(action.Type, entryType);
+                bool isCheat = TimelineEntryDisplay.IsCheatRow(action);
+                // A cheat's funds / science / reputation change is a Cheat row, T1: it changes
+                // the career (owner request 2026-12-09). CompactCheatEntries groups a run.
+                bool isCheatCurrency = isCheat && TimelineEntryDisplay.IsCheatCurrencyChangeRow(action);
+                if (isCheatCurrency)
+                {
+                    entryType = TimelineEntryType.Cheat;
+                    tier = SignificanceTier.T1;
+                    cheatRows++;
+                }
 
                 // Demote T1 to T2 if not effective
                 if (!action.Effective && tier == SignificanceTier.T1)
@@ -1090,7 +1158,11 @@ namespace Parsek
                 }
 
                 string displayText;
-                if (GameActionDisplay.IsContractActionType(action.Type))
+                if (isCheatCurrency)
+                {
+                    displayText = TimelineEntryDisplay.GetCheatText(new[] { action });
+                }
+                else if (GameActionDisplay.IsContractActionType(action.Type))
                 {
                     GameActionDisplay.ContractNameSource nameSource;
                     string contractName = GameActionDisplay.ResolveContractDisplayName(
@@ -1128,7 +1200,7 @@ namespace Parsek
                     DisplayText = displayText,
                     Source = TimelineSource.GameAction,
                     Tier = tier,
-                    DisplayColor = GameActionDisplay.GetColor(action.Type),
+                    DisplayColor = isCheat ? TimelineEntryDisplay.CheatColor : GameActionDisplay.GetColor(action.Type),
                     RecordingId = action.RecordingId,
                     VesselName = vesselName,
                     IsEffective = action.Effective,
@@ -1142,7 +1214,9 @@ namespace Parsek
                     Action = action,
                     PairedContractComplete = action.Type == GameActionType.ContractAccept
                         ? FindPairedContractComplete(completesByContract, action)
-                        : null
+                        : null,
+                    IsCheat = isCheat,
+                    CheatActions = isCheatCurrency ? new List<GameAction> { action } : null
                 });
                 count++;
             }
@@ -1171,6 +1245,10 @@ namespace Parsek
             if (hireCostSuffixSuppressed > 0)
                 ParsekLog.Verbose("Timeline",
                     $"Filtered {hireCostSuffixSuppressed} kerbal-hire funds suffix(es) in mode {FormatModeForLog(currentMode)}");
+
+            if (cheatRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Cheat currency rows: {cheatRows.ToString(IC)} (Alt+F12 menu / debug console changes, before grouping)");
 
             if (noopSpendSkipped > 0)
                 ParsekLog.Verbose("Timeline",
