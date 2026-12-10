@@ -115,6 +115,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost's path is no longer drawn in straight lines where a recording repeats one point;**
+  it stays smooth. (SPLINE-FIT-DUPLICATE-SAMPLE)
 - **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
   or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
 

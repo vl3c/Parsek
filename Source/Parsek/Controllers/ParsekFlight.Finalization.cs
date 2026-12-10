@@ -618,11 +618,19 @@ namespace Parsek
                 return false;
             if (!destroyedDuringRecording && !vesselMissingOnInFlightCommit)
                 return false;
-            rec.StampTerminalState(TerminalState.Destroyed, context + ".destructionConfirmed");
+            // Confirming changes only the predicted flag: how the replay ends (a quiet end
+            // under canopies, a remnant stock keeps) is part of the verdict and is kept.
+            // Every quiet-end stamp today is already a confirmed (unpredicted) stock deletion,
+            // so this path does not see one; the carry keeps it so if a producer changes.
+            bool quietEnd = rec.QuietDestroyedEnd;
+            bool remnantSurvives = rec.TerminalRemnantSurvives;
+            rec.StampTerminalState(TerminalState.Destroyed, context + ".destructionConfirmed",
+                remnantSurvives: remnantSurvives, quietEnd: quietEnd);
             ParsekLog.Info("Flight",
                 $"{context}: predicted crash of '{rec.RecordingId ?? "(null)"}' confirmed " +
                 $"(destroyedDuringRecording={destroyedDuringRecording}, " +
-                $"vesselMissingOnInFlightCommit={vesselMissingOnInFlightCommit})");
+                $"vesselMissingOnInFlightCommit={vesselMissingOnInFlightCommit}, " +
+                $"quietEnd={quietEnd}, remnantSurvives={remnantSurvives})");
             return true;
         }
 
