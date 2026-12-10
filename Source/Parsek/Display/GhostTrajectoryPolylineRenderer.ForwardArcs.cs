@@ -975,6 +975,32 @@ namespace Parsek.Display
         }
 
         /// <summary>
+        /// PURE: the map vessel pid a selected arc's draw waits on (map icons plan step 7): the
+        /// member's <paramref name="currentArcPid"/> on the arc the head sits on, so the draw pass
+        /// decides it from this frame's placement record; 0 on every other arc, drawn whatever the
+        /// placement says.
+        /// </summary>
+        internal static uint DecidePendingCurrentArcPid(
+            uint currentArcPid, double arcStartUT, double arcEndUT, double headUT)
+        {
+            return IsHeadOnArc(arcStartUT, arcEndUT, headUT) ? currentArcPid : 0u;
+        }
+
+        /// <summary>
+        /// PURE: is a selected arc drawn as decided, so the decide pass counts it in the
+        /// <c>Render run:</c> line's <c>runArcs+=</c> and logs its <c>Forward arc clipped:</c>?
+        /// Only an arc whose draw waits on no placement record. The head's own arc of a map
+        /// vessel is drawn only on a frame its stock line is held, which the draw pass decides
+        /// after this pass; counted here it read as a run arc on every frame stock draws that conic
+        /// (a transfer coast, a hyperbola: todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7),
+        /// so the draw pass counts and logs it when it draws it.
+        /// </summary>
+        internal static bool IsRunArcDecidedAtSelection(uint pendingCurrentArcPid)
+        {
+            return pendingCurrentArcPid == 0u;
+        }
+
+        /// <summary>
         /// Hot-path overload (forward-render review finding): fills the caller-provided
         /// <paramref name="indices"/> buffer (clear-and-fill) instead of allocating a fresh
         /// <c>List&lt;int&gt;</c> each call. The Driver's forward decide pass runs this once per

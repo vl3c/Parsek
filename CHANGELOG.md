@@ -111,6 +111,8 @@ Not released yet.
 
 ### Fixed
 
+- **Dev: the map log no longer reports a ghost's transfer orbit as a Parsek-drawn line** when
+  the stock orbit line draws it. (MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7)
 - **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
   (POST-SWITCH-BASELINE-SEED-BACKDATED)
 

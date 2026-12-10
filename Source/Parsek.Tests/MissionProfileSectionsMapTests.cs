@@ -683,6 +683,8 @@ namespace Parsek.Tests
             public bool StockFull;
             public GhostTrajectoryPolylineRenderer.StayEllipsePlan Stay;
             public int RunLegs, RunArcs;
+            /// <summary>Selected arcs left to the draw pass (the head's conic of the map vessel).</summary>
+            public int HeadArcWaits;
             public List<int> Arcs;
             public bool HasConic;
             public OrbitSegment Conic;
@@ -715,11 +717,22 @@ namespace Parsek.Tests
                 if (r.Window.Draw && GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
                         leg.startUT, leg.endUT, r.Window.From, r.Window.Stop, head))
                     r.RunLegs++;
+            // The run-arc site's own rule with the map vessel bound (map icons step 7): the head's
+            // conic is selected too, waiting on the draw pass, and only an arc decided at selection
+            // is a run arc (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7).
+            const uint memberPid = 42u;
+            bool includeCurrentArc = GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(
+                memberPid, rec.TerminalStateValue);
+            uint currentArcPid = includeCurrentArc ? 0u : memberPid;
             r.Arcs = r.Window.Draw
                 ? GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(segs, r.Window.From, r.Window.Stop, head,
-                    StockSurface(), false, r.Window.StayEllipse && r.Stay.HasStayOrbit, r.Stay.StayOrbit)
+                    StockSurface(), includeCurrentArc || currentArcPid != 0u,
+                    r.Window.StayEllipse && r.Stay.HasStayOrbit, r.Stay.StayOrbit)
                 : new List<int>();
-            r.RunArcs = r.Arcs.Count;
+            r.RunArcs = r.Arcs.Count(i => GhostTrajectoryPolylineRenderer.IsRunArcDecidedAtSelection(
+                GhostTrajectoryPolylineRenderer.DecidePendingCurrentArcPid(
+                    currentArcPid, segs[i].startUT, segs[i].endUT, head)));
+            r.HeadArcWaits = r.Arcs.Count - r.RunArcs;
             r.HasConic = boundsFound;
             if (boundsFound)
             {
@@ -741,12 +754,12 @@ namespace Parsek.Tests
         internal static string Brief(Frm3Reading r, double t0)
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "group={0} {1} end={2:F1} full={3} stay={4}/{5} draw={6} from={7:F1} stop={8:F1} legs={9} arcs={10} [{11}] conic={12} span={13:F1} period={14:F1} arc={15} head={16} toGroup={17} fullStay={18} clip={19:F1}..{20:F1}",
+                "group={0} {1} end={2:F1} full={3} stay={4}/{5} draw={6} from={7:F1} stop={8:F1} legs={9} arcs={10}+{21} [{11}] conic={12} span={13:F1} period={14:F1} arc={15} head={16} toGroup={17} fullStay={18} clip={19:F1}..{20:F1}",
                 r.Group.Rule, r.Group.Body, r.Group.EndUT - t0, r.StockFull, r.Stay.Draw, r.Stay.Reason, r.Window.Draw,
                 r.Window.From - t0, r.Window.Stop - t0, r.RunLegs, r.RunArcs, string.Join(",", r.Arcs),
                 r.HasConic ? r.Conic.bodyName + "/" + r.Conic.semiMajorAxis.ToString("F0", CultureInfo.InvariantCulture) : "-",
                 r.Conic.endUT - r.Conic.startUT, r.Period, r.Arc.Draw, r.Arc.FromHead, r.Arc.ToGroup, r.Arc.LogFullStay,
-                r.Arc.FromUT - t0, r.Arc.ToUT - t0);
+                r.Arc.FromUT - t0, r.Arc.ToUT - t0, r.HeadArcWaits);
         }
 
         // catches (7.3, the FRM-3 pre-registration): a reading other than the one the lane's
@@ -801,6 +814,9 @@ namespace Parsek.Tests
                     // frm3-on-transfer-coast: clipped from the head to the conic's end (the SOI
                     // change, the group's end); nothing of the Mun group is a run arc.
                     Assert.True(r.Group.Rule == MapGroupRule.Transfer && r.RunArcs == 0 && r.RunLegs == 0, why);
+                    // The transfer conic is still selected for the draw pass, which draws it only
+                    // on a frame its stock line is held (step 7): not a run arc.
+                    Assert.True(r.HeadArcWaits == 1, why);
                     Assert.True(r.Arc.Draw == MapLineGroups.MapArcDraw.Sample && r.Arc.FromHead && !r.Arc.ToGroup, why);
                     Assert.Equal("16778.3", F(r.Arc.ToUT));
                 }
