@@ -80,6 +80,12 @@ namespace Parsek
                 PendingTreeSlot.SavedPendingTreeDuringActiveRestore,
                 CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptTreeId);
 
+            // Gap 5 (todo COMMITTED-ROW-IMMUTABILITY-GAPS): a row of split rules 1 to 3 keeps
+            // every refusal its player settings make, so undoing a setting later never lets a
+            // pass re-organize it. Stamped before the rounds read the settings.
+            RecordingOptimizer.StampSettingsHolds(recordings,
+                BuildSettingsHoldSkip(routeSourceIds, ParsekScenario.Instance?.RecordingSupersedes));
+
             // Version 4 (design 3.9): the judgment of every line with a pending row runs first,
             // ahead of the merge and split rounds and of the boring-tail trim, and its cut set
             // lives for this pass only.
@@ -129,6 +135,26 @@ namespace Parsek
             // Flush all dirty recordings to disk so the crash window after
             // commit+optimize is closed (data no longer lives only in RAM).
             RecordingStore.FlushDirtyCommittedFiles();
+        }
+
+        /// <summary>
+        /// The rows the settings hold stamp leaves alone
+        /// (<see cref="RecordingOptimizer.StampSettingsHolds"/>): a route source or a row of a
+        /// tree held by a live copy (<paramref name="heldIds"/>), a row a live Re-Fly owns (its
+        /// provisional, origin, supersede target), a NotCommitted attempt and a superseded row.
+        /// </summary>
+        internal static Func<Recording, bool> BuildSettingsHoldSkip(
+            HashSet<string> heldIds, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            Dictionary<string, string> reFlyHeld = CollectLiveReFlyMergeHeldIds();
+            string activeReFlyId = ParsekScenario.Instance?.ActiveReFlySessionMarker?.ActiveReFlyRecordingId;
+            return rec => rec == null
+                || IsRouteSource(rec, heldIds)
+                || (!string.IsNullOrEmpty(rec.RecordingId) && reFlyHeld.ContainsKey(rec.RecordingId))
+                || (!string.IsNullOrEmpty(activeReFlyId)
+                    && string.Equals(rec.RecordingId, activeReFlyId, StringComparison.Ordinal))
+                || rec.MergeState == MergeState.NotCommitted
+                || RecordingOptimizer.IsSupersededForOptimizer(rec, supersedes);
         }
 
         /// <summary>The most merge + split rounds one pass runs (<see cref="RunMergeSplitToFixedPoint"/>).</summary>
@@ -718,6 +744,7 @@ namespace Parsek
             second.RecordingGroups = original.RecordingGroups != null
                 ? new List<string>(original.RecordingGroups) : null;
             second.FolderMergeHold = original.FolderMergeHold;
+            second.SettingsHold = original.SettingsHold;
             second.CreatingSessionId = original.CreatingSessionId;
             second.ProvisionalForRpId = original.ProvisionalForRpId;
             // NOTE: same pattern as RecordingTreeSplitter Pass 6 M3 fix.
@@ -793,6 +820,13 @@ namespace Parsek
                 {
                     trimmed = false;
                     skipCategory = "organized-v4";
+                }
+                else if (RecordingOptimizer.HoldsSettings(recordings[i], SettingsHoldKind.Trim)
+                    && !recordings[i].LoopPlayback && !RecordingOptimizer.HasPlayerLoopRange(recordings[i]))
+                {
+                    // Gap 5: the loop that refused this trim was undone; the refusal stays.
+                    trimmed = false;
+                    skipCategory = "settings-hold";
                 }
                 else
                 {

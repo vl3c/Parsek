@@ -270,6 +270,10 @@ namespace Parsek.Tests
         // B2: a committed row that grows (a resumed tip) and is cut again must not leave equal
         // roles on two halves the merge pass would glue and the split pass cut again on every
         // load: the second and third passes after the growth leave the same rows and ids.
+        // Since todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1 a resumed spawn of a version 1 to 3
+        // row continues in a new segment, so this growth reaches a committed row only through a
+        // save written before that fix or the takeover of owner ruling Q1b (gap 2); the pin stays
+        // for those, and for any version-2 row a later change lets grow.
         [Fact]
         public void GrownTip_CutAgain_NoMergeSplitPingPong()
         {

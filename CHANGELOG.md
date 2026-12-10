@@ -115,6 +115,10 @@ Not released yet.
 
 ### Fixed
 
+- **Flying a ship again right after its older flight ends no longer re-cuts that flight's rows;**
+  the new flying gets its own row. (COMMITTED-ROW-IMMUTABILITY-GAPS)
+- **Undoing a loop, hide or ghost-off setting on an older flight's row no longer regroups it**
+  at the next load: its pieces stay as they were. (COMMITTED-ROW-IMMUTABILITY-GAPS)
 - **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
   or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
 

@@ -1629,7 +1629,8 @@ namespace Parsek
         /// <see cref="Recording.LoopTimeUnit"/>, <see cref="Recording.LoopStartUT"/>,
         /// <see cref="Recording.LoopEndUT"/>, <see cref="Recording.LoopAnchorVesselId"/>,
         /// <see cref="Recording.LoopAnchorBodyName"/> and <see cref="Recording.RecordingGroups"/>
-        /// (a copy of the list). Returns how many fields differed and were restored, and names
+        /// (a copy of the list); the folder and settings holds are kept (a bit set on either side
+        /// stays set). Returns how many fields differed and were restored, and names
         /// them in <paramref name="fields"/> (comma-separated, empty when none). Pure.
         /// </summary>
         internal static int PreservePlayerOwnedFieldsOnReplace(
@@ -1701,6 +1702,11 @@ namespace Parsek
             {
                 incoming.FolderMergeHold = true;
                 restored.Add("FolderMergeHold");
+            }
+            if ((existing.SettingsHold & ~incoming.SettingsHold) != 0)
+            {
+                incoming.SettingsHold |= existing.SettingsHold;
+                restored.Add("SettingsHold");
             }
 
             fields = string.Join(",", restored.ToArray());
