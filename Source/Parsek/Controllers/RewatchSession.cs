@@ -153,6 +153,7 @@ namespace Parsek
                 GhostRecordingIndexForPid, RecordingTreeIdAt, WatchedBodyName);
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
+            RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
         }
 

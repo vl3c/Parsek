@@ -73,6 +73,11 @@ namespace Parsek.TestCommands
         LeaveCancel,
         /// <summary>The standing leave confirmation's Leave (RewatchLeaveConfirmDialog.TryPress).</summary>
         LeaveConfirm,
+        /// <summary>
+        /// The interaction lock (design 15): stock's own <c>SpawnPartActionWindow</c> on a part of
+        /// a loaded real vessel, then whether stock's part menu list holds that part.
+        /// </summary>
+        PartMenuBlocked,
     }
 
     /// <summary>What a pending Rewatch step does on this poll.</summary>
@@ -167,6 +172,8 @@ namespace Parsek.TestCommands
         internal const string NoMissionReason = "no-mission";
         internal const string NoRunningJumpReason = "no-running-jump";
         internal const string JumpStopFailedReasonPrefix = "jump-stop-failed:";
+        /// <summary>check=part-menu-blocked: no loaded real vessel (not the drone, not a ghost) with a part.</summary>
+        internal const string NoRealVesselReason = "no-real-vessel";
         /// <summary>Real seconds a queued jump may wait for the session to start it.</summary>
         internal const double JumpStartWaitSeconds = 10.0;
 
@@ -177,7 +184,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -608,6 +615,25 @@ namespace Parsek.TestCommands
             payload.Add(new KeyValuePair<string, string>("setAsTarget", hasTarget ? "shown" : "hidden"));
         }
 
+        /// <summary>
+        /// Pure: the part menu probe's payload. <c>listedBefore</c> / <c>listedAfter</c> are
+        /// stock's <c>ItemListContains(part, false)</c> around the press; <c>blocked</c> is true when
+        /// no menu for the part was listed before or after it; <c>lock</c> is what the lock read.
+        /// </summary>
+        internal static void AddPartMenuPayload(List<KeyValuePair<string, string>> payload, uint vesselPid,
+            uint partPid, string partName, bool lockOn, bool listedBefore, bool listedAfter)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            payload.Add(new KeyValuePair<string, string>("vesselPid", vesselPid.ToString(ic)));
+            payload.Add(new KeyValuePair<string, string>("partPid", partPid.ToString(ic)));
+            payload.Add(new KeyValuePair<string, string>("part",
+                string.IsNullOrEmpty(partName) ? "(unknown)" : partName.Replace(' ', '_')));
+            payload.Add(new KeyValuePair<string, string>("lock", lockOn ? "on" : "off"));
+            payload.Add(new KeyValuePair<string, string>("listedBefore", listedBefore ? "true" : "false"));
+            payload.Add(new KeyValuePair<string, string>("listedAfter", listedAfter ? "true" : "false"));
+            payload.Add(new KeyValuePair<string, string>("blocked", !listedBefore && !listedAfter ? "true" : "false"));
+        }
+
         private static string TryParseProbe(string tree, string check, string target, out Args args)
         {
             args = default(Args);
@@ -628,6 +654,7 @@ namespace Parsek.TestCommands
                 case "pauseexit": args.Check = RewatchProbeCheck.PauseExit; break;
                 case "leavecancel": args.Check = RewatchProbeCheck.LeaveCancel; break;
                 case "leaveconfirm": args.Check = RewatchProbeCheck.LeaveConfirm; break;
+                case "part-menu-blocked": args.Check = RewatchProbeCheck.PartMenuBlocked; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;
                 case "exitwatch": args.Check = RewatchProbeCheck.ExitWatch; break;
                 case "gates": args.Check = RewatchProbeCheck.Gates; break;

@@ -20,6 +20,8 @@ Not released yet.
   you leave through the Esc menu, which asks first. (REWATCH-KEYS-STEP-ESC-LEAVES)
 - **The Profile's stop button for a running rewatch warp reads 1x,** centred, so it says the press
   drops the warp back to 1x.
+- **In a rewatch, real ships cannot be touched:** no part menus, no crew hatch EVA or transfer, no
+  action group keys. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
 
 ### Changed
 

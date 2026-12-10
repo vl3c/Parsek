@@ -131,6 +131,7 @@ namespace Parsek
             Transition(FarWatchTrigger.RewatchAdopt, FarWatchEndReason.None);
             StopAutosave();
             SetInputLock();
+            CloseOpenPartMenusForRewatch("rewatch-adopt");
             try
             {
                 droneVessel.DetachPatchedConicsSolver();
@@ -145,6 +146,35 @@ namespace Parsek
                 "rewatch drone adopted pid={0} rec=#{1} id={2}", droneVessel.persistentId, rootIndex,
                 ghostRecordingId ?? "(null)"));
             return true;
+        }
+
+        /// <summary>
+        /// The visit's interaction lock (design-mission-rewatch.md 15): any part menu still open
+        /// when the drone is adopted is closed once (stock's <c>Deselect(true)</c>: every unpinned
+        /// window and the resource menus); from here on the <c>SelectPart</c> prefix opens none.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void CloseOpenPartMenusForRewatch(string why)
+        {
+            try
+            {
+                UIPartActionController upac = UIPartActionController.Instance;
+                if (upac == null)
+                {
+                    ParsekLog.Verbose(RewatchDecisions.Tag, "Interaction lock: no part menu controller at " + why);
+                    return;
+                }
+                int open = upac.windows != null ? upac.windows.Count : 0;
+                upac.Deselect(true);
+                int left = upac.windows != null ? upac.windows.Count : 0;
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Interaction lock: part menus closed at {0} open={1} left={2}", why, open, left));
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "Interaction lock: closing part menus at " + why
+                    + " threw " + ex.GetType().Name + ": " + ex.Message);
+            }
         }
 
         /// <summary>

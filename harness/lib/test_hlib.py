@@ -20511,6 +20511,7 @@ class RewatchSourceSyncTests(unittest.TestCase):
                 ("NotActiveReason", hlib.REWATCH_NOT_ACTIVE_REASON),
                 ("NoMissionReason", hlib.REWATCH_NO_MISSION_REASON),
                 ("NoFlightReason", hlib.REWATCH_NO_FLIGHT_REASON),
+                ("NoRealVesselReason", hlib.REWATCH_NO_REAL_VESSEL_REASON),
                 ("NoRunningJumpReason", hlib.REWATCH_NO_RUNNING_JUMP_REASON),
                 ("JumpStopFailedReasonPrefix", hlib.REWATCH_JUMP_STOP_FAILED_PREFIX)):
             self.assertIn('%s = "%s";' % (name, value), text)
@@ -20546,7 +20547,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
         named = {"mapfocus": "MapFocus", "mapmenu": "MapMenu", "switch": "Switch", "cycle": "Cycle",
                  "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
                  "ghostmenu": "GhostMenu",
-                 "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm"}
+                 "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm",
+                 "part-menu-blocked": "PartMenuBlocked"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)
