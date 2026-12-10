@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using Xunit;
 
 namespace Parsek.Tests
@@ -192,6 +193,58 @@ namespace Parsek.Tests
                 claims, World(StationPid, OtherLaunchGuid, 8001u), out refused));
             Assert.Equal(1, refused);
             Assert.Null(claims[0].LaunchGuid);
+        }
+
+        private static ProtoVessel WorldProtoVessel(string guid, uint pid, int rootIndex, params uint[] partUids)
+        {
+            var pv = (ProtoVessel)FormatterServices.GetUninitializedObject(typeof(ProtoVessel));
+            pv.persistentId = pid;
+            pv.vesselID = new Guid(guid);
+            pv.rootIndex = rootIndex;
+            pv.protoPartSnapshots = new List<ProtoPartSnapshot>();
+            for (int i = 0; i < partUids.Length; i++)
+            {
+                var pps = (ProtoPartSnapshot)FormatterServices.GetUninitializedObject(typeof(ProtoPartSnapshot));
+                pps.flightID = partUids[i];
+                pv.protoPartSnapshots.Add(pps);
+            }
+            return pv;
+        }
+
+        [Fact]
+        public void UnstampedDock_WorldVesselWithANonRootPartInTheMergedVessel_ButNotItsRoot_IsRefused()
+        {
+            // The world vessel with the partner's pid holds one of the station's parts (uid 7002,
+            // in the merged vessel) but its ROOT is a part the merged vessel never held (8001).
+            // Read through the production witness collector over the world's proto vessels: the
+            // root rule refuses it, where an any-part rule would adopt its guid and hold it.
+            var tree = BuildTugDockTree(null, MergedTugAndStation());
+            var claims = Claims(tree);
+            Assert.True(VesselSnapshotOps.ContainsPartFlightId(claims[0].MergedSnapshots[0], StationOtherUid));
+            Dictionary<uint, ReFlyInvokeHold.RootPartWitness> world = ParsekScenario.CollectRootPartWitnesses(
+                new List<ProtoVessel> { WorldProtoVessel(OtherLaunchGuid, StationPid, 0, 8001u, StationOtherUid) });
+            Assert.Equal(8001u, world[StationPid].RootPartUid);
+
+            int refused;
+            Assert.Equal(0, ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(claims, world, out refused));
+            Assert.Equal(1, refused);
+            Assert.Null(claims[0].LaunchGuid);
+            Assert.Empty(ClassifyStation(tree, claims, OtherLaunchGuid));
+            Assert.Contains(logLines, l => l.Contains("[RewindHold]")
+                && l.Contains("Unstamped dock claim not matched: pid=42")
+                && l.Contains("reason=root-part-not-in-merged-vessel"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Unstamped dock claim matched by part identity"));
+
+            // The same world vessel through the shared scan: not held, counted as refused.
+            List<ReFlyInvokeHold.ChangeClaim> changeClaims;
+            ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanCommittedFutureUses(
+                new List<(uint pid, string guid, IList<string> crew)> { (StationPid, OtherLaunchGuid, new List<string>()) },
+                null, world, new List<RecordingTree> { tree }, null,
+                new List<Recording>(tree.Recordings.Values), new List<GameAction>(), null, RewindUT,
+                null, null, out changeClaims);
+            Assert.Empty(scan.FutureEntries);
+            Assert.Equal(0, scan.PartWitnessClaims);
+            Assert.Equal(1, scan.PartWitnessRefused);
         }
 
         [Fact]
