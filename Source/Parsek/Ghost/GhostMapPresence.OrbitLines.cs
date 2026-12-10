@@ -118,7 +118,9 @@ namespace Parsek
         // recorded list has the original (typically several). Verbose, rate-limited per member.
         private static void LogMapEffectiveSegments(int idx, string kind, List<OrbitSegment> segs, string ancestor)
         {
-            if (segs == null)
+            // Runs per re-aim member on every reseed: with verbose off it formats nothing, and the
+            // composed key is built once per member.
+            if (segs == null || !ParsekLog.IsVerboseEnabled)
                 return;
             int helioCount = 0;
             double firstHelioSma = double.NaN;
@@ -130,10 +132,34 @@ namespace Parsek
                     helioCount++;
                 }
             }
-            ParsekLog.VerboseRateLimited("ReaimSeam", "map-eff-" + idx.ToString(ic),
-                string.Format(ic, "map effective segments: {0} member={1} segs={2} helioSegs={3} firstHelioSma={4:F0}",
-                    kind, idx, segs.Count, helioCount, firstHelioSma), 2.0);
+            ParsekLog.VerboseRateLimitedComposed("ReaimSeam", MapEffectiveSegmentsLogKeys.Get(idx),
+                new MapEffectiveSegmentsLine
+                {
+                    Kind = kind,
+                    Member = idx,
+                    SegmentCount = segs.Count,
+                    HelioCount = helioCount,
+                    FirstHelioSma = firstHelioSma,
+                },
+                MapEffectiveSegmentsFormatter, 2.0);
         }
+
+        private static readonly LogKeyCache<int> MapEffectiveSegmentsLogKeys = new LogKeyCache<int>(
+            "ReaimSeam", i => "map-eff-" + i.ToString(CultureInfo.InvariantCulture));
+
+        private struct MapEffectiveSegmentsLine
+        {
+            public string Kind;
+            public int Member;
+            public int SegmentCount;
+            public int HelioCount;
+            public double FirstHelioSma;
+        }
+
+        private static readonly Func<MapEffectiveSegmentsLine, string> MapEffectiveSegmentsFormatter =
+            l => string.Format(CultureInfo.InvariantCulture,
+                "map effective segments: {0} member={1} segs={2} helioSegs={3} firstHelioSma={4:F0}",
+                l.Kind, l.Member, l.SegmentCount, l.HelioCount, l.FirstHelioSma);
 
         // MAP/TS TRAJECTORY DIAGNOSTIC: the covering OrbitSegment the map icon + orbit line follow for this
         // member THIS frame, logged ON CHANGE (keyed per member+scene) so the reader sees discrete transition
@@ -158,29 +184,120 @@ namespace Parsek
             string coveringBody = coveringSegment.HasValue
                 ? (coveringSegment.Value.bodyName ?? "(null)")
                 : "GAP(no-segment)";
-            string source = isStateVector ? "StateVector" : "Segment";
-            string segSpan = coveringSegment.HasValue
-                ? string.Format(ic, "[{0:F1},{1:F1}] sma={2:F0} ecc={3:F3}",
-                    coveringSegment.Value.startUT, coveringSegment.Value.endUT,
-                    coveringSegment.Value.semiMajorAxis, coveringSegment.Value.eccentricity)
-                : "n/a";
-            // Include the covering segment's start UT (coarse, whole-second) in the on-change key so a
-            // same-body segment->segment advance (e.g. several consecutive Kerbin-frame segments, or a
+            // The on-change state key includes the covering segment's start UT (coarse, whole-second)
+            // so a same-body segment->segment advance (several consecutive Kerbin-frame segments, or a
             // same-body carry stepping to the next segment) registers as a CHANGE. Without it the key
             // body|covered|source stays constant across same-body advances and the transition - the exact
-            // thing this diagnostic exists to trace - would never log. Segment startUT is a fixed per-segment
-            // value, so F0 introduces no float-jitter churn.
-            string segKey = coveringSegment.HasValue
-                ? coveringSegment.Value.startUT.ToString("F0", ic)
-                : "none";
-            ParsekLog.VerboseOnChange("MapTraj",
-                string.Format(ic, "covering-{0}-{1}", scene, idx),
-                string.Format(ic, "{0}|{1}|{2}|{3}", coveringBody, segmentCoversEffUT, source, segKey),
-                string.Format(ic,
-                    "{0} covering-segment CHANGED: member={1} effUT={2:F1} body={3} covered={4} source={5} " +
-                    "effSegs={6} seg={7}",
-                    scene, idx, effUT, coveringBody, segmentCoversEffUT, source, effectiveSegmentCount, segSpan));
+            // thing this diagnostic exists to trace - would never log. Segment startUT is a fixed
+            // per-segment value, so F0 introduces no float-jitter churn. The identity is built once per
+            // (scene, member) and the state key only when its inputs change; the message (with the
+            // segment span) is formatted only when the line is written.
+            var identityKey = (scene, idx);
+            var stateInputs = new CoveringSegmentStateInputs(
+                coveringBody, segmentCoversEffUT, isStateVector,
+                coveringSegment.HasValue, coveringSegment.HasValue ? coveringSegment.Value.startUT : 0.0);
+            ParsekLog.VerboseOnChangeComposed("MapTraj",
+                CoveringSegmentLogKeys.Get(identityKey),
+                CoveringSegmentLogKeys.Memo(identityKey, stateInputs, CoveringSegmentStateKeyBuilder),
+                new CoveringSegmentLine
+                {
+                    Scene = scene,
+                    Member = idx,
+                    EffUT = effUT,
+                    CoveringBody = coveringBody,
+                    Covered = segmentCoversEffUT,
+                    IsStateVector = isStateVector,
+                    EffectiveSegmentCount = effectiveSegmentCount,
+                    Segment = coveringSegment,
+                },
+                CoveringSegmentFormatter);
         }
+
+        private static readonly LogKeyCache<(string scene, int idx)> CoveringSegmentLogKeys =
+            new LogKeyCache<(string scene, int idx)>("MapTraj",
+                k => string.Format(CultureInfo.InvariantCulture, "covering-{0}-{1}", k.scene, k.idx));
+
+        /// <summary>The inputs of the covering-segment on-change state key.</summary>
+        internal readonly struct CoveringSegmentStateInputs : IEquatable<CoveringSegmentStateInputs>
+        {
+            internal readonly string CoveringBody;
+            internal readonly bool Covered;
+            internal readonly bool IsStateVector;
+            internal readonly bool HasSegment;
+            internal readonly double SegmentStartUT;
+
+            internal CoveringSegmentStateInputs(
+                string coveringBody, bool covered, bool isStateVector, bool hasSegment, double segmentStartUT)
+            {
+                CoveringBody = coveringBody;
+                Covered = covered;
+                IsStateVector = isStateVector;
+                HasSegment = hasSegment;
+                SegmentStartUT = segmentStartUT;
+            }
+
+            public bool Equals(CoveringSegmentStateInputs other) =>
+                string.Equals(CoveringBody, other.CoveringBody, StringComparison.Ordinal)
+                && Covered == other.Covered
+                && IsStateVector == other.IsStateVector
+                && HasSegment == other.HasSegment
+                && SegmentStartUT.Equals(other.SegmentStartUT);
+
+            public override bool Equals(object obj) =>
+                obj is CoveringSegmentStateInputs other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int h = CoveringBody != null ? StringComparer.Ordinal.GetHashCode(CoveringBody) : 0;
+                    h = (h * 397) ^ (Covered ? 1 : 0);
+                    h = (h * 397) ^ (IsStateVector ? 2 : 0);
+                    h = (h * 397) ^ (HasSegment ? 4 : 0);
+                    return (h * 397) ^ SegmentStartUT.GetHashCode();
+                }
+            }
+        }
+
+        /// <summary>The covering-segment on-change state key: body|covered|source|segment start (F0).</summary>
+        internal static string BuildCoveringSegmentStateKey(CoveringSegmentStateInputs inputs)
+        {
+            string source = inputs.IsStateVector ? "StateVector" : "Segment";
+            string segKey = inputs.HasSegment
+                ? inputs.SegmentStartUT.ToString("F0", CultureInfo.InvariantCulture)
+                : "none";
+            return string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}",
+                inputs.CoveringBody, inputs.Covered, source, segKey);
+        }
+
+        private static readonly Func<CoveringSegmentStateInputs, string> CoveringSegmentStateKeyBuilder =
+            BuildCoveringSegmentStateKey;
+
+        internal struct CoveringSegmentLine
+        {
+            public string Scene;
+            public int Member;
+            public double EffUT;
+            public string CoveringBody;
+            public bool Covered;
+            public bool IsStateVector;
+            public int EffectiveSegmentCount;
+            public OrbitSegment? Segment;
+        }
+
+        internal static readonly Func<CoveringSegmentLine, string> CoveringSegmentFormatter = l =>
+        {
+            string source = l.IsStateVector ? "StateVector" : "Segment";
+            string segSpan = l.Segment.HasValue
+                ? string.Format(CultureInfo.InvariantCulture, "[{0:F1},{1:F1}] sma={2:F0} ecc={3:F3}",
+                    l.Segment.Value.startUT, l.Segment.Value.endUT,
+                    l.Segment.Value.semiMajorAxis, l.Segment.Value.eccentricity)
+                : "n/a";
+            return string.Format(CultureInfo.InvariantCulture,
+                "{0} covering-segment CHANGED: member={1} effUT={2:F1} body={3} covered={4} source={5} " +
+                "effSegs={6} seg={7}",
+                l.Scene, l.Member, l.EffUT, l.CoveringBody, l.Covered, source, l.EffectiveSegmentCount, segSpan);
+        };
 
         /// <summary>
         /// Ensure all tracked ghost vessels have mapObject and orbitRenderer.

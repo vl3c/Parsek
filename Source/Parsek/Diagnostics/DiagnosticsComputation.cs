@@ -1124,17 +1124,21 @@ namespace Parsek
 
         /// <summary>
         /// Checks the recording budget and emits a rate-limited WARN if exceeded.
-        /// Called by PhysicsFramePatch after each physics frame. Pure static, testable.
+        /// Called by PhysicsFramePatch after each physics frame, with the GC collections that
+        /// ran inside the timed span (a spike with <c>gcCollections&gt;=1</c> is a collection
+        /// pause, one with 0 is recorder work). Pure static, testable.
         /// </summary>
-        internal static void CheckRecordingBudgetThreshold(long totalMicroseconds, string vesselName)
+        internal static void CheckRecordingBudgetThreshold(
+            long totalMicroseconds, string vesselName, int gcCollections)
         {
             double totalMs = totalMicroseconds / 1000.0;
             if (totalMs > RecordingBudgetThresholdMs)
             {
                 ParsekLog.WarnRateLimited("Diagnostics", "recording-budget",
                     string.Format(Inv,
-                        "Recording frame exceeded budget: {0}ms for vessel \"{1}\"",
-                        totalMs.ToString("F2", Inv), vesselName ?? "?"),
+                        "Recording frame exceeded budget: {0}ms for vessel \"{1}\""
+                        + " gcCollections={2}",
+                        totalMs.ToString("F2", Inv), vesselName ?? "?", gcCollections),
                     30.0);
             }
         }

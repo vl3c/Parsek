@@ -101,7 +101,8 @@ namespace Parsek
                 {
                     // T1.5: the checkbox both pulls in foreign rows AND can clear a loop on the
                     // linked mission (the spanned tree set widens), so it needs to say what it does.
-                    bool toggled = GUILayout.Toggle(included, PartnerJourneyCheckboxContent,
+                    bool toggled = RewatchEditLock.Toggle("mission-partner-include", included,
+                        PartnerJourneyCheckboxContent,
                         GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
                     if (toggled != included)
                     {

@@ -134,7 +134,8 @@ namespace Parsek
                 claiming = null;
                 if (!futureArm) return false;
                 Vessel live = FutureUseOverrideForTesting == null ? FlightRecorder.FindVesselByPid(pid) : null;
-                ReFlyHoldEntry use = ReadFutureUse(pid, liveGuid, ReadCrew(live), IsSpaceObject(live), now);
+                ReFlyHoldEntry use = ReadFutureUse(
+                    pid, liveGuid, ReadCrew(live), IsSpaceObject(live), ReadRootPartUid(live), now);
                 if (use == null) return false;
                 LogFutureUseHold(site, pid, use);
                 return true;
@@ -280,7 +281,7 @@ namespace Parsek
         /// then <see cref="SelectFutureUse"/>.
         /// </summary>
         private static ReFlyHoldEntry ReadFutureUse(
-            uint pid, string liveGuid, IList<string> crew, bool spaceObject, double now)
+            uint pid, string liveGuid, IList<string> crew, bool spaceObject, uint rootPartUid, double now)
         {
             if (FutureUseOverrideForTesting != null)
                 return FutureUseOverrideForTesting(pid, liveGuid, crew, spaceObject, now);
@@ -293,8 +294,12 @@ namespace Parsek
             Dictionary<uint, string> spaceObjects = null;
             if (spaceObject && VesselLaunchIdentity.NormalizeGuid(liveGuid) != null)
                 spaceObjects = new Dictionary<uint, string> { { pid, liveGuid } };
+            var rootParts = new Dictionary<uint, ReFlyInvokeHold.RootPartWitness>
+            {
+                { pid, new ReFlyInvokeHold.RootPartWitness(liveGuid, rootPartUid) }
+            };
             ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
-                world, spaceObjects, now, includeChains: false, changeClaims: out _);
+                world, spaceObjects, rootParts, now, includeChains: false, changeClaims: out _);
             return SelectFutureUse(scan.FutureEntries, pid);
         }
 
@@ -326,7 +331,8 @@ namespace Parsek
                 && !double.IsNaN(now) && !double.IsInfinity(now))
             {
                 ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
-                    world, spaceObjects.Count > 0 ? spaceObjects : null, now, includeChains: false,
+                    world, spaceObjects.Count > 0 ? spaceObjects : null,
+                    ParsekScenario.CollectRootPartWitnesses(vessels), now, includeChains: false,
                     changeClaims: out _);
                 entries = scan.FutureEntries;
             }
@@ -391,6 +397,26 @@ namespace Parsek
         {
             try { return v != null && v.vesselType == VesselType.SpaceObject; }
             catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// The flightID of a live vessel's root part (the loaded root part, else its proto
+        /// vessel's root), or 0 when it has none. Never throws.
+        /// </summary>
+        private static uint ReadRootPartUid(Vessel v)
+        {
+            if (v == null) return 0u;
+            try
+            {
+                if (v.rootPart != null) return v.rootPart.flightID;
+                ProtoVessel pv = v.protoVessel;
+                if (pv?.protoPartSnapshots != null && pv.rootIndex >= 0
+                    && pv.rootIndex < pv.protoPartSnapshots.Count
+                    && pv.protoPartSnapshots[pv.rootIndex] != null)
+                    return pv.protoPartSnapshots[pv.rootIndex].flightID;
+            }
+            catch (Exception) { }
+            return 0u;
         }
 
         private static Dictionary<uint, GhostChain> ReadChains()

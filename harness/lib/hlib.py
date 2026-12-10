@@ -1287,7 +1287,9 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # probe's parity lenses (todo LOOP-FALL-KSC-TS-SINGLE-COPY option B) landed above it.
     # The factory-parity guard moved 737 -> 757 on 2026-12-08: the chain signature
     # key struct of todo MAP-ICON-FRAME-COST landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:757"),
+    # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
+    # same todo landed above it.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:793"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2703"),
 )
 
@@ -6447,6 +6449,11 @@ FRAMEPROBE_LINE_KEYS: Tuple[str, ...] = (
     "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax", "presenceMsAvg",
     "presenceMsMax", "directorMsAvg", "directorMsMax", "placementMsAvg",
     "placementMsMax", "gcGen0",
+    "iconDriveMsAvg", "iconDriveMsMax", "iconDriveCallsAvg",
+    "orbitLineMsAvg", "orbitLineMsMax", "orbitLineCallsAvg",
+    "orbitArcMsAvg", "orbitArcMsMax", "orbitArcCallsAvg",
+    "vesselPatchesMsAvg", "vesselPatchesMsMax", "vesselPatchesCallsAvg",
+    "probedMsAvg",
 )
 
 
