@@ -697,10 +697,10 @@ Lanes per family (rows) per timeline operation (columns).
 | FlushAndQuit | 806 | H 75, V 67, B 41, RF 33, FW 31, GUI 28, RW 27, QL 25, L 22 +143 |
 | LoadGame | 806 | H 75, V 67, B 41, RF 33, FW 31, GUI 28, RW 27, QL 25, L 22 +143 |
 | SetSetting | 796 | H 75, V 67, B 41, RF 32, FW 31, GUI 28, RW 27, QL 25, L 22 +142 |
-| StopRecording | 457 | V 65, FW 28, RF 26, RW 26, EVA 19, RVR 19, LAB 17, H 15, B 14 +94 |
+| StopRecording | 458 | V 65, FW 28, RF 26, RW 26, EVA 19, RVR 19, LAB 17, H 15, B 14 +94 |
 | WarpToUT | 377 | FW 31, RW 27, V 21, LAB 18, EVA 15, MINE 14, QL 14, SPW 11, PP 10 +97 |
 | SaveGame | 351 | RW 27, QL 24, V 21, EVA 15, RVR 15, LAB 14, RF 14, CS 13, MINE 12 +87 |
-| DiscardTree | 309 | V 65, FW 28, RVR 19, LAB 17, H 15, B 14, EVA 14, MINE 14, SPW 9 +59 |
+| DiscardTree | 310 | V 65, FW 28, RVR 19, LAB 17, H 15, B 14, EVA 14, MINE 14, SPW 9 +59 |
 | RecordingState | 304 | RF 28, V 21, FW 20, QL 18, LAB 14, EVA 13, MINE 12, VN 12, CS 11 +67 |
 | MissionMark | 270 | RW 27, EVA 17, LAB 17, MINE 12, SPW 11, CS 10, QL 9, IR 7, FW 6 +82 |
 | StartRecording | 252 | RW 25, B 23, EVA 18, LAB 14, MINE 12, SPW 9, VN 8, QL 7, S 7 +67 |

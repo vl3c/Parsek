@@ -93,6 +93,11 @@ steps = [
   { cmd = "ExitMapView",                                                                expect = "OK" },
   # GoToTrackingStation clicks the Space Center building, so it runs from SPACECENTER only
   # (first flight 2026-12-10_2306 was INVALID: gototrackingstation-wrong-scene scene=FLIGHT).
+  # CommitTree leaves the Kerbal X recording in a fresh active tree, so the exit asks
+  # Merge / Discard (second flight 2026-12-10_2312 was INVALID: exittospacecenter
+  # refused reason=dialog-required). Discard that continuation: the committed tree stays.
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
   { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
 
   # ---- the Tracking Station: the same loop, the coast still above the atmosphere ----
