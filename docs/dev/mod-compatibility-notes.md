@@ -97,6 +97,15 @@ A RealChute version whose live shape differs (no `parachutes` field, no `depStat
 
 **Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Not flown: RealChute is not in the modded-compat profile, so one in-game check is owed (todo ABANDONED-STAGE-REALCHUTE-LOADED). Ghost visuals of RealChute canopies are not covered by this section.
 
+## StageRecovery - recovered stages end Recovered
+StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
+
+Parsek detects the mod by loaded assembly name only (`StageRecoveryCompat.IsStageRecoveryLoaded`, no reference). With it loaded, a FLIGHT recovery of a vessel this flight's tree records in the background is noted, and the deferred destruction check that follows ends that recording Recovered at the recovery UT (crew recovered, no predicted fall, no spawn, no Re-Fly offer). The commit pairs StageRecovery's own payment with that ending as the stage's recovery row, so the stage is paid once. Without the mod nothing is noted and the deletion path is unchanged (todo ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY).
+
+Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<name>' pid=<pid> ... noted for its destruction check`, `Stage recovered by StageRecovery: rec=<id> ... terminal <old> -> Recovered`, and `recovery note not applied: ... reason=<why>` when the destruction check does not use a note.
+
+**Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS).
+
 ## Waterfall (incl. Stock Waterfall Effects) and ReStock / ReStock+ - ghost FX recovery
 
 Fully compatible; player-facing behavior is described in the README. The implementation contract

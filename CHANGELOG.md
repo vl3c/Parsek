@@ -115,6 +115,9 @@ Not released yet.
 
 ### Fixed
 
+- **With StageRecovery installed, a stage it recovers now ends recovered in Parsek,** not crashed:
+  no Re-Fly offer, no second payout. (ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY)
+
 - **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
   or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
 
