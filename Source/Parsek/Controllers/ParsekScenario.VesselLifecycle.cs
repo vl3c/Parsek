@@ -263,6 +263,20 @@ namespace Parsek
             // The crew stock recovers with the vessel, read before anything drops the end
             // snapshot: a kerbal named here reads Recovered whatever seat he started in.
             List<string> recoveredCrew = ReadRecoveredCrewNames(pv, identity);
+
+            // StageRecovery recovers a stage of this flight's tree in FLIGHT as KSP deletes it:
+            // the deferred destruction check then ends that recording Recovered (todo
+            // ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY). No-op for any vessel the live tree does
+            // not record in the background, and for Parsek's own programmatic recoveries.
+            if (!GameStateRecorder.SuppressCrewEvents && HighLogic.LoadedScene == GameScenes.FLIGHT)
+            {
+                var liveFlight = ParsekFlight.Instance;
+                if (liveFlight != null)
+                    liveFlight.NoteStageRecoveryOfBackgroundVessel(
+                        pv.persistentId, VesselLaunchIdentity.ReadLaunchGuid(pv),
+                        identity.DisplayName, now, recoveredCrew);
+            }
+
             bool updated = UpdateRecordingsForTerminalEvent(
                 identity, TerminalState.Recovered, now, pv.persistentId, recoveredCrew);
             if (updated)

@@ -120,6 +120,8 @@ Not released yet.
 
 - **A ghost's path is no longer drawn in straight lines where a recording repeats one point;**
   it stays smooth. (SPLINE-FIT-DUPLICATE-SAMPLE)
+- **With StageRecovery installed, a stage it recovers now ends recovered in Parsek,** not crashed:
+  no Re-Fly offer, no second payout. (ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY)
 - **Flying a ship again right after its older flight ends no longer re-cuts that flight's rows;**
   the new flying gets its own row. (COMMITTED-ROW-IMMUTABILITY-GAPS)
 - **Undoing a loop, hide or ghost-off setting on an older flight's row no longer regroups it**
