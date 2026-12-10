@@ -11444,8 +11444,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
+        "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
         "MRW-5-rewatch-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-02 on branch rewatch-jump, tag flown), NOT debt; design-mission-rewatch.md 13, the jump to a mission moment on B4's host b2-lko-craft: B4's flight, a Mission Rewatch, Rewatch op=jump to=next and to=last across the chain seams, op=stop; owed: the ordinary promotion call after its first flights",
         "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
+        "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
@@ -11923,7 +11925,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SOI-1-mun-exit-physics-burn.toml": "tier=operator by the calibration discipline, NOT debt; AUTHORED 2026-11-04, LIVE-PROVEN 2026-11-04_1851 - R3 of the replay-theory audit (an off-rails SOI change splits the open TrackSection), a 1x burn through the Mun SOI exit on `mun-park-kerbalx` with its outcomes pre-registered in the header; its pre-fix negative control flew red 2026-11-04_2231, nothing open",
         "BAY-1-runway-cargo-bays.toml": "calibration-discipline - AUTHORED 2026-09-26 (coverage wave 7, D7 `bays`: the stock Mallard staged in place on the Runway, its three Mk3 cargo bays cycled, committed, Rewound-to-Launch and replayed as a Space Center ghost); operator tier is the calibration discipline for a new lane (reading 1 `2026-09-25_2214` red on the filed deploy-limit gap, reading 2 `_2218` PASS, armed `_2230` PASS, negative controls offline; the stock 44/45/51 deploy limits restored 2026-09-27 with the fix, per-bay limit tokens read PASS on `2026-09-27_1029`), and its status row records what has flown, not a debt",
         "LF-3-predicted-fall-outlasts-loop-period.toml": "tier=operator by the calibration discipline (the recorded span, the fall length and the number of impacts per stage ride the seam's own clock, first run is a calibration reading), NOT debt; todo LOOP-TIMING-READ-THE-PREDICTED-FALL (owner ruling R4c, 2026-11-24): a probe-cored booster dropped 62 km above the pad (`gs1-armed-chute-drop`) and looped at 300 s, above its ~121 s predicted fall (each copy ends at its impact, before the next launch), then at 15 s and 5 s, below it: the cadence reads the recorded span, each copy falls to its explosion, the copies past the 20 cap end quietly; AUTHORED 2026-11-24, never flown (tag `pending-flight`); what is open is the flight, not a human review call",
-        "LF-4-ksc-fall-per-launch.toml": "tier=operator by the calibration discipline (LF-3's host flight, then the same booster watched at the Space Center at 300 s and 15 s, where the copy count and the explosions per stage ride the seam's own clock), NOT debt; todo LOOP-FALL-KSC-TS-SINGLE-COPY: at the Space Center each launch's copy now falls to its own end beside the next launch and a fall ending in the wait explodes; AUTHORED 2026-12-08, LIVE-PROVEN 2026-12-08 (`2026-12-08_2018`, PASS attempt 1); owed: the ordinary promotion call",
+        "LF-4-ksc-fall-per-launch.toml": "tier=operator by the calibration discipline (LF-3's host flight, then the same booster watched at the Space Center at 300 s and 15 s, where the copy count and the explosions per stage ride the seam's own clock), NOT debt; todo LOOP-FALL-KSC-TS-SINGLE-COPY: at the Space Center each launch's copy now falls to its own end beside the next launch and a fall ending in the wait explodes; AUTHORED 2026-12-08, LIVE-PROVEN 2026-12-08 (`2026-12-08_2018`, PASS attempt 1); stage C (the Tracking Station, one marker per launch) added 2026-12-09, not flown; owed: its re-flight, then the ordinary promotion call",
         "SPL-1-ghost-splash-mallard.toml": "tier=operator by the calibration discipline (first flight 2026-11-28_1642 red on a Parsek defect, the afloat row's waterline re-splashes, fixed by the re-arm hysteresis; the splash UT rides the PhaseLock anchor WRC-1 measured), NOT debt; part parity P9 Y6 (design-part-ghost-parity.md G.10, todo GHOST-NO-WATER-SPLASH), authored 2026-11-28 on branch `p9-splash` over WRC-1's steps on `air-circuit-recorded`; LIVE-PROVEN 2026-11-28 (run 2026-11-28_1711, PASS, 134 s, second flight); owed: the ordinary promotion call",
         "WRC-1-watch-row-change-overlap-loop.toml": "tier=operator by the calibration discipline (the loop anchor and with it the UT of the watched row change are predicted from the PhaseLock rule, first run is a calibration reading), NOT debt; todo OVERLAP-PRIMARY-HELD-PAST-ITS-RECORDED-END (owner ruling 2026-11-24, branch `loop-own-end`): AIR-1's harvest `air-circuit-recorded` (the Mallard's circuit cut into a 362 s flight row and a 34 s afloat row) looped at 120 s and one launch watched across its row change at 1x, the hand-off landing on the same launch's copy of the next row; AUTHORED 2026-11-26, LIVE-PROVEN 2026-11-26 (run 2026-11-26_2012, PASS attempt 1, 175 s, second flight); owed: the ordinary promotion call",
         "GS-12-kerbalx-loop-cycles.toml": "calibration-discipline - AUTHORED 2026-09-24 (ghost-replay Tier C item 12: GS-4's flight, then the committed mission looped in three stages through the kx machine's loopStages opt-in); operator tier is GS-4's cadence plus the warped loop block, and its status row records what has flown, not a debt",
@@ -15106,6 +15108,10 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-5-rewatch-jump",
         # The same on V's Minmus III lander: non-consecutive jumps, a stop, a refusal.
         "MRW-6-rewatch-jump-minmus",
+        # The same after a rewatch that watches an EVA kerbal past the part he placed.
+        "MRW-7-rewatch-eva-past-placed-part",
+        # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
+        "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -23953,23 +23959,26 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         # owned by UiAction, so `state = "True"` fails pre-launch on BOTH ops at once.
         self.assertEqual("UiAction",
                          hlib.VERB_SCOPED_CLOSED_ARGS[hlib.UIACTION_STATE_KEY][0])
-        # `recording=` is OPEN valued (a save-specific RecordingId, plus the picker's
-        # `first`), so it must NOT be a closed row - a closed set would reject every real
+        # `recording=` is OPEN valued (a save-specific RecordingId), so it must NOT be a
+        # closed row - a closed set would reject every real
         # id pre-launch.
         self.assertEqual("recording", hlib.UIACTION_RECORDING_KEY)
         self.assertNotIn(hlib.UIACTION_RECORDING_KEY, hlib.VERB_SCOPED_CLOSED_ARGS)
 
     def test_uiaction_recording_arg_is_flagged_on_ops_that_ignore_it(self):
-        """The mirror direction of the cell above: `recording=` is read by op=picker and
-        op=playback ONLY, so anywhere else it is sent and silently ignored - the failure
-        this validator exists to catch before a KSP boot."""
+        """The mirror direction of the cell above: `recording=` is read by op=playback
+        ONLY, so anywhere else it is sent and silently ignored - the failure this
+        validator exists to catch before a KSP boot. op=picker names it only to refuse it
+        (its own block reports the window or the conflict, once)."""
         errors = hlib.validate_ui_action_step(
             0, {"op": "open", "window": "missions", "recording": "rec_17"})
         self.assertTrue(
-            any("only op=picker and op=playback read it" in e for e in errors), errors)
-        # And the two owners are silent about it.
-        self.assertEqual([], hlib.validate_ui_action_step(
-            1, {"op": "picker", "window": "missions", "recording": "first"}))
+            any("only op=playback reads it" in e for e in errors), errors)
+        picker = hlib.validate_ui_action_step(
+            1, {"op": "picker", "window": "missions", "recording": "first"})
+        self.assertEqual(1, len(picker), picker)
+        self.assertIn("picker-unsupported-window", picker[0])
+        # And the owner is silent about it.
         self.assertEqual([], hlib.validate_ui_action_step(
             2, {"op": "playback", "state": "true", "recording": "first"}))
 
@@ -24010,15 +24019,20 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
     def test_uiaction_picker_selectors_are_per_window(self):
         self.assertTrue(any(
             "picker-arg-missing" in e for e in hlib.validate_ui_action_step(
-                0, {"op": "picker", "window": "missions"})))
+                0, {"op": "picker", "window": "logistics"})))
         self.assertTrue(any(
             "picker-arg-conflict" in e for e in hlib.validate_ui_action_step(
-                1, {"op": "picker", "window": "missions", "route": "R"})))
+                1, {"op": "picker", "window": "logistics", "group": "G"})))
         self.assertTrue(any(
             "picker-unsupported-window" in e for e in hlib.validate_ui_action_step(
                 2, {"op": "picker", "window": "settings", "group": "G"})))
-        self.assertEqual([], hlib.validate_ui_action_step(
-            3, {"op": "picker", "window": "missions", "group": "Apollo"}))
+        # The Missions window's folder picker went with the manual folders (2026-12-09).
+        for args in ({"op": "picker", "window": "missions", "group": "Apollo"},
+                     {"op": "picker", "window": "missions", "recording": "first"}):
+            with self.subTest(args=args):
+                self.assertTrue(any(
+                    "picker-unsupported-window" in e
+                    for e in hlib.validate_ui_action_step(3, args)))
         self.assertEqual([], hlib.validate_ui_action_step(
             4, {"op": "picker", "window": "logistics", "route": "Mun Depot"}))
 

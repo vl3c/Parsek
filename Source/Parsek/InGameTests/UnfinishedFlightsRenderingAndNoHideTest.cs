@@ -22,7 +22,7 @@ namespace Parsek.InGameTests
     public class UnfinishedFlightsRenderingAndNoHideTest
     {
         [InGameTest(Category = "Rewind", Scene = GameScenes.SPACECENTER,
-            Description = "Unfinished Flights virtual group: members present, cannot hide, cannot accept drops")]
+            Description = "Unfinished Flights virtual group: members present, cannot hide")]
         public void UnfinishedFlightsRenderingAndNoHide()
         {
             // Skip when the current save has no unfinished-flight recording
@@ -56,50 +56,6 @@ namespace Parsek.InGameTests
             InGameAssert.IsFalse(
                 GroupHierarchyStore.CanHide(UnfinishedFlightsGroup.GroupName),
                 $"CanHide(\"{UnfinishedFlightsGroup.GroupName}\") expected false");
-
-            // Design §7.25: the virtual group must reject drop targets.
-            InGameAssert.IsFalse(
-                GroupHierarchyStore.IsDropTargetAllowed(UnfinishedFlightsGroup.GroupName),
-                $"IsDropTargetAllowed(\"{UnfinishedFlightsGroup.GroupName}\") expected false");
-
-            // Design §7.25 end-to-end: the GroupPickerUI predicate must reject
-            // an Unfinished Flight recording for a regular user-group target.
-            // Use a synthetic target name that is guaranteed not to be a
-            // system group — we are not mutating anything; this is a pure
-            // predicate call.
-            var firstMember = members[0];
-            InGameAssert.IsFalse(
-                GroupPickerUI.CanAddToUserGroup(firstMember, "__UserGroupSimulatedTarget__"),
-                "CanAddToUserGroup should reject an Unfinished Flight recording " +
-                "for a user-group target");
-
-            // Positive control: the same predicate must accept a regular
-            // (non-unfinished) recording for the same target. Find one from
-            // the committed list; skip this leg if no such recording exists.
-            var committed = RecordingStore.CommittedRecordings;
-            Recording regular = null;
-            for (int i = 0; i < committed.Count; i++)
-            {
-                var rec = committed[i];
-                if (rec == null) continue;
-                if (!EffectiveState.IsUnfinishedFlight(rec))
-                {
-                    regular = rec;
-                    break;
-                }
-            }
-            if (regular != null)
-            {
-                InGameAssert.IsTrue(
-                    GroupPickerUI.CanAddToUserGroup(regular, "__UserGroupSimulatedTarget__"),
-                    $"CanAddToUserGroup expected true for regular recording " +
-                    $"rec={regular.RecordingId}");
-            }
-            else
-            {
-                ParsekLog.Info("UnfinishedFlightsTest",
-                    "No non-unfinished recording available for positive-control branch; skipping that leg.");
-            }
 
             ParsekLog.Info("UnfinishedFlightsTest",
                 "UnfinishedFlightsRenderingAndNoHide: all predicates matched expectations");

@@ -308,6 +308,57 @@ namespace Parsek.Tests
             Assert.Contains("\"bridge-angle.\" + lineKey", draw);
         }
 
+        // todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE: the head leg's member. The run's driver wins
+        // when it holds the head (a looped chain's active member, a standalone recording); a
+        // non-loop chain whose first member drives the run hands the head leg to the later piece
+        // the ghost rides; no member holding it means the icon is on a conic.
+        [Fact]
+        public void HeadLegMember_DriverWins_WhenItHoldsTheHead()
+        {
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.ResolveHeadLegMember(0, new[] { true }));
+            Assert.Equal(1, GhostTrajectoryPolylineRenderer.ResolveHeadLegMember(1, new[] { true, true, false }));
+        }
+
+        [Fact]
+        public void HeadLegMember_LaterPiece_WhenTheDriverDoesNotHoldTheHead()
+        {
+            // The Steam play test of 2026-12-09: chain driven by its first piece, the ghost on the
+            // injection burn that opens the third.
+            Assert.Equal(2, GhostTrajectoryPolylineRenderer.ResolveHeadLegMember(
+                0, new[] { false, false, true, false, false }));
+            // A driver that is not a listed member reads the first member that holds it.
+            Assert.Equal(1, GhostTrajectoryPolylineRenderer.ResolveHeadLegMember(-1, new[] { false, true }));
+        }
+
+        [Fact]
+        public void HeadLegMember_None_WhenNoMemberHoldsTheHead()
+        {
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.ResolveHeadLegMember(0, new[] { false, false }));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.ResolveHeadLegMember(0, new bool[0]));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.ResolveHeadLegMember(0, null));
+        }
+
+        // The wiring: the forward pass takes its head-leg candidate through the member resolve,
+        // which reads every chain member's legs, not only the run driver's `set`.
+        [Fact]
+        public void SourceGate_HeadLegCandidate_IsReadFromTheMemberThatHoldsTheHead()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string main = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Display",
+                GhostTrajectoryPolylineRendererSourceFiles.MainFileName));
+
+            string add = Body(main, "private void AddHeadLegBridgeCandidate(");
+            Assert.Contains("int owner = ResolveHeadLegMember(driverMember, headLegHoldsScratch);", add);
+            Assert.Contains("chainRunMemberScratch[owner].rec", add);
+            Assert.Contains("bridgeLegScratch.Add(new BridgeLegCandidate", add);
+            Assert.Contains("recordingId = ownerRec.RecordingId,", add);
+            // The forward pass no longer builds a head candidate from the driver's legs alone.
+            string run = Body(main, "private void DecideForwardWindowForRecording(");
+            Assert.Contains("AddHeadLegBridgeCandidate(", run);
+            Assert.DoesNotContain("bool recIsDescentMember", run);
+        }
+
         private static string Body(string text, string signature)
         {
             int at = text.IndexOf(signature, StringComparison.Ordinal);

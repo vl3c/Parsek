@@ -1,11 +1,13 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Parsek
 {
     /// <summary>
     /// Discriminator for timeline entries — covers every event source.
-    /// 29 types total: 5 recording lifecycle, 23 game actions (1:1 with GameActionType),
-    /// 1 legacy (pre-ledger events).
+    /// 30 types total: 5 recording lifecycle, 23 game actions (1:1 with GameActionType),
+    /// 1 legacy (pre-ledger events), 1 cheat (the Alt+F12 menu's and the debug console's
+    /// funds / science / reputation changes, grouped).
     /// </summary>
     public enum TimelineEntryType
     {
@@ -42,7 +44,10 @@ namespace Parsek
         ReputationInitial,
 
         // Legacy (1)
-        LegacyEvent
+        LegacyEvent,
+
+        // Cheat (1): one row for a run of cheat currency changes (TimelineBuilder.CompactCheatEntries)
+        Cheat
     }
 
     /// <summary>
@@ -120,5 +125,17 @@ namespace Parsek
         /// (<see cref="TimelineBuilder.GetLegacyEventKey"/>), null on every other row.
         /// </summary>
         public string LegacyKey;
+        /// <summary>
+        /// True on a row a cheat filed (its ledger row's reason is stock's <c>Cheating</c>):
+        /// the grouped <see cref="TimelineEntryType.Cheat"/> rows and any other cheat-stamped
+        /// row (a contract the debug menu completed, a kerbal it created). The Timeline draws
+        /// it pink.
+        /// </summary>
+        public bool IsCheat;
+        /// <summary>
+        /// Cheat rows only: the cheat currency-change ledger rows the row stands for, in
+        /// timeline order (one per Alt+F12 button press or console set). Null elsewhere.
+        /// </summary>
+        public List<GameAction> CheatActions;
     }
 }

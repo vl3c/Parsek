@@ -1215,6 +1215,106 @@ namespace Parsek
             return trackSectionActive && sectionReferenceFrame == ReferenceFrame.Relative;
         }
 
+        /// <summary>
+        /// Pure: the latest UT the recording already holds, NaN when it holds nothing.
+        /// Reads the tree recording (flat points, every non-predicted track section's
+        /// frames, body-fixed frames, checkpoints and end, every non-predicted orbit
+        /// segment's end; background samples land there) and this recorder's own unflushed
+        /// buffer and open section frames. A predicted section or segment is not recorded
+        /// data and is skipped.
+        /// </summary>
+        internal static double LatestRecordedUTForSeed(
+            Recording treeRecording,
+            List<TrajectoryPoint> bufferedPoints,
+            List<TrajectoryPoint> openSectionFrames)
+        {
+            double latest = double.NaN;
+            if (treeRecording != null)
+            {
+                ConsiderLastPointUT(treeRecording.Points, ref latest);
+                if (treeRecording.OrbitSegments != null)
+                {
+                    for (int i = 0; i < treeRecording.OrbitSegments.Count; i++)
+                    {
+                        if (!treeRecording.OrbitSegments[i].isPredicted)
+                            ConsiderSeedOrderUT(treeRecording.OrbitSegments[i].endUT, ref latest);
+                    }
+                }
+                if (treeRecording.TrackSections != null)
+                {
+                    for (int i = 0; i < treeRecording.TrackSections.Count; i++)
+                    {
+                        TrackSection section = treeRecording.TrackSections[i];
+                        if (section.source == TrackSectionSource.Predicted)
+                            continue;
+                        ConsiderSeedOrderUT(section.endUT, ref latest);
+                        ConsiderLastPointUT(section.frames, ref latest);
+                        ConsiderLastPointUT(section.bodyFixedFrames, ref latest);
+                        if (section.checkpoints != null)
+                        {
+                            for (int j = 0; j < section.checkpoints.Count; j++)
+                                ConsiderSeedOrderUT(section.checkpoints[j].endUT, ref latest);
+                        }
+                    }
+                }
+            }
+            ConsiderLastPointUT(bufferedPoints, ref latest);
+            ConsiderLastPointUT(openSectionFrames, ref latest);
+            return latest;
+        }
+
+        /// <summary>
+        /// Pure: a seed point is skipped when its UT is at or before the recording's last
+        /// recorded UT, so the seed never runs the recording's time backwards (todo
+        /// POST-SWITCH-BASELINE-SEED-BACKDATED). An empty recording (NaN) takes the seed.
+        /// </summary>
+        internal static bool ShouldSkipSeedBehindRecordedTail(double seedUT, double latestRecordedUT)
+        {
+            return !double.IsNaN(latestRecordedUT) && seedUT <= latestRecordedUT;
+        }
+
+        private static void ConsiderLastPointUT(List<TrajectoryPoint> points, ref double latest)
+        {
+            if (points == null)
+                return;
+            for (int i = 0; i < points.Count; i++)
+                ConsiderSeedOrderUT(points[i].ut, ref latest);
+        }
+
+        private static void ConsiderSeedOrderUT(double ut, ref double latest)
+        {
+            if (double.IsNaN(ut) || double.IsInfinity(ut))
+                return;
+            if (double.IsNaN(latest) || ut > latest)
+                latest = ut;
+        }
+
+        /// <summary>
+        /// Whether a seed at <paramref name="seedUT"/> would land at or before what the active
+        /// tree recording and this recorder already hold (a promoted background recording keeps
+        /// sampling between the post-switch baseline and the promotion). Logs the skip.
+        /// </summary>
+        internal bool SkipSeedBehindRecordedTail(double seedUT, string reason)
+        {
+            Recording treeRecording = null;
+            string recordingId = ActiveTree?.ActiveRecordingId;
+            if (ActiveTree != null && !string.IsNullOrEmpty(recordingId))
+                ActiveTree.Recordings.TryGetValue(recordingId, out treeRecording);
+            double latest = LatestRecordedUTForSeed(
+                treeRecording,
+                Recording,
+                trackSectionActive ? currentTrackSection.frames : null);
+            if (!ShouldSkipSeedBehindRecordedTail(seedUT, latest))
+                return false;
+            ParsekLog.Verbose("Recorder",
+                "Seed point skipped: reason=" + (reason ?? "(none)") +
+                " rec=" + (recordingId ?? "(none)") +
+                " seedUT=" + seedUT.ToString("F2", CultureInfo.InvariantCulture) +
+                " lastRecordedUT=" + latest.ToString("F2", CultureInfo.InvariantCulture) +
+                " (at or before the recording's last recorded point; seeding it would run the recording's time backwards)");
+            return true;
+        }
+
         internal void SeedTrajectoryPoint(TrajectoryPoint point, Vessel v, string reason)
         {
             if (v == null)
@@ -1223,6 +1323,9 @@ namespace Parsek
                     "SeedTrajectoryPoint called with null vessel");
                 return;
             }
+
+            if (SkipSeedBehindRecordedTail(point.ut, reason))
+                return;
 
             // Skip rather than corrupt — the first adaptive sample after the flip
             // still captures the current pose via the normal SamplePosition path.

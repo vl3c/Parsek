@@ -10,6 +10,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch no longer ends when a watched kerbal places a ground experiment;** it goes on until
+  the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
 - **A ghost's map icon menu no longer offers Set As Target in a rewatch**: there is no ship of yours
@@ -38,7 +40,7 @@ Not released yet.
   pieces shows one icon; a target on a ghost moves to the ship it becomes. (MAP-ICON-GROUND-ENDINGS)
 - **A looped mission shows one map icon per replayed vessel,** the same one across its cuts and
   cycles; a copy waiting for its next run has no Tracking Station row. (MAP-ICON-LOOP-GROUPS)
-- **Every cheat change to funds, science or reputation, up or down, is its own Timeline row;**
+- **Every cheat change to funds, science or reputation, up or down, is booked on the timeline;**
   a rewind to before it undoes it, as it does a contract completed from the debug menu.
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
@@ -55,6 +57,8 @@ Not released yet.
   vessel info panel; it still cannot be flown, recovered or deleted. (VN-GHOST-RENAME-TS)
 - **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
   mission keeps the typed name. Parsek 1.0.4 shows such a save with no folders. (FOLDERS-BY-ID)
+- **The Recordings tab has no hand-made folders any more:** each mission keeps its own, and an
+  older save's are folded back into them. (MANUAL-FOLDERS-REMOVED)
 - **A renamed ship keeps its new name** in the career log's vessel recovered / terminated lines and
   as a supply route's depot origin. (STORED-NAME-LABELS)
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline does,**
@@ -93,6 +97,9 @@ Not released yet.
   names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
 - **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
 - **The Timeline's Overview lists tech tree unlocks;** part purchases stay in Details.
+- **Cheats show on the Timeline's Overview as one pink row per run,** such as
+  "Cheat: +100000 funds +100 sci +10 rep". (TIMELINE-CHEAT-AND-EVA-ROWS)
+- **The Timeline's EVA and Board rows moved to Details;** Overview keeps launches and spawns.
 - **The Timeline no longer lists stock's automatic crew removals,** such as tourists leaving.
 - **The Timeline lists a crew assignment once per flight,** not again for each part of it.
 - **The Timeline's time column is narrower,** so event text sits closer to its time.
@@ -104,10 +111,19 @@ Not released yet.
 
 ### Fixed
 
+- **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
+  (POST-SWITCH-BASELINE-SEED-BACKDATED)
+
+- **A ship left orbiting while you fly another keeps its orbit recorded after you load a save**
+  made mid-flight. (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
+- **Mission Profile rows with nothing under them no longer show a fold triangle** that did
+  nothing when clicked. (PROFILE-CARET-ON-CHILDLESS-ROW)
 - **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
   phase instead of stretching the last one. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
+- **The map's curve that joins a ghost's burn line to its next orbit shows again** when the ghost
+  flies a later piece of a mission, as in a rewatch. (MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **Open contracts no longer hold back funds:** only committed future costs are reserved; a
@@ -132,8 +148,10 @@ Not released yet.
   the upgrade repairs it now. (FACILITY-UPGRADE-EARLY-BLOCKED-BY-ITS-OWN-FREE-REPAIR)
 - **A strategy's reputation or science cost on a building upgrade is paid once** when you upgrade
   earlier than the timeline does. (FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED)
-- **At the Space Center a looped mission's falling stage now explodes at its impact;** the next
-  launch cuts a longer fall only in a loop whose cycles differ. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **At the Space Center each launch of a looped mission keeps its falling stage to its impact,**
+  where it explodes, the first flight's too; no launch cuts it. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **The Tracking Station shows a looped mission's falling stage once per launch,**
+  as the flight map does, not one marker for all launches. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**

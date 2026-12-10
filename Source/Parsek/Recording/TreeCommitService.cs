@@ -1697,6 +1697,11 @@ namespace Parsek
                     : null;
                 restored.Add("RecordingGroups");
             }
+            if (existing.FolderMergeHold && !incoming.FolderMergeHold)
+            {
+                incoming.FolderMergeHold = true;
+                restored.Add("FolderMergeHold");
+            }
 
             fields = string.Join(",", restored.ToArray());
             return restored.Count;

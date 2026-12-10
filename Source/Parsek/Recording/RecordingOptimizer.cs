@@ -187,6 +187,9 @@ namespace Parsek
 
             // Different recording groups = user organized them differently
             if (!GroupsEqual(a.RecordingGroups, b.RecordingGroups)) return false;
+            // A row whose hand-made folder a load folded away stays apart: its folders used to
+            // refuse this merge (ManualFolderFoldBack, Recording.FolderMergeHold).
+            if (a.FolderMergeHold || b.FolderMergeHold) return false;
 
             return true;
         }

@@ -351,6 +351,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void CanAutoMerge_FolderMergeHoldOnEitherSide_ReturnsFalse()
+        {
+            // A load that folded a hand-made folder away must not let the pass join rows the
+            // player's folders kept apart (ManualFolderFoldBack, todo MANUAL-FOLDERS-REMOVED).
+            var a = MakeChainSegment("chain1", 0);
+            var b = MakeChainSegment("chain1", 1);
+            Assert.True(RecordingOptimizer.CanAutoMerge(a, b));
+            b.FolderMergeHold = true;
+            Assert.False(RecordingOptimizer.CanAutoMerge(a, b));
+            b.FolderMergeHold = false;
+            a.FolderMergeHold = true;
+            Assert.False(RecordingOptimizer.CanAutoMerge(a, b));
+        }
+
+        [Fact]
         public void CanAutoMerge_SameGroups_ReturnsTrue()
         {
             var a = MakeChainSegment("chain1", 0);

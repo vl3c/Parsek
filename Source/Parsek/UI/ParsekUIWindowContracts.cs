@@ -15,10 +15,7 @@ namespace Parsek
         void DrawIfOpen(Rect mainWindowRect);
         bool IsMouseOverOpenWindow(Vector2 mousePosition);
         void ReleaseInputLock();
-        bool IsGroupPickerOpen { get; }
-        void CloseGroupPickerForModeChange();
         void ClampTabForBasic();
-        List<string> KnownEmptyGroups { get; }
     }
 
     internal interface ITimelineWindow
