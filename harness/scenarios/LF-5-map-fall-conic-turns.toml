@@ -15,8 +15,9 @@ tier = "operator"
 # planet (`GhostPlaybackLogic.TurnMapTailSegment`), and every turned seed prints the
 # grep-stable line `Map conic turned with the planet (R4b loop tail): site=<seed site> ...`
 # (Verbose, rate-limited per site and recording). The lane requires that line in the flight
-# map window and in the Tracking Station window, and forbids the tracer's `icon-jump`
-# (mapRenderTracing armed): the turned conic must not throw the icon off its own line.
+# map window and in the Tracking Station window; with mapRenderTracing armed,
+# `allowedAnomalies = []` reds any tracer anomaly (the live icon checks are `icon-teleport`
+# and `icon-off-orbit`): the turned conic must not throw the icon off its own line.
 #
 # THE HOST AND THE RECORDING: ASR-4's, verbatim up to the commit (`graze-low-probe-stack`:
 # the crewed Kerbal X at apoapsis of a 106 x 15 km Kerbin orbit at UT 416.9; the probe core
@@ -42,7 +43,7 @@ tier = "operator"
 #     every FixedUpdate); `apply-orbit` / `creation-orbit` print on a reseed or a build.
 #   - the Tracking Station window has none: read `TS Mission loop units rebuilt` (its
 #     `fallCopies=True`) and `TS overlap per-instance markers` for the probe's recording.
-#   - `icon-jump` on the probe's pid at a cycle rollover: compare against the same frame of
+#   - an `icon-teleport` / `icon-off-orbit` anomaly on the probe's pid at a cycle rollover: compare against the same frame of
 #     a run on the build before this change; a rollover re-seed that already jumped is not
 #     new, a jump by the turn's angle is.
 #   - the real probe still in the save: a predicted tail ghost hides behind its real vessel
@@ -55,7 +56,7 @@ tier = "operator"
 # the first flight; (8) operator until flown; (9) flight_efficiency.py after the first green
 # flight.
 # =====================================================================================
-description = "Todo LOOP-FALL-KSC-TS-SINGLE-COPY option B: on graze-low-probe-stack the probe core is decoupled at apoapsis of a 106 x 15 km Kerbin orbit and committed while it coasts (ASR-4's recording; it ends Destroyed on its predicted pass); the mission is looped at 60 s in flight and watched in map view, then in the Tracking Station, above the atmosphere. The loop copies' map conics are seeded turned with the planet (the `Map conic turned with the planet` line in both windows) and the map tracer reports no icon-jump."
+description = "Todo LOOP-FALL-KSC-TS-SINGLE-COPY option B: on graze-low-probe-stack the probe core is decoupled at apoapsis of a 106 x 15 km Kerbin orbit and committed while it coasts (ASR-4's recording; it ends Destroyed on its predicted pass); the mission is looped at 60 s in flight and watched in map view, then in the Tracking Station, above the atmosphere. The loop copies' map conics are seeded turned with the planet (the `Map conic turned with the planet` line in both windows) and the map tracer reports no anomaly (allowedAnomalies = [])."
 instanceProfile = "stock-minimal"
 tags = ["LF", "LF-5", "loop-playback", "predicted-tail", "controlled-child", "scene-map",
         "scene-ts", "kerbin", "sandbox", "pending-flight", "reading-run"]
@@ -127,8 +128,6 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "missionconfig error",
-  # The map tracer: an icon thrown off its own (turned) orbit.
-  "icon-jump",
 ]
 
 # REPORT-ONLY (gating absent): ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
