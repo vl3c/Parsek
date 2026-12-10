@@ -8,21 +8,21 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 | what | lanes |
 |---|---|
-| lanes | 805 |
+| lanes | 806 |
 | tier daily | 38 |
 | tier nightly | 332 |
-| tier operator | 430 |
+| tier operator | 431 |
 | tier longhaul | 5 |
-| profile stock-minimal | 722 |
+| profile stock-minimal | 723 |
 | profile stock-tree | 61 |
 | profile modded-compat | 12 |
 | profile c1-career | 7 |
 | profile modded-restock | 2 |
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 172 |
-| seam-only lanes | 633 |
+| seam-only lanes | 634 |
 | LIVE-PROVEN date in status row | 688 |
-| no LIVE-PROVEN date | 117 |
+| no LIVE-PROVEN date | 118 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -100,6 +100,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 1 | - | - | 1 | - | - | 1 |
 | LS | 2 | - | 2 | - | - | - | 2 |
+| LSD | 1 | - | - | 1 | - | - | - |
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 2 | - | - | 2 | - | - | 2 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
@@ -191,7 +192,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 164 hosts serve 805 lanes.
+The host is the leaf of `fixture.saveTemplate`. 164 hosts serve 806 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -201,7 +202,7 @@ The host is the leaf of `fixture.saveTemplate`. 164 hosts serve 805 lanes.
 | cs-career-mun4 | 34 | RW 21, RSQ 5, RFK 2, RFN 2, CS 1, REV 1, SWS 1, WTT 1 |
 | rover-route-recorded | 23 | RVR 7, IR 6, H 5, GUI 2, LX 1, SSC 1, V 1 |
 | b2-lko-craft | 22 | B 10, PWR 3, H 2, DV 1, KSS 1, MAPBR 1, MRW 1, R 1, RF 1, V 1 |
-| bdock-recorded | 21 | RF 6, GUI 4, CI 3, H 2, BDOCK 1, MS 1, RC 1, RH 1, ST 1, WDK 1 |
+| bdock-recorded | 22 | RF 6, GUI 4, CI 3, H 2, BDOCK 1, LSD 1, MS 1, RC 1, RH 1, ST 1, WDK 1 |
 | career-pad-craft | 20 | QL 6, PADX 3, CL 2, L 2, CT 1, FFC 1, H 1, KD 1, R 1, RW 1, STR 1 |
 | kerbin-splashdown-recorded | 20 | FW 6, EVA 4, V 3, CX 2, CHEATDB 1, FLY 1, RR 1, SE 1, W 1 |
 | refly-a-recorded | 17 | FW 9, RF 2, GUI 1, GWF 1, LDL 1, PVS 1, VN 1, WL 1 |
@@ -419,7 +420,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 3 | 1 | - | V 2, B 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 174 | 7 | 149 | H 62, RVR 19, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +34 |
+| (none derived) | 175 | 7 | 149 | H 62, RVR 19, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +35 |
 
 ## Lanes per timeline operation
 
@@ -438,7 +439,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | scene-change | 246 | V 30, RW 27, QL 14, RF 13, CS 11, LAB 8, MRW 6, RFF 6, ASR 5, CI 5 +71 |
 | vessel-switch | 36 | FLY 6, S 5, EVA 3, ASR 2, CI 2, FW 2, MINE 2, SWC 2, AJ 1, FAR 1 +10 |
 | new-game | 3 | CS 2, SWS 1 |
-| (none) | 230 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4 +28 |
+| (none) | 231 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4 +29 |
 
 ## Body x timeline operation
 
@@ -463,7 +464,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Pol | 4 | - | - | - | 1 | - | 1 | - | 1 | 1 | - | - |
 | Eeloo | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
 | Sun | 12 | - | - | - | 3 | 3 | 10 | - | 10 | 3 | - | - |
-| (none derived) | 174 | 7 | 14 | 5 | 21 | 52 | 27 | - | 45 | 21 | 3 | 2 |
+| (none derived) | 175 | 7 | 14 | 5 | 21 | 52 | 27 | - | 45 | 21 | 3 | 2 |
 
 ## Family x timeline operation
 
@@ -535,6 +536,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LGT | 2 | - | - | - | - | - | - | - | - | - | - | - |
 | LH | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
 | LS | 2 | - | - | - | - | - | - | - | - | 2 | 1 | - |
+| LSD | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | LT | 5 | - | - | - | - | - | - | - | 1 | - | - | - |
 | LX | 2 | - | 1 | 1 | 2 | 2 | 2 | - | - | 2 | - | - |
 | M | 3 | - | - | - | - | - | - | - | - | - | - | - |
@@ -694,10 +696,10 @@ Lanes per family (rows) per timeline operation (columns).
 
 | verb | lanes | families |
 |---|---|---|
-| FlushAndQuit | 805 | H 75, V 67, B 41, RF 33, FW 31, GUI 28, RW 27, QL 25, L 22 +143 |
-| LoadGame | 805 | H 75, V 67, B 41, RF 33, FW 31, GUI 28, RW 27, QL 25, L 22 +143 |
-| SetSetting | 795 | H 75, V 67, B 41, RF 32, FW 31, GUI 28, RW 27, QL 25, L 22 +142 |
-| StopRecording | 457 | V 65, FW 28, RF 26, RW 26, EVA 19, RVR 19, LAB 17, H 15, B 14 +94 |
+| FlushAndQuit | 806 | H 75, V 67, B 41, RF 33, FW 31, GUI 28, RW 27, QL 25, L 22 +144 |
+| LoadGame | 806 | H 75, V 67, B 41, RF 33, FW 31, GUI 28, RW 27, QL 25, L 22 +144 |
+| SetSetting | 796 | H 75, V 67, B 41, RF 32, FW 31, GUI 28, RW 27, QL 25, L 22 +143 |
+| StopRecording | 458 | V 65, FW 28, RF 26, RW 26, EVA 19, RVR 19, LAB 17, H 15, B 14 +95 |
 | WarpToUT | 376 | FW 31, RW 27, V 21, LAB 18, EVA 15, MINE 14, QL 14, SPW 11, PP 10 +97 |
 | SaveGame | 351 | RW 27, QL 24, V 21, EVA 15, RVR 15, LAB 14, RF 14, CS 13, MINE 12 +87 |
 | DiscardTree | 309 | V 65, FW 28, RVR 19, LAB 17, H 15, B 14, EVA 14, MINE 14, SPW 9 +59 |
@@ -710,7 +712,7 @@ Lanes per family (rows) per timeline operation (columns).
 | TimeJump | 148 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
 | InvokeRewindToLaunch | 141 | RW 26, EVA 13, MINE 10, SPW 9, RSQ 5, L 4, PADX 3, SEAT 3, SRV 3 +46 |
 | ExitToSpaceCenter | 123 | RW 17, QL 10, RF 10, LAB 7, MRW 6, ASR 5, S 5, IR 4, LF 4, RSQ 4 +34 |
-| MissionConfig | 121 | V 59, FW 25, TP 7, LF 4, GUI 3, WL 3, LX 2, AP 1, AT 1, CHEATDB 1 +15 |
+| MissionConfig | 122 | V 59, FW 25, TP 7, LF 4, GUI 3, WL 3, LX 2, AP 1, AT 1, CHEATDB 1 +16 |
 | GoToEditor | 106 | RW 27, CS 11, CI 5, RSQ 5, FW 3, IR 3, LAB 3, STR 3, CT 2, EVA 2 +33 |
 | StartLoopPlayback | 106 | V 58, FW 21, TP 7, WL 3, LF 2, AP 1, AT 1, CHEATDB 1, EVA 1, FAR 1 +10 |
 | LaunchFromEditor | 104 | RW 27, CS 11, CI 5, RSQ 5, FW 3, IR 3, LAB 3, STR 3, CT 2, EVA 2 +31 |
@@ -939,8 +941,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 248 lan
 
 | block | lanes present |
 |---|---|
-| logContracts | 804 |
-| recordings | 760 |
+| logContracts | 805 |
+| recordings | 761 |
 | rewind | 180 |
 | renderComposition | 42 |
 | routes | 29 |
@@ -1715,6 +1717,12 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | LS-1-launch-site-clear-claimed-vessel | nightly | pad-runway-pair +inj launch-sit... | seam | Kerbin | scene-change | - | LIVE-PROVEN 2026-10-25 |
 | LS-2-fly-greyed-claimed-vessel | nightly | pad-runway-pair +inj launch-sit... | seam | Kerbin | scene-change, vessel-switch | - | LIVE-PROVEN 2026-11-30 |
+
+### LSD (1)
+
+| lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
+|---|---|---|---|---|---|---|---|
+| LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | AUTHORED 2026-12-10, NEVER FLOWN |
 
 ### LT (5)
 

@@ -1,0 +1,337 @@
+using System;
+using System.Globalization;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    // Does the live station still pass the recorded meeting point (todo LOOPED-DOCK-LIVE-STATION,
+    // plan section 2.1 / 2.5)? One pure function answers both questions the looped dock needs:
+    // WHEN the live station passes the point of its orbit nearest the meeting point (the timing
+    // bias), and HOW FAR that point is from the meeting point (the "station moved" rule). Both come
+    // from the same nearest-point search, so timing and invalidation cannot disagree.
+    //
+    // Frame: the live elements are KSP-native (degrees, LAN from Planetarium.right, mean anomaly in
+    // radians), the same convention a recorded OrbitSegment uses, and they are propagated through
+    // TwoBodyOrbit.TryCreateFromSegmentStoredFrame, the stored element frame the meeting point is
+    // already in (StationMeetingPoint). No live Planetarium.Zup is read. Pure: no Unity or KSP call.
+
+    /// <summary>The station's standing against the recorded meeting point.</summary>
+    internal enum StationOrbitClass
+    {
+        /// <summary>No live vessel with the recorded pid, or its launch guid conclusively differs
+        /// (recovered, destroyed, a new launch of the same craft file).</summary>
+        Gone,
+        /// <summary>Not a phase reference: on the surface, not closed (e &gt;= 1, degenerate
+        /// period), or the orbit dips into the air or the ground
+        /// (<see cref="MissionPeriodicity.IsPhaseAnchorEligible"/>).</summary>
+        NotAnOrbit,
+        /// <summary>Orbits a different body than the recorded meeting point.</summary>
+        OtherBody,
+        /// <summary>The live orbit no longer passes within the move limit of the meeting point, at
+        /// any phase.</summary>
+        Moved,
+        /// <summary>The live orbit still passes the meeting point; a phase shift alone is a match
+        /// (it is the bias).</summary>
+        Match
+    }
+
+    /// <summary>
+    /// The live station read once per loop-unit build through
+    /// <see cref="IStationGeometrySource"/>. Plain values so the classification is testable.
+    /// </summary>
+    internal struct StationLiveOrbit
+    {
+        /// <summary>A live vessel with the pid exists (loaded or on rails).</summary>
+        public bool Found;
+        /// <summary>The live vessel's launch guid (<c>Vessel.id</c>), or null.</summary>
+        public string LaunchGuid;
+        /// <summary>Landed, splashed or prelaunch (stock keeps a pseudo-orbit on those).</summary>
+        public bool OnSurface;
+        /// <summary>The live orbit's elements, KSP-native units, <c>bodyName</c> = the body orbited.</summary>
+        public OrbitSegment Elements;
+        public double BodyGravParameter;
+        public double BodyRadius;
+        public bool BodyHasAtmosphere;
+        public double BodyAtmosphereDepth;
+    }
+
+    /// <summary>The numbers of one classification. NaN where a stage did not run.</summary>
+    internal struct StationOrbitMatchResult
+    {
+        public StationOrbitClass Class;
+        /// <summary>The live orbit's period (seconds).</summary>
+        public double PeriodSeconds;
+        /// <summary>The UT, nearest the meeting instant E (within half a period), at which the live
+        /// station passes the point of its orbit nearest the meeting point.</summary>
+        public double PassUT;
+        /// <summary>Distance from the meeting point to that nearest orbit point (metres): radial
+        /// plus out-of-plane, never along-track.</summary>
+        public double MissDistanceMeters;
+        /// <summary>The orbit-scaled move limit (<see cref="StationOrbitMatch.ComputeMoveLimitMeters"/>).</summary>
+        public double MoveLimitMeters;
+        /// <summary>E - PassUT, in (-T/2, T/2]: positive = the live station passed the meeting
+        /// point before the recorded instant (it is ahead of the recording).</summary>
+        public double BiasSeconds;
+        /// <summary>Why the class is not Match, for the log; null on Match.</summary>
+        public string Reason;
+    }
+
+    internal static class StationOrbitMatch
+    {
+        /// <summary>
+        /// The impulse the move limit tolerates (owner decision Q5, 2026-12-10): "a few RCS puffs".
+        /// A station whose orbit moved by no more than a worst-direction impulse of this size could
+        /// produce still matches; the limit scales with the orbit, about 500 m in low Kerbin orbit
+        /// (like a supply route's 500 m docking tolerance).
+        /// </summary>
+        internal const double StationMoveToleranceDeltaV = 0.4;
+
+        // Coarse samples of the eccentric anomaly for the nearest-point search, then a golden
+        // section refine around the best sample. 720 samples put the coarse step at 0.5 deg, far
+        // below the width of any distance minimum of an ellipse.
+        private const int NearestPointCoarseSamples = 720;
+        private const int NearestPointRefineIterations = 80;
+
+        /// <summary>
+        /// Classifies the live station against <paramref name="meeting"/>. Order: Gone (no vessel,
+        /// or <paramref name="recordedGuid"/> conclusively differs from the live launch guid; an
+        /// unknown guid falls back to pid-only, the <see cref="VesselLaunchIdentity"/> rule),
+        /// NotAnOrbit (surface, open or degenerate, or periapsis at or below the atmosphere top /
+        /// surface, the <see cref="MissionPeriodicity.IsPhaseAnchorEligible"/> contract), OtherBody,
+        /// then Moved when the miss distance exceeds the orbit-scaled limit, else Match. Pass time,
+        /// miss distance and bias are filled whenever the orbit propagates, Moved included.
+        /// </summary>
+        internal static StationOrbitMatchResult Classify(
+            in StationMeetingPoint meeting, string recordedGuid, in StationLiveOrbit live)
+        {
+            var result = new StationOrbitMatchResult
+            {
+                PeriodSeconds = double.NaN,
+                PassUT = double.NaN,
+                MissDistanceMeters = double.NaN,
+                MoveLimitMeters = double.NaN,
+                BiasSeconds = double.NaN,
+            };
+
+            if (!live.Found)
+                return Fail(result, StationOrbitClass.Gone, "no live vessel with the station pid");
+            if (VesselLaunchIdentity.GuidsConclusivelyDiffer(recordedGuid, live.LaunchGuid))
+                return Fail(result, StationOrbitClass.Gone,
+                    "live vessel is a different launch of the same craft (guid differs)");
+
+            if (live.OnSurface)
+                return Fail(result, StationOrbitClass.NotAnOrbit, "on the surface");
+            OrbitSegment e = live.Elements;
+            if (!TwoBodyOrbit.AreSegmentElementsPropagatable(e, live.BodyGravParameter)
+                || !(e.eccentricity < 1.0))
+                return Fail(result, StationOrbitClass.NotAnOrbit, "not a closed orbit");
+            double periapsisAltitude = e.semiMajorAxis * (1.0 - e.eccentricity) - live.BodyRadius;
+            if (!MissionPeriodicity.IsPhaseAnchorEligible(
+                    periapsisAltitude, live.BodyHasAtmosphere, live.BodyAtmosphereDepth))
+                return Fail(result, StationOrbitClass.NotAnOrbit,
+                    "periapsis " + periapsisAltitude.ToString("F0", CultureInfo.InvariantCulture)
+                    + " m is in the air or the ground");
+
+            if (!string.Equals(e.bodyName, meeting.BodyName, StringComparison.Ordinal))
+                return Fail(result, StationOrbitClass.OtherBody,
+                    "orbits " + (e.bodyName ?? "?") + ", recorded at " + (meeting.BodyName ?? "?"));
+
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(e, live.BodyGravParameter, out TwoBodyOrbit orbit)
+                || !IsFinite(orbit.Period) || orbit.Period <= 0.0)
+                return Fail(result, StationOrbitClass.NotAnOrbit, "orbit does not propagate");
+
+            result.PeriodSeconds = orbit.Period;
+            if (!TryNearestPoint(orbit, meeting.Inertial, out double eccentricAnomaly,
+                    out double missDistance, out double nearestRadius))
+                return Fail(result, StationOrbitClass.NotAnOrbit, "nearest-point search failed");
+
+            result.MissDistanceMeters = missDistance;
+            result.PassUT = PassUTNearest(orbit, eccentricAnomaly, meeting.UT);
+            result.BiasSeconds = meeting.UT - result.PassUT;
+            result.MoveLimitMeters = ComputeMoveLimitMeters(
+                e.semiMajorAxis, e.eccentricity, live.BodyGravParameter, nearestRadius,
+                StationMoveToleranceDeltaV);
+
+            if (!(missDistance <= result.MoveLimitMeters))
+                return Fail(result, StationOrbitClass.Moved,
+                    "orbit passes " + missDistance.ToString("F0", CultureInfo.InvariantCulture)
+                    + " m from the meeting point (limit "
+                    + result.MoveLimitMeters.ToString("F0", CultureInfo.InvariantCulture) + " m)");
+
+            result.Class = StationOrbitClass.Match;
+            return result;
+        }
+
+        /// <summary>
+        /// The orbit-scaled move limit: an upper bound, to first order in
+        /// <paramref name="deltaV"/>, on how far the PATH of the orbit (phase ignored) at radius
+        /// <paramref name="pointRadius"/> can move under one impulse of that size, applied at the
+        /// worst point of the orbit in the worst direction.
+        ///
+        /// <para>Derivation. With r = p / (1 + e_vec . u(theta)) for a fixed inertial direction
+        /// u, an impulse dv at burn radius r_b with velocity v_b changes the angular momentum by
+        /// dh_vec = r_b x dv and the eccentricity vector by
+        /// de_vec = (dv x h + v_b x dh_vec) / mu, so |dh| &lt;= r_b dv and
+        /// |de_vec| &lt;= (h + r_b v_b) dv / mu. The in-plane radial shift of the path is
+        /// dr = r dp / p - (r^2 / p) de_vec . u with dp / p = 2 dh / h, so
+        /// |dr| &lt;= dv [2 r r_b / h + r^2 (h + r_b v_b) / (p mu)]. The plane tilts by at most
+        /// r_b dv / h, moving the point out of plane by at most r r_b dv / h, which the in-plane
+        /// coefficient already bounds (2 r r_b / h). In-plane shape changes come from the radial
+        /// and along-track parts of the impulse and the tilt from the normal part, so the combined
+        /// displacement is at most dv times the larger coefficient. Taking the burn anywhere on
+        /// the orbit, r_b &lt;= r_a (apoapsis) and v_b &lt;= v_p (periapsis speed):</para>
+        /// <para>limit = dv [2 r r_a / h + r^2 (h + r_a v_p) / (p mu)], h = sqrt(mu p),
+        /// p = a (1 - e^2).</para>
+        /// <para>For a circular orbit (r = r_a = a, v_p = v, h = a v, mu = a v^2) this is exactly
+        /// 4 a dv / v, the classic result: a prograde burn raises the opposite side by twice the
+        /// semi-major axis change 2 a dv / v. 0.4 m/s gives about 477 m at 80 km above Kerbin, 499 m
+        /// at 100 km and 690 m at 30 km above the Mun. NaN on unusable inputs.</para>
+        /// </summary>
+        internal static double ComputeMoveLimitMeters(
+            double semiMajorAxis, double eccentricity, double gravParameter,
+            double pointRadius, double deltaV)
+        {
+            if (!IsFinite(semiMajorAxis) || semiMajorAxis <= 0.0
+                || !IsFinite(eccentricity) || eccentricity < 0.0 || eccentricity >= 1.0
+                || !IsFinite(gravParameter) || gravParameter <= 0.0
+                || !IsFinite(deltaV) || deltaV < 0.0)
+                return double.NaN;
+            double p = semiMajorAxis * (1.0 - eccentricity * eccentricity);
+            double h = Math.Sqrt(gravParameter * p);
+            double rApo = semiMajorAxis * (1.0 + eccentricity);
+            double rPeri = semiMajorAxis * (1.0 - eccentricity);
+            double vPeri = Math.Sqrt(gravParameter * (2.0 / rPeri - 1.0 / semiMajorAxis));
+            double r = IsFinite(pointRadius) && pointRadius > 0.0
+                ? Math.Min(Math.Max(pointRadius, rPeri), rApo)
+                : rApo;
+            double inPlane = 2.0 * r * rApo / h + r * r * (h + rApo * vPeri) / (p * gravParameter);
+            double outOfPlane = r * rApo / h;
+            return deltaV * Math.Max(inPlane, outOfPlane);
+        }
+
+        /// <summary>
+        /// The point of the (elliptic) <paramref name="orbit"/> nearest <paramref name="target"/>
+        /// (both in the stored element frame): eccentric anomaly, distance, and the orbit radius
+        /// there. Coarse sampling over the eccentric anomaly, then a golden-section refine inside
+        /// the best sample's neighbours. Pure.
+        /// </summary>
+        internal static bool TryNearestPoint(
+            in TwoBodyOrbit orbit, Vector3d target,
+            out double eccentricAnomaly, out double distance, out double radius)
+        {
+            eccentricAnomaly = double.NaN;
+            distance = double.NaN;
+            radius = double.NaN;
+            if (!orbit.IsElliptic || !IsFinite(target.x) || !IsFinite(target.y) || !IsFinite(target.z))
+                return false;
+
+            double step = 2.0 * Math.PI / NearestPointCoarseSamples;
+            double bestE = 0.0;
+            double bestD = double.PositiveInfinity;
+            for (int i = 0; i < NearestPointCoarseSamples; i++)
+            {
+                double ea = i * step;
+                double d = DistanceAtEccentricAnomaly(orbit, ea, target);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    bestE = ea;
+                }
+            }
+            if (!IsFinite(bestD))
+                return false;
+
+            double lo = bestE - step;
+            double hi = bestE + step;
+            const double invPhi = 0.6180339887498949;
+            double x1 = hi - invPhi * (hi - lo);
+            double x2 = lo + invPhi * (hi - lo);
+            double f1 = DistanceAtEccentricAnomaly(orbit, x1, target);
+            double f2 = DistanceAtEccentricAnomaly(orbit, x2, target);
+            for (int it = 0; it < NearestPointRefineIterations; it++)
+            {
+                if (f1 < f2)
+                {
+                    hi = x2; x2 = x1; f2 = f1;
+                    x1 = hi - invPhi * (hi - lo);
+                    f1 = DistanceAtEccentricAnomaly(orbit, x1, target);
+                }
+                else
+                {
+                    lo = x1; x1 = x2; f1 = f2;
+                    x2 = lo + invPhi * (hi - lo);
+                    f2 = DistanceAtEccentricAnomaly(orbit, x2, target);
+                }
+            }
+            double refinedE = 0.5 * (lo + hi);
+            double refinedD = DistanceAtEccentricAnomaly(orbit, refinedE, target);
+            if (refinedD > bestD)
+            {
+                refinedE = bestE;
+                refinedD = bestD;
+            }
+            eccentricAnomaly = NormalizeAngle(refinedE);
+            distance = refinedD;
+            radius = orbit.SemiMajorAxis * (1.0 - orbit.Eccentricity * Math.Cos(eccentricAnomaly));
+            return IsFinite(distance) && IsFinite(radius);
+        }
+
+        /// <summary>The stored-frame position of <paramref name="orbit"/> at an eccentric anomaly
+        /// (the same perifocal rotation <see cref="TwoBodyOrbit.GetStateAtUT"/> applies, reached
+        /// through the UT the eccentric anomaly maps to).</summary>
+        internal static Vector3d PositionAtEccentricAnomaly(in TwoBodyOrbit orbit, double eccentricAnomaly)
+        {
+            return orbit.GetPositionAtUT(UTOfEccentricAnomaly(orbit, eccentricAnomaly, orbit.Epoch));
+        }
+
+        /// <summary>The pass UT of the eccentric anomaly nearest <paramref name="nearUT"/>: the
+        /// time of that mean anomaly, moved by whole periods into (nearUT - T/2, nearUT + T/2].</summary>
+        internal static double PassUTNearest(in TwoBodyOrbit orbit, double eccentricAnomaly, double nearUT)
+        {
+            double ut = UTOfEccentricAnomaly(orbit, eccentricAnomaly, orbit.Epoch);
+            double period = orbit.Period;
+            double k = Math.Round((nearUT - ut) / period);
+            ut += k * period;
+            // Round half to even can leave the result on the lower edge; keep (-T/2, T/2].
+            if (nearUT - ut > 0.5 * period) ut += period;
+            else if (nearUT - ut <= -0.5 * period) ut -= period;
+            return ut;
+        }
+
+        private static double UTOfEccentricAnomaly(in TwoBodyOrbit orbit, double eccentricAnomaly, double epoch)
+        {
+            double meanMotion = orbit.GetMeanMotion();
+            double meanAnomaly = eccentricAnomaly - orbit.Eccentricity * Math.Sin(eccentricAnomaly);
+            double dM = NormalizeAngle(meanAnomaly - orbit.MeanAnomalyAtEpoch);
+            return epoch + dM / meanMotion;
+        }
+
+        private static double DistanceAtEccentricAnomaly(in TwoBodyOrbit orbit, double eccentricAnomaly, Vector3d target)
+        {
+            Vector3d p = PositionAtEccentricAnomaly(orbit, eccentricAnomaly);
+            double dx = p.x - target.x, dy = p.y - target.y, dz = p.z - target.z;
+            return Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        private static StationOrbitMatchResult Fail(
+            StationOrbitMatchResult result, StationOrbitClass cls, string reason)
+        {
+            result.Class = cls;
+            result.Reason = reason;
+            return result;
+        }
+
+        private static double NormalizeAngle(double a)
+        {
+            double twoPi = 2.0 * Math.PI;
+            a %= twoPi;
+            if (a < 0.0) a += twoPi;
+            return a;
+        }
+
+        private static bool IsFinite(double v)
+        {
+            return !double.IsNaN(v) && !double.IsInfinity(v);
+        }
+    }
+}
