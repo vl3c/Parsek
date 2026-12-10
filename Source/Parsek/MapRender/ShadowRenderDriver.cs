@@ -303,11 +303,6 @@ namespace Parsek.MapRender
             return GhostRenderDirector.Decide(sample, prior, traj?.VesselName);
         }
 
-        /// <summary>
-        /// Run one shadow frame over every ghost the scene reports. Decision-only: it never touches a
-        /// stock surface. Caller MUST gate on <see cref="MapRenderTrace.IsEnabled"/> so this is free in
-        /// normal play.
-        /// </summary>
         // The frame's ghost pids, copied in the set's own order so the loop below indexes a list:
         // a foreach over the IReadOnlyCollection interface boxes the set's enumerator every frame.
         // Filled and read only inside one RunFrame.
@@ -342,6 +337,11 @@ namespace Parsek.MapRender
             return buffer;
         }
 
+        /// <summary>
+        /// Run one shadow frame over every ghost the scene reports. Decision-only: it never touches a
+        /// stock surface. Caller MUST gate on <see cref="MapRenderTrace.IsEnabled"/> so this is free in
+        /// normal play.
+        /// </summary>
         internal static void RunFrame(IGhostMapScene scene)
         {
             if (scene == null || !scene.IsActive)
