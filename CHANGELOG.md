@@ -120,9 +120,13 @@ Not released yet.
 
 - **A ghost's path is no longer drawn in straight lines where a recording repeats one point;**
   it stays smooth. (SPLINE-FIT-DUPLICATE-SAMPLE)
+- **Flying a ship again right after its older flight ends no longer re-cuts that flight's rows;**
+  the new flying gets its own row. (COMMITTED-ROW-IMMUTABILITY-GAPS)
+- **Undoing a loop, hide or ghost-off setting on an older flight's row no longer regroups it**
+  at the next load: its pieces stay as they were. (COMMITTED-ROW-IMMUTABILITY-GAPS)
+
 - **A ship an older recorded flight docked to or boarded is a ghost after a rewind** to before it,
   even when that flight later ended recovered or lost. (SEALED-FATE-RULINGS-2026-11-30)
-
 - **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
   or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
 

@@ -425,6 +425,8 @@ namespace Parsek
                 recNode.AddValue("autoAssignedStandaloneGroup", rec.AutoAssignedStandaloneGroupName);
             if (rec.FolderMergeHold)
                 recNode.AddValue("folderMergeHold", rec.FolderMergeHold.ToString());
+            if (rec.SettingsHold != 0)
+                recNode.AddValue("settingsHold", rec.SettingsHold.ToString(CultureInfo.InvariantCulture));
         }
 
         private static void SaveControllerInfo(ConfigNode recNode, Recording rec)
@@ -1031,6 +1033,7 @@ namespace Parsek
             }
             rec.AutoAssignedStandaloneGroupName = recNode.GetValue("autoAssignedStandaloneGroup");
             rec.FolderMergeHold = ParseBoolOr(recNode, "folderMergeHold", false);
+            rec.SettingsHold = ParseIntOr(recNode, "settingsHold", 0);
 
             // Controller info
             ConfigNode[] ctrlNodes = recNode.GetNodes("CONTROLLER");

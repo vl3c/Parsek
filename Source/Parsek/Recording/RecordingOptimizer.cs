@@ -154,6 +154,15 @@ namespace Parsek
             if (a.LoopIntervalSeconds != LoopTiming.UntouchedLoopIntervalSentinel
                 || b.LoopIntervalSeconds != LoopTiming.UntouchedLoopIntervalSentinel) return false;
             if (a.LoopAnchorVesselId != 0 || b.LoopAnchorVesselId != 0) return false;
+            // A setting the player undid keeps its refusal on a row of split rules 1 to 3
+            // (RecordingOptimizer.SettingsHold.cs, todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 5).
+            if (HoldsSettings(a, SettingsHoldKind.Merge) || HoldsSettings(b, SettingsHoldKind.Merge))
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' " +
+                    "- a settings hold keeps the rows apart (a player setting refused this merge before)");
+                return false;
+            }
 
             // M2 (plan D13, narrowed by round-2 correction 3): refuse ONLY when
             // either side carries harvest WINDOWS - they are the bridge
@@ -956,6 +965,7 @@ namespace Parsek
             int normalizedOrdinalShifts = 0;
             int skippedSuperseded = 0;
             int skippedLoopRange = 0;
+            int skippedSettingsHold = 0;
             int skippedNewerRules = 0;
             int skippedNotCommitted = 0;
             int skippedOrganized = 0;
@@ -1007,6 +1017,11 @@ namespace Parsek
                 if (HasPlayerLoopRange(rec))
                 {
                     skippedLoopRange++;
+                    continue;
+                }
+                if (HoldsSettings(rec, SettingsHoldKind.Split))
+                {
+                    skippedSettingsHold++;
                     continue;
                 }
                 // A NotCommitted recording is a live Re-Fly attempt, not a committed row (mirror
@@ -1123,6 +1138,13 @@ namespace Parsek
                 ParsekLog.Verbose("Optimizer",
                     $"FindSplitCandidatesForOptimizer: kept {skippedLoopRange.ToString(CultureInfo.InvariantCulture)} " +
                     "recording(s) whole: the player set a loop range on them");
+            }
+
+            if (skippedSettingsHold > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"FindSplitCandidatesForOptimizer: kept {skippedSettingsHold.ToString(CultureInfo.InvariantCulture)} " +
+                    "recording(s) whole: a settings hold (a loop range the player set before) keeps them as they are");
             }
 
             if (skippedOrganized > 0)
