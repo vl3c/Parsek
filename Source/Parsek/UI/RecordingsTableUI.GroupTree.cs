@@ -98,7 +98,7 @@ namespace Parsek
 
             // Enable checkbox (always at column 0)
             bool allEnabled = AreAllGroupMembersPlaybackEnabled(descendants, committed, memberCount);
-            bool newEnabled = GUILayout.Toggle(allEnabled,
+            bool newEnabled = RewatchEditLock.Toggle("recordings-group-enable", allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every recording in this folder and its subfolders."),
                 rowToggle, GUILayout.Width(ColW_Enable));
@@ -149,9 +149,7 @@ namespace Parsek
                     groupName, parentGroupName);
                 if (GUILayout.Button(
                     new GUIContent(BuildGroupHeaderLabel(arrow, groupLabel, memberCount),
-                        CanRenameFolder(groupName)
-                            ? GroupHeaderTooltipRenamable
-                            : GroupHeaderTooltipFixed),
+                        GroupHeaderTooltip(CanRenameFolder(groupName), RewatchEditLock.IsLocked)),
                     rowFolderHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
                 {
                     float t = Time.realtimeSinceStartup;
@@ -212,7 +210,8 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevGrpLoopEnabled = GUI.enabled;
-                if (grpRouteBound) GUI.enabled = false;
+                bool grpRewatchLocked = RewatchEditLock.IsLocked;
+                if (grpRouteBound || grpRewatchLocked) GUI.enabled = false;
                 bool grpLoopDrawnEnabled = GUI.enabled;
                 bool newLoop = GUILayout.Toggle(
                     grpLoopAgg.AllLoop,
@@ -222,7 +221,8 @@ namespace Parsek
                             "Replay every recording in this folder on a repeating schedule."),
                     rowToggle);
                 DisabledHoverEcho.CarryLastControl(
-                    grpLoopDrawnEnabled, LoopToggleDisabledReason(null));
+                    grpLoopDrawnEnabled,
+                    RewatchEditLock.ReasonFirst(grpRewatchLocked, LoopToggleDisabledReason(null)));
                 GUI.enabled = prevGrpLoopEnabled;
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -419,7 +419,7 @@ namespace Parsek
             bool allHidden = AreAllGroupMembersHidden(descendants, committed, memberCount);
             GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
             GUILayout.FlexibleSpace();
-            bool newAllHidden = GUILayout.Toggle(allHidden,
+            bool newAllHidden = RewatchEditLock.Toggle("recordings-group-archive", allHidden,
                 new GUIContent("",
                     "Archive every recording in this folder, so the whole folder drops out while the Archive filter is on."),
                 rowToggle);
@@ -475,6 +475,8 @@ namespace Parsek
         internal static void ApplyGroupPlaybackEnabledToggle(string groupName, HashSet<int> descendants,
             IReadOnlyList<Recording> committed, bool newEnabled)
         {
+            if (RewatchEditLock.RefuseEdit("recordings-group-enable"))
+                return;
             foreach (int idx in descendants)
                 RecordingStore.SetRecordingPlaybackEnabled(committed[idx], newEnabled);
             ParsekLog.Info("UI", $"Set playback enabled for group '{groupName}': enabled={newEnabled}");
@@ -522,6 +524,18 @@ namespace Parsek
         /// <summary>The folder header's hover on every other folder.</summary>
         internal const string GroupHeaderTooltipFixed = "Click to expand or collapse.";
 
+        /// <summary>A mission's root folder while a rewatch runs: the rename is refused.</summary>
+        internal const string GroupHeaderTooltipRenameLocked =
+            "Click to expand or collapse; renaming is not available while rewatching.";
+
+        /// <summary>The folder header's hover. Pure.</summary>
+        internal static string GroupHeaderTooltip(bool renamable, bool rewatching)
+        {
+            if (!renamable)
+                return GroupHeaderTooltipFixed;
+            return rewatching ? GroupHeaderTooltipRenameLocked : GroupHeaderTooltipRenamable;
+        }
+
         /// <summary>
         /// A click on the folder header at time <paramref name="t"/>. A second click on the
         /// same folder inside the double-click threshold arms the rename editor (committing
@@ -532,8 +546,15 @@ namespace Parsek
         internal void HandleGroupHeaderClick(string groupName, IReadOnlyList<Recording> committed,
             ref bool expanded, int memberCount, float t)
         {
-            if (lastClickedGroup == groupName && t - lastGroupClickTime < DoubleClickThreshold
-                && CanRenameFolder(groupName))
+            bool renameDoubleClick = lastClickedGroup == groupName
+                && t - lastGroupClickTime < DoubleClickThreshold
+                && CanRenameFolder(groupName);
+            if (renameDoubleClick && RewatchEditLock.RefuseEdit("recordings-group-rename"))
+            {
+                // The second click of the pair keeps the expansion the first one set.
+                lastClickedGroup = null;
+            }
+            else if (renameDoubleClick)
             {
                 // Commit any active rename first
                 if (renamingRecordingId != null)
@@ -736,6 +757,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed, HashSet<int> descendants,
             IEnumerable<int> grpLoopScope, List<int> absorbedRootMembers)
         {
+            if (RewatchEditLock.RefuseEdit("recordings-group-loop"))
+                return;
             if (grpRouteBound)
             {
                 ParsekLog.Info("RouteGuard",
@@ -769,6 +792,8 @@ namespace Parsek
         internal void ApplyGroupArchiveToggle(string groupName, HashSet<int> descendants,
             IReadOnlyList<Recording> committed, int memberCount, bool newAllHidden)
         {
+            if (RewatchEditLock.RefuseEdit("recordings-group-archive"))
+                return;
             // The per-row Archive checkbox refuses to hide an Unfinished Flight
             // (see DrawRecordingRow: rewind access must remain visible). This
             // path wrote Hidden over every descendant with no such check, so

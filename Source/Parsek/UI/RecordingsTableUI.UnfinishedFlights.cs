@@ -118,11 +118,11 @@ namespace Parsek
             foreach (int idx in descendants)
                 if (committed[idx].PlaybackEnabled) enabledCount++;
             bool allEnabled = memberCount > 0 && enabledCount == memberCount;
-            bool newEnabled = GUILayout.Toggle(allEnabled,
+            bool newEnabled = RewatchEditLock.Toggle("recordings-stash-enable", allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every unfinished flight in STASH."),
                 rowToggle, GUILayout.Width(ColW_Enable));
-            if (newEnabled != allEnabled)
+            if (newEnabled != allEnabled && !RewatchEditLock.RefuseEdit("recordings-stash-enable"))
             {
                 foreach (int idx in descendants)
                     RecordingStore.SetRecordingPlaybackEnabled(committed[idx], newEnabled);
@@ -226,10 +226,11 @@ namespace Parsek
                 bool allHidden = memberCount > 0 && hiddenCount == memberCount;
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
                 GUILayout.FlexibleSpace();
-                bool newAllHidden = GUILayout.Toggle(allHidden, GUIContent.none, rowToggle);
+                bool newAllHidden = RewatchEditLock.Toggle("recordings-stash-archive", allHidden,
+                    GUIContent.none, rowToggle);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
-                if (newAllHidden != allHidden)
+                if (newAllHidden != allHidden && !RewatchEditLock.RefuseEdit("recordings-stash-archive"))
                 {
                     // Every member of THIS group is an Unfinished Flight by construction,
                     // so a CanHide flip would have buried all of them at once. Route the
@@ -386,9 +387,13 @@ namespace Parsek
                 : (reason ?? "Re-Fly unavailable");
             bool flyClicked;
             bool sealClicked;
+            bool sealLocked = RewatchEditLock.IsLocked;
             DrawBodyCenteredTwoButtons(
                 new GUIContent(kReFlyLabel, tooltip), canInvoke,
-                new GUIContent("Seal", "Close this re-fly slot permanently without changing the recording"), true,
+                sealLocked
+                    ? new GUIContent("Seal", RewatchEditLock.DisabledReason(true))
+                    : new GUIContent("Seal", "Close this re-fly slot permanently without changing the recording"),
+                !sealLocked,
                 reFlyCellWidth, out flyClicked, out sealClicked, reFlyCellLeftInset);
             if (flyClicked)
             {
@@ -443,9 +448,16 @@ namespace Parsek
 
             bool stashClicked;
             bool sealClicked;
+            bool stashSealLocked = RewatchEditLock.IsLocked;
             DrawBodyCenteredTwoButtons(
-                new GUIContent("Stash", StashUnfinishedFlightTooltip), true,
-                new GUIContent("Seal", SealStableSlotTooltip), true,
+                stashSealLocked
+                    ? new GUIContent("Stash", RewatchEditLock.DisabledReason(true))
+                    : new GUIContent("Stash", StashUnfinishedFlightTooltip),
+                !stashSealLocked,
+                stashSealLocked
+                    ? new GUIContent("Seal", RewatchEditLock.DisabledReason(true))
+                    : new GUIContent("Seal", SealStableSlotTooltip),
+                !stashSealLocked,
                 reFlyCellWidth, out stashClicked, out sealClicked, reFlyCellLeftInset);
 
             if (stashClicked)
@@ -467,6 +479,8 @@ namespace Parsek
                 : null;
             int slotId = slot != null ? slot.SlotIndex : slotListIndex;
             string rpKey = rp?.RewindPointId ?? "<no-id>";
+            if (RewatchEditLock.RefuseEdit("recording-stash"))
+                return;
             ParsekLog.Info("UnfinishedFlights",
                 $"Stash button clicked rec={rec.RecordingId ?? "<no-id>"} rp={rpKey} slot={slotId}");
             string stashReason;
@@ -491,6 +505,8 @@ namespace Parsek
                 : null;
             int slotId = slot != null ? slot.SlotIndex : slotListIndex;
             string rpKey = rp?.RewindPointId ?? "<no-id>";
+            if (RewatchEditLock.RefuseEdit("recording-seal"))
+                return;
             ParsekLog.Info("UnfinishedFlights",
                 $"Seal button clicked rec={rec.RecordingId ?? "<no-id>"} rp={rpKey} slot={slotId}");
             UnfinishedFlightSealHandler.ShowConfirmation(rec);

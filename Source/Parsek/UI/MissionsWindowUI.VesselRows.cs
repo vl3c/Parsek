@@ -67,7 +67,7 @@ namespace Parsek
             if (loopAuthoring)
             {
                 bool shownChecked = inclusion != MissionVesselInclusion.None;
-                bool toggled = GUILayout.Toggle(shownChecked, VesselIncludeCheckboxContent,
+                bool toggled = RewatchEditLock.Toggle("mission-vessel-include", shownChecked, VesselIncludeCheckboxContent,
                     GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
                 if (toggled != shownChecked)
                 {
@@ -110,7 +110,11 @@ namespace Parsek
                 ? row.Intervals[row.Intervals.Count - 1].CompositionLabel
                 : null;
             string renameRefusal = MissionPresentation.VesselRowRenameRefusalByRow(row);
-            string tooltip = MissionPresentation.VesselRowTooltip(phrase, aboard, renameRefusal == null);
+            bool renameLocked = RewatchEditLock.IsLocked;
+            string tooltip = MissionPresentation.VesselRowTooltip(phrase, aboard,
+                renameRefusal == null && !renameLocked);
+            if (renameRefusal == null && renameLocked)
+                tooltip = RewatchEditLock.AppendRenameLockedHover(tooltip);
             var wideContent = new GUIContent(wide, tooltip);
 
             // The row's rename key is its collapse key (mission id + head recording id), so
@@ -246,7 +250,7 @@ namespace Parsek
                 // vertically (matching the vertically-centered name text), rather than top-aligning.
                 // The tooltip is the F2 fix (T1.5): this checkbox is LOOP-UNIT membership, not ghost
                 // visibility - the effect no player would guess from an unlabelled tick box.
-                bool toggled = GUILayout.Toggle(shownChecked, IntervalIncludeCheckboxContent,
+                bool toggled = RewatchEditLock.Toggle("mission-interval-include", shownChecked, IntervalIncludeCheckboxContent,
                     GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
                 if (toggled != shownChecked)
                     ApplyIntervalInclusion(mission, node.HeadLegId, toggled);
@@ -498,7 +502,7 @@ namespace Parsek
             if (loopAuthoring)
             {
                 bool shownChecked = state != ChapterSelectionState.AllExcluded;
-                bool toggled = GUILayout.Toggle(shownChecked, ChapterIncludeCheckboxContent,
+                bool toggled = RewatchEditLock.Toggle("mission-chapter-include", shownChecked, ChapterIncludeCheckboxContent,
                     GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
                 if (toggled != shownChecked)
                 {
@@ -666,6 +670,9 @@ namespace Parsek
         private bool TryBeginVesselRowRename(Mission mission, MissionVesselRow row, string draft, string via)
         {
             if (mission == null || row == null) return false;
+            // A rewatch puts the save back when it ends, so a rename made now would vanish.
+            if (RewatchEditLock.RefuseEdit("mission-ship-rename"))
+                return false;
             TryResolveCommittedRecording(row.OwnerHeadId, out _, out Recording head);
             string refusal = MissionPresentation.VesselRowRenameRefusal(row, head);
             if (refusal != null)
@@ -730,6 +737,9 @@ namespace Parsek
             string key = renamingVesselKey;
             string draft = renamingVesselText;
             ClearVesselRowRename();
+            // An edit left open when a rewatch started is cancelled, never committed.
+            if (key != null && RewatchEditLock.RefuseEdit("mission-ship-rename"))
+                return;
             if (!TryParseVesselRowKey(key, out string missionId, out string headId))
             {
                 ParsekLog.Verbose("Mission", $"Ship rename dropped: unparsable row key='{key ?? "<null>"}'");
