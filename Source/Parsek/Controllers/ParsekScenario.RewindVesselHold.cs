@@ -116,7 +116,8 @@ namespace Parsek
             var survivors = CollectSurvivingVesselIdentities(protoVessels);
             List<ReFlyInvokeHold.ChangeClaim> changeClaims;
             CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
-                ReadVesselCrews(protoVessels), CollectSpaceObjectGuids(protoVessels), rewindUT,
+                ReadVesselCrews(protoVessels), CollectSpaceObjectGuids(protoVessels),
+                CollectRootPartWitnesses(protoVessels), rewindUT,
                 includeChains: true, changeClaims: out changeClaims);
             Dictionary<uint, GhostChain> chains = scan.Chains;
             var els = scan.Els;
@@ -147,11 +148,13 @@ namespace Parsek
                 "Rewind vessel hold: survivors={0} held={1} chainHolds={2} futureHolds={3} notInWorld={4} " +
                 "matchedWithoutFuture={5} changeClaims={6} claimsSkipped={7} spawnClaimsReleased={8} " +
                 "chainsNotReplayed={9} fliesNotReplayed={10} rescueClaims={11} rescueRowsSkipped={12} " +
-                "rescueHoldsCarried={13} spaceObjectClaims={14} cutoffUT={15:F1} source={16}",
+                "rescueHoldsCarried={13} spaceObjectClaims={14} partWitnessClaims={15} " +
+                "partWitnessRefused={16} cutoffUT={17:F1} source={18}",
                 survivors.Count, held.Count, scan.ChainEntries.Count, scan.FutureEntries.Count, notInWorld,
                 scan.MatchedWithoutFuture, changeClaims.Count, scan.ClaimsSkipped, claimsReleased,
                 scan.ChainsNotReplayed, scan.FliesNotReplayed, scan.RescueClaims, scan.RescueRowsSkipped,
-                rescueCarried, scan.SpaceObjectClaims, rewindUT, source));
+                rescueCarried, scan.SpaceObjectClaims, scan.PartWitnessClaims, scan.PartWitnessRefused,
+                rewindUT, source));
             return held.Count;
         }
 
@@ -172,6 +175,8 @@ namespace Parsek
             public int ChainsNotReplayed;
             public int ClaimsSkipped;
             public int SpaceObjectClaims;
+            public int PartWitnessClaims;
+            public int PartWitnessRefused;
             public int RescueClaims;
             public int RescueRowsSkipped;
             public int MatchedWithoutFuture;
@@ -188,7 +193,9 @@ namespace Parsek
         /// <see cref="ReFlyInvokeHold.Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, IReadOnlyList{ReFlyInvokeHold.ChangeClaim}, double, Func{Recording, bool}, out int, out int)"/>
         /// over the committed recordings of each vessel's launch (flies, recovery), the docks and
         /// boards of <paramref name="trees"/> onto it (a claim by a superseded or non-replaying
-        /// recording skipped; a space object's claim with no launch guid takes the object's), and
+        /// recording skipped; a space object's claim with no launch guid takes the object's, and
+        /// any other such claim takes the guid of the vessel of <paramref name="rootPartByPid"/>
+        /// with its pid whose root part the claiming tree recorded inside the merged vessel), and
         /// the committed rescues out of it. A use counts only by POSITIVE launch identity, and a
         /// flying recording only when it will replay (<paramref name="replays"/>, null = every
         /// recording replays). A use of a recorded stock revert launch vessel by one of the
@@ -201,6 +208,7 @@ namespace Parsek
         internal static CommittedFutureUseScan ScanCommittedFutureUses(
             IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
             IReadOnlyDictionary<uint, string> spaceObjectGuidByPid,
+            IReadOnlyDictionary<uint, ReFlyInvokeHold.RootPartWitness> rootPartByPid,
             IReadOnlyList<RecordingTree> trees,
             Dictionary<uint, GhostChain> chains,
             IReadOnlyList<Recording> ers,
@@ -261,6 +269,10 @@ namespace Parsek
             scan.ClaimsSkipped = claimsSkipped;
             scan.SpaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
                 changeClaims, spaceObjectGuidByPid);
+            int partWitnessRefused;
+            scan.PartWitnessClaims = ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(
+                changeClaims, rootPartByPid, out partWitnessRefused);
+            scan.PartWitnessRefused = partWitnessRefused;
             // A committed rescue takes its kerbal out of the vessel he was stranded in: that
             // vessel is held until the pickup and released empty after it (RewindVesselHold.ReleaseDueRescuePods).
             int rescueRowsSkipped;
@@ -361,6 +373,7 @@ namespace Parsek
         internal static CommittedFutureUseScan ScanLiveCommittedFutureUses(
             IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
             IReadOnlyDictionary<uint, string> spaceObjectGuidByPid,
+            IReadOnlyDictionary<uint, ReFlyInvokeHold.RootPartWitness> rootPartByPid,
             double cutoffUT,
             bool includeChains,
             out List<ReFlyInvokeHold.ChangeClaim> changeClaims)
@@ -373,7 +386,7 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes =
                 object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
             return ScanCommittedFutureUses(
-                world, spaceObjectGuidByPid, trees, chains,
+                world, spaceObjectGuidByPid, rootPartByPid, trees, chains,
                 EffectiveState.ComputeERS(), EffectiveState.ComputeELS(), supersedes, cutoffUT,
                 rec => RewindSpawnScope.WillReplayAfterRewind(rec, cutoffUT),
                 RewindVesselHold.RevertLaunches, out changeClaims);
@@ -503,7 +516,8 @@ namespace Parsek
             List<(uint pid, string guid, IList<string> crew)> world = ReadVesselCrews(protoVessels);
             List<ReFlyInvokeHold.ChangeClaim> changeClaims;
             CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
-                world, CollectSpaceObjectGuids(protoVessels), cutoffUT, includeChains: true,
+                world, CollectSpaceObjectGuids(protoVessels), CollectRootPartWitnesses(protoVessels),
+                cutoffUT, includeChains: true,
                 changeClaims: out changeClaims);
 
             var worldGuid = new Dictionary<uint, string>();
@@ -545,13 +559,15 @@ namespace Parsek
                 "launchVesselSkipped={4} chainHeldSkipped={5} alreadyHeld={6} notInWorld={7} " +
                 "changeClaims={8} claimsSkipped={9} spawnClaimsReleased={10} fliesNotReplayed={11} " +
                 "spaceObjectClaims={12} holdsNow={13} cutoffUT={14:F1} scene={15} worldEdit={16} " +
-                "earlierRevertClaimsSkipped={17} revertRecordingsRecorded={18}",
+                "earlierRevertClaimsSkipped={17} revertRecordingsRecorded={18} " +
+                "partWitnessClaims={19} partWitnessRefused={20}",
                 world.Count, scan.FutureEntries.Count, held.Count, added,
                 launchVesselSkipped, chainSkipped, alreadyHeld, notInWorld,
                 scan.ChangeClaimCount, scan.ClaimsSkipped, claimsReleased, scan.FliesNotReplayed,
                 scan.SpaceObjectClaims, RewindVesselHold.Holds.Count, cutoffUT, landingScene,
                 strip ? "stripped" : "kept-for-flight-hold-restore",
-                scan.RevertLaunchClaimsSkipped, revertRecordingsRecorded));
+                scan.RevertLaunchClaimsSkipped, revertRecordingsRecorded,
+                scan.PartWitnessClaims, scan.PartWitnessRefused));
             if (held.Count <= 0 || !strip)
                 return;
             ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(protoVessels), recordings);

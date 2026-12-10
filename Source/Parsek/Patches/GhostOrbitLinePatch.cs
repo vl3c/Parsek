@@ -19,9 +19,17 @@ namespace Parsek.Patches
     {
         static bool Prefix(Vessel __instance)
         {
-            if (GhostMapPresence.IsGhostOrDroneVessel(__instance.persistentId))
-                return false; // skip CheckKill entirely for ghost vessels and the far-watch drone
-            return true;
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
+            {
+                if (GhostMapPresence.IsGhostOrDroneVessel(__instance.persistentId))
+                    return false; // skip CheckKill entirely for ghost vessels and the far-watch drone
+                return true;
+            }
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.VesselPatches, frameCostT0);
+            }
         }
     }
 
@@ -163,6 +171,8 @@ namespace Parsek.Patches
             "GhostOrbitIcon", p => "drive-" + p.ToString(CultureInfo.InvariantCulture));
         internal static readonly LogKeyCache<uint> DirectorDriveLogKeys = new LogKeyCache<uint>(
             "MapRender", p => "8a-drive-" + p.ToString(CultureInfo.InvariantCulture));
+        internal static readonly LogKeyCache<uint> LoiterCircleLogKeys = new LogKeyCache<uint>(
+            "GhostOrbitIcon", p => "loiter-circle-" + p.ToString(CultureInfo.InvariantCulture));
 
         internal readonly struct PidFrame
         {
@@ -202,6 +212,25 @@ namespace Parsek.Patches
             public string SeedBody;
         }
 
+        internal struct LoiterCircleLine
+        {
+            public uint Pid;
+            public int Member;
+            public double RawEffUT;
+            public double WrappedEffUT;
+            public double ParkingConicEndUT;
+            public double LoiterPeriodSeconds;
+            public GameScenes Scene;
+        }
+
+        internal static readonly Func<LoiterCircleLine, string> LoiterCircleFormatter = l => string.Format(
+            CultureInfo.InvariantCulture,
+            "Proto loiter-circle pid={0} member={1} rawEffUT={2:F1} wrappedEffUT={3:F1} "
+            + "parkingConicEnd={4:F1} Tpark={5:F1} (icon circles parking conic instead "
+            + "of freezing at deorbit point) scene={6}",
+            l.Pid, l.Member, l.RawEffUT, l.WrappedEffUT, l.ParkingConicEndUT,
+            l.LoiterPeriodSeconds, l.Scene);
+
         internal static readonly string DirectorCoMDRefreshSummaryKey =
             ParsekLog.ComposeKey("GhostOrbitIcon", "director-comd-refresh-summary");
 
@@ -238,7 +267,22 @@ namespace Parsek.Patches
             l.Pid, l.Fresh, l.Active, l.Frame, l.LiveDriveUT, l.DriveUT, l.Shift,
             l.EpochPlusShift, l.SeedBody ?? "-");
 
+        // Runs inside stock's per-vessel orbit update, every physics tick: timed as the FrameProbe's
+        // icon drive section (one bool read while no probe window is open).
         static bool Prefix(OrbitDriver __instance, bool setPosition, ref double ___updateUT)
+        {
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
+            {
+                return PrefixCore(__instance, setPosition, ref ___updateUT);
+            }
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.IconDrive, frameCostT0);
+            }
+        }
+
+        private static bool PrefixCore(OrbitDriver __instance, bool setPosition, ref double ___updateUT)
         {
             if (__instance == null || __instance.vessel == null) return true;
 
@@ -384,14 +428,22 @@ namespace Parsek.Patches
                             loiterCircleActive = true;
                             loiterCircleEffUT =
                                 GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(loiterUnit, rec, rawEffUT);
-                            ParsekLog.VerboseRateLimited("GhostOrbitIcon", "loiter-circle-" + pid,
-                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "Proto loiter-circle pid={0} member={1} rawEffUT={2:F1} wrappedEffUT={3:F1} "
-                                    + "parkingConicEnd={4:F1} Tpark={5:F1} (icon circles parking conic instead "
-                                    + "of freezing at deorbit point) scene={6}",
-                                    pid, rec, rawEffUT, loiterCircleEffUT, loiterUnit.ParkingConicEndUT,
-                                    loiterUnit.LoiterPeriodSeconds, HighLogic.LoadedScene),
-                                1.0);
+                            if (ParsekLog.IsVerboseEnabled)
+                            {
+                                ParsekLog.VerboseRateLimitedComposed("GhostOrbitIcon",
+                                    LoiterCircleLogKeys.Get(pid),
+                                    new LoiterCircleLine
+                                    {
+                                        Pid = pid,
+                                        Member = rec,
+                                        RawEffUT = rawEffUT,
+                                        WrappedEffUT = loiterCircleEffUT,
+                                        ParkingConicEndUT = loiterUnit.ParkingConicEndUT,
+                                        LoiterPeriodSeconds = loiterUnit.LoiterPeriodSeconds,
+                                        Scene = HighLogic.LoadedScene,
+                                    },
+                                    LoiterCircleFormatter, 1.0);
+                            }
                         }
                     }
                 }
@@ -1229,7 +1281,22 @@ namespace Parsek.Patches
             }
         }
 
+        // Runs inside stock's per-renderer LateUpdate, every frame: timed as the FrameProbe's orbit
+        // line section (one bool read while no probe window is open).
         internal static void Postfix(OrbitRendererBase __instance)
+        {
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
+            {
+                PostfixCore(__instance);
+            }
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.OrbitLine, frameCostT0);
+            }
+        }
+
+        private static void PostfixCore(OrbitRendererBase __instance)
         {
             if (__instance.vessel == null)
                 return;
@@ -1883,7 +1950,22 @@ namespace Parsek.Patches
             return Prefix(renderer);
         }
 
+        // Runs inside stock's per-renderer UpdateSpline: timed as the FrameProbe's orbit arc
+        // section (one bool read while no probe window is open).
         static bool Prefix(OrbitRendererBase __instance)
+        {
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
+            {
+                return PrefixCore(__instance);
+            }
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.OrbitArc, frameCostT0);
+            }
+        }
+
+        private static bool PrefixCore(OrbitRendererBase __instance)
         {
             if (__instance.vessel == null) return true;
             uint pid = __instance.vessel.persistentId;

@@ -35,7 +35,7 @@ namespace Parsek
             internal static SmoothingSpline Fit(
                 IList<TrajectoryPoint> samples, double tension, out string failureReason)
             {
-                return Fit(samples, tension, out failureReason, rejected: null);
+                return Fit(samples, tension, out failureReason, null, out _);
             }
 
             /// <summary>
@@ -46,16 +46,7 @@ namespace Parsek
             /// minimum or the fit returns invalid with a populated
             /// <paramref name="failureReason"/> so the orchestrator can fall
             /// through to the legacy bracket lerp (HR-9 visible failure).
-            /// </summary>
-            internal static SmoothingSpline Fit(
-                IList<TrajectoryPoint> samples, double tension, out string failureReason,
-                OutlierFlags rejected)
-            {
-                return Fit(samples, tension, out failureReason, rejected, out _);
-            }
-
-            /// <summary>
-            /// As above, also reporting how many samples were skipped as exact
+            /// Also reports how many samples were skipped as exact
             /// duplicates of the previous kept sample
             /// (<see cref="IsExactDuplicateSample"/>).
             /// </summary>

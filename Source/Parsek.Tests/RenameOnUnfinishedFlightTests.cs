@@ -340,8 +340,13 @@ namespace Parsek.Tests
             src = src.Replace("\r\n", "\n");
             string prepared = SourceScanText.StripCSharpComments(src);
 
+            // The toggle is drawn bare or through the rewatch edit lock's wrapper, which
+            // greys it during a Mission Rewatch.
             int anchor = prepared.IndexOf(
                 "bool newAllHidden = GUILayout.Toggle(", StringComparison.Ordinal);
+            if (anchor < 0)
+                anchor = prepared.IndexOf(
+                    "bool newAllHidden = RewatchEditLock.Toggle(", StringComparison.Ordinal);
             Assert.True(anchor >= 0,
                 "the group hide-all toggle assignment should exist in RecordingsTableUI.GroupTree.cs");
 

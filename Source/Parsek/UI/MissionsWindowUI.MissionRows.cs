@@ -345,10 +345,20 @@ namespace Parsek
             // Bold transparent text on the row bubble (clickable for rename); no box of its own,
             // since the row's missionHeaderRowStyle already supplies the dark background.
             // A mission's name is its Recordings folder's name, so it takes the folder rules.
-            if (GUILayout.Button(new GUIContent(display, MissionHeaderRenameHoverOriginal), missionHeaderTextStyle, GUILayout.ExpandWidth(true)))
+            // The title stays the row's text while a rewatch runs; only its rename is refused,
+            // and its hover says so.
+            bool renameLocked = RewatchEditLock.IsLocked;
+            if (GUILayout.Button(new GUIContent(display,
+                    renameLocked ? RewatchEditLock.RenameLockedHover : MissionHeaderRenameHoverOriginal),
+                    missionHeaderTextStyle, GUILayout.ExpandWidth(true)))
             {
                 float t = Time.realtimeSinceStartup;
-                if (lastClickedMissionId == mission.Id && t - lastMissionClickTime < DoubleClickThreshold)
+                if (lastClickedMissionId == mission.Id && t - lastMissionClickTime < DoubleClickThreshold
+                    && RewatchEditLock.RefuseEdit("mission-rename"))
+                {
+                    lastClickedMissionId = null;
+                }
+                else if (lastClickedMissionId == mission.Id && t - lastMissionClickTime < DoubleClickThreshold)
                 {
                     // Commit any other in-progress rename before starting this one.
                     if (renamingMissionId != null)
@@ -379,6 +389,9 @@ namespace Parsek
                 return;
             }
             string newName = (renamingMissionText ?? "").Trim();
+            // An edit left open when a rewatch started is cancelled, never committed.
+            if (RewatchEditLock.RefuseEdit("mission-rename"))
+                newName = null;
             if (!string.IsNullOrEmpty(newName) && newName != mission.Name)
             {
                 // The mission IS the tree's Recordings-window folder. Rename both (and the auto

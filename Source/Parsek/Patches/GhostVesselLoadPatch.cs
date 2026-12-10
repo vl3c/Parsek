@@ -280,13 +280,21 @@ namespace Parsek.Patches
     {
         static bool Prefix(OrbitRenderer __instance, ref bool __result)
         {
-            if (__instance.vessel != null
-                && GhostMapPresence.IsGhostOrDroneVessel(__instance.vessel.persistentId))
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
             {
-                __result = false;
-                return false; // skip original — ghost orbit line not clickable
+                if (__instance.vessel != null
+                    && GhostMapPresence.IsGhostOrDroneVessel(__instance.vessel.persistentId))
+                {
+                    __result = false;
+                    return false; // skip original - ghost orbit line not clickable
+                }
+                return true;
             }
-            return true;
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.VesselPatches, frameCostT0);
+            }
         }
     }
 

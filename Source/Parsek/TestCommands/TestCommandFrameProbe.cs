@@ -35,6 +35,19 @@ namespace Parsek.TestCommands
         internal double? DirectorMsMax;
         internal double? PlacementMsAvg;
         internal double? PlacementMsMax;
+
+        /// <summary>The per-vessel patch sections (<see cref="FrameCostSection.IconDrive"/> and
+        /// after), indexed by <c>section - FirstPatchSection</c>. Averaged over EVERY sampled
+        /// frame (a frame the section did not run in adds 0: a physics-tick patch runs zero, one
+        /// or two times a frame), null when the section never ran in the window.</summary>
+        internal readonly double?[] PatchMsAvg = new double?[TestCommandFrameProbe.PatchSectionCount];
+        internal readonly double?[] PatchMsMax = new double?[TestCommandFrameProbe.PatchSectionCount];
+        internal readonly double?[] PatchCallsAvg = new double?[TestCommandFrameProbe.PatchSectionCount];
+
+        /// <summary>The average per frame of every timed section's self time added up (the
+        /// sections never overlap, see <see cref="FrameCostProbe"/>), over every sampled frame;
+        /// <c>frameMsAvg - probedMsAvg</c> is the time outside every timed Parsek body.</summary>
+        internal double? ProbedMsAvg;
     }
 
     /// <summary>
@@ -47,7 +60,7 @@ namespace Parsek.TestCommands
         private readonly long[] ghostMapVessels;
         private readonly long[] ghostStates;
         private readonly double[][] sectionMs;
-        private readonly bool[][] sectionEntered;
+        private readonly int[][] sectionCalls;
 
         internal FrameProbeSamples(int capacity)
         {
@@ -56,11 +69,11 @@ namespace Parsek.TestCommands
             ghostMapVessels = new long[capacity];
             ghostStates = new long[capacity];
             sectionMs = new double[FrameCostProbe.SectionCount][];
-            sectionEntered = new bool[FrameCostProbe.SectionCount][];
+            sectionCalls = new int[FrameCostProbe.SectionCount][];
             for (int s = 0; s < FrameCostProbe.SectionCount; s++)
             {
                 sectionMs[s] = new double[capacity];
-                sectionEntered[s] = new bool[capacity];
+                sectionCalls[s] = new int[capacity];
             }
         }
 
@@ -81,7 +94,7 @@ namespace Parsek.TestCommands
             for (int s = 0; s < FrameCostProbe.SectionCount; s++)
             {
                 int calls = sectionCallsIn != null && s < sectionCallsIn.Length ? sectionCallsIn[s] : 0;
-                sectionEntered[s][i] = calls > 0;
+                sectionCalls[s][i] = calls > 0 ? calls : 0;
                 sectionMs[s][i] = calls > 0 && sectionMsIn != null && s < sectionMsIn.Length
                     ? sectionMsIn[s] : 0.0;
             }
@@ -122,7 +135,44 @@ namespace Parsek.TestCommands
             SummarizeSection(FrameCostSection.Presence, n, out summary.PresenceMsAvg, out summary.PresenceMsMax);
             SummarizeSection(FrameCostSection.Director, n, out summary.DirectorMsAvg, out summary.DirectorMsMax);
             SummarizeSection(FrameCostSection.Placement, n, out summary.PlacementMsAvg, out summary.PlacementMsMax);
+            for (int p = 0; p < TestCommandFrameProbe.PatchSectionCount; p++)
+            {
+                SummarizePatchSection(TestCommandFrameProbe.FirstPatchSection + p, n,
+                    out summary.PatchMsAvg[p], out summary.PatchMsMax[p], out summary.PatchCallsAvg[p]);
+            }
+            double probed = 0.0;
+            for (int i = 0; i < n; i++)
+            {
+                for (int s = 0; s < FrameCostProbe.SectionCount; s++)
+                    probed += sectionMs[s][i];
+            }
+            summary.ProbedMsAvg = probed / n;
             return summary;
+        }
+
+        // A per-vessel patch section: average and maximum milliseconds and average calls over
+        // EVERY sampled frame; all three null when the section never ran in the window.
+        private void SummarizePatchSection(int s, int n, out double? avg, out double? max, out double? callsAvg)
+        {
+            long calls = 0;
+            double sum = 0.0;
+            double best = 0.0;
+            for (int i = 0; i < n; i++)
+            {
+                calls += sectionCalls[s][i];
+                sum += sectionMs[s][i];
+                if (sectionMs[s][i] > best) best = sectionMs[s][i];
+            }
+            if (calls == 0)
+            {
+                avg = null;
+                max = null;
+                callsAvg = null;
+                return;
+            }
+            avg = sum / n;
+            max = best;
+            callsAvg = (double)calls / n;
         }
 
         // Average and maximum over the frames that entered the section; both null when none did.
@@ -134,7 +184,7 @@ namespace Parsek.TestCommands
             double best = double.MinValue;
             for (int i = 0; i < n; i++)
             {
-                if (!sectionEntered[s][i]) continue;
+                if (sectionCalls[s][i] <= 0) continue;
                 entered++;
                 sum += sectionMs[s][i];
                 if (sectionMs[s][i] > best) best = sectionMs[s][i];
@@ -164,11 +214,16 @@ namespace Parsek.TestCommands
     /// <para><b>Line.</b> <c>frameprobe label=&lt;l&gt; frames=&lt;N&gt; scene=&lt;scene&gt;
     /// mapView=&lt;True|False&gt; frameMsAvg= frameMsP50= frameMsP95= frameMsMax=
     /// ghostMapVesselsMax= ghostStatesMax= presenceMsAvg= presenceMsMax= directorMsAvg=
-    /// directorMsMax= placementMsAvg= placementMsMax= gcGen0=</c> on the TestCommands tag,
-    /// Info, invariant culture, milliseconds with 3 decimals (<see cref="BuildFields"/>). A
-    /// section never entered in the window prints <c>n/a</c> for its average and maximum, so a
-    /// build without the placement pass reads <c>placementMsAvg=n/a</c>. The OK payload carries
-    /// the same keys and values.</para>
+    /// directorMsMax= placementMsAvg= placementMsMax= gcGen0=</c> then, per per-vessel patch
+    /// section (icon drive, orbit line, orbit arc, the small vessel patches),
+    /// <c>&lt;name&gt;MsAvg= &lt;name&gt;MsMax= &lt;name&gt;CallsAvg=</c> and last
+    /// <c>probedMsAvg=</c>, on the TestCommands tag, Info, invariant culture, milliseconds with 3
+    /// decimals and calls with 1 (<see cref="BuildFields"/>). A section never entered in the
+    /// window prints <c>n/a</c> for its values, so a build without the placement pass reads
+    /// <c>placementMsAvg=n/a</c>. Every section is its self time (<see cref="FrameCostProbe"/>).
+    /// The three passes average over the frames that entered them; the patch sections and
+    /// <c>probedMsAvg</c> average over every sampled frame, so they add to the frame time. The OK
+    /// payload carries the same keys and values.</para>
     /// </summary>
     internal static class TestCommandFrameProbe
     {
@@ -227,7 +282,19 @@ namespace Parsek.TestCommands
             "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax", "presenceMsAvg",
             "presenceMsMax", "directorMsAvg", "directorMsMax", "placementMsAvg",
             "placementMsMax", "gcGen0",
+            "iconDriveMsAvg", "iconDriveMsMax", "iconDriveCallsAvg",
+            "orbitLineMsAvg", "orbitLineMsMax", "orbitLineCallsAvg",
+            "orbitArcMsAvg", "orbitArcMsMax", "orbitArcCallsAvg",
+            "vesselPatchesMsAvg", "vesselPatchesMsMax", "vesselPatchesCallsAvg",
+            "probedMsAvg",
         };
+
+        /// <summary>The first per-vessel patch section; the patch sections run from it to the
+        /// last <see cref="FrameCostSection"/>, in <see cref="LineKeys"/> order.</summary>
+        internal const int FirstPatchSection = (int)FrameCostSection.IconDrive;
+
+        /// <summary>How many per-vessel patch sections the line carries (three keys each).</summary>
+        internal const int PatchSectionCount = FrameCostProbe.SectionCount - FirstPatchSection;
 
         /// <summary>
         /// Parses the REQUIRED <c>label=</c> and the OPTIONAL <c>frames=</c> (default
@@ -300,6 +367,15 @@ namespace Parsek.TestCommands
             return ms.Value.ToString("F3", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Calls per frame with 1 decimal, invariant; <see cref="NotApplicable"/> for
+        /// null or a non-finite value.</summary>
+        internal static string FormatCalls(double? calls)
+        {
+            if (!calls.HasValue || double.IsNaN(calls.Value) || double.IsInfinity(calls.Value))
+                return NotApplicable;
+            return calls.Value.ToString("F1", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>The line's key / value pairs, in <see cref="LineKeys"/> order. The OK
         /// payload is exactly this list.</summary>
         internal static List<KeyValuePair<string, string>> BuildFields(string label, int frames,
@@ -331,6 +407,19 @@ namespace Parsek.TestCommands
                 FormatMs(s.PlacementMsAvg),
                 FormatMs(s.PlacementMsMax),
                 gcGen0.ToString(ic),
+                FormatMs(s.PatchMsAvg[0]),
+                FormatMs(s.PatchMsMax[0]),
+                FormatCalls(s.PatchCallsAvg[0]),
+                FormatMs(s.PatchMsAvg[1]),
+                FormatMs(s.PatchMsMax[1]),
+                FormatCalls(s.PatchCallsAvg[1]),
+                FormatMs(s.PatchMsAvg[2]),
+                FormatMs(s.PatchMsMax[2]),
+                FormatCalls(s.PatchCallsAvg[2]),
+                FormatMs(s.PatchMsAvg[3]),
+                FormatMs(s.PatchMsMax[3]),
+                FormatCalls(s.PatchCallsAvg[3]),
+                FormatMs(anyFrame ? s.ProbedMsAvg : null),
             };
             var fields = new List<KeyValuePair<string, string>>(LineKeys.Length);
             for (int i = 0; i < LineKeys.Length; i++)

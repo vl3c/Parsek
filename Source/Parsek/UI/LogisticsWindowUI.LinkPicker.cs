@@ -24,6 +24,8 @@ namespace Parsek
         {
             if (source == null || string.IsNullOrEmpty(source.Id))
                 return;
+            if (RewatchEditLock.RefuseEdit("logistics-link"))
+                return;
             linkPickerOpen = true;
             linkPickerSourceRouteId = source.Id;
             linkPickerSourceName = source.Name ?? "<unnamed>";
@@ -132,13 +134,17 @@ namespace Parsek
             GUILayout.FlexibleSpace();
 
             bool prevEnabled = GUI.enabled;
-            bool linkEnabled = !string.IsNullOrEmpty(linkPickerSelectedId);
+            // A rewatch greys Link first (its save is put back when it ends); the picker
+            // itself is closed at the main window's Layout pass once the lock is on.
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            bool linkEnabled = !string.IsNullOrEmpty(linkPickerSelectedId) && !rewatchLocked;
             GUI.enabled = linkEnabled;
             bool linkClicked = GUILayout.Button(new GUIContent("Link",
                     "Pair these two routes as a round-trip: they alternate, each running only after its partner completes a run."),
                     GUILayout.Width(PickerWindowLayout.ButtonWidth));
-            DisabledHoverEcho.CarryLastControl(linkEnabled, LinkButtonDisabledReason(linkPickerSelectedId));
-            if (linkClicked)
+            DisabledHoverEcho.CarryLastControl(linkEnabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, LinkButtonDisabledReason(linkPickerSelectedId)));
+            if (linkClicked && !RewatchEditLock.RefuseEdit("logistics-link"))
             {
                 string src = linkPickerSourceRouteId;
                 string sel = linkPickerSelectedId;

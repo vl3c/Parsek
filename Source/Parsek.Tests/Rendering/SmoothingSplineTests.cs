@@ -244,7 +244,7 @@ namespace Parsek.Tests.Rendering
             };
 
             var spline = TrajectoryMath.CatmullRomFit.Fit(samples, tension: 0.5,
-                out string failure, rejected: flags);
+                out string failure, flags, out _);
             Assert.Null(failure);
             Assert.True(spline.IsValid);
             // Knot count should be sampleCount - 1 (one rejected sample dropped).
@@ -273,7 +273,7 @@ namespace Parsek.Tests.Rendering
             };
 
             var spline = TrajectoryMath.CatmullRomFit.Fit(samples, tension: 0.5,
-                out string failure, rejected: flags);
+                out string failure, flags, out _);
             Assert.False(spline.IsValid);
             Assert.NotNull(failure);
             Assert.Contains("after-rejection", failure);

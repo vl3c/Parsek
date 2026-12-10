@@ -258,11 +258,17 @@ HEALTH_FACTS: Tuple[HealthFact, ...] = (
                ("frameprobe", "label", "frames", "scene", "mapView", "frameMsAvg", "frameMsP50",
                 "frameMsP95", "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax",
                 "presenceMsAvg", "presenceMsMax", "directorMsAvg", "directorMsMax",
-                "placementMsAvg", "placementMsMax", "gcGen0"),
+                "placementMsAvg", "placementMsMax", "gcGen0", "iconDriveMsAvg",
+                "iconDriveMsMax", "iconDriveCallsAvg", "orbitLineMsAvg", "orbitLineMsMax",
+                "orbitLineCallsAvg", "orbitArcMsAvg", "orbitArcMsMax", "orbitArcCallsAvg",
+                "vesselPatchesMsAvg", "vesselPatchesMsMax", "vesselPatchesCallsAvg",
+                "probedMsAvg"),
                {"0": "all-on", "1": "600", "2": "FLIGHT", "3": "True", "4": "24.875",
                 "5": "16.500", "6": "33.250", "7": "40.125", "8": "243", "9": "12",
                 "10": "0.500", "11": "0.750", "12": "2.000", "13": "2.500", "14": "n/a",
-                "15": "n/a", "16": "3"},
+                "15": "n/a", "16": "3", "17": "1.250", "18": "2.000", "19": "486.0",
+                "20": "3.500", "21": "4.250", "22": "250.0", "23": "0.750", "24": "1.000",
+                "25": "120.5", "26": "0.125", "27": "0.250", "28": "980.0", "29": "8.375"},
                ("all-on", "600", "16.500", "33.250", "243"),
                ("Source/Parsek/TestCommands/ParsekTestCommandAddon.FrameProbe.cs",
                 r'ParsekLog\.Info\(Tag,\s*TestCommandFrameProbe\.FormatLine\('),
@@ -271,7 +277,11 @@ HEALTH_FACTS: Tuple[HealthFact, ...] = (
                          "frameMsP50={5} frameMsP95={6} frameMsMax={7} ghostMapVesselsMax={8} "
                          "ghostStatesMax={9} presenceMsAvg={10} presenceMsMax={11} "
                          "directorMsAvg={12} directorMsMax={13} placementMsAvg={14} "
-                         "placementMsMax={15} gcGen0={16}"),
+                         "placementMsMax={15} gcGen0={16} iconDriveMsAvg={17} "
+                         "iconDriveMsMax={18} iconDriveCallsAvg={19} orbitLineMsAvg={20} "
+                         "orbitLineMsMax={21} orbitLineCallsAvg={22} orbitArcMsAvg={23} "
+                         "orbitArcMsMax={24} orbitArcCallsAvg={25} vesselPatchesMsAvg={26} "
+                         "vesselPatchesMsMax={27} vesselPatchesCallsAvg={28} probedMsAvg={29}"),
                tag_decl=("Source/Parsek/TestCommands/ParsekTestCommandAddon.cs",
                          'private const string Tag = "TestCommands";')),
 )
