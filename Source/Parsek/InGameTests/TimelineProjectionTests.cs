@@ -11,7 +11,8 @@ namespace Parsek.InGameTests
     /// live game mode) and checks it against the ELS it was built from: every ELS action
     /// is either represented by exactly one GameAction row or accounted for by one of the
     /// design's named exclusions, no row exists without a ledger action behind it, the
-    /// list is UT-sorted, and ineffective actions never render at tier T1.
+    /// list is UT-sorted, and ineffective actions never render at tier T1. A Cheat row
+    /// (design 4.4) stands for every cheat currency action it groups.
     ///
     /// <para>The exclusion set is written out here from the design rather than read from
     /// the builder, so a builder that silently widens its filter (drops a row the design
@@ -108,6 +109,39 @@ namespace Parsek.InGameTests
                 TimelineEntry entry = timeline[e];
                 if (entry == null || entry.Source != TimelineSource.GameAction) continue;
                 actionRows++;
+                if (entry.Type == TimelineEntryType.Cheat)
+                {
+                    // A run of cheat currency rows folds into one Cheat row (design 4.4): the
+                    // row stands for each ledger action in its CheatActions, each a cheat
+                    // currency row of the expected set.
+                    int members = 0, found = 0;
+                    if (entry.CheatActions != null)
+                    {
+                        foreach (GameAction member in entry.CheatActions)
+                        {
+                            members++;
+                            if (!TimelineEntryDisplay.IsCheatCurrencyChangeRow(member)) continue;
+                            for (int x = 0; x < expected.Count; x++)
+                            {
+                                if (matched[x] || !ReferenceEquals(expected[x], member)) continue;
+                                matched[x] = true;
+                                found++;
+                                break;
+                            }
+                        }
+                    }
+                    if (members == 0 || found != members)
+                    {
+                        if (unmatchedRows.Count < 8)
+                            unmatchedRows.Add(string.Format(IC, "{0}@{1:F2} '{2}' members={3} matched={4}",
+                                entry.Type, entry.UT, entry.DisplayText, members, found));
+                    }
+                    else
+                    {
+                        matchedTo[entry] = entry.CheatActions[0];
+                    }
+                    continue;
+                }
                 int hit = -1;
                 for (int x = 0; x < expected.Count; x++)
                 {
