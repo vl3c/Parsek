@@ -3032,7 +3032,7 @@ namespace Parsek
             shiftSeconds = 0.0;
             if (knob == null || cycleIndex < 0 || cycleIndex >= timings.Count)
                 return false;
-            if (eventUT >= knob.RunEndUT)
+            if (eventUT >= knob.RunEndUT - 1e-6)
                 shiftSeconds = (timings[(int)cycleIndex].KeptRevs - knob.RecordedRevs) * knob.PeriodSeconds;
             return true;
         }

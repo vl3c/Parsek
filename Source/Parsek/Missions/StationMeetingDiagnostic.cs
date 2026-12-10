@@ -151,8 +151,9 @@ namespace Parsek
             if (tree.BranchPoints == null || tree.BranchPoints.Count == 0)
                 return 0;
 
-            // A tree with no Dock branch point never reaches the claim walk (it logs a summary line
-            // when it finds claims, and this diagnostic must add only its own line).
+            // A tree with no Dock branch point never reaches the claim walk. A tree that has one may
+            // repeat the walk's own SameTreeDock summary line when it finds claims: silencing it
+            // would mean writing MissionCrossTreeDock's static from this type.
             bool anyDock = false;
             for (int b = 0; b < tree.BranchPoints.Count && !anyDock; b++)
                 anyDock = tree.BranchPoints[b] != null && tree.BranchPoints[b].Type == BranchPointType.Dock;
