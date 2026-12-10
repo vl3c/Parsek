@@ -493,6 +493,7 @@ namespace Parsek
         {
             IsRecording = true;
             isOnRails = false;
+            snapshotBackupCosts.Reset();
             VesselDestroyedDuringRecording = false;
             CaptureAtStop = null;
             TransitionToBackgroundPending = false;

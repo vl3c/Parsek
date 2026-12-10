@@ -363,6 +363,10 @@ namespace Parsek
                 out claimsSkipped);
             int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
                 changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));
+            int partWitnessRefused;
+            int partWitnessClaims = ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(
+                changeClaims, ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels),
+                out partWitnessRefused);
             int matchedWithoutFuture;
             List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
                 survivors, excluded, RecordingStore.CommittedRecordings, Ledger.Actions,
@@ -390,6 +394,8 @@ namespace Parsek
                 $"cutoffUT={rewindUT.ToString("F1", ic)} " +
                 $"changeClaims={changeClaims.Count.ToString(ic)} claimsSkipped={claimsSkipped.ToString(ic)} " +
                 $"spaceObjectClaims={spaceObjectClaims.ToString(ic)} " +
+                $"partWitnessClaims={partWitnessClaims.ToString(ic)} " +
+                $"partWitnessRefused={partWitnessRefused.ToString(ic)} " +
                 $"savedOnMarker={(marker != null)}");
         }
 

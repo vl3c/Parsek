@@ -943,7 +943,7 @@ namespace Parsek
             {
                 ParsekLog.VerboseRateLimited("Checkpoint",
                     $"warp-rate-duplicate-{warpRateKey}",
-                    $"Duplicate time warp checkpoint ignored at {warpRateKey}x UT={ut:F2}");
+                    $"Repeated time warp event at an unchanged rate ignored: {warpRateKey}x UT={ut:F2} lastCheckpointUT={lastWarpCheckpointUT:F2}");
                 return;
             }
 
@@ -1082,10 +1082,15 @@ namespace Parsek
                 double.IsNaN(lastUT) || double.IsInfinity(lastUT))
                 return false;
 
+            // Stock repeats the event at an unchanged rate (every frame for a while after a
+            // warp exit). Only a rate change needs a checkpoint: an on-rails orbit does not
+            // change between two events at one rate, and a background vessel that goes on or
+            // off rails meanwhile opens its own segment. A clock that went backwards is not a
+            // repeat.
             const double RateEpsilon = 0.0001;
             const double UTEpsilon = 0.000001;
             return Math.Abs((double)currentWarpRate - lastWarpRate) <= RateEpsilon
-                && Math.Abs(currentUT - lastUT) <= UTEpsilon;
+                && currentUT >= lastUT - UTEpsilon;
         }
 
         // Captures the scene-entry vessel pid for the fresh-launch restore guard.

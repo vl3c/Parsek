@@ -337,6 +337,7 @@ namespace Parsek
                     Color prevContentColor = GUI.contentColor;
                     if (displayClamped)
                         GUI.contentColor = LoopPeriodClampColor;
+                    bool fieldLocked = RewatchEditLock.BeginGrey(out bool fieldRestore);
                     try
                     {
                         GUILayout.TextField(displayText, rowTextFieldFlush, GUILayout.Width(valueBtnW));
@@ -345,10 +346,11 @@ namespace Parsek
                     {
                         GUI.contentColor = prevContentColor;
                     }
+                    RewatchEditLock.EndGrey(fieldLocked, fieldRestore);
                     Rect valueRect = GUILayoutUtility.GetLastRect();
-                    if (displayClamped && valueRect.Contains(Event.current.mousePosition))
+                    if (displayClamped && !fieldLocked && valueRect.Contains(Event.current.mousePosition))
                         recordingsWindowTooltipText = clampTooltip;
-                    if (GUI.GetNameOfFocusedControl() == controlName)
+                    if (!fieldLocked && GUI.GetNameOfFocusedControl() == controlName)
                     {
                         loopPeriodEditText = FormatLoopPeriodEditStartText(
                             rec.LoopIntervalSeconds, rec.LoopTimeUnit);
@@ -367,7 +369,9 @@ namespace Parsek
 
                     // Editing: use buffer, track rect for click-outside
                     GUI.SetNextControlName("LoopPeriod_" + ri);
+                    bool editLocked = RewatchEditLock.BeginGrey(out bool editRestore);
                     string newText = GUILayout.TextField(loopPeriodEditText, rowTextFieldFlush, GUILayout.Width(valueBtnW));
+                    RewatchEditLock.EndGrey(editLocked, editRestore);
                     loopPeriodEditRect = GUILayoutUtility.GetLastRect();
                     if (newText != loopPeriodEditText)
                         loopPeriodEditText = newText;
@@ -385,7 +389,7 @@ namespace Parsek
 
             // Unit cycling button (shared by both auto and manual modes)
             GUILayout.Space(4f);
-            if (GUILayout.Button(
+            if (RewatchEditLock.Button("recording-loop-unit",
                     new GUIContent(ParsekUI.UnitLabel(rec.LoopTimeUnit),
                         "Click to cycle the period unit: seconds, minutes, hours, then auto. Auto follows the interval set in Settings > Looping."),
                     RowButtonFlush, GUILayout.Width(unitBtnW)))
@@ -523,6 +527,14 @@ namespace Parsek
 
         private void CommitLoopPeriodEdit(IReadOnlyList<Recording> committed)
         {
+            // An edit left open when a rewatch started is dropped, never committed.
+            if (loopPeriodFocusedRi >= 0 && RewatchEditLock.RefuseEdit("recording-loop-period"))
+            {
+                loopPeriodFocusedRi = -1;
+                loopPeriodEditRect = default;
+                GUIUtility.keyboardControl = 0;
+                return;
+            }
             if (loopPeriodFocusedRi < 0 || loopPeriodFocusedRi >= committed.Count) { loopPeriodFocusedRi = -1; return; }
             var rec = committed[loopPeriodFocusedRi];
             var ic = System.Globalization.CultureInfo.InvariantCulture;

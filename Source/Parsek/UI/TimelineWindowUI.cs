@@ -2443,7 +2443,8 @@ namespace Parsek
             if (!resolvable)
             {
                 var descriptor = BuildFlySealButtonDescriptor(
-                    resolvable: false, canInvoke: false, unavailableReason: routeReason);
+                    resolvable: false, canInvoke: false, unavailableReason: routeReason,
+                    rewatching: RewatchEditLock.IsLocked);
                 DrawTimelineFlySealButtons(width, descriptor, out _, out _);
                 return;
             }
@@ -2452,7 +2453,8 @@ namespace Parsek
             bool canInvoke = RecordingsTableUI.CanInvokeRewindPointSlot(
                 rp, slotListIndex, out reason);
             var buttonState = BuildFlySealButtonDescriptor(
-                resolvable: true, canInvoke: canInvoke, unavailableReason: reason);
+                resolvable: true, canInvoke: canInvoke, unavailableReason: reason,
+                rewatching: RewatchEditLock.IsLocked);
             bool flyClicked;
             bool sealClicked;
             DrawTimelineFlySealButtons(width, buttonState, out flyClicked, out sealClicked);
@@ -2464,7 +2466,7 @@ namespace Parsek
                 RewindInvoker.ShowDialog(rp, slotListIndex);
             }
 
-            if (sealClicked)
+            if (sealClicked && !RewatchEditLock.RefuseEdit("timeline-seal"))
             {
                 ParsekLog.Info("UI",
                     $"Timeline Seal button clicked: \"{rec.VesselName}\" id={rec.RecordingId} " +
@@ -2776,20 +2778,24 @@ namespace Parsek
         }
 
         internal static TimelineFlySealButtonDescriptor BuildFlySealButtonDescriptor(
-            bool resolvable, bool canInvoke, string unavailableReason)
+            bool resolvable, bool canInvoke, string unavailableReason, bool rewatching = false)
         {
             string unavailable = string.IsNullOrEmpty(unavailableReason)
                 ? "Action unavailable."
                 : unavailableReason;
+            // A running rewatch greys Seal first: its save is put back when the rewatch ends,
+            // so a seal made now would be lost.
             return new TimelineFlySealButtonDescriptor(
                 flyEnabled: resolvable && canInvoke,
                 flyTooltip: resolvable && canInvoke
                     ? "Re-fly from the separation moment."
                     : unavailable,
-                sealEnabled: resolvable,
-                sealTooltip: resolvable
-                    ? "Close this slot without changing the recording."
-                    : unavailable);
+                sealEnabled: resolvable && !rewatching,
+                sealTooltip: rewatching
+                    ? RewatchHooks.NotWhileRewatchingText
+                    : resolvable
+                        ? "Close this slot without changing the recording."
+                        : unavailable);
         }
 
         internal static void ApplyWatchButtonAction(
