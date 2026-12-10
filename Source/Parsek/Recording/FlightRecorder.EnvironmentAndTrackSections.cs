@@ -855,8 +855,10 @@ namespace Parsek
         /// the load UT, leaving the span uncovered for good (todo
         /// ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP). The segment is closed at the save UT
         /// into the section being closed and reopened at the save UT with the same elements
-        /// (startUT is only the span bound), so the save holds the span and the live recorder
-        /// goes on exactly as before. A segment opened at the save UT has no span and is kept.
+        /// (with no recorded spin, playback reads the attitude from the orbital frame at each
+        /// UT, so startUT is only the span bound), so the save holds the span and the live
+        /// recorder goes on exactly as before. A segment opened at the save UT has no span and
+        /// is kept, and so is a spin-forward segment, whose attitude is decoded from its start.
         /// </summary>
         private void SplitOpenRailsSegmentForSerialization(double ut)
         {
@@ -866,6 +868,20 @@ namespace Parsek
             {
                 ParsekLog.Verbose("Recorder",
                     "Serialization checkpoint: open rails segment kept whole (no span before the save) " +
+                    $"segmentStartUT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"saveUT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+                return;
+            }
+
+            // A spin-forward segment (PersistentRotation, recorded angular velocity) is
+            // decoded from its own start: playback rebuilds the attitude at startUT from
+            // orbitalFrameRotation and turns it by the spin since then, so a reopened half
+            // carrying the go-on-rails rotation would snap back at the save. Kept whole
+            // (the save keeps the earlier gap for it; residue in the todo entry).
+            if (closed.angularVelocity.sqrMagnitude > 0f)
+            {
+                ParsekLog.Verbose("Recorder",
+                    "Serialization checkpoint: open rails segment kept whole (spin-forward segment) " +
                     $"segmentStartUT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
                     $"saveUT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
                 return;

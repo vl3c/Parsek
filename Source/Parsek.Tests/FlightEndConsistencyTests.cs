@@ -394,6 +394,26 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("open rails segment kept whole"));
         }
 
+        // catches: splitting a spin-forward segment. Playback decodes its attitude from its own
+        // start (orbitalFrameRotation at startUT turned by the spin since), so a reopened half
+        // would snap back to the go-on-rails attitude at the save.
+        [Fact]
+        public void SaveOnRails_SpinningSegment_KeptWhole()
+        {
+            var recorder = new FlightRecorder();
+            recorder.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint,
+                100.0, TrackSectionSource.Checkpoint);
+            OrbitSegment spinning = MunSeg(100.0, 100.0);
+            spinning.angularVelocity = new UnityEngine.Vector3(0f, 0.5f, 0f);
+            recorder.SetOnRailsStateForTesting(true, spinning);
+
+            recorder.CheckpointOpenTrackSectionForSerialization(200.0);
+
+            Assert.Empty(recorder.OrbitSegments);
+            Assert.Equal(100.0, recorder.OpenRailsSegmentStartUTForTesting);
+            Assert.Contains(logLines, l => l.Contains("kept whole (spin-forward segment)"));
+        }
+
         // Off rails (an Absolute section, or an OrbitalCheckpoint section with no open
         // segment) a save adds no orbit segment.
         [Fact]
