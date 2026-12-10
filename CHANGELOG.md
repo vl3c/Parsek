@@ -109,6 +109,8 @@ Not released yet.
   phase instead of stretching the last one. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **A flight teleported to another planet by a mod no longer gets a transfer row it never flew;**
   new flights only. (CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4)
+- **The map's curve that joins a ghost's burn line to its next orbit shows again** when the ghost
+  flies a later piece of a mission, as in a rewatch. (MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE)
 - **Dev: a milestone or contract reputation change under one point no longer logs a false
   warning** when the flight is committed. (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE)
 - **Open contracts no longer hold back funds:** only committed future costs are reserved; a
