@@ -48,6 +48,23 @@ namespace Parsek.TestCommands
         /// sections never overlap, see <see cref="FrameCostProbe"/>), over every sampled frame;
         /// <c>frameMsAvg - probedMsAvg</c> is the time outside every timed Parsek body.</summary>
         internal double? ProbedMsAvg;
+
+        /// <summary>The stock-cost timers (<see cref="StockCostTimer"/>): INCLUSIVE milliseconds
+        /// and calls averaged over every sampled frame, for the ghost map vessels' instances and
+        /// for every instance; null for a timer whose patch did not go on (the Ghost values also
+        /// for the singletons, which have no ghost bucket).</summary>
+        internal readonly double?[] StockGhostMsAvg = new double?[StockCostProbe.TimerCount];
+        internal readonly double?[] StockGhostCallsAvg = new double?[StockCostProbe.TimerCount];
+        internal readonly double?[] StockAllMsAvg = new double?[StockCostProbe.TimerCount];
+        internal readonly double?[] StockAllCallsAvg = new double?[StockCostProbe.TimerCount];
+
+        /// <summary>The entry timers (never nested in each other) added up, ghost and all; null
+        /// when no entry timer was on.</summary>
+        internal double? StockEntryGhostMsAvg;
+        internal double? StockEntryAllMsAvg;
+
+        /// <summary>How many stock timers were on for the window.</summary>
+        internal int StockTimersOn;
     }
 
     /// <summary>
@@ -222,8 +239,14 @@ namespace Parsek.TestCommands
     /// window prints <c>n/a</c> for its values, so a build without the placement pass reads
     /// <c>placementMsAvg=n/a</c>. Every section is its self time (<see cref="FrameCostProbe"/>).
     /// The three passes average over the frames that entered them; the patch sections and
-    /// <c>probedMsAvg</c> average over every sampled frame, so they add to the frame time. The OK
-    /// payload carries the same keys and values.</para>
+    /// <c>probedMsAvg</c> average over every sampled frame, so they add to the frame time. Then
+    /// the stock-cost timers (<see cref="StockCostTimer"/>, <see cref="ApplyStockTotals"/>):
+    /// per per-vessel stock method <c>stk&lt;Name&gt;GhostMsAvg= stk&lt;Name&gt;GhostCallsAvg=
+    /// stk&lt;Name&gt;AllMsAvg= stk&lt;Name&gt;AllCallsAvg=</c>, per once-a-frame singleton the
+    /// two <c>All</c> keys, then <c>stkEntryGhostMsAvg= stkEntryAllMsAvg= stkTimers=</c>. Stock
+    /// times are INCLUSIVE (the whole method, Parsek's patch bodies on it and any timed stock
+    /// method it calls included), so they are not added to <c>probedMsAvg</c> and only the
+    /// entry timers are summed. The OK payload carries the same keys and values.</para>
     /// </summary>
     internal static class TestCommandFrameProbe
     {
@@ -287,6 +310,33 @@ namespace Parsek.TestCommands
             "orbitArcMsAvg", "orbitArcMsMax", "orbitArcCallsAvg",
             "vesselPatchesMsAvg", "vesselPatchesMsMax", "vesselPatchesCallsAvg",
             "probedMsAvg",
+            "stkOrbitRendererGhostMsAvg", "stkOrbitRendererGhostCallsAvg",
+            "stkOrbitRendererAllMsAvg", "stkOrbitRendererAllCallsAvg",
+            "stkVesselUpdateGhostMsAvg", "stkVesselUpdateGhostCallsAvg",
+            "stkVesselUpdateAllMsAvg", "stkVesselUpdateAllCallsAvg",
+            "stkVesselLateUpdateGhostMsAvg", "stkVesselLateUpdateGhostCallsAvg",
+            "stkVesselLateUpdateAllMsAvg", "stkVesselLateUpdateAllCallsAvg",
+            "stkVesselFixedUpdateGhostMsAvg", "stkVesselFixedUpdateGhostCallsAvg",
+            "stkVesselFixedUpdateAllMsAvg", "stkVesselFixedUpdateAllCallsAvg",
+            "stkPrecalcFixedGhostMsAvg", "stkPrecalcFixedGhostCallsAvg",
+            "stkPrecalcFixedAllMsAvg", "stkPrecalcFixedAllCallsAvg",
+            "stkPrecalcUpdateGhostMsAvg", "stkPrecalcUpdateGhostCallsAvg",
+            "stkPrecalcUpdateAllMsAvg", "stkPrecalcUpdateAllCallsAvg",
+            "stkOrbitDriverFixedGhostMsAvg", "stkOrbitDriverFixedGhostCallsAvg",
+            "stkOrbitDriverFixedAllMsAvg", "stkOrbitDriverFixedAllCallsAvg",
+            "stkDrawOrbitGhostMsAvg", "stkDrawOrbitGhostCallsAvg",
+            "stkDrawOrbitAllMsAvg", "stkDrawOrbitAllCallsAvg",
+            "stkUpdateSplineGhostMsAvg", "stkUpdateSplineGhostCallsAvg",
+            "stkUpdateSplineAllMsAvg", "stkUpdateSplineAllCallsAvg",
+            "stkNodeUpdateGhostMsAvg", "stkNodeUpdateGhostCallsAvg",
+            "stkNodeUpdateAllMsAvg", "stkNodeUpdateAllCallsAvg",
+            "stkUpdateFromParamsGhostMsAvg", "stkUpdateFromParamsGhostCallsAvg",
+            "stkUpdateFromParamsAllMsAvg", "stkUpdateFromParamsAllCallsAvg",
+            "stkMapUpdateAllMsAvg", "stkMapUpdateAllCallsAvg",
+            "stkMapNodeSpreadAllMsAvg", "stkMapNodeSpreadAllCallsAvg",
+            "stkFloatingOriginAllMsAvg", "stkFloatingOriginAllCallsAvg",
+            "stkCanvasUpdateAllMsAvg", "stkCanvasUpdateAllCallsAvg",
+            "stkEntryGhostMsAvg", "stkEntryAllMsAvg", "stkTimers",
         };
 
         /// <summary>The first per-vessel patch section; the patch sections run from it to the
@@ -295,6 +345,20 @@ namespace Parsek.TestCommands
 
         /// <summary>How many per-vessel patch sections the line carries (three keys each).</summary>
         internal const int PatchSectionCount = FrameCostProbe.SectionCount - FirstPatchSection;
+
+        /// <summary>The first stock-cost key in <see cref="LineKeys"/> (after <c>probedMsAvg</c>).</summary>
+        internal const int FirstStockKey = 30;
+
+        /// <summary>How many stock-cost keys the line carries: four per per-vessel timer, two per
+        /// singleton, the two entry sums and <c>stkTimers</c>.</summary>
+        internal const int StockKeyCount = 4 * StockCostProbe.PerVesselCount
+            + 2 * (StockCostProbe.TimerCount - StockCostProbe.PerVesselCount) + 3;
+
+        /// <summary>The name of the stock-cost key at <paramref name="timer"/> and
+        /// <paramref name="part"/> (<c>GhostMsAvg</c>, <c>GhostCallsAvg</c>, <c>AllMsAvg</c>,
+        /// <c>AllCallsAvg</c>): <c>stk&lt;Name&gt;&lt;part&gt;</c>.</summary>
+        internal static string StockKey(StockCostTimer timer, string part)
+            => "stk" + StockCostProbe.Names[(int)timer] + part;
 
         /// <summary>
         /// Parses the REQUIRED <c>label=</c> and the OPTIONAL <c>frames=</c> (default
@@ -422,9 +486,68 @@ namespace Parsek.TestCommands
                 FormatMs(anyFrame ? s.ProbedMsAvg : null),
             };
             var fields = new List<KeyValuePair<string, string>>(LineKeys.Length);
-            for (int i = 0; i < LineKeys.Length; i++)
+            for (int i = 0; i < values.Length; i++)
                 fields.Add(new KeyValuePair<string, string>(LineKeys[i], values[i]));
+            // The stock-cost timers, in LineKeys order: per-vessel timers four values, the
+            // singletons two, then the entry sums and the count of timers that were on.
+            int k = values.Length;
+            for (int t = 0; t < StockCostProbe.TimerCount; t++)
+            {
+                if (t < StockCostProbe.PerVesselCount)
+                {
+                    fields.Add(new KeyValuePair<string, string>(LineKeys[k++], FormatMs(s.StockGhostMsAvg[t])));
+                    fields.Add(new KeyValuePair<string, string>(LineKeys[k++], FormatCalls(s.StockGhostCallsAvg[t])));
+                }
+                fields.Add(new KeyValuePair<string, string>(LineKeys[k++], FormatMs(s.StockAllMsAvg[t])));
+                fields.Add(new KeyValuePair<string, string>(LineKeys[k++], FormatCalls(s.StockAllCallsAvg[t])));
+            }
+            fields.Add(new KeyValuePair<string, string>(LineKeys[k++], FormatMs(s.StockEntryGhostMsAvg)));
+            fields.Add(new KeyValuePair<string, string>(LineKeys[k++], FormatMs(s.StockEntryAllMsAvg)));
+            fields.Add(new KeyValuePair<string, string>(LineKeys[k++], s.StockTimersOn.ToString(ic)));
             return fields;
+        }
+
+        /// <summary>
+        /// Folds a window's stock-cost totals into <paramref name="summary"/>: each timer's
+        /// totals divided by <paramref name="frames"/> (every sampled frame), null for a timer
+        /// that was off; the entry sums add the entry timers that were on. A no-op for a null
+        /// summary or totals, or no frames.
+        /// </summary>
+        internal static void ApplyStockTotals(FrameProbeSummary summary, StockCostTotals totals, int frames)
+        {
+            if (summary == null || totals == null || frames <= 0) return;
+            double ghostEntry = 0.0;
+            double allEntry = 0.0;
+            bool anyEntry = false;
+            int on = 0;
+            for (int t = 0; t < StockCostProbe.TimerCount; t++)
+            {
+                if (!totals.On[t])
+                {
+                    summary.StockGhostMsAvg[t] = null;
+                    summary.StockGhostCallsAvg[t] = null;
+                    summary.StockAllMsAvg[t] = null;
+                    summary.StockAllCallsAvg[t] = null;
+                    continue;
+                }
+                on++;
+                summary.StockAllMsAvg[t] = totals.AllMs[t] / frames;
+                summary.StockAllCallsAvg[t] = (double)totals.AllCalls[t] / frames;
+                if (t < StockCostProbe.PerVesselCount)
+                {
+                    summary.StockGhostMsAvg[t] = totals.GhostMs[t] / frames;
+                    summary.StockGhostCallsAvg[t] = (double)totals.GhostCalls[t] / frames;
+                }
+                if (t < StockCostProbe.EntryCount)
+                {
+                    anyEntry = true;
+                    ghostEntry += totals.GhostMs[t];
+                    allEntry += totals.AllMs[t];
+                }
+            }
+            summary.StockTimersOn = on;
+            summary.StockEntryGhostMsAvg = anyEntry ? ghostEntry / frames : (double?)null;
+            summary.StockEntryAllMsAvg = anyEntry ? allEntry / frames : (double?)null;
         }
 
         /// <summary>The one log line: <see cref="LinePrefix"/> then every field as

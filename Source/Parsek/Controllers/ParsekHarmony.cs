@@ -18,6 +18,10 @@ namespace Parsek
     {
         private static bool initialized;
 
+        /// <summary>Parsek's Harmony id: the startup sweep's, and the FrameProbe window's stock
+        /// timing patches (<c>StockCostTimers</c>), which remove only their own patch methods.</summary>
+        internal const string HarmonyId = "com.parsek.mod";
+
         /// <summary>
         /// The stable SessionStart message body (without the <c>[Parsek][LEVEL][Sub]</c>
         /// prefix). Load-bearing contract, exactly like
@@ -51,7 +55,7 @@ namespace Parsek
             KerbalsModule.EnsureTerminalStampObserverInstalled();
 
             var assembly = typeof(ParsekHarmony).Assembly;
-            var harmony = new Harmony("com.parsek.mod");
+            var harmony = new Harmony(HarmonyId);
 
             var patchTypes = assembly.GetTypes()
                 .Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0);
