@@ -227,9 +227,9 @@ members = [
 "Parsek.Patches.GhostIconClickPatch::Prefix(OrbitRendererBase,Mouse/Buttons)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:256" }
 "Parsek.Patches.GhostIconPlacedFadePatch::Postfix(OrbitRendererBase,float32,float32&,float32&)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "map icons step 6: the Placed zoom fade, ghost map vessels only; the drone is not a ghost map vessel and keeps stock's fade" }
 "Parsek.Patches.GhostMapSituationPatch::ShouldOwnSituation(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "ghost situation ownership (Vessel.updateSituation prefix): ghost map vessels only; the drone is DiscoveryLevels.None, which every Owned-gated stock situation listener skips, and its ungated listeners are the 10.1 / 10.2 career fences" }
-"Parsek.Patches.GhostOrbitArcPatch::Prefix(OrbitRendererBase)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:1440" }
-"Parsek.Patches.GhostOrbitIconDrivePatch::Prefix(OrbitDriver,bool,float64&)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:159" }
-"Parsek.Patches.GhostOrbitLinePatch::Postfix(OrbitRendererBase)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:881" }
+"Parsek.Patches.GhostOrbitArcPatch::PrefixCore(OrbitRendererBase)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:1440" }
+"Parsek.Patches.GhostOrbitIconDrivePatch::PrefixCore(OrbitDriver,bool,float64&)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:159" }
+"Parsek.Patches.GhostOrbitLinePatch::PostfixCore(OrbitRendererBase)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:881" }
 "Parsek.Patches.GhostTargetApproachMarksPatch::Prefix(OrbitDriver&,OrbitDriver&)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "map icons step 6: approach marks dropped for a targeted ghost off its conic; the drone is never a target ghost map vessel and keeps stock's marks" }
 "Parsek.Patches.GhostTrackingBuildVesselsListPatch::CreateBuildVesselsListExceptionContext()" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:437" }
 "Parsek.Patches.GhostTrackingDeletePatch::Prefix(KSP.UI.Screens.SpaceTracking)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:757" }

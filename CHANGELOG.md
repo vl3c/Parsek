@@ -24,6 +24,8 @@ Not released yet.
   when none is left; a crash plays its explosion first. (REWATCH-WHOLE-MISSION-END)
 - **In a rewatch, real ships cannot be touched:** no part menus, no crew hatch EVA or transfer, no
   action group keys. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
+- **Edits in Parsek windows are greyed during a rewatch** instead of being lost when it ends.
+  (MISSION-REWATCH)
 
 ### Changed
 
@@ -37,7 +39,8 @@ Not released yet.
   save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **Flag plants show in the Timeline's Details, the Mission Log and as Mission Profile events**
   you can warp to in a rewatch. (FLAG-PLANT-EVENTS)
-- **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
+- **The map view runs faster with many ghosts:** less per-frame logging and vessel lookup work.
+  (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **A ghost's orbit line no longer cuts through a planet on the map.**
@@ -131,6 +134,8 @@ Not released yet.
   made mid-flight. (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
 - **The ship you fly keeps its orbit recorded across a save made during time warp** and a load of
   that save. (ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP)
+- **Leaving time warp no longer cuts the orbits of ships you are not flying into hundreds of tiny
+  pieces**, which bloated recordings until the commit. (BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
 - **Mission Profile rows with nothing under them no longer show a fold triangle** that did
   nothing when clicked. (PROFILE-CARET-ON-CHILDLESS-ROW)
 - **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**

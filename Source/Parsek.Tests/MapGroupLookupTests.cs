@@ -1233,7 +1233,7 @@ namespace Parsek.Tests
         // through PredictClipThisFrame) and the Prefix draws from it.
         private static void CheckArcPrefixReadsThePlan(string arc, string patch, List<string> bad)
         {
-            int pre = arc.IndexOf("static bool Prefix(OrbitRendererBase __instance)", StringComparison.Ordinal);
+            int pre = arc.IndexOf("static bool PrefixCore(OrbitRendererBase __instance)", StringComparison.Ordinal);
             if (pre < 0) { bad.Add("arc Prefix not found"); return; }
             string prefix = SourceScanText.BraceMatchedBlock(arc, arc.IndexOf('{', pre));
             int planCallAt = prefix.IndexOf("ArcClipPlan clip = PlanArcClip(pid, orbit, currentUT, frame);", StringComparison.Ordinal);

@@ -45,7 +45,7 @@ namespace Parsek
                             $"RouteRunPrompt banner: Open Logistics clicked tree={RouteRunPrompt.PendingPromptTreeId}");
                         RouteRunPrompt.ClearPendingPrompt("opened-logistics");
                     }
-                    if (GUILayout.Button(new GUIContent(
+                    if (RewatchEditLock.Button("logistics-banner-dismiss", new GUIContent(
                         "Dismiss",
                         "Drops the suggestion; undo it in Logistics > Dismissed.")))
                     {

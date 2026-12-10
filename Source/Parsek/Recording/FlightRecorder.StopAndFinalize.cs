@@ -211,6 +211,7 @@ namespace Parsek
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
             IsRecording = false;
+            EmitSnapshotBackupSummary(logTag);
 
             // Finalize diagnostics growth rate tracking
             if (DiagnosticsState.hasActiveGrowthRate)
@@ -1094,9 +1095,9 @@ namespace Parsek
             if (!ShouldRefreshSnapshot(lastSnapshotRefreshUT, ut, snapshotRefreshIntervalUT, force))
                 return;
 
-            float startMs = Time.realtimeSinceStartup * 1000f;
-            var snapshot = FlightRecorder.TryBackupSnapshot(vessel);
-            float elapsedMs = Time.realtimeSinceStartup * 1000f - startMs;
+            SnapshotBackupCost cost;
+            var snapshot = FlightRecorder.TryBackupSnapshot(vessel, out cost);
+            snapshotBackupCosts.Add(cost, periodic: !force, succeeded: snapshot != null);
 
             if (snapshot != null)
             {
@@ -1109,13 +1110,24 @@ namespace Parsek
                     $"loaded={vessel.loaded}, packed={vessel.packed} — using previous snapshot");
             }
 
-            if (elapsedMs >= snapshotPerfLogThresholdMs)
+            if (cost.totalMs >= snapshotPerfLogThresholdMs)
             {
                 DiagnosticsState.health.snapshotRefreshSpikes++;
                 ParsekLog.Verbose("Recorder",
-                    $"Snapshot backup cost ({reason}): {elapsedMs:F1}ms " +
-                    $"pid={vessel.persistentId}, points={Recording.Count}");
+                    SnapshotBackupCost.FormatCostLine(reason, cost, vessel.persistentId, Recording.Count));
             }
+        }
+
+        /// <summary>
+        /// Logs the backup snapshot totals of the leg that just stopped (one line, nothing
+        /// when no backup was taken) and starts the next leg's totals from zero.
+        /// </summary>
+        internal void EmitSnapshotBackupSummary(string stopKind)
+        {
+            string line = snapshotBackupCosts.FormatSummary(stopKind, RecordingVesselId);
+            if (line != null)
+                ParsekLog.Info("Recorder", line);
+            snapshotBackupCosts.Reset();
         }
 
         internal bool RefreshFinalizationCache(Vessel vessel, string reason, bool force = false)

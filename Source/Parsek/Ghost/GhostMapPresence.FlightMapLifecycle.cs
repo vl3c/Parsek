@@ -222,7 +222,7 @@ namespace Parsek
             // piece of the old orbit in the new window (todo MAP-GHOST-ORBIT-APPLIED-ON-A-TICK).
             bool mapReseedHeadCrossedEdge = !mapReseedTimerElapsed && !mapReseedClockJumped
                 && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleUT, currentUT);
-            if (mapReseedHeadCrossedEdge)
+            if (mapReseedHeadCrossedEdge && ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseRateLimited("Policy", "map-reseed-edge",
                     string.Format(CultureInfo.InvariantCulture,
                         "Map orbit reseed forced by a head crossing its applied conic: {0:F2} -> {1:F2} (warp={2:F1})",
@@ -429,7 +429,7 @@ namespace Parsek
             bool acceptTerminalOrbitForLoopSynthesis =
                 isLoopMemberInWindow
                 && GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(traj);
-            if (acceptTerminalOrbitForLoopSynthesis)
+            if (acceptTerminalOrbitForLoopSynthesis && ParsekLog.IsVerboseEnabled)
             {
                 ParsekLog.VerboseRateLimited("Policy",
                     string.Format(CultureInfo.InvariantCulture,
@@ -569,13 +569,14 @@ namespace Parsek
                 if (GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(loopUnits, idx, effUT))
                 {
                     segmentLookupUT = GhostPlaybackLogic.ResolveLoiterGapConicEndUT(loopUnits, idx);
-                    ParsekLog.VerboseRateLimited("Policy",
-                        "flight-loiter-gap-clamp-" + idx,
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Flight loiter-gap clamp: member={0} effUT={1:F1} held segment-lookup UT at parkingConicEnd={2:F1} "
-                            + "(re-aim descent transfer member in captureShift loiter gap; parking conic kept rendering)",
-                            idx, effUT, segmentLookupUT),
-                        5.0);
+                    if (ParsekLog.IsVerboseEnabled)
+                        ParsekLog.VerboseRateLimited("Policy",
+                            "flight-loiter-gap-clamp-" + idx,
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Flight loiter-gap clamp: member={0} effUT={1:F1} held segment-lookup UT at parkingConicEnd={2:F1} "
+                                + "(re-aim descent transfer member in captureShift loiter gap; parking conic kept rendering)",
+                                idx, effUT, segmentLookupUT),
+                            5.0);
                     // Layer B: hold the parking-conic LINE visible through the loiter (past the live parking-conic
                     // bound) until the live descent trigger; GhostOrbitLinePatch consults the stamp.
                     StampParkingConicLineHoldForLoiterGap(
@@ -749,13 +750,14 @@ namespace Parsek
                     idx, rec, gapPoint.Value, effUT,
                     stateVectorUpdateReason: "orbit-raise-gap-points",
                     loopEpochShiftSeconds: loopEpochShiftSeconds);
-                ParsekLog.VerboseRateLimited("Policy",
-                    "flight-gap-points-glide-" + idx,
-                    string.Format(CultureInfo.InvariantCulture,
-                        "Flight gap-points glide: member={0} effUT={1:F1} body={2} alt={3:F0} reFlySuppressed={4} " +
-                        "(orbit-raise gap, icon glides recorded ascent instead of segment carry)",
-                        idx, effUT, gapPoint.Value.bodyName ?? "(null)", gapPoint.Value.altitude, reFlySuppressed),
-                    2.0);
+                if (ParsekLog.IsVerboseEnabled)
+                    ParsekLog.VerboseRateLimited("Policy",
+                        "flight-gap-points-glide-" + idx,
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Flight gap-points glide: member={0} effUT={1:F1} body={2} alt={3:F0} reFlySuppressed={4} " +
+                            "(orbit-raise gap, icon glides recorded ascent instead of segment carry)",
+                            idx, effUT, gapPoint.Value.bodyName ?? "(null)", gapPoint.Value.altitude, reFlySuppressed),
+                        2.0);
                 // The ghost is now state-vector-driven; record a sentinel orbit key (sma/ecc 0)
                 // via the deferred orbitUpdates list (we cannot mutate lastMapOrbitByIndex during
                 // its own enumeration) so the next in-segment frame sees a differing key and
@@ -767,13 +769,14 @@ namespace Parsek
             }
             // No bracketing point (effUT precedes first / past last recorded point): fall through
             // to the unchanged carry/segment-apply path. Never force a single stale point.
-            ParsekLog.VerboseRateLimited("Policy",
-                "flight-gap-points-nobracket-" + idx,
-                string.Format(CultureInfo.InvariantCulture,
-                    "Flight gap-points glide skipped (no bracketing point): member={0} effUT={1:F1} " +
-                    "(falling through to same-body segment carry)",
-                    idx, effUT),
-                5.0);
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited("Policy",
+                    "flight-gap-points-nobracket-" + idx,
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Flight gap-points glide skipped (no bracketing point): member={0} effUT={1:F1} " +
+                        "(falling through to same-body segment carry)",
+                        idx, effUT),
+                    5.0);
             return false;
         }
 
@@ -896,12 +899,17 @@ namespace Parsek
             double takeoverUT, string carrierId)
         {
             string key = "continuation|" + (rec.RecordingId ?? idx.ToString(CultureInfo.InvariantCulture));
+            // Runs per retained ghost on every reseed: past the first Info, nothing is formatted
+            // with verbose off.
+            bool firstForRecording = flightTerminalMapRetentionLoggedIds.Add(key);
+            if (!firstForRecording && !ParsekLog.IsVerboseEnabled)
+                return;
             string message = string.Format(CultureInfo.InvariantCulture,
                 "Map presence retained through the continuation gap: rec={0} idx={1} vessel=\"{2}\" " +
                 "effUT={3:F2} endUT={4:F2} takeoverUT={5:F2} takeover={6}",
                 rec.RecordingId ?? "(null)", idx, rec.VesselName ?? "(null)", effUT, rec.EndUT, takeoverUT,
                 carrierId ?? "(null)");
-            if (flightTerminalMapRetentionLoggedIds.Add(key))
+            if (firstForRecording)
                 ParsekLog.Info("Policy", message);
             else
                 ParsekLog.VerboseRateLimited("Policy", "continuation-map-retained-" + key, message);
@@ -928,6 +936,9 @@ namespace Parsek
         internal static void LogFlightTerminalMapRetention(Recording rec, int idx, double currentUT)
         {
             string retentionKey = rec.RecordingId ?? idx.ToString(CultureInfo.InvariantCulture);
+            bool firstForRecording = flightTerminalMapRetentionLoggedIds.Add(retentionKey);
+            if (!firstForRecording && !ParsekLog.IsVerboseEnabled)
+                return;
             string reason = rec.TerminalSpawnCannotSpawnSafely
                 ? rec.TerminalSpawnSafetyReasonCode ?? "cannot-spawn-safely"
                 : rec.TerminalSpawnSafetyDeferred
@@ -941,7 +952,7 @@ namespace Parsek
                 rec.VesselName ?? "(null)",
                 currentUT,
                 reason);
-            if (flightTerminalMapRetentionLoggedIds.Add(retentionKey))
+            if (firstForRecording)
                 ParsekLog.Info("Policy", message);
             else
                 ParsekLog.VerboseRateLimited(

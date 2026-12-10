@@ -12,6 +12,13 @@ namespace Parsek
     {
         private void ApplyPendingActions(double currentUT)
         {
+            // A rewatch puts the save back when it ends, so a route edit queued this frame
+            // (a click on a control greyed a frame late) is dropped, never applied. The
+            // section expand toggle below is view state and still applies.
+            string lockedEdit = PendingRouteEditControl();
+            if (lockedEdit != null && RewatchEditLock.RefuseEdit(lockedEdit))
+                ClearPendingRouteEdits();
+
             // These four mutate route state HERE (status / cadence), which changes the
             // legibility cache inputs (the countdown and the merged Status cell). Force a recompute next
             // frame so a player action refreshes the cells immediately instead of
@@ -140,6 +147,28 @@ namespace Parsek
             if (routeStateMutated)
                 lastLegibilityComputeRealtime = -1f;
 
+            ClearPendingRouteEdits();
+        }
+
+        /// <summary>The control name of the first route edit queued this frame, else null.</summary>
+        private string PendingRouteEditControl()
+        {
+            if (pendingPause != null) return "logistics-pause";
+            if (pendingCancelSend != null) return "logistics-cancel-send";
+            if (pendingActivate != null) return "logistics-activate";
+            if (pendingSendOnce != null) return "logistics-send-once";
+            if (pendingConfirmDeleteRoute != null) return "logistics-delete";
+            if (pendingConfirmDeleteDormantRoute != null) return "logistics-delete-dormant";
+            if (pendingCreate != null) return "logistics-create-route";
+            if (pendingCadenceRoute != null) return "logistics-cadence";
+            if (pendingPriorityRoute != null) return "logistics-priority";
+            if (pendingDismissTreeId != null) return "logistics-dismiss-candidate";
+            if (pendingRestoreTreeId != null) return "logistics-restore-candidate";
+            return null;
+        }
+
+        private void ClearPendingRouteEdits()
+        {
             pendingPause = null;
             pendingCancelSend = null;
             pendingActivate = null;
@@ -193,6 +222,8 @@ namespace Parsek
                     HighLogic.UISkin,
                     new DialogGUIButton("Delete", () =>
                     {
+                        if (RewatchEditLock.RefuseEdit("logistics-delete"))
+                            return;
                         bool ok = RouteStore.RemoveRoute(routeId);
                         ParsekLog.Info("UI",
                             $"Logistics: Delete route={ShortId(routeId)} confirmed result={(ok ? "removed" : "not-found")}");
@@ -234,6 +265,8 @@ namespace Parsek
                     HighLogic.UISkin,
                     new DialogGUIButton("Delete", () =>
                     {
+                        if (RewatchEditLock.RefuseEdit("logistics-delete-dormant"))
+                            return;
                         bool ok = RouteStore.RemoveDormantRoute(routeId);
                         ParsekLog.Info("UI",
                             $"Logistics: Delete dormant route={ShortId(routeId)} confirmed result={(ok ? "removed" : "not-found")}");
@@ -372,6 +405,8 @@ namespace Parsek
                     $"Logistics: Create Route cancelled tree={ShortId(cand?.Tree?.Id)}");
                 return;
             }
+            if (RewatchEditLock.RefuseEdit("logistics-create-route"))
+                return;
 
             Route r = CreateRouteFromCandidate(cand);
             bool activated = false;

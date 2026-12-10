@@ -471,8 +471,8 @@ def main(argv=None):
             # FrameProbe. Answered explicitly because its subject is the `frameprobe` log
             # line a spec requires by label and frame count (GUI-9) and the run index's
             # `frame` fact reads: fixed readings, the requested `frames` (default 600),
-            # the placement section n/a. It does not model the frames range refusal or
-            # the timeout; no frames are drawn here.
+            # the placement and orbit arc sections n/a. It does not model the frames
+            # range refusal or the timeout; no frames are drawn here.
             if cmd == "FrameProbe":
                 label = fields.get("label")
                 if label is None:
@@ -485,7 +485,12 @@ def main(argv=None):
                         "frameMsP50=16.000 frameMsP95=20.000 frameMsMax=25.000 "
                         "ghostMapVesselsMax=0 ghostStatesMax=0 presenceMsAvg=0.100 "
                         "presenceMsMax=0.200 directorMsAvg=0.300 directorMsMax=0.400 "
-                        "placementMsAvg=n/a placementMsMax=n/a gcGen0=0" % (label, frames))
+                        "placementMsAvg=n/a placementMsMax=n/a gcGen0=0 "
+                        "iconDriveMsAvg=0.050 iconDriveMsMax=0.100 iconDriveCallsAvg=2.0 "
+                        "orbitLineMsAvg=0.050 orbitLineMsMax=0.100 orbitLineCallsAvg=1.0 "
+                        "orbitArcMsAvg=n/a orbitArcMsMax=n/a orbitArcCallsAvg=n/a "
+                        "vesselPatchesMsAvg=0.010 vesselPatchesMsMax=0.020 "
+                        "vesselPatchesCallsAvg=4.0 probedMsAvg=0.510" % (label, frames))
                 _append(log_path, "[LOG] [Parsek][INFO][TestCommands] frameprobe %s\n" % body)
                 _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d %s\n"
                         % (cid, cmd, seq, body))

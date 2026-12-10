@@ -11,6 +11,14 @@ when the watched vessel's flight ends and another mission vessel still flies; th
 posts nothing. The end-approach hint reads `warp held: next vessel in N s  |  Esc leave` when a
 next vessel may take the camera. No new window, dialog, overlay or control.
 
+SURFACE CHANGE 2026-12-10, Mission Rewatch edit lock (todo MISSION-REWATCH step 2 follow-up
+(a), `docs/dev/design-mission-rewatch.md` 12 item 11): disabled states and wording only. While a
+rewatch runs every per-save edit control of the Missions, Recordings, Timeline (Seal), Logistics
+and Settings (auto-launch period, its unit, Defaults) windows is greyed with `Not available while
+rewatching` (`UI/RewatchEditLock.cs`), the rewatch reason first where the control has its own; a
+double-click rename stays live and refuses, its hover saying renaming is off. No new window,
+dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-09, Mission Rewatch keys (owner ruling 22:50Z, todo
 REWATCH-KEYS-STEP-ESC-LEAVES, `docs/dev/design-mission-rewatch.md` 11.17): wording only. In a
 rewatch `]` / `[` step to the next / previous vessel of the mission and W does nothing; only the
