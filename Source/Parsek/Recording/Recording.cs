@@ -71,6 +71,12 @@ namespace Parsek
         // from joining it with a neighbour, so the fold must not let a merge happen that the
         // player's folders refused. Saved as the optional key folderMergeHold.
         public bool FolderMergeHold;
+        // A row of split rules 1 to 3 whose player settings (loop, loop range, ghost off, hide,
+        // loop interval or anchor) refused a merge, a trim or a split at an optimization pass:
+        // the refusal stays when the setting is undone (RecordingOptimizer.SettingsHold.cs, todo
+        // COMMITTED-ROW-IMMUTABILITY-GAPS gap 5). A RecordingOptimizer.SettingsHoldKind mask.
+        // Saved as the optional key settingsHold, written only while non-zero.
+        public int SettingsHold;
 
         // Dirty flag: true when sidecar file data (trajectory, events, sections) has changed
         // since last SaveRecordingFiles call. Checked in OnSave to skip unchanged recordings.
@@ -1386,6 +1392,7 @@ namespace Parsek
             RecordingGroups = source.RecordingGroups != null
                 ? new List<string>(source.RecordingGroups) : null;
             FolderMergeHold = source.FolderMergeHold;
+            SettingsHold = source.SettingsHold;
             StartResources = source.StartResources;
             EndResources = source.EndResources;
             StartInventory = source.StartInventory;

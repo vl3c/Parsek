@@ -158,6 +158,140 @@ namespace Parsek.Tests
                 FrozenSource.Collapse(FrozenSource.StripComments("int F() { var s = $\"a{(x ? \"/*\" : \"y\")}\"; } // gone")));
         }
 
+        // ------------------------------------------- the unversioned rules (gaps 3 to 5)
+
+        /// <summary>
+        /// Todo COMMITTED-ROW-IMMUTABILITY-GAPS gaps 3 and 4: the optimizer rules that carry no
+        /// split rule version (the merge conditions, the boring-tail trim, the checkpoint
+        /// normalizer, the role re-read, the split scan's driver and the settings hold) are
+        /// frozen the way the split predicate is: their comment-stripped source is pinned in
+        /// SplitRulePins/unversioned-members.txt, and the rows every fixture gets from them at
+        /// version 1 in rows-v1.txt (versions 2 and 3 have rows-v2.txt / rows-v3.txt). A change
+        /// to one re-organizes every row of split rules 1 to 3 on its next cold load, so it reds
+        /// here and must be made as a new split rule version (docs/parsek-flight-recorder-design.md
+        /// 14.1), never an edit of the shared body.
+        /// </summary>
+        internal static readonly (string File, string Class, string[] Names)[] UnversionedMembers =
+        {
+            ("Recording/RecordingOptimizer.cs", "RecordingOptimizer", new[]
+            {
+                "CanAutoMerge", "PairIsHeldByLiveReFlyMerge", "IsSupersededForOptimizer", "TryGetHeldReason",
+                "CanAutoSplitIgnoringGhostTriggers", "SplitHalvesCarryPayload", "FindMergeCandidates",
+                "FindSplitCandidatesForOptimizer", "MergeInto", "HasPlayerLoopRange",
+                "CanMergeContinuousEvaAtmoSurfaceBoundary", "ShouldKeepContinuousEvaAtmoSurfaceTogether",
+                "GroupsEqual",
+            }),
+            ("Recording/RecordingOptimizer.TailTrim.cs", "RecordingOptimizer", null),
+            ("Recording/RecordingOptimizer.SettingsHold.cs", "RecordingOptimizer", null),
+            ("Recording/OrbitSegmentCheckpointBridge.cs", "OrbitSegmentCheckpointBridge", null),
+            ("Recording/CommittedListOptimizer.cs", "CommittedListOptimizer", new[]
+            {
+                "RunMergeSplitToFixedPoint", "ReReadRowRoles", "TrimBoringTailsForOptimization",
+                "DescribeTrimHold", "BuildSettingsHoldSkip", "CopySplitIdentityFields",
+            }),
+            ("Ghost/GhostingTriggerClassifier.cs", "GhostingTriggerClassifier", new[] { "HasGhostingTriggerEvents" }),
+        };
+
+        internal static List<string> CurrentUnversionedPins()
+        {
+            string root = Path.Combine(OptimizerRepeatPassSweepTests.RepoRoot(), "Source", "Parsek");
+            var lines = new List<string>();
+            foreach (var entry in UnversionedMembers)
+            {
+                List<KeyValuePair<string, string>> members = FrozenSource.Members(
+                    File.ReadAllText(Path.Combine(root, entry.File)), entry.Class);
+                if (entry.Names == null)
+                {
+                    foreach (KeyValuePair<string, string> m in members)
+                        lines.Add(entry.File + "|" + m.Key + "|" + FrozenSource.Hash(m.Value));
+                    continue;
+                }
+                Dictionary<string, string> byName = members.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+                foreach (string name in entry.Names)
+                    lines.Add(entry.File + "|" + name + "|"
+                        + (byName.TryGetValue(name, out string body) ? FrozenSource.Hash(body) : "MISSING"));
+            }
+            return lines;
+        }
+
+        // catches: an edit of a merge condition, the tail trim, the checkpoint normalizer, the
+        // role re-read or the settings hold that would re-organize rows of split rules 1 to 3.
+        [Fact]
+        public void UnversionedRules_SourceHashesEqualThePins()
+        {
+            List<string> now = CurrentUnversionedPins();
+            string path = PinPath("unversioned-members.txt");
+            if (Writing)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, string.Join("\n", now) + "\n");
+            }
+            List<string> pinned = File.ReadAllLines(path).Where(l => l.Length > 0).ToList();
+            var added = now.Except(pinned, StringComparer.Ordinal).ToList();
+            var removed = pinned.Except(now, StringComparer.Ordinal).ToList();
+            Assert.True(added.Count == 0 && removed.Count == 0,
+                "an unversioned optimizer rule changed (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 3: make it a new "
+                + "split rule version); now: " + string.Join("; ", added) + " | pinned: " + string.Join("; ", removed));
+            Assert.DoesNotContain(now, l => l.EndsWith("|MISSING", StringComparison.Ordinal));
+            Assert.Contains(now, l => l.StartsWith("Recording/OrbitSegmentCheckpointBridge.cs|EnsureCheckpointSectionsForTopLevelOrbitSegments|", StringComparison.Ordinal));
+            Assert.Contains(now, l => l.StartsWith("Recording/RecordingOptimizer.TailTrim.cs|TrimBoringTailInternal|", StringComparison.Ordinal));
+        }
+
+        /// <summary>Every committed tree serialized through the production codecs, sorted by tree
+        /// id: the tree node (every recording's metadata, role, version, settings hold, branch
+        /// points) and each recording's trajectory sidecar node, as text.</summary>
+        internal static string SerializeCommittedTrees()
+        {
+            var sb = new StringBuilder();
+            foreach (RecordingTree tree in RecordingStore.CommittedTrees.OrderBy(t => t.Id, StringComparer.Ordinal))
+            {
+                var node = new ConfigNode("RECORDING_TREE");
+                tree.Save(node);
+                sb.Append(node.ToString()).Append('\n');
+                foreach (Recording rec in tree.Recordings.Values.OrderBy(r => r.RecordingId, StringComparer.Ordinal))
+                {
+                    var traj = new ConfigNode("TRAJECTORY");
+                    TrajectoryTextSidecarCodec.SerializeTrajectoryInto(traj, rec);
+                    sb.Append(rec.RecordingId).Append('\n').Append(traj.ToString()).Append('\n');
+                }
+            }
+            return sb.ToString();
+        }
+
+        // Todo COMMITTED-ROW-IMMUTABILITY-GAPS: a save already at the pass's fixed point loads
+        // byte-identically. Every fixture forced to version 1, 2 and 3 is settled by one pass (the
+        // commit's, or the first cold load's catch-up) and serialized; a second pass, a later cold
+        // load, must leave every tree node and trajectory byte-equal. The forced fixtures carry
+        // player settings only as recorded, so this also proves the settings hold stamps nothing a
+        // settled save did not already refuse.
+        // catches: a pass that rewrites a settled row of split rules 1 to 3 (a re-read role, a
+        // re-trimmed tail, a normalizer that is not idempotent, a hold bit added on a reload).
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void FixedPointSave_ASecondPassLeavesEveryTreeByteEqual(int version)
+        {
+            int fixtures = 0;
+            var moved = new List<string>();
+            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
+                fixtures++;
+                RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), version);
+                CommittedListOptimizer.RunOptimizationPass();
+                string settled = SerializeCommittedTrees();
+                CommittedListOptimizer.RunOptimizationPass();
+                if (SerializeCommittedTrees() != settled)
+                    moved.Add(Path.GetFileName(saveDir));
+            }
+            OptimizerRepeatPassSweepTests.Reset();
+            Assert.True(fixtures >= 50, "fixtures=" + fixtures);
+            Assert.True(moved.Count == 0, "a second pass changed the saved bytes of " + moved.Count
+                + " settled fixture(s) at version " + version + ": " + string.Join(", ", moved));
+        }
+
         // ------------------------------------------------------------------ the row pins
 
         internal static List<string> RowsAfterPass(int forcedVersion, out int fixtures, int passes = 1)
@@ -216,6 +350,14 @@ namespace Parsek.Tests
                 "version-" + version + " rows moved (design-split-rule-v4.md 7.3 step 1): first difference at line "
                 + (first + 1) + ": now '" + (first < now.Count ? now[first] : "<end>") + "', pinned '"
                 + (first < pinned.Count ? pinned[first] : "<end>") + "' (" + now.Count + " lines against " + pinned.Count + ")");
+        }
+
+        // Todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 3: the version-1 rows (merge, trim, normalizer
+        // and the version-1 split) every fixture gets, pinned like the version-2 and 3 rows.
+        [Fact]
+        public void RowPins_ForcedToVersionOne_EveryFixtureAfterThePass()
+        {
+            AssertRowPins(RecordingOptimizer.SplitRuleVersionLegacy, "rows-v1.txt");
         }
 
         [Fact]

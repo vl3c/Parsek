@@ -231,6 +231,20 @@ namespace Parsek
                     continuedInSegment = TryContinueRestoredSpawnInNewSegment(
                         targetRecordingId, activeVessel, action, coverage, out restored);
                 }
+                else if (coverage.Covered
+                    && ResumeInPlaceWouldRewriteCommittedRow(targetRec, out string frozenRowReason))
+                {
+                    // A committed row is organized at its commit and later flying only appends
+                    // (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1): recorded into in place, a
+                    // row of split rules 1 to 3 would be replaced under its own id at the next
+                    // commit and re-cut inside its old span by the pass. Version 4 keeps its row
+                    // at the commit (the later-flight append) and resumes in place as before.
+                    ParsekLog.Info("Flight",
+                        $"TryRestoreCommittedTreeForSpawnedActiveVessel: rec={targetRecordingId} " +
+                        $"pid={activeVesselPid} {frozenRowReason}; continuing in a new segment, not in place");
+                    continuedInSegment = TryContinueRestoredSpawnInNewSegment(
+                        targetRecordingId, activeVessel, action, coverage, out restored);
+                }
                 else if (coverage.Covered)
                 {
                     ParsekLog.Verbose("Flight",
@@ -307,6 +321,28 @@ namespace Parsek
                 return false;
             gapSeconds = liveUT - endUT;
             return gapSeconds > ResumeInPlaceMaxGapSeconds;
+        }
+
+        /// <summary>
+        /// Pure: would resuming the committed recording <paramref name="target"/> in place rewrite
+        /// a committed row (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1)? True for a row of split
+        /// rules 1 to 3 (key absent reads as 1) and for one stamped by a newer build (held
+        /// verbatim): the commit of the resumed copy replaces such a row under its own id and the
+        /// pass may cut inside its old span. False for a version-4 row, whose commit keeps the
+        /// committed row and appends the later flight as a new chain piece
+        /// (<see cref="SplitRuleV4.AppendKeepsWhole"/>), and for a null target.
+        /// <paramref name="reason"/> names the row's version when true.
+        /// </summary>
+        internal static bool ResumeInPlaceWouldRewriteCommittedRow(Recording target, out string reason)
+        {
+            reason = null;
+            if (target == null || SplitRuleV4.AppendKeepsWhole(target))
+                return false;
+            int version = RecordingOptimizer.EffectiveSplitRuleVersion(target);
+            reason = RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(target)
+                ? "carries split rules v" + version.ToString(CultureInfo.InvariantCulture) + " newer than this build"
+                : "was committed under split rules v" + version.ToString(CultureInfo.InvariantCulture);
+            return true;
         }
 
         /// <summary>

@@ -174,6 +174,28 @@ namespace Parsek.Tests
                 && l.Contains("predicted crash of 'rec-confirm' confirmed"));
         }
 
+        // A background vessel stamped Destroyed with a surviving remnant (MarkDestroyedAtTerminal,
+        // vesselSurvives) whose remnant stock later deletes: the in-flight commit confirms the
+        // destruction and the remnant flag goes, so the crew still aboard read Dead.
+        // catches: the confirmation carrying remnantSurvives and leaving the crew Aboard a gone vessel
+        [Fact]
+        public void ConfirmingADestructionWithASurvivingRemnant_DropsTheRemnant_CrewDead()
+        {
+            Recording rec = CrewedFlight("rec-remnant", predicted: false);
+            rec.MarkDestroyedAtTerminal(250, "test", vesselSurvives: true);
+            rec.VesselSnapshot = CrewSnapshot(Jeb);
+            Assert.True(rec.TerminalPredicted);
+            Assert.True(rec.TerminalRemnantSurvives);
+
+            Assert.True(ParsekFlight.ConfirmObservedDestruction(
+                rec, destroyedDuringRecording: false, vesselMissingOnInFlightCommit: true, "test"));
+            KerbalsModule.PopulateCrewEndStates(rec);
+
+            Assert.False(rec.TerminalPredicted);
+            Assert.False(rec.TerminalRemnantSurvives);
+            Assert.Equal(KerbalEndState.Dead, rec.CrewEndStates[Jeb]);
+        }
+
         [Fact]
         public void ConfirmObservedDestruction_NoObservation_KeepsThePrediction()
         {

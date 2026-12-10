@@ -305,7 +305,11 @@ What this does to each step of today's pass for version-4 rows:
 
 ### 1.7 Every place today's code modifies a committed row, and what version 4 rows do there
 
-Versions 1 to 3 keep today's behaviour at every site below.
+Versions 1 to 3 keep today's behaviour at every site below, with two later exceptions (todo
+COMMITTED-ROW-IMMUTABILITY-GAPS, 2026-12-10): a resume of a version 1 to 3 row continues in a new
+segment instead of in place, and a merge, trim or split refusal a player setting made on such a row
+is kept as a settings hold after the setting is undone (`docs/parsek-flight-recorder-design.md`
+14.1).
 
 | Site | What it changes today | Version-4 row |
 |---|---|---|

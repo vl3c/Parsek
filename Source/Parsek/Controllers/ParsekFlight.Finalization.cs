@@ -618,11 +618,19 @@ namespace Parsek
                 return false;
             if (!destroyedDuringRecording && !vesselMissingOnInFlightCommit)
                 return false;
-            rec.StampTerminalState(TerminalState.Destroyed, context + ".destructionConfirmed");
+            // A quiet end (a chuted craft stock deleted, coming down under its canopies) is
+            // how the replay ends, not part of the prediction, so the confirmation keeps it.
+            // Every quiet-end stamp today is already unpredicted, so this path does not see
+            // one; the carry guards a future producer. The remnant flag is NOT carried: a
+            // confirmed destruction means the remnant KSP kept is gone too (crew Dead).
+            bool quietEnd = rec.QuietDestroyedEnd;
+            rec.StampTerminalState(TerminalState.Destroyed, context + ".destructionConfirmed",
+                quietEnd: quietEnd);
             ParsekLog.Info("Flight",
                 $"{context}: predicted crash of '{rec.RecordingId ?? "(null)"}' confirmed " +
                 $"(destroyedDuringRecording={destroyedDuringRecording}, " +
-                $"vesselMissingOnInFlightCommit={vesselMissingOnInFlightCommit})");
+                $"vesselMissingOnInFlightCommit={vesselMissingOnInFlightCommit}" +
+                (quietEnd ? ", quietEnd=True" : "") + ")");
             return true;
         }
 
