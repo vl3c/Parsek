@@ -42,20 +42,17 @@ tier = "nightly"
 # an OrbitalCheckpoint section (`Orbit segment closed: ... checkpointSection=added`), and
 # the span is covered.
 #
-# THE ACTIVE RECORDING SHOWS THE SAME SHAPE, UNFIXED (reading run `2026-12-09_2323`,
-# PARSEK-FAIL on a token typo and on this). Kerbal X's own recording, the active one,
-# reads `RecordingInvariants WARN INV2-UNCOVERED-SPAN ... span=[426.05,515.30]
-# orbitBridged=False`: its rails orbit segment from the warp start was still open at the
-# save (the serialization checkpoint closed an empty OrbitalCheckpoint section,
-# `checkpoints=0 duration=88.95s`), so the quicksave holds no orbit for that span and the
-# F9 resumes the recorder at the save UT. Stock F5 is allowed during rails warp
-# (ClearToSaveStatus has no warp case), so a player reaches it. That is the active
-# recorder's twin of this bug, filed as todo ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP,
-# and the forbidden INV2 token below is scoped to the probe's recording for that reason.
-# The active recording is the unfixed control on every flight: the same save and load
-# leave it the span the probe would carry without the fix (its last physics frame to the
-# load), while the fixed probe carries none. Widen the token to every recording once that
-# todo is fixed.
+# THE ACTIVE RECORDING SHOWED THE SAME SHAPE (reading run `2026-12-09_2323`). Kerbal X's
+# own recording, the active one, read `RecordingInvariants WARN INV2-UNCOVERED-SPAN ...
+# span=[426.05,515.30] orbitBridged=False`: its rails orbit segment from the warp start
+# was still open at the save (the serialization checkpoint closed an empty
+# OrbitalCheckpoint section, `checkpoints=0 duration=88.95s`), so the quicksave held no
+# orbit for that span and the F9 resumed the recorder at the save UT. Stock F5 is allowed
+# during rails warp (ClearToSaveStatus has no warp case), so a player reaches it. Todo
+# ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP, FIXED: the serialization checkpoint closes
+# the open rails segment at the save UT into the section it closes and reopens it there
+# (`Serialization checkpoint: open rails segment split at the save`), so the forbidden
+# INV2 token below covers every recording.
 #
 # FLIGHTS. `2026-12-09_2323` PARSEK-FAIL (a token typo and the unscoped INV2 forbid, both
 # spec). `2026-12-09_2329` PARSEK-FAIL on one line only: the batch's final baseline restore
@@ -149,17 +146,18 @@ required = [
   "Restored on-rails members: reason=RestoreActiveTreeFromPending onRails=1 opened=1 keptMinimal=0 skipped=0",
   # ... and that segment is closed into a checkpoint section when the probe leaves rails.
   "Restored on-rails member: orbit segment opened pid=([0-9]+)[\\s\\S]*?Orbit segment closed: pid=\\1 UT=[0-9.]+-[0-9.]+ body=Kerbin checkpointSection=added",
+  # The active vessel's rails segment is written into the save (todo
+  # ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP).
+  "Serialization checkpoint: open rails segment split at the save body=Kerbin UT=[0-9.]+-[0-9.]+ saved, reopened at [0-9.]+[\\s\\S]*?savegame name=quicksave folder=\\S+ saved=true",
   "committree committed=true",
   "RecordingInvariants summary: fails=0 warns=[0-9]+ over recordings=[1-9][0-9]*",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RecordingInvariants scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # The probe recording (run-local id, read off its backgrounding line, which the code
-  # before the fix wrote too) must carry no uncovered span. Scoped to the probe: the
-  # ACTIVE recording carries the same finding from the save inside the warp, a separate
-  # defect (todo ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP, see the header).
-  "Vessel backgrounded \\(loaded/physics\\): pid=[0-9]+ recId=([0-9a-f]+)[\\s\\S]*RecordingInvariants WARN INV2-UNCOVERED-SPAN target=\\1\\b",
+  # No recording may carry an uncovered span: the probe's (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
+  # nor the active Kerbal X's (ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP).
+  "RecordingInvariants WARN INV2-UNCOVERED-SPAN ",
   "RecordingInvariants FAIL ",
 ]
 

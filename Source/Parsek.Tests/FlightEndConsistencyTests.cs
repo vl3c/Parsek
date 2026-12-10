@@ -335,6 +335,106 @@ namespace Parsek.Tests
                 && l.Contains("clipped from startUT=100.00 to the section start"));
         }
 
+        // catches: a save during rails warp writing the closed checkpoint section with no orbit,
+        // so a load of that save leaves [warp start, save] uncovered (todo
+        // ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP; QL-18 read span=[426.05,515.30]).
+        [Fact]
+        public void SaveOnRails_TheSavedSectionCarriesTheRailsSpan_TheLiveSegmentReopensAtTheSave()
+        {
+            var recorder = new FlightRecorder();
+            recorder.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint,
+                426.05, TrackSectionSource.Checkpoint);
+            recorder.SetOnRailsStateForTesting(true, MunSeg(426.05, 426.05));
+
+            recorder.CheckpointOpenTrackSectionForSerialization(515.0);
+
+            Assert.Single(recorder.TrackSections);
+            TrackSection saved = recorder.TrackSections[0];
+            Assert.Equal(426.05, saved.startUT);
+            Assert.Equal(515.0, saved.endUT);
+            Assert.Single(saved.checkpoints);
+            Assert.Equal(426.05, saved.checkpoints[0].startUT);
+            Assert.Equal(515.0, saved.checkpoints[0].endUT);
+            Assert.Single(recorder.OrbitSegments);
+            Assert.Equal(426.05, recorder.OrbitSegments[0].startUT);
+            Assert.Equal(515.0, recorder.OrbitSegments[0].endUT);
+            Assert.Equal(426.05, recorder.OrbitSegments[0].epoch); // elements untouched
+
+            Assert.True(recorder.IsOnRailsForTesting);
+            Assert.Equal(515.0, recorder.OpenRailsSegmentStartUTForTesting);
+            Assert.Equal(515.0, recorder.CurrentTrackSectionForTesting.startUT);
+            Assert.Contains(logLines, l => l.Contains("[Recorder]")
+                && l.Contains("open rails segment split at the save")
+                && l.Contains("UT=426.05-515.00 saved"));
+
+            // The later close of the live segment adds only its own span: nothing is clipped
+            // and the flat list holds two abutting segments, no overlap.
+            OrbitSegment later = MunSeg(426.05, 600.0);
+            later.startUT = recorder.OpenRailsSegmentStartUTForTesting;
+            recorder.OrbitSegments.Add(later);
+            recorder.AddOrbitSegmentToCurrentTrackSection(later);
+            recorder.CloseCurrentTrackSection(600.0);
+            Assert.Equal(515.0, recorder.TrackSections[1].checkpoints[0].startUT);
+            Assert.DoesNotContain(logLines, l => l.Contains("clipped from startUT="));
+        }
+
+        // A save in the frame the rails segment opened has no span to save; the segment is kept.
+        [Fact]
+        public void SaveOnRails_ZeroSpan_KeepsTheSegmentWhole()
+        {
+            var recorder = new FlightRecorder();
+            recorder.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint,
+                200.0, TrackSectionSource.Checkpoint);
+            recorder.SetOnRailsStateForTesting(true, MunSeg(200.0, 200.0));
+
+            recorder.CheckpointOpenTrackSectionForSerialization(200.0);
+
+            Assert.Empty(recorder.OrbitSegments);
+            Assert.Equal(200.0, recorder.OpenRailsSegmentStartUTForTesting);
+            Assert.Contains(logLines, l => l.Contains("open rails segment kept whole"));
+        }
+
+        // catches: splitting a spin-forward segment. Playback decodes its attitude from its own
+        // start (orbitalFrameRotation at startUT turned by the spin since), so a reopened half
+        // would snap back to the go-on-rails attitude at the save.
+        [Fact]
+        public void SaveOnRails_SpinningSegment_KeptWhole()
+        {
+            var recorder = new FlightRecorder();
+            recorder.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint,
+                100.0, TrackSectionSource.Checkpoint);
+            OrbitSegment spinning = MunSeg(100.0, 100.0);
+            spinning.angularVelocity = new UnityEngine.Vector3(0f, 0.5f, 0f);
+            recorder.SetOnRailsStateForTesting(true, spinning);
+
+            recorder.CheckpointOpenTrackSectionForSerialization(200.0);
+
+            Assert.Empty(recorder.OrbitSegments);
+            Assert.Equal(100.0, recorder.OpenRailsSegmentStartUTForTesting);
+            Assert.Contains(logLines, l => l.Contains("kept whole (spin-forward segment)"));
+        }
+
+        // Off rails (an Absolute section, or an OrbitalCheckpoint section with no open
+        // segment) a save adds no orbit segment.
+        [Fact]
+        public void SaveOffRails_AddsNoOrbitSegment()
+        {
+            var recorder = new FlightRecorder();
+            recorder.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint,
+                100.0, TrackSectionSource.Checkpoint);
+            recorder.CheckpointOpenTrackSectionForSerialization(200.0);
+            Assert.Empty(recorder.OrbitSegments);
+            Assert.Empty(recorder.TrackSections[0].checkpoints);
+
+            var absolute = new FlightRecorder();
+            absolute.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute,
+                100.0, TrackSectionSource.Active);
+            absolute.SetOnRailsStateForTesting(true, MunSeg(100.0, 100.0));
+            absolute.CheckpointOpenTrackSectionForSerialization(200.0);
+            Assert.Empty(absolute.OrbitSegments);
+            Assert.Equal(100.0, absolute.OpenRailsSegmentStartUTForTesting);
+        }
+
         // The bridge fills the earlier empty section from the flat list and the flat cache it
         // rebuilds has no overlap.
         [Fact]

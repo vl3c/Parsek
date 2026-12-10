@@ -825,6 +825,9 @@ namespace Parsek
             TrajectoryPoint? boundaryPoint = GetLastTrackSectionFrame();
             TrajectoryPoint? absoluteBoundaryPoint = GetLastTrackSectionBodyFixedFrame();
 
+            if (currentRef == ReferenceFrame.OrbitalCheckpoint && isOnRails)
+                SplitOpenRailsSegmentForSerialization(ut);
+
             CloseCurrentTrackSection(ut);
             StartNewTrackSection(currentEnv, currentRef, ut, currentSource);
 
@@ -844,6 +847,66 @@ namespace Parsek
                 $"Serialization checkpoint: env={currentEnv} ref={currentRef} " +
                 $"source={currentSource} at UT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
         }
+
+        /// <summary>
+        /// A save while the recorded vessel is on rails: the open rails segment is not in
+        /// <see cref="OrbitSegments"/> until it closes, so the save would carry the checkpoint
+        /// section it closes with no orbit, and a load of that save restarts the recorder at
+        /// the load UT, leaving the span uncovered for good (todo
+        /// ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP). The segment is closed at the save UT
+        /// into the section being closed and reopened at the save UT with the same elements
+        /// (with no recorded spin, playback reads the attitude from the orbital frame at each
+        /// UT, so startUT is only the span bound), so the save holds the span and the live
+        /// recorder goes on exactly as before. A segment opened at the save UT has no span and
+        /// is kept, and so is a spin-forward segment, whose attitude is decoded from its start.
+        /// </summary>
+        private void SplitOpenRailsSegmentForSerialization(double ut)
+        {
+            const double tol = 1e-6;
+            OrbitSegment closed = currentOrbitSegment;
+            if (double.IsNaN(ut) || double.IsInfinity(ut) || !(ut > closed.startUT + tol))
+            {
+                ParsekLog.Verbose("Recorder",
+                    "Serialization checkpoint: open rails segment kept whole (no span before the save) " +
+                    $"segmentStartUT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"saveUT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+                return;
+            }
+
+            // A spin-forward segment (PersistentRotation, recorded angular velocity) is
+            // decoded from its own start: playback rebuilds the attitude at startUT from
+            // orbitalFrameRotation and turns it by the spin since then, so a reopened half
+            // carrying the go-on-rails rotation would snap back at the save. Kept whole
+            // (the save keeps the earlier gap for it; residue in the todo entry).
+            if (closed.angularVelocity.sqrMagnitude > 0f)
+            {
+                ParsekLog.Verbose("Recorder",
+                    "Serialization checkpoint: open rails segment kept whole (spin-forward segment) " +
+                    $"segmentStartUT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"saveUT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+                return;
+            }
+
+            closed.endUT = ut;
+            OrbitSegments.Add(closed);
+            AddOrbitSegmentToCurrentTrackSection(closed);
+            currentOrbitSegment.startUT = ut;
+            // A time-jump re-captured segment is still the one the go-off-rails closes:
+            // its boundary-gap line keys on the open segment's start.
+            if (!double.IsNaN(timeJumpRecaptureStartUT)
+                && Math.Abs(timeJumpRecaptureStartUT - closed.startUT) <= tol)
+                timeJumpRecaptureStartUT = ut;
+            ParsekLog.Info("Recorder",
+                "Serialization checkpoint: open rails segment split at the save " +
+                $"body={closed.bodyName} " +
+                $"UT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)}-" +
+                $"{ut.ToString("F2", CultureInfo.InvariantCulture)} saved, reopened at " +
+                $"{ut.ToString("F2", CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>Test seam: the open rails segment's start (NaN when off rails).</summary>
+        internal double OpenRailsSegmentStartUTForTesting =>
+            isOnRails ? currentOrbitSegment.startUT : double.NaN;
 
         #endregion
 
