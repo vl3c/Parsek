@@ -2831,6 +2831,9 @@ namespace Parsek
             return rows;
         }
 
+        /// <summary>Test seam: the next-ship jump's watch entry (null = the host's far-watch-routed entry).</summary>
+        internal Action<int> NextShipEnterForTesting;
+
         /// <summary>
         /// The next-ship jump (design 14): the camera moves to the rewatched mission's recording
         /// <paramref name="recordingId"/> through the far watch's own W decision, as [ ] moves
@@ -2841,9 +2844,6 @@ namespace Parsek
         /// False, logged, when the visit, the recording or its drawn ghost is not there, or the
         /// watch did not take the entry (<see cref="RewatchDecisions.NextShipTransferRefusal"/>).
         /// </summary>
-        /// <summary>Test seam: the next-ship jump's watch entry (null = the host's far-watch-routed entry).</summary>
-        internal Action<int> NextShipEnterForTesting;
-
         internal bool TransferRewatchToRecording(string recordingId)
         {
             // A reference test (not Unity's destroyed-object ==): the host owns this controller.
