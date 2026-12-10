@@ -115,6 +115,9 @@ Not released yet.
 
 ### Fixed
 
+- **Going back to a launch no longer deletes ships and flags you flew later at earlier dates;**
+  they come back as recorded. (REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE)
+
 - **The Mission Profile no longer shows another mod's teleport to another body as an SOI change**
   or a transfer. (CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT)
 

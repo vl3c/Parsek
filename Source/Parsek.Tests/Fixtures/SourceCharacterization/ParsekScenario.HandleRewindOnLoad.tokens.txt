@@ -20,6 +20,7 @@ C:RewindLauncher.ResetAllPlaybackState
 C:ParsekLog.Info
 S:"Rewind"
 S:$"OnLoad: resetting playback state for {standaloneCount} recordings + {treeCount} trees"
+C:LatchRewindMaterializedHistory
 A:protectedCount
 C:MarkRewoundTreeRecordingsAsGhostOnly
 C:ParsekLog.Info

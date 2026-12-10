@@ -358,10 +358,20 @@ namespace Parsek
         /// </summary>
         internal static HashSet<uint> ResolveRewindStripSpawnedPids(double adjustedUT)
         {
+            var recordings = RecordingStore.CollectAllCommittedRecordings();
             RewindSpawnStripScope scope = ResolveRewindSpawnStripScope(
-                RecordingStore.CollectAllCommittedRecordings(), adjustedUT,
+                recordings, adjustedUT,
                 ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds(RecordingStore.CommittedTrees));
+            // A kept holder whose vessel the rewind save lacks (the save predates that flight in
+            // real time) is not kept: the plan drops it from the keep set and names what the
+            // OnLoad reset latches into replay scope so it comes back.
+            RewindMaterializePlan plan = ResolveRewindMaterializePlan(
+                recordings, adjustedUT, scope, RewindContext.RewindSaveInventory,
+                EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys,
+                EffectiveState.IsRecoveredByLedgerRowLive,
+                EffectiveState.IsTerminatedByLedgerRowLive);
             RewindContext.SetHistoricalSpawnKeepRecordingIds(scope.KeptHolderRecordingIds);
+            RewindContext.SetRewindMaterializeRecordingIds(plan.LatchRecordingIds);
             return scope.StripPids;
         }
 

@@ -115,6 +115,8 @@ namespace Parsek
             ParsekLog.Info("Rewind",
                 $"OnLoad: resetting playback state for {standaloneCount} recordings + {treeCount} trees");
 
+            LatchRewindMaterializedHistory(RewindContext.RewindMaterializeRecordingIds);
+
             // Mark only the active/source recording that plain Rewind-to-Launch stripped
             // from flightState. Same-tree future recordings remain spawn-eligible so
             // their normal terminal materialization can happen after playback reaches
@@ -123,6 +125,28 @@ namespace Parsek
             ParsekLog.Info("Rewind",
                 $"OnLoad: SpawnSuppressedByRewind scope evaluated — " +
                 $"protectedActiveSource={protectedCount}; same-tree future recordings remain spawn-eligible (#573/#589)");
+        }
+
+        /// <summary>
+        /// Puts the committed history the rewind save does not hold
+        /// (<see cref="RewindContext.RewindMaterializeRecordingIds"/>, planned before the load by
+        /// <see cref="RewindSpawnScope.ResolveRewindMaterializePlan"/>) into replay scope, after
+        /// the playback reset cleared their spawn state: every scene's replay gate then lets their
+        /// remaining ghost, end spawn and flags run. The latch is part of the save, so the next
+        /// save and every later load keep it. Returns how many were newly latched.
+        /// </summary>
+        internal static int LatchRewindMaterializedHistory(HashSet<string> recordingIds)
+        {
+            int planned = recordingIds?.Count ?? 0;
+            if (planned == 0)
+                return 0;
+            int latched = PlaybackScopeTracker.LatchForRewindMaterialize(recordingIds);
+            ParsekLog.Info("Rewind",
+                string.Format(CultureInfo.InvariantCulture,
+                    "OnLoad: rewind materialize latched {0} of {1} recording(s) into replay scope " +
+                    "(committed history the rewind save does not hold; already in scope={2})",
+                    latched, planned, planned - latched));
+            return latched;
         }
 
         /// <summary>
