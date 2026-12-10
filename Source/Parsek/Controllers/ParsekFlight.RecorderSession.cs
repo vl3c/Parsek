@@ -485,6 +485,10 @@ namespace Parsek
             if (livePids != null && activeTree.BackgroundMap.Count > 0)
             {
                 backgroundRecorder.CloseMissingBackgroundMembersAtLoad(livePids.Contains, reason);
+                // A member already on rails gets no go-on-rails event to open its orbit
+                // segment, so open it here, from its own last recorded UT.
+                backgroundRecorder.OpenOrbitSegmentsForRestoredOnRailsMembers(
+                    FlightRecorder.FindVesselByPid, SafeCurrentUtForResumeAnchor(), reason);
                 // The finalization caches are in-memory only, so a restored tree's members
                 // start with none: rebuild each live member's from its vessel now, before any
                 // of them can end (an on-rails member gets no periodic refresh until it opens
