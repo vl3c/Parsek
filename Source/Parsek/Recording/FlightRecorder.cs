@@ -2297,6 +2297,16 @@ namespace Parsek
             // is unchanged.
             var vessels = TryGetFlightGlobalsVessels();
             if (vessels == null) return null;
+            // Inside a pass-long VesselPidLookupScope (the flight map presence drive) the first
+            // live vessel per pid comes from an index built once per vessel-list change; the
+            // answer is the scan's (FirstByPidIndex).
+            if (VesselPidLookupScope.IsOpen)
+            {
+                Vessel indexed = VesselPidLookupScope.Find(vessels, pid);
+                if (indexed == null) return null;
+                if (GhostMapPresence.IsGhostOrDroneVessel(indexed.persistentId)) return null;
+                return indexed;
+            }
             for (int i = 0; i < vessels.Count; i++)
             {
                 Vessel vessel = vessels[i];

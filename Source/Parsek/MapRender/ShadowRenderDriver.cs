@@ -308,6 +308,40 @@ namespace Parsek.MapRender
         /// stock surface. Caller MUST gate on <see cref="MapRenderTrace.IsEnabled"/> so this is free in
         /// normal play.
         /// </summary>
+        // The frame's ghost pids, copied in the set's own order so the loop below indexes a list:
+        // a foreach over the IReadOnlyCollection interface boxes the set's enumerator every frame.
+        // Filled and read only inside one RunFrame.
+        private static readonly List<uint> runFramePidScratch = new List<uint>();
+
+        /// <summary>
+        /// PURE: <paramref name="pids"/> copied into <paramref name="buffer"/> (cleared first), in
+        /// the collection's enumeration order. A <see cref="HashSet{T}"/> or <see cref="List{T}"/>
+        /// (what the scenes hand over) is walked through its struct enumerator, so the copy
+        /// allocates nothing once the buffer has grown; any other collection goes through the
+        /// interface.
+        /// </summary>
+        internal static List<uint> CopyFramePids(IReadOnlyCollection<uint> pids, List<uint> buffer)
+        {
+            buffer.Clear();
+            if (pids == null)
+                return buffer;
+            if (pids is HashSet<uint> set)
+            {
+                foreach (uint pid in set)
+                    buffer.Add(pid);
+                return buffer;
+            }
+            if (pids is List<uint> list)
+            {
+                for (int i = 0; i < list.Count; i++)
+                    buffer.Add(list[i]);
+                return buffer;
+            }
+            foreach (uint pid in pids)
+                buffer.Add(pid);
+            return buffer;
+        }
+
         internal static void RunFrame(IGhostMapScene scene)
         {
             if (scene == null || !scene.IsActive)
@@ -344,8 +378,10 @@ namespace Parsek.MapRender
             int shadowed = 0, skipReaim = 0, overlapShadowed = 0, unresolved = 0;
             if (pids != null)
             {
-                foreach (uint pid in pids)
+                List<uint> framePids = CopyFramePids(pids, runFramePidScratch);
+                for (int pidIndex = 0; pidIndex < framePids.Count; pidIndex++)
                 {
+                    uint pid = framePids[pidIndex];
                     if (!scene.TryResolveGhost(pid, out IPlaybackTrajectory traj, out int idx) || traj == null)
                     {
                         unresolved++;

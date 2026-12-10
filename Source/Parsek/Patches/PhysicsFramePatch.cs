@@ -48,105 +48,115 @@ namespace Parsek.Patches
 
         static void Postfix(VesselPrecalculate __instance)
         {
-            if (ParsekGameModeGate.CheckInert("PhysicsFramePatch.Postfix")) return; // S9 game-mode gate
-            ParsekFlight flight = ParsekFlight.Instance;
-            bool hasPostSwitchAutoRecordWatch =
-                flight != null && flight.HasArmedPostSwitchAutoRecordWatch;
-
-            if (ActiveRecorder != lastObservedRecorder)
+            // Runs for every vessel every physics tick, ghost map vessels included: timed as the
+            // FrameProbe's vessel patch section (one bool read while no probe window is open).
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
             {
-                if (ActiveRecorder == null)
-                    ParsekLog.Info("PhysicsPatch", "Active recorder cleared");
-                else
-                    ParsekLog.Info("PhysicsPatch", "Active recorder attached");
-                lastObservedRecorder = ActiveRecorder;
-            }
+                if (ParsekGameModeGate.CheckInert("PhysicsFramePatch.Postfix")) return; // S9 game-mode gate
+                ParsekFlight flight = ParsekFlight.Instance;
+                bool hasPostSwitchAutoRecordWatch =
+                    flight != null && flight.HasArmedPostSwitchAutoRecordWatch;
 
-            if (BackgroundRecorderInstance != lastObservedBackgroundRecorder)
-            {
-                if (BackgroundRecorderInstance == null)
-                    ParsekLog.Info("PhysicsPatch", "Background recorder cleared");
-                else
-                    ParsekLog.Info("PhysicsPatch", "Background recorder attached");
-                lastObservedBackgroundRecorder = BackgroundRecorderInstance;
-            }
-
-            if (ActiveRecorder == null
-                && BackgroundRecorderInstance == null
-                && !hasPostSwitchAutoRecordWatch)
-                return;
-
-            // VesselPrecalculate.vessel is protected; resolve the vessel
-            // via the GameObject instead.
-            Vessel v = FlightGlobals.ActiveVessel;
-            if (v == null)
-            {
-                if (ActiveRecorder != null)
+                if (ActiveRecorder != lastObservedRecorder)
                 {
-                    ParsekLog.VerboseRateLimited("PhysicsPatch", "active-vessel-null-recorder",
-                        "Skipping physics callback: active vessel is null", 5.0);
+                    if (ActiveRecorder == null)
+                        ParsekLog.Info("PhysicsPatch", "Active recorder cleared");
+                    else
+                        ParsekLog.Info("PhysicsPatch", "Active recorder attached");
+                    lastObservedRecorder = ActiveRecorder;
                 }
 
-                if (hasPostSwitchAutoRecordWatch)
+                if (BackgroundRecorderInstance != lastObservedBackgroundRecorder)
                 {
-                    ParsekLog.VerboseRateLimited("PhysicsPatch", "active-vessel-null-watch",
-                        "Skipping post-switch auto-record watch: active vessel is null", 5.0);
-                }
-            }
-
-            if (v != null && __instance.gameObject == v.gameObject && CameraDrone.Is(v))
-            {
-                // Never record the far-watch camera drone (H3, design-far-watch.md 7.4): the
-                // switch-complete handler already backgrounded the ship's recorder.
-                ParsekLog.VerboseRateLimited("PhysicsPatch", "active-drone-skip",
-                    "Skipping the active-vessel recording path: active vessel is the far-watch camera drone", 5.0);
-            }
-            else if (v != null && __instance.gameObject == v.gameObject)
-            {
-                // Active vessel recording path
-                if (ActiveRecorder != null)
-                {
-                    // Collections inside the timed span (KSP's Boehm collector counts every
-                    // one at generation 0), so a collection pause reads apart from recorder work.
-                    int gcAtStart = System.GC.CollectionCount(0);
-                    recordingStopwatch.Restart();
-                    ActiveRecorder.OnPhysicsFrame(v);
-                    recordingStopwatch.Stop();
-                    int gcCollections = System.GC.CollectionCount(0) - gcAtStart;
-
-                    long elapsedUs = recordingStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
-                    DiagnosticsState.recordingBudget.totalMicroseconds = elapsedUs;
-
-                    DiagnosticsComputation.CheckRecordingBudgetThreshold(elapsedUs, v.vesselName, gcCollections);
+                    if (BackgroundRecorderInstance == null)
+                        ParsekLog.Info("PhysicsPatch", "Background recorder cleared");
+                    else
+                        ParsekLog.Info("PhysicsPatch", "Background recorder attached");
+                    lastObservedBackgroundRecorder = BackgroundRecorderInstance;
                 }
 
-                if (hasPostSwitchAutoRecordWatch)
+                if (ActiveRecorder == null
+                    && BackgroundRecorderInstance == null
+                    && !hasPostSwitchAutoRecordWatch)
+                    return;
+
+                // VesselPrecalculate.vessel is protected; resolve the vessel
+                // via the GameObject instead.
+                Vessel v = FlightGlobals.ActiveVessel;
+                if (v == null)
                 {
-                    // Before the watch: the frame whose change promotes the vessel is still the
-                    // background recorder's, and promotion seeds no events for it.
-                    if (BackgroundRecorderInstance != null
-                        && ShouldSampleActiveVesselInBackground(
-                            ActiveRecorder != null,
-                            flight.IsPostSwitchAutoRecordArmedForPid(v.persistentId)))
+                    if (ActiveRecorder != null)
                     {
-                        ParsekLog.VerboseRateLimited("PhysicsPatch", "watched-active-background-sample",
-                            $"Background recorder keeps the watched active vessel until promotion: pid={v.persistentId}",
-                            30.0);
-                        BackgroundRecorderInstance.OnBackgroundPhysicsFrame(v, isActiveVessel: true);
+                        ParsekLog.VerboseRateLimited("PhysicsPatch", "active-vessel-null-recorder",
+                            "Skipping physics callback: active vessel is null", 5.0);
                     }
 
-                    flight.OnPostSwitchAutoRecordPhysicsFrame(v);
+                    if (hasPostSwitchAutoRecordWatch)
+                    {
+                        ParsekLog.VerboseRateLimited("PhysicsPatch", "active-vessel-null-watch",
+                            "Skipping post-switch auto-record watch: active vessel is null", 5.0);
+                    }
+                }
+
+                if (v != null && __instance.gameObject == v.gameObject && CameraDrone.Is(v))
+                {
+                    // Never record the far-watch camera drone (H3, design-far-watch.md 7.4): the
+                    // switch-complete handler already backgrounded the ship's recorder.
+                    ParsekLog.VerboseRateLimited("PhysicsPatch", "active-drone-skip",
+                        "Skipping the active-vessel recording path: active vessel is the far-watch camera drone", 5.0);
+                }
+                else if (v != null && __instance.gameObject == v.gameObject)
+                {
+                    // Active vessel recording path
+                    if (ActiveRecorder != null)
+                    {
+                        // Collections inside the timed span (KSP's Boehm collector counts every
+                        // one at generation 0), so a collection pause reads apart from recorder work.
+                        int gcAtStart = System.GC.CollectionCount(0);
+                        recordingStopwatch.Restart();
+                        ActiveRecorder.OnPhysicsFrame(v);
+                        recordingStopwatch.Stop();
+                        int gcCollections = System.GC.CollectionCount(0) - gcAtStart;
+
+                        long elapsedUs = recordingStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
+                        DiagnosticsState.recordingBudget.totalMicroseconds = elapsedUs;
+
+                        DiagnosticsComputation.CheckRecordingBudgetThreshold(elapsedUs, v.vesselName, gcCollections);
+                    }
+
+                    if (hasPostSwitchAutoRecordWatch)
+                    {
+                        // Before the watch: the frame whose change promotes the vessel is still the
+                        // background recorder's, and promotion seeds no events for it.
+                        if (BackgroundRecorderInstance != null
+                            && ShouldSampleActiveVesselInBackground(
+                                ActiveRecorder != null,
+                                flight.IsPostSwitchAutoRecordArmedForPid(v.persistentId)))
+                        {
+                            ParsekLog.VerboseRateLimited("PhysicsPatch", "watched-active-background-sample",
+                                $"Background recorder keeps the watched active vessel until promotion: pid={v.persistentId}",
+                                30.0);
+                            BackgroundRecorderInstance.OnBackgroundPhysicsFrame(v, isActiveVessel: true);
+                        }
+
+                        flight.OnPostSwitchAutoRecordPhysicsFrame(v);
+                    }
+                }
+
+                // Background physics recording for loaded vessels in tree
+                if (BackgroundRecorderInstance != null && __instance.gameObject != null)
+                {
+                    Vessel bgVessel = __instance.gameObject.GetComponent<Vessel>();
+                    if (bgVessel != null && bgVessel != v)
+                    {
+                        BackgroundRecorderInstance.OnBackgroundPhysicsFrame(bgVessel);
+                    }
                 }
             }
-
-            // Background physics recording for loaded vessels in tree
-            if (BackgroundRecorderInstance != null && __instance.gameObject != null)
+            finally
             {
-                Vessel bgVessel = __instance.gameObject.GetComponent<Vessel>();
-                if (bgVessel != null && bgVessel != v)
-                {
-                    BackgroundRecorderInstance.OnBackgroundPhysicsFrame(bgVessel);
-                }
+                FrameCostProbe.End(FrameCostSection.VesselPatches, frameCostT0);
             }
         }
     }

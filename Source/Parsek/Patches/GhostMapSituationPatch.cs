@@ -15,13 +15,21 @@ namespace Parsek.Patches
     {
         static bool Prefix(Vessel __instance, ref Vessel.Situations ___lastSituation)
         {
-            if (ParsekGameModeGate.CheckInert("GhostMapSituationPatch.Prefix")) return true; // S9 game-mode gate
-            if ((object)__instance == null)
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
+            {
+                if (ParsekGameModeGate.CheckInert("GhostMapSituationPatch.Prefix")) return true; // S9 game-mode gate
+                if ((object)__instance == null)
+                    return true;
+                if (GhostMapSituationPolicy.TryOwnSituation(__instance,
+                        ShouldOwnSituation(__instance.persistentId), ref ___lastSituation, "updateSituation"))
+                    return false; // skip stock: nothing announced for a ghost
                 return true;
-            if (GhostMapSituationPolicy.TryOwnSituation(__instance,
-                    ShouldOwnSituation(__instance.persistentId), ref ___lastSituation, "updateSituation"))
-                return false; // skip stock: nothing announced for a ghost
-            return true;
+            }
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.VesselPatches, frameCostT0);
+            }
         }
 
         /// <summary>True when the vessel is a ghost map vessel whose situation Parsek owns.</summary>
