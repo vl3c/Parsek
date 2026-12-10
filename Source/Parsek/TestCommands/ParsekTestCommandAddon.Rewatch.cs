@@ -317,6 +317,32 @@ namespace Parsek.TestCommands
             return 0u;
         }
 
+        /// <summary>
+        /// The first part of a loaded real vessel in the flight (not the drone, not a ghost), or
+        /// null: the part menu probe's target.
+        /// </summary>
+        private static Part FindRewatchRealVesselPart(out Vessel owner)
+        {
+            owner = null;
+            if (!HighLogic.LoadedSceneIsFlight || FlightGlobals.Vessels == null)
+                return null;
+            List<Vessel> all = FlightGlobals.Vessels;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Vessel v = all[i];
+                if (v == null || !v.loaded || CameraDroneIdentity.IsDrone(v.persistentId, v.id))
+                    continue;
+                if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
+                    continue;
+                Part part = v.rootPart != null ? v.rootPart : (v.parts != null && v.parts.Count > 0 ? v.parts[0] : null);
+                if (part == null)
+                    continue;
+                owner = v;
+                return part;
+            }
+            return null;
+        }
+
         private static Vessel FindRewatchProbeVessel(string target)
         {
             if (!uint.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out uint pid) || pid == 0u)
@@ -526,6 +552,29 @@ namespace Parsek.TestCommands
                     payload.Add(new KeyValuePair<string, string>("pauseMenu", PauseMenu.exists && PauseMenu.isOpen ? "open" : "closed"));
                     payload.Add(new KeyValuePair<string, string>("dialog", RewatchLeaveConfirmDialog.IsOpen ? "open" : "closed"));
                     payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
+                case RewatchProbeCheck.PartMenuBlocked:
+                {
+                    // Stock's own SpawnPartActionWindow (it ends in the SelectPart the lock
+                    // patches) on a part of a loaded real vessel, then stock's own list read.
+                    UIPartActionController upac = UIPartActionController.Instance;
+                    Part part = FindRewatchRealVesselPart(out Vessel owner);
+                    if (upac == null || part == null)
+                    {
+                        RejectRewatch(TestCommandRewatch.NoRealVesselReason,
+                            "check=part-menu-blocked controller=" + (upac != null) + " loadedRealVessel=" + (part != null));
+                        return;
+                    }
+                    bool lockOn = RewatchHooks.CallBlocksVesselInteraction();
+                    bool listedBefore = upac.ItemListContains(part, false);
+                    upac.SpawnPartActionWindow(part);
+                    bool listedAfter = upac.ItemListContains(part, false);
+                    // A menu the lock let through is closed again, so the probe leaves no window up.
+                    if (listedAfter && !listedBefore)
+                        upac.Deselect(false);
+                    TestCommandRewatch.AddPartMenuPayload(payload, owner.persistentId, part.persistentId,
+                        part.partInfo != null ? part.partInfo.name : null, lockOn, listedBefore, listedAfter);
                     break;
                 }
                 case RewatchProbeCheck.Gates:

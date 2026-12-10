@@ -87,6 +87,11 @@ namespace Parsek
         internal static Func<bool> MainMenuExitOpen;
         /// <summary>The rewatch flight is ending: no real vessel may be spawned into it.</summary>
         internal static Func<bool> BlocksRealSpawns;
+        /// <summary>
+        /// The visit is in its flight: no real vessel can be touched (no part menu, no crew hatch;
+        /// design 15). Read by the interaction patches, which reach the session only through here.
+        /// </summary>
+        internal static Func<bool> BlocksVesselInteraction;
 
         /// <summary>
         /// The rewatched mission's tree id while the visit is in its flight (Entering, Watching,
@@ -194,6 +199,12 @@ namespace Parsek
             OverlayFacts = overlayFacts;
         }
 
+        /// <summary>The session installs the real-vessel interaction lock (design 15).</summary>
+        internal static void InstallInteraction(Func<bool> blocksVesselInteraction)
+        {
+            BlocksVesselInteraction = blocksVesselInteraction;
+        }
+
         /// <summary>The session installs the jump's entry points (design 13).</summary>
         internal static void InstallJump(Func<string, RewatchJumpFacts> jumpFacts,
             Func<RewatchJumpRequest, string> requestJump, Action<string> requestCancelJump)
@@ -294,6 +305,12 @@ namespace Parsek
         internal static bool CallBlocksRealSpawns()
         {
             return BlocksRealSpawns != null && BlocksRealSpawns();
+        }
+
+        /// <summary>False (nothing blocked) until the session installs the lock.</summary>
+        internal static bool CallBlocksVesselInteraction()
+        {
+            return BlocksVesselInteraction != null && BlocksVesselInteraction();
         }
     }
 }

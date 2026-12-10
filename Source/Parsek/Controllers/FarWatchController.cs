@@ -2503,10 +2503,16 @@ namespace Parsek
         /// <summary>
         /// The lock mask: in a rewatch also stock's SAS hold, because F there toggles the
         /// rewatched mission's Profile window (design-mission-rewatch.md 13) and the drone has no
-        /// controls to hold.
+        /// controls to hold; and the action group keys and RCS, because no real vessel may be
+        /// acted on in a visit (design-mission-rewatch.md 15; they reach only the drone, so this is
+        /// the belt to the interaction patches' braces).
         /// </summary>
         internal static ControlTypes InputLockMaskFor(bool rewatchDrone)
-            => rewatchDrone ? InputLockMask | ControlTypes.SAS : InputLockMask;
+            => rewatchDrone ? InputLockMask | RewatchExtraLockMask : InputLockMask;
+
+        /// <summary>The keys a rewatch locks on top of a far watch's mask.</summary>
+        internal const ControlTypes RewatchExtraLockMask =
+            ControlTypes.SAS | ControlTypes.GROUPS_ALL | ControlTypes.CUSTOM_ACTION_GROUPS | ControlTypes.RCS;
 
         private void SetInputLock()
         {

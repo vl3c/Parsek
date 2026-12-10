@@ -5475,7 +5475,7 @@ REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm")
+                                          "leaveconfirm", "part-menu-blocked")
 REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
@@ -5514,6 +5514,9 @@ REWATCH_NO_MISSION_REASON = "no-mission"
 REWATCH_NO_FLIGHT_REASON = "no-flight"
 REWATCH_NO_RUNNING_JUMP_REASON = "no-running-jump"
 REWATCH_JUMP_STOP_FAILED_PREFIX = "jump-stop-failed:"
+# op=probe check=part-menu-blocked (design 15) answers REJECTED with this when the flight holds
+# no loaded real vessel (not the drone, not a ghost) to press a part menu on.
+REWATCH_NO_REAL_VESSEL_REASON = "no-real-vessel"
 # The run-time refusals a spec may pin.
 REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
 REWATCH_ABORTED_ERROR = "rewatch-aborted"

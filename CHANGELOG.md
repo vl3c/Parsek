@@ -22,6 +22,8 @@ Not released yet.
   drops the warp back to 1x.
 - **A rewatch moves on to the next mission vessel still flying** after a countdown, and ends only
   when none is left; a crash plays its explosion first. (REWATCH-WHOLE-MISSION-END)
+- **In a rewatch, real ships cannot be touched:** no part menus, no crew hatch EVA or transfer, no
+  action group keys. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
 
 ### Changed
 
