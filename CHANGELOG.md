@@ -35,7 +35,8 @@ Not released yet.
   save to come back. (CHEAT-TELEPORT-TEST-MODE)
 - **Flag plants show in the Timeline's Details, the Mission Log and as Mission Profile events**
   you can warp to in a rewatch. (FLAG-PLANT-EVENTS)
-- **The map view runs faster with many ghosts:** less per-frame logging work. (MAP-ICON-FRAME-COST)
+- **The map view runs faster with many ghosts:** less per-frame logging and vessel lookup work.
+  (MAP-ICON-FRAME-COST)
 - **A ghost on the map shows one icon, on the line it is drawn along,** never a second one on an
   orbit it is not on yet. (MAP-ICON-ONE-PLACEMENT-RECORD)
 - **A ghost's orbit line no longer cuts through a planet on the map.**
