@@ -709,7 +709,7 @@ Lanes per family (rows) per timeline operation (columns).
 | ListHandles | 204 | RF 23, QL 18, EVA 15, CI 12, MINE 12, SPW 11, VN 11, LAB 9, IR 7 +52 |
 | TimeJump | 148 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
 | InvokeRewindToLaunch | 141 | RW 26, EVA 13, MINE 10, SPW 9, RSQ 5, L 4, PADX 3, SEAT 3, SRV 3 +46 |
-| ExitToSpaceCenter | 123 | RW 17, QL 10, RF 10, LAB 7, MRW 6, ASR 5, S 5, IR 4, LF 4, RSQ 4 +34 |
+| ExitToSpaceCenter | 124 | RW 17, QL 10, RF 10, LAB 7, MRW 6, ASR 5, LF 5, S 5, IR 4, RSQ 4 +34 |
 | MissionConfig | 122 | V 59, FW 25, TP 7, LF 5, GUI 3, WL 3, LX 2, AP 1, AT 1, CHEATDB 1 +15 |
 | GoToEditor | 106 | RW 27, CS 11, CI 5, RSQ 5, FW 3, IR 3, LAB 3, STR 3, CT 2, EVA 2 +33 |
 | StartLoopPlayback | 106 | V 58, FW 21, TP 7, WL 3, LF 2, AP 1, AT 1, CHEATDB 1, EVA 1, FAR 1 +10 |

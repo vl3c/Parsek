@@ -91,6 +91,9 @@ steps = [
   { cmd = "WarpToUT",          args = { ut = "600", maxRate = "10" },                   expect = "OK", budget = 240 },
   { cmd = "MissionMark",       args = { label = "lf5-map-end" },                        expect = "OK" },
   { cmd = "ExitMapView",                                                                expect = "OK" },
+  # GoToTrackingStation clicks the Space Center building, so it runs from SPACECENTER only
+  # (first flight 2026-12-10_2306 was INVALID: gototrackingstation-wrong-scene scene=FLIGHT).
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
 
   # ---- the Tracking Station: the same loop, the coast still above the atmosphere ----
   { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
