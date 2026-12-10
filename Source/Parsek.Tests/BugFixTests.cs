@@ -1881,7 +1881,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ManualGroupMutations_ClearAutoAssignedStandaloneGroupMarker_ExceptAFolderRename()
+        public void AFolderRename_KeepsTheAutoAssignedStandaloneGroupMarker()
         {
             var renameRec = MakeRec("rename", "Bob Kerman", pid: 300, startUT: 120, endUT: 180);
             renameRec.RecordingGroups = new List<string> { "Bob Kerman" };
@@ -1893,14 +1893,6 @@ namespace Parsek.Tests
             Assert.True(RecordingGroupStore.RenameGroup("Bob Kerman", "Crew A", RecordingStore.CommittedRecordings, RecordingStore.CommittedTrees));
             Assert.Equal("Bob Kerman", renameRec.AutoAssignedStandaloneGroupName);
             Assert.Equal(new List<string> { "Crew A" }, renameRec.RecordingGroups);
-
-            var replaceRec = MakeRec("replace", "Bill Kerman", pid: 301, startUT: 120, endUT: 180);
-            replaceRec.RecordingGroups = new List<string> { "Bill Kerman" };
-            RecordingStore.AddRecordingWithTreeForTesting(replaceRec);
-            replaceRec.AutoAssignedStandaloneGroupName = "Bill Kerman"; // the marker as a loaded save carries it
-
-            Assert.Equal(1, RecordingGroupStore.ReplaceGroupOnAll("Bill Kerman", null, RecordingStore.CommittedRecordings));
-            Assert.Null(replaceRec.AutoAssignedStandaloneGroupName);
         }
 
         [Fact]

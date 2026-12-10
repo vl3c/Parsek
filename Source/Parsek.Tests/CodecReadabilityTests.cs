@@ -46,6 +46,32 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FolderMergeHold_IsWrittenOnlyWhenSet_AndReadBack()
+        {
+            ConfigNode plain = SavedRecordingNode("rec-plain", MergeState.Immutable);
+            Assert.Null(plain.GetValue("folderMergeHold"));
+            var plainBack = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(plain, plainBack);
+            Assert.False(plainBack.FolderMergeHold);
+
+            var held = new Recording
+            {
+                RecordingId = "rec-held",
+                VesselName = "Probe",
+                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration,
+                MergeState = MergeState.Immutable,
+                FolderMergeHold = true,
+            };
+            var node = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(node, held);
+            Assert.Equal("True", node.GetValue("folderMergeHold"));
+            var back = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(node, back);
+            Assert.True(back.FolderMergeHold);
+        }
+
+        [Fact]
         public void UnknownMergeState_RejectsTheRecording_NeverReadsAsImmutable()
         {
             ConfigNode node = SavedRecordingNode("rec-ms", MergeState.CommittedProvisional);

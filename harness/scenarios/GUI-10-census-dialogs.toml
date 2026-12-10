@@ -74,7 +74,8 @@ tier = "operator"
 # there is no method to call); the Tracking Station ghost popup (its host exists only in
 # TRACKSTATION, which runs no ParsekUI and therefore no UiAction); Re-Fly invoke and
 # Re-Fly revert (a RewindPoint with a child slot, and a live session marker); the three
-# Logistics confirms and Disband Group (a live Route / RouteCandidate / group closure).
+# Logistics confirms (a live Route / RouteCandidate). Disband Group was on this list until
+# it went with the manual folders (2026-12-09).
 description = """
 The first pictures of any Parsek modal. Drives the new `UiAction op=raise` / `op=dismiss`
 seam ops over four of the 19 dialogs at the Space Center - the two informational popups and

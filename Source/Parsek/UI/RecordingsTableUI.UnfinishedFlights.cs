@@ -183,12 +183,6 @@ namespace Parsek
                 : statusStylePast;
             GUILayout.Label(grpStatusText, grpStatusStyle, GUILayout.Width(ColW_Status));
 
-            // System group: no G button (design §7.25 rejects adds), no X
-            // disband button (design §7.30 the group cannot be removed). Keep
-            // the column occupied with an empty cell so sibling rows stay
-            // aligned.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Group));
-
             // Loop aggregate placeholder — the virtual Unfinished Flights group
             // hides its loop toggle (and the per-member rows hide theirs too,
             // see DrawRecordingRow) because the group is a re-fly TODO list.

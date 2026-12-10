@@ -28,17 +28,12 @@ namespace Parsek.TestCommands
     }
 
     /// <summary>Which popup an <c>op=picker</c> call opens, and therefore which production
-    /// opener it calls.</summary>
+    /// opener it calls. One today: the Recordings tab's folder picker went with the manual
+    /// folders (owner ruling 2026-12-09).</summary>
     internal enum UiPickerMode
     {
-        /// <summary><c>GroupPickerUI.OpenForGroup</c>, titled "Set Parent Group".</summary>
-        SetParent = 0,
-
-        /// <summary><c>GroupPickerUI.OpenForRecording</c>, titled "Manage Groups".</summary>
-        Manage = 1,
-
         /// <summary><c>LogisticsWindowUI</c>'s round-trip link picker.</summary>
-        Link = 2,
+        Link = 0,
     }
 
     /// <summary>
@@ -154,12 +149,6 @@ namespace Parsek.TestCommands
             rejectReason = invalidReason;
             return false;
         }
-
-        /// <summary>The <c>recording=</c> convenience value: the first committed recording.
-        /// A census cannot name a recording id that is save-specific, and the Manage Groups
-        /// popup looks the same over any row, so "the first one" is the honest
-        /// selector.</summary>
-        internal const string RecordingFirstToken = "first";
 
         // ----- expand: key vocabulary -----
 
@@ -475,38 +464,23 @@ namespace Parsek.TestCommands
             kind == UiTargetKind.Route ? "route" : "mission";
 
         /// <summary>
-        /// Parses <c>op=picker</c>'s selector, which is per-window: the Missions window
-        /// takes <c>group=</c> (Set Parent Group) or <c>recording=</c> (Manage Groups), and
-        /// the Logistics window takes <c>route=</c> (the round-trip link picker).
+        /// Parses <c>op=picker</c>'s selector: only the Logistics window has a row-armed
+        /// popup, and it takes <c>route=</c> (the round-trip link picker). A <c>group=</c>
+        /// or <c>recording=</c> there is a conflict; every other window, the Missions
+        /// window included (its folder picker went with the manual folders), is
+        /// unsupported.
         /// </summary>
         internal static bool TryParsePicker(string window, string rawGroup,
                                             string rawRecording, string rawRoute,
                                             out UiPickerMode mode, out string value,
                                             out string rejectReason)
         {
-            mode = UiPickerMode.SetParent;
+            mode = UiPickerMode.Link;
             value = null;
             bool hasGroup = !string.IsNullOrEmpty(rawGroup);
             bool hasRecording = !string.IsNullOrEmpty(rawRecording);
             bool hasRoute = !string.IsNullOrEmpty(rawRoute);
 
-            if (window == TestCommandUiAction.MissionsWindow)
-            {
-                if (hasRoute || (hasGroup && hasRecording))
-                {
-                    rejectReason = PickerArgConflictReason;
-                    return false;
-                }
-                if (!hasGroup && !hasRecording)
-                {
-                    rejectReason = PickerArgMissingReason;
-                    return false;
-                }
-                mode = hasGroup ? UiPickerMode.SetParent : UiPickerMode.Manage;
-                value = hasGroup ? rawGroup : rawRecording;
-                rejectReason = null;
-                return true;
-            }
             if (window == TestCommandUiAction.LogisticsWindow)
             {
                 if (hasGroup || hasRecording)
@@ -530,18 +504,12 @@ namespace Parsek.TestCommands
 
         /// <summary>The windows with a row-armed popup, comma-joined for the reject
         /// message.</summary>
-        internal static string PickerWindowNames =>
-            TestCommandUiAction.MissionsWindow + "," + TestCommandUiAction.LogisticsWindow;
+        internal static string PickerWindowNames => TestCommandUiAction.LogisticsWindow;
 
         /// <summary>The wire token for a picker mode.</summary>
         internal static string PickerModeToken(UiPickerMode mode)
         {
-            switch (mode)
-            {
-                case UiPickerMode.SetParent: return "setparent";
-                case UiPickerMode.Manage: return "manage";
-                default: return "link";
-            }
+            return "link";
         }
 
         // ----- candidate lists for the reject messages -----

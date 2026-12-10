@@ -1777,7 +1777,7 @@ Independent rewinds via independent RPs.
 Allowed. The rewind only restores a quicksave state.
 
 ### 7.25 Drag Unfinished Flight into manual group
-`GroupPickerUI.CanAddToUserGroup` rejects with `[UnfinishedFlights]` Verbose log + ScreenMessages toast. **Shipped (test)**: `UnfinishedFlightsDragRejectTests`.
+Moot since the manual folders were removed (owner ruling 2026-12-09, todo MANUAL-FOLDERS-REMOVED): there is no group picker to drag into. It was `GroupPickerUI.CanAddToUserGroup` (reject with a toast), tested by `UnfinishedFlightsDragRejectTests`, both deleted.
 
 ### 7.26 Mod-modified joint-break / destruction
 Classifier is `ModuleCommand`-based; mods that add alternative controller-like parts may not be seen. **Deferred (v1 limitation)** outside stock parts.
@@ -2079,7 +2079,6 @@ The ERS-audit allowlist (`scripts/ers-els-audit-allowlist.txt`) now carries many
 - `Source/Parsek/ParsekKSC.cs`
 - `Source/Parsek/ParsekUI.cs`
 - `Source/Parsek/UI/RecordingsTableUI.cs`
-- `Source/Parsek/UI/GroupPickerUI.cs`
 - `Source/Parsek/UI/SettingsWindowUI.cs`
 
 The follow-up work is a recording-id-keyed refactor so the remaining grep-audit exemptions can be lifted. Each exemption has a call-site comment explaining why the raw index read is currently required. The refactor is structurally large (touches every subsystem that keys on committed-recordings index) and deferred beyond v0.9.

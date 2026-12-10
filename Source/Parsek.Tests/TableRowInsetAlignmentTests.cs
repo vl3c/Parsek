@@ -1019,7 +1019,9 @@ namespace Parsek.Tests
             Assert.Contains("flight:ColW_Watch", expected);
             Assert.DoesNotContain(expected, t => t.Contains("MaxAlt") || t.Contains("MaxSpd"));
             Assert.Contains("ColW_Rewind", expected);
-            Assert.True(expected.Count >= 15,
+            // 14 since the Group column went with the manual folders (2026-12-09).
+            Assert.DoesNotContain("ColW_Group", expected);
+            Assert.True(expected.Count >= 14,
                 "header column sequence is implausibly short: " + string.Join(", ", expected));
 
             foreach (var site in new[]

@@ -4428,15 +4428,20 @@ class RealTreeSmokeTests(unittest.TestCase):
         # 383 -> 364 after W6's window set; 383 -> 365 after item 25).
         # Far watch step 2: the route stays third (392 -> 374, the two far-watch types on its
         # uncut side) and the recorder cut is fourth (374 -> 357).
-        self.assertEqual(third["sink"], "Route")
+        # Removing the manual folders (2026-12-09) deletes GroupPickerUI and
+        # GroupPickerPresentation from the knot and adds ManualFolderFoldBack and its Work
+        # type, reached only from the scenario's cold load, so the scenario cut takes them
+        # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
+        self.assertEqual(third["sink"], "ParsekScenario")
         self.assertEqual(third["sizeBefore"], 404)
-        self.assertEqual(third["sizeAfter"], 386)
-        self.assertEqual(
-            third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+        self.assertEqual(third["sizeAfter"], 385)
+        self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
-        self.assertEqual(fourth["sink"], "FlightRecorder")
-        self.assertEqual(fourth["sizeBefore"], 386)
-        self.assertEqual(fourth["sizeAfter"], 369)
+        self.assertEqual(fourth["sink"], "Route")
+        self.assertEqual(fourth["sizeBefore"], 385)
+        self.assertEqual(fourth["sizeAfter"], 367)
+        self.assertEqual(
+            fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

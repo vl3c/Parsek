@@ -557,7 +557,7 @@ namespace Parsek
         private bool renamingRouteFocused;
         private Rect renamingRouteRect;
 
-        // M4c round-trip link picker (synchronous IMGUI popup, GroupPickerUI idiom).
+        // M4c round-trip link picker (synchronous IMGUI popup over its host window).
         // Persistent state (deliberately NOT in the frame-top pending reset): armed by
         // the detail-panel "Link round-trip..." button, drawn as its OWN window from
         // DrawIfOpen after the main window (a nested GUILayoutWindow is illegal), and
@@ -682,7 +682,7 @@ namespace Parsek
             // (it draws as its own window from DrawIfOpen, which is skipped while the
             // host is closed). Without this, re-opening the window the same scene
             // re-pops a picker armed with stale source state — the leak the mirrored
-            // GroupPickerUI idiom avoids via its host's Close() calls.
+            // host's own Close() call avoids.
             set { showWindow = value; if (!value) linkPickerOpen = false; }
         }
 
@@ -745,7 +745,7 @@ namespace Parsek
             sessionWindowRect = windowRect;
 
             // M4c: the round-trip link picker draws as its own window on top of the
-            // logistics window (the GroupPickerUI idiom — drawn after the host window).
+            // logistics window (drawn after the host window).
             // Armed from the detail panel; commits synchronously on Link.
             DrawLinkPicker();
 
