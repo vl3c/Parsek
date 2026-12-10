@@ -1670,5 +1670,9 @@ orbit segment predicted on the same body) is turned with the planet by
 its points), read each frame from the body's surface frame (`TryResolveTailPlanetTurn`: the
 equator probe under `ShiftLongitudeDegrees`, never cached across frames). Position, continuity
 anchor, attitude and surface velocity turn together, and a turned pose re-applies body-fixed.
-Flight mesh (loop states only, `state.loopCycleIndex >= 0`) and the KSC ghost; the map and
-Tracking Station markers read non-loop UTs and are not turned. Orbiting tails are unchanged.
+Flight mesh (loop states only, `state.loopCycleIndex >= 0`) and the KSC ghost. On the map and in
+the Tracking Station (read 2026-12-10, todo LOOP-FALL-KSC-TS-SINGLE-COPY): the polyline draws a
+ground-reaching predicted conic as body-fixed points sampled at their own instants, so a looped
+fall below the atmosphere and the icon placed on its head are already turned; the map vessel's
+conic (a coast above the atmosphere), its forward arc and the placement resolver's orbit-tail and
+slide placements (plain markers, icon fallback) are not. Orbiting tails are unchanged.
