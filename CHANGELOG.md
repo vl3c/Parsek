@@ -125,6 +125,8 @@ Not released yet.
 
 - **A ship left orbiting while you fly another keeps its orbit recorded after you load a save**
   made mid-flight. (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
+- **The ship you fly keeps its orbit recorded across a save made during time warp** and a load of
+  that save. (ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP)
 - **Mission Profile rows with nothing under them no longer show a fold triangle** that did
   nothing when clicked. (PROFILE-CARET-ON-CHILDLESS-ROW)
 - **Mission Profile: flown time it cannot read at a flight's end shows as its own "In space"**
