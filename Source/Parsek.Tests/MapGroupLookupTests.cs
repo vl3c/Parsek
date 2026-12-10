@@ -925,14 +925,18 @@ namespace Parsek.Tests
                 else if (decision && !(resolveAt >= 0 && m.Index > resolveAt && noDrawAt > m.Index))
                     bad.Add("mapGroup decision read outside the window decision's span at forward-body offset " + m.Index);
             }
-            if (Words(maskedClass, "runWindow") != 8
+            // The head leg's bridge candidate is built in AddHeadLegBridgeCandidate, which
+            // takes the run answer as a parameter: one pass-through argument and one parameter.
+            if (Words(maskedClass, "runWindow") != 10
+                || Count(maskedClass, "headUT, loopUnits, runWindow,") != 1
+                || Count(maskedClass, "GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,") != 1
                 || Count(maskedClass, "runWindow.Draw") != 1 || Count(maskedClass, "runWindow.From") != 1
                 || Count(maskedClass, "runWindow.Stop") != 1
                 || Count(maskedClass, RunLegClip + "(runWindow, false,") != 1
                 || Count(maskedClass, RunLegClip + "(runWindow, true, hl.startUT, hl.endUT, headUT)") != 1
                 || Count(maskedClass, "Window = runWindow,") != 1
                 || Count(maskedClass, "runWindow.StayEllipse") != 1)
-                bad.Add("runWindow: expected the declaration, one read each of Draw, From, Stop and StayEllipse (the arc selection), the forward legs' clip, the head leg's bridge clip and the stored run answer");
+                bad.Add("runWindow: expected the declaration, one read each of Draw, From, Stop and StayEllipse (the arc selection), the forward legs' clip, the head leg's bridge clip (passed once to AddHeadLegBridgeCandidate) and the stored run answer");
 
             // 3. The window is assigned once, from the decision; only the C4 clamp narrows it.
             int winStartWrites = Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])winStart\s*=(?!=)").Count;

@@ -143,11 +143,13 @@ TimelineEntry
     string            DisplayText     - one-line human-readable description
     TimelineSource    Source          - Recording, GameAction, or Legacy
     SignificanceTier  Tier            - T1 or T2
-    Color             DisplayColor    - green (earning), red (spending), light blue (player action), white (neutral)
+    Color             DisplayColor    - green (earning), red (spending), light blue (player action), pink (cheat), white (neutral)
     string            RecordingId     - source recording ID; null for KSC-only actions
     string            VesselName      - vessel name if applicable; null otherwise
     bool              IsEffective     - false if zeroed by recalculation (duplicate milestone, etc.)
     bool              IsPlayerAction  - true = deliberate KSC action, false = gameplay event
+    bool              IsCheat         - the row's ledger row was filed under stock's Cheating reason; drawn pink
+    List<GameAction>  CheatActions    - Cheat rows only: the cheat currency rows the row stands for
 ```
 
 `TimelineEntry` is a **view object** - constructed on demand, never serialized, never persisted.
@@ -163,7 +165,10 @@ TimelineEntry
 **Legacy** (1 type):
 `LegacyEvent`
 
-Total: 29 types.
+**Cheat** (1 type):
+`Cheat` - one row for a run of cheat changes to funds, science or reputation (section 4.4).
+
+Total: 30 types.
 
 ### 3.4 Entry collection
 
@@ -179,7 +184,7 @@ TimelineBuilder.Build(
 ) -> List<TimelineEntry>
 ```
 
-`currentMode` drives mode-based visibility: the initial funds and reputation seeds are hidden in sandbox and mission modes, and in science mode only the science seed shows. Three collectors run, then the merged list is stable-sorted by UT and post-processed: `CompactAdjacentMilestoneEntries` merges same-milestone rows within a 0.1s tolerance, and de-dup passes drop EVA-branch crew-reshuffle actions (bug #228), repeated crew assignments of one crew stay (all but the earliest listable row), legacy `CrewRemoved` events (stock's automatic roster cleanup) and legacy events that already appear as ledger actions.
+`currentMode` drives mode-based visibility: the initial funds and reputation seeds are hidden in sandbox and mission modes, and in science mode only the science seed shows. Three collectors run, then the merged list is stable-sorted by UT and post-processed: `CompactAdjacentMilestoneEntries` merges same-milestone rows within a 0.1s tolerance, `CompactCheatEntries` folds each run of cheat rows into one (section 4.4), and de-dup passes drop EVA-branch crew-reshuffle actions (bug #228), repeated crew assignments of one crew stay (all but the earliest listable row), legacy `CrewRemoved` events (stock's automatic roster cleanup) and legacy events that already appear as ledger actions.
 
 **Recording Collector** - emits `RecordingStart` (with MET duration, EVA detection, parent vessel resolution) and `VesselSpawn` at EndUT (with terminal state and VesselSituation), plus a `CrewDeath` row per dead kerbal (bug #229) and a `UnfinishedFlightSeparation` / `Separation` row at each staging split point. Skips archived (`Recording.Hidden`) and debris recordings, always: archive is managed only in the Recordings tab. Chain recordings show full chain duration. EVA detection via `EvaCrewName` or single-crew vessel name match.
 
@@ -207,8 +212,8 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 
 | Entry Type | Why T1 |
 |---|---|
-| RecordingStart | Mission launch - fundamental timeline anchor |
-| VesselSpawn | Vessel materialization with terminal state - the outcome |
+| RecordingStart (Launch only) | Mission launch - fundamental timeline anchor. An `EVA:` row is T2 (section 4.2) |
+| VesselSpawn (not a Board) | Vessel materialization with terminal state - the outcome. A `Board:` row (an EVA kerbal that boarded a vessel) is T2; an EVA kerbal left standing somewhere keeps its T1 `Spawn:` row |
 | CrewDeath | Crew fatality (bug #229) - roster loss; permanent, or until the stock crew respawn stamped at the death ("respawns after ...", owner ruling S8) |
 | UnfinishedFlightSeparation | Re-flyable staging split - carries Fly/Seal buttons |
 | MilestoneAchievement | One-time progression gate, often with large rewards |
@@ -219,11 +224,12 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 | FundsInitial | Career start - baseline reference |
 | ScienceInitial | Career start |
 | ReputationInitial | Career start |
+| Cheat | A cheat changed the career's funds, science or reputation (V 2026-12-09, section 4.4); a not-counted one is T2 like any ineffective row |
 | ScienceSpending (tech node unlock only) | A tech tree unlock is a headline career step (V 2026-12-05). The strategy science debit shares the entry type and stays T2; part purchases (`FundsSpending`) stay T2. A legacy `TechResearched` row with no ledger twin is T1 too. |
 
 ### 4.2 T2 - Detail
 
-All remaining entry types: resource transactions (science/funds/rep earning and spending other than tech unlocks), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
+The `EVA:` start row and the `Board:` end row of an EVA kerbal (V 2026-12-09): a kerbal stepping out and back in is a common event that changes neither the world nor the career. Then all remaining entry types: resource transactions (science/funds/rep earning and spending other than tech unlocks), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
 
 ### 4.3 Visibility rules
 
@@ -231,6 +237,38 @@ All remaining entry types: resource transactions (science/funds/rep earning and 
 - **Details**: T1 + T2.
 - **Ineffective entries**: demoted one tier (T1 -> T2). Rendered grey.
 - **Not listed at all**: stock's automatic roster removals (`CrewRemoved`, `KerbalRoster.Remove`: a tourist leaving after its contract ends, an expired applicant, a dead kerbal off the Lost list). None is a player action; a dismissal is `CrewDismissed` and stays listed (V 2026-12-05).
+
+### 4.4 Cheat rows (V 2026-12-09)
+
+Every cheat change of funds, science or reputation is already its own live-only ledger row
+(owner ruling 2026-12-07, `docs/dev/design-cheat-menu-compatibility.md`): an Alt+F12 menu
+button press or a debug console `/funds`, `/science`, `/reputation` or `/b4d455` set, a gain or
+a loss, at the amount stock applied, undone by a rewind to before it. The Timeline shows them so
+the player sees where the extra money or science came from.
+
+Game rule, as the player sees it:
+
+- **A run of cheats is one pink row in Overview:** `Cheat: +100000 funds +100 sci +10 rep`.
+  It sits at the first cheat's time and gives the net change of each currency it touched, in the
+  order funds, science, reputation (funds whole, science and reputation to one decimal; a
+  currency whose changes cancel out reads `+0`).
+- **What makes a run:** cheat rows that come one after the other in the sorted Timeline, with no
+  other row between them, each at most 60 s of game time after the previous one
+  (`TimelineBuilder.CheatGroupMaxGapSeconds`). Pressing +funds, +science and +reputation in a
+  row, or typing three console commands, gives one row; cheating again an hour later, or after a
+  launch, a milestone or any other row, starts a new row. Counted and not-counted cheats never
+  share a row.
+- **Overview, not Details:** a cheat changes the career like a milestone or a tech unlock does.
+  It is a player action for the Actions / Events toggles, drawn pink instead of light blue.
+- **Other cheat rows stay as they are, drawn pink:** a contract the debug menu completed and a
+  kerbal its Create kerbal made keep their own rows and tiers; only funds, science and
+  reputation changes are grouped.
+- Mission rewards and other mods' unconverted income (`Income (Mission) +500`) are not cheats
+  and keep their own rows and colours.
+
+The rows are built from the effective ledger like every other ledger row, so a rewind to before a
+cheat removes its row with it. The Actions window keeps one row per ledger row
+(`Income (Cheating) +500`).
 
 ---
 
@@ -274,7 +312,7 @@ Timeline (section 3).
 **Zone 2: Entry List** - a flat chronological list (no header row, no sort controls) with a
 `-- <date> (now)` divider at the current UT. Each row is a time label as wide as the widest date (`Y999, D999, 00:00`, measured once), the description
 and right-aligned action buttons. Past entries in full colour (green = earnings, red =
-penalties, light blue = player actions, white = recordings); future entries dimmed; an
+penalties, light blue = player actions, pink = cheats, white = recordings); future entries dimmed; an
 ineffective entry grey. In flight, each RecordingStart entry shows a `W` (Watch) button; every
 RecordingStart entry shows `R` (past) or `FF` (future) plus `GoTo`. UnfinishedFlightSeparation
 rows carry `Fly` / `Seal` plus `GoTo`; plain Separation rows carry only `GoTo`; CrewDeath rows
@@ -294,9 +332,9 @@ recording first.
 
 ```
 Launch: Kerbal X (MET 6m, 30s)                     - regular recording
-EVA: Jeb from Kerbal X (MET 5s)                     - EVA recording
+EVA: Jeb from Kerbal X (MET 5s)                     - EVA recording (Details only)
 Spawn: Kerbal X (Landed on Mun)                     - vessel materializes at EndUT
-Board: Jeb (Kerbal X)                               - EVA kerbal reboarded
+Board: Jeb (Kerbal X)                               - EVA kerbal reboarded (Details only)
 Milestone: First Launch +5000 funds +2.5 rep         - humanized milestone
 Complete: Orbit Kerbin +8000 funds                   - contract
 Tech: Basic Rocketry -5.0 sci                        - humanized tech node
@@ -305,6 +343,7 @@ Build -5000                                          - vessel build cost
 Assign: Jeb (Pilot) on Kerbal X                     - crew with vessel
 Activate: Aggressive Negotiations (25% Funds->Rep)   - full strategy name
 Starting funds: 25000                                - career seed
+Cheat: +100000 funds +100 sci +10 rep                - a run of cheats (pink, section 4.4)
 ```
 
 A contract fail row reads `Expired: <name>` when it lands at or after the deadline of the

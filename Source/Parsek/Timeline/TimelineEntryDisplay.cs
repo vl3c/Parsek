@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -53,6 +54,131 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The tier of a recording's start row. A Launch row is T1; an EVA row is T2: a
+        /// kerbal stepping out is a common event that changes neither the world nor the
+        /// career (owner request 2026-12-09), so it shows in Details only.
+        /// </summary>
+        internal static SignificanceTier GetRecordingStartTier(bool isEva)
+        {
+            return isEva ? SignificanceTier.T2 : GetTier(TimelineEntryType.RecordingStart);
+        }
+
+        /// <summary>
+        /// The tier of a recording's end row. A vessel that materializes is T1; an EVA
+        /// kerbal that boarded a vessel is T2 (owner request 2026-12-09, as for the EVA row):
+        /// the boarding puts no new vessel into the world. An EVA kerbal left standing
+        /// somewhere keeps its T1 Spawn row.
+        /// </summary>
+        internal static SignificanceTier GetVesselSpawnTier(bool isEva, TerminalState? state)
+        {
+            return isEva && state == TerminalState.Boarded
+                ? SignificanceTier.T2
+                : GetTier(TimelineEntryType.VesselSpawn);
+        }
+
+        /// <summary>The colour of a cheat row: pink, unlike any other row colour.</summary>
+        internal static readonly Color CheatColor = new Color(1f, 0.55f, 0.85f);
+
+        /// <summary>Pure: the row was filed under stock's <c>Cheating</c> reason.</summary>
+        internal static bool IsCheatRow(GameAction action)
+        {
+            return action != null
+                && string.Equals(action.IncomeReason, LiveOnlyIncome.CheatReason, System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: the row is one cheat change of funds, science or reputation, in exactly the
+        /// shape <see cref="LiveOnlyIncome.BuildCheatChangeRow"/> files (a gain or a loss of one
+        /// currency). Other cheat-stamped rows (a contract the debug menu completed and its
+        /// strategy legs, a kerbal it created) keep their own row.
+        /// </summary>
+        internal static bool IsCheatCurrencyChangeRow(GameAction action)
+        {
+            if (!IsCheatRow(action)) return false;
+            switch (action.Type)
+            {
+                case GameActionType.FundsEarning:
+                    return action.FundsSource == FundsEarningSource.Other;
+                case GameActionType.FundsSpending:
+                    return action.FundsSpendingSource == FundsSpendingSource.LiveOnly;
+                case GameActionType.ScienceLabEarning:
+                    return true;
+                case GameActionType.ScienceSpending:
+                    return string.IsNullOrEmpty(action.NodeId);
+                case GameActionType.ReputationEarning:
+                    return action.RepSource == ReputationSource.LiveOnly
+                        || action.RepSource == ReputationSource.Other;
+                case GameActionType.ReputationPenalty:
+                    return action.RepPenaltySource == ReputationPenaltySource.LiveOnly;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the signed change a cheat currency row carries (positive = gain) and its
+        /// currency. False for any other row.
+        /// </summary>
+        internal static bool TryGetCheatChange(GameAction action, out StockPool pool, out double signed)
+        {
+            pool = StockPool.Funds;
+            signed = 0.0;
+            if (!IsCheatCurrencyChangeRow(action)) return false;
+            switch (action.Type)
+            {
+                case GameActionType.FundsEarning: pool = StockPool.Funds; signed = action.FundsAwarded; return true;
+                case GameActionType.FundsSpending: pool = StockPool.Funds; signed = -action.FundsSpent; return true;
+                case GameActionType.ScienceLabEarning: pool = StockPool.Science; signed = action.ScienceAwarded; return true;
+                case GameActionType.ScienceSpending: pool = StockPool.Science; signed = -action.Cost; return true;
+                case GameActionType.ReputationEarning: pool = StockPool.Reputation; signed = action.NominalRep; return true;
+                case GameActionType.ReputationPenalty: pool = StockPool.Reputation; signed = -action.NominalPenalty; return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the text of a cheat row standing for <paramref name="actions"/>, e.g.
+        /// <c>Cheat: +100000 funds +100 sci +10 rep</c>: the net change of each currency the
+        /// rows touch, in the order funds, science, reputation (funds whole, science and
+        /// reputation to one decimal). A currency whose changes cancel out reads <c>+0</c>.
+        /// Rows that are not cheat currency rows are ignored.
+        /// </summary>
+        internal static string GetCheatText(IReadOnlyList<GameAction> actions)
+        {
+            double funds = 0, sci = 0, rep = 0;
+            bool hasFunds = false, hasSci = false, hasRep = false;
+            if (actions != null)
+            {
+                for (int i = 0; i < actions.Count; i++)
+                {
+                    StockPool pool;
+                    double signed;
+                    if (!TryGetCheatChange(actions[i], out pool, out signed)) continue;
+                    switch (pool)
+                    {
+                        case StockPool.Funds: funds += signed; hasFunds = true; break;
+                        case StockPool.Science: sci += signed; hasSci = true; break;
+                        case StockPool.Reputation: rep += signed; hasRep = true; break;
+                    }
+                }
+            }
+            var sb = new System.Text.StringBuilder("Cheat:");
+            if (hasFunds) sb.Append(' ').Append(FormatSignedAmount(funds, 0)).Append(" funds");
+            if (hasSci) sb.Append(' ').Append(FormatSignedAmount(sci, 1)).Append(" sci");
+            if (hasRep) sb.Append(' ').Append(FormatSignedAmount(rep, 1)).Append(" rep");
+            return sb.ToString();
+        }
+
+        /// <summary>Pure: "+12", "-7.5", "+0" (never "-0"), rounded to <paramref name="decimals"/>.</summary>
+        internal static string FormatSignedAmount(double value, int decimals)
+        {
+            double rounded = System.Math.Round(value, decimals, System.MidpointRounding.AwayFromZero);
+            if (rounded == 0.0 || double.IsNaN(rounded)) return "+0";
+            string body = System.Math.Abs(rounded).ToString(decimals > 0 ? "0.#" : "0", IC);
+            return (rounded > 0 ? "+" : "-") + body;
+        }
+
+        /// <summary>
         /// The tier of a legacy GameStateEvent row (one with no ledger twin): a tech node
         /// unlock is T1 like its ledger form; every other legacy row is T2.
         /// </summary>
@@ -83,6 +209,7 @@ namespace Parsek
                 case TimelineEntryType.FundsInitial:         // career seed
                 case TimelineEntryType.ScienceInitial:       // career seed
                 case TimelineEntryType.ReputationInitial:    // career seed
+                case TimelineEntryType.Cheat:                // Alt+F12 menu / debug console
                     return true;
 
                 default:
