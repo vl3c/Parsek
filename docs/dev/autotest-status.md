@@ -2695,8 +2695,6 @@ entry in `docs/dev/todo-and-known-bugs.md`).
 
 ## Test cases (all 805 committed scenarios)
 
-## Test cases (all 805 committed scenarios)
-
 LIVE-PROVEN = at least one fully-unattended PASS with every verifier green.
 RETIRED lanes leave these tables with their spec: `S0.11-ksc-table-delete` retired
 2026-09-26 with the `DeleteRecording` seam verb (recordings are never player-deletable);
@@ -2709,9 +2707,7 @@ git).
 `docs/dev/research/harness-dwell-and-shared-flight-audit-2026-10-14.md` section B): each flew a prefix of its host's flight, so its gates and claims moved to the host and its row moved to the uncounted "Absorbed into a host flight" table below the live-proven one.
 The "Parsek surface verified" column is the reason the case exists.
 
-### Live-proven ()
-
-### Live-proven ()
+### Live-proven (633)
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | PSW-1-post-switch-seed-order | daily (LIVE-PROVEN 2026-12-10; stock-minimal) | **LIVE-PROVEN 2026-12-10: `2026-12-09_2328` PASS attempt 1** (110 s, copy lease stock-minimal-2, deployed DLL pin 9f068d0c672f built from `post-switch-seed-order`, PR 3126; reading flight `2026-12-09_2326` PASS; first flight `2026-12-09_2323` driver-INVALID at the reload, `reject ... reason=recording-active`, because the in-flight commit resumes the kerbal's recording, fixed by a second `StopRecording`). Todo POST-SWITCH-BASELINE-SEED-BACKDATED: `StartRecording` on the orbiting Kerbal X, `EvaExit` (the ship goes to the background map and the watch arms on Valentina as a tracked member), `SpinVessel rate=0.5` at about +11 s, `trigger=AttitudeChange decision=PromoteTrackedRecording`, then `StopRecording`, `CommitTree`, `StopRecording`, `SaveGame` and `LoadGame playerLoad=true`. Measured: `Seed point skipped: reason=post-switch attitude baseline rec=e79935d5... seedUT=423.93 lastRecordedUT=435.31`, `Committed tree 'Kerbal X' (3 recordings)`, `Load classified: early=Cold refined=Cold ... coldReason=save-file`, the promoted recording read back `healed=false`. REQUIRED the watch-arm -> spin -> AttitudeChange -> promotion chain on the kerbal's pid, the skip line chained to the promoted id and its clean Cold read-back; FORBIDDEN `Seed point committed: reason=post-switch attitude baseline` (the pre-fix line, which GS-11 logs on every archived run), `non-monotonic flat trajectory point`, `unable to heal unrecorded-gap`. Recordings pinned 3. | D1 auto-record-first-mod-switch; D14 kerbin, sandbox, scene-flight |
