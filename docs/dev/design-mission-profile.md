@@ -269,7 +269,7 @@ never becomes a line (as in the Missions tab).
 | Breakup | `Breakup (n pieces, m vessels)` | a Breakup branch point with controlled survivors (their lines open) |
 | Burn | named by what it did (4.4, plain names: owner decision 2026-11-22) | the burn definition of 4.3 |
 | Atmosphere exit / entry | `Atmosphere exit` / `Atmosphere entry` | env boundary (physics sections) or the conic crossing the atmosphere top (on-rails sections) |
-| SOI change | `Entered Mun SOI` / `Left Mun SOI` | body change between sections |
+| SOI change | `Entered Mun SOI` / `Left Mun SOI` | body change between sections; never at a cross-body teleport (below) |
 | Docking / Undocking | `Docked: <partner>` / `Undocked: <partner>` | Dock / Undock branch points (partner names via the Log's partner resolver) |
 | Docked by another mission | `Docked: <partner> (<other mission>)` / `Undocked: <partner> (<other mission>)` | a dock another mission recorded onto this mission's vessel: it lives in the other tree, so the line builder reads it from the same source the Missions tab's `Docked partner` rows read; named, never expanded (default taken 2026-11-22, owner may override). Built: `MissionCrossTreeDock.FindLinks` plus the partner journey walk for the undock, over the request's `CommittedTrees` / `TreeMissionName` (filled by the UI; null: none); placed at its UT in the deepest phase covering it, or after the line's End row with the hover `<label>: docked by another mission after this recording ended; not recorded here.` when this recording had stopped; an excluded interval drops it; a Board claim reads `Boarded: <kerbal> (mission '<m>')` |
 | Switched to | `Switched to <vessel>` | the first recording of a vessel that joined the tree at a vessel switch (`VesselSwitchContinuation`); its line starts there, top level unless its identity already has a line, which it then continues |
@@ -284,6 +284,20 @@ never becomes a line (as in the Missions tab).
 
 Fairing jettison, landing gear, lights, solar panels, antennas, RCS, throttle and robotics are Log
 material, never profile rows (Q10, Q14).
+
+**A teleport is not an SOI change** (todo CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT, 2026-12-10).
+Player rule: when something moved the ship to another body without flying there (another mod's
+direct orbit set; Parsek's own cheat teleports leave the timeline and record nothing), the
+Profile shows no SOI change, no transfer and no encounter for it; the ship's story simply starts
+over on the new body, as if the recording began there. Mechanism: a body change between two space
+items with a `CrossBodyTeleport` segment event in the gap (0.05 s snap; the same marker split rule
+4 reads as a fence) is `MissionPhaseAnalyzer.IsTeleportAt`. There `AddBoundaryEvents` writes no
+event, `MarkDirectEncounters` marks no encounter, `BuildVisits` opens the new visit without
+`EnteredByExit` (rule (ii) reads no arrival), and grouping opens the new body's phase from the
+first item's orbit (`BeginFromOrbit`, rule `teleport`, for a coast and for a burn alike) instead
+of `OnSoiChange`. The map line groups then cut there on the section edge (`section:<phase>`, not
+`soi`), since they take their SOI cuts from the Profile's SOI events. A recording without the
+marker reads as before.
 
 ## 4. Deriving the elements (the phase analyzer)
 
