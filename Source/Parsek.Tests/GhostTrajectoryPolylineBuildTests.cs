@@ -1966,9 +1966,106 @@ namespace Parsek.Tests
                 "GhostTrajectoryPolylineRenderer.cs"));
             Assert.Contains("uint currentArcPid = includeCurrentArc ? 0u : memberPid;", src);
             Assert.Contains("includeCurrentArc || currentArcPid != 0u,", src);
-            Assert.Contains("currentArcPid = IsHeadOnArc(fset.arcs[a].startUT, fset.arcs[a].endUT, headUT)", src);
+            Assert.Contains("uint pendingPid = DecidePendingCurrentArcPid(", src);
+            Assert.Contains("currentArcPid = pendingPid,", src);
             Assert.Contains("if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,", src);
             Assert.Contains("GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)", src);
+        }
+
+        /// <summary>
+        /// catches (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7): the head's own arc of a
+        /// map vessel counted in the run line's <c>runArcs+=</c> or clip-logged at selection, before
+        /// the draw pass knows whether the stock line shows. The decide pass must skip both for it
+        /// (after the pending add, before the clip log and the count) and the draw pass must log
+        /// its clip only once it draws it.
+        /// </summary>
+        [Fact]
+        public void RunArcs_TheHeadsOwnArcIsCountedAndClipLoggedOnlyWhenDrawn()
+        {
+            string src = File.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
+                "GhostTrajectoryPolylineRenderer.cs"));
+            int pendingAdd = src.IndexOf("currentArcPid = pendingPid,", StringComparison.Ordinal);
+            int skip = src.IndexOf("if (!decidedNow) continue;", StringComparison.Ordinal);
+            int clip = src.IndexOf("LogForwardArcClipped(member.rec.RecordingId, cacheKey, a, fset.arcs[a], drawStart);",
+                StringComparison.Ordinal);
+            int count = src.IndexOf("frameForwardArcs++;", StringComparison.Ordinal);
+            Assert.True(pendingAdd > 0 && skip > pendingAdd && clip > skip && count > clip,
+                "pendingAdd=" + pendingAdd + " skip=" + skip + " clip=" + clip + " count=" + count);
+            Assert.Contains("bool decidedNow = IsRunArcDecidedAtSelection(pendingPid);", src);
+            // The draw pass logs the clip of the head's arc it draws on a held line.
+            int drawDecide = src.IndexOf("if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,", StringComparison.Ordinal);
+            int drawClip = src.IndexOf("LogForwardArcClipped(fp.memberRecordingId, fp.arcCacheKey, fp.arcIndex, arc,",
+                StringComparison.Ordinal);
+            Assert.True(drawDecide > 0 && drawClip > drawDecide, "drawDecide=" + drawDecide + " drawClip=" + drawClip);
+        }
+
+        /// <summary>
+        /// The mirror of todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7, step 7's purpose
+        /// kept: the head's arc of a map vessel still waits in the draw pass, and a conic whose low
+        /// point is under the ground with no clip this frame (line rule held-underground, the frame
+        /// off the conic) gets it drawn by the forward pass; a conic above the surface or clipped
+        /// leaves it to the stock line.
+        /// </summary>
+        [Fact]
+        public void HeadArcOfAMapVessel_DrawnOnlyWhenTheLineRuleHoldsTheStockLine()
+        {
+            const uint pid = 91_011u;
+            uint pending = GhostTrajectoryPolylineRenderer.DecidePendingCurrentArcPid(pid, 100.0, 200.0, 150.0);
+            Assert.Equal(pid, pending);
+            Assert.False(GhostTrajectoryPolylineRenderer.IsRunArcDecidedAtSelection(pending));
+
+            GhostStockLineRule under = GhostIconPlacement.ResolveLineRule(
+                conicBranch: true, lowPointAboveSurface: false, clipThisFrame: false);
+            Assert.Equal(GhostStockLineRule.HeldUnderground, under);
+            Assert.False(GhostIconPlacement.IsConicAfterLineRule(true, under));
+            GhostStockLineRule above = GhostIconPlacement.ResolveLineRule(true, true, false);
+            GhostStockLineRule clipped = GhostIconPlacement.ResolveLineRule(true, false, true);
+            Assert.True(GhostIconPlacement.IsConicAfterLineRule(true, above));
+            Assert.True(GhostIconPlacement.IsConicAfterLineRule(true, clipped));
+
+            GhostIconPlacement.ResetForTesting();
+            try
+            {
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 30, Mode = GhostIconMode.Placed, LineRule = under,
+                });
+                Assert.True(DrawKeyFromRecord(pending, 30));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 31, Mode = GhostIconMode.Conic, LineRule = above,
+                });
+                Assert.False(DrawKeyFromRecord(pending, 31));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 32, Mode = GhostIconMode.Conic, LineRule = clipped,
+                });
+                Assert.False(DrawKeyFromRecord(pending, 32));
+            }
+            finally
+            {
+                GhostIconPlacement.ResetForTesting();
+            }
+        }
+
+        /// <summary>
+        /// catches (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7): the pending pid and the
+        /// decide-time count. Only the head's arc of a member with a map vessel waits on the draw
+        /// pass; an arc ahead, and the head's arc of a member with no map vessel (pid 0 at
+        /// selection), are run arcs decided at selection.
+        /// </summary>
+        [Theory]
+        [InlineData(42u, 100.0, 200.0, 150.0, 42u, false)]
+        [InlineData(42u, 100.0, 200.0, 100.0, 42u, false)]
+        [InlineData(42u, 200.0, 300.0, 150.0, 0u, true)]
+        [InlineData(42u, 100.0, 200.0, 200.0, 0u, true)]
+        [InlineData(0u, 100.0, 200.0, 150.0, 0u, true)]
+        public void DecidePendingCurrentArcPid_OnlyTheHeadsArcOfAMapVesselWaits(
+            uint currentArcPid, double start, double end, double head, uint expectedPid, bool decidedAtSelection)
+        {
+            uint pending = GhostTrajectoryPolylineRenderer.DecidePendingCurrentArcPid(currentArcPid, start, end, head);
+            Assert.Equal(expectedPid, pending);
+            Assert.Equal(decidedAtSelection, GhostTrajectoryPolylineRenderer.IsRunArcDecidedAtSelection(pending));
         }
 
         private static string RepoRootForGates()

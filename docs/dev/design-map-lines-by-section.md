@@ -1302,7 +1302,9 @@ All on the existing map tags, InvariantCulture where a test reads them.
   5 s per leg). FRM-2 pins `Arc full stay:`; V1-map-dwell-mun-orbit pins `clipFrom=head` (7.3).
 - As built (step 7, tag `GhostMap`, InvariantCulture, composed, built only on a frame that
   prints): `Forward arc clipped: rec= key= arc= from=<first drawn sample's UT, F1> drawStart= m=`
-  (every 2 s per recording) for a forward arc drawn from the head; `Stay ellipse drawn: rec=
+  (every 2 s per recording) for a forward arc drawn from the head (the head's own arc of a map
+  vessel logs it from the draw pass, only on a frame the stock line is held, and is not counted
+  in `runArcs+=`: todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7); `Stay ellipse drawn: rec=
   group= piece= tier=stored reason=<no-map-vessel|traced-stretch|stock-not-live>` (every 5 s per
   recording); `Stay ellipse refused: rec= group= reason=<measured-only|no-elements>`, with
   ` measured=<why>` after a refused measured orbit (every 5 s);
