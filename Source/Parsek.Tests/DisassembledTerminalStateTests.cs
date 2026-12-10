@@ -899,7 +899,7 @@ namespace Parsek.Tests
             // destroy refresh cannot know why the vessel died), so applying it would
             // replace the verdict stamped at the synchronous seam.
             Assert.Equal(expected, ParsekFlight.ShouldApplyFinalizationCacheOnDeferredDestruction(
-                isPhantomCrash, disassembled, hasBackgroundRecorder));
+                isPhantomCrash, disassembled, false, hasBackgroundRecorder));
         }
 
         [Theory]
@@ -914,7 +914,7 @@ namespace Parsek.Tests
             // ApplyTerminalDestruction stamps Destroyed and sets VesselDestroyed, so
             // reaching it for a pocket would undo BOTH halves of the stamp's contract.
             Assert.Equal(expected, ParsekFlight.ShouldApplyTerminalDestructionOnDeferredDestruction(
-                isPhantomCrash, disassembled, cacheApplied));
+                isPhantomCrash, disassembled, false, cacheApplied));
         }
 
         // ---------------------------------------------------------------
