@@ -960,6 +960,12 @@ namespace Parsek
 
         private void HandleRecordingsDefocus(IReadOnlyList<Recording> committed)
         {
+            // A rewatch puts the save back when it ends: an edit open when one starts is
+            // dropped uncommitted. Layout pass only (the first of a frame), so the editor's
+            // disappearance changes no control count between this frame's passes.
+            if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
+                CancelEditsForRewatch();
+
             // Click outside active rename field -> commit and close
             if (Event.current.type == EventType.MouseDown &&
                 (renamingRecordingId != null || renamingGroup != null))
@@ -1026,11 +1032,40 @@ namespace Parsek
         private static readonly Dictionary<string, string> slotCanInvokeLastStateKey =
             new Dictionary<string, string>();
 
+        /// <summary>
+        /// Drops every open editor of this window uncommitted (a rewatch started while one
+        /// was open; its save is put back when it ends). Writes private fields only.
+        /// </summary>
+        internal void CancelEditsForRewatch()
+        {
+            if (renamingRecordingId != null)
+            {
+                RewatchEditLock.LogCancelled("recording-rename");
+                renamingRecordingId = null;
+                activeRenameRect = default;
+            }
+            if (renamingGroup != null)
+            {
+                RewatchEditLock.LogCancelled("recordings-group-rename");
+                renamingGroup = null;
+                activeRenameRect = default;
+            }
+            if (loopPeriodFocusedRi >= 0)
+            {
+                RewatchEditLock.LogCancelled("recording-loop-period");
+                loopPeriodFocusedRi = -1;
+                loopPeriodEditRect = default;
+            }
+        }
+
         private void CommitRecordingRename(IReadOnlyList<Recording> committed)
         {
             string id = renamingRecordingId;
             renamingRecordingId = null;
             activeRenameRect = default;
+            // An edit left open when a rewatch started is cancelled, never committed.
+            if (RewatchEditLock.RefuseEdit("recording-rename"))
+                return;
             int ri = RecordingStore.IndexOfRecordingId(committed, id);
             if (ri < 0)
             {
@@ -1049,6 +1084,9 @@ namespace Parsek
             string newName = renamingGroupText.Trim();
             renamingGroup = null;
             activeRenameRect = default;
+            // An edit left open when a rewatch started is cancelled, never committed.
+            if (RewatchEditLock.RefuseEdit("recordings-group-rename"))
+                return;
 
             if (string.IsNullOrEmpty(newName) || newName == oldName) return;
 

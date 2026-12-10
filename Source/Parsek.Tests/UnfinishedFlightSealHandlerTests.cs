@@ -80,6 +80,41 @@ namespace Parsek.Tests
             return scenario;
         }
 
+        // catches: the Seal confirm dialog's own button sealing during a Mission Rewatch,
+        // where the save folder is put back at the end and the seal would be lost.
+        [Fact]
+        public void TrySeal_RefusedWhileARewatchRuns_WritesNothing()
+        {
+            var rec = Rec("rec_probe");
+            RecordingStore.AddRecordingWithTreeForTesting(rec, "tree_1");
+            var rp = new RewindPoint
+            {
+                RewindPointId = "rp_1",
+                BranchPointId = "bp_1",
+                FocusSlotIndex = 0,
+                ChildSlots = new List<ChildSlot> { Slot(0, "rec_focus"), Slot(1, "rec_probe") }
+            };
+            var scenario = InstallScenario(rp);
+            int versionBefore = scenario.SupersedeStateVersion;
+            Func<bool> prior = RewatchHooks.IsRunning;
+            RewatchHooks.IsRunning = () => true;
+            try
+            {
+                bool ok = UnfinishedFlightSealHandler.TrySeal(rec, out string reason);
+
+                Assert.False(ok);
+                Assert.Equal("rewatch-running", reason);
+                Assert.Equal(MergeState.CommittedProvisional, rec.MergeState);
+                Assert.Equal(versionBefore, scenario.SupersedeStateVersion);
+                Assert.Contains(logLines, l => l.Contains("[UnfinishedFlights]")
+                    && l.Contains("Seal refused rec=rec_probe reason=rewatch-running"));
+            }
+            finally
+            {
+                RewatchHooks.IsRunning = prior;
+            }
+        }
+
         [Fact]
         public void TrySeal_FlipsSlotTipToImmutable_BumpsStateVersion_Logs()
         {

@@ -736,7 +736,8 @@ namespace Parsek.Tests
                 Assert.Equal(1, Regex.Matches(body, @"GUILayout\.Width\(stepperValueWidth\)").Count);
                 Assert.Equal(2, Regex.Matches(body,
                     @"GUI\.skin\.button,\s*GUILayout\.Width\(LogisticsRoutePresentation\.StepperButtonWidth\)").Count);
-                Assert.Equal(4, Regex.Matches(body, @"GUILayout\.(Label|Button)\(").Count);
+                // A "+" stepper draws through the rewatch edit lock's Button wrapper.
+                Assert.Equal(4, Regex.Matches(body, @"\b(GUILayout|RewatchEditLock)\.(Label|Button)\(").Count);
                 Assert.DoesNotMatch(@"GUILayout\.Width\(\s*\d", body);
                 Assert.Contains("GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight))", body);
             }
@@ -781,10 +782,13 @@ namespace Parsek.Tests
                 @"string\s+reason\s*=\s*LogisticsRoutePresentation\.UpdatePartsDisabledReason\(\s*route\s*\)\s*;");
             Match liveDecl = Regex.Match(update,
                 @"bool\s+live\s*=\s*string\.IsNullOrEmpty\(\s*reason\s*\)\s*;");
-            Match greys = Regex.Match(update, @"GUI\.enabled\s*=\s*live\s*;");
+            // A running Mission Rewatch greys it too, its reason first, and the click refuses
+            // through the edit lock (design-mission-rewatch.md 12 item 11).
+            Match greys = Regex.Match(update, @"GUI\.enabled\s*=\s*live\s*&&\s*!rewatchLocked\s*;");
             Match carries = Regex.Match(update,
-                @"DisabledHoverEcho\.CarryLastControl\(\s*live\s*,\s*reason\s*\)");
-            Match guard = Regex.Match(update, @"if\s*\(\s*clicked\s*&&\s*live\s*\)\s*\{");
+                @"DisabledHoverEcho\.CarryLastControl\(\s*live\s*&&\s*!rewatchLocked\s*,\s*RewatchEditLock\.ReasonFirst\(\s*rewatchLocked\s*,\s*reason\s*\)\s*\)");
+            Match guard = Regex.Match(update,
+                @"if\s*\(\s*clicked\s*&&\s*live\s*&&\s*!RewatchEditLock\.RefuseEdit\([^)]*\)\s*\)\s*\{");
             Assert.True(reasonDecl.Success && liveDecl.Success && greys.Success && carries.Success && guard.Success,
                 "LogisticsWindowUI.DrawDetailSlotButton (Update parts): live must be string.IsNullOrEmpty(reason) of "
                 + "UpdatePartsDisabledReason(route), grey the button, carry the reason, and guard the click.");
@@ -895,11 +899,12 @@ namespace Parsek.Tests
             Assert.DoesNotContain("TryResolveEndpoint", row);
 
             string cell = MethodBody(prepared, "DrawCandidateInteractCell", file);
-            Assert.Equal(2, Regex.Matches(cell, @"GUILayout\.Button\(").Count);
+            // Both draw through the rewatch edit lock's Button wrapper (greyed in a rewatch).
+            Assert.Equal(2, Regex.Matches(cell, @"\b(GUILayout|RewatchEditLock)\.Button\(").Count);
             Assert.Equal(2, Regex.Matches(cell, @"GUILayout\.Width\(single\)").Count);
             Assert.Contains("float single = InteractSingleWidth", cell);
             Assert.Contains("GUILayout.BeginVertical(GUILayout.Width(interactColumnWidth))", cell);
-            Assert.DoesNotMatch(@"\bif\s*\((?!GUILayout\.Button)", cell);
+            Assert.DoesNotMatch(@"\bif\s*\((?!GUILayout\.Button|RewatchEditLock\.Button)", cell);
             int create = cell.IndexOf("CreateRouteButtonLabel", StringComparison.Ordinal);
             int dismiss = cell.IndexOf("DismissButtonLabel", StringComparison.Ordinal);
             Assert.True(create > 0 && dismiss > create,
