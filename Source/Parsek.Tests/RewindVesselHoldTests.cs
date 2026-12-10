@@ -296,8 +296,8 @@ namespace Parsek.Tests
             Assert.Contains("ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(\n                changeClaims, spaceObjectGuidByPid);",
                 scenario);
             // The rewind hold and the stock revert hold hand the scan their world's space objects.
-            Assert.Contains("ReadVesselCrews(protoVessels), CollectSpaceObjectGuids(protoVessels), rewindUT,", scenario);
-            Assert.Contains("CollectSpaceObjectGuids(protoVessels), cutoffUT,", scenario);
+            Assert.Contains("ReadVesselCrews(protoVessels), CollectSpaceObjectGuids(protoVessels),\n                CollectRootPartWitnesses(protoVessels), rewindUT,", scenario);
+            Assert.Contains("CollectSpaceObjectGuids(protoVessels), CollectRootPartWitnesses(protoVessels),\n                cutoffUT,", scenario);
             string invoke = ReadSourceFile("Rewind/RewindInvoker.StripActivate.cs");
             Assert.Contains("ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(\n                changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));",
                 invoke.Replace("\r\n", "\n"));
