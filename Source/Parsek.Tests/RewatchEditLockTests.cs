@@ -356,8 +356,10 @@ namespace Parsek.Tests
         }
 
         // Every draw method that draws a per-save edit control greys it through the lock, and
-        // every commit / handler / dialog callback behind one refuses through it. A new edit
-        // control in one of these methods is covered; a new method is not, so list it here.
+        // every commit / handler / dialog callback behind one refuses through it. Each row proves
+        // only that its method reads the lock once: a method holding several locked controls
+        // stays green if one of them loses its lock, and a new method is not covered at all,
+        // so a new edit control needs its own row here (or a handler cell above).
         public static IEnumerable<object[]> GatedMethods()
         {
             // (file, signature, token the body must contain)
