@@ -559,6 +559,14 @@ namespace Parsek
                 return;
             }
 
+            // Step 9a: what the rewind point's quicksave knew (its own PARSEK node, before step 9b
+            // splices the live one into it), for the landed load's restored-world reconcile
+            // (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE). A test load hook loads no game.
+            ParsekScenario.ParkRestoredWorldSaveInventory(
+                loadGameHook != null ? null : ReadCurrentGameParsekScenarioNode(),
+                RewindSpawnScope.RestoredWorldContextDiscardReFly,
+                marker?.TreeId);
+
             // Step 9b: the scene this discard opens (SpaceCenterMain.Start / EditorDriver.Start)
             // reloads persistent.sfs, not HighLogic.CurrentGame, and every flight start
             // (FlightDriver.PostInit, an F9 included) rewrote that file during the session. Write
@@ -852,6 +860,13 @@ namespace Parsek
                     $"{ex.GetType().Name}: {ex.Message} - the scene will reload the session's last persistent.sfs");
                 return false;
             }
+        }
+
+        /// <summary>The stored ParsekScenario node of the current game, or null. Kept out of line so a test that never loads a game never touches HighLogic.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static ConfigNode ReadCurrentGameParsekScenarioNode()
+        {
+            return FindParsekScenarioProtoNode(HighLogic.CurrentGame);
         }
 
         /// <summary>The stored ParsekScenario node of <paramref name="game"/>, or null.</summary>

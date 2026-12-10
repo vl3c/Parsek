@@ -256,9 +256,14 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Rewind]")
                 && l.Contains("Rewind materialize: bring back 'Minmus 7 - CL2 Lander' (id=lander-head)")
                 && l.Contains("chainMembersLatched=1"));
-            Assert.Contains(logLines, l => l.Contains("[Rewind]") && l.Contains("Rewind materialize plan:")
-                && l.Contains("keptPresent=1") && l.Contains("materializedHolders=2")
-                && l.Contains("companionsLatched=1"));
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Rewind materialize: re-plant flags of 'Bill Kerman' (id=kerbal) flagEvents=1"));
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Restored-world reconcile (plain-rewind): landingUT=")
+                && l.Contains("keptPresent=1") && l.Contains("materializeSpawnedHolder=2")
+                && l.Contains("materializeOriginal=0") && l.Contains("latchFlags=1")
+                && l.Contains("chainMembersLatched=1") && l.Contains("mirrorLogged=0")
+                && l.Contains("latchTotal=4"));
             Assert.Contains(logLines, l => l.Contains("[Rewind]")
                 && l.Contains("OnLoad: rewind materialize latched 4 of 4 recording(s)"));
         }
@@ -282,7 +287,7 @@ namespace Parsek.Tests
 
             Assert.Contains("goob", RewindContext.RewindHistoricalSpawnKeepRecordingIds);
             Assert.Null(RewindContext.RewindMaterializeRecordingIds);
-            Assert.Contains(logLines, l => l.Contains("Rewind materialize plan: skipped (rewind save has no Parsek scenario)"));
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (plain-rewind): skipped (restored save has no Parsek scenario)"));
         }
 
         // ---- The plan over the scope ----
@@ -437,86 +442,356 @@ namespace Parsek.Tests
                 RewindSpawnScope.ClassifyKeptHolder(Holder(), inv2, null, null, null));
         }
 
-        // ---- ClassifyCompanion / IsEndSpawnRefusedRegardless ----
+        // ---- Item 2: the original craft (no spawn claim) and the plain rewind plan ----
 
         [Fact]
-        public void ClassifyCompanion_FlagPlanterThatBoarded_Latched()
+        public void Plan_OriginalWithoutSpawnClaim_IsBroughtBack()
         {
-            var kerbal = Rec("k", "Bill Kerman", "t", 100, 200, MinmusKerbalPid);
-            kerbal.TerminalStateValue = TerminalState.Boarded;
-            kerbal.FlagEvents.Add(Flag("Minmus Hills", 150));
-            var all = new List<Recording> { kerbal };
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.Latch,
-                RewindSpawnScope.ClassifyCompanion(kerbal, all, 1000, Inventory(true), null, out string reason));
-            Assert.Contains("ended+flags", reason);
-            Assert.Contains("terminal Boarded", reason);
+            // The play test's Minmus 8 lander and the deployed-science ground parts: flown after
+            // the save at an earlier game time, ended Landed, never a Parsek spawn (no claim).
+            BuildShape();
+            var rover = Rec("rover", "Minmus 8 - CL2 Lander", "treeRover", 27200000, 27300000, 2001u,
+                "aaaaaaaa00000000aaaaaaaa00002001");
+            rover.TerminalStateValue = TerminalState.Landed;
+            Commit(Tree("treeRover", rover));
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(RecordingStore.CollectAllCommittedRecordings(), AdjustedUT);
+            var plan = Plan(scope, Inventory(true, "old-station"));
+
+            Assert.Contains("rover", plan.LatchRecordingIds);
+            Assert.Contains("rover", plan.MaterializedOriginalIds);
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Rewind materialize: bring back original 'Minmus 8 - CL2 Lander' (id=rover) vesselPid=2001 ended Landed"));
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (plain-rewind):")
+                && l.Contains("materializeOriginal=1"));
         }
 
         [Fact]
-        public void ClassifyCompanion_Mirrors()
+        public void Plan_OriginalTheSaveHolds_NeverDuplicated()
+        {
+            BuildShape();
+            var rover = Rec("rover", "Rover", "treeRover", 27200000, 27300000, 2001u, "aaaaaaaa00000000aaaaaaaa00002001");
+            rover.TerminalStateValue = TerminalState.Landed;
+            Commit(Tree("treeRover", rover));
+            var inv = Inventory(true, "old-station");
+            inv.Vessels.Add((2001u, "aaaaaaaa00000000aaaaaaaa00002001"));
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(RecordingStore.CollectAllCommittedRecordings(), AdjustedUT);
+            var plan = Plan(scope, inv);
+
+            Assert.DoesNotContain("rover", plan.LatchRecordingIds);
+            Assert.Equal(1, plan.SkippedPresent);
+            Assert.Contains(logLines, l => l.Contains("Rewind materialize: leave 'Rover' (id=rover) SkippedPresent"));
+        }
+
+        [Fact]
+        public void Plan_ItemNine_OutcomeIndependentOfTheSessionLatch()
+        {
+            // The same history decided once with nothing latched and once with every recording
+            // latched earlier in the session: each ends up replaying, nothing kept stale.
+            foreach (bool preLatched in new[] { false, true })
+            {
+                RecordingStore.ResetForTesting();
+                PlaybackScopeTracker.ResetForTesting();
+                Shape s = BuildShape();
+                var rover = Rec("rover", "Rover", "treeRover", 27200000, 27300000, 2001u);
+                rover.TerminalStateValue = TerminalState.Landed;
+                Commit(Tree("treeRover", rover));
+                if (preLatched)
+                    PlaybackScopeTracker.LatchForRewindMaterialize(
+                        new[] { "goob", "lander-head", "lander-tip", "kerbal", "rover" });
+
+                var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(RecordingStore.CollectAllCommittedRecordings(), AdjustedUT);
+                var plan = Plan(scope, Inventory(true, "old-station"));
+                RewindLauncher.ResetAllPlaybackState(scope.KeptHolderRecordingIds);
+                ParsekScenario.LatchRewindMaterializedHistory(plan.LatchRecordingIds);
+
+                double now = AdjustedUT + 1.0;
+                foreach (Recording r in new[] { s.Goob, s.LanderHead, s.LanderTip, s.Kerbal, rover })
+                {
+                    Assert.False(Historical(r, now), r.RecordingId + " preLatched=" + preLatched);
+                    Assert.DoesNotContain(r.RecordingId, scope.KeptHolderRecordingIds);
+                }
+                Assert.False(s.Goob.VesselSpawned);
+                Assert.True(s.OldStation.VesselSpawned);
+            }
+        }
+
+        // ---- ClassifyUnknownHistory ----
+
+        private static RewindSpawnScope.UnknownHistoryVerdict Classify(
+            Recording rec, RewindSpawnScope.RewindSaveInventory inv, out string reason,
+            List<Recording> all = null, ICollection<string> inactive = null,
+            Func<Recording, bool> recovered = null, Func<Recording, bool> terminated = null,
+            double landingUT = 1000)
+        {
+            return RewindSpawnScope.ClassifyUnknownHistory(
+                rec, all ?? new List<Recording> { rec }, landingUT, inv, inactive, recovered, terminated, out reason);
+        }
+
+        private static Recording Ended(string id, TerminalState? terminal, uint pid = 90u, string guid = null,
+            double startUT = 100, double endUT = 200)
+        {
+            var r = Rec(id, "Craft " + id, "t-" + id, startUT, endUT, pid, guid);
+            r.TerminalStateValue = terminal;
+            return r;
+        }
+
+        [Fact]
+        public void ClassifyUnknownHistory_EachVerdict()
         {
             var inv = Inventory(true, "known");
-            var kerbal = Rec("k", "Bill Kerman", "t", 100, 200, MinmusKerbalPid);
-            kerbal.TerminalStateValue = TerminalState.Boarded;
-            kerbal.FlagEvents.Add(Flag("Minmus Hills", 150));
-            var all = new List<Recording> { kerbal };
+            string reason;
 
-            // Replays anyway (the landing UT is before its start).
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.NotCandidate,
-                RewindSpawnScope.ClassifyCompanion(kerbal, all, 50, inv, null, out _));
-            // Known to the save: its flags are the save's own.
-            var known = Rec("known", "Val Kerman", "t", 100, 200, 77u);
-            known.TerminalStateValue = TerminalState.Boarded;
-            known.FlagEvents.Add(Flag("Old Flag", 150));
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.NotCandidate,
-                RewindSpawnScope.ClassifyCompanion(known, all, 1000, inv, null, out _));
-            // Inactive.
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.NotCandidate,
-                RewindSpawnScope.ClassifyCompanion(kerbal, all, 1000, inv, new HashSet<string> { "k" }, out _));
-            // Ended with nothing left to show.
-            var plain = Rec("plain", "Debris", "t", 100, 200, 78u);
-            plain.TerminalStateValue = TerminalState.Destroyed;
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.NotCandidate,
-                RewindSpawnScope.ClassifyCompanion(plain, all, 1000, inv, null, out _));
-            // A holder is decided by the holder rule.
-            var holder = Holder();
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.NotCandidate,
-                RewindSpawnScope.ClassifyCompanion(holder, all, 1000, inv, null, out _));
-            // Its vessel is in the save.
-            var present = Rec("present", "Probodobodyne Station", "t", 100, 2000, OldStationPid, OldStationGuid);
-            present.TerminalStateValue = TerminalState.Docked;
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.NotCandidate,
-                RewindSpawnScope.ClassifyCompanion(present, all, 1000, inv, null, out _));
-            // No inventory.
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.NotCandidate,
-                RewindSpawnScope.ClassifyCompanion(kerbal, all, 1000, null, null, out _));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.MaterializeOriginal,
+                Classify(Ended("orig", TerminalState.Landed), inv, out reason));
+            Assert.Equal("ended Landed", reason);
+
+            var holder = Ended("holder", TerminalState.Orbiting, 91u);
+            Stamp(holder, 91u);
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.MaterializeSpawnedHolder,
+                Classify(holder, inv, out reason));
+
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.LatchSpanning,
+                Classify(Ended("span", TerminalState.Landed, endUT: 5000), inv, out reason));
+            Assert.Equal("under-way", reason);
+
+            var kerbal = Ended("kerbal", TerminalState.Boarded);
+            kerbal.FlagEvents.Add(Flag("Hills", 150));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.LatchFlags, Classify(kerbal, inv, out reason));
+            Assert.Equal("ended+flags (terminal Boarded)", reason);
+
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedPresent,
+                Classify(Ended("present", TerminalState.Landed, OldStationPid, OldStationGuid), inv, out reason));
+
+            var chained = Ended("chained", TerminalState.Landed, 92u);
+            chained.ChainId = "c1";
+            inv.KnownChainKeys.Add(RewindSpawnScope.RewindSaveInventory.ChainKey("t-chained", "c1", 92u));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedKnownChain, Classify(chained, inv, out reason));
+
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedRecoveredOrTerminated,
+                Classify(Ended("rec", TerminalState.Recovered), inv, out reason));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedRecoveredOrTerminated,
+                Classify(Ended("ledgerRec", TerminalState.Landed), inv, out reason, recovered: r => true));
+            Assert.Equal("ended (recovered (ledger row))", reason);
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedRecoveredOrTerminated,
+                Classify(Ended("term", TerminalState.Orbiting), inv, out reason, terminated: r => true));
+            var gone = Ended("gone", TerminalState.Landed);
+            gone.VesselDestroyed = true;
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedRecoveredOrTerminated,
+                Classify(gone, inv, out reason));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.SkippedRecoveredOrTerminated,
+                Classify(Ended("boom", TerminalState.Destroyed), inv, out reason));
+
+            // Recovered after planting a flag: the flag comes back, the vessel does not.
+            var plantedThenRecovered = Ended("pr", TerminalState.Landed);
+            plantedThenRecovered.FlagEvents.Add(Flag("Pad", 150));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.LatchFlags,
+                Classify(plantedThenRecovered, inv, out reason, recovered: r => true));
+
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NothingToRestore,
+                Classify(Ended("unfinal", null), inv, out reason));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NothingToRestore,
+                Classify(Ended("docked", TerminalState.Docked), inv, out reason));
         }
 
         [Fact]
-        public void ClassifyCompanion_SpawnableWithoutClaim_IsSpawnRisk()
+        public void ClassifyUnknownHistory_NotCandidates()
         {
-            // A spawnable leaf with no spawn claim: its vessel may have died after its end. A
-            // latch would spawn it again, so it is left alone.
-            var leaf = Rec("leaf", "Rover", "t", 100, 2000, 79u);
-            leaf.TerminalStateValue = TerminalState.Landed;
-            var all = new List<Recording> { leaf };
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.SpawnRisk,
-                RewindSpawnScope.ClassifyCompanion(leaf, all, 1000, Inventory(true), null, out string reason));
-            Assert.Equal("end spawn not refused without a claim", reason);
+            var inv = Inventory(true, "known");
+            string reason;
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NotCandidate,
+                Classify(Ended("known", TerminalState.Landed), inv, out reason));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NotCandidate,
+                Classify(Ended("x", TerminalState.Landed), inv, out reason, inactive: new HashSet<string> { "x" }));
+            // Starts after the landing UT: it replays on its own.
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NotCandidate,
+                Classify(Ended("x", TerminalState.Landed), inv, out reason, landingUT: 50));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NotCandidate,
+                Classify(Ended("x", TerminalState.Landed), null, out reason));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NotCandidate,
+                Classify(Ended("x", TerminalState.Landed), Inventory(false), out reason));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.NotCandidate,
+                Classify(Ended("x", TerminalState.Landed), inv, out reason, landingUT: double.NaN));
         }
 
         [Fact]
-        public void ClassifyCompanion_UnderWayMidChain_Latched()
+        public void ClassifyUnknownHistory_SameBakedPidOtherLaunch_IsNotPresent()
         {
-            var head = Rec("head", "Lander", "t", 100, 2000, 80u, null, "c", 0);
-            var tip = Rec("tip", "Lander", "t", 2000, 3000, 80u, null, "c", 1);
-            tip.TerminalStateValue = TerminalState.Landed;
-            var all = new List<Recording> { head, tip };
-            Assert.Equal(RewindSpawnScope.CompanionVerdict.Latch,
-                RewindSpawnScope.ClassifyCompanion(head, all, 1000, Inventory(true), null, out string reason));
-            Assert.Contains("under-way", reason);
-            Assert.Contains("chain mid-segment", reason);
+            var inv = Inventory(true);
+            inv.Vessels.Add((93u, "bbbbbbbb00000000bbbbbbbb00000093"));
+            Assert.Equal(RewindSpawnScope.UnknownHistoryVerdict.MaterializeOriginal,
+                Classify(Ended("relaunch", TerminalState.Landed, 93u, "aaaaaaaa00000000aaaaaaaa00000093"), inv, out _));
         }
+
+        [Fact]
+        public void ClassifyUnknownHistory_IgnoresTheSessionLatch()
+        {
+            var inv = Inventory(true);
+            var r = Ended("orig", TerminalState.Landed);
+            var before = Classify(r, inv, out _);
+            PlaybackScopeTracker.LatchForRewindMaterialize(new[] { "orig" });
+            Assert.Equal(before, Classify(r, inv, out _));
+            Assert.True(RewindSpawnScope.IsHistoricalAtLanding(r, 1000));
+            Assert.False(RewindSpawnScope.IsHistoricalAtLanding(r, 101));   // inside the tolerance
+            Assert.False(RewindSpawnScope.IsHistoricalAtLanding(r, double.NaN));
+        }
+
+        // ---- Item 5: the mirror, log only ----
+
+        [Fact]
+        public void Mirror_LogsAVesselCommittedHistorySaysLeft_RemovesNothing()
+        {
+            var inv = Inventory(true, "known");
+            const string g = "cccccccc00000000cccccccc00000094";
+            var recovered = Ended("left", TerminalState.Recovered, 94u, g);
+            var docked = Ended("dockedAway", TerminalState.Docked, 95u, "cccccccc00000000cccccccc00000095");
+            var unknownGuid = Ended("noGuid", TerminalState.Recovered, 96u);
+            var known = Ended("known", TerminalState.Recovered, 97u, "cccccccc00000000cccccccc00000097");
+            var later = Ended("later", TerminalState.Recovered, 98u, "cccccccc00000000cccccccc00000098", endUT: 5000);
+            var all = new List<Recording> { recovered, docked, unknownGuid, known, later };
+            var world = new List<(uint pid, string guid)>
+            {
+                (94u, g), (95u, "cccccccc00000000cccccccc00000095"), (96u, "cccccccc00000000cccccccc00000096"),
+                (97u, "cccccccc00000000cccccccc00000097"), (98u, "cccccccc00000000cccccccc00000098"),
+            };
+
+            int logged = RewindSpawnScope.LogRestoredWorldMirror(world, all, 1000, inv, null, null, null);
+
+            Assert.Equal(2, logged);
+            Assert.Equal(5, world.Count);
+            Assert.Contains(logLines, l => l.Contains("[Rewind]") && l.Contains("Rewind materialize mirror: vessel pid=94")
+                && l.Contains("ended recovered") && l.Contains("kept (log only)"));
+            Assert.Contains(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=95") && l.Contains("ended docked away"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=96"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=97"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=98"));
+
+            Assert.Equal("terminated (ledger row)", RewindSpawnScope.ClassifyMirrorEnding(
+                Ended("t", TerminalState.Orbiting), new List<Recording>(), 1000, inv, null, null, r => true));
+            Assert.Null(RewindSpawnScope.ClassifyMirrorEnding(
+                Ended("o", TerminalState.Orbiting), new List<Recording>(), 1000, inv, null, null, null));
+        }
+
+        // ---- Item 3: the rewind-point flavour (Re-Fly start, Discard Re-fly) ----
+
+        [Fact]
+        public void RestoredWorldPlan_ReFlyStart_LeavesTheSessionTree_DecidesTheRest()
+        {
+            var inv = Inventory(true, "known");
+            var holder = Ended("holder", TerminalState.Orbiting, 91u, "dddddddd00000000dddddddd00000091");
+            Stamp(holder, 91u);
+            var orig = Ended("orig", TerminalState.Landed);
+            var session = Ended("session", TerminalState.Landed);
+            session.TreeId = "sessionTree";
+            var all = new List<Recording> { holder, orig, session };
+
+            var plan = RewindSpawnScope.ResolveRestoredWorldPlan(
+                all, 1000, inv, inv.Vessels, null, null, null, "sessionTree",
+                RewindSpawnScope.RestoredWorldContextReFlyStart);
+
+            Assert.Contains("holder", plan.MaterializedHolderIds);
+            Assert.Contains("orig", plan.MaterializedOriginalIds);
+            Assert.DoesNotContain("session", plan.LatchRecordingIds);
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (refly-start): 1 recording(s) of the Re-Fly session's tree sessionTree left to the session"));
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (refly-start): landingUT=1000.0")
+                && l.Contains("materializeOriginal=1") && l.Contains("materializeSpawnedHolder=1") && l.Contains("latchTotal=2"));
+        }
+
+        [Fact]
+        public void ReconcileRestoredWorld_ResetsTheAbsentHolder_LatchesThePlan()
+        {
+            var holder = Ended("holder", TerminalState.Orbiting, 91u, "dddddddd00000000dddddddd00000091");
+            Stamp(holder, 91u);
+            var orig = Ended("orig", TerminalState.Landed);
+            var known = Ended("known", TerminalState.Landed, 99u);
+            Stamp(known, 99u);
+            var all = new List<Recording> { holder, orig, known };
+            var inv = RewindSpawnScope.RewindSaveInventory.FromScenarioNode(
+                ConfigNode.Parse("SCENARIO\n{\n  name = ParsekScenario\n  RECORDING_TREE\n  {\n    id = t-known\n" +
+                    "    RECORDING\n    {\n      recordingId = known\n    }\n  }\n}\n").GetNode("SCENARIO"), null);
+            var saveVessels = new List<(uint pid, string guid)> { (OldStationPid, OldStationGuid) };
+
+            var plan = ParsekScenario.ReconcileRestoredWorld(
+                all, inv, saveVessels, saveVessels, 1000, null,
+                RewindSpawnScope.RestoredWorldContextDiscardReFly, null, null, null);
+
+            Assert.Equal(2, plan.LatchRecordingIds.Count);
+            Assert.False(holder.VesselSpawned);
+            Assert.Equal(0u, holder.SpawnedVesselPersistentId);
+            Assert.True(known.VesselSpawned);   // known to the save: untouched
+            Assert.True(PlaybackScopeTracker.IsInReplayScope("holder"));
+            Assert.True(PlaybackScopeTracker.IsInReplayScope("orig"));
+            Assert.Single(inv.Vessels);
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (discard-refly): reset spawn state of 'Craft holder' (id=holder) pid=91"));
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (discard-refly): latched 2 of 2 recording(s) into replay scope"));
+        }
+
+        [Fact]
+        public void ReconcileRestoredWorld_NoInventory_LogsSkip()
+        {
+            var orig = Ended("orig", TerminalState.Landed);
+            var plan = ParsekScenario.ReconcileRestoredWorld(
+                new List<Recording> { orig }, null, null, null, 1000, null,
+                RewindSpawnScope.RestoredWorldContextReFlyStart, null, null, null);
+            Assert.Empty(plan.LatchRecordingIds);
+            Assert.False(PlaybackScopeTracker.IsInReplayScope("orig"));
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (refly-start): skipped (no restored save inventory)"));
+        }
+
+        [Fact]
+        public void PendingRestoredWorldInventory_TakenOnce_OtherContextDropped()
+        {
+            ParsekScenario.ParkRestoredWorldSaveInventory(
+                ConfigNode.Parse("SCENARIO\n{\n  name = ParsekScenario\n}\n").GetNode("SCENARIO"),
+                RewindSpawnScope.RestoredWorldContextDiscardReFly, "tree1");
+            Assert.Null(RewindContext.TakePendingRestoredWorldInventory(
+                RewindSpawnScope.RestoredWorldContextReFlyStart, out string exempt));
+            Assert.Null(exempt);
+            Assert.Contains(logLines, l => l.Contains("TakePendingRestoredWorldInventory: dropped an inventory parked for discard-refly"));
+
+            ParsekScenario.ParkRestoredWorldSaveInventory(
+                ConfigNode.Parse("SCENARIO\n{\n  name = ParsekScenario\n}\n").GetNode("SCENARIO"),
+                RewindSpawnScope.RestoredWorldContextDiscardReFly, "tree1");
+            var inv = RewindContext.TakePendingRestoredWorldInventory(
+                RewindSpawnScope.RestoredWorldContextDiscardReFly, out exempt);
+            Assert.NotNull(inv);
+            Assert.True(inv.HasParsekScenario);
+            Assert.Equal("tree1", exempt);
+            Assert.Null(RewindContext.TakePendingRestoredWorldInventory(
+                RewindSpawnScope.RestoredWorldContextDiscardReFly, out _));
+
+            ParsekScenario.ParkRestoredWorldSaveInventory(null, RewindSpawnScope.RestoredWorldContextReFlyStart, null);
+            var none = RewindContext.TakePendingRestoredWorldInventory(RewindSpawnScope.RestoredWorldContextReFlyStart, out _);
+            Assert.False(none.HasParsekScenario);
+        }
+
+        [Fact]
+        public void Inventory_ChainKeys_FromTreesAndScenarioNode()
+        {
+            ConfigNode scenario = ConfigNode.Parse(
+                "SCENARIO\n{\n  name = ParsekScenario\n" +
+                "  RECORDING_TREE\n  {\n    id = t1\n" +
+                "    RECORDING\n    {\n      recordingId = r1\n      chainId = c1\n      vesselPersistentId = 55\n    }\n" +
+                "    RECORDING\n    {\n      recordingId = r2\n      treeId = t9\n      chainId = c2\n      vesselPersistentId = 56\n    }\n" +
+                "    RECORDING\n    {\n      recordingId = r3\n    }\n  }\n}\n").GetNode("SCENARIO");
+            var inv = RewindSpawnScope.RewindSaveInventory.FromScenarioNode(
+                scenario, new[] { (7u, "5493223f-e49b-42b1-8199-8849a9a2aefa") });
+            Assert.True(inv.HasParsekScenario);
+            Assert.Equal(3, inv.KnownRecordingIds.Count);
+            Assert.Equal(2, inv.KnownChainKeys.Count);
+            Assert.True(inv.KnowsChainOf(new Recording { TreeId = "t1", ChainId = "c1", VesselPersistentId = 55u }));
+            Assert.True(inv.KnowsChainOf(new Recording { TreeId = "t9", ChainId = "c2", VesselPersistentId = 56u }));
+            Assert.False(inv.KnowsChainOf(new Recording { TreeId = "t1", ChainId = "c1", VesselPersistentId = 57u }));
+            Assert.False(inv.KnowsChainOf(new Recording { TreeId = "t1" }));
+            Assert.Equal((7u, "5493223fe49b42b181998849a9a2aefa"), inv.Vessels[0]);
+            Assert.Null(RewindSpawnScope.RewindSaveInventory.ChainKey("t", null, 1u));
+
+            var none = RewindSpawnScope.RewindSaveInventory.FromScenarioNode(null, null);
+            Assert.False(none.HasParsekScenario);
+        }
+
+        // ---- IsEndSpawnRefusedRegardless / chain members ----
 
         [Fact]
         public void IsEndSpawnRefusedRegardless_EachGate()

@@ -25,6 +25,9 @@ namespace Parsek
             internal HashSet<string> RewindHistoricalSpawnKeepRecordingIds;
             internal RewindSpawnScope.RewindSaveInventory RewindSaveInventory;
             internal HashSet<string> RewindMaterializeRecordingIds;
+            internal RewindSpawnScope.RewindSaveInventory PendingRestoredWorldInventory;
+            internal string PendingRestoredWorldContext;
+            internal string PendingRestoredWorldExemptTreeId;
             internal IReadOnlyList<Logistics.Route> RewindSaveRoutes;
             internal double RewindSaveClockUT = double.NaN;
             internal double RewindSaveOwnClockUT = double.NaN;
@@ -292,6 +295,49 @@ namespace Parsek
             int count = RewindMaterializeRecordingIds?.Count ?? 0;
             ParsekLog.Verbose("RewindContext",
                 $"SetRewindMaterializeRecordingIds: {count} recording(s)");
+        }
+
+        /// <summary>
+        /// Parks what a rewind point's quicksave knew (its recordings and chains; the vessels are
+        /// added when the world is read) for the restored-world reconcile of the load it starts
+        /// (<paramref name="context"/>: <see cref="RewindSpawnScope.RestoredWorldContextReFlyStart"/>
+        /// or <see cref="RewindSpawnScope.RestoredWorldContextDiscardReFly"/>), with the tree the
+        /// reconcile leaves alone (the Re-Fly session's own). Replaces any parked one.
+        /// </summary>
+        internal static void SetPendingRestoredWorldInventory(
+            RewindSpawnScope.RewindSaveInventory inventory, string context, string exemptTreeId)
+        {
+            state.PendingRestoredWorldInventory = inventory;
+            state.PendingRestoredWorldContext = inventory != null ? context : null;
+            state.PendingRestoredWorldExemptTreeId = inventory != null ? exemptTreeId : null;
+            ParsekLog.Verbose("RewindContext",
+                "SetPendingRestoredWorldInventory: context=" + (context ?? "<none>") +
+                " exemptTree=" + (exemptTreeId ?? "<none>") + " " +
+                (inventory == null ? "none" : inventory.Describe()));
+        }
+
+        /// <summary>
+        /// Takes the parked restored-world inventory for <paramref name="context"/> and clears
+        /// the slot. One parked for another context is dropped (logged) and null returned.
+        /// </summary>
+        internal static RewindSpawnScope.RewindSaveInventory TakePendingRestoredWorldInventory(
+            string context, out string exemptTreeId)
+        {
+            RewindSpawnScope.RewindSaveInventory inventory = state.PendingRestoredWorldInventory;
+            string parkedContext = state.PendingRestoredWorldContext;
+            exemptTreeId = state.PendingRestoredWorldExemptTreeId;
+            state.PendingRestoredWorldInventory = null;
+            state.PendingRestoredWorldContext = null;
+            state.PendingRestoredWorldExemptTreeId = null;
+            if (inventory != null && !string.Equals(parkedContext, context, System.StringComparison.Ordinal))
+            {
+                ParsekLog.Info("RewindContext",
+                    "TakePendingRestoredWorldInventory: dropped an inventory parked for " +
+                    (parkedContext ?? "<none>") + " (asked for " + (context ?? "<none>") + ")");
+                exemptTreeId = null;
+                return null;
+            }
+            return inventory;
         }
 
         /// <summary>

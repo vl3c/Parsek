@@ -675,16 +675,24 @@ namespace Parsek
                 ParsekLog.Warn(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
                     "Discard Re-fly vessel hold skipped: the loaded save's clock is unusable (loadedSaveUT={0}); " +
                     "no vessel of the landed world is held", loadedSaveUT));
+                ReconcileRestoredWorldAfterDiscardReFly(null, cutoffUT);
                 return;
             }
-            int held = ApplyRewindVesselHolds(cutoffUT, RewindHoldSourceDiscardReFly);
-            if (held <= 0)
-                return;
+            // The landed world's vessels before the hold despawns any: what the rewind point held.
             var flightState = HighLogic.CurrentGame?.flightState;
-            if (flightState == null || flightState.protoVessels == null)
-                return;
-            ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(flightState.protoVessels), recordings);
-            CrewReservationManager.RescueOrphanedCrew(flightState.protoVessels);
+            List<(uint pid, string guid)> landedVessels = flightState?.protoVessels != null
+                ? CollectSurvivingVesselIdentities(flightState.protoVessels)
+                : null;
+            int held = ApplyRewindVesselHolds(cutoffUT, RewindHoldSourceDiscardReFly);
+            if (held > 0 && flightState != null && flightState.protoVessels != null)
+            {
+                ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(flightState.protoVessels), recordings);
+                CrewReservationManager.RescueOrphanedCrew(flightState.protoVessels);
+            }
+            // Committed history the rewind point's quicksave does not hold (flown after it was
+            // written, at an earlier game time) comes back, as after a plain rewind
+            // (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE).
+            ReconcileRestoredWorldAfterDiscardReFly(landedVessels, cutoffUT);
         }
 
         /// <summary>
