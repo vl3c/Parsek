@@ -794,6 +794,354 @@ namespace Parsek
             return refreshed;
         }
 
+        // ---- restored on-rails members: the open orbit segment ----
+
+        /// <summary>
+        /// What a restored background member's live vessel shows when the recorder is rebuilt
+        /// over a restored tree. Read once per member at the attach.
+        /// </summary>
+        internal struct RestoredMemberVesselFacts
+        {
+            public bool Loaded;
+            public bool Packed;
+            public bool IsLanded;
+            public bool IsPrelaunch;
+            public bool InsideAtmosphere;
+            public bool HasOrbit;
+            public string BodyName;
+        }
+
+        /// <summary>What the attach does with a restored member's minimal on-rails state.</summary>
+        internal enum RestoredOnRailsSeedKind
+        {
+            /// <summary>No live vessel: the minimal state stays (the missing-member check owns it).</summary>
+            KeepMinimalNoVessel,
+            /// <summary>The vessel is in physics: the go-off-rails / loaded path owns it.</summary>
+            KeepMinimalInPhysics,
+            /// <summary>Landed or splashed: no orbit segment to open.</summary>
+            KeepMinimalLanded,
+            /// <summary>No orbit (or on the pad inside the atmosphere): nothing to open.</summary>
+            KeepMinimalNoOrbit,
+            /// <summary>The recording already runs past the clock: opening a segment would overlap it.</summary>
+            KeepMinimalRecordedPastNow,
+            /// <summary>No finite clock to open a segment at.</summary>
+            KeepMinimalNoClock,
+            /// <summary>Open an orbit segment, as a go-on-rails would.</summary>
+            OpenOrbit,
+        }
+
+        internal struct RestoredOnRailsSeedDecision
+        {
+            public RestoredOnRailsSeedKind Kind;
+            public bool PackedInsideAtmosphere;
+            public double SegmentStartUT;
+            public string Reason;
+        }
+
+        /// <summary>
+        /// Pure: what a restored background member that the constructor gave a minimal
+        /// on-rails state (no open orbit segment) gets when its live vessel is packed. A
+        /// vessel on rails with an orbit gets the open segment <see cref="InitializeOnRailsState"/>
+        /// gives at a go-on-rails, opened at the recording's own last recorded UT: on rails the
+        /// conic is the one it had there, so the span between that sample and the load (the
+        /// on-rails time before the save, whose open segment no save writes) is covered. When
+        /// the vessel is on another body than the last sample, or the recording has no data,
+        /// the segment opens at <paramref name="currentUT"/>.
+        /// </summary>
+        internal static RestoredOnRailsSeedDecision DecideRestoredOnRailsSeed(
+            RestoredMemberVesselFacts? facts,
+            bool hasLastRecorded,
+            double lastRecordedUT,
+            string lastRecordedBodyName,
+            double currentUT)
+        {
+            var decision = new RestoredOnRailsSeedDecision
+            {
+                Kind = RestoredOnRailsSeedKind.KeepMinimalNoVessel,
+                SegmentStartUT = double.NaN,
+                Reason = "no-vessel"
+            };
+            if (!facts.HasValue)
+                return decision;
+
+            RestoredMemberVesselFacts f = facts.Value;
+            if (f.Loaded && !f.Packed)
+            {
+                decision.Kind = RestoredOnRailsSeedKind.KeepMinimalInPhysics;
+                decision.Reason = "in-physics";
+                return decision;
+            }
+
+            OnRailsInitialPayload payload = ResolveOnRailsInitialPayload(
+                f.IsLanded, f.IsPrelaunch, f.InsideAtmosphere, f.HasOrbit);
+            if (payload == OnRailsInitialPayload.Landed)
+            {
+                decision.Kind = RestoredOnRailsSeedKind.KeepMinimalLanded;
+                decision.Reason = "landed";
+                return decision;
+            }
+            if (payload == OnRailsInitialPayload.NoOrbit)
+            {
+                decision.Kind = RestoredOnRailsSeedKind.KeepMinimalNoOrbit;
+                decision.Reason = "no-orbit";
+                return decision;
+            }
+            if (!IsFiniteUT(currentUT))
+            {
+                decision.Kind = RestoredOnRailsSeedKind.KeepMinimalNoClock;
+                decision.Reason = "no-clock";
+                return decision;
+            }
+
+            const double UTEpsilon = 0.000001;
+            bool hasFiniteLast = hasLastRecorded && IsFiniteUT(lastRecordedUT);
+            if (hasFiniteLast && lastRecordedUT > currentUT + UTEpsilon)
+            {
+                decision.Kind = RestoredOnRailsSeedKind.KeepMinimalRecordedPastNow;
+                decision.Reason = "recorded-past-now";
+                return decision;
+            }
+
+            decision.Kind = RestoredOnRailsSeedKind.OpenOrbit;
+            decision.PackedInsideAtmosphere = payload == OnRailsInitialPayload.AtmosphereOrbit;
+            if (!hasFiniteLast)
+            {
+                decision.SegmentStartUT = currentUT;
+                decision.Reason = "no-recorded-data";
+            }
+            else if (!string.IsNullOrEmpty(lastRecordedBodyName)
+                && !string.IsNullOrEmpty(f.BodyName)
+                && !string.Equals(lastRecordedBodyName, f.BodyName, StringComparison.Ordinal))
+            {
+                decision.SegmentStartUT = currentUT;
+                decision.Reason = "body-changed";
+            }
+            else
+            {
+                decision.SegmentStartUT = Math.Min(lastRecordedUT, currentUT);
+                decision.Reason = "last-recorded";
+            }
+            return decision;
+        }
+
+        /// <summary>
+        /// Pure: the UT of the last recorded data of <paramref name="rec"/> (flat points,
+        /// recorded orbit segments, playable track sections; predicted segments are not
+        /// recorded data) and the body it is on. False when the recording has none.
+        /// </summary>
+        internal static bool TryResolveLastRecordedUT(
+            Recording rec, out double lastUT, out string bodyName)
+        {
+            lastUT = double.NaN;
+            bodyName = null;
+            if (rec == null)
+                return false;
+            bool found = false;
+
+            if (rec.Points != null && rec.Points.Count > 0)
+            {
+                TrajectoryPoint last = rec.Points[rec.Points.Count - 1];
+                if (IsFiniteUT(last.ut))
+                {
+                    lastUT = last.ut;
+                    bodyName = last.bodyName;
+                    found = true;
+                }
+            }
+
+            if (rec.OrbitSegments != null)
+            {
+                for (int i = 0; i < rec.OrbitSegments.Count; i++)
+                {
+                    OrbitSegment seg = rec.OrbitSegments[i];
+                    if (seg.isPredicted || !IsFiniteUT(seg.endUT))
+                        continue;
+                    if (!found || seg.endUT > lastUT)
+                    {
+                        lastUT = seg.endUT;
+                        bodyName = seg.bodyName;
+                        found = true;
+                    }
+                }
+            }
+
+            if (rec.TrackSections != null)
+            {
+                for (int i = 0; i < rec.TrackSections.Count; i++)
+                {
+                    TrackSection section = rec.TrackSections[i];
+                    if (!PlaybackTrajectoryBoundsResolver.HasPlayablePayload(section)
+                        || !IsFiniteUT(section.endUT))
+                        continue;
+                    if (!found || section.endUT > lastUT)
+                    {
+                        lastUT = section.endUT;
+                        bodyName = ResolveSectionLastBodyName(section) ?? bodyName;
+                        found = true;
+                    }
+                }
+            }
+
+            return found;
+        }
+
+        private static string ResolveSectionLastBodyName(TrackSection section)
+        {
+            if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+            {
+                return section.checkpoints != null && section.checkpoints.Count > 0
+                    ? section.checkpoints[section.checkpoints.Count - 1].bodyName
+                    : null;
+            }
+            return section.frames != null && section.frames.Count > 0
+                ? section.frames[section.frames.Count - 1].bodyName
+                : null;
+        }
+
+        /// <summary>
+        /// Run once when a recorder is attached to a restored tree (a save loaded mid-flight,
+        /// an F9, a stashed tree resumed): the constructor gives every member a minimal
+        /// on-rails state with no open orbit segment, and a member whose vessel is already on
+        /// rails gets no go-on-rails event to open one, so its orbit would go unrecorded until
+        /// it leaves rails (todo BG-ONRAILS-ORBIT-LOST-AFTER-LOAD). Opens the segment per
+        /// <see cref="DecideRestoredOnRailsSeed"/>. Returns the number opened.
+        /// </summary>
+        internal int OpenOrbitSegmentsForRestoredOnRailsMembers(
+            Func<uint, Vessel> findVessel, double currentUT, string reason)
+        {
+            if (findVessel == null)
+                return 0;
+            return OpenOrbitSegmentsForRestoredOnRailsMembers(
+                pid => ReadRestoredMemberVesselFacts(findVessel(pid)),
+                (pid, recordingId, startUT) =>
+                    BuildRestoredOnRailsSegment(findVessel(pid), recordingId, startUT),
+                currentUT,
+                reason);
+        }
+
+        /// <summary>
+        /// The restored-member pass with its two live inputs injected: the vessel facts
+        /// (null when the member has no vessel) and the segment built from the vessel's
+        /// current orbit at a start UT (null when it has no orbit).
+        /// </summary>
+        internal int OpenOrbitSegmentsForRestoredOnRailsMembers(
+            Func<uint, RestoredMemberVesselFacts?> readFacts,
+            Func<uint, string, double, OrbitSegment?> buildSegment,
+            double currentUT,
+            string reason)
+        {
+            if (tree == null || readFacts == null || buildSegment == null || onRailsStates.Count == 0)
+                return 0;
+
+            string reasonText = string.IsNullOrEmpty(reason) ? "unspecified" : reason;
+            var pids = new List<uint>(onRailsStates.Keys);
+            pids.Sort();
+            int opened = 0;
+            int kept = 0;
+            int skipped = 0;
+            for (int i = 0; i < pids.Count; i++)
+            {
+                uint pid = pids[i];
+                BackgroundOnRailsState state = onRailsStates[pid];
+                Recording rec;
+                if (state.hasOpenOrbitSegment
+                    || loadedStates.ContainsKey(pid)
+                    || !tree.Recordings.TryGetValue(state.recordingId ?? string.Empty, out rec)
+                    || rec == null
+                    || rec.VesselDestroyed
+                    || rec.TerminalStateValue.HasValue)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                bool hasLast = TryResolveLastRecordedUT(rec, out double lastUT, out string lastBody);
+                RestoredMemberVesselFacts? facts = readFacts(pid);
+                RestoredOnRailsSeedDecision decision = DecideRestoredOnRailsSeed(
+                    facts, hasLast, lastUT, lastBody, currentUT);
+                OrbitSegment? segment = decision.Kind == RestoredOnRailsSeedKind.OpenOrbit
+                    ? buildSegment(pid, state.recordingId, decision.SegmentStartUT)
+                    : null;
+                if (!segment.HasValue)
+                {
+                    kept++;
+                    ParsekLog.Verbose("BgRecorder", string.Format(CultureInfo.InvariantCulture,
+                        "Restored on-rails member kept minimal: pid={0} rec={1} decision={2} " +
+                        "lastRecordedUT={3:F2} currentUT={4:F2} reason={5}",
+                        pid,
+                        state.recordingId,
+                        decision.Kind == RestoredOnRailsSeedKind.OpenOrbit ? "no-segment" : decision.Reason,
+                        lastUT,
+                        currentUT,
+                        reasonText));
+                    continue;
+                }
+
+                state.currentOrbitSegment = segment.Value;
+                state.hasOpenOrbitSegment = true;
+                state.packedInsideAtmosphere = decision.PackedInsideAtmosphere;
+                opened++;
+                ParsekLog.Info("BgRecorder", string.Format(CultureInfo.InvariantCulture,
+                    "Restored on-rails member: orbit segment opened pid={0} rec={1} startUT={2:F2} " +
+                    "currentUT={3:F2} start={4} body={5} sectionEnv={6} reason={7}",
+                    pid,
+                    state.recordingId,
+                    decision.SegmentStartUT,
+                    currentUT,
+                    decision.Reason,
+                    segment.Value.bodyName ?? "(none)",
+                    ResolveOnRailsCheckpointEnvironment(decision.PackedInsideAtmosphere),
+                    reasonText));
+            }
+
+            ParsekLog.Info("BgRecorder", string.Format(CultureInfo.InvariantCulture,
+                "Restored on-rails members: reason={0} onRails={1} opened={2} keptMinimal={3} skipped={4}",
+                reasonText,
+                pids.Count,
+                opened,
+                kept,
+                skipped));
+            return opened;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static RestoredMemberVesselFacts? ReadRestoredMemberVesselFacts(Vessel v)
+        {
+            if (v == null)
+                return null;
+            CelestialBody body = v.mainBody;
+            return new RestoredMemberVesselFacts
+            {
+                Loaded = v.loaded,
+                Packed = v.packed,
+                IsLanded = v.situation == Vessel.Situations.LANDED
+                    || v.situation == Vessel.Situations.SPLASHED,
+                IsPrelaunch = v.situation == Vessel.Situations.PRELAUNCH,
+                InsideAtmosphere = body != null
+                    && FlightRecorder.ShouldSkipOrbitSegmentForAtmosphere(
+                        body.atmosphere, v.altitude, body.atmosphereDepth),
+                HasOrbit = v.orbit != null,
+                BodyName = body != null ? body.name : null
+            };
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static OrbitSegment? BuildRestoredOnRailsSegment(
+            Vessel v, string recordingId, double startUT)
+        {
+            if (v == null || v.orbit == null)
+                return null;
+            OrbitSegment segment = CreateOrbitSegmentFromVessel(v, startUT, "Unknown");
+            LogBackgroundReFlyOrbitSegmentVelocityNonFinite(
+                recordingId,
+                v,
+                startUT,
+                "restore-on-rails");
+            return segment;
+        }
+
         internal struct BackgroundStateDriftSummary
         {
             public int BackgroundMapCount;
