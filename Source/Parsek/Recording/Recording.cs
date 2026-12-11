@@ -456,6 +456,13 @@ namespace Parsek
         // StampTerminalState (the codec and the copy sites carry it).
         public List<string> RecoveredCrewNames;
 
+        // The stock ground-science cluster (DeployedScience SCIENCECLUSTER node) whose
+        // controller part is in this recording's end vessel, saved at the tree commit so a
+        // later end spawn can register it again with its progress kept
+        // (GroundScienceClusterCopy). Written once, never refreshed; null = none. Persisted
+        // sparse as a GROUND_SCIENCE_CLUSTER child node; travels with the end state.
+        public ConfigNode GroundScienceClusterNode;
+
         // Terminal orbit (for Orbiting/SubOrbital terminal state)
         // Stored as Keplerian elements to avoid runtime Orbit object dependency in tests.
         public double TerminalOrbitInclination;
@@ -1376,6 +1383,7 @@ namespace Parsek
             RecoveredCrewNames = source.RecoveredCrewNames != null
                 ? new List<string>(source.RecoveredCrewNames)
                 : null;
+            GroundScienceClusterNode = source.GroundScienceClusterNode?.CreateCopy();
             TerminalOrbitInclination = source.TerminalOrbitInclination;
             TerminalOrbitEccentricity = source.TerminalOrbitEccentricity;
             TerminalOrbitSemiMajorAxis = source.TerminalOrbitSemiMajorAxis;

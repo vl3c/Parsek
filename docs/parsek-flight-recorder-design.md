@@ -738,9 +738,50 @@ chain the save knew, stays as it is; one still under way replays from the landin
 ended in a vessel that spawns, with or without a spawn claim, and that no recovery, termination or
 destruction ended, is latched into replay scope (with its chain's historical segments) so its end
 spawn runs through the ordinary gates; one that ended otherwise comes back only for its flags. A
-kept holder the save lacks and did not know leaves the keep set. A vessel of the save that committed
-history says left before the landing UT is logged and kept (removal is todo
-REWIND-MIRROR-VESSELS-NOT-REMOVED).
+kept holder the save lacks and did not know leaves the keep set. A recording still under way at the
+landing whose save copy is positively its own launch (pid and an equal known launch guid) replays
+from the landing point too, and the vessel holds take the stale copy.
+
+The other direction is the stale-world pass (`Rewind/RewindSpawnScope.StaleWorld.cs`, todo
+REWIND-MIRROR-VESSELS-NOT-REMOVED), the time-axis complement of the vessel holds. The holds take a
+vessel the committed future uses after the landing UT; this pass, run right after them in all three
+loads and before the spawn-state reconcile, the orphaned-crew rescue and the career recalc, decides
+each vessel of the loaded world through its vessel identity (`VesselIdentity`, a positive launch
+guid match plus a leg carrying the vessel's pid; a pid alone decides nothing). A leg that starts at
+or after the landing, or a recovery or Tracking Station termination row after it, is the holds'
+(the vessel exists until that UT and then leaves, exactly like a later recovery: owner ruling Q2).
+A recovery or termination row at or before the landing, with nothing flown after it, or a committed
+dock into the vessel at or before the landing by a flight the save does not hold, removes the
+vessel; the dock claims are filtered and identified as the holds do (no superseded claimant, none
+inside the active Re-Fly session's suppressed subtree; an unstamped claim on an asteroid takes the
+rock's own guid). Otherwise the vessel's latest leg decides when the save does not hold it: ended recovered,
+destroyed, docked away or boarded removes the vessel; ended in a vessel whose end spawn runs, or
+still under way at the landing, removes the stale copy and latches that leg (and its chain's
+historical segments), so the ship comes back where the later flight left it (owner ruling Q1,
+never two copies); a predicted crash is left to the crash reconciler; an end spawn any gate of the
+spawn path would refuse (the stock debris setting, a launch-site retirement, no snapshot, the
+rewind-target block and the rest) keeps the ship, because the old copy is removed before the end
+spawn runs. Removal writes no ledger row and pays nothing (`ClaimedVesselRemoval`, the kerbals aboard
+go back to the roster as Available); a merged, continuing or boarding vessel comes back only
+through its own recording's end spawn. The Re-Fly start never touches the re-flown and stripped
+vessels or the session's own tree. The Discard Re-fly load runs the restored-world reconcile
+before its hold, so a recording under way at the landing is latched before the hold asks whether
+its use replays.
+
+Three things the restored world needs beyond the vessels (todo REWIND-RESTORED-WORLD-PHASE-3 part
+A). A Breaking Ground station is stock scenario state keyed by the controller part's persistentId,
+and an end spawn regenerates every part persistentId, so the spawn unlinks the station's parts (the
+controller names its own new id) and `GroundScienceClusterRestore` registers the cluster once the
+spawns are quiet, from the pre-rewind world's copy (`PreRewindWorldCapture`, taken just before the
+plain rewind's and the Re-Fly start's `LoadGame`, its ids put back to the recorded snapshot's when
+a Parsek spawn made the station earlier) or else the copy stored with the controller's
+recording at its commit (`GROUND_SCIENCE_CLUSTER`): ids remapped, parts not in the world dropped,
+progress kept, clocks set to now, never a cluster whose controller is missing. A reached hire row
+whose kerbal the restored save never offered recreates him from the pre-rewind roster. A vessel
+Parsek removes for the timeline (a claimed-vessel hold, the Re-Fly strip) is kept away from stock's
+vessel-loss contract handlers (`ParsekRemovalContractGuard`, keyed by the dying Vessel instance, so a
+respawn that keeps the guid still fails a contract when it is really lost). One audit Warns per kerbal on two
+vessels after a restored-world load.
 
 ### 4.13 Flag Plants
 
