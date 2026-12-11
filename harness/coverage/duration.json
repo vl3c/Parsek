@@ -4131,6 +4131,16 @@
         "2026-12-11T00:05:34Z": 195.0
       }
     },
+    "RLH-2-rewind-removes-ship-recovered-later": {
+      "last": 211.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 211.0,
+      "p95": 211.0,
+      "samples": {
+        "2026-12-11T10:08:09Z": 211.0
+      }
+    },
     "RR-1-relaunch-rewind-keeps-earlier-launch": {
       "last": 57.0,
       "lastVsP50": 1.0,

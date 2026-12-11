@@ -268,7 +268,7 @@ namespace Parsek
                     inventory.Vessels.Add(saveVessels[i]);
             }
             RewindSpawnScope.RewindMaterializePlan plan = RewindSpawnScope.ResolveRestoredWorldPlan(
-                recordings, landingUT, inventory, worldVessels, timelineInactiveIds,
+                recordings, landingUT, inventory, timelineInactiveIds,
                 isRecoveredByLedger, isTerminatedByLedger, exemptTreeId, context);
             ResetSpawnStateForRestoredWorld(plan, recordings, worldVessels, context);
             LatchRewindMaterializedHistory(plan.LatchRecordingIds, context);
@@ -433,6 +433,15 @@ namespace Parsek
             // Hold back every vessel of the rewind's world the committed future uses after the
             // rewind (rewind design 10.13, flight recorder design 12.5 / 20.3), in every scene.
             ApplyRewindVesselHolds(RewindContext.RewindAdjustedUT);
+
+            // The time-axis complement of the holds (todo REWIND-MIRROR-VESSELS-NOT-REMOVED): a
+            // vessel of the rewind save that committed history the save does not hold says left
+            // at or before the landing UT (or flew on to another place) leaves the world here, with
+            // no ledger row and no payout, before the spawn-state reconcile, the orphaned-crew
+            // rescue and the career recalc below read the world.
+            ApplyRestoredWorldStaleVessels(
+                RewindContext.RewindSaveInventory, RewindContext.RewindAdjustedUT, null, null,
+                liveWorld: false, context: RewindSpawnScope.RestoredWorldContextPlainRewind);
 
             // The rewind save's world holds every ledger row up to its own UT, which lies ahead of
             // the wound-back clock by the lead time (todo REWIND-LEAD-WINDOW-KSC-ACTIONS-LAND-IN-THE-FUTURE):

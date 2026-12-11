@@ -461,7 +461,10 @@ namespace Parsek.Tests
                 scenario);
             Assert.Contains("CollectRootPartWitnesses(protoVessels), rewindUT,", scenario);
             Assert.Contains("CollectRootPartWitnesses(protoVessels),\n                cutoffUT,", scenario);
-            Assert.Equal(2, CountOf(scenario, "partWitnessClaims={"));
+            // The plain rewind and Discard holds, and the stale-world pass's dock claims
+            // (RewindSpawnScope.CollectStaleWorldDockClaims), each log the count once.
+            Assert.Equal(3, CountOf(scenario, "partWitnessClaims={"));
+            Assert.Contains("CollectSpaceObjectGuids(protoVessels), CollectRootPartWitnesses(protoVessels),", scenario);
 
             string invoke = ReadSourceFile("Rewind/RewindInvoker.StripActivate.cs").Replace("\r\n", "\n");
             Assert.Contains("ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(\n                changeClaims, ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels),",
