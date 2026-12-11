@@ -3,9 +3,11 @@
 *Smaller recording files for every flight recorded from this step on, and compressed
 Rewind-to-Launch saves and Re-Fly points, without touching a file an earlier build wrote.*
 
-**Status:** DESIGN, revision 3, every owner question answered (todo `RECORDER-FORMAT-STEP`).
-The steps are built, each as an open draft PR. **Held for 1.0.5 (R11):** every PR of this step is
-finished, reviewed and lane-proven, then stays an open draft until 1.0.4 is released (section 11). Code citations are
+**Status:** BUILT. Steps 1 to 5 of section 11 merged together on 2026-12-09 in PR #2976, under
+the 1.0.5 CHANGELOG section (R11); step 6 (DG-1) is not built by owner ruling (section 11). New
+recordings are stamped recording format 2 (the column layout), and new Rewind-to-Launch saves and
+Re-Fly points are written compressed. Design revision 3, every owner question answered (todo
+`RECORDER-FORMAT-STEP`). Code citations are
 `path:line` in the tree this document was written against (main at 1dddb9ef2, 1.0.4
 unreleased); `v1.0.3` was checked where the downgrade story depends on it.
 Revision 2 (2026-12-01) adds rulings R6 to R9 (questions Q1, Q2 and Q4 answered, Q3 superseded
@@ -1652,9 +1654,10 @@ save timing the run index already records and the `ms=` of the `Wrote rp=` line.
 
 ## 11. Build order (each PR leaves main shippable)
 
-**Held for 1.0.5 (R11).** Every PR below is finished, reviewed (one clean-context review per PR)
-and lane-proven on its branch, then stays an open DRAFT; none is merged before 1.0.4 is
-released. Stacked PRs target the branch they build on, as today. CHANGELOG entries go under the
+**Held for 1.0.5 (R11), now merged.** Steps 1 to 5 landed together after 1.0.4 in PR #2976
+(2026-12-09); the plan below is kept as the record of how they were held. Every PR below was
+finished, reviewed (one clean-context review per PR) and lane-proven on its branch, then stayed
+an open DRAFT until 1.0.4 was released. Stacked PRs target the branch they build on, as today. CHANGELOG entries go under the
 1.0.5 section once it exists; until then each PR carries its entry under the current section
 with a line in the PR body saying it moves to 1.0.5 at the rebase. When the PRs are finally
 rebased onto a later main, re-check before merging:

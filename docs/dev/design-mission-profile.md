@@ -2,7 +2,13 @@
 
 Status: P1a built and live-proven; the P1b core (analyzer, lines, builder, row model) built
 2026-11-22 and the window, buttons, seam op, gallery states and census captures built 2026-11-23
-(sections 10.1, 10.2); the census captures and the mirror epochs owe their flights. Roadmap Phase 17, first
+(sections 10.1, 10.2); the census captures and the mirror epochs owe their flights. The section
+edges of 4.8 (owner request 2026-12-03) are built: maneuvers, stays and legs, descents read back
+from the landing, the Rendezvous read back from the dock and the measured orbit tier (10.3, 10.4).
+Built on the same plan: the Recordings table section headers (4.9, 2026-12-03), the map and
+Tracking Station lines by section (4.10, 2026-12-04, `design-map-lines-by-section.md`) and split
+rule version 4 for new flights (4.9 conclusion 3, `design-split-rule-v4.md`, current since
+2026-12-06). Roadmap Phase 17, first
 deliverable. Mockup: the "Parsek Profile Mockup" HTML page published with this doc (three missions
 from committed fixtures). Inputs: `docs/dev/research/mission-profile-foundation-notes-2026-11-21.md`
 (Fable review F1-F6), the split rule versions 2 / 3 (`RecordingOptimizer.SplitRules.cs`,
@@ -75,9 +81,9 @@ Non-goals for this feature:
 - No graphic phase diagram (the roadmap's later "graph with visuals"); the analyzer below is the
   data it will need.
 - No planning (what a burn should be), only what was flown.
-- No change to the map or the Tracking Station by the window itself. A later change makes their
-  lines follow the sections (owner ruling 2026-12-03, 4.10); it reads the same plan and is its own
-  build.
+- No change to the map or the Tracking Station by the window itself. A separate change makes their
+  lines follow the sections (owner ruling 2026-12-03, 4.10, built 2026-12-04); it reads the same
+  plan.
 - No actions. Every row control stays on the Missions tab: Fly, Stash and Seal per vessel, the
   include checkboxes (vessel, interval, chapter, partner journey) and Go to on a docked partner. The
   Profile cannot take the include checkboxes over: its phases are cut at burns and atmosphere passes,
@@ -1248,7 +1254,11 @@ groups=N headers=N shown=true|false reason=... [header xN | ...]` (tag `UI`); th
 `Recording sections built: tree=...` line per tree build (tag `Profile`). Nothing is written to a
 save.
 
-### 4.10 Map and Tracking Station lines follow the sections (owner ruling 2026-12-03, not built)
+### 4.10 Map and Tracking Station lines follow the sections (owner ruling 2026-12-03, built 2026-12-04)
+
+Built in PRs #3021, #3025, #3031 and #3038 (status and the as-built rule:
+`docs/dev/design-map-lines-by-section.md`). The text below is the ruling and the design as
+written before the build.
 
 Measured the same day (the comparison lives outside the repo; its points are restated here). The
 map and the Tracking Station draw a ghost's path in pieces that follow how the flight was RECORDED:
@@ -1382,7 +1392,9 @@ before the row's moment (30 s before a touchdown, splashdown or dock); the runni
 carries `1x` (stop: the warp drops to 1x; owner 2026-12-10, centred in the button); rows behind the clock carry a greyed `>>>` ("Already passed. Time only moves
 forward in a rewatch"); the phase the mission is in now is drawn bold in the house green
 (`StatusColorKind.Green`; every main phase is bold, so bold alone would not mark it); while the rewatch enters or
-ends every cell is greyed ("Not available now"). Summary rows, the End row, clipped spans, instants
+ends, and while it counts down to the next mission ship (design-mission-rewatch.md 14), every cell is greyed
+("Not available now"). The warp's slowdown into the arrival steps down the warp ladder one rung at a time, each
+eased and held about 1 s, silently (owner 2026-12-03). Summary rows, the End row, clipped spans, instants
 after a line's end and other missions' docks have no cell. At the Space Center, in a normal flight
 or watch, and in a rewatch of another mission the window is exactly as sections 2 to 6 describe.
 The rules are pure (`Missions/RewatchJumpRows.cs`), the press goes to the rewatch session through
