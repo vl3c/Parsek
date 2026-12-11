@@ -1,0 +1,244 @@
+schema = 1
+id = "RLH-2-rewind-removes-ship-recovered-later"
+# =====================================================================================
+# RLH-2: A REWIND SAVE WRITTEN IN AN EARLIER PASS OF THE TIMELINE STILL HOLDS A SHIP THAT
+# WAS RECOVERED LATER IN REAL TIME AT AN EARLIER GAME TIME; THE REWIND MUST REMOVE IT, WITH
+# NO SECOND PAYOUT (todo REWIND-MIRROR-VESSELS-NOT-REMOVED, the restored-world reconcile,
+# Phase 2: the stale-world pass).
+#
+# THE BUG. A launch save (`parsek_rw_*`) is the world at its own UT S as it stood when it was
+# written. A ship V the save holds, recovered LATER in real time but at a game time BEFORE S
+# (the player went back in time first), is gone from the committed timeline at S, yet the
+# save still holds it. Before the fix a plain rewind onto that launch loaded the save and V
+# stood there again: the vessel holds read only recoveries after the landing, and the Phase 1
+# mirror only logged it. The fix removes V at load (`ClaimedVesselRemoval`: no ledger row,
+# no payout, the crew back to the roster) after the holds and before the crew rescue and the
+# career recalc.
+#
+# HOW THE LANE MAKES THE SHAPE. On `fresh-sandbox` (UT 0, no Parsek footprint), three
+# recorded launches and two Timeline "Warp to time" presses (`UiAction op=warp
+# window=timeline`, which rewinds onto the nearest prior launch by DATE):
+#   V   ~60    the stock Kerbal X from the SPH onto the Runway, recorded for ~10 s at 1x,
+#              committed; it stays on the Runway (the original craft). The 10 s matter: a
+#              recording committed within the 2 s replay-scope activation tolerance of its
+#              start is latched into replay scope, so after a rewind it "replays" and the
+#              rewind strip removes V from the launch save (strip scope `holder-replays`;
+#              a 1-point recording then never spawns, so V is simply gone: flight 1). A
+#              longer recording stays historical and V stays in both saves.
+#   L   ~600   the stock Jumping Flea from the VAB onto the pad, recorded, committed (its
+#              launch save holds V); then recovered from its Space Center marker so the pad
+#              is clear for A (stock refuses a launch onto an obstructed site).
+#   A   ~1800  the Jumping Flea again onto the pad, recorded, committed: its launch save at S
+#              holds V.
+#   press 1    Warp to Y1 D1 0:16 (960): rewindKind=launch onto L (the nearest prior launch),
+#              L's save loads at ~585, V is real again, the consumer jumps to 960.
+#   recover    V recovered from its Space Center marker at ~960: a VesselRecovered row on V's
+#              recording, at a game time before S, written after A's save in real time.
+#   forward    warp at the Space Center to 2400, past A.
+#   press 2    Warp to Y1 D1 0:35 (2100): rewindKind=launch onto A, A's save loads at
+#              ~1785 with V on the Runway: THE SHAPE. The stale-world pass removes V.
+#   check      1x to 2110, save, quit.
+# V is the Kerbal X and L / A the Flea on purpose: two craft files, two baked
+# persistentIds, so no pid collision reads a Flea as a vessel of V's launch.
+#
+# PRE-REGISTERED READINGS (press 2):
+#   - `Restored-world stale vessel (plain-rewind): remove pid=<V> guid=... ('Kerbal X')
+#     rec=<V's recording> eventUT=96x.x landingUT=178x.x: recovered (ledger row); ...`.
+#   - The removal's own `[ClaimRemoval] Claimed vessel removed (restored-world-stale
+#     plain-rewind): ... name="Kerbal X" ... no recovery, no ledger row`.
+#   - The summary `Restored-world stale vessels (plain-rewind): landingUT=178x.x ...
+#     left=1 replaced=0 leftPredicted=0 keptRefused=0 removed=1 notInWorld=0 removeFailed=0`.
+#   - No second `Vessel recovered recorded: vessel='Kerbal X'` after the press (never pay
+#     twice).
+#   - A regression reads: no `remove` line and `removed=0` (V stays on the Runway).
+#   - Press 1 lands before the recovery: it removes nothing (forbidden below).
+#   - If V's recovery row does not carry V's recording id (the original craft, never a
+#     Parsek spawn), the `Vessel recovered recorded:` pin reds first and the pass reads no
+#     departure: that is a finding about the recovery tagging, not this lane.
+#
+# FOLLOW-UP, NOT IN THIS LANE: the Q1 shape (an old ship re-flown to a new spot, then a jump
+# back past an older save: `replace`), the Q2 Tracking Station termination (no terminate seam
+# verb exists; the hold evidence `terminated` is xUnit-only), the docked-into shape and the
+# Re-Fly-start / Discard Re-fly contexts.
+#
+# FAST-LANE CHECKLIST: (1) reuse: RLH-1 resets to the career start before its only flight
+# that matters and never recovers; no host holds a launch save older than a recovery. (2)
+# every wait is an explicit-UT WarpToUT; the one 1x wait is 10 s. (3)-(5) no dwell, burn or
+# coast: all three flights stay on the ground. (6) retry `once` (two scene reloads by button
+# press). (7) recordings 3 exactly: V, L and A are one recording each (RLH-1's measured runway
+# Kerbal X; a pad Flea with no EVA); re-pin on the first flight if a tree differs. (8)
+# nightly on stock-minimal until measured (expected ~6 min wall). (9) flight_efficiency.py
+# after the first green flight.
+#
+# STATUS: LIVE-PROVEN 2026-12-11 on its second flight, `2026-12-11_1004` PASS attempt 1
+# (wall 211 s). Flight 1 `2026-12-11_0955` / `_0958_a2` INVALID: KscMarkerRecover of V refused
+# `kscrecover-vessel-not-found` after press 1, because V's 1-point recording was in replay
+# scope and the rewind strip removed V (`via holder-replays`); V now records 10 s at 1x.
+# =====================================================================================
+tier = "nightly"
+description = "Restored-world stale-world pass on a plain rewind: on fresh-sandbox a Kerbal X left on the Runway at UT ~60, a Flea launch at ~600 (recovered to clear the pad) and a Flea launch at ~1800 whose launch save holds the Kerbal X; a Timeline warp back onto the ~600 launch, a KSC marker recovery of the Kerbal X at ~960 (after the 1800 save was written), a warp past 1800 and a second Timeline warp onto the 1800 launch: the rewind must remove the stale Kerbal X with no ledger row and no second payout."
+instanceProfile = "stock-minimal"
+tags = ["RLH-2", "rewind", "rewind-to-launch", "warp-to-time", "timeline", "recover",
+        "ksc-marker", "restored-world-reconcile", "stale-world", "sandbox", "editor-route",
+        "ui-action", "timeline-ops"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 5 x 120 WarpToUT + 3 x (120 GoToEditor + 180
+# LaunchFromEditor + 180 StartRecording + 120 CommitTree + 120 ExitToSpaceCenter) + 2 x 60
+# KscMarkerRecover + 2 x 300 post-press settles + 2 x 120 SaveGame = 3920; runtime 4500 adds
+# the inert steps, the UiAction steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh2-booted" },                              expect = "OK" },
+
+  # ---- V: the Kerbal X left on the Runway at ~60 ----
+  { cmd = "WarpToUT",       args = { ut = "60", maxRate = "100" },                         expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Kerbal X" },               expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "v",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  # V's recording must outlast the 2 s replay-scope activation tolerance, so it stays
+  # historical after both rewinds and the rewind strip keeps V in every launch save.
+  { cmd = "WarpToUT",       args = { ut = "70", maxRate = "1" },                           expect = "OK", budget = 60 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh2-v-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- L: a Flea on the pad at ~600 (its save holds V), recovered to clear the pad ----
+  { cmd = "WarpToUT",       args = { ut = "600", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "l",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh2-l-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${l.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rlh2-l-recovered" },                         expect = "OK" },
+
+  # ---- A: a Flea on the pad at ~1800; its launch save holds V ----
+  { cmd = "WarpToUT",       args = { ut = "1800", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh2-a-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- press 1: Warp to time, Y1 D1 0:16, back onto L; then recover V at ~960 ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh2-before-back" },                         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "16", confirm = "warp" }, expect = "OK" },
+  # The rewind's Space Center load holds this step at the safe point until it settles.
+  { cmd = "MissionMark",    args = { label = "rlh2-back" },                                expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "KscMarkerRecover", args = { pid = "${v.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rlh2-v-recovered" },                         expect = "OK" },
+
+  # ---- forward past A, then press 2: Warp to time, Y1 D1 0:35, a rewind onto A ----
+  { cmd = "WarpToUT",       args = { ut = "2400", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rlh2-01-before-rewind" },                    expect = "OK", budget = 120 },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh2-before-rewind" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "35", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh2-rewound" },                             expect = "OK", budget = 300 },
+
+  # ---- the check ----
+  { cmd = "WarpToUT",       args = { ut = "2110", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rlh2-settled" },                             expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# V, L and A, one recording each; see FAST-LANE CHECKLIST (7).
+count = { min = 3, max = 3 }
+
+[expectations.recordings.structure]
+# Report-only (no `gating`): three trees.
+committedTrees = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  # ---- the three launches and commits ----
+  "launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=[0-9]+ site=Runway situation=PRELAUNCH ",
+  "MISSIONMARK label=rlh2-v-committed ut=[\\s\\S]*launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "kscrecover complete pid=[0-9]+ vessel=Jumping Flea scene=SPACECENTER [\\s\\S]*MISSIONMARK label=rlh2-l-recovered ut=",
+  "MISSIONMARK label=rlh2-l-recovered ut=[\\s\\S]*Captured rewind save at UT 1[89][0-9]{2}(?:\\.[0-9]+)?: vessel \"Jumping Flea\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh2-a-committed ut=",
+  "Committed tree '[^']+' \\(1 recordings\\)\\. Total committed: 3 recordings, 3 trees",
+
+  # ---- press 1: back onto L, V real again, recovered at ~960 ----
+  "uiaction warp pressed window=timeline date=Y1 D1 0:16 targetUT=960\\.0 plan=rewind rewindKind=launch inFlight=false",
+  "MISSIONMARK label=rlh2-back ut=9[6-9][0-9]\\.",
+  "MISSIONMARK label=rlh2-back ut=[\\s\\S]*kscrecover complete pid=[0-9]+ vessel=Kerbal X scene=SPACECENTER [\\s\\S]*MISSIONMARK label=rlh2-v-recovered ut=",
+  "MISSIONMARK label=rlh2-back ut=[\\s\\S]*\\[LedgerOrchestrator\\] Vessel recovered recorded: vessel='Kerbal X' pid=[0-9]+ recoveryUT=9[6-9][0-9](?:\\.[0-9]+)? recordingId=[0-9a-f]+ [\\s\\S]*MISSIONMARK label=rlh2-v-recovered ut=",
+
+  # ---- press 2: the rewind goes onto A's launch save (written before V's recovery) ----
+  "uiaction warp pressed window=timeline date=Y1 D1 0:35 targetUT=2100\\.0 plan=rewind rewindKind=launch inFlight=false",
+  "Captured rewind save at UT ([0-9.]+): vessel \"Jumping Flea\" in [A-Z_]+ \\(save: (parsek_rw_[0-9a-f]+)\\)[\\s\\S]*MISSIONMARK label=rlh2-before-rewind ut=[\\s\\S]*Rewind-to-Launch initiated to UT \\1 \\(save: \\2\\)",
+
+  # ---- THE CLAIM: the stale-world pass removes V, no ledger row, no payout ----
+  "MISSIONMARK label=rlh2-before-rewind ut=[\\s\\S]*\\[Rewind\\] Restored-world stale vessel \\(plain-rewind\\): remove pid=[0-9]+ guid=[^ ]+ \\('Kerbal X'\\) rec=[0-9a-f]+ eventUT=9[6-9][0-9]\\.[0-9] landingUT=1[789][0-9]{2}\\.[0-9]: recovered \\(ledger row\\)[^\\r\\n]*removed, no ledger row, no payout[\\s\\S]*MISSIONMARK label=rlh2-rewound ut=",
+  "MISSIONMARK label=rlh2-before-rewind ut=[\\s\\S]*\\[ClaimRemoval\\] Claimed vessel removed \\(restored-world-stale plain-rewind\\): pid=[0-9]+ name=\"Kerbal X\" [\\s\\S]*MISSIONMARK label=rlh2-rewound ut=",
+  "MISSIONMARK label=rlh2-before-rewind ut=[\\s\\S]*\\[Rewind\\] Restored-world stale vessels \\(plain-rewind\\): landingUT=1[789][0-9]{2}\\.[0-9] examined=[1-9][0-9]* unmatched=[0-9]+ leftToHolds=[0-9]+ left=1 replaced=0 leftPredicted=0 keptRefused=0 removed=1 notInWorld=0 removeFailed=0 [\\s\\S]*MISSIONMARK label=rlh2-rewound ut=",
+  "MISSIONMARK label=rlh2-rewound ut=21[0-9]{2}\\.",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "goeditor error",
+  "launchfromeditor refused",
+  "launchfromeditor timeout",
+  "startrecording start-refused",
+  "kscrecover rejected",
+  "uiaction rejected reason=warp-",
+  "Pending warp dropped: ",
+  "Pending warp aborted: ",
+  "Rewind aborted for \"",
+  "Rewind target no longer available",
+  # The pass must run, and nothing may fail to come out of the world.
+  "Restored-world stale vessels \\([^)]*\\): skipped",
+  "Restored-world stale vessels \\([^)]*\\) threw",
+  "removeFailed=[1-9]",
+  # Press 1 lands before V's recovery: it removes nothing.
+  "MISSIONMARK label=rlh2-before-back ut=(?:(?!MISSIONMARK label=rlh2-before-rewind )[\\s\\S])*?Restored-world stale vessel \\([^)]*\\): (?:remove|replace) ",
+  # Never pay twice: the rewind's removal books no second recovery of V.
+  "MISSIONMARK label=rlh2-before-rewind ut=[\\s\\S]*Vessel recovered recorded: vessel='Kerbal X'",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

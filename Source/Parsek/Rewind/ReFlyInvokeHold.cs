@@ -46,6 +46,12 @@ namespace Parsek
         internal const string EvidenceFlies = "flies";
         internal const string EvidenceChanges = "changes";
         /// <summary>
+        /// The player terminated the vessel in the Tracking Station after the rewind UT (a
+        /// <see cref="GameActionType.VesselTerminated"/> row): held until that UT and never
+        /// back, exactly like a vessel recovered later (owner ruling Q2, 2026-12-11).
+        /// </summary>
+        internal const string EvidenceTerminated = "terminated";
+        /// <summary>
         /// A committed flight takes a kerbal out of the vessel after the rewind UT (a rescue:
         /// <see cref="CollectRescuePickupClaims"/>). Held until that pickup, then released as
         /// the empty derelict the committed timeline left behind (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>).
@@ -335,9 +341,32 @@ namespace Parsek
             Func<string, bool> claimantSkipped,
             out int skipped)
         {
+            if (committedTrees == null || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
+            {
+                skipped = 0;
+                return new List<ChangeClaim>();
+            }
+            return CollectChangeClaimsInWindow(
+                committedTrees, rewindUT, double.PositiveInfinity, claimantSkipped, out skipped);
+        }
+
+        /// <summary>
+        /// Pure: <see cref="CollectChangeClaims"/> over the window (<paramref name="afterUT"/>,
+        /// <paramref name="throughUT"/>]: the claims after the rewind UT for the holds, and the
+        /// claims at or before the landing UT for the restored-world stale-vessel pass (a
+        /// committed dock into a vessel the restored save still holds, todo
+        /// REWIND-MIRROR-VESSELS-NOT-REMOVED gap a). A NaN bound collects nothing.
+        /// </summary>
+        internal static List<ChangeClaim> CollectChangeClaimsInWindow(
+            IReadOnlyList<RecordingTree> committedTrees,
+            double afterUT,
+            double throughUT,
+            Func<string, bool> claimantSkipped,
+            out int skipped)
+        {
             skipped = 0;
             var result = new List<ChangeClaim>();
-            if (committedTrees == null || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
+            if (committedTrees == null || double.IsNaN(afterUT) || double.IsNaN(throughUT))
                 return result;
             for (int t = 0; t < committedTrees.Count; t++)
             {
@@ -348,7 +377,7 @@ namespace Parsek
                     BranchPoint bp = tree.BranchPoints[b];
                     if (bp == null || bp.TargetVesselPersistentId == 0u) continue;
                     if (bp.Type != BranchPointType.Dock && bp.Type != BranchPointType.Board) continue;
-                    if (!(bp.UT > rewindUT)) continue;
+                    if (!(bp.UT > afterUT) || !(bp.UT <= throughUT)) continue;
                     string claimant = bp.ParentRecordingIds != null && bp.ParentRecordingIds.Count > 0
                         ? bp.ParentRecordingIds[0] : null;
                     if (string.IsNullOrEmpty(claimant)) continue;
@@ -708,7 +737,10 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the first UT after <paramref name="rewindUT"/> at which <paramref name="rec"/>
-        /// uses its vessel, and why. False when it uses it no more after the rewind UT.
+        /// uses its vessel, and why. False when it uses it no more after the rewind UT. A
+        /// recovery (terminal or row) and a Tracking Station termination row after the rewind
+        /// UT count alike (owner ruling Q2, 2026-12-11): the vessel exists until that UT and
+        /// then leaves, and its end spawn stays refused by the row.
         /// </summary>
         internal static bool TryFirstFutureUse(
             Recording rec, IReadOnlyList<GameAction> ledgerActions, double rewindUT,
@@ -727,6 +759,7 @@ namespace Parsek
             }
 
             double earliestRecovery = double.PositiveInfinity;
+            bool earliestIsTermination = false;
             if (terminalRecovered && rec.EndUT > rewindUT)
                 earliestRecovery = Math.Max(rec.StartUT, rewindUT);
             if (ledgerActions != null
@@ -736,16 +769,22 @@ namespace Parsek
                 for (int a = 0; a < ledgerActions.Count; a++)
                 {
                     GameAction action = ledgerActions[a];
-                    if (!RecoveredRecordingEvidence.IsRecoveryRow(action, rec.RecordingId, rewindUT))
+                    bool recoveryRow = RecoveredRecordingEvidence.IsRecoveryRow(action, rec.RecordingId, rewindUT);
+                    bool terminationRow = !recoveryRow
+                        && RecoveredRecordingEvidence.IsVesselTerminatedRow(action, rec.RecordingId, rewindUT);
+                    if (!recoveryRow && !terminationRow)
                         continue;
                     if (action.UT < earliestRecovery)
+                    {
                         earliestRecovery = action.UT;
+                        earliestIsTermination = terminationRow;
+                    }
                 }
             }
             if (double.IsPositiveInfinity(earliestRecovery))
                 return false;
             claimUT = earliestRecovery;
-            evidence = EvidenceRecovery;
+            evidence = earliestIsTermination ? EvidenceTerminated : EvidenceRecovery;
             return true;
         }
     }

@@ -836,7 +836,7 @@ namespace Parsek
         /// next rewind/revert reset. This is a query: it does not mutate the recording
         /// or log.
         /// </summary>
-        private static bool ShouldBlockSpawnForRewindSuppression(
+        internal static bool ShouldBlockSpawnForRewindSuppression(
             Recording rec,
             bool liveSameLaunchVesselPresent,
             out string reason)
