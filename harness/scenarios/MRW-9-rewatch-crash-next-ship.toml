@@ -5,7 +5,12 @@ id = "MRW-9-rewatch-crash-next-ship"
 # WATCH LOOKS AT THE WRECK FOR 5 S, THEN A 5 S "NEXT: <SHIP>" COUNTDOWN RUNS AND THE
 # CAMERA JUMPS TO THE SHIP STILL FLYING; THE REWATCH ENDS ONLY AT THAT SHIP'S END.
 #
-# AUTHORED 2026-12-10 (branch `rewatch-lane`). FLOWN ONCE, NOT GREEN: run `2026-12-10_2349`
+# AUTHORED 2026-12-10 (branch `rewatch-lane`). LIVE-PROVEN 2026-12-11 on its second flight:
+# `2026-12-11_0031` PASS attempt 1 (449 s; explosion at UT 51.9, the hold and the wait, the
+# far-watch-end pick `distM=419 targetEndUT=243.3`, the jump at UT 62.0 `countedS=5.0
+# warpDrops=0`, `NextShip none ... why=none-flying` and the Ending at 238.3, the leave and
+# return, visit summary `countdowns=1 jumps=1`).
+# FIRST FLIGHT, NOT GREEN: run `2026-12-10_2349`
 # (build a9b123aa2, DLL verified) read PARSEK-FAIL on the expectations manifest alone (9
 # entries; every other verifier row green). The crash path itself behaved as designed:
 # `NextShip wait ... explosionUT=52.0`, the 5 s Destroyed hold, `NextShip pick
@@ -20,7 +25,7 @@ id = "MRW-9-rewatch-crash-next-ship"
 # one line BEFORE the approach's wait line, in the same frame; (3) the optimizer cut the
 # booster at UT 233.8 into a head and a surface tail, so `NextShip none ... from=` names the
 # tail piece, not the jump target. RE-PINNED 2026-12-11 from those facts (see THE TIMING and
-# the pins), not yet re-flown. Todo REWATCH-WHOLE-MISSION-END
+# the pins). Todo REWATCH-WHOLE-MISSION-END
 # (design `docs/dev/design-mission-rewatch.md` 14, rule 1 "A crash plays first" and rule 2;
 # scenario S2 of the handoff `handoff/2026-12-10/rewatch-auto-switch`, build plan step 5).
 # MRW-8 (the S1 lane on the same host) covers the approach's pick before a landed end; this
@@ -170,10 +175,10 @@ id = "MRW-9-rewatch-crash-next-ship"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch after a crash with another ship flying (todo REWATCH-WHOLE-MISSION-END; design-mission-rewatch.md 14, S2) on CA-1's GS1 hop (gs1-two-stage-pad): the active upper stage is destroyed on impact while the probe-cored booster is still under canopy, the tree keeps recording the booster to the ground and the Space Center exit auto-merges it; Rewatch op=start follows the upper stage; the approach waits for the explosion (NextShip wait why=explosion-first), the 5 s Destroyed hold plays, the far watch's end picks the booster (NextShip pick source=far-watch-end), 'Next: <ship>' counts 5 to 1 at 1x and the camera jumps (source=far-watch-end) and rekeys; the booster's Landed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2349, PARSEK-FAIL on the lane's own pins: the booster ends at UT 242.8, not ~400, so leg 2's warp fought its end approach), RE-PINNED 2026-12-11, not yet re-flown."
+description = "Mission Rewatch after a crash with another ship flying (todo REWATCH-WHOLE-MISSION-END; design-mission-rewatch.md 14, S2) on CA-1's GS1 hop (gs1-two-stage-pad): the active upper stage is destroyed on impact while the probe-cored booster is still under canopy, the tree keeps recording the booster to the ground and the Space Center exit auto-merges it; Rewatch op=start follows the upper stage; the approach waits for the explosion (NextShip wait why=explosion-first), the 5 s Destroyed hold plays, the far watch's end picks the booster (NextShip pick source=far-watch-end), 'Next: <ship>' counts 5 to 1 at 1x and the camera jumps (source=far-watch-end) and rekeys; the booster's Landed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2349, PARSEK-FAIL on the lane's own pins: the booster ends at UT 242.8, not ~400, so leg 2's warp fought its end approach), RE-PINNED 2026-12-11; LIVE-PROVEN 2026-12-11 (2026-12-11_0031, PASS attempt 1)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-9", "rewatch", "far-watch", "watch-mode", "next-ship", "crash", "destruction",
-        "staging", "controlled-child", "kerbin", "save-compare", "pending-flight"]
+        "staging", "controlled-child", "kerbin", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-two-stage-pad"

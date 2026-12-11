@@ -11,7 +11,15 @@ id = "MRW-8-rewatch-next-ship"
 # (design 15, item 6: the `Rewatch op=probe check=part-menu-blocked` seam probe). The handoff
 # (`handoff/2026-12-10/rewatch-auto-switch`, build plan step 5) named this lane.
 #
-# FLOWN ONCE, NOT GREEN: run `2026-12-10_2344` (build a9b123aa2, DLL verified) read INVALID
+# LIVE-PROVEN 2026-12-11 on its third flight: `2026-12-11_0053` PASS attempt 1 (330 s,
+# careerCompare 0 mismatches; the jump at UT 120.6 `leadS=0.97 countedS=5.0 warpDrops=0`, the
+# pod spawned real `sit=LANDED ... alt=65m`, `Interaction refused surface=part-menu
+# part=mk1pod.v2`). The second, `2026-12-11_0038`, matched every rewatch expectation and read
+# PARSEK-FAIL on the gating careerCompare alone (the reference held the real booster still
+# under canopy, which stock crashed through terrain after the return), fixed by the Space
+# Center warp before the reference save (below).
+#
+# FIRST FLIGHT, NOT GREEN: run `2026-12-10_2344` (build a9b123aa2, DLL verified) read INVALID
 # (driver-verdict-mismatch), mission OK. The next-ship half worked: `End approach` decided at
 # UT 116.8 (the pod's line ends at 122.8), `NextShip pick source=approach
 # step=CountdownThenJump why=same-body ... name="GS1 Auto-Chute Booster Probe"
@@ -22,7 +30,7 @@ id = "MRW-8-rewatch-next-ship"
 # pad, inside Parsek's 50 m pad exclusion circle, where a landed end is retired by design
 # (operator ruling 2026-09-23: `Spawn RETIRED for #0 (GS1 Auto-Chute Booster): flight ended
 # within KSC exclusion zone (pad) - no vessel lat=-0.0969 lon=-74.5574 terminal=Landed`).
-# RE-PINNED 2026-12-11, not yet re-flown: the hop now pitches over (below) so the pod lands
+# RE-PINNED 2026-12-11: the hop now pitches over (below) so the pod lands
 # outside that circle, and the legs and windows follow the flight's own UTs.
 #
 # HOST AND FLIGHT: ASR-2's (RF-1's act 1) on `gs1-two-stage-pad`, the GS1 Auto-Chute Booster
@@ -114,7 +122,8 @@ id = "MRW-8-rewatch-next-ship"
 # in-game `MissionRewatch` category, which no lane runs: an isolated test batch is greyed in
 # a rewatch (`isolatedTests=rewatch`), so it cannot run inside the visit.
 #
-# RE-FLIGHT RISKS: the pitch-over is new (no lane has flown it): where the pod comes down
+# RE-FLIGHT RISKS (written before the pitch-over first flew; it flew as expected on
+# `2026-12-11_0038` and `_0053`, the pod landed ~290 m east): where the pod comes down
 # (east of the pad on land is expected; a splashdown reads `ends-splashed` / `sit=SPLASHED`,
 # which the pins allow) and whether the separation and both chutes behave as on the vertical
 # hop (the mission's own rows say); the windows the pitch-over may shift (the pod's end 115.0
@@ -144,10 +153,10 @@ id = "MRW-8-rewatch-next-ship"
 #   9 flight_efficiency.py owed after the first green flight (leg 3b's target first).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch next ship (todos REWATCH-WHOLE-MISSION-END, REWATCH-REAL-SHIPS-UNTOUCHABLE; design-mission-rewatch.md 14 and 15) on ASR-2's GS1 hop (gs1-two-stage-pad) with the mission's pitch-over so the pod lands outside the 50 m pad circle: the pod lands first while the probe-cored booster is still under canopy, the exit auto-merges; at the Space Center Rewatch op=start follows the pod; 6 s before the pod's end at 1x the pick names the booster, 'Next: <ship>' counts 5 to 1, the camera jumps 1 s before the pod's end, the pod turns real behind it, op=probe check=part-menu-blocked finds that real pod's part menu blocked by the lock; the booster's quiet Destroyed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2344, INVALID: the next-ship jump worked, but the vertical hop's pod landed on the pad and was retired, so the probe found no real vessel), RE-PINNED 2026-12-11 with the pitch-over, not yet re-flown."
+description = "Mission Rewatch next ship (todos REWATCH-WHOLE-MISSION-END, REWATCH-REAL-SHIPS-UNTOUCHABLE; design-mission-rewatch.md 14 and 15) on ASR-2's GS1 hop (gs1-two-stage-pad) with the mission's pitch-over so the pod lands outside the 50 m pad circle: the pod lands first while the probe-cored booster is still under canopy, the exit auto-merges; at the Space Center Rewatch op=start follows the pod; 6 s before the pod's end at 1x the pick names the booster, 'Next: <ship>' counts 5 to 1, the camera jumps 1 s before the pod's end, the pod turns real behind it, op=probe check=part-menu-blocked finds that real pod's part menu blocked by the lock; the booster's quiet Destroyed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2344, INVALID: the next-ship jump worked, but the vertical hop's pod landed on the pad and was retired, so the probe found no real vessel), RE-PINNED 2026-12-11 with the pitch-over; second flight 2026-12-11_0038 PARSEK-FAIL on a lane-side careerCompare reference (fixed by a Space Center warp before the reference save); LIVE-PROVEN 2026-12-11 (2026-12-11_0053, PASS attempt 1)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-8", "rewatch", "far-watch", "watch-mode", "next-ship", "interaction-lock",
-        "staging", "controlled-child", "kerbin", "save-compare", "pending-flight"]
+        "staging", "controlled-child", "kerbin", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-two-stage-pad"
