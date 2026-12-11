@@ -27,6 +27,7 @@ namespace Parsek.Tests
         private float realNow;
         private string watched;
         private bool refuseTransfers;
+        private int refuseFirst;
         private readonly List<int> requests = new List<int>();
         private readonly List<Tuple<string, double, int>> transfers = new List<Tuple<string, double, int>>();
         private readonly List<RewatchMemberLine> lines;
@@ -67,6 +68,11 @@ namespace Parsek.Tests
                 transfers.Add(Tuple.Create(id, ut, warpIndex));
                 if (refuseTransfers)
                     return false;
+                if (refuseFirst > 0)
+                {
+                    refuseFirst--;
+                    return false;
+                }
                 watched = id;
                 return true;
             };
@@ -208,7 +214,10 @@ namespace Parsek.Tests
             Assert.Equal(RewatchFollowStep.Keep, RewatchJumpFollow.DecideTick(ancestor, "L-R", false, 1030.0, double.NaN, false, double.NaN, 0));
             Assert.Equal(RewatchFollowStep.Transfer, RewatchJumpFollow.DecideTick(target, "L-R", true, 1100.0, double.NaN, false, double.NaN, 0));
             Assert.Equal(RewatchFollowStep.Wait, RewatchJumpFollow.DecideTick(target, "L-R", true, 1100.0, double.NaN, true, double.NaN, 0));
-            Assert.Equal(RewatchFollowStep.Wait, RewatchJumpFollow.DecideTick(target, "L-R", true, 1100.0, double.NaN, false, 0.1, 0));
+            // While the jump runs a refused hand-over is tried again the next Update (at 100x half
+            // a real second is 50 game seconds); after the arrival every 0.5 real s.
+            Assert.Equal(RewatchFollowStep.Transfer, RewatchJumpFollow.DecideTick(target, "L-R", true, 1100.0, double.NaN, false, 0.01, 1));
+            Assert.Equal(RewatchFollowStep.Wait, RewatchJumpFollow.DecideTick(target, "L-R", false, 1061.0, double.NaN, false, 0.1, 1));
             // While the jump runs a refusal is tried again, never given up.
             Assert.Equal(RewatchFollowStep.Transfer, RewatchJumpFollow.DecideTick(target, "L-R", true, 1100.0, double.NaN, false, 1.0, 9));
             // After the arrival: three refusals, or 10 s past the later of the arrival and the split.
@@ -314,6 +323,30 @@ namespace Parsek.Tests
             Assert.True(Logged("Jump follow done row=touch-b line=L-B watched=rec-b"));
             Assert.False(RewatchSession.followActive);
             Assert.Equal(1, RewatchSession.followTransfersVisit);
+        }
+
+        // catches: a refused hand-over at the split retried only every 0.5 real s, which at 100x
+        // left the watch on the old ship for ~50 game s (MRW-10's first flight: 21 game s), or one
+        // refusal line per frame.
+        [Fact]
+        public void Jump_RefusedAtTheSplit_RetriesNextUpdate_LogsOnce()
+        {
+            Watching();
+            ut = 1000.0;
+            watched = "rec-r1";
+            refuseFirst = 4;
+            Assert.Null(RewatchSession.RequestJump(BoosterRow()));
+            for (int f = 0; f < 200000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+                Frame();
+            Assert.Equal(5, transfers.Count);
+            // Five consecutive Updates (0.02 real s each): the last refused one and the switch
+            // are 0.1 real s apart, never half a second.
+            double firstUT = transfers[0].Item2, switchUT = transfers[4].Item2;
+            Assert.True(switchUT - firstUT < 0.1 * Rails[transfers[4].Item3] + 1e-6, "switch " + switchUT + " after " + firstUT);
+            Assert.Equal(1, logLines.Count(l => l.Contains("Jump follow switch refused to=rec-b")));
+            Assert.True(Logged("tried again the next update"));
+            Assert.True(Logged("Jump follow switch to=rec-b line=L-B"));
+            Assert.Equal("rec-b", watched);
         }
 
         // catches: the warp starting before the switch and the settle (owner, 2026-12-11), or a

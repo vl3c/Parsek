@@ -2866,8 +2866,15 @@ namespace Parsek
                 member && HasActiveGhost(idx), member && IsGhostCoverageRetired(idx));
             if (refusal != null)
             {
-                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Step to rec={0} via={1} refused: {2}", recordingId ?? "(none)", via, refusal));
+                string refusedLine = string.Format(CultureInfo.InvariantCulture,
+                    "Step to rec={0} via={1} refused: {2}", recordingId ?? "(none)", via, refusal);
+                // A Profile jump's follow retries every Update while its row's ghost is not built
+                // yet (design-mission-rewatch.md 13.9): one line per recording and reason.
+                if (string.Equals(via, RewatchSession.JumpFollowVia, StringComparison.Ordinal))
+                    ParsekLog.InfoRateLimited(RewatchDecisions.Tag,
+                        "step-refused|" + via + "|" + (recordingId ?? "(none)") + "|" + refusal, refusedLine);
+                else
+                    ParsekLog.Info(RewatchDecisions.Tag, refusedLine);
                 return false;
             }
             int from = watchedRecordingIndex;

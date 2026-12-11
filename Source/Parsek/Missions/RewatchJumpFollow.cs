@@ -69,7 +69,10 @@ namespace Parsek
         internal const double StartEpsilonSeconds = 0.05;
         /// <summary>After the jump arrived, the follow waits this long past the row line's start for the hand-over.</summary>
         internal const double ArrivedGraceSeconds = 10.0;
-        /// <summary>Real seconds between two hand-over attempts.</summary>
+        /// <summary>
+        /// Real seconds between two hand-over attempts after the jump arrived. While the jump runs
+        /// the follow tries every Update: at 100x half a real second is 50 game seconds past the split.
+        /// </summary>
         internal const double RetryRealSeconds = 0.5;
         /// <summary>Failed hand-overs to one recording before the follow gives up (after the jump arrived; while it runs it keeps trying).</summary>
         internal const int MaxFailedTransfers = 3;
@@ -231,8 +234,9 @@ namespace Parsek
         /// <summary>
         /// One Update of the follow. A watch already on the pick's line keeps it, and once the jump
         /// arrived on the row's own line the follow is done. A hand-over waiting for the far watch
-        /// waits. Otherwise the watch goes to the pick's piece, at most every
-        /// <see cref="RetryRealSeconds"/>; after <see cref="MaxFailedTransfers"/> refusals, or once the
+        /// waits. Otherwise the watch goes to the pick's piece: every Update while the jump runs (the
+        /// row's ghost may be built a few frames after its split), at most every
+        /// <see cref="RetryRealSeconds"/> after the arrival; after <see cref="MaxFailedTransfers"/> refusals, or once the
         /// jump arrived and the row's line started more than <see cref="ArrivedGraceSeconds"/> ago
         /// with the watch still elsewhere, the follow gives up and the watch stays where it is.
         /// The arrival UT (NaN while the jump runs or when unknown) sets that grace: the follow
@@ -264,7 +268,7 @@ namespace Parsek
             // yet at that warp); only after the arrival do refusals give up.
             if (!jumpRunning && failedTransfers >= MaxFailedTransfers)
                 return RewatchFollowStep.GiveUp;
-            if (!double.IsNaN(realSinceLastAttempt) && realSinceLastAttempt < RetryRealSeconds)
+            if (!jumpRunning && !double.IsNaN(realSinceLastAttempt) && realSinceLastAttempt < RetryRealSeconds)
                 return RewatchFollowStep.Wait;
             return RewatchFollowStep.Transfer;
         }

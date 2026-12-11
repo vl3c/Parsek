@@ -189,11 +189,19 @@ namespace Parsek
             if (!took)
             {
                 NoteFollowFailure(pick.RecordingId);
-                ParsekLog.Info(Tag, string.Format(ic,
-                    "Jump follow switch refused to={0} line={1} from={2} fromLine={3} now={4} rate={5} fails={6}: tried again in {7} s",
-                    pick.RecordingId, pick.LineId ?? "(none)", watched ?? "(none)", watchedLine ?? "(none)",
-                    RewatchDecisions.FormatUT(now), rate.ToString("0.##", ic), followFails,
-                    RewatchJumpFollow.RetryRealSeconds.ToString("0.0", ic)));
+                bool running = jumpRunning || jumpPending;
+                string retry = running ? "the next update" : "in " + RewatchJumpFollow.RetryRealSeconds.ToString("0.0", ic) + " s";
+                // While the jump runs the follow retries every Update: the first refusal of a
+                // recording is logged, the rest only as a rate-limited Verbose line.
+                if (followFails <= 1 || !running)
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Jump follow switch refused to={0} line={1} from={2} fromLine={3} now={4} rate={5} fails={6}: tried again {7}",
+                        pick.RecordingId, pick.LineId ?? "(none)", watched ?? "(none)", watchedLine ?? "(none)",
+                        RewatchDecisions.FormatUT(now), rate.ToString("0.##", ic), followFails, retry));
+                else
+                    ParsekLog.VerboseRateLimited(Tag, "jump-follow-still-refused-" + pick.RecordingId,
+                        string.Format(ic, "Jump follow switch still refused to={0} now={1} rate={2} fails={3}",
+                            pick.RecordingId, RewatchDecisions.FormatUT(now), rate.ToString("0.##", ic), followFails));
                 return;
             }
             followTransfers++;
