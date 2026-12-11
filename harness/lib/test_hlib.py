@@ -5157,8 +5157,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # CheatMenuFollowUps category, `total=2` literal with the split regexed, 2 / 0 predicted).
     # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
     # its first green flight, 2026-12-08 `_2155` 2 / 0 (after the PARSEK-FAIL `_2025`, fixed).
+    # RLH-3-rewind-ground-science-cluster-restored ENTERED on 2026-12-11 (todo
+    # REWIND-RESTORED-WORLD-PHASE-3: the GroundScienceRestore category made batch-runnable,
+    # `total=1` literal with the split regexed, 1 / 0 predicted beside the spawned station).
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "RLH-3-rewind-ground-science-cluster-restored",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.

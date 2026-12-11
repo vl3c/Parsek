@@ -13,7 +13,8 @@ namespace Parsek.InGameTests
     /// <c>ModuleGroundExpControl</c> must have a stock cluster keyed by its own persistentId,
     /// every part that cluster lists must name it, and every loaded, landed, deployed
     /// experiment part within the controller's range must be linked to a controller whose
-    /// cluster lists it. Single-run: it needs that state, which no batch builds. Ghost map
+    /// cluster lists it. It only reads, and it skips with no loaded controller, so a batch can run
+    /// it anywhere; lane RLH-3 builds the state and runs it. Ghost map
     /// vessels are never loaded, so the loaded filter keeps them out.
     /// </summary>
     public class GroundScienceRestoreTests
@@ -21,7 +22,7 @@ namespace Parsek.InGameTests
         private const string Tag = "GroundScienceRestore";
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
-        [InGameTest(Category = "GroundScienceRestore", Scene = GameScenes.FLIGHT, AllowBatchExecution = false,
+        [InGameTest(Category = "GroundScienceRestore", Scene = GameScenes.FLIGHT,
             Description = "Landed next to a replayed ground-science station: every loaded controller part has a stock cluster under its own id, and every experiment part in its range is linked to it.")]
         public void EverySpawnedStationHasALinkedCluster()
         {
