@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The pre-rewind world, captured just before a restored-world load replaces it (todo
+    /// REWIND-RESTORED-WORLD-PHASE-3, design note section 6): the stock ground-science
+    /// clusters (keyed by controller part pid) and the roster's crew KERBAL nodes (keyed by
+    /// name). Memory only: armed by the plain rewind (<c>RewindLauncher.ExecuteRewindSaveLoad</c>)
+    /// and the Re-Fly start (<c>RewindInvoker</c>) right before their <c>LoadGame</c>, kept by
+    /// the restored-world <c>ParsekScenario.OnLoad</c> it was armed for, and dropped by the
+    /// next load of any other kind (a Cold load, F9 and the Load menu never see it). A
+    /// failed <c>LoadGame</c> drops it at once.
+    /// </summary>
+    internal static class PreRewindWorldCapture
+    {
+        internal const string Tag = "RestoredWorld";
+
+        private static Dictionary<uint, ConfigNode> clusters;
+        private static Dictionary<string, ConfigNode> kerbals;
+        // Recorded snapshot id -> the live id a pre-rewind Parsek spawn gave it, for a station
+        // part the restored world does not spawn again (it keeps its live id).
+        private static Dictionary<uint, uint> recordedToLivePart;
+        private static Dictionary<Guid, Guid> recordedToLiveGuid;
+        private static string captureContext;
+        private static bool consumedByLoad;
+
+        /// <summary>True while a capture is held (armed or kept by its restored-world load).</summary>
+        internal static bool IsHeld => clusters != null || kerbals != null;
+
+        /// <summary>True once the restored-world load the capture was armed for has started.</summary>
+        internal static bool IsActive => IsHeld && consumedByLoad;
+
+        /// <summary>
+        /// Installs a capture (pure: no live reads). Replaces any held one. A cluster of a
+        /// station a Parsek spawn made is keyed, and its ids written, in the recorded
+        /// snapshot's ids through <paramref name="lineage"/>: the restored world's spawn of the
+        /// same recording looks it up by those (<c>GroundScienceClusterRestore</c>), never by
+        /// the ids the earlier spawn gave.
+        /// </summary>
+        internal static void Install(
+            IDictionary<uint, ConfigNode> clusterNodes,
+            IDictionary<string, ConfigNode> kerbalNodes,
+            string context,
+            GroundScienceSpawnLineage lineage = null)
+        {
+            clusters = new Dictionary<uint, ConfigNode>();
+            recordedToLivePart = new Dictionary<uint, uint>();
+            recordedToLiveGuid = new Dictionary<Guid, Guid>();
+            if (lineage != null)
+            {
+                foreach (KeyValuePair<uint, uint> kv in lineage.LivePartToRecorded)
+                    if (!recordedToLivePart.ContainsKey(kv.Value))
+                        recordedToLivePart[kv.Value] = kv.Key;
+                foreach (KeyValuePair<Guid, Guid> kv in lineage.LiveGuidToRecorded)
+                    if (!recordedToLiveGuid.ContainsKey(kv.Value))
+                        recordedToLiveGuid[kv.Value] = kv.Key;
+            }
+            int onSpawnedStations = 0;
+            if (clusterNodes != null)
+                foreach (KeyValuePair<uint, ConfigNode> kv in clusterNodes)
+                {
+                    if (kv.Key == 0 || kv.Value == null)
+                        continue;
+                    uint key = kv.Key;
+                    ConfigNode node = GroundScienceClusterCopy.TranslateClusterToRecordedIds(kv.Value, lineage, out int translated);
+                    if (lineage != null && lineage.LivePartToRecorded.TryGetValue(kv.Key, out uint recordedController))
+                    {
+                        key = recordedController;
+                        onSpawnedStations++;
+                    }
+                    else if (translated > 0)
+                    {
+                        onSpawnedStations++;
+                    }
+                    clusters[key] = node;
+                }
+            kerbals = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+            if (kerbalNodes != null)
+                foreach (KeyValuePair<string, ConfigNode> kv in kerbalNodes)
+                    if (!string.IsNullOrEmpty(kv.Key) && kv.Value != null)
+                        kerbals[kv.Key] = kv.Value.CreateCopy();
+            captureContext = context ?? "(none)";
+            consumedByLoad = false;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Pre-rewind world captured ({0}): clusters={1} crew={2} clustersOnParsekSpawns={3} " +
+                "spawnLineageVessels={4} spawnLineageRefused={5}",
+                captureContext, clusters.Count, kerbals.Count, onSpawnedStations,
+                lineage != null ? lineage.Vessels : 0, lineage != null ? lineage.Refused : 0));
+        }
+
+        /// <summary>
+        /// Live: captures the current game's stock clusters and crew roster before a
+        /// restored-world <c>LoadGame</c>. Never throws: a failed read captures less.
+        /// </summary>
+        internal static void CaptureLive(string context, Func<GroundScienceSpawnLineage> readSpawnLineage = null)
+        {
+            Dictionary<uint, ConfigNode> clusterNodes = null;
+            Dictionary<string, ConfigNode> kerbalNodes = null;
+            GroundScienceSpawnLineage lineage = null;
+            try
+            {
+                clusterNodes = GroundScienceClusterCopy.ReadAllLiveClusterNodesCore();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "Pre-rewind cluster capture failed (" + (context ?? "(none)") + "): "
+                    + ex.GetType().Name + ": " + ex.Message);
+            }
+            try
+            {
+                kerbalNodes = ReadLiveCrewNodesCore();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "Pre-rewind roster capture failed (" + (context ?? "(none)") + "): "
+                    + ex.GetType().Name + ": " + ex.Message);
+            }
+            if (readSpawnLineage != null && clusterNodes != null && clusterNodes.Count > 0)
+            {
+                try
+                {
+                    lineage = readSpawnLineage();
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(Tag, "Pre-rewind spawn lineage read failed (" + (context ?? "(none)") + "): "
+                        + ex.GetType().Name + ": " + ex.Message + " - clusters keep their live ids");
+                }
+            }
+            Install(clusterNodes, kerbalNodes, context, lineage);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Dictionary<string, ConfigNode> ReadLiveCrewNodesCore()
+        {
+            var result = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            if (roster == null)
+                return result;
+            foreach (ProtoCrewMember pcm in roster.Crew)
+            {
+                if (pcm == null || string.IsNullOrEmpty(pcm.name))
+                    continue;
+                var node = new ConfigNode("KERBAL");
+                pcm.Save(node);
+                result[pcm.name] = node;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Every <c>ParsekScenario.OnLoad</c> calls this first. The restored-world load the
+        /// capture was armed for keeps it (marked active); any other load drops it.
+        /// </summary>
+        internal static void OnScenarioLoad(bool restoredWorldLoad, string context)
+        {
+            if (IsHeld && restoredWorldLoad && !consumedByLoad)
+            {
+                consumedByLoad = true;
+                ParsekLog.Verbose(Tag, "Pre-rewind world capture kept by the restored-world load ("
+                    + (captureContext ?? "(none)") + ")");
+                return;
+            }
+            Drop(restoredWorldLoad ? "a second restored-world load" : (context ?? "next load"));
+        }
+
+        /// <summary>Drops a held capture.</summary>
+        internal static void Drop(string reason)
+        {
+            if (IsHeld)
+                ParsekLog.Verbose(Tag, "Pre-rewind world capture dropped (" + (captureContext ?? "(none)")
+                    + "): " + (reason ?? "(none)"));
+            clusters = null;
+            kerbals = null;
+            recordedToLivePart = null;
+            recordedToLiveGuid = null;
+            captureContext = null;
+            consumedByLoad = false;
+        }
+
+        /// <summary>The captured cluster whose controller part pid is <paramref name="controllerPid"/>.</summary>
+        internal static bool TryGetCluster(uint controllerPid, out ConfigNode node)
+        {
+            node = null;
+            return IsActive && clusters != null && clusters.TryGetValue(controllerPid, out node) && node != null;
+        }
+
+        /// <summary>
+        /// The live part id a pre-rewind Parsek spawn gave the recorded part
+        /// <paramref name="recordedPid"/>, while the restored-world load is in force. A station
+        /// part the restored world does not spawn again keeps that id, so the cluster restore
+        /// tries it when the recorded id is not in the world.
+        /// </summary>
+        internal static bool TryGetLivePartForRecorded(uint recordedPid, out uint livePid)
+        {
+            livePid = 0;
+            return IsActive && recordedToLivePart != null && recordedToLivePart.TryGetValue(recordedPid, out livePid);
+        }
+
+        /// <summary>The live vessel guid a pre-rewind Parsek spawn gave the recorded vessel guid.</summary>
+        internal static bool TryGetLiveGuidForRecorded(Guid recordedGuid, out Guid liveGuid)
+        {
+            liveGuid = Guid.Empty;
+            return IsActive && recordedToLiveGuid != null && recordedToLiveGuid.TryGetValue(recordedGuid, out liveGuid);
+        }
+
+        /// <summary>The captured KERBAL node of <paramref name="name"/>, only while the
+        /// restored-world load the capture was armed for is in force.</summary>
+        internal static bool TryGetKerbal(string name, out ConfigNode node)
+        {
+            node = null;
+            return IsActive && kerbals != null && !string.IsNullOrEmpty(name)
+                && kerbals.TryGetValue(name, out node) && node != null;
+        }
+
+        internal static void ResetForTesting()
+        {
+            clusters = null;
+            kerbals = null;
+            recordedToLivePart = null;
+            recordedToLiveGuid = null;
+            captureContext = null;
+            consumedByLoad = false;
+        }
+    }
+}

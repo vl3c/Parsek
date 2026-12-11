@@ -12,7 +12,7 @@
 # Pinned from Parsek.dll 2026-12-07
 
 [crossTypeStaticWrites]
-bound = 55
+bound = 56
 keys = [
     "Parsek.DockEventGraph::SuppressLogging",
     "Parsek.FlagPickUp::PendingFlagPid",
@@ -68,6 +68,7 @@ keys = [
     "Parsek.SceneExitInterceptor::s_AllowNextLoadScene",
     "Parsek.SceneExitInterceptor::s_AllowNextLoadSceneDestination",
     "Parsek.VesselLaunchIdentity::GuidLinkRule",
+    "Parsek.VesselLaunchIdentity::JoinedGuidsRule",
     "Parsek.VesselLaunchIdentity::SnapshotHydrateRule",
 ]
 

@@ -31,6 +31,8 @@ Not released yet.
 
 - **A looped flight to a station now launches when the real station lines up with the docking,**
   or waits until it does. (LOOPED-DOCK-LIVE-STATION)
+- **A looped ship now meets and docks with the real station,** then disappears into it.
+  (LOOPED-DOCK-LIVE-STATION)
 - **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
   them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
 - **Rewind-to-Launch saves made from now on take about a tenth of the space.** An older Parsek
@@ -128,6 +130,8 @@ Not released yet.
   it folds away like the real chute. (PARTPARITY-STOWED-CANOPY-RENDERED)
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**
   later at earlier dates; they come back as recorded. (REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE)
+- **After going back in time, a replayed ground-science station works again** with its progress,
+  and a kerbal hired later is hired again. (REWIND-RESTORED-WORLD-PHASE-3)
 - **Going back no longer leaves an old copy of a ship you later recovered, terminated or flew on;**
   it is gone, or back where you left it. (REWIND-MIRROR-VESSELS-NOT-REMOVED)
 - **A ghost's path is no longer drawn in straight lines where a recording repeats one point;**
