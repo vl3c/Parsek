@@ -459,6 +459,20 @@ namespace Parsek
 
             ReleaseDueRescuePods(currentUT);
 
+            // Restored-world reconcile (todo REWIND-RESTORED-WORLD-PHASE-3): register the stock
+            // ground-science clusters of stations Parsek spawned, and the crew audit.
+            try
+            {
+                float realtimeNow = ReadUnityRealtimeSinceStartupCore();
+                GroundScienceClusterRestore.Tick(currentUT, realtimeNow);
+                KerbalOccupancyAudit.TickAfterRestoredWorldLoad(realtimeNow);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("RestoredWorld", "tick-threw",
+                    "Restored-world tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
+
             // One static read per frame; the fallback runs only when an OnLoad commit left its
             // KSP patch to a load walk that did not run (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
             if (LedgerOrchestrator.IsLoadCommitPatchOwed)
@@ -1119,6 +1133,16 @@ namespace Parsek
             }
             inertGameModePassthroughNode = null;
             timelineAtLoad = TimelineAtLoad.OnTimeline;
+            // The pre-rewind world capture lives for the restored-world load it was armed for
+            // only; the ground-science spawn maps and the removal guard name the last scene's
+            // vessels (todo REWIND-RESTORED-WORLD-PHASE-3).
+            bool restoredWorldLoad = RewindContext.IsRewinding || RewindInvokeContext.Pending;
+            PreRewindWorldCapture.OnScenarioLoad(restoredWorldLoad, "OnLoad");
+            GroundScienceClusterRestore.ResetForLoad();
+            ParsekRemovalContractGuard.ResetForLoad();
+            KerbalOccupancyAudit.ResetForLoad();
+            if (restoredWorldLoad)
+                KerbalOccupancyAudit.Arm();
             // An in-flight recovery request is consumed by the scene-exit finalize that
             // precedes this load; any leftover belongs to no live flight.
             InFlightRecoveryRequest.Clear("OnLoad");

@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
+namespace Parsek
+{
+    /// <summary>
+    /// What a spawn did to one ground-science part's controller link
+    /// (<see cref="GroundScienceClusterCopy.RemapControlUnitsInSpawnNode"/>).
+    /// </summary>
+    internal struct GroundSciencePartSpawn
+    {
+        /// <summary>The part's persistentId in the recorded snapshot.</summary>
+        public uint OldPartPid;
+        /// <summary>The part's persistentId in the spawned vessel.</summary>
+        public uint NewPartPid;
+        /// <summary>The controller part pid the snapshot named (0 = none).</summary>
+        public uint OldControlUnitId;
+        /// <summary>The value written to the spawned part.</summary>
+        public uint NewControlUnitId;
+        /// <summary>True when the part is the cluster's controller (it names itself).</summary>
+        public bool IsController;
+    }
+
+    /// <summary>
+    /// Stock Breaking Ground ground-science clusters across a Parsek spawn (todo
+    /// REWIND-RESTORED-WORLD-PHASE-3 item 2; design note phase3-design.md section 1).
+    /// <para>Stock facts (KSP 1.12.5 decompile, confirmed with ilspycmd on the dev
+    /// install): a cluster is scenario state (<c>DeployedScience.OnLoad</c> builds one
+    /// <c>DeployedScienceCluster</c> per <c>SCIENCECLUSTER</c> node, keyed by the controller
+    /// PART persistentId); <c>FixedUpdate</c> runs every cluster in every game scene from the
+    /// stored data alone. A cluster is formed only in FLIGHT, landed, when the controller
+    /// loads (<c>ModuleGroundExpControl.OnStart</c> -> <c>ScanAndAddControlUnit</c>), and it
+    /// adopts only loaded parts whose persistent <c>ModuleGroundSciencePart.ControlUnitId</c>
+    /// is 0 and whose persistent <c>DistanceToController</c> exceeds the distance (stock's own
+    /// unlink writes 0 and <c>float.MaxValue</c>). A Parsek spawn regenerates every part
+    /// persistentId, so a part keeps pointing at the controller's OLD id, no cluster exists,
+    /// and stock never re-adopts it: the station earns nothing, silently.</para>
+    /// <para>The fix: at spawn every linked part is unlinked (0, max distance) and the
+    /// controller names its own new id; the cluster is then registered from a stored copy
+    /// (the pre-rewind world's, else the one stored with the controller's recording at its
+    /// commit) with every id remapped, parts not in the world dropped, progress counters kept
+    /// and the clocks set to now (owner rule: never earn twice). With no stored copy the
+    /// unlinked parts let stock rebuild the cluster on the player's next landed visit.</para>
+    /// </summary>
+    internal static class GroundScienceClusterCopy
+    {
+        internal const string Tag = "GroundScience";
+        internal const string RecordingNodeName = "GROUND_SCIENCE_CLUSTER";
+        internal const string ClusterNodeName = "SCIENCECLUSTER";
+        internal const string ControllerModuleName = "ModuleGroundExpControl";
+        internal const string ControlUnitIdKey = "ControlUnitId";
+        internal const string DistanceToControllerKey = "DistanceToController";
+        internal const string ControlModulePartIdKey = "ControlModulePartId";
+        internal const string PartsNodeName = "MANNEDSCIENCEPARTS";
+        internal const string PartNodeName = "MANNEDSCIENCEPART";
+        internal const string ExperimentNodeName = "EXPERIMENT";
+        internal const string PartIdKey = "PartId";
+        internal const string VesselIdKey = "VesselId";
+        internal const string LastScienceGeneratedUTKey = "LastScienceGeneratedUT";
+
+        // Stock's unlinked distance (ModuleGroundSciencePart.OnAwake / RetrievePart /
+        // OnGroundScienceDeregisterCluster write float.MaxValue), in the "R" form KSP reads.
+        internal static readonly string UnlinkedDistanceText =
+            float.MaxValue.ToString("R", CultureInfo.InvariantCulture);
+
+        private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
+
+        /// <summary>Reads the recording's stored cluster copy out of its wrapper node.</summary>
+        internal static ConfigNode ReadRecordingNode(ConfigNode wrapper)
+        {
+            // The wrapper holds the one cluster node as written (stock names it SCIENCECLUSTER).
+            if (wrapper == null || wrapper.nodes == null || wrapper.nodes.Count == 0)
+                return null;
+            return wrapper.nodes[0].CreateCopy();
+        }
+
+        /// <summary>
+        /// Pure: the persistentId of the ground-science controller part in a vessel snapshot
+        /// (the first PART carrying a <c>ModuleGroundExpControl</c> module); 0 when none.
+        /// </summary>
+        internal static uint FindControllerPartPid(ConfigNode vesselSnapshot)
+        {
+            if (vesselSnapshot == null)
+                return 0;
+            ConfigNode[] parts = vesselSnapshot.GetNodes("PART");
+            for (int i = 0; i < parts.Length; i++)
+            {
+                ConfigNode[] modules = parts[i].GetNodes("MODULE");
+                for (int m = 0; m < modules.Length; m++)
+                {
+                    if (!string.Equals(modules[m].GetValue("name"), ControllerModuleName, StringComparison.Ordinal))
+                        continue;
+                    if (uint.TryParse(parts[i].GetValue("persistentId"), NumberStyles.Integer, ic, out uint pid))
+                        return pid;
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// Pure: the controller link a spawned ground-science part gets. A part that names
+        /// itself is the controller and names its new id; any other link is cleared (0), so
+        /// stock can adopt it again, until the cluster registration links the parts it
+        /// includes; 0 stays 0.
+        /// </summary>
+        internal static uint RemapControlUnitId(uint oldControlUnitId, uint ownOldPid, uint ownNewPid)
+        {
+            if (oldControlUnitId == 0)
+                return 0;
+            if (oldControlUnitId == ownOldPid)
+                return ownNewPid;
+            return 0;
+        }
+
+        /// <summary>
+        /// Pure: rewrites every ground-science module's <c>ControlUnitId</c> in a spawn node
+        /// whose part persistentIds were regenerated (<paramref name="pidMap"/> old -> new).
+        /// A cleared link also gets stock's unlinked distance. Returns one entry per part that
+        /// carries a ground-science module; parts without one are untouched.
+        /// </summary>
+        internal static List<GroundSciencePartSpawn> RemapControlUnitsInSpawnNode(
+            ConfigNode spawnNode, IDictionary<uint, uint> pidMap)
+        {
+            var result = new List<GroundSciencePartSpawn>();
+            if (spawnNode == null)
+                return result;
+            var newToOld = new Dictionary<uint, uint>();
+            if (pidMap != null)
+                foreach (KeyValuePair<uint, uint> kv in pidMap)
+                    newToOld[kv.Value] = kv.Key;
+            ConfigNode[] parts = spawnNode.GetNodes("PART");
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (!uint.TryParse(parts[i].GetValue("persistentId"), NumberStyles.Integer, ic, out uint newPid))
+                    continue;
+                uint oldPid = newToOld.TryGetValue(newPid, out uint mappedOld) ? mappedOld : newPid;
+                bool seen = false;
+                var entry = new GroundSciencePartSpawn { OldPartPid = oldPid, NewPartPid = newPid };
+                ConfigNode[] modules = parts[i].GetNodes("MODULE");
+                for (int m = 0; m < modules.Length; m++)
+                {
+                    string text = modules[m].GetValue(ControlUnitIdKey);
+                    if (text == null || !uint.TryParse(text, NumberStyles.Integer, ic, out uint oldId))
+                        continue;
+                    uint newId = RemapControlUnitId(oldId, oldPid, newPid);
+                    modules[m].SetValue(ControlUnitIdKey, newId.ToString(ic), true);
+                    if (newId == 0 && oldId != 0)
+                        modules[m].SetValue(DistanceToControllerKey, UnlinkedDistanceText, true);
+                    if (!seen)
+                    {
+                        entry.OldControlUnitId = oldId;
+                        entry.NewControlUnitId = newId;
+                        entry.IsController = oldId != 0 && oldId == oldPid;
+                        seen = true;
+                    }
+                }
+                if (seen)
+                    result.Add(entry);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: a copy of a stored <c>SCIENCECLUSTER</c> node ready to register in the world
+        /// now. Every part id goes through <paramref name="resolvePid"/> (old pid -> the pid in
+        /// the world, null when the part is not in the world); a part that does not resolve is
+        /// dropped; the controller must resolve or the answer is null (never a cluster for a
+        /// station that is not there). An experiment's <c>VesselId</c> goes through
+        /// <paramref name="resolveVesselGuid"/> and is dropped when it does not resolve (stock
+        /// then finds the experiment's vessel by its part id). Progress counters are kept as
+        /// stored; the cluster's and every experiment's <c>LastScienceGeneratedUT</c> is set to
+        /// <paramref name="nowUT"/>, so nothing is generated for the time before now.
+        /// </summary>
+        internal static ConfigNode RemapScienceClusterNode(
+            ConfigNode stored,
+            Func<uint, uint?> resolvePid,
+            Func<string, string> resolveVesselGuid,
+            double nowUT,
+            out int keptParts,
+            out int droppedParts)
+        {
+            keptParts = 0;
+            droppedParts = 0;
+            if (stored == null || resolvePid == null)
+                return null;
+            if (!uint.TryParse(stored.GetValue(ControlModulePartIdKey), NumberStyles.Integer, ic, out uint oldController)
+                || oldController == 0)
+                return null;
+            uint? newController = resolvePid(oldController);
+            if (!newController.HasValue || newController.Value == 0)
+                return null;
+
+            ConfigNode copy = stored.CreateCopy();
+            copy.name = ClusterNodeName;
+            copy.SetValue(ControlModulePartIdKey, newController.Value.ToString(ic), true);
+            string nowText = nowUT.ToString("R", ic);
+            copy.SetValue(LastScienceGeneratedUTKey, nowText, true);
+            ConfigNode partsNode = copy.GetNode(PartsNodeName);
+            if (partsNode == null)
+                return copy;
+            ConfigNode[] partNodes = partsNode.GetNodes(PartNodeName);
+            partsNode.RemoveNodes(PartNodeName);
+            for (int i = 0; i < partNodes.Length; i++)
+            {
+                ConfigNode part = partNodes[i];
+                uint? newPid = null;
+                if (uint.TryParse(part.GetValue(PartIdKey), NumberStyles.Integer, ic, out uint oldPid) && oldPid != 0)
+                    newPid = resolvePid(oldPid);
+                if (!newPid.HasValue || newPid.Value == 0)
+                {
+                    droppedParts++;
+                    continue;
+                }
+                string pidText = newPid.Value.ToString(ic);
+                part.SetValue(PartIdKey, pidText, true);
+                ConfigNode experiment = part.GetNode(ExperimentNodeName);
+                if (experiment != null)
+                {
+                    experiment.SetValue(PartIdKey, pidText, true);
+                    experiment.SetValue(LastScienceGeneratedUTKey, nowText, true);
+                    string oldGuid = experiment.GetValue(VesselIdKey);
+                    if (oldGuid != null)
+                    {
+                        string newGuid = resolveVesselGuid != null ? resolveVesselGuid(oldGuid) : null;
+                        if (string.IsNullOrEmpty(newGuid))
+                            experiment.RemoveValue(VesselIdKey);
+                        else
+                            experiment.SetValue(VesselIdKey, newGuid, true);
+                    }
+                }
+                partsNode.AddNode(part);
+                keptParts++;
+            }
+            return copy;
+        }
+
+        /// <summary>
+        /// Pure: the part ids of a <c>SCIENCECLUSTER</c> node's parts, in order.
+        /// </summary>
+        internal static List<uint> ClusterPartIds(ConfigNode cluster)
+        {
+            var ids = new List<uint>();
+            ConfigNode partsNode = cluster?.GetNode(PartsNodeName);
+            if (partsNode == null)
+                return ids;
+            ConfigNode[] partNodes = partsNode.GetNodes(PartNodeName);
+            for (int i = 0; i < partNodes.Length; i++)
+            {
+                if (uint.TryParse(partNodes[i].GetValue(PartIdKey), NumberStyles.Integer, ic, out uint pid) && pid != 0)
+                    ids.Add(pid);
+            }
+            return ids;
+        }
+
+        /// <summary>
+        /// Pure: adds to <paramref name="live"/> (a registered cluster's current node) every
+        /// part of <paramref name="remapped"/> it lacks, by part id; the live parts keep their
+        /// own progress. Returns how many were added.
+        /// </summary>
+        internal static int MergeMissingClusterParts(ConfigNode live, ConfigNode remapped)
+        {
+            if (live == null || remapped == null)
+                return 0;
+            ConfigNode fromParts = remapped.GetNode(PartsNodeName);
+            if (fromParts == null)
+                return 0;
+            ConfigNode liveParts = live.GetNode(PartsNodeName) ?? live.AddNode(PartsNodeName);
+            var have = new HashSet<uint>(ClusterPartIds(live));
+            int added = 0;
+            ConfigNode[] partNodes = fromParts.GetNodes(PartNodeName);
+            for (int i = 0; i < partNodes.Length; i++)
+            {
+                if (!uint.TryParse(partNodes[i].GetValue(PartIdKey), NumberStyles.Integer, ic, out uint pid)
+                    || pid == 0 || have.Contains(pid))
+                    continue;
+                liveParts.AddNode(partNodes[i].CreateCopy());
+                have.Add(pid);
+                added++;
+            }
+            return added;
+        }
+
+        /// <summary>
+        /// Stamps <paramref name="rec"/> with the stock cluster of the ground-science controller
+        /// in its end vessel, at the tree commit. Written once: a recording that already holds a
+        /// copy keeps it (recordings are immutable after their commit). Nothing is stamped when
+        /// the end vessel holds no controller or stock holds no cluster for it.
+        /// </summary>
+        internal static bool StampAtCommit(Recording rec, string context)
+        {
+            if (rec == null || rec.GroundScienceClusterNode != null || rec.VesselSnapshot == null)
+                return false;
+            uint controllerPid = FindControllerPartPid(rec.VesselSnapshot);
+            if (controllerPid == 0)
+                return false;
+            ConfigNode cluster;
+            try
+            {
+                cluster = ReadLiveClusterNodeCore(controllerPid);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "Cluster copy not stored ({0}): rec={1} controller={2}: {3}: {4}",
+                    context ?? "(none)", rec.RecordingId ?? "(null)", controllerPid,
+                    ex.GetType().Name, ex.Message));
+                return false;
+            }
+            if (cluster == null)
+            {
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "Cluster copy not stored ({0}): rec={1} controller={2}: stock holds no cluster for it",
+                    context ?? "(none)", rec.RecordingId ?? "(null)", controllerPid));
+                return false;
+            }
+            rec.GroundScienceClusterNode = cluster;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Cluster copy stored with recording ({0}): rec={1} vessel='{2}' controller={3} parts={4}",
+                context ?? "(none)", rec.RecordingId ?? "(null)", rec.VesselName ?? "(null)",
+                controllerPid, ClusterPartIds(cluster).Count));
+            return true;
+        }
+
+        /// <summary>Live: stock's saved node of the cluster keyed by <paramref name="controllerPid"/>,
+        /// null when stock holds none (or the expansion is not loaded).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static ConfigNode ReadLiveClusterNodeCore(uint controllerPid)
+        {
+            var ds = Expansions.Serenity.DeployedScience.Runtime.DeployedScience.Instance;
+            if (ds == null || ds.DeployedScienceClusters == null)
+                return null;
+            if (!ds.DeployedScienceClusters.TryGetValue(controllerPid, out var cluster) || cluster == null)
+                return null;
+            var node = new ConfigNode(ClusterNodeName);
+            cluster.Save(node);
+            return node;
+        }
+
+        /// <summary>Live: every stock cluster's saved node, keyed by controller part pid.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static Dictionary<uint, ConfigNode> ReadAllLiveClusterNodesCore()
+        {
+            var result = new Dictionary<uint, ConfigNode>();
+            var ds = Expansions.Serenity.DeployedScience.Runtime.DeployedScience.Instance;
+            if (ds == null || ds.DeployedScienceClusters == null)
+                return result;
+            var clusters = ds.DeployedScienceClusters;
+            for (int i = 0; i < clusters.Count; i++)
+            {
+                var cluster = clusters.At(i);
+                if (cluster == null)
+                    continue;
+                var node = new ConfigNode(ClusterNodeName);
+                cluster.Save(node);
+                result[cluster.ControlModulePartId] = node;
+            }
+            return result;
+        }
+    }
+}

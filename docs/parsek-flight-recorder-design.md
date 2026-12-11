@@ -742,6 +742,19 @@ kept holder the save lacks and did not know leaves the keep set. A vessel of the
 history says left before the landing UT is logged and kept (removal is todo
 REWIND-MIRROR-VESSELS-NOT-REMOVED).
 
+Three things the restored world needs beyond the vessels (todo REWIND-RESTORED-WORLD-PHASE-3 part
+A). A Breaking Ground station is stock scenario state keyed by the controller part's persistentId,
+and an end spawn regenerates every part persistentId, so the spawn unlinks the station's parts (the
+controller names its own new id) and `GroundScienceClusterRestore` registers the cluster once the
+spawns are quiet, from the pre-rewind world's copy (`PreRewindWorldCapture`, taken just before the
+plain rewind's and the Re-Fly start's `LoadGame`) or else the copy stored with the controller's
+recording at its commit (`GROUND_SCIENCE_CLUSTER`): ids remapped, parts not in the world dropped,
+progress kept, clocks set to now, never a cluster whose controller is missing. A reached hire row
+whose kerbal the restored save never offered recreates him from the pre-rewind roster. A vessel
+Parsek removes for the timeline (a claimed-vessel hold, the Re-Fly strip) is kept away from stock's
+vessel-loss contract handlers (`ParsekRemovalContractGuard`). One audit Warns per kerbal on two
+vessels after a restored-world load.
+
 ### 4.13 Flag Plants
 
 A flag a kerbal plants (`GameEvents.afterFlagPlanted`, after the stock site-name dialog) is captured

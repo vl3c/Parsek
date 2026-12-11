@@ -126,6 +126,8 @@ Not released yet.
 
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**
   later at earlier dates; they come back as recorded. (REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE)
+- **After going back in time, a replayed ground-science station works again** with its progress,
+  and a kerbal hired later is hired again. (REWIND-RESTORED-WORLD-PHASE-3)
 - **A ghost's path is no longer drawn in straight lines where a recording repeats one point;**
   it stays smooth. (SPLINE-FIT-DUPLICATE-SAMPLE)
 - **With StageRecovery installed, a stage it recovers now ends recovered in Parsek,** not crashed:

@@ -19,6 +19,13 @@ C:RescueAcceptDeferrals.Clear
 S:"inert-game-mode"
 A:inertGameModePassthroughNode
 A:timelineAtLoad
+A:restoredWorldLoad
+C:PreRewindWorldCapture.OnScenarioLoad
+S:"OnLoad"
+C:GroundScienceClusterRestore.ResetForLoad
+C:ParsekRemovalContractGuard.ResetForLoad
+C:KerbalOccupancyAudit.ResetForLoad
+C:KerbalOccupancyAudit.Arm
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad

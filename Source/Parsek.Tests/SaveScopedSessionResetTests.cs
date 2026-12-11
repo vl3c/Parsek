@@ -483,6 +483,9 @@ namespace Parsek.Tests
             // ParsekScenario.OnLoad (every load, Cold included): the far-watch drone ids are
             // dropped by CameraDroneIdentity.ClearOnLoad before anything reads them.
             [typeof(CameraDroneIdentity)] = () => CameraDroneIdentity.ClearOnLoad("load Cold"),
+            // ParsekScenario.OnLoad (every load, Cold included): a load that is not the
+            // restored-world load the capture was armed for drops the pre-rewind world capture.
+            [typeof(PreRewindWorldCapture)] = () => PreRewindWorldCapture.OnScenarioLoad(false, "load Cold"),
             // ParsekScenario.OnLoad (every load, after the classification): a Cold load that is
             // not the visit's own return clears the Mission Rewatch session.
             [typeof(RewatchSession)] = () => RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER,

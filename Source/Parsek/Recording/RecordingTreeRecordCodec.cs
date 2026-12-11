@@ -58,6 +58,11 @@ namespace Parsek
                 for (int i = 0; i < rec.RecoveredCrewNames.Count; i++)
                     recoveredCrewNode.AddValue(RecoveredCrewValueName, rec.RecoveredCrewNames[i]);
             }
+            // Sparse too: only a ground-science controller's recording carries the stock cluster
+            // copy taken at its commit (GroundScienceClusterCopy).
+            if (rec.GroundScienceClusterNode != null)
+                recNode.AddNode(GroundScienceClusterCopy.RecordingNodeName)
+                    .AddNode(rec.GroundScienceClusterNode.CreateCopy());
             // Sparse too: only a predicted touchdown whose vessel stock held carries it.
             if (!double.IsNaN(rec.StockHeldVesselUT) && !double.IsInfinity(rec.StockHeldVesselUT))
                 recNode.AddValue("stockHeldUT", rec.StockHeldVesselUT.ToString("R", ic));
@@ -736,6 +741,8 @@ namespace Parsek
             rec.RecoveredCrewNames = recoveredCrewNode != null
                 ? Recording.CopyRecoveredCrew(recoveredCrewNode.GetValues(RecoveredCrewValueName))
                 : null;
+            rec.GroundScienceClusterNode = GroundScienceClusterCopy.ReadRecordingNode(
+                recNode.GetNode(GroundScienceClusterCopy.RecordingNodeName));
             double stockHeldUT;
             string stockHeldText = recNode.GetValue("stockHeldUT");
             rec.StockHeldVesselUT = stockHeldText != null

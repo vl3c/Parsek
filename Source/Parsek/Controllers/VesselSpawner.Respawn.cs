@@ -309,6 +309,11 @@ namespace Parsek
                 () => ShipConstruction.GetUniqueFlightID(game.flightState),
                 missionId, launchId, uidMap);
 
+            // Ground-science parts name their controller part by persistentId: unlink them and
+            // queue the cluster for registration (todo REWIND-RESTORED-WORLD-PHASE-3).
+            GroundScienceClusterRestore.NoteSpawn(spawnNode, pidMap, oldGuid, newPid, source,
+                UnityEngine.Time.realtimeSinceStartup);
+
             // Patch robotics controller references with new PIDs (#238)
             int roboticsPatched = 0;
             if (pidMap.Count > 0)

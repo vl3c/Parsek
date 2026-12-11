@@ -250,10 +250,14 @@ namespace Parsek
                     $"saveFolder='{HighLogic.SaveFolder}'");
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1).
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("Re-Fly");
+                // The pre-rewind world's ground-science clusters and crew, for the restored
+                // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
+                PreRewindWorldCapture.CaptureLive("Re-Fly");
                 Game game = GamePersistence.LoadGame(
                     tempLoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)
                 {
+                    PreRewindWorldCapture.Drop("Re-Fly load failed");
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: load error (GamePersistence.LoadGame returned null) " +
                         $"rp={rp.RewindPointId}");

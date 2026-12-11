@@ -122,13 +122,15 @@ namespace Parsek
             return values;
         }
 
-        // A Rewind-to-Launch opens the Space Center, whose scene start reloads persistent.sfs,
-        // so the world it lands in holds every vessel in its LATEST live form (the scene exit
-        // wrote that file); only the clock and the future vessels are put back. A vessel a
-        // committed future claims was therefore despawned in its post-claim form (EVA-11's
-        // rover without the part the construction took). Its pre-claim form is the rewind
-        // save's own copy, captured here while the save is preprocessed, for the claimed
-        // vessels only (vessel nodes are large). Replaced by every Rewind-to-Launch.
+        // A Rewind-to-Launch opens the Space Center, whose scene start reloads persistent.sfs.
+        // The rewind writes its own preprocessed game there first
+        // (RewindLauncher.WriteRewindGameAsPersistent), so the held vessel is normally already
+        // in its pre-claim form. When that write is refused or fails, the Space Center reloads
+        // the last live persistent.sfs and the vessel lands in its post-claim form (EVA-11's
+        // rover without the part the construction took). The ghost that stands in for a held
+        // vessel therefore draws the rewind save's own copy, captured here while the save is
+        // preprocessed, for the claimed vessels only (vessel nodes are large), whichever world
+        // the load landed in. Replaced by every Rewind-to-Launch.
         private static Dictionary<uint, ConfigNode> rewindSaveVessels;
 
         internal static int RewindSaveVesselCount => rewindSaveVessels != null ? rewindSaveVessels.Count : 0;

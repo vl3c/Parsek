@@ -635,6 +635,9 @@ namespace Parsek
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1):
                 // captured before the load, installed before the game is written or started.
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive(messageLabel);
+                // The pre-rewind world's ground-science clusters and crew, for the restored
+                // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
+                PreRewindWorldCapture.CaptureLive(messageLabel);
                 Game game = GamePersistence.LoadGame(tempCopyName, HighLogic.SaveFolder, true, false);
 
                 // Delete the temp copy (file already parsed into Game object)
@@ -642,6 +645,7 @@ namespace Parsek
 
                 if (game == null)
                 {
+                    PreRewindWorldCapture.Drop("rewind load failed");
                     ResetRewindFlags();
                     if (!RecordingStore.SuppressLogging)
                         ParsekLog.Error("Rewind",
@@ -970,9 +974,10 @@ namespace Parsek
                 ParsekLog.Info("Rewind",
                     $"Captured {survivingPids.Count} surviving vessel PID(s) from quicksave");
 
-            // The landing scene reloads persistent.sfs, so a vessel a committed future claims
-            // lands in its latest (post-claim) form; keep the rewind save's own copy of each
-            // claimed vessel for the ghost that stands in for it until the claim.
+            // Keep the rewind save's own (pre-claim) copy of each vessel a committed future
+            // claims for the ghost that stands in for it until the claim: the landing scene
+            // reloads persistent.sfs, which holds the latest (post-claim) form whenever the
+            // rewind game's own write there was refused or failed.
             if (resolveClaimedVesselPids != null)
             {
                 HashSet<uint> claimedPids = resolveClaimedVesselPids(adjustedUT);
