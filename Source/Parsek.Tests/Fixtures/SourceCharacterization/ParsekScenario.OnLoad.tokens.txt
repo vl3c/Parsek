@@ -20,6 +20,8 @@ S:"inert-game-mode"
 A:inertGameModePassthroughNode
 A:timelineAtLoad
 A:restoredWorldLoad
+A:newSaveSession
+C:IsSaveFolderChange
 C:PreRewindWorldCapture.OnScenarioLoad
 S:"OnLoad"
 C:GroundScienceClusterRestore.OnScenarioLoad

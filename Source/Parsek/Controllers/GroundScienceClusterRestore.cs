@@ -9,21 +9,25 @@ namespace Parsek
     /// The live half of the ground-science spawn fix (pure half and the stock facts:
     /// <see cref="GroundScienceClusterCopy"/>). <see cref="NoteSpawn"/> runs inside every
     /// identity-regenerating Parsek spawn (<c>VesselSpawner.RegenerateVesselIdentity</c>): it
-    /// unlinks the spawned parts, remembers their old -> new part pids and vessel guid, and
-    /// queues the cluster of every controller it touched. <see cref="Tick"/> (from
+    /// unlinks the spawned parts, remembers each part's copy (recorded vessel guid, old pid ->
+    /// new pid and new vessel guid), and queues the station (controller pid and recorded vessel
+    /// guid) of every controller it touched. <see cref="Tick"/> (from
     /// <c>ParsekScenario.Update</c>) registers a queued cluster once the spawns have been quiet
     /// for <see cref="QuietSeconds"/> of real time and stock's DeployedScience scenario has
     /// finished its own load, so a station whose parts spawn in one wave registers whole; a
     /// part that spawns later is merged into the cluster Parsek registered, keeping the live
     /// parts' progress. A cluster stock already holds and Parsek did not register is left
     /// alone (the restored save's own; SCI-1 covers its re-earn). No ledger row moves:
-    /// deployed-experiment science is an untagged row the merge never retires. The spawn
-    /// links and the queue live for the world the spawns made: an in-session scene change
-    /// keeps them, so a station whose parts spawn in different scenes (the controller in the
-    /// rewind's Space Center, an experiment after a visit to the Tracking Station), or whose
-    /// queued restore a scene change cut short, still resolves through the spawns that made
-    /// it; a cold load or a restored-world load replaces the world and drops them
-    /// (<see cref="OnScenarioLoad"/>).
+    /// deployed-experiment science is an untagged row the merge never retires. A placed part's
+    /// pid is baked into the craft (<see cref="GroundSciencePartLink"/>), so every link and
+    /// queue entry names the recorded vessel too, and two stations of one craft never borrow
+    /// each other's parts. The links and the queue live for the save the spawns made them in:
+    /// a scene change, an F9 or pause-menu load and a stock revert keep them (a link resolves
+    /// only to a copy that is in the world, so a load that lacks a spawn's parts resolves none
+    /// of them), so a station whose parts spawn in different scenes, or whose queued restore a
+    /// load cut short, still resolves through the spawns that made it; a cold load (game start,
+    /// main menu, another save folder) and a restored-world load, whose own capture and carry
+    /// bring its clusters, drop them (<see cref="OnScenarioLoad"/>).
     /// </summary>
     internal static class GroundScienceClusterRestore
     {
@@ -32,26 +36,30 @@ namespace Parsek
         internal const float GiveUpSeconds = 30.0f;
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
-        // Old (recorded) part id -> every new id a Parsek spawn gave it while these links
-        // live; more than one when a recording was spawned twice.
-        private static readonly Dictionary<uint, List<uint>> partPidMap = new Dictionary<uint, List<uint>>();
-        private static readonly Dictionary<Guid, Guid> vesselGuidMap = new Dictionary<Guid, Guid>();
-        private static readonly Dictionary<uint, ConfigNode> recordingCopies = new Dictionary<uint, ConfigNode>();
-        private static readonly HashSet<uint> pendingControllers = new HashSet<uint>();
-        // Old controller part id -> the recorded guid of the vessel that spawned it, so a stored
-        // cluster is looked up by station (pid + vessel), never by the craft-baked pid alone.
-        private static readonly Dictionary<uint, Guid> controllerVesselGuids = new Dictionary<uint, Guid>();
-        private static readonly Dictionary<uint, uint> registeredByParsek = new Dictionary<uint, uint>();
+        // Old (recorded) part id -> every copy a Parsek spawn made of it while these links
+        // live; more than one when a recording was spawned twice or two recorded vessels share
+        // the craft-baked pid.
+        private static readonly Dictionary<uint, List<GroundSciencePartLink>> partLinks =
+            new Dictionary<uint, List<GroundSciencePartLink>>();
+        private static readonly Dictionary<ClusterStationKey, ConfigNode> recordingCopies =
+            new Dictionary<ClusterStationKey, ConfigNode>();
+        // Queued stations; a part spawn names only its controller pid (unknown vessel), resolved
+        // to the stations a controller spawn made at the pass (ExpandQueuedStations).
+        private static readonly HashSet<ClusterStationKey> pendingStations = new HashSet<ClusterStationKey>();
+        // Stations whose controller a Parsek spawn made while these links live.
+        private static readonly HashSet<ClusterStationKey> spawnedStations = new HashSet<ClusterStationKey>();
+        private static readonly Dictionary<uint, ClusterStationKey> registeredByParsek =
+            new Dictionary<uint, ClusterStationKey>();
         // New controller part ids the Parsek spawns made while these links live (a live cluster
         // under one that Parsek did not register is stock's own fresh one, registered first).
         private static readonly HashSet<uint> controllersSpawnedByParsek = new HashSet<uint>();
         private static float lastSpawnRealtime = -1f;
 
-        internal static int PendingCountForTesting => pendingControllers.Count;
+        internal static int PendingCountForTesting => pendingStations.Count;
 
         /// <summary>
         /// Called by a spawn after its part pids were regenerated. Rewrites the spawn node's
-        /// controller links and queues the clusters it touched. Never throws.
+        /// controller links and queues the stations it touched. Never throws.
         /// </summary>
         internal static void NoteSpawn(
             ConfigNode spawnNode, IDictionary<uint, uint> pidMap,
@@ -69,54 +77,104 @@ namespace Parsek
             }
             if (parts.Count == 0)
                 return;
-            if (Guid.TryParse(oldVesselGuid ?? "", out Guid oldGuid) && Guid.TryParse(newVesselGuid ?? "", out Guid newGuid)
-                && oldGuid != Guid.Empty)
-                vesselGuidMap[oldGuid] = newGuid;
+            Guid oldGuid = ClusterStationKey.ParseGuid(oldVesselGuid);
+            Guid newGuid = ClusterStationKey.ParseGuid(newVesselGuid);
             int controllers = 0, cleared = 0;
             for (int i = 0; i < parts.Count; i++)
             {
                 GroundSciencePartSpawn p = parts[i];
-                AddPartLink(p.OldPartPid, p.NewPartPid);
-                uint key = p.IsController ? p.OldPartPid : p.OldControlUnitId;
+                AddPartLink(p.OldPartPid, oldGuid, p.NewPartPid, newGuid);
                 if (p.IsController)
                 {
                     controllers++;
+                    var station = new ClusterStationKey(p.OldPartPid, oldGuid);
                     if (p.NewPartPid != 0)
                         controllersSpawnedByParsek.Add(p.NewPartPid);
                     if (source?.GroundScienceClusterNode != null)
-                        recordingCopies[p.OldPartPid] = source.GroundScienceClusterNode;
-                    controllerVesselGuids[p.OldPartPid] = ClusterStationKey.ParseGuid(oldVesselGuid);
+                        recordingCopies[station] = source.GroundScienceClusterNode;
+                    if (p.OldPartPid != 0)
+                    {
+                        spawnedStations.Add(station);
+                        pendingStations.Add(station);
+                    }
                 }
                 else if (p.OldControlUnitId != 0)
                 {
                     cleared++;
+                    QueueStationsOfController(p.OldControlUnitId);
                 }
-                if (key != 0)
-                    pendingControllers.Add(key);
             }
             lastSpawnRealtime = realtimeNow;
             ParsekLog.Verbose(Tag, string.Format(ic,
                 "Ground-science links reset at spawn: rec={0} parts={1} controllers={2} unlinked={3} pending={4}",
-                source?.RecordingId ?? "(none)", parts.Count, controllers, cleared, pendingControllers.Count));
+                source?.RecordingId ?? "(none)", parts.Count, controllers, cleared, pendingStations.Count));
         }
 
-        private static void AddPartLink(uint oldPid, uint newPid)
+        /// <summary>A part spawn names its controller by pid only: queues every station a
+        /// controller spawn made with that pid, or the pid with an unknown vessel when none did
+        /// yet (<see cref="ExpandQueuedStations"/> resolves it at the pass).</summary>
+        private static void QueueStationsOfController(uint controllerPid)
+        {
+            bool known = false;
+            foreach (ClusterStationKey s in spawnedStations)
+                if (s.ControllerPid == controllerPid)
+                {
+                    known = true;
+                    pendingStations.Add(s);
+                }
+            if (!known)
+                pendingStations.Add(new ClusterStationKey(controllerPid, Guid.Empty));
+        }
+
+        private static void AddPartLink(uint oldPid, Guid oldGuid, uint newPid, Guid newGuid)
         {
             if (oldPid == 0 || newPid == 0)
                 return;
-            if (!partPidMap.TryGetValue(oldPid, out List<uint> ids))
+            if (!partLinks.TryGetValue(oldPid, out List<GroundSciencePartLink> links))
             {
-                ids = new List<uint>();
-                partPidMap[oldPid] = ids;
+                links = new List<GroundSciencePartLink>();
+                partLinks[oldPid] = links;
             }
-            if (!ids.Contains(newPid))
-                ids.Add(newPid);
+            for (int i = 0; i < links.Count; i++)
+                if (links[i].NewPid == newPid)
+                    return;
+            links.Add(new GroundSciencePartLink { OldVesselGuid = oldGuid, NewPid = newPid, NewVesselGuid = newGuid });
+        }
+
+        /// <summary>
+        /// Pure: the stations a pass processes. A station a part spawn queued by controller pid
+        /// alone (unknown vessel) becomes every station a controller spawn made with that pid,
+        /// else stays as it is (its stored copy is then found by pid when only one exists).
+        /// </summary>
+        internal static List<ClusterStationKey> ExpandQueuedStations(
+            IEnumerable<ClusterStationKey> pending, ICollection<ClusterStationKey> spawned)
+        {
+            var result = new List<ClusterStationKey>();
+            var seen = new HashSet<ClusterStationKey>();
+            if (pending == null)
+                return result;
+            foreach (ClusterStationKey key in pending)
+            {
+                bool expanded = false;
+                if (key.VesselGuid == Guid.Empty && spawned != null)
+                    foreach (ClusterStationKey s in spawned)
+                        if (s.ControllerPid == key.ControllerPid)
+                        {
+                            expanded = true;
+                            if (seen.Add(s))
+                                result.Add(s);
+                        }
+                if (!expanded && seen.Add(key))
+                    result.Add(key);
+            }
+            result.Sort(ClusterStationKey.Compare);
+            return result;
         }
 
         /// <summary>Per-frame driver; cheap when nothing is queued.</summary>
         internal static void Tick(double nowUT, float realtimeNow)
         {
-            if (pendingControllers.Count == 0)
+            if (pendingStations.Count == 0)
                 return;
             if (realtimeNow - lastSpawnRealtime < QuietSeconds)
                 return;
@@ -135,13 +193,13 @@ namespace Parsek
                 {
                     ParsekLog.Info(Tag, string.Format(ic,
                         "Ground-science clusters not restored: stock DeployedScience is not active here; " +
-                        "pending={0} left for stock to re-form on the next landed visit", pendingControllers.Count));
-                    pendingControllers.Clear();
+                        "pending={0} left for stock to re-form on the next landed visit", pendingStations.Count));
+                    pendingStations.Clear();
                 }
                 return;
             }
-            var keys = new List<uint>(pendingControllers);
-            pendingControllers.Clear();
+            List<ClusterStationKey> keys = ExpandQueuedStations(pendingStations, spawnedStations);
+            pendingStations.Clear();
             int registered = 0, merged = 0, refused = 0, noCopy = 0, leftAlone = 0, replaced = 0;
             for (int i = 0; i < keys.Count; i++)
             {
@@ -160,7 +218,7 @@ namespace Parsek
                 catch (Exception ex)
                 {
                     ParsekLog.Warn(Tag, string.Format(ic,
-                        "Ground-science cluster restore threw for controller={0}: {1}: {2}",
+                        "Ground-science cluster restore threw for station={0}: {1}: {2}",
                         keys[i], ex.GetType().Name, ex.Message));
                 }
             }
@@ -217,17 +275,17 @@ namespace Parsek
         /// progress wins (owner ruling 2026-12-11: no stretch is ever generated twice): "prewind"
         /// (the capture of the restored-world load in force), then "carried" (that world's carry,
         /// in a later scene), and only then "recording" (the commit-time copy, for a station the
-        /// pre-rewind world never held). Null when none holds it. The capture and the carry are
-        /// asked for the station (<paramref name="oldController"/> on the vessel recorded as
+        /// pre-rewind world never held). Null when none holds it. Every store is asked for the
+        /// station (<paramref name="oldController"/> on the vessel recorded as
         /// <paramref name="oldVesselGuid"/>), so a station of another vessel with the same baked
         /// controller pid never lends its counters. The carry holds no spawn lineage: in a later
-        /// scene a carried cluster's ids resolve through the spawn links, which an in-session
-        /// scene change keeps (<see cref="ResolvePartPid"/>), so a controller the rewind's own
-        /// scene spawned still takes the cluster an experiment spawned later belongs to.
+        /// scene a carried cluster's ids resolve through the spawn links, which a scene change
+        /// keeps (<see cref="ResolvePart"/>), so a controller the rewind's own scene spawned
+        /// still takes the cluster an experiment spawned later belongs to.
         /// </summary>
         internal static string ResolveStoredCluster(
             uint oldController, Guid oldVesselGuid, TryGetClusterNode capture, TryGetClusterNode carried,
-            IDictionary<uint, ConfigNode> recordingCopyByController, out ConfigNode stored)
+            IDictionary<ClusterStationKey, ConfigNode> recordingCopyByStation, out ConfigNode stored)
         {
             stored = null;
             if (capture != null && capture(oldController, oldVesselGuid, out stored) && stored != null)
@@ -236,43 +294,42 @@ namespace Parsek
             if (carried != null && carried(oldController, oldVesselGuid, out stored) && stored != null)
                 return "carried";
             stored = null;
-            if (recordingCopyByController != null
-                && recordingCopyByController.TryGetValue(oldController, out stored) && stored != null)
+            if (ClusterStationKey.TryFind(recordingCopyByStation, new ClusterStationKey(oldController, oldVesselGuid),
+                    out stored) && stored != null)
                 return "recording";
             stored = null;
             return null;
         }
 
         /// <summary>
-        /// The stored cluster a queued controller gets (<see cref="ResolveStoredCluster"/>, asked
-        /// for the station the controller's spawn recorded) and that copy made ready for the
-        /// world now (<see cref="RemapStored"/>; null when the controller is not in the world).
-        /// Returns the source, null when no stored copy holds the station.
+        /// The stored cluster a queued station gets (<see cref="ResolveStoredCluster"/>) and that
+        /// copy made ready for the world now (<see cref="RemapStored"/>; null when the controller
+        /// is not in the world). Returns the source, null when no stored copy holds the station.
         /// </summary>
         internal static string ResolveQueuedCluster(
-            uint oldController, double nowUT, Func<uint, bool> worldHas,
+            ClusterStationKey station, double nowUT, Func<uint, bool> worldHas, Func<uint, uint, double?> distance,
             out ConfigNode stored, out ConfigNode remapped)
         {
             remapped = null;
-            controllerVesselGuids.TryGetValue(oldController, out Guid oldVesselGuid);
-            string source = ResolveStoredCluster(oldController, oldVesselGuid,
+            string source = ResolveStoredCluster(station.ControllerPid, station.VesselGuid,
                 PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster, recordingCopies,
                 out stored);
             if (source != null)
-                remapped = RemapStored(stored, nowUT, worldHas, out _, out _);
+                remapped = RemapStored(stored, station, nowUT, worldHas, distance, out _, out _);
             return source;
         }
 
-        private static ClusterRestoreOutcome ProcessController(uint oldController, double nowUT)
+        private static ClusterRestoreOutcome ProcessController(ClusterStationKey station, double nowUT)
         {
-            string source = ResolveQueuedCluster(oldController, nowUT, WorldHasPartCore,
+            uint oldController = station.ControllerPid;
+            string source = ResolveQueuedCluster(station, nowUT, WorldHasPartCore, MeasureDistanceCore,
                 out ConfigNode stored, out ConfigNode remapped);
             if (source == null)
             {
                 ParsekLog.Info(Tag, string.Format(ic,
-                    "DeployedScience cluster not restored: controller={0} (old) has no stored copy; its parts " +
+                    "DeployedScience cluster not restored: station={0} (old) has no stored copy; its parts " +
                     "are left unlinked so stock re-forms the cluster on the next landed visit",
-                    oldController));
+                    station));
                 return ClusterRestoreOutcome.NoStoredCopy;
             }
 
@@ -280,8 +337,8 @@ namespace Parsek
             if (remapped == null)
             {
                 ParsekLog.Info(Tag, string.Format(ic,
-                    "DeployedScience cluster not registered: controller={0} (old) is not in the world source={1}",
-                    oldController, source));
+                    "DeployedScience cluster not registered: station={0} (old) is not in the world source={1}",
+                    station, source));
                 return ClusterRestoreOutcome.ControllerMissing;
             }
             uint newController = uint.Parse(remapped.GetValue(GroundScienceClusterCopy.ControlModulePartIdKey), ic);
@@ -319,83 +376,95 @@ namespace Parsek
             }
 
             ReplaceClusterCore(newController, toRegister);
-            registeredByParsek[newController] = oldController;
+            registeredByParsek[newController] = station;
             List<uint> ids = GroundScienceClusterCopy.ClusterPartIds(toRegister);
             int linked = 0;
             for (int i = 0; i < ids.Count; i++)
                 if (LinkPartCore(ids[i], newController))
                     linked++;
-            ConfigNode atCommit = null;
-            recordingCopies.TryGetValue(oldController, out atCommit);
+            ClusterStationKey.TryFind(recordingCopies, station, out ConfigNode atCommit);
             ParsekLog.Info(Tag, string.Format(ic,
                 "DeployedScience cluster restored: controller={0} oldController={1} parts={2}/{3} linked={4} " +
-                "source={5} mode={6} clock={7} (progress kept) generated={8} atCommit={9}",
+                "source={5} mode={6} clock={7} (progress kept) generated={8} atCommit={9} station={10}",
                 newController, oldController, ids.Count, total, linked, source,
                 merge ? "merged" : replace ? "replaced" : "registered", nowUT.ToString("F1", ic),
                 GroundScienceClusterCopy.SumScienceGenerated(toRegister).ToString("R", ic),
-                atCommit != null ? GroundScienceClusterCopy.SumScienceGenerated(atCommit).ToString("R", ic) : "none"));
+                atCommit != null ? GroundScienceClusterCopy.SumScienceGenerated(atCommit).ToString("R", ic) : "none",
+                station));
             if (replace)
                 return ClusterRestoreOutcome.Replaced;
             return merge ? ClusterRestoreOutcome.Merged : ClusterRestoreOutcome.Registered;
         }
 
         /// <summary>
-        /// A stored cluster made ready for the world now: every id resolved through
-        /// <see cref="ResolvePartPid"/> and <see cref="ResolveVesselGuid"/>
-        /// (<see cref="GroundScienceClusterCopy.RemapScienceClusterNode"/>).
-        /// <paramref name="worldHas"/> answers whether a part id is in the world.
+        /// A stored cluster made ready for the world now
+        /// (<see cref="GroundScienceClusterCopy.RemapScienceClusterNode"/>): the controller
+        /// resolves as the station's (its recorded vessel), every other part through
+        /// <see cref="ResolvePart"/> with the vessel its experiment names, ties between stations
+        /// of one craft broken by the distance to that controller. Null when the controller is
+        /// not in the world. <paramref name="worldHas"/> answers whether a part id is in the
+        /// world, <paramref name="distance"/> how far apart two parts are (null when unknown).
         /// </summary>
         internal static ConfigNode RemapStored(
-            ConfigNode stored, double nowUT, Func<uint, bool> worldHas, out int kept, out int dropped)
+            ConfigNode stored, ClusterStationKey station, double nowUT, Func<uint, bool> worldHas,
+            Func<uint, uint, double?> distance, out int kept, out int dropped)
         {
+            kept = 0;
+            dropped = 0;
+            GroundPartResolution? controller = ResolvePart(station.ControllerPid, station.VesselGuid, worldHas);
+            if (!controller.HasValue)
+                return null;
+            uint newController = controller.Value.Pid;
             return GroundScienceClusterCopy.RemapScienceClusterNode(
-                stored, oldPid => ResolvePartPid(oldPid, worldHas), ResolveVesselGuid, nowUT, out kept, out dropped);
+                stored,
+                (oldPid, oldGuidText) => oldPid == station.ControllerPid
+                    ? controller
+                    : ResolvePart(oldPid, ClusterStationKey.ParseGuid(oldGuidText), worldHas, newController, distance),
+                nowUT, out kept, out dropped);
         }
 
         /// <summary>
-        /// The id a stored (recorded) part id has in the world now. A part a Parsek spawn made
-        /// while the links live resolves only through those spawns: the one new id still in the
-        /// world (none, or two copies of one recording both present, resolves to nothing; never
-        /// the old id, which then names another vessel). A part no spawn made resolves to the
-        /// id itself, else to the live id a pre-rewind Parsek spawn gave it (a station part
-        /// spawned before the rewind point stays in the restored world under that id). Null when
-        /// none is in the world.
+        /// Where a stored (recorded) part of the recorded vessel <paramref name="oldVesselGuid"/>
+        /// (<see cref="Guid.Empty"/> when the stored cluster does not name it) is in the world
+        /// now, with the guid of the vessel holding it, both from one copy. A part a Parsek spawn
+        /// made of that vessel while the links live resolves only through those copies
+        /// (<see cref="GroundScienceClusterCopy.PickPartLink"/>: the one copy in the world; never
+        /// the old id, which then names another vessel). A part no spawn made of that vessel
+        /// resolves to the id itself (the restored save's own part, its vessel left for stock to
+        /// find), else to the copy a pre-rewind Parsek spawn made (a station part spawned before
+        /// the rewind point stays in the restored world under that id). Null when none is in
+        /// the world.
         /// </summary>
-        internal static uint? ResolvePartPid(uint oldPid, Func<uint, bool> worldHas)
+        internal static GroundPartResolution? ResolvePart(
+            uint oldPid, Guid oldVesselGuid, Func<uint, bool> worldHas,
+            uint nearController = 0, Func<uint, uint, double?> distance = null)
         {
-            if (worldHas == null)
+            if (worldHas == null || oldPid == 0)
                 return null;
-            if (partPidMap.TryGetValue(oldPid, out List<uint> spawned) && spawned.Count > 0)
+            if (partLinks.TryGetValue(oldPid, out List<GroundSciencePartLink> spawned))
             {
-                uint found = 0;
-                int present = 0;
-                for (int i = 0; i < spawned.Count; i++)
-                {
-                    if (worldHas(spawned[i]))
-                    {
-                        found = spawned[i];
-                        present++;
-                    }
-                }
-                return present == 1 ? found : (uint?)null;
+                GroundSciencePartLink? pick = GroundScienceClusterCopy.PickPartLink(
+                    spawned, oldVesselGuid, worldHas, nearController, distance, out bool inScope);
+                if (inScope)
+                    return ToResolution(pick);
             }
             if (worldHas(oldPid))
-                return oldPid;
-            if (PreRewindWorldCapture.TryGetLivePartForRecorded(oldPid, out uint livePid)
-                && livePid != 0 && worldHas(livePid))
-                return livePid;
+                return new GroundPartResolution { Pid = oldPid };
+            if (PreRewindWorldCapture.TryGetLivePartsForRecorded(oldPid, out List<GroundSciencePartLink> earlier))
+                return ToResolution(GroundScienceClusterCopy.PickPartLink(
+                    earlier, oldVesselGuid, worldHas, nearController, distance, out _));
             return null;
         }
 
-        private static string ResolveVesselGuid(string oldGuidText)
+        private static GroundPartResolution? ToResolution(GroundSciencePartLink? link)
         {
-            if (!Guid.TryParse(oldGuidText ?? "", out Guid oldGuid))
+            if (!link.HasValue)
                 return null;
-            if (vesselGuidMap.TryGetValue(oldGuid, out Guid newGuid))
-                return newGuid.ToString();
-            if (PreRewindWorldCapture.TryGetLiveGuidForRecorded(oldGuid, out Guid liveGuid) && liveGuid != Guid.Empty)
-                return liveGuid.ToString();
-            return null;
+            return new GroundPartResolution
+            {
+                Pid = link.Value.NewPid,
+                VesselGuid = link.Value.NewVesselGuid == Guid.Empty ? null : link.Value.NewVesselGuid.ToString(),
+            };
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -511,10 +580,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: whether a load keeps the spawn links and the queue. An in-session scene change
-        /// keeps the world the spawns made, so it keeps them; a cold load (game start, main menu,
-        /// a save-file load) and a restored-world load (plain rewind, Re-Fly start, Discard
-        /// Re-fly) replace the world, so they start over.
+        /// Pure: whether a load keeps the spawn links and the queue. A scene change, an F9 or
+        /// pause-menu load and a stock revert stay in the save the spawns were made in, and a
+        /// link resolves only to a copy that is in the world, so they keep them; a cold load
+        /// (game start, main menu, another save folder) and a restored-world load (plain
+        /// rewind, Re-Fly start, Discard Re-fly: its capture and carry bring its clusters)
+        /// replace the world, so they start over.
         /// </summary>
         internal static bool KeepsSpawnLinksAcrossLoad(bool coldLoad, bool restoredWorldLoad)
         {
@@ -526,13 +597,13 @@ namespace Parsek
         internal static void OnScenarioLoad(bool coldLoad, bool restoredWorldLoad)
         {
             bool keep = KeepsSpawnLinksAcrossLoad(coldLoad, restoredWorldLoad);
-            if (partPidMap.Count > 0 || pendingControllers.Count > 0 || registeredByParsek.Count > 0)
+            if (partLinks.Count > 0 || pendingStations.Count > 0 || registeredByParsek.Count > 0)
             {
                 ParsekLog.Verbose(Tag, string.Format(ic,
                     "Ground-science spawn links {0}: partLinks={1} pending={2} registered={3} " +
                     "coldLoad={4} restoredWorldLoad={5}",
-                    keep ? "kept across the scene change" : "dropped at the load",
-                    partPidMap.Count, pendingControllers.Count, registeredByParsek.Count,
+                    keep ? "kept across the load (same save)" : "dropped at the load",
+                    partLinks.Count, pendingStations.Count, registeredByParsek.Count,
                     coldLoad, restoredWorldLoad));
             }
             if (!keep)
@@ -542,11 +613,10 @@ namespace Parsek
         /// <summary>Drops every spawn link and queued cluster.</summary>
         internal static void ResetForLoad()
         {
-            partPidMap.Clear();
-            vesselGuidMap.Clear();
+            partLinks.Clear();
             recordingCopies.Clear();
-            pendingControllers.Clear();
-            controllerVesselGuids.Clear();
+            pendingStations.Clear();
+            spawnedStations.Clear();
             registeredByParsek.Clear();
             controllersSpawnedByParsek.Clear();
             lastSpawnRealtime = -1f;

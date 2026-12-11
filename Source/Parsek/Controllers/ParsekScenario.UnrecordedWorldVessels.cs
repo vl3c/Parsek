@@ -500,7 +500,7 @@ namespace Parsek
                 "Restored-world unrecorded vessels ({0}): captured={1} copied={2} copyFailed={3} inSave={4} " +
                 "recorded={5} afterLanding={6} unknownCreation={7} untrackedSpaceObject={8} debris={9} flag={10} " +
                 "ghost={11} noIdentity={12} excluded={13} pidInUse={14} evaKerbalElsewhere={15} landingUT={16} " +
-                "parsekSpawn={17} launchSiteOccupied={18}",
+                "parsekSpawn={17} spotOccupied={18}",
                 context, plan.Captured, copied, failed,
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.InSave),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.Recorded),
@@ -516,7 +516,7 @@ namespace Parsek
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.EvaKerbalElsewhere),
                 landingUT.ToString("F1", CultureInfo.InvariantCulture),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.ParsekSpawn),
-                plan.Count(UnrecordedWorldVessels.CopyVerdict.LaunchSiteOccupied));
+                plan.Count(UnrecordedWorldVessels.CopyVerdict.SpotOccupied));
         }
 
         /// <summary>The vessels of the restored world standing on a surface (landed, splashed
@@ -536,6 +536,7 @@ namespace Parsek
                 result.Add(new UnrecordedWorldVessels.SurfacePresence
                 {
                     Pid = pv.persistentId,
+                    Guid = pv.vesselID.ToString(),
                     Name = pv.vesselName,
                     BodyIndex = pv.orbitSnapShot != null ? pv.orbitSnapShot.ReferenceBodyIndex : -1,
                     Latitude = pv.latitude,

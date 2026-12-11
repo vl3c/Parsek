@@ -45,8 +45,33 @@ namespace Parsek
     {
         public readonly Dictionary<uint, uint> LivePartToRecorded = new Dictionary<uint, uint>();
         public readonly Dictionary<Guid, Guid> LiveGuidToRecorded = new Dictionary<Guid, Guid>();
+        /// <summary>Live part pid -> the live guid of the vessel holding it.</summary>
+        public readonly Dictionary<uint, Guid> LivePartToLiveGuid = new Dictionary<uint, Guid>();
         public int Vessels;
         public int Refused;
+    }
+
+    /// <summary>
+    /// One copy a Parsek spawn made of a recorded ground part: the recorded vessel guid the
+    /// part belonged to (<see cref="Guid.Empty"/> when unknown), and the part's new pid and
+    /// its new vessel's guid. A placed ground part takes its persistentId from the stored
+    /// inventory part (<c>ModuleInventoryPart</c> builds it from <c>storedPart.snapshot</c> and
+    /// regenerates the id only on a collision with a loaded part), and the craft file bakes
+    /// that id, so a pid alone never names one part: the recorded vessel guid does.
+    /// </summary>
+    internal struct GroundSciencePartLink
+    {
+        public Guid OldVesselGuid;
+        public uint NewPid;
+        public Guid NewVesselGuid;
+    }
+
+    /// <summary>Where a stored part is in the world now: its pid, and the guid of the vessel
+    /// holding it, taken from the same link (null when not known).</summary>
+    internal struct GroundPartResolution
+    {
+        public uint Pid;
+        public string VesselGuid;
     }
 
     /// <summary>
@@ -193,37 +218,38 @@ namespace Parsek
 
         /// <summary>
         /// Pure: a copy of a stored <c>SCIENCECLUSTER</c> node ready to register in the world
-        /// now. Every part id goes through <paramref name="resolvePid"/> (old pid -> the pid in
-        /// the world, null when the part is not in the world); a part that does not resolve is
+        /// now. Every part goes through <paramref name="resolvePart"/> (old pid and, for an
+        /// experiment, its stored <c>VesselId</c> text; null for the controller and the other
+        /// parts -> the pid in the world and the guid of the vessel holding it, from one link,
+        /// or null when the part is not in the world); a part that does not resolve is
         /// dropped; the controller must resolve or the answer is null (never a cluster for a
-        /// station that is not there). An experiment's <c>VesselId</c> goes through
-        /// <paramref name="resolveVesselGuid"/> and is dropped when it does not resolve (stock
-        /// then finds the experiment's vessel by its part id). Progress counters are kept as
+        /// station that is not there). An experiment's <c>VesselId</c> becomes the resolved
+        /// guid, and is dropped when none is known (stock then finds the experiment's vessel by
+        /// its part id), so the part and its vessel always agree. Progress counters are kept as
         /// stored; the cluster's and every experiment's <c>LastScienceGeneratedUT</c> is set to
         /// <paramref name="nowUT"/>, so nothing is generated for the time before now.
         /// </summary>
         internal static ConfigNode RemapScienceClusterNode(
             ConfigNode stored,
-            Func<uint, uint?> resolvePid,
-            Func<string, string> resolveVesselGuid,
+            Func<uint, string, GroundPartResolution?> resolvePart,
             double nowUT,
             out int keptParts,
             out int droppedParts)
         {
             keptParts = 0;
             droppedParts = 0;
-            if (stored == null || resolvePid == null)
+            if (stored == null || resolvePart == null)
                 return null;
             if (!uint.TryParse(stored.GetValue(ControlModulePartIdKey), NumberStyles.Integer, ic, out uint oldController)
                 || oldController == 0)
                 return null;
-            uint? newController = resolvePid(oldController);
-            if (!newController.HasValue || newController.Value == 0)
+            GroundPartResolution? newController = resolvePart(oldController, null);
+            if (!newController.HasValue || newController.Value.Pid == 0)
                 return null;
 
             ConfigNode copy = stored.CreateCopy();
             copy.name = ClusterNodeName;
-            copy.SetValue(ControlModulePartIdKey, newController.Value.ToString(ic), true);
+            copy.SetValue(ControlModulePartIdKey, newController.Value.Pid.ToString(ic), true);
             string nowText = nowUT.ToString("R", ic);
             copy.SetValue(LastScienceGeneratedUTKey, nowText, true);
             ConfigNode partsNode = copy.GetNode(PartsNodeName);
@@ -234,29 +260,28 @@ namespace Parsek
             for (int i = 0; i < partNodes.Length; i++)
             {
                 ConfigNode part = partNodes[i];
-                uint? newPid = null;
+                ConfigNode experiment = part.GetNode(ExperimentNodeName);
+                string oldGuid = experiment?.GetValue(VesselIdKey);
+                GroundPartResolution? resolved = null;
                 if (uint.TryParse(part.GetValue(PartIdKey), NumberStyles.Integer, ic, out uint oldPid) && oldPid != 0)
-                    newPid = resolvePid(oldPid);
-                if (!newPid.HasValue || newPid.Value == 0)
+                    resolved = resolvePart(oldPid, oldGuid);
+                if (!resolved.HasValue || resolved.Value.Pid == 0)
                 {
                     droppedParts++;
                     continue;
                 }
-                string pidText = newPid.Value.ToString(ic);
+                string pidText = resolved.Value.Pid.ToString(ic);
                 part.SetValue(PartIdKey, pidText, true);
-                ConfigNode experiment = part.GetNode(ExperimentNodeName);
                 if (experiment != null)
                 {
                     experiment.SetValue(PartIdKey, pidText, true);
                     experiment.SetValue(LastScienceGeneratedUTKey, nowText, true);
-                    string oldGuid = experiment.GetValue(VesselIdKey);
                     if (oldGuid != null)
                     {
-                        string newGuid = resolveVesselGuid != null ? resolveVesselGuid(oldGuid) : null;
-                        if (string.IsNullOrEmpty(newGuid))
+                        if (string.IsNullOrEmpty(resolved.Value.VesselGuid))
                             experiment.RemoveValue(VesselIdKey);
                         else
-                            experiment.SetValue(VesselIdKey, newGuid, true);
+                            experiment.SetValue(VesselIdKey, resolved.Value.VesselGuid, true);
                     }
                 }
                 partsNode.AddNode(part);
@@ -264,6 +289,75 @@ namespace Parsek
             }
             return copy;
         }
+
+        /// <summary>Pure: whether two recorded vessel guids may name one vessel (either unknown,
+        /// or equal).</summary>
+        internal static bool MayBeSameVessel(Guid a, Guid b)
+            => a == Guid.Empty || b == Guid.Empty || a == b;
+
+        /// <summary>
+        /// Pure: the copy of a recorded part that is in the world now, among the
+        /// <paramref name="links"/> made of it. Only links of the recorded vessel
+        /// <paramref name="oldVesselGuid"/> count (all of them when it is unknown);
+        /// <paramref name="inScope"/> says whether any did. One copy present: that one. None:
+        /// null. Several: null when two of them could be one recorded vessel spawned twice
+        /// (never a guess); when each is a different recorded vessel (two stations of one craft
+        /// share the baked part pid), the one nearest the station's controller
+        /// <paramref name="nearController"/> (<paramref name="distance"/>), null on a tie or
+        /// with no distance.
+        /// </summary>
+        internal static GroundSciencePartLink? PickPartLink(
+            IList<GroundSciencePartLink> links, Guid oldVesselGuid, Func<uint, bool> worldHas,
+            uint nearController, Func<uint, uint, double?> distance, out bool inScope)
+        {
+            inScope = false;
+            if (links == null || worldHas == null)
+                return null;
+            var present = new List<GroundSciencePartLink>();
+            for (int i = 0; i < links.Count; i++)
+            {
+                if (!MayBeSameVessel(links[i].OldVesselGuid, oldVesselGuid))
+                    continue;
+                inScope = true;
+                if (links[i].NewPid != 0 && worldHas(links[i].NewPid))
+                    present.Add(links[i]);
+            }
+            if (present.Count == 0)
+                return null;
+            if (present.Count == 1)
+                return present[0];
+            var vessels = new HashSet<Guid>();
+            for (int i = 0; i < present.Count; i++)
+                if (present[i].OldVesselGuid == Guid.Empty || !vessels.Add(present[i].OldVesselGuid))
+                    return null;
+            if (nearController == 0 || distance == null)
+                return null;
+            int best = -1;
+            double bestDistance = double.PositiveInfinity;
+            double secondDistance = double.PositiveInfinity;
+            for (int i = 0; i < present.Count; i++)
+            {
+                double? d = distance(present[i].NewPid, nearController);
+                if (!d.HasValue || double.IsNaN(d.Value) || double.IsInfinity(d.Value))
+                    return null;
+                if (d.Value < bestDistance)
+                {
+                    secondDistance = bestDistance;
+                    bestDistance = d.Value;
+                    best = i;
+                }
+                else if (d.Value < secondDistance)
+                {
+                    secondDistance = d.Value;
+                }
+            }
+            if (best < 0 || secondDistance - bestDistance < ProximityTieMeters)
+                return null;
+            return present[best];
+        }
+
+        /// <summary>Two copies closer than this to the controller in distance are a tie.</summary>
+        internal const double ProximityTieMeters = 0.5;
 
         /// <summary>
         /// Pure: maps every live Parsek-spawned vessel's part pids and launch guid back to the
@@ -303,7 +397,11 @@ namespace Parsek
                     continue;
                 }
                 for (int p = 0; p < pairs.Count; p++)
+                {
                     lineage.LivePartToRecorded[pairs[p].Key] = pairs[p].Value;
+                    if (v.LiveGuid != Guid.Empty)
+                        lineage.LivePartToLiveGuid[pairs[p].Key] = v.LiveGuid;
+                }
                 if (v.LiveGuid != Guid.Empty
                     && Guid.TryParse(VesselLaunchIdentity.TryReadVesselGuid(v.RecordedSnapshot) ?? "", out Guid recordedGuid)
                     && recordedGuid != Guid.Empty)

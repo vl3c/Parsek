@@ -2105,7 +2105,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RLH-2-rewind-removes-ship-recovered-later | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
 | RLH-3-rewind-ground-science-cluster-restored | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change, vessel-switch | GroundScienceRestore | LIVE-PROVEN 2026-12-11 |
 | RLH-4-rewind-brings-back-unrecorded-ship | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
-| RLH-5-refly-and-discard-bring-back-unrecorded-ship | operator | cs-career-mun4 | seam | Kerbin, Mun | re-fly, revert, save, warp, scene-change | - | stock-tree, cs-career-mun4; flown once |
+| RLH-5-refly-and-discard-bring-back-unrecorded-ship | operator | cs-career-mun4 | seam | Kerbin, Mun | re-fly, revert, save, warp, scene-change | - | stock-tree, cs-career-mun4; flown twice |
 | RLH-6-rewind-replaces-ship-reflown-earlier | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change, vessel-switch | - | stock-minimal, kerbin-splashdown-recorded... |
 | RLH-7-rewind-ground-science-carried-across-scene | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-11; FIRST FLIGHT 2026-12... |
 | RLH-8-second-rewind-copies-unrecorded-ship-once | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-11, NEVER FLOWN |

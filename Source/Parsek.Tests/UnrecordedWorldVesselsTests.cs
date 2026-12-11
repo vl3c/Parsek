@@ -216,8 +216,12 @@ namespace Parsek.Tests
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.AfterLanding, Classify(v));
         }
 
+        /// <summary>RLH-4 / RLH-8's measured shape (sandbox: no rollout row exists): stock
+        /// rewrites a loaded PRELAUNCH ship's lct to "now", so its lct is an upper bound on its
+        /// creation. A bound at or before the landing proves the ship older than the landing: it
+        /// comes back, its line the plain lct the lanes pin.</summary>
         [Fact]
-        public void Classify_PrelaunchWithNoRolloutRow_UnknownCreation_EvenWithAnLctBeforeTheLanding()
+        public void Classify_PrelaunchWithNoRolloutRow_LctBeforeTheLanding_ComesBack()
         {
             // Rows that do not name this launch: another guid, an adopted (recorded) row, another pid.
             var rows = new List<GameAction>
@@ -228,13 +232,33 @@ namespace Parsek.Tests
             };
             CapturedWorldVessel v = Prelaunch(10, GuidA, capturedLct: T - 10.0);
             Assert.Equal(0, UnrecordedWorldVessels.StampRolloutEvidence(new[] { v }, Rollouts(rows)));
+            Assert.Equal(T - 10.0, UnrecordedWorldVessels.ResolveCreationUT(v, out UnrecordedWorldVessels.CreationBasis basis));
+            Assert.Equal(UnrecordedWorldVessels.CreationBasis.PrelaunchUpperBound, basis);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(v));
+            Assert.Equal("990.0", UnrecordedWorldVessels.FormatCreation(v));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(Prelaunch(10, GuidA, capturedLct: T)));
+        }
+
+        /// <summary>The mirror: a bound past the landing says nothing about when the ship came
+        /// into being (it may have stood there since before the landing, or rolled out after):
+        /// unknown, never "after the landing", and the line says why.</summary>
+        [Fact]
+        public void Classify_PrelaunchWithNoRolloutRow_LctAfterTheLanding_UnknownCreation()
+        {
+            CapturedWorldVessel v = Prelaunch(10, GuidA, capturedLct: T + 49.5);
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.UnknownCreation, Classify(v));
-            Assert.StartsWith("<unknown> (PRELAUNCH, no rollout row", UnrecordedWorldVessels.FormatCreation(v));
-            // A ship that left its site keeps stock's lct (frozen at liftoff).
-            CapturedWorldVessel flown = Vessel(12, GuidC, lct: T - 10.0);
+            Assert.Equal("1049.5", UnrecordedWorldVessels.FormatCreation(v));
+            UnrecordedWorldVessels.ResolveCopyPlan(
+                new[] { v }, new List<(uint, string)>(), T, NotRecorded, null,
+                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start");
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("skip pid=10")
+                && l.Contains("its creation time is unknown")
+                && l.Contains("PRELAUNCH with no rollout row: its lct only bounds its creation from above"));
+            // A ship that left its site keeps stock's lct (frozen at liftoff): after the landing.
+            CapturedWorldVessel flown = Vessel(12, GuidC, lct: T + 49.5);
             flown.Situation = "LANDED";
-            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(flown));
-            Assert.Equal("990.0", UnrecordedWorldVessels.FormatCreation(flown));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.AfterLanding, Classify(flown));
+            Assert.Equal("1049.5", UnrecordedWorldVessels.FormatCreation(flown));
         }
 
         [Fact]
@@ -246,43 +270,122 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(LedgerRolloutAdoption.FindRolloutUTForLaunch(null, 10, GuidA)));
         }
 
+        private static CapturedWorldVessel OnSurface(uint pid, string guid, string sit, double lat, double lon)
+        {
+            CapturedWorldVessel v = Vessel(pid, guid, lct: T - 100.0, name: "Lander " + pid);
+            v.Situation = sit;
+            v.BodyIndex = 1;
+            v.Latitude = lat;
+            v.Longitude = lon;
+            return v;
+        }
+
+        private static UnrecordedWorldVessels.SurfacePresence At(uint pid, string guid, int body, double lat, double lon, string name = null)
+            => new UnrecordedWorldVessels.SurfacePresence
+            {
+                Pid = pid, Guid = guid, Name = name, BodyIndex = body, Latitude = lat, Longitude = lon,
+            };
+
+        private static UnrecordedWorldVessels.CopyPlan SurfacePlan(
+            IReadOnlyList<CapturedWorldVessel> captured, List<UnrecordedWorldVessels.SurfacePresence> surface)
+            => UnrecordedWorldVessels.ResolveCopyPlan(
+                captured, new List<(uint, string)>(), T, NotRecorded, null,
+                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start", surface, b => 600000.0);
+
         /// <summary>A PRELAUNCH copy onto a site spot a restored vessel holds would put two
-        /// vessels in one place: skipped with the blocker named; a free spot is copied, and the
-        /// copy then holds its spot against a later capture of the same site.</summary>
+        /// vessels in one place: skipped with the blocker named.</summary>
         [Fact]
         public void ResolveCopyPlan_PrelaunchOnAnOccupiedSite_Skipped_FreeSiteCopied()
         {
             CapturedWorldVessel blocked = Prelaunch(10, GuidA, capturedLct: T + 49.5);
             blocked.RolloutUT = T - 80.0;
-            var surface = new List<UnrecordedWorldVessels.SurfacePresence>
-            {
-                new UnrecordedWorldVessels.SurfacePresence
-                {
-                    Pid = 99, Name = "Re-flown", BodyIndex = 1, Latitude = -0.0489, Longitude = -74.7101,
-                },
-            };
-            UnrecordedWorldVessels.CopyPlan plan = UnrecordedWorldVessels.ResolveCopyPlan(
-                new[] { blocked }, new List<(uint, string)>(), T, NotRecorded, null,
-                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start", surface, b => 600000.0);
-            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.LaunchSiteOccupied, plan.Decisions[0].Verdict);
+            UnrecordedWorldVessels.CopyPlan plan = SurfacePlan(new[] { blocked },
+                new List<UnrecordedWorldVessels.SurfacePresence> { At(99, GuidC, 1, -0.0489, -74.7101, "Re-flown") });
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, plan.Decisions[0].Verdict);
             Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("skip pid=10")
-                && l.Contains("a vessel of the restored world holds that spot") && l.Contains("pid=99 'Re-flown'"));
+                && l.Contains("a vessel of the restored world holds that spot") && l.Contains("pid=99 'Re-flown'")
+                && l.Contains("the vessel is not copied"));
 
-            // Another body, or far away: free. Two captures on one free spot: the second is blocked by the first.
+            // Another body, or far away: free. Two captures on one spot both come back: they
+            // stood there together in the pre-rewind world.
             CapturedWorldVessel first = Prelaunch(20, GuidB, capturedLct: T + 49.5);
             first.RolloutUT = T - 80.0;
             CapturedWorldVessel second = Prelaunch(21, GuidC, capturedLct: T + 49.5);
             second.RolloutUT = T - 70.0;
-            var farAway = new List<UnrecordedWorldVessels.SurfacePresence>
+            plan = SurfacePlan(new[] { first, second }, new List<UnrecordedWorldVessels.SurfacePresence>
             {
-                new UnrecordedWorldVessels.SurfacePresence { Pid = 98, BodyIndex = 2, Latitude = -0.0489, Longitude = -74.7102 },
-                new UnrecordedWorldVessels.SurfacePresence { Pid = 97, BodyIndex = 1, Latitude = -0.0489, Longitude = -74.6 },
-            };
-            plan = UnrecordedWorldVessels.ResolveCopyPlan(
-                new[] { first, second }, new List<(uint, string)>(), T, NotRecorded, null,
-                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start", farAway, b => 600000.0);
+                At(98, null, 2, -0.0489, -74.7102),
+                At(97, null, 1, -0.0489, -74.6),
+            });
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[0].Verdict);
-            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.LaunchSiteOccupied, plan.Decisions[1].Verdict);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[1].Verdict);
+        }
+
+        /// <summary>Finding 5: the spot check covers every surface copy. A landed or splashed copy
+        /// with a restored vessel within 50 m is skipped; the mirror: a landed copy far from
+        /// everything is still copied, and an orbiting copy is never judged by the ground.</summary>
+        [Fact]
+        public void ResolveCopyPlan_LandedAndSplashedCopies_SkippedOnAnOccupiedSpot_CopiedWhenFree()
+        {
+            CapturedWorldVessel landed = OnSurface(30, GuidA, "LANDED", 10.0, 20.0);
+            CapturedWorldVessel splashed = OnSurface(31, GuidB, "SPLASHED", -5.0, 100.0);
+            CapturedWorldVessel far = OnSurface(32, GuidC, "LANDED", 40.0, 20.0);
+            CapturedWorldVessel orbiting = OnSurface(33, "dddddddd-dddd-dddd-dddd-dddddddddddd", "ORBITING", 10.0, 20.0);
+            // 0.0003 deg of latitude on a 600 km body is about 3.1 m.
+            var surface = new List<UnrecordedWorldVessels.SurfacePresence>
+            {
+                At(90, null, 1, 10.0003, 20.0, "Rover"),
+                At(91, null, 1, -5.0, 100.0003, "Boat"),
+            };
+            UnrecordedWorldVessels.CopyPlan plan = SurfacePlan(new[] { landed, splashed, far, orbiting }, surface);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, plan.Decisions[0].Verdict);
+            Assert.Equal(90u, plan.Decisions[0].Blocker.Value.Pid);
+            Assert.InRange(plan.Decisions[0].BlockerDistance, 2.0, 4.0);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, plan.Decisions[1].Verdict);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[2].Verdict);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[3].Verdict);
+            Assert.Equal(2, plan.Count(UnrecordedWorldVessels.CopyVerdict.SpotOccupied));
+
+            // Just past the clearance: free.
+            plan = SurfacePlan(new[] { OnSurface(30, GuidA, "LANDED", 10.0, 20.0) },
+                new List<UnrecordedWorldVessels.SurfacePresence> { At(90, null, 1, 10.005, 20.0) });
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[0].Verdict);
+        }
+
+        /// <summary>A restored vessel that stood at the same spot in the pre-rewind world (a
+        /// station part beside a lander, both there before the rewind) is no blocker: copying
+        /// the lander puts back what the world held. One that moved there, or another launch on
+        /// that pid, still blocks.</summary>
+        [Fact]
+        public void ResolveCopyPlan_ARestoredVesselThatStoodThereBefore_DoesNotBlock()
+        {
+            CapturedWorldVessel lander = OnSurface(30, GuidA, "LANDED", 10.0, 20.0);
+            CapturedWorldVessel station = OnSurface(40, GuidB, "LANDED", 10.0003, 20.0);
+            UnrecordedWorldVessels.CopyPlan plan = SurfacePlan(new[] { lander, station },
+                new List<UnrecordedWorldVessels.SurfacePresence> { At(40, GuidB, 1, 10.0003, 20.0) });
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[0].Verdict);
+
+            // The station moved there since the restored save (it stood elsewhere before the rewind).
+            CapturedWorldVessel movedStation = OnSurface(40, GuidB, "LANDED", 10.002, 20.0);
+            plan = SurfacePlan(new[] { OnSurface(30, GuidA, "LANDED", 10.0, 20.0), movedStation },
+                new List<UnrecordedWorldVessels.SurfacePresence> { At(40, GuidB, 1, 10.0003, 20.0) });
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, plan.Decisions[0].Verdict);
+
+            // Another launch on the same baked pid at that spot: not the same vessel.
+            plan = SurfacePlan(new[] { OnSurface(30, GuidA, "LANDED", 10.0, 20.0), OnSurface(40, GuidB, "LANDED", 10.0003, 20.0) },
+                new List<UnrecordedWorldVessels.SurfacePresence> { At(40, GuidC, 1, 10.0003, 20.0) });
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, plan.Decisions[0].Verdict);
+        }
+
+        [Fact]
+        public void IsOnSurface_LandedSplashedPrelaunchOnly()
+        {
+            Assert.True(new CapturedWorldVessel { Situation = "LANDED" }.IsOnSurface);
+            Assert.True(new CapturedWorldVessel { Situation = "SPLASHED" }.IsOnSurface);
+            Assert.True(new CapturedWorldVessel { Situation = "PRELAUNCH" }.IsOnSurface);
+            Assert.False(new CapturedWorldVessel { Situation = "ORBITING" }.IsOnSurface);
+            Assert.False(new CapturedWorldVessel { Situation = "FLYING" }.IsOnSurface);
+            Assert.False(new CapturedWorldVessel().IsOnSurface);
         }
 
         [Fact]

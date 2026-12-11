@@ -181,6 +181,7 @@ classified early=PlainRewind refined=PlainRewind
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
@@ -282,6 +283,7 @@ classified early=ReFlyStart refined=ReFlyStart
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
@@ -448,6 +450,7 @@ classified early=DiscardReFly refined=DiscardReFly
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
@@ -619,6 +622,7 @@ classified early=InSession refined=StockRevert
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
@@ -802,6 +806,7 @@ classified early=InSession refined=QuickloadFlight
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
@@ -969,6 +974,7 @@ classified early=InSession refined=InSessionOther
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad

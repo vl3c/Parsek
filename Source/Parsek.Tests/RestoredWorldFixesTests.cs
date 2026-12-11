@@ -155,7 +155,7 @@ namespace Parsek.Tests
             // The restore asks for the station it spawns.
             string source = GroundScienceClusterRestore.ResolveStoredCluster(100, StationB,
                 PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster,
-                new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 1) }, out ConfigNode stored);
+                new Dictionary<ClusterStationKey, ConfigNode> { [Station(100, StationB)] = Cluster(100, 101, 1) }, out ConfigNode stored);
             Assert.Equal("carried", source);
             Assert.Equal(7.0, GeneratedOf(stored));
         }
@@ -181,7 +181,7 @@ namespace Parsek.Tests
             RestoredWorldCarry.Replace(null, carried, "test");
             string source = GroundScienceClusterRestore.ResolveStoredCluster(100, StationB,
                 PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster,
-                new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 3) }, out ConfigNode stored);
+                new Dictionary<ClusterStationKey, ConfigNode> { [Station(100, StationB)] = Cluster(100, 101, 3) }, out ConfigNode stored);
             Assert.Equal("recording", source);
             Assert.Equal(3.0, GeneratedOf(stored));
         }
@@ -321,7 +321,7 @@ namespace Parsek.Tests
             Assert.Equal("Later Kerman", kerbal.GetValue("name"));
 
             // Owner ruling 2026-12-11: the real progress (40) wins over the commit-time copy (10).
-            var recordingCopies = new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 10) };
+            var recordingCopies = new Dictionary<ClusterStationKey, ConfigNode> { [Station(100, StationA)] = Cluster(100, 101, 10) };
             string clusterSource = GroundScienceClusterRestore.ResolveStoredCluster(100, StationA,
                 PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster, recordingCopies,
                 out ConfigNode stored);
@@ -345,7 +345,7 @@ namespace Parsek.Tests
         [Fact]
         public void ResolveStoredCluster_RealProgressWins_NeverTheCommitTimeCopy()
         {
-            var commit = new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 10) };
+            var commit = new Dictionary<ClusterStationKey, ConfigNode> { [Station(100, StationA)] = Cluster(100, 101, 10) };
             Guid askedFor = Guid.Empty;
             GroundScienceClusterRestore.TryGetClusterNode live =
                 (uint k, Guid g, out ConfigNode c) => { askedFor = g; c = Cluster(k, 101, 40); return true; };
@@ -364,6 +364,8 @@ namespace Parsek.Tests
             Assert.Equal("recording", GroundScienceClusterRestore.ResolveStoredCluster(100, StationA, none, none, commit, out ConfigNode c2));
             Assert.Equal(10.0, GeneratedOf(c2));
             Assert.Null(GroundScienceClusterRestore.ResolveStoredCluster(200, StationA, none, none, commit, out _));
+            // Another vessel's commit-time copy of the same baked controller pid is never lent.
+            Assert.Null(GroundScienceClusterRestore.ResolveStoredCluster(100, StationB, none, none, commit, out _));
         }
 
         [Fact]
@@ -684,6 +686,46 @@ namespace Parsek.Tests
             planCall = planCall.Substring(0, planCall.IndexOf(");\n", StringComparison.Ordinal));
             Assert.Contains("context, surface, ReadBodyRadiusCore", planCall);
             Assert.Contains("ReadSurfacePresence(protoVessels)", body);
+            // The coexistence exemption needs the restored vessel's launch guid.
+            string reader = MethodBodyOf(source, "private static List<UnrecordedWorldVessels.SurfacePresence> ReadSurfacePresence(");
+            Assert.Contains("Guid = pv.vesselID.ToString(),", reader);
+        }
+
+        [Theory]
+        [InlineData("career", "career", false)]
+        [InlineData("career", "sandbox", true)]
+        [InlineData("career", null, true)]
+        [InlineData("Career", "career", true)]
+        public void IsSaveFolderChange_AnyOtherFolderOrTheFirstLoad(string current, string last, bool changed)
+        {
+            Assert.Equal(changed, ParsekScenario.IsSaveFolderChange(current, last));
+        }
+
+        /// <summary>Findings 3 and 4: OnLoad hands the ground-science links and the occupancy
+        /// audit their "new save session" flag before DetectSaveFolderChange runs (which is
+        /// what clears initialLoadDone for another folder), so a load of another save folder
+        /// drops both; the links are kept by an F9 or pause-menu load (no SaveFileLoadIntent),
+        /// the audit is not.</summary>
+        [Fact]
+        public void Wiring_OnLoad_DropsLinksAndAuditOnANewSaveSession()
+        {
+            string source = StripLineComments(ReadParsekSource("Controllers", "ParsekScenario.cs").Replace("\r\n", "\n"));
+            int session = source.IndexOf(
+                "bool newSaveSession = !initialLoadDone || IsSaveFolderChange(HighLogic.SaveFolder, lastSaveFolder);",
+                StringComparison.Ordinal);
+            Assert.True(session >= 0, "OnLoad must compute the new-session flag from the folder too");
+            int links = source.IndexOf("GroundScienceClusterRestore.OnScenarioLoad(", session, StringComparison.Ordinal);
+            int audit = source.IndexOf("KerbalOccupancyAudit.OnScenarioLoad(", session, StringComparison.Ordinal);
+            Assert.True(links > session && audit > session);
+            string linksCall = source.Substring(links, source.IndexOf(");", links, StringComparison.Ordinal) - links);
+            Assert.Contains("newSaveSession, restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed", linksCall);
+            Assert.DoesNotContain("SaveFileLoadIntent", linksCall);
+            string auditCall = source.Substring(audit, source.IndexOf(");\n", audit, StringComparison.Ordinal) - audit);
+            Assert.Contains("newSaveSession || SaveFileLoadIntent.IsArmed", auditCall);
+            Assert.True(source.IndexOf("DetectSaveFolderChange();", StringComparison.Ordinal) > audit,
+                "the folder check reads lastSaveFolder before DetectSaveFolderChange moves it");
+            string steps = StripLineComments(ReadParsekSource("Controllers", "ParsekScenario.LoadSteps.cs").Replace("\r\n", "\n"));
+            Assert.Contains("if (IsSaveFolderChange(currentSave, lastSaveFolder))", steps);
         }
 
         private static int CountOf(string text, string token)

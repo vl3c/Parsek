@@ -59,9 +59,10 @@ namespace Parsek
             PidInUse,
             /// <summary>A kerbal on EVA whose kerbal the restored world has elsewhere (an empty EVA is no vessel).</summary>
             EvaKerbalElsewhere,
-            /// <summary>A ship still on its launch site (PRELAUNCH) whose spot a vessel of the
-            /// restored world holds: copying it there would put two vessels in one place.</summary>
-            LaunchSiteOccupied,
+            /// <summary>A vessel on a surface (landed, splashed or on its launch site) whose spot a
+            /// vessel of the restored world holds: copying it there would put two vessels in one
+            /// place.</summary>
+            SpotOccupied,
         }
 
         /// <summary>Where the creation time the copy pass judges a vessel by comes from.</summary>
@@ -72,18 +73,25 @@ namespace Parsek
             /// <summary>The vessel's <c>VesselRollout</c> ledger row (matched by launch guid).</summary>
             Rollout,
             /// <summary>A PRELAUNCH ship with no rollout row: stock rewrites its <c>lct</c> to the
-            /// current UT every frame it sits on the site, so the time is unknown.</summary>
-            PrelaunchUnknown,
+            /// current UT every frame the ship is loaded on the site, so the time is an upper bound
+            /// on its creation (a ship it bounds at or before the landing is older than the
+            /// landing; one it bounds after the landing has an unknown creation time).</summary>
+            PrelaunchUpperBound,
         }
 
-        /// <summary>Surface clearance around a PRELAUNCH copy: a vessel of the restored world
-        /// standing closer than this on the same body holds its launch site spot.</summary>
-        internal const double LaunchSiteClearanceMeters = 50.0;
+        /// <summary>Surface clearance around a surface copy: a vessel of the restored world
+        /// standing closer than this on the same body holds its spot.</summary>
+        internal const double SurfaceClearanceMeters = 50.0;
+
+        /// <summary>A restored-world vessel this close to where the capture had it (same pid and
+        /// launch) stood there in the pre-rewind world too.</summary>
+        internal const double SameSpotMeters = 1.0;
 
         /// <summary>A vessel of the restored world standing on a body's surface.</summary>
         internal struct SurfacePresence
         {
             internal uint Pid;
+            internal string Guid;
             internal string Name;
             internal int BodyIndex;
             internal double Latitude;
@@ -108,9 +116,11 @@ namespace Parsek
         /// <summary>
         /// Pure: when a captured vessel came into being, and from what. A rollout row is the
         /// placement itself, so it wins over <c>lct</c> (which a launched ship froze at liftoff);
-        /// a PRELAUNCH ship without one has no trustworthy time (stock's <c>Vessel.Update</c>
-        /// sets <c>launchTime</c> to the current UT every frame the vessel is PRELAUNCH, so its
-        /// <c>lct</c> is the capture time); otherwise <c>lct</c>. NaN when unknown.
+        /// a PRELAUNCH ship without one has only an upper bound (stock's <c>Vessel.Update</c>
+        /// sets <c>launchTime</c> to the current UT every frame the vessel is loaded and
+        /// PRELAUNCH, so its <c>lct</c> is the last such frame, not its creation:
+        /// <see cref="CreationBasis.PrelaunchUpperBound"/>); otherwise <c>lct</c>. NaN when
+        /// unknown.
         /// </summary>
         internal static double ResolveCreationUT(CapturedWorldVessel v, out CreationBasis basis)
         {
@@ -123,10 +133,7 @@ namespace Parsek
                 return v.RolloutUT;
             }
             if (v.IsPrelaunch)
-            {
-                basis = CreationBasis.PrelaunchUnknown;
-                return double.NaN;
-            }
+                basis = CreationBasis.PrelaunchUpperBound;
             return v.LaunchUT;
         }
 
@@ -161,17 +168,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the vessel of <paramref name="world"/> holding a PRELAUNCH vessel's launch site
-        /// spot: on the same body, closer than <see cref="LaunchSiteClearanceMeters"/>, not the
-        /// vessel itself. Null when the spot is free, the vessel is not PRELAUNCH or its position
-        /// is unknown.
+        /// Pure: the vessel of <paramref name="world"/> holding a surface vessel's spot: on the
+        /// same body, closer than <see cref="SurfaceClearanceMeters"/>, not the vessel itself, and
+        /// not a vessel that stood at that same spot in the pre-rewind world
+        /// (<paramref name="captured"/>: same pid and launch, within <see cref="SameSpotMeters"/>),
+        /// because the two stood that close before the rewind and copying the vessel puts back
+        /// what the world held. Null when the spot is free, the vessel is not on a surface or its
+        /// position is unknown.
         /// </summary>
-        internal static SurfacePresence? FindLaunchSiteBlocker(
+        internal static SurfacePresence? FindSurfaceBlocker(
             CapturedWorldVessel v, IReadOnlyList<SurfacePresence> world, Func<int, double> bodyRadius,
-            out double distance)
+            IReadOnlyList<CapturedWorldVessel> captured, out double distance)
         {
             distance = double.NaN;
-            if (v == null || !v.IsPrelaunch || world == null || bodyRadius == null || v.BodyIndex < 0
+            if (v == null || !v.IsOnSurface || world == null || bodyRadius == null || v.BodyIndex < 0
                 || double.IsNaN(v.Latitude) || double.IsNaN(v.Longitude))
                 return null;
             double radius = bodyRadius(v.BodyIndex);
@@ -184,13 +194,35 @@ namespace Parsek
                 if (w.BodyIndex != v.BodyIndex || w.Pid == v.Pid || double.IsNaN(w.Latitude) || double.IsNaN(w.Longitude))
                     continue;
                 double d = SurfaceDistanceMeters(v.Latitude, v.Longitude, w.Latitude, w.Longitude, radius);
-                if (d < LaunchSiteClearanceMeters && (!nearest.HasValue || d < distance))
-                {
-                    nearest = w;
-                    distance = d;
-                }
+                if (d >= SurfaceClearanceMeters || (nearest.HasValue && d >= distance))
+                    continue;
+                if (StoodThereBeforeTheRewind(w, captured, radius))
+                    continue;
+                nearest = w;
+                distance = d;
             }
             return nearest;
+        }
+
+        /// <summary>Pure: whether the pre-rewind world had <paramref name="w"/> (same pid, launch
+        /// not conclusively another) within <see cref="SameSpotMeters"/> of where it stands now.</summary>
+        internal static bool StoodThereBeforeTheRewind(
+            SurfacePresence w, IReadOnlyList<CapturedWorldVessel> captured, double radius)
+        {
+            for (int i = 0; captured != null && i < captured.Count; i++)
+            {
+                CapturedWorldVessel c = captured[i];
+                if (c == null || c.Pid != w.Pid || c.BodyIndex != w.BodyIndex
+                    || double.IsNaN(c.Latitude) || double.IsNaN(c.Longitude))
+                    continue;
+                string cg = VesselLaunchIdentity.NormalizeGuid(c.Guid);
+                string wg = VesselLaunchIdentity.NormalizeGuid(w.Guid);
+                if (cg != null && wg != null && !string.Equals(cg, wg, StringComparison.Ordinal))
+                    continue;
+                if (SurfaceDistanceMeters(c.Latitude, c.Longitude, w.Latitude, w.Longitude, radius) < SameSpotMeters)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -227,11 +259,13 @@ namespace Parsek
             CopyVerdict? byType = ClassifyByType(v);
             if (byType.HasValue)
                 return byType.Value;
-            double created = ResolveCreationUT(v, out CreationBasis _);
+            double created = ResolveCreationUT(v, out CreationBasis basis);
             if (double.IsNaN(created) || double.IsInfinity(created) || created < 0.0)
                 return CopyVerdict.UnknownCreation;
             if (created > landingUT + EpsilonSeconds)
-                return CopyVerdict.AfterLanding;
+                return basis == CreationBasis.PrelaunchUpperBound
+                    ? CopyVerdict.UnknownCreation
+                    : CopyVerdict.AfterLanding;
             if (FindInWorld(restoredWorld, v.Pid, v.Guid, sameLaunch: false))
                 return CopyVerdict.PidInUse;
             return CopyVerdict.BringBack;
@@ -304,7 +338,7 @@ namespace Parsek
                 case CopyVerdict.AfterLanding: return "it came into being after the landing";
                 case CopyVerdict.PidInUse: return "its persistent id belongs to another vessel of the restored world";
                 case CopyVerdict.EvaKerbalElsewhere: return "a kerbal on EVA whose kerbal the restored world has elsewhere";
-                case CopyVerdict.LaunchSiteOccupied: return "it stands on its launch site and a vessel of the restored world holds that spot";
+                case CopyVerdict.SpotOccupied: return "it stands on the surface and a vessel of the restored world holds that spot";
                 default: return verdict.ToString();
             }
         }
@@ -477,7 +511,7 @@ namespace Parsek
             internal readonly List<KeyValuePair<string, string>> StrippedCrew = new List<KeyValuePair<string, string>>();
             /// <summary>For a BringBack: the kerbals added to the roster from the capture.</summary>
             internal readonly List<string> CreatedCrew = new List<string>();
-            /// <summary>For a LaunchSiteOccupied: the vessel holding the spot, and how far.</summary>
+            /// <summary>For a SpotOccupied: the vessel holding the spot, and how far.</summary>
             internal SurfacePresence? Blocker;
             internal double BlockerDistance = double.NaN;
         }
@@ -589,9 +623,11 @@ namespace Parsek
         /// Pure apart from logging: decides every captured vessel
         /// (<see cref="ClassifyCapturedWorldVessel"/>), and for each BringBack each of its kerbals
         /// (<see cref="DecideCrewSeat"/>) through <paramref name="crewFactOf"/>, which sees the
-        /// kerbals seated by earlier copies of the same pass as aboard. A PRELAUNCH copy whose
-        /// launch site spot a vessel of <paramref name="surfaceWorld"/> (or an earlier PRELAUNCH
-        /// copy of the pass) holds is skipped (<see cref="FindLaunchSiteBlocker"/>). Logs one Info
+        /// kerbals seated by earlier copies of the same pass as aboard. A surface copy (landed,
+        /// splashed or PRELAUNCH) whose spot a vessel of <paramref name="surfaceWorld"/> holds is
+        /// skipped (<see cref="FindSurfaceBlocker"/>); an earlier copy of the pass never holds a
+        /// later one's spot, because every copy stood at its captured spot in the pre-rewind
+        /// world beside the others. Logs one Info
         /// line per copied or skipped vessel (debris and untracked space objects Verbose: there
         /// are many).
         /// </summary>
@@ -612,9 +648,6 @@ namespace Parsek
             var world = new List<(uint pid, string guid)>();
             if (restoredWorld != null)
                 world.AddRange(restoredWorld);
-            var surface = new List<SurfacePresence>();
-            if (surfaceWorld != null)
-                surface.AddRange(surfaceWorld);
             for (int i = 0; captured != null && i < captured.Count; i++)
             {
                 CapturedWorldVessel v = captured[i];
@@ -628,9 +661,9 @@ namespace Parsek
                 };
                 if (d.Verdict == CopyVerdict.BringBack)
                 {
-                    d.Blocker = FindLaunchSiteBlocker(v, surface, bodyRadius, out d.BlockerDistance);
+                    d.Blocker = FindSurfaceBlocker(v, surfaceWorld, bodyRadius, captured, out d.BlockerDistance);
                     if (d.Blocker.HasValue)
-                        d.Verdict = CopyVerdict.LaunchSiteOccupied;
+                        d.Verdict = CopyVerdict.SpotOccupied;
                 }
                 if (d.Verdict == CopyVerdict.BringBack)
                 {
@@ -646,12 +679,6 @@ namespace Parsek
                     else
                     {
                         world.Add((v.Pid, v.Guid));
-                        if (v.IsPrelaunch)
-                            surface.Add(new SurfacePresence
-                            {
-                                Pid = v.Pid, Name = v.Name, BodyIndex = v.BodyIndex,
-                                Latitude = v.Latitude, Longitude = v.Longitude,
-                            });
                     }
                 }
                 int n;
@@ -695,8 +722,14 @@ namespace Parsek
                 context, d.Verdict == CopyVerdict.BringBack ? "copy" : "skip", v.Pid, v.Guid ?? "<none>",
                 v.Name ?? "<unnamed>", v.TypeName ?? "<none>", FormatCreation(v),
                 landingUT.ToString("F1", ic), CopyVerdictReason(d.Verdict));
-            if (d.Verdict == CopyVerdict.LaunchSiteOccupied && d.Blocker.HasValue)
-                line += string.Format(ic, " (pid={0} '{1}' at {2}m; the ship is not copied)",
+            if (d.Verdict == CopyVerdict.UnknownCreation)
+            {
+                ResolveCreationUT(v, out CreationBasis basis);
+                if (basis == CreationBasis.PrelaunchUpperBound)
+                    line += " (PRELAUNCH with no rollout row: its lct only bounds its creation from above)";
+            }
+            if (d.Verdict == CopyVerdict.SpotOccupied && d.Blocker.HasValue)
+                line += string.Format(ic, " (pid={0} '{1}' at {2}m; the vessel is not copied)",
                     d.Blocker.Value.Pid, d.Blocker.Value.Name ?? "<unnamed>", d.BlockerDistance.ToString("F1", ic));
             if (d.Verdict == CopyVerdict.Debris || d.Verdict == CopyVerdict.UntrackedSpaceObject
                 || d.Verdict == CopyVerdict.Ghost)
@@ -731,8 +764,10 @@ namespace Parsek
             {
                 case CreationBasis.Rollout:
                     return created.ToString("F1", ic) + " (rollout row; saved lct=" + saved + ")";
-                case CreationBasis.PrelaunchUnknown:
-                    return "<unknown> (PRELAUNCH, no rollout row; saved lct=" + saved + " is the capture time)";
+                case CreationBasis.PrelaunchUpperBound:
+                    // The plain saved lct (a bound at or before the landing reads like any lct);
+                    // the verdict's reason says when the bound is past the landing.
+                    return saved;
                 default:
                     return saved;
             }

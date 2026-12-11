@@ -123,10 +123,10 @@ craft              = []
 
 [driver]
 kind = "seam"
-# Budget arithmetic: 300 LoadGame + 4 x 120 WarpToUT + 60 1x WarpToUT + 2 x (120 GoToEditor
+# Budget arithmetic: 300 LoadGame + 4 x 120 WarpToUT + 2 x 60 1x WarpToUT + 2 x (120 GoToEditor
 # + 180 LaunchFromEditor) + 180 StartRecording + 120 CommitTree + 120 ExitToSpaceCenter +
 # 300 post-press settle + 300 InvokeRewind + 300 ReFlyRevert + 2 x 120 Tracking Station
-# route + 120 SaveGame = 3540; runtime 4500 adds the inert, list, read and UiAction steps
+# route + 120 SaveGame = 3600; runtime 4500 adds the inert, list, read and UiAction steps
 # and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
@@ -188,6 +188,11 @@ steps = [
   # A scene change cuts the occupancy audit's 10 s delay: it then runs at the next scene.
   { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
   { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  # The occupancy audit runs 10 s of real time after its scene settles; dwell past it at 1x.
+  # Measured (2026-12-11_2032): the Space Center is back at UT ~185901.4, about 1.5 s after the
+  # scene change began, and the plain-rewind audit ran 13 s after its scene change; 185920 is
+  # ~18.5 s of 1x after that, about 5 s of margin.
+  { cmd = "WarpToUT",       args = { ut = "185920", maxRate = "1" },                         expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rlh5-done" },                                expect = "OK" },
   { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },

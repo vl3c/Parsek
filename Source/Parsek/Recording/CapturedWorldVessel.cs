@@ -36,6 +36,10 @@ namespace Parsek
         internal double RolloutUT = double.NaN;
 
         internal bool IsPrelaunch => string.Equals(Situation, "PRELAUNCH", System.StringComparison.Ordinal);
+        /// <summary>Standing on a surface: landed, splashed or on its launch site.</summary>
+        internal bool IsOnSurface => IsPrelaunch
+            || string.Equals(Situation, "LANDED", System.StringComparison.Ordinal)
+            || string.Equals(Situation, "SPLASHED", System.StringComparison.Ordinal);
         /// <summary>The <c>DISCOVERY</c> node's <c>state</c>, or <see cref="NoDiscoveryLevel"/>.</summary>
         internal int DiscoveryLevel = NoDiscoveryLevel;
         /// <summary>True when the live capture saw a Parsek ghost map vessel or the camera drone.</summary>

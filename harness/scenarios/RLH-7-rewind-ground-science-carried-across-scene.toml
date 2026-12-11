@@ -53,7 +53,7 @@ id = "RLH-7-rewind-ground-science-carried-across-scene"
 #     rewind's own Space Center (their recorded ends fall before 1320), the scene change
 #     comes inside the restore's quiet second, and only the seismic sensor spawns in the
 #     later scene. The spawn links and the queue survive the in-session scene change
-#     (`Ground-science spawn links kept across the scene change`), so the first pass after
+#     (`Ground-science spawn links kept across the load (same save)`), so the first pass after
 #     it registers the carried cluster on the controller the earlier scene spawned and the
 #     sensor joins it (`mode=registered`, or `mode=merged` when a pass in between already
 #     registered it). That flight read `controllerMissing=1` (the links died with the

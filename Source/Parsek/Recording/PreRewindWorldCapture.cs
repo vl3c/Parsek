@@ -25,10 +25,10 @@ namespace Parsek
 
         private static Dictionary<ClusterStationKey, ConfigNode> clusters;
         private static Dictionary<string, ConfigNode> kerbals;
-        // Recorded snapshot id -> the live id a pre-rewind Parsek spawn gave it, for a station
-        // part the restored world does not spawn again (it keeps its live id).
-        private static Dictionary<uint, uint> recordedToLivePart;
-        private static Dictionary<Guid, Guid> recordedToLiveGuid;
+        // Recorded snapshot id -> every live copy a pre-rewind Parsek spawn made of it (with the
+        // recorded and live vessel guids), for a station part the restored world does not spawn
+        // again (it keeps its live id).
+        private static Dictionary<uint, List<GroundSciencePartLink>> recordedToLiveParts;
         private static List<CapturedWorldVessel> vessels;
         private static Dictionary<string, ConfigNode> vesselKerbals;
         private static string captureContext;
@@ -58,17 +58,7 @@ namespace Parsek
             IDictionary<uint, Guid> controllerVesselGuids = null)
         {
             clusters = new Dictionary<ClusterStationKey, ConfigNode>();
-            recordedToLivePart = new Dictionary<uint, uint>();
-            recordedToLiveGuid = new Dictionary<Guid, Guid>();
-            if (lineage != null)
-            {
-                foreach (KeyValuePair<uint, uint> kv in lineage.LivePartToRecorded)
-                    if (!recordedToLivePart.ContainsKey(kv.Value))
-                        recordedToLivePart[kv.Value] = kv.Key;
-                foreach (KeyValuePair<Guid, Guid> kv in lineage.LiveGuidToRecorded)
-                    if (!recordedToLiveGuid.ContainsKey(kv.Value))
-                        recordedToLiveGuid[kv.Value] = kv.Key;
-            }
+            recordedToLiveParts = BuildRecordedToLiveParts(lineage);
             int onSpawnedStations = 0;
             int withVessel = 0;
             if (clusterNodes != null)
@@ -127,8 +117,7 @@ namespace Parsek
             {
                 clusters = new Dictionary<ClusterStationKey, ConfigNode>();
                 kerbals = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
-                recordedToLivePart = new Dictionary<uint, uint>();
-                recordedToLiveGuid = new Dictionary<Guid, Guid>();
+                recordedToLiveParts = new Dictionary<uint, List<GroundSciencePartLink>>();
                 captureContext = context ?? "(none)";
                 consumedByLoad = false;
             }
@@ -361,8 +350,7 @@ namespace Parsek
             kerbals = null;
             vessels = null;
             vesselKerbals = null;
-            recordedToLivePart = null;
-            recordedToLiveGuid = null;
+            recordedToLiveParts = null;
             captureContext = null;
             consumedByLoad = false;
         }
@@ -379,22 +367,43 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The live part id a pre-rewind Parsek spawn gave the recorded part
+        /// The live copies pre-rewind Parsek spawns made of the recorded part
         /// <paramref name="recordedPid"/>, while the restored-world load is in force. A station
-        /// part the restored world does not spawn again keeps that id, so the cluster restore
-        /// tries it when the recorded id is not in the world.
+        /// part the restored world does not spawn again keeps its live id, so the cluster
+        /// restore tries these when the recorded id is not in the world.
         /// </summary>
-        internal static bool TryGetLivePartForRecorded(uint recordedPid, out uint livePid)
+        internal static bool TryGetLivePartsForRecorded(uint recordedPid, out List<GroundSciencePartLink> links)
         {
-            livePid = 0;
-            return IsActive && recordedToLivePart != null && recordedToLivePart.TryGetValue(recordedPid, out livePid);
+            links = null;
+            return IsActive && recordedToLiveParts != null && recordedToLiveParts.TryGetValue(recordedPid, out links)
+                && links != null && links.Count > 0;
         }
 
-        /// <summary>The live vessel guid a pre-rewind Parsek spawn gave the recorded vessel guid.</summary>
-        internal static bool TryGetLiveGuidForRecorded(Guid recordedGuid, out Guid liveGuid)
+        /// <summary>Pure: the recorded part pid -> live copies map of a spawn lineage, each copy
+        /// with its recorded vessel guid (unknown when the lineage lacks it) and live guid.</summary>
+        internal static Dictionary<uint, List<GroundSciencePartLink>> BuildRecordedToLiveParts(
+            GroundScienceSpawnLineage lineage)
         {
-            liveGuid = Guid.Empty;
-            return IsActive && recordedToLiveGuid != null && recordedToLiveGuid.TryGetValue(recordedGuid, out liveGuid);
+            var result = new Dictionary<uint, List<GroundSciencePartLink>>();
+            if (lineage == null)
+                return result;
+            foreach (KeyValuePair<uint, uint> kv in lineage.LivePartToRecorded)
+            {
+                lineage.LivePartToLiveGuid.TryGetValue(kv.Key, out Guid liveGuid);
+                Guid recordedGuid = Guid.Empty;
+                if (liveGuid != Guid.Empty)
+                    lineage.LiveGuidToRecorded.TryGetValue(liveGuid, out recordedGuid);
+                if (!result.TryGetValue(kv.Value, out List<GroundSciencePartLink> list))
+                {
+                    list = new List<GroundSciencePartLink>();
+                    result[kv.Value] = list;
+                }
+                list.Add(new GroundSciencePartLink
+                {
+                    OldVesselGuid = recordedGuid, NewPid = kv.Key, NewVesselGuid = liveGuid,
+                });
+            }
+            return result;
         }
 
         /// <summary>The captured KERBAL node of <paramref name="name"/>, only while the
@@ -444,8 +453,7 @@ namespace Parsek
             kerbals = null;
             vessels = null;
             vesselKerbals = null;
-            recordedToLivePart = null;
-            recordedToLiveGuid = null;
+            recordedToLiveParts = null;
             captureContext = null;
             consumedByLoad = false;
         }
