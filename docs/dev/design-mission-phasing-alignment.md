@@ -41,8 +41,9 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    loop, the final approach included, therefore replays at the recorded station phase while
    the live station is elsewhere. This is the rendezvous twin of the Mun desync. The fix is
    todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
-   station's pass, step 3 times the launches to the live station, section 5.5, and step 5
-   draws the approach and dock against the live station, section 5.7; see also
+   station's pass, step 3 times the launches to the live station, section 5.5, step 5
+   draws the approach and dock against the live station, section 5.7, and step 6 stops the
+   loop while the station is off the recorded orbit, section 5.8; see also
    WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 2. **Recorded phasing loiters poison the loop.** A recorded LKO resupply that loitered ~100
    parking revs before rendezvous (the player's own phase-matching) replays all ~100 revs
@@ -395,9 +396,8 @@ revisit with the Loose/Tight pattern only if playtest needs it.
 The period-only rule above assumes the station sits where the recording left it after
 whole live periods. Step 3 replaces that assumption with the live station's phase when the
 live station still passes the recorded meeting point (`StationOrbitMatch` class `Match`);
-any other class, and a mission that meets two or more different vessels outside it, leave
-the unit exactly as 5.1 to 5.4 describe (step 6 decides what to do with a station that does
-not match). `Missions/StationPhaseLock.cs` runs once per loop-unit build that has a live
+a mission that meets two or more different vessels outside it leaves the unit exactly as
+5.1 to 5.4 describe, and any other class builds no unit at all (step 6, section 5.8). `Missions/StationPhaseLock.cs` runs once per loop-unit build that has a live
 geometry source (`IStationGeometrySource`), after the extraction, with one live read.
 
 - **The lock.** The `VesselOrbital` constraint carries `LivePhaseBiasSeconds` (the match
@@ -473,10 +473,9 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
 
 Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
 `StationMeetingPoint` / `StationOrbitMatch`), step 3 (the live timing lock, 5.5), step 4 (the
-recorder's foreign live anchor) and step 5 (the loop replay handed over to the live station,
-5.7). Not built: the cancel / pause rule
-wired into the unit build (step 6, where Q2 and the `Moved` cancel act; today a station that does
-not match leaves the unit as 5.1 to 5.4 build it), and the Logistics read side (step 7).
+recorder's foreign live anchor), step 5 (the loop replay handed over to the live station,
+5.7) and step 6 (the cancel and resume wired into the unit build, 5.8, where Q2 and the
+`Moved` cancel act). Not built: the Logistics read side (step 7).
 
 ### 5.7 The live station approach and dock (step 5)
 
@@ -524,6 +523,52 @@ section records only how it hangs off the station lock.
   guids joined to its recorded guid once per link-row version (`VesselLaunchIdentity.JoinedGuidsRule`,
   never while there are no rows, never when a live vessel carries the recorded guid), so the
   scan of the live vessels is Guid compares and allocates nothing.
+
+### 5.8 The loop stops while the station is off its orbit (step 6)
+
+A looped mission that meets one station outside it loops only while the live station still
+passes the recorded meeting point. When the lock of 5.5 reads the station `NotMatched` (class
+Gone, NotAnOrbit, OtherBody, or Moved past the orbit-scaled limit of Q5),
+`MissionLoopUnitBuilder.TryBuildMissionUnit` builds no unit for the mission
+(`Missions/StationLoopCancel.cs`): no ghost of its loop, nothing scheduled, the T- countdown
+reads "not aligned". Before step 6 such a mission kept its unit, unlocked, and went on looping
+at the recorded phase against a station that was no longer there.
+
+- **Derived, never stored** (owner rulings V and Q2). The decision is re-read from the station
+  on every build: no save key, `Mission.LoopPlayback` untouched, no committed row changed. When
+  the station matches again the next build makes the unit again by itself. A ghost changes no
+  game state either way.
+- **The rebuild signature** folds the station's class and its miss rounded to whole 100 m
+  (`StationLockMemo.SignatureToken`: `pid=Class[@bias]~miss100`), so a cancel or a resume
+  reaches the scene on the next frame. An on-rails station is classified once per change of its
+  elements; a loaded one (its elements carry physics noise every frame) at most once per second
+  of its orbit epoch or every 60 calls, and an unchanged token is the same string, so the
+  per-frame signature allocates nothing.
+- **A cycle in flight** does not finish on the old schedule: the unit leaves the set at the next
+  build, and the engine treats it as a loop turned off (the members fall back to ordinary
+  playback, the ghost is torn down, a loop-cycle watch exits through
+  `ShouldExitWatchForLeftLoopUnit`, and `SetLoopUnits` clears the station approach state of
+  5.7). Carrying the old unit to the cycle's end would need the previous unit and the clock in
+  the pure builder and would let the Missions countdown and the Logistics clock read a unit the
+  build refused.
+- **Not cancelled:** a mission that meets two or more vessels outside it, or none (unchanged); a
+  route's backing mission (id `<route>-backing`; the Logistics read side, step 7, decides
+  those); and a meeting recorded on the ground (the carrier's track section at the meeting is
+  landed or splashed, a rover docking with a base), whose target reads NotAnOrbit live by
+  construction.
+- **What the player sees** (inside the no-new-UI rule): one screen message when a loop stops,
+  "Loop stopped: <station> is no longer on the orbit <mission> was recorded to", and one when it
+  resumes, "Loop resumed: <station> is back on the orbit <mission> was recorded to"; at most one
+  per mission every 10 real seconds, so a station flickering across the limit posts no message
+  per frame. The memory of what was announced is runtime only and cleared on every scenario
+  load (`StationLoopCancel.ResetForLoad`), so the first reading after a load seeds it without a
+  message. While stopped, the Missions tab's summary hover carries the standing reason in place
+  of the generic "Not aligned" explanation: "Loop stopped: <station> is no longer on the
+  recorded orbit (<what the reading says>); it resumes when the station is back".
+- **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
+  after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
+  `Station loop resumed:` once per change, with the class, miss, limit and reason, and
+  `Station loop screen message:` / `... held` for the message.
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 

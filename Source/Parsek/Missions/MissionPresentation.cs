@@ -958,10 +958,16 @@ namespace Parsek
         /// The next-launch note: the state explanation for the two engine words, joined with any
         /// warning. Null when there is nothing to say (no loop, or a plain countdown with no
         /// warning). Since Missions Model 1 it is the tail of the summary line's tooltip
-        /// (<see cref="BuildSummaryTooltip"/>), not a cell's. Pure.
+        /// (<see cref="BuildSummaryTooltip"/>), not a cell's. A cancelled station loop
+        /// (<paramref name="stationLoopCancelReason"/>, looped station dock step 6) says why there
+        /// is no launch on its own: it replaces the generic state explanation and any other
+        /// warning, so the one-line help strip carries the reason that matters. Pure.
         /// </summary>
-        internal static string BuildNextLaunchCellTooltip(string cellText, string amberReasons)
+        internal static string BuildNextLaunchCellTooltip(string cellText, string amberReasons,
+            string stationLoopCancelReason = null)
         {
+            if (!string.IsNullOrEmpty(stationLoopCancelReason))
+                return stationLoopCancelReason;
             string state = null;
             if (string.Equals(cellText, NextLaunchTextNotAligned, System.StringComparison.Ordinal))
                 state = NextLaunchTooltipNotAligned;

@@ -12,10 +12,10 @@ namespace Parsek
     // tolerance (the other constraints keep their bounded-best). A
     // mission whose only evidence of the station is a Dock branch point (an Absolute approach, a
     // route whose window ends at the dock, an old recording) gets the same constraint from the
-    // branch point. A station that does not match, and a mission that meets two or more
-    // different vessels outside it, leave the unit exactly as before (step 6 decides what to do
-    // with a station that does not match). Pure over its inputs and one live read through
-    // IStationGeometrySource.
+    // branch point. A mission that meets two or more different vessels outside it leaves the
+    // unit exactly as before. A station that does not match leaves the extraction untouched
+    // here; step 6 (StationLoopCancel, read by MissionLoopUnitBuilder) then builds no unit for
+    // the mission. Pure over its inputs and one live read through IStationGeometrySource.
 
     /// <summary>What the station lock did with one loop-unit build.</summary>
     internal enum StationLockState
@@ -28,7 +28,8 @@ namespace Parsek
         /// <summary>The recorded meeting point did not resolve.</summary>
         NoMeetingPoint,
         /// <summary>The live station does not match (Gone / NotAnOrbit / OtherBody / Moved):
-        /// today's rule for this unit.</summary>
+        /// the loop is cancelled, no unit is built (step 6, <c>StationLoopCancel</c>;
+        /// a route's backing mission keeps today's unit until the Logistics read side).</summary>
         NotMatched,
         /// <summary>The station matches but no constraint can carry it (the mission's extraction
         /// rejected it, no launch body, or it orbits a body the mission does not transit).</summary>
@@ -64,6 +65,9 @@ namespace Parsek
         /// <summary>The locked bias (seconds); NaN unless Locked.</summary>
         public double BiasSeconds;
         public string Reason;
+        /// <summary>The live station's name when the read found it, else null (the loop
+        /// cancel message's station name, <c>StationLoopCancel</c>).</summary>
+        public string StationName;
     }
 
     internal static class StationPhaseLock
@@ -143,6 +147,7 @@ namespace Parsek
             StationOrbitMatchResult match = StationOrbitMatch.Classify(meeting, candidate.StationGuid, live);
             result.LiveRead = true;
             result.Match = match;
+            result.StationName = live.Found ? live.VesselName : null;
             if (match.Class != StationOrbitClass.Match)
             {
                 result.State = StationLockState.NotMatched;
@@ -364,23 +369,41 @@ namespace Parsek
     /// <summary>
     /// What the last loop-unit build of each mission read about its station (todo
     /// LOOPED-DOCK-LIVE-STATION, step 3), so the per-frame rebuild signature can fold in the live
-    /// station's class and bias without re-deriving the meeting point. Only gates cache
-    /// invalidation: a stale entry can at worst cost one extra rebuild, never a wrong unit.
-    /// Keyed by mission id; the classification of an on-rails station is cached on its exact
-    /// elements (they do not change on rails), so a packed station costs one read per frame.
+    /// station's class, bias and miss distance without re-deriving the meeting point. Only gates
+    /// cache invalidation: a stale entry can at worst cost one extra rebuild, never a wrong unit.
+    /// Keyed by mission id. The classification of an on-rails station is cached on its exact
+    /// elements (they do not change on rails), so a packed station costs one read per frame; a
+    /// loaded station's elements carry physics noise every frame, so it is classified again at
+    /// most once per <see cref="LoadedReclassifySeconds"/> of its orbit epoch (or every
+    /// <see cref="LoadedReclassifyCalls"/> calls). A token that did not change is returned as the
+    /// same string, so an unchanged frame allocates nothing here.
     /// </summary>
     internal static class StationLockMemo
     {
+        /// <summary>Orbit-epoch seconds between two classifications of a LOADED station.</summary>
+        internal const double LoadedReclassifySeconds = 1.0;
+        /// <summary>Calls between two classifications of a loaded station whose epoch is stuck.</summary>
+        internal const int LoadedReclassifyCalls = 60;
+
         private sealed class Entry
         {
             public uint Pid;
             public string Guid;
             public bool HaveMeeting;
             public StationMeetingPoint Meeting;
+            public string PidText;
+            public string NoMeetingToken;
+            public string GoneToken;
             public bool HaveCachedToken;
+            public bool CachedPacked;
             public OrbitSegment CachedElements;
             public string CachedGuid;
             public string CachedToken;
+            public StationOrbitClass CachedClass;
+            public long CachedMiss100;
+            public double CachedBias10;
+            public double CachedClassifyEpoch;
+            public int CallsSinceClassify;
         }
 
         private static readonly Dictionary<string, Entry> byMission =
@@ -411,41 +434,95 @@ namespace Parsek
                 Guid = result.Candidate.StationGuid,
                 HaveMeeting = result.HaveMeeting,
                 Meeting = result.Meeting,
+                PidText = result.Candidate.StationPid.ToString(CultureInfo.InvariantCulture),
             };
         }
 
         /// <summary>
         /// The signature token for one mission: <c>-</c> before its first build or when it meets
         /// no station; else the station pid and <c>nm</c> (no meeting point), <c>G</c> (no live
-        /// vessel), <c>live</c> (loaded: physics noise moves its elements every frame, so neither
-        /// class nor bias is folded in), or, on rails, the class plus the bias rounded to 0.1 s.
+        /// vessel), or the class (<see cref="StationOrbitClass"/>), then <c>@</c> the bias rounded
+        /// to 0.1 s for a matching station on rails (a loaded station's bias carries physics
+        /// noise, so it is left out), then <c>~</c> the miss distance in whole 100 m
+        /// (<see cref="RoundMissTo100m"/>; <c>-</c> when it did not
+        /// propagate). The class and the miss decide the loop cancel (step 6), so a change of
+        /// either rebuilds the unit.
         /// </summary>
         internal static string SignatureToken(string missionId, IStationGeometrySource source)
         {
             if (source == null || string.IsNullOrEmpty(missionId)
                 || !byMission.TryGetValue(missionId, out Entry e))
                 return "-";
-            string pid = e.Pid.ToString(CultureInfo.InvariantCulture);
+            if (e.PidText == null)
+                e.PidText = e.Pid.ToString(CultureInfo.InvariantCulture);
             if (!e.HaveMeeting)
-                return pid + "=nm";
+                return e.NoMeetingToken ?? (e.NoMeetingToken = e.PidText + "=nm");
             StationLiveOrbit live = source.ReadStationOrbit(e.Pid, e.Guid);
             if (!live.Found)
-                return pid + "=G";
-            if (!live.Packed)
-                return pid + "=live";
+                return e.GoneToken ?? (e.GoneToken = e.PidText + "=G");
             if (e.HaveCachedToken
-                && SameElements(e.CachedElements, live.Elements)
-                && string.Equals(e.CachedGuid, live.LaunchGuid, StringComparison.Ordinal))
+                && e.CachedPacked == live.Packed
+                && string.Equals(e.CachedGuid, live.LaunchGuid, StringComparison.Ordinal)
+                && (live.Packed
+                    ? SameElements(e.CachedElements, live.Elements)
+                    : IsLoadedReadingFresh(e, live.Elements)))
+            {
+                e.CallsSinceClassify++;
                 return e.CachedToken;
+            }
+
             StationOrbitMatchResult match = StationOrbitMatch.Classify(e.Meeting, e.Guid, live);
-            string token = pid + "=" + match.Class.ToString();
-            if (match.Class == StationOrbitClass.Match)
-                token += "@" + (Math.Round(match.BiasSeconds * 10.0) / 10.0).ToString("F1", CultureInfo.InvariantCulture);
+            long miss100 = RoundMissTo100m(match.MissDistanceMeters);
+            double bias10 = live.Packed && match.Class == StationOrbitClass.Match
+                ? Math.Round(match.BiasSeconds * 10.0) / 10.0
+                : double.NaN;
+            bool sameToken = e.HaveCachedToken
+                && e.CachedPacked == live.Packed
+                && e.CachedClass == match.Class
+                && e.CachedMiss100 == miss100
+                && (e.CachedBias10 == bias10 || (double.IsNaN(e.CachedBias10) && double.IsNaN(bias10)));
+            if (!sameToken)
+            {
+                string token = e.PidText + "=" + match.Class.ToString();
+                if (!double.IsNaN(bias10))
+                    token += "@" + bias10.ToString("F1", CultureInfo.InvariantCulture);
+                token += miss100 >= 0 ? "~" + miss100.ToString(CultureInfo.InvariantCulture) : "~-";
+                e.CachedToken = token;
+                e.CachedClass = match.Class;
+                e.CachedMiss100 = miss100;
+                e.CachedBias10 = bias10;
+            }
             e.HaveCachedToken = true;
+            e.CachedPacked = live.Packed;
             e.CachedElements = live.Elements;
             e.CachedGuid = live.LaunchGuid;
-            e.CachedToken = token;
-            return token;
+            e.CachedClassifyEpoch = live.Elements.epoch;
+            e.CallsSinceClassify = 0;
+            return e.CachedToken;
+        }
+
+        /// <summary>The miss distance in whole 100 m (half away from zero); -1 when it is not a
+        /// finite non-negative distance (the orbit did not propagate). The signature token and
+        /// the loop cancel (<c>StationLoopCancel</c>) read the same rounding. Pure.</summary>
+        internal static long RoundMissTo100m(double missMeters)
+        {
+            if (double.IsNaN(missMeters) || double.IsInfinity(missMeters) || missMeters < 0.0)
+                return -1;
+            return (long)Math.Round(missMeters / 100.0, MidpointRounding.AwayFromZero);
+        }
+
+        // A loaded station's elements move with physics noise every frame: its last reading
+        // stands while the orbit epoch advanced less than LoadedReclassifySeconds (the loaded
+        // orbit's epoch is the current UT), the body is the same and it was read fewer than
+        // LoadedReclassifyCalls times since.
+        private static bool IsLoadedReadingFresh(Entry e, in OrbitSegment elements)
+        {
+            if (e.CallsSinceClassify >= LoadedReclassifyCalls)
+                return false;
+            if (!string.Equals(e.CachedElements.bodyName, elements.bodyName, StringComparison.Ordinal))
+                return false;
+            double age = elements.epoch - e.CachedClassifyEpoch;
+            return age >= 0.0 && age < LoadedReclassifySeconds;
         }
 
         internal static void ResetForTesting()

@@ -3,6 +3,16 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-11, the looped station dock stops and resumes (todo
+LOOPED-DOCK-LIVE-STATION step 6, `docs/dev/design-mission-phasing-alignment.md` 5.8): two screen
+messages join (3.14, **103** producers, was 101): `Loop stopped: <station> is no longer on the
+orbit <mission> was recorded to` when a looped mission's station leaves the recorded orbit (its
+loop builds no unit), and `Loop resumed: <station> is back on the orbit <mission> was recorded
+to` when it matches again (`Missions/StationLoopCancel.cs`, one per transition, at most one per
+mission every 10 s, never on the first reading after a load). The Missions tab's summary hover
+(an existing tooltip) carries the standing reason while the loop is stopped, in place of the
+generic "Not aligned" explanation. No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-10, the end of the whole mission (owner interview 2026-12-10, todo
 REWATCH-WHOLE-MISSION-END, `docs/dev/design-mission-rewatch.md` 14): one screen message joins
 (**101** producers, was 100): the next-ship countdown `Next: <vessel> in N` (N = 5..1, one
@@ -1714,7 +1724,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (100 producers)
+### 3.14 Screen messages (103 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1757,7 +1767,10 @@ compressed point fails its check. One has left (100, 2026-12-09, todo MANUAL-FOL
 the group picker's `Cannot move STASH entries to manual groups`, with the picker. One has joined
 (101, 2026-12-10, todo REWATCH-WHOLE-MISSION-END, design-mission-rewatch.md 14): the next-ship
 countdown `Next: <vessel> in N` (`RewatchSession.TickNextShipCountdown`, one message replaced each
-second, so one countdown is one event).
+second, so one countdown is one event). Two have joined (103, 2026-12-11, todo
+LOOPED-DOCK-LIVE-STATION step 6): `Loop stopped: <station> is no longer on the orbit <mission>
+was recorded to` and `Loop resumed: <station> is back on the orbit <mission> was recorded to`
+(`Missions/StationLoopCancel.Observe`), one per transition of a looped station mission.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1771,6 +1784,7 @@ second, so one countdown is one event).
 | Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
+| Looped station dock | 2 (`Missions/StationLoopCancel.cs`) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit, `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s, none on the first reading after a load (2026-12-11) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |

@@ -233,6 +233,29 @@ namespace Parsek.Tests
                 Assert.True(caret.Length <= profileBudget, caret);
         }
 
+        // catches: the looped station dock's cancel reason (step 6, StationLoopCancel; composed
+        // at runtime from the station's name and reading, so the literal scan cannot see it)
+        // outgrowing the single-line Recordings strip the Missions tab's summary hover echoes
+        // in. Worst case: a 40-character station name and the widest miss in every class.
+        [Fact]
+        public void StationLoopCancelReason_FitsTheRecordingsStrip()
+        {
+            int budget = BudgetChars(1355f, TooltipEchoBox.SingleLine);
+            string name = new string('W', 40);
+            foreach (StationOrbitClass cls in new[] { StationOrbitClass.Gone, StationOrbitClass.NotAnOrbit,
+                                                      StationOrbitClass.OtherBody, StationOrbitClass.Moved })
+            {
+                foreach (long miss in new[] { -1L, 99999L })
+                {
+                    string tip = StationLoopCancel.FormatStandingReason(name, cls, miss);
+                    Assert.DoesNotContain("\n", tip);
+                    Assert.True(tip.Length <= budget,
+                        string.Format("the station loop cancel reason is {0} chars, over the {1}-char "
+                            + "single-line Recordings help-strip budget: \"{2}\"", tip.Length, budget, tip));
+                }
+            }
+        }
+
         // catches: the sampling-density helper (fed into the Settings window's density
         // buttons through a method call, so the source scan above cannot see it)
         // growing past the Settings strip.

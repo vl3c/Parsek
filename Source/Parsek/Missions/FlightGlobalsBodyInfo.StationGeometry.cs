@@ -87,6 +87,7 @@ namespace Parsek
             {
                 Found = true,
                 LaunchGuid = v.id.ToString(),
+                VesselName = v.vesselName,
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
                 Packed = v.packed,
             };

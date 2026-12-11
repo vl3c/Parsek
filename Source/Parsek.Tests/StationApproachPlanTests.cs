@@ -566,6 +566,40 @@ namespace Parsek.Tests
             Assert.Empty(engine.StationApproachRuntimeForTesting);
         }
 
+        // catches: the station loop cancel (step 6) dropping a unit in the middle of a live
+        // approach cycle throwing, or leaving the approach state behind for a unit that is gone
+        // (a later unit with the same carrier id would resume a stale stretch).
+        [UnityEntryFact]
+        public void Engine_UnitDroppedMidCycle_ForgetsTheApproachAndDoesNotThrow()
+        {
+            var positioner = new FakeStationPositioner();
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), EnginePlan()));
+            var carrier = Traj("carrier", 1000.0, 1200.0);
+            var merged = Traj("merged", 1200.0, 1300.0);
+            var trajs = new List<IPlaybackTrajectory> { carrier, merged };
+
+            Drive(engine, 0, carrier, trajs, 1050.0);
+            Assert.NotEmpty(engine.StationApproachRuntimeForTesting);
+
+            // The cancel: the next build has no unit for the mission.
+            engine.SetLoopUnits(GhostPlaybackLogic.LoopUnitSet.Empty);
+            Assert.Empty(engine.StationApproachRuntimeForTesting);
+            Assert.False(engine.IsLoopUnitMember(0));
+            Assert.False(engine.IsLoopUnitMember(1));
+            GhostPlaybackState state = null;
+            bool active = false;
+            Assert.False(engine.UpdateUnitMemberPlaybackForTesting(
+                0, carrier, new TrajectoryPlaybackFlags { recordingId = "carrier", chainEndUT = carrier.EndUT },
+                new FrameContext { currentUT = PadPeriod + 60.0, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
+                trajs, false, true, false, false, false, false, ref state, ref active));
+
+            // The resume: a fresh unit starts its approach from the beginning.
+            engine.SetLoopUnits(UnitSet(BiasedSchedule(), EnginePlan()));
+            logLines.Clear();
+            Drive(engine, 0, carrier, trajs, 1050.0);
+            Assert.Contains(ApproachLines(), l => l.Contains("stretch None->Lead member=#0"));
+        }
+
         [Fact]
         public void ResolveFrame_OnlyTheCarrierOfAPlannedUnitIsSkewed()
         {
