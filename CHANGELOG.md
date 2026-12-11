@@ -37,6 +37,8 @@ Not released yet.
   or waits until it does. (LOOPED-DOCK-LIVE-STATION)
 - **A looped ship now meets and docks with the real station,** then disappears into it.
   (LOOPED-DOCK-LIVE-STATION)
+- **A looped ship closes in on the real station before docking** instead of drifting far off
+  and jumping onto it. (LOOPED-DOCK-LIVE-STATION)
 - **A looped flight to a station stops when the station moves to another orbit,** and resumes
   when it is back. (LOOPED-DOCK-LIVE-STATION)
 - **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
