@@ -47,6 +47,9 @@ namespace Parsek
         public string LaunchGuid;
         /// <summary>Landed, splashed or prelaunch (stock keeps a pseudo-orbit on those).</summary>
         public bool OnSurface;
+        /// <summary>On rails (<c>Vessel.packed</c>): its elements stay fixed, so a derived
+        /// bias is stable. A loaded vessel's elements carry per-frame physics noise.</summary>
+        public bool Packed;
         /// <summary>The live orbit's elements, KSP-native units, <c>bodyName</c> = the body orbited.</summary>
         public OrbitSegment Elements;
         public double BodyGravParameter;

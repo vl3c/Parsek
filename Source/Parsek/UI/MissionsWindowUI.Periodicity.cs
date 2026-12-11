@@ -443,7 +443,8 @@ namespace Parsek
         /// </summary>
         internal static string BuildTMinusCellText(
             bool looping, bool solved, bool shouldPhaseLock, bool unitBuilt,
-            double p, double nextRelaunchUT, double nowUT, bool isReaim = false)
+            double p, double nextRelaunchUT, double nowUT, bool isReaim = false,
+            bool isScheduled = false)
         {
             if (!looping || !solved)
                 return "";
@@ -466,7 +467,10 @@ namespace Parsek
             if (double.IsNaN(p) || p <= LoopTiming.MinCycleDuration + 1e-6)
                 return "continuous";    // unconstrained free loop (nothing to line up)
             if (double.IsNaN(nextRelaunchUT))
-                return "continuous";    // defensive: a locked P with no relaunch resolves as free
+                // A zero-drift schedule with no next launch: a station-locked mission whose live
+                // station has not lined up yet ("no launch scheduled yet"). Otherwise defensive:
+                // a locked P with no relaunch resolves as free.
+                return isScheduled ? "not aligned" : "continuous";
             double delta = nextRelaunchUT - nowUT;
             if (delta < 0.0)
                 delta = 0.0;            // relaunch is at/behind now -> launching now

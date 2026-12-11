@@ -425,6 +425,7 @@ namespace Parsek
             // extraction did with a station, read-only. "skipped" = no extraction ran.
             string stationConstraintState = "skipped";
             uint emittedStationPid = 0;
+            StationLockResult stationLock = default;
             // M-MIS-8 FAIL CLOSED: with cross-tree partner-journey members aboard, the
             // periodicity extraction and the re-aim classifier only see the mission's OWN tree
             // (two trees = two launches, two pads, two constraint sets), so a phase-locked
@@ -445,6 +446,15 @@ namespace Parsek
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo);
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
+                // Looped station dock step 3: lock the station constraint to the live station (or
+                // add one from a foreign Dock branch point) when the live station still passes
+                // the recorded meeting point. Runs in every build, logged or not, so the scene
+                // drivers and the Missions window build the same unit. A station that does not
+                // match leaves the extraction untouched.
+                stationLock = StationPhaseLock.Apply(
+                    ref extraction, tree, ComputeTimingMemberWindows(memberWindowByIndex, committed),
+                    committed, bodyInfo, bodyInfo as IStationGeometrySource);
+                StationLockMemo.Remember(mission.Id, stationLock);
                 // Reference time for "the next window at or after the loop was enabled": the
                 // loop-enable UT (LoopAnchorUT), so the snap is stable across frames (it does not
                 // drift with the live clock). NaN anchor -> reference the span start (cycle-0 lands
@@ -504,11 +514,31 @@ namespace Parsek
                     {
                         // minSpacing >= span guarantees sched.MinIntervalSeconds >= span; this gate is a
                         // defensive belt-and-suspenders that always passes for a built schedule.
-                        if (sched.MinIntervalSeconds >= span)
+                        if (sched.IsPendingNoLaunch)
+                        {
+                            // Station-locked with no admissible launch in the look-ahead window:
+                            // "no launch scheduled yet". The unit parks (the schedule resolves no
+                            // active launch) and the schedule scans on as time moves.
+                            relaunchSchedule = sched;
+                            phaseAnchorUT = sched.NoLaunchScannedUntilUT;
+                            effectiveCadence = Math.Max(span, cadence);
+                            effectiveOverlapCadence = effectiveCadence;
+                            if (!SuppressLogging)
+                                ParsekLog.Info("Mission",
+                                    $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} station-locked: " +
+                                    "no launch scheduled yet (no admissible window up to UT " +
+                                    sched.NoLaunchScannedUntilUT.ToString("F0", CultureInfo.InvariantCulture) +
+                                    "); the schedule scans on as time moves");
+                        }
+                        else if (sched.IsStationLocked || sched.MinIntervalSeconds >= span)
                         {
                             relaunchSchedule = sched;
                             phaseAnchorUT = sched.FirstLaunchUT;             // L_0 (>= the first-play floor)
-                            effectiveCadence = Math.Max(span, sched.MinIntervalSeconds);
+                            // A station-locked schedule may hold a single launch (its next one still
+                            // pending), whose probe measured no gap: NaN-safe max.
+                            effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
+                                ? Math.Max(span, cadence)
+                                : Math.Max(span, sched.MinIntervalSeconds);
                             effectiveOverlapCadence = effectiveCadence;       // >= span -> never overlaps
                         }
                         else
@@ -606,7 +636,8 @@ namespace Parsek
 
             LogStationMeeting(
                 mission, tree, memberWindowByIndex, committed, bodyInfo, stationConstraintState,
-                emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule);
+                emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule,
+                stationLock);
 
             return true;
         }
@@ -653,7 +684,8 @@ namespace Parsek
             bool phaseLocked,
             double phaseAnchorUT,
             double spanStartUT,
-            MissionRelaunchSchedule relaunchSchedule)
+            MissionRelaunchSchedule relaunchSchedule,
+            in StationLockResult stationLock)
         {
             if (SuppressLogging)
                 return;
@@ -662,10 +694,16 @@ namespace Parsek
                 return;
             try
             {
-                string line = StationMeetingDiagnostic.Measure(
-                    mission.Name, tree, memberWindowByIndex, committed, stationConstraintState,
-                    emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule,
-                    source);
+                // The lock already read the live station in this build: report its reading
+                // instead of reading again. A build that ran no extraction measures as in step 1.
+                string line = stationLock.State != StationLockState.NotEvaluated
+                    ? StationMeetingDiagnostic.MeasureFromLock(
+                        mission.Name, tree, stationLock, stationConstraintState, phaseLocked,
+                        phaseAnchorUT, spanStartUT, relaunchSchedule)
+                    : StationMeetingDiagnostic.Measure(
+                        mission.Name, tree, memberWindowByIndex, committed, stationConstraintState,
+                        emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule,
+                        source);
                 if (line != null)
                     ParsekLog.Verbose(StationMeetingDiagnostic.Tag, line);
             }
@@ -1979,6 +2017,12 @@ namespace Parsek
                         // or vanished station must move the signature or the cached unit keeps a
                         // stale T_station.
                         AppendStationAnchorDigest(sb, loopTree, committed, bodyInfo, ic);
+                        // Looped station dock step 3: the live station's class and bias (on
+                        // rails) from what the last build of this mission read, so a station that
+                        // moves, vanishes or shifts phase rebuilds the locked schedule.
+                        var stationSource = bodyInfo as IStationGeometrySource;
+                        if (stationSource != null)
+                            sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource)).Append('@');
                     }
                 }
             }

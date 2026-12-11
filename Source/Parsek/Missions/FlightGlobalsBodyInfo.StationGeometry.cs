@@ -69,6 +69,7 @@ namespace Parsek
                 Found = true,
                 LaunchGuid = v.id.ToString(),
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
+                Packed = v.packed,
             };
             Orbit orbit = v.orbit;
             CelestialBody refBody = object.ReferenceEquals(orbit, null) ? null : orbit.referenceBody;

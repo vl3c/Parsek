@@ -223,7 +223,8 @@ namespace Parsek
                     periodicity.Solution.P,
                     periodicity.NextRelaunchUT,
                     periodicity.NowUT,
-                    periodicity.IsReaim);
+                    periodicity.IsReaim,
+                    periodicity.IsScheduled);
                 // The countdown, only when one exists (T1.2).
                 string nextLaunch = MissionPresentation.SummaryNextLaunchText(cellText);
 
