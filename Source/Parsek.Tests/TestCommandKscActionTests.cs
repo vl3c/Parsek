@@ -729,5 +729,118 @@ namespace Parsek.Tests
             Assert.Equal("blocked-committed", TestCommandKscAction.UpgradeNotAppliedReason(true));
             Assert.Equal("upgrade-not-applied", TestCommandKscAction.UpgradeNotAppliedReason(false));
         }
+
+        // ----- cheat-currency / debug-complete-contract (the debug-menu cheats) -----
+
+        [Fact]
+        public void ParseKind_And_ManifestKind_DebugMenuCheats()
+        {
+            Assert.Equal(KscActionKind.CheatCurrency, TestCommandKscAction.ParseKind("cheat-currency"));
+            Assert.Equal("cheat-currency", TestCommandKscAction.ManifestKindFor(KscActionKind.CheatCurrency));
+            Assert.Equal(KscActionKind.DebugCompleteContract, TestCommandKscAction.ParseKind("debug-complete-contract"));
+            Assert.Equal("contract-complete", TestCommandKscAction.ManifestKindFor(KscActionKind.DebugCompleteContract));
+            // Exact kebab-case only.
+            Assert.Equal(KscActionKind.Unknown, TestCommandKscAction.ParseKind("Cheat-Currency"));
+            Assert.Equal(KscActionKind.Unknown, TestCommandKscAction.ParseKind("complete-contract"));
+        }
+
+        [Fact]
+        public void TryParseCheatPool_AcceptsTheThreePoolsExactly()
+        {
+            StockPool pool;
+            Assert.True(TestCommandKscAction.TryParseCheatPool("funds", out pool));
+            Assert.Equal(StockPool.Funds, pool);
+            Assert.True(TestCommandKscAction.TryParseCheatPool("science", out pool));
+            Assert.Equal(StockPool.Science, pool);
+            Assert.True(TestCommandKscAction.TryParseCheatPool("reputation", out pool));
+            Assert.Equal(StockPool.Reputation, pool);
+            foreach (var bad in new[] { null, "", "Funds", "rep", "money", " funds" })
+                Assert.False(TestCommandKscAction.TryParseCheatPool(bad, out pool));
+            Assert.Equal(new[] { "funds", "science", "reputation" }, TestCommandKscAction.CheatPoolArgs);
+        }
+
+        [Fact]
+        public void TryParseCheatAmount_FiniteNonZeroInvariant()
+        {
+            var saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                double amount;
+                Assert.True(TestCommandKscAction.TryParseCheatAmount("60000", out amount));
+                Assert.Equal(60000.0, amount);
+                Assert.True(TestCommandKscAction.TryParseCheatAmount("-2.5", out amount));
+                Assert.Equal(-2.5, amount);
+                foreach (var bad in new[] { null, "", "0", "-0", "NaN", "Infinity", "1,5", "abc" })
+                    Assert.False(TestCommandKscAction.TryParseCheatAmount(bad, out amount), bad ?? "(null)");
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        [Fact]
+        public void CheatCurrencyApplied_ByPool()
+        {
+            Assert.True(TestCommandKscAction.CheatCurrencyApplied(StockPool.Funds, 60000, 157546.18, 217546.18));
+            Assert.False(TestCommandKscAction.CheatCurrencyApplied(StockPool.Funds, 60000, 157546.18, 157546.18));
+            Assert.False(TestCommandKscAction.CheatCurrencyApplied(StockPool.Funds, 60000, 100, 59100));
+            // Science is a float pool.
+            Assert.True(TestCommandKscAction.CheatCurrencyApplied(StockPool.Science, 100, 20.1666718, 120.16667));
+            Assert.False(TestCommandKscAction.CheatCurrencyApplied(StockPool.Science, 100, 20, 70));
+            // Reputation passes stock's curve: only the direction is checked.
+            Assert.True(TestCommandKscAction.CheatCurrencyApplied(StockPool.Reputation, 10, 115, 122.3));
+            Assert.True(TestCommandKscAction.CheatCurrencyApplied(StockPool.Reputation, -10, 115, 104.2));
+            Assert.False(TestCommandKscAction.CheatCurrencyApplied(StockPool.Reputation, 10, 115, 115));
+            Assert.False(TestCommandKscAction.CheatCurrencyApplied(StockPool.Reputation, 10, 115, 110));
+        }
+
+        [Fact]
+        public void Decide_CheatCurrency_RefusalsAndAccept()
+        {
+            const string a = "cheat-currency";
+            Assert.Equal("missing-arg", TestCommandKscAction.Decide(a, null,
+                new KscActionInputs { ArgPresent = false }).RejectReason);
+            Assert.Equal("unknown-pool", TestCommandKscAction.Decide(a, "money",
+                new KscActionInputs { ArgPresent = true, TargetResolves = false }).RejectReason);
+            Assert.Equal("amount-arg-invalid", TestCommandKscAction.Decide(a, "funds",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true, AmountArgInvalid = true }).RejectReason);
+            Assert.Equal("insufficient-funds", TestCommandKscAction.Decide(a, "funds",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true, CostAmount = 500, AvailableAmount = 100, CostIsFunds = true }).RejectReason);
+            Assert.Equal("insufficient-science", TestCommandKscAction.Decide(a, "science",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true, CostAmount = 50, AvailableAmount = 20 }).RejectReason);
+            var ok = TestCommandKscAction.Decide(a, "funds",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true, AvailableAmount = 100, CostIsFunds = true });
+            Assert.True(ok.Accepted);
+            Assert.Null(ok.RejectReason);
+            Assert.Equal("cheat-currency", ok.ManifestKind);
+        }
+
+        [Fact]
+        public void Decide_DebugCompleteContract_RefusalsAndAccept()
+        {
+            const string a = "debug-complete-contract";
+            Assert.Equal("missing-arg", TestCommandKscAction.Decide(a, null,
+                new KscActionInputs { ArgPresent = false }).RejectReason);
+            Assert.Equal("unknown-contract", TestCommandKscAction.Decide(a, "1a9762e8",
+                new KscActionInputs { ArgPresent = true, TargetResolves = false }).RejectReason);
+            Assert.Equal("contract-not-active", TestCommandKscAction.Decide(a, "x",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true, AlreadyApplied = true }).RejectReason);
+            var ok = TestCommandKscAction.Decide(a, "x",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true });
+            Assert.True(ok.Accepted);
+            Assert.Equal("contract-complete", ok.ManifestKind);
+        }
+
+        [Fact]
+        public void IsFirstActiveContractArg_CaseInsensitiveTrimmed()
+        {
+            Assert.Equal("active-first", TestCommandKscAction.FirstActiveContractArg);
+            Assert.True(TestCommandKscAction.IsFirstActiveContractArg("active-first"));
+            Assert.True(TestCommandKscAction.IsFirstActiveContractArg(" Active-First "));
+            Assert.False(TestCommandKscAction.IsFirstActiveContractArg("offered-first"));
+            Assert.False(TestCommandKscAction.IsFirstActiveContractArg(null));
+        }
     }
 }

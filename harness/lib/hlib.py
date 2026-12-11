@@ -3762,6 +3762,23 @@ ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
     "delete")
 
+# `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
+# its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
+# (the key `action` has two owner verbs), so `KscActionVocabularySourceSyncTests` pins this
+# tuple to the C# switch and every committed spec's KscAction step to this tuple.
+KSCACTION_ACTIONS: Tuple[str, ...] = (
+    "research-node", "upgrade-facility", "hire-kerbal", "dismiss-kerbal",
+    "demolish-building", "repair-facility", "activate-strategy", "deactivate-strategy",
+    "accept-contract", "decline-contract", "cancel-contract", "sack-kerbal",
+    "press-strategy", "purchase-part", "purchase-all", "assign-crew", "define-upgrade",
+    "purchase-upgrade", "gift-tech", "cheat-currency", "debug-complete-contract")
+
+# `KscAction action=cheat-currency pool=`: the three pools the C# `CheatPoolArgs` names
+# (the Alt+F12 cheat menu's Career buttons: AddFunds / CheatAddScience / AddReputation,
+# each under TransactionReasons.Cheating). The amount is `amount=`, a finite non-zero
+# invariant number.
+KSCACTION_CHEAT_POOLS: Tuple[str, ...] = ("funds", "science", "reputation")
+
 UIACTION_EDIT_FIELD_KEY = "field"
 UIACTION_EDIT_FIELDS: Dict[str, Tuple[str, ...]] = {
     "missions": ("recordingname", "groupname", "missiontitle", "vesselname"),
@@ -14745,6 +14762,16 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # KscAction gift-tech (stock's free tech unlock, UnlockProtoTechNode): the node did not
     # read Available after the call.
     "gift-not-applied": "driver-gate",
+    # KscAction cheat-currency (the cheat menu's Career buttons under Cheating) and
+    # debug-complete-contract (the debug menu's contract Complete inside Parsek's debug
+    # caller scope). A pool name or amount the seam cannot read is the SPEC's fault; a pool
+    # that did not move by the amount, or a contract Complete() left neither Completed nor
+    # Active, is a gate. A contract that is not Active is `contract-not-active` (above) and
+    # the committed-timeline backstop is `blocked-committed`.
+    "unknown-pool": "driver-arg",
+    "amount-arg-invalid": "driver-arg",
+    "cheat-not-applied": "driver-gate",
+    "complete-not-applied": "driver-gate",
     # R12 (design "> Update (R12)"). Both verbs ship a TYPED refusal taxonomy; without
     # these rows every one of them collapses to the coarse driver-verdict-mismatch and the
     # taxonomy is decorative on the harness side. Same retryability either way - these

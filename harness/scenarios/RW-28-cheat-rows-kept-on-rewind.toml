@@ -1,0 +1,244 @@
+schema = 1
+id = "RW-28-cheat-rows-kept-on-rewind"
+# =====================================================================================
+# RW-28: DEBUG-MENU CHEAT ROWS KEPT ACROSS A REWIND-TO-LAUNCH AND RE-APPLIED WHEN THE CLOCK
+# REACHES THEM (owner ruling 2026-12-11). AUTHORED 2026-12-12, NEVER FLOWN.
+#
+# THE RULE UNDER TEST. A row the debug menu made (`incomeReason = Cheating`: an Alt+F12
+# currency change, a debug-menu contract completion) is live-only. Since the ruling a plain
+# Rewind-to-Launch (and a Re-Fly start or a Discard Re-fly) KEEPS such a row dated after the
+# loaded clock and the walk applies it again when the clock reaches it; F9, a flight
+# quickload and a stock revert still drop it. The load writes one line naming what it kept:
+#   [LiveOnlyIncome] Time-travel load kind=PlainRewind loadedUT=<R>: kept <N> cheat row(s)
+#   after it, re-applied when the clock reaches them: FundsEarning@<ut>, ContractComplete@<ut>
+# (the wording of branch `cheat-reapply-on-restore`; this lane needs that build).
+#
+# THE HOST: RW-19's (cs-career-mun4, stock-tree): funds 157546.18, science 20.17, rep 115,
+# FundsGainMultiplier 1, one Active contract 1a9762e8-8c97-495b-b451-ad62726c08cb (PartTest,
+# the RT-10 "Hammer" in flight over Kerbin: completion funds 22500, science 3, rep 6), the VAB
+# at level 0 (0 -> 1 costs 225000, RW-19's measured row).
+#
+# PLAN (UTs are the plan):
+#   H          RW-19's: the Jumping Flea launched at 185800, recorded to 185840, committed,
+#              recovered at its marker (launch cost and pad refund cancel, RW-1 / RW-19).
+#   cheat      185900, KscAction cheat-currency pool=funds amount=60000: stock's
+#              Funding.AddFunds(60000, Cheating), the call the cheat menu's funds button makes.
+#              Parsek files a live-only FundsEarning +60000 (reason=Cheating).
+#   complete   185920, KscAction debug-complete-contract on 1a9762e8: stock's Contract.Complete()
+#              inside Parsek's debug caller scope, the call the debug menu's contract button
+#              makes. The backstop allows it (no committed resolution later) and the
+#              CheatLedgerScope stamps the ContractComplete row live-only (+22500 funds).
+#   upgrade    185940, the VAB upgraded 0 -> 1 (-225000): an ordinary committed KSC row that
+#              only BOTH cheat rows pay for (157546 + 60000 + 22500 = 240046; without the
+#              currency cheat 180046, without the completion 217546).
+#   rewind     InvokeRewindToLaunch tree=latest: clock ~185785. The two cheat rows are KEPT (the
+#              new line, no `dropped` line for this load), so the walk still pays the upgrade and
+#              live funds are patched to the projected minimum, 240046 - 225000 = 15046.18:
+#              the same funds the old timeline ended with. Had the rows been dropped, the walk
+#              would charge 225000 against 157546 (`FundsSpending NOT affordable` / a debt).
+#   crossing   warp to 186000 at the Space Center: the walk reaches the cheat rows and the
+#              upgrade; the VAB is patched 0 -> 1, the contract is filed into stock's finished
+#              list as Completed silently (no second ContractCompleted), and the pools equal
+#              those before the rewind.
+#   check      RW-19's: the Flea launched unrecorded, the save, LedgerGroundTruth.
+#
+# NOT CARRIED: an F9 contrast. A save written before the cheat never held the rows, so a Cold
+# load of it would test nothing the unit suite does not; the drop side stays with the xUnit
+# cells of LiveOnlyIncome. A science or reputation cheat (the seam takes pool=science /
+# pool=reputation; the upgrade needs funds, so only funds is load-bearing here).
+#
+# PINNED LITERALS (read 2026-12-12 on this branch; Source/Parsek/...):
+#   kscaction action=<a> target=<t> applied=true          TestCommands/TestCommandKscAction.cs (LogApplied)
+#   Cheat funds change +60000 (-> N) is filed as a live-only gain
+#                                                          GameActions/GameStateRecorder.cs (FileCheatCurrencyChange)
+#   Live-only income filed: type=FundsEarning funds=60000 reason=Cheating
+#                                                          GameActions/LedgerOrchestrator.LiveEvents.cs (OnLiveOnlyIncome)
+#   allowing debug-menu completion of guid=<guid>         Patches/ContractDebugCompletePatch.cs
+#   Stamped ContractComplete live-only (reason=Cheating) at <door>
+#                                                          GameActions/CheatLedgerScope.cs (StampIfActive)
+#   Time-travel load kind=PlainRewind loadedUT=<R>: kept / dropped
+#                                                          GameActions/LiveOnlyIncome.cs
+#   Load classified: early=PlainRewind refined=PlainRewind Controllers/LoadReconcilePolicy.cs
+#   Clock-crossing reached committed-future rows: crossed=N [Type@UT, ...]
+#                                                          GameActions/LedgerOrchestrator.Recalculate.cs
+#   PatchFacilities: '<id>' level A -> B                   GameActions/FacilityStatePatcher.cs
+#   <prefix>: filed ended contract <guid> '<title>' into stock's finished list as Completed
+#                                                          GameActions/KspStatePatcher.ContractRemoval.cs
+#   [LedgerTrace] phase=Structural recalcSeq=N funds=      GameActions/LedgerTrace.cs (FormatStructural)
+# Stock entry points (decompiled, logs/decompile/esc-pause/full/): CheatsCareer.cs (funds
+# buttons: Funding.Instance.AddFunds(x, TransactionReasons.Cheating)), ScreenContractExistingItem.cs
+# (OnLeftButtonClicked: an Active contract's Complete()).
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - no `kept ... cheat row(s)` line and a `dropped 2 live-only income row(s)` line for
+#     kind=PlainRewind: the DLL predates the ruling (grep the automation DLL for `cheat row(s)
+#     after it`), or the rewind classified as another kind (read `Load classified:`).
+#   - `kscaction refused action=debug-complete-contract reason=blocked-committed`: the backstop
+#     saw a committed resolution of 1a9762e8 later (read `blocking debug-menu completion`); the
+#     host carries none, so a product finding.
+#   - `reason=cheat-not-applied`: AddFunds did not move the pool by 60000 (a funds multiplier on
+#     the host, or the cheat door stood down); read the seam's `observedAfter` line.
+#   - no `Stamped ContractComplete` line but the completion applied: the completion was filed
+#     outside the CheatLedgerScope (an ordinary KSC row), so the rewind would treat it as a
+#     committed row; the money still matches, the stamp pin reds alone.
+#   - the finished-list filing pin red with the money right: the walk re-applied the completion
+#     but the contract patch took another path (late filing, `late-filed ended contract`) or the
+#     contract was already off the active list; read the PatchContracts lines in the crossing
+#     window (this literal is from source, not measured).
+#   - the crossing line lists only FacilityUpgrade@: expected on its own; the cheat rows are
+#     live-only, and whether the committed-future snapshot counts them is the branch's design,
+#     so only FacilityUpgrade@ is pinned there.
+#
+# FAST-LANE CHECKLIST: (1) reuse: RW-19's host, boot, H and check, RW-1's literals; (2)
+# explicit-UT warps only; (3)-(5) no dwell, burn or coast; (6) retry `once`; (7) recordings
+# window 35..35 (the host's 34 plus H; the check launch is unrecorded); (8) operator by
+# analogy with RW-19 (stock-tree, not in the nightly instance set) until its p50 is measured;
+# (9) flight_efficiency.py after the first green flight.
+#
+# FLY IT: on the PC, with the turn or a copy lease, from a worktree carrying the feature:
+#   python harness/provision/provision.py --profile stock-tree   (or: tools/ksp_lease.py claim,
+#   then provision.py --profile stock-tree --lease)
+#   python harness/run.py --id RW-28-cheat-rows-kept-on-rewind   (add --lease when leased)
+# The LedgerGroundTruth `total=3` is pinned with the split regexed until the first flight
+# (IngameBatchWiringGroupTests.INTERIM_PIN_IDS).
+# =====================================================================================
+tier = "operator"
+description = "Rewind ledger campaign, debug-menu cheat rows across a Rewind-to-Launch (owner ruling 2026-12-11): on cs-career-mun4 a committed pad Flea, an Alt+F12 funds cheat (+60000) and a debug-menu completion of the open PartTest contract (+22500), then a VAB upgrade only both pay for; after a Rewind-to-Launch the cheat rows are kept and named, the walk still pays the upgrade, and warping past the rows re-applies them: VAB at level 1, the contract filed Completed, the pools where the rewind began, LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["RW-28", "career", "ledger", "rewind", "rewind-to-launch", "cheats", "live-only",
+        "facility-upgrade", "contracts", "ksc-marker", "editor", "ground-truth", "ingame-batch",
+        "timeline-ops"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: 300 LoadGame + 7 x 120 warps + 2 x (120 GoToEditor + 180 LaunchFromEditor)
+# + 180 StartRecording + 120 CommitTree + 120 ExitToSpaceCenter + 60 KscMarkerRecover
+# + 3 x 60 KscAction + 300 rewind + 4 x 120 SaveGame + 540 RunTests = 3720; runtime 4500 adds
+# the inert steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- H: the Flea on the pad, recorded, committed, recovered at its marker ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "h",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "185840" },                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rw28-h-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${h.pid}" },                                 expect = "OK", budget = 60 },
+  # ---- the two debug-menu cheat rows, then a committed cost only both of them pay ----
+  { cmd = "WarpToUT",       args = { ut = "185900", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw28-before-cheat" },                        expect = "OK" },
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "funds", amount = "60000" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "185920", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "debug-complete-contract", contract = "1a9762e8-8c97-495b-b451-ad62726c08cb" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "185940", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/VehicleAssemblyBuilding" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw28-rows-done" },                           expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rw28-01-after-rows" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw28-before-rewind" },                       expect = "OK" },
+  # ---- the rewind onto H's launch: the cheat rows are kept ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw28-rewound" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rw28-02-after-rtl" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw28-before-crossing" },                     expect = "OK" },
+  # ---- the crossing: the cheat rows and the upgrade reached again ----
+  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw28-crossed" },                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rw28-03-after-crossing" },                   expect = "OK", budget = 120 },
+  # ---- the check: an unrecorded launch onto the pad, the save, the ground truth ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186030" },                                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "contracts", "facilities", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34 recordings plus H; the check launch is unrecorded (RW-19 measured 35).
+count = { min = 35, max = 35 }
+
+[expectations.logContracts]
+required = [
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
+
+  # ---- the cheat rows, as the debug menu files them ----
+  "MISSIONMARK label=rw28-before-cheat ut=(?:(?!MISSIONMARK label=rw28-rows-done )[\\s\\S])*?Cheat funds change \\+60000 \\(-> [0-9.]+\\) is filed as a live-only gain",
+  "MISSIONMARK label=rw28-before-cheat ut=(?:(?!MISSIONMARK label=rw28-rows-done )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning funds=60000 reason=Cheating ",
+  "kscaction action=cheat-currency target=funds applied=true manifestKind=cheat-currency observedAfter=pool=funds amount=60000 ",
+  "allowing debug-menu completion of guid=1a9762e8-8c97-495b-b451-ad62726c08cb ",
+  "MISSIONMARK label=rw28-before-cheat ut=(?:(?!MISSIONMARK label=rw28-rows-done )[\\s\\S])*?Stamped ContractComplete live-only \\(reason=Cheating\\) at ",
+  "kscaction action=debug-complete-contract target=1a9762e8-8c97-495b-b451-ad62726c08cb applied=true manifestKind=contract-complete observedAfter=state=Completed ",
+  "kscaction action=upgrade-facility target=SpaceCenter/VehicleAssemblyBuilding applied=true",
+
+  # ---- the rewind: a plain one, and it keeps both cheat rows ----
+  "MISSIONMARK label=rw28-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw28-rewound ut=1857[0-9]{2}\\.",
+  "MISSIONMARK label=rw28-before-rewind ut=(?:(?!MISSIONMARK label=rw28-rewound )[\\s\\S])*?Load classified: early=PlainRewind refined=PlainRewind ",
+  "MISSIONMARK label=rw28-before-rewind ut=(?:(?!MISSIONMARK label=rw28-rewound )[\\s\\S])*?\\[LiveOnlyIncome\\] Time-travel load kind=PlainRewind loadedUT=\\S+: kept [2-9][0-9]* cheat row\\(s\\) after it, re-applied when the clock reaches them: [^\\r\\n]*FundsEarning@",
+  "MISSIONMARK label=rw28-before-rewind ut=(?:(?!MISSIONMARK label=rw28-rewound )[\\s\\S])*?\\[LiveOnlyIncome\\] Time-travel load kind=PlainRewind loadedUT=\\S+: kept [2-9][0-9]* cheat row\\(s\\) after it, re-applied when the clock reaches them: [^\\r\\n]*ContractComplete@",
+
+  # ---- after the rewind the walk still pays the upgrade: funds as before the rewind ----
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw28-before-rewind ut=[\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind (?:(?!MISSIONMARK label=rw28-before-crossing )[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 ",
+
+  # ---- the crossing: the rows re-applied once, the pools where the rewind began ----
+  "MISSIONMARK label=rw28-before-crossing ut=(?:(?!MISSIONMARK label=rw28-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* \\[[^\\]\\r\\n]*FacilityUpgrade@",
+  "MISSIONMARK label=rw28-before-crossing ut=(?:(?!MISSIONMARK label=rw28-crossed )[\\s\\S])*?PatchFacilities: 'SpaceCenter/VehicleAssemblyBuilding' level 0 -> 1",
+  "MISSIONMARK label=rw28-before-crossing ut=(?:(?!MISSIONMARK label=rw28-crossed )[\\s\\S])*?: filed ended contract 1a9762e8-8c97-495b-b451-ad62726c08cb '[^'\\r\\n]*' into stock's finished list as Completed ",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw28-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw28-crossed ut=",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "invokerewindtolaunch refused",
+  "kscaction refused ",
+  "\\[TakeBack\\] Took back ",
+  "take-back shortfall",
+  "Game state: ContractFailed ",
+  # ---- the rewind keeps the cheat rows: nothing dropped, so no committed cost goes unpaid ----
+  "Time-travel load kind=PlainRewind loadedUT=\\S+: dropped [1-9][0-9]* live-only income row",
+  "FundsSpending NOT affordable",
+  "Debt charge:",
+  # ---- the completion happens once in stock; the walk files it again silently ----
+  "Game state: ContractCompleted [\\s\\S]*Game state: ContractCompleted ",
+  "MISSIONMARK label=rw28-rewound ut=(?:(?!MISSIONMARK label=rw28-before-crossing )[\\s\\S])*?: filed ended contract 1a9762e8-8c97-495b-b451-ad62726c08cb ",
+  "blocking debug-menu completion ",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
