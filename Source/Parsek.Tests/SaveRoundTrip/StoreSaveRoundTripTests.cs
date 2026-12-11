@@ -223,8 +223,7 @@ namespace Parsek.Tests.SaveRoundTrip
                     new FieldSpec(typeof(UnrecordedDepartures.Entry))
                         .Fill("Guid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
                     new FieldSpec(typeof(UnrecordedDepartures.Absorption))
-                        .Fill("Guid", () => "0c1d2e3f4a5b4c6d8e7f901234567890")
-                        .Fill("DominantGuid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
+                        .Fill("Guid", () => "0c1d2e3f4a5b4c6d8e7f901234567890"),
                 },
             },
             new StoreCase

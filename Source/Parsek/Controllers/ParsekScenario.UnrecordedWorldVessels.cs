@@ -53,7 +53,8 @@ namespace Parsek
             {
                 string guid = VesselLaunchIdentity.ReadLaunchGuid(pv);
                 NoteUnrecordedDeparture(pv.persistentId, guid, pv.vesselName, pv.vesselType.ToString(),
-                    vesselInstance: null, vesselId: pv.vesselID, kind: kind, source: source);
+                    vesselInstance: null, vesselId: pv.vesselID, kind: kind, source: source,
+                    partUIds: CollectPartUIds(null, pv));
             }
             catch (Exception ex)
             {
@@ -71,7 +72,8 @@ namespace Parsek
             {
                 string guid = v.id != Guid.Empty ? v.id.ToString("N", CultureInfo.InvariantCulture) : null;
                 NoteUnrecordedDeparture(v.persistentId, guid, v.vesselName, v.vesselType.ToString(),
-                    vesselInstance: v, vesselId: v.id, kind: UnrecordedDepartures.KindDestroyed, source: source);
+                    vesselInstance: v, vesselId: v.id, kind: UnrecordedDepartures.KindDestroyed, source: source,
+                    partUIds: CollectPartUIds(v, v.protoVessel));
             }
             catch (Exception ex)
             {
@@ -80,35 +82,85 @@ namespace Parsek
             }
         }
 
+        /// <summary>The part flightIDs of a departing vessel: its loaded parts, else its proto parts.</summary>
+        private static HashSet<uint> CollectPartUIds(Vessel v, ProtoVessel pv)
+        {
+            var uids = new HashSet<uint>();
+            List<Part> parts = v != null ? v.parts : null;
+            for (int i = 0; parts != null && i < parts.Count; i++)
+                if (parts[i] != null && parts[i].flightID != 0u)
+                    uids.Add(parts[i].flightID);
+            if (uids.Count == 0 && pv != null && pv.protoPartSnapshots != null)
+                for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
+                    if (pv.protoPartSnapshots[i] != null && pv.protoPartSnapshots[i].flightID != 0u)
+                        uids.Add(pv.protoPartSnapshots[i].flightID);
+            return uids;
+        }
+
+        /// <summary>
+        /// Live: is (<paramref name="pid"/>, <paramref name="guid"/>) a vessel of its own in the
+        /// current world (a loaded or unloaded vessel, or a ProtoVessel of the flight state)?
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsOwnVesselInWorld(uint pid, string guid)
+        {
+            string g = VesselLaunchIdentity.NormalizeGuid(guid);
+            if (pid == 0u || g == null)
+                return false;
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            for (int i = 0; vessels != null && i < vessels.Count; i++)
+            {
+                Vessel v = vessels[i];
+                if (v == null || v.persistentId != pid || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
+                    continue;
+                if (string.Equals(v.id.ToString("N", CultureInfo.InvariantCulture), g, StringComparison.Ordinal))
+                    return true;
+            }
+            List<ProtoVessel> protos = HighLogic.CurrentGame != null && HighLogic.CurrentGame.flightState != null
+                ? HighLogic.CurrentGame.flightState.protoVessels : null;
+            for (int i = 0; protos != null && i < protos.Count; i++)
+            {
+                ProtoVessel pv = protos[i];
+                if (pv == null || pv.persistentId != pid || GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId))
+                    continue;
+                if (string.Equals(VesselLaunchIdentity.NormalizeGuid(VesselLaunchIdentity.ReadLaunchGuid(pv)), g,
+                        StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
         private static void NoteUnrecordedDeparture(
             uint pid, string guid, string name, string typeName, object vesselInstance, Guid vesselId,
-            string kind, string source)
+            string kind, string source, ICollection<uint> partUIds)
         {
             bool parsekRemoving = RemovedReplayFlags.ParsekRemovalInProgress
                 || GameStateRecorder.SuppressCrewEvents
                 || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
             NoteDepartureCore(pid, guid, name, typeName, kind, source,
                 GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
-                Planetarium.GetUniversalTime());
+                Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld);
         }
 
         /// <summary>
         /// The departure of one vessel at <paramref name="ut"/>, and of every ship a dock absorbed
-        /// into it while nothing recorded them, each judged as its own vessel (skip reasons, the
-        /// recorded predicate).
+        /// whose root part is among <paramref name="departingPartUIds"/> and that is no vessel of
+        /// its own in the world (<paramref name="isOwnVesselInWorld"/>), each judged as its own
+        /// vessel (skip reasons, the recorded predicate). An absorption whose ship's departure is
+        /// then noted is pruned.
         /// </summary>
         internal static void NoteDepartureCore(
             uint pid, string guid, string name, string typeName, string kind, string source,
-            bool ghost, bool rewinding, bool parsekRemoving, double ut)
+            bool ghost, bool rewinding, bool parsekRemoving, double ut,
+            ICollection<uint> departingPartUIds, Func<uint, string, bool> isOwnVesselInWorld)
         {
             Func<uint, string, bool> isRecorded = null;
             NoteOneDeparture(pid, guid, name, typeName, kind, source, ghost, rewinding, parsekRemoving, ut, ref isRecorded);
             if (ghost || rewinding || parsekRemoving)
                 return;
 
-            // The ships a dock absorbed while nothing recorded them leave with this one
-            // (UnrecordedDepartures.Absorption), each judged as its own vessel.
-            List<UnrecordedDepartures.Absorption> absorbed = UnrecordedDepartures.AbsorbedInto(pid, guid);
+            List<UnrecordedDepartures.Absorption> absorbed = UnrecordedDepartures.SelectAbsorbedLeaving(
+                UnrecordedDepartures.Absorptions, pid, guid, departingPartUIds, isOwnVesselInWorld);
             for (int i = 0; i < absorbed.Count; i++)
             {
                 UnrecordedDepartures.Absorption a = absorbed[i];
@@ -116,6 +168,7 @@ namespace Parsek
                     (source ?? "?") + ", absorbed into pid=" + pid.ToString(CultureInfo.InvariantCulture),
                     GhostMapPresence.IsGhostOrDroneVessel(a.Pid), rewinding, false, ut, ref isRecorded);
             }
+            UnrecordedDepartures.PruneDepartedAbsorptions("departure of pid=" + pid.ToString(CultureInfo.InvariantCulture));
         }
 
         private static void NoteOneDeparture(
@@ -155,7 +208,7 @@ namespace Parsek
 
         /// <summary>
         /// <c>onPartCouple</c>, whatever the recorder state: the absorbed vessel now leaves the
-        /// world with the dominant one (<see cref="UnrecordedDepartures.RecordAbsorption"/>).
+        /// world with whatever vessel holds its root part (<see cref="UnrecordedDepartures.RecordAbsorption"/>).
         /// A ghost map vessel on either side is skipped. Never throws.
         /// </summary>
         internal static void NoteUnrecordedDockAbsorption(Vessel absorbed, Vessel dominant)
@@ -166,7 +219,12 @@ namespace Parsek
             {
                 if (GhostMapPresence.IsGhostOrDroneVessel(absorbed.persistentId)
                     || GhostMapPresence.IsGhostOrDroneVessel(dominant.persistentId))
+                {
+                    ParsekLog.Verbose(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
+                        "Dock absorption of pid={0} into pid={1} not kept: a ghost map vessel or the camera drone",
+                        absorbed.persistentId, dominant.persistentId));
                     return;
+                }
                 Part root = absorbed.rootPart;
                 UnrecordedDepartures.RecordAbsorption(new UnrecordedDepartures.Absorption
                 {
@@ -175,43 +233,12 @@ namespace Parsek
                     Name = absorbed.vesselName,
                     TypeName = absorbed.vesselType.ToString(),
                     RootPartUId = root != null ? root.flightID : 0u,
-                    DominantPid = dominant.persistentId,
-                    DominantGuid = dominant.id != Guid.Empty ? dominant.id.ToString("N", CultureInfo.InvariantCulture) : null,
-                });
+                }, dominant.persistentId);
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn(UnrecordedDepartures.Tag,
                     $"Dock absorption not recorded: {ex.GetType().Name}: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// <c>onVesselsUndocking</c>, whatever the recorder state: an absorbed ship whose root
-        /// part left with the new vessel now leaves the world with that one. Never throws.
-        /// </summary>
-        internal static void NoteUnrecordedUndock(Vessel oldVessel, Vessel newVessel)
-        {
-            if (oldVessel == null || newVessel == null || ReferenceEquals(oldVessel, newVessel))
-                return;
-            try
-            {
-                var leftUids = new HashSet<uint>();
-                List<Part> parts = newVessel.parts;
-                for (int i = 0; parts != null && i < parts.Count; i++)
-                    if (parts[i] != null)
-                        leftUids.Add(parts[i].flightID);
-                UnrecordedDepartures.MoveAbsorptionsOnUndock(
-                    oldVessel.persistentId,
-                    oldVessel.id != Guid.Empty ? oldVessel.id.ToString("N", CultureInfo.InvariantCulture) : null,
-                    newVessel.persistentId,
-                    newVessel.id != Guid.Empty ? newVessel.id.ToString("N", CultureInfo.InvariantCulture) : null,
-                    leftUids.Contains);
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn(UnrecordedDepartures.Tag,
-                    $"Dock absorption undock move failed: {ex.GetType().Name}: {ex.Message}");
             }
         }
 

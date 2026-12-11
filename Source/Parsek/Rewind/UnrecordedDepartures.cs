@@ -42,18 +42,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A vessel a dock absorbed while nothing recorded it (todo
-        /// REWIND-RESTORED-WORLD-PHASE-3 part B): it leaves the world with the vessel holding it
-        /// (the dominant identity), so that vessel's departure notes it too, with the same UT and
-        /// kind. The dominant identity follows the absorbed root part: a later dock of the
-        /// dominant vessel into a third one moves the row to the third, and an undock that takes
-        /// the root part away moves it to the vessel that left.
+        /// A vessel a dock absorbed (todo REWIND-RESTORED-WORLD-PHASE-3 part B), keyed by its own
+        /// identity and its root part flightID. It leaves the world with whatever vessel holds
+        /// that root part when that vessel departs: the departure decides membership from its
+        /// own parts (<see cref="SelectAbsorbedLeaving"/>), so a load back to before the dock, an
+        /// undock, a decouple or a later dock needs no bookkeeping here.
         /// </summary>
         internal sealed class Absorption
         {
-            internal uint DominantPid;
-            /// <summary>Normalized "N" launch guid of the vessel holding it.</summary>
-            internal string DominantGuid;
             internal uint Pid;
             /// <summary>Normalized "N" launch guid of the absorbed vessel.</summary>
             internal string Guid;
@@ -118,8 +114,7 @@ namespace Parsek
                 if (a != null)
                     copy.Add(new Absorption
                     {
-                        DominantPid = a.DominantPid, DominantGuid = a.DominantGuid, Pid = a.Pid, Guid = a.Guid,
-                        Name = a.Name, TypeName = a.TypeName, RootPartUId = a.RootPartUId,
+                        Pid = a.Pid, Guid = a.Guid, Name = a.Name, TypeName = a.TypeName, RootPartUId = a.RootPartUId,
                     });
             }
             return copy;
@@ -255,87 +250,74 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A dock absorbed <paramref name="a"/> into its dominant vessel. A row already naming the
-        /// absorbed vessel is replaced, and every row the absorbed vessel itself held moves to the
-        /// dominant one (it now holds those root parts). Needs both identities (pid and launch
-        /// guid). Returns true when the set changed.
+        /// A dock absorbed <paramref name="a"/> into the vessel <paramref name="intoPid"/>. A row
+        /// already naming the absorbed vessel is replaced. Needs its identity (pid and launch
+        /// guid) and its root part flightID. Returns true when the set changed.
         /// </summary>
-        internal static bool RecordAbsorption(Absorption a)
+        internal static bool RecordAbsorption(Absorption a, uint intoPid)
         {
             if (a == null)
                 return false;
             a.Guid = VesselLaunchIdentity.NormalizeGuid(a.Guid);
-            a.DominantGuid = VesselLaunchIdentity.NormalizeGuid(a.DominantGuid);
-            if (a.Pid == 0u || a.Guid == null || a.DominantPid == 0u || a.DominantGuid == null
-                || (a.Pid == a.DominantPid && string.Equals(a.Guid, a.DominantGuid, StringComparison.Ordinal)))
+            if (a.Pid == 0u || a.Guid == null || a.RootPartUId == 0u)
             {
                 ParsekLog.Verbose(Tag, string.Format(ic,
-                    "Dock absorption of pid={0} ('{1}') into pid={2} not kept: an identity is missing",
-                    a.Pid, a.Name ?? "", a.DominantPid));
+                    "Dock absorption of pid={0} ('{1}') into pid={2} not kept: identity or root part missing "
+                    + "(guid={3} rootUid={4})",
+                    a.Pid, a.Name ?? "", intoPid, a.Guid ?? "<none>", a.RootPartUId));
                 return false;
             }
             int replaced = absorptions.RemoveAll(x => x.Pid == a.Pid && string.Equals(x.Guid, a.Guid, StringComparison.Ordinal));
-            int moved = 0;
-            for (int i = 0; i < absorptions.Count; i++)
-            {
-                Absorption x = absorptions[i];
-                if (x.DominantPid != a.Pid || !string.Equals(x.DominantGuid, a.Guid, StringComparison.Ordinal))
-                    continue;
-                x.DominantPid = a.DominantPid;
-                x.DominantGuid = a.DominantGuid;
-                moved++;
-            }
             absorptions.Add(a);
             ParsekLog.Info(Tag, string.Format(ic,
-                "Dock absorbed pid={0} guid={1} ('{2}') into pid={3} guid={4}: it leaves the world with that vessel "
-                + "(replaced={5} movedWithIt={6} absorptions={7})",
-                a.Pid, a.Guid, a.Name ?? "", a.DominantPid, a.DominantGuid, replaced, moved, absorptions.Count));
+                "Dock absorbed pid={0} guid={1} ('{2}') rootUid={3} into pid={4}: it leaves the world with the vessel "
+                + "holding that part (replaced={5} absorptions={6})",
+                a.Pid, a.Guid, a.Name ?? "", a.RootPartUId, intoPid, replaced, absorptions.Count));
             return true;
         }
 
         /// <summary>
-        /// An undock split <paramref name="leavingPid"/> off the vessel <paramref name="oldPid"/>:
-        /// every row that vessel held whose absorbed root part left with the new vessel now names
-        /// the new one. Returns how many rows moved.
+        /// Pure: the absorbed ships leaving with a departing vessel: a row whose root part is one
+        /// of <paramref name="departingPartUIds"/>, that is not the departing vessel itself, and
+        /// whose own identity is no vessel of the current world (<paramref name="isOwnVesselInWorld"/>:
+        /// a load back to before the dock, or an undock that kept the identity, left it separate).
         /// </summary>
-        internal static int MoveAbsorptionsOnUndock(
-            uint oldPid, string oldGuid, uint leavingPid, string leavingGuid, Func<uint, bool> rootPartLeft)
-        {
-            string og = VesselLaunchIdentity.NormalizeGuid(oldGuid);
-            string lg = VesselLaunchIdentity.NormalizeGuid(leavingGuid);
-            if (oldPid == 0u || og == null || leavingPid == 0u || lg == null || rootPartLeft == null)
-                return 0;
-            int moved = 0;
-            for (int i = 0; i < absorptions.Count; i++)
-            {
-                Absorption x = absorptions[i];
-                if (x.DominantPid != oldPid || !string.Equals(x.DominantGuid, og, StringComparison.Ordinal)
-                    || x.RootPartUId == 0u || !rootPartLeft(x.RootPartUId))
-                    continue;
-                x.DominantPid = leavingPid;
-                x.DominantGuid = lg;
-                moved++;
-                ParsekLog.Verbose(Tag, string.Format(ic,
-                    "Dock absorption of pid={0} ('{1}') moved on undock: from pid={2} to the leaving pid={3}",
-                    x.Pid, x.Name ?? "", oldPid, leavingPid));
-            }
-            return moved;
-        }
-
-        /// <summary>Pure: the rows the vessel (<paramref name="pid"/>, <paramref name="guid"/>) holds.</summary>
-        internal static List<Absorption> AbsorbedInto(uint pid, string guid)
+        internal static List<Absorption> SelectAbsorbedLeaving(
+            IReadOnlyList<Absorption> rows, uint departingPid, string departingGuid,
+            ICollection<uint> departingPartUIds, Func<uint, string, bool> isOwnVesselInWorld)
         {
             var result = new List<Absorption>();
-            string g = VesselLaunchIdentity.NormalizeGuid(guid);
-            if (pid == 0u || g == null)
+            if (rows == null || departingPartUIds == null || departingPartUIds.Count == 0)
                 return result;
-            for (int i = 0; i < absorptions.Count; i++)
+            string dg = VesselLaunchIdentity.NormalizeGuid(departingGuid);
+            for (int i = 0; i < rows.Count; i++)
             {
-                Absorption x = absorptions[i];
-                if (x.DominantPid == pid && string.Equals(x.DominantGuid, g, StringComparison.Ordinal))
-                    result.Add(x);
+                Absorption a = rows[i];
+                if (a == null || a.RootPartUId == 0u || !departingPartUIds.Contains(a.RootPartUId))
+                    continue;
+                if (a.Pid == departingPid && string.Equals(a.Guid, dg, StringComparison.Ordinal))
+                    continue;
+                if (isOwnVesselInWorld != null && isOwnVesselInWorld(a.Pid, a.Guid))
+                {
+                    ParsekLog.Verbose(Tag, string.Format(ic,
+                        "Dock absorption of pid={0} ('{1}') not leaving with pid={2}: it is a vessel of its own in the world",
+                        a.Pid, a.Name ?? "", departingPid));
+                    continue;
+                }
+                result.Add(a);
             }
             return result;
+        }
+
+        /// <summary>Drops every absorption whose own departure is noted; returns how many.</summary>
+        internal static int PruneDepartedAbsorptions(string reason)
+        {
+            int pruned = absorptions.RemoveAll(a => FindPositive(entries, a.Pid, a.Guid) != null);
+            if (pruned > 0)
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "Dock absorptions pruned ({0}): their ship's departure is noted: pruned={1} kept={2}",
+                    reason ?? "unspecified", pruned, absorptions.Count));
+            return pruned;
         }
 
         /// <summary>
@@ -400,7 +382,10 @@ namespace Parsek
                 reason ?? "unspecified", before, entries.Count, absorptions.Count));
         }
 
-        /// <summary>Writes the set as a <see cref="NodeName"/> child (nothing when empty).</summary>
+        /// <summary>
+        /// Writes the set as a <see cref="NodeName"/> child (nothing when empty). Returns how many
+        /// rows it wrote: departures plus absorptions.
+        /// </summary>
         internal static int SaveInto(ConfigNode parsekNode)
         {
             if (parsekNode == null)
@@ -426,15 +411,13 @@ namespace Parsek
                 ConfigNode n = root.AddNode(AbsorptionNodeName);
                 n.AddValue("pid", a.Pid.ToString(ic));
                 n.AddValue("guid", a.Guid ?? "");
-                n.AddValue("dominantPid", a.DominantPid.ToString(ic));
-                n.AddValue("dominantGuid", a.DominantGuid ?? "");
                 n.AddValue("rootUid", a.RootPartUId.ToString(ic));
                 if (!string.IsNullOrEmpty(a.TypeName))
                     n.AddValue("type", a.TypeName);
                 if (!string.IsNullOrEmpty(a.Name))
                     n.AddValue("name", a.Name);
             }
-            return entries.Count;
+            return entries.Count + absorptions.Count;
         }
 
         /// <summary>Reads what <see cref="SaveInto"/> wrote; skips an entry with a missing or unparsable field.</summary>
@@ -489,22 +472,17 @@ namespace Parsek
             for (int i = 0; i < nodes.Length; i++)
             {
                 ConfigNode n = nodes[i];
-                uint pid, dominantPid, rootUid;
+                uint pid, rootUid;
                 string guid = VesselLaunchIdentity.NormalizeGuid(n.GetValue("guid"));
-                string dominantGuid = VesselLaunchIdentity.NormalizeGuid(n.GetValue("dominantGuid"));
                 if (!uint.TryParse(n.GetValue("pid"), NumberStyles.Integer, ic, out pid) || pid == 0u || guid == null
-                    || !uint.TryParse(n.GetValue("dominantPid"), NumberStyles.Integer, ic, out dominantPid)
-                    || dominantPid == 0u || dominantGuid == null)
+                    || !uint.TryParse(n.GetValue("rootUid"), NumberStyles.Integer, ic, out rootUid) || rootUid == 0u)
                 {
                     skipped++;
                     continue;
                 }
-                if (!uint.TryParse(n.GetValue("rootUid"), NumberStyles.Integer, ic, out rootUid))
-                    rootUid = 0u;
                 result.Add(new Absorption
                 {
-                    Pid = pid, Guid = guid, DominantPid = dominantPid, DominantGuid = dominantGuid,
-                    RootPartUId = rootUid, TypeName = n.GetValue("type"), Name = n.GetValue("name"),
+                    Pid = pid, Guid = guid, RootPartUId = rootUid, TypeName = n.GetValue("type"), Name = n.GetValue("name"),
                 });
             }
             if (skipped > 0)
