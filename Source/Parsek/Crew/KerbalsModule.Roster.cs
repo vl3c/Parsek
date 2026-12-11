@@ -415,11 +415,13 @@ namespace Parsek
             Func<string, ProtoCrewMember.KerbalType?> readType,
             Func<string, bool> promote,
             Func<string, bool?> createMade = null,
-            Func<string, bool?> restoreMadeStats = null)
+            Func<string, bool?> restoreMadeStats = null,
+            Func<string, bool?> restoreFromPreRewind = null)
         {
             if (kerbalNames == null || kerbalNames.Count == 0 || readType == null || promote == null)
                 return 0;
             int promoted = 0, notApplicant = 0, missing = 0, failed = 0, made = 0, restored = 0;
+            int fromPreRewind = 0;
             for (int i = 0; i < kerbalNames.Count; i++)
             {
                 string name = kerbalNames[i];
@@ -441,6 +443,23 @@ namespace Parsek
                     {
                         failed++;
                         ParsekLog.Warn(Tag, $"Committed hire reached but making debug-menu kerbal '{name}' again failed");
+                        continue;
+                    }
+                    // null: the pre-rewind roster did not hold him; true / false: hired / failed.
+                    bool? recreated = restoreFromPreRewind != null ? restoreFromPreRewind(name) : null;
+                    if (recreated == true)
+                    {
+                        fromPreRewind++;
+                        ParsekLog.Info(Tag,
+                            $"Committed hire applied: '{name}' is not on the restored save's roster; " +
+                            "recreated from the pre-rewind roster and hired");
+                        continue;
+                    }
+                    if (recreated == false)
+                    {
+                        failed++;
+                        ParsekLog.Warn(Tag,
+                            $"Committed hire reached but recreating '{name}' from the pre-rewind roster failed");
                         continue;
                     }
                     missing++;
@@ -488,8 +507,9 @@ namespace Parsek
                 $"missing={missing.ToString(CultureInfo.InvariantCulture)} " +
                 $"failed={failed.ToString(CultureInfo.InvariantCulture)} " +
                 $"made={made.ToString(CultureInfo.InvariantCulture)} " +
-                $"madeStatsRestored={restored.ToString(CultureInfo.InvariantCulture)}");
-            return promoted + made;
+                $"madeStatsRestored={restored.ToString(CultureInfo.InvariantCulture)} " +
+                $"fromPreRewind={fromPreRewind.ToString(CultureInfo.InvariantCulture)}");
+            return promoted + made + fromPreRewind;
         }
 
         /// <summary>
@@ -585,7 +605,39 @@ namespace Parsek
                         if (pcm == null) return false;
                         CheatKerbalCreation.ApplyStats(pcm, creation);
                         return true;
-                    });
+                    },
+                    name => RecreateFromPreRewindRoster(roster, name));
+            }
+        }
+
+        /// <summary>
+        /// A kerbal a later pass hired that the restored save never offered (the applicant
+        /// list is drawn at random per save) is made again from the pre-rewind roster's copy
+        /// of him and hired (todo REWIND-RESTORED-WORLD-PHASE-3 item 2): his own name, trait,
+        /// stats and earned experience, Available at the complex. Null when no restored-world
+        /// capture holds him.
+        /// </summary>
+        private static bool? RecreateFromPreRewindRoster(KerbalRoster roster, string name)
+        {
+            if (!PreRewindWorldCapture.TryGetKerbal(name, out ConfigNode captured))
+                return null;
+            try
+            {
+                Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.CAREER;
+                var pcm = new ProtoCrewMember(mode, captured.CreateCopy(), ProtoCrewMember.KerbalType.Crew);
+                if (!string.Equals(pcm.name, name, StringComparison.Ordinal))
+                    return false;
+                pcm.type = ProtoCrewMember.KerbalType.Crew;
+                pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                pcm.seatIdx = -1;
+                if (!roster.AddCrewMember(pcm))
+                    return false;
+                return roster.Exists(name);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Recreating '{name}' from the pre-rewind roster threw {ex.GetType().Name}: {ex.Message}");
+                return false;
             }
         }
 
