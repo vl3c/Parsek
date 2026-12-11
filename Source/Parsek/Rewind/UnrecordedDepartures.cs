@@ -41,21 +41,56 @@ namespace Parsek
             internal string Kind;
         }
 
+        /// <summary>
+        /// A vessel a dock absorbed while nothing recorded it (todo
+        /// REWIND-RESTORED-WORLD-PHASE-3 part B): it leaves the world with the vessel holding it
+        /// (the dominant identity), so that vessel's departure notes it too, with the same UT and
+        /// kind. The dominant identity follows the absorbed root part: a later dock of the
+        /// dominant vessel into a third one moves the row to the third, and an undock that takes
+        /// the root part away moves it to the vessel that left.
+        /// </summary>
+        internal sealed class Absorption
+        {
+            internal uint DominantPid;
+            /// <summary>Normalized "N" launch guid of the vessel holding it.</summary>
+            internal string DominantGuid;
+            internal uint Pid;
+            /// <summary>Normalized "N" launch guid of the absorbed vessel.</summary>
+            internal string Guid;
+            internal string Name;
+            /// <summary>The absorbed vessel's type name (its departure is judged by it).</summary>
+            internal string TypeName;
+            /// <summary>The absorbed vessel's root part flightID at the dock.</summary>
+            internal uint RootPartUId;
+        }
+
+        internal const string AbsorptionNodeName = "ABSORBED";
+
         private static readonly List<Entry> entries = new List<Entry>();
+        private static readonly List<Absorption> absorptions = new List<Absorption>();
 
         internal static IReadOnlyList<Entry> Entries => entries;
+
+        internal static IReadOnlyList<Absorption> Absorptions => absorptions;
 
         internal static int Count => entries.Count;
 
         // The set at the last flight entry (Revert-to-Launch target) and at the last fresh
         // launch (Revert-to-editor target), as ParsekScenario remembers the ledger's rows: a
         // stock revert goes back to exactly the departures its target held (owner ruling O2).
-        private static List<Entry> flightEntrySnapshot;
-        private static List<Entry> prelaunchSnapshot;
+        private static Snapshot flightEntrySnapshot;
+        private static Snapshot prelaunchSnapshot;
+
+        private sealed class Snapshot
+        {
+            internal List<Entry> Entries;
+            internal List<Absorption> Absorptions;
+        }
 
         internal static void ResetForTesting()
         {
             entries.Clear();
+            absorptions.Clear();
             flightEntrySnapshot = null;
             prelaunchSnapshot = null;
         }
@@ -74,18 +109,37 @@ namespace Parsek
             return copy;
         }
 
+        private static List<Absorption> CopyOf(IList<Absorption> list)
+        {
+            var copy = new List<Absorption>(list != null ? list.Count : 0);
+            for (int i = 0; list != null && i < list.Count; i++)
+            {
+                Absorption a = list[i];
+                if (a != null)
+                    copy.Add(new Absorption
+                    {
+                        DominantPid = a.DominantPid, DominantGuid = a.DominantGuid, Pid = a.Pid, Guid = a.Guid,
+                        Name = a.Name, TypeName = a.TypeName, RootPartUId = a.RootPartUId,
+                    });
+            }
+            return copy;
+        }
+
+        private static Snapshot TakeSnapshot()
+            => new Snapshot { Entries = CopyOf(entries), Absorptions = CopyOf(absorptions) };
+
         /// <summary>
         /// Remembers the set at a flight entry (called with the ledger's flight entry): the
         /// Revert-to-Launch target, and at a fresh launch the Revert-to-editor target too.
         /// </summary>
         internal static void RememberFlightEntry(bool freshLaunch, string reason)
         {
-            flightEntrySnapshot = CopyOf(entries);
+            flightEntrySnapshot = TakeSnapshot();
             if (freshLaunch)
-                prelaunchSnapshot = CopyOf(entries);
+                prelaunchSnapshot = TakeSnapshot();
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Unrecorded departures at the flight entry remembered ({0}): departures={1} freshLaunch={2}",
-                reason ?? "unspecified", entries.Count, freshLaunch));
+                "Unrecorded departures at the flight entry remembered ({0}): departures={1} absorptions={2} freshLaunch={3}",
+                reason ?? "unspecified", entries.Count, absorptions.Count, freshLaunch));
         }
 
         /// <summary>
@@ -97,7 +151,7 @@ namespace Parsek
         /// </summary>
         internal static int RevertToFlightEntry(bool prelaunch, double loadedWorldUT, string reason)
         {
-            List<Entry> target = prelaunch ? prelaunchSnapshot : flightEntrySnapshot;
+            Snapshot target = prelaunch ? prelaunchSnapshot : flightEntrySnapshot;
             if (target == null)
             {
                 if (entries.Count > 0)
@@ -108,11 +162,14 @@ namespace Parsek
             }
             int before = entries.Count;
             entries.Clear();
-            entries.AddRange(CopyOf(target));
+            entries.AddRange(CopyOf(target.Entries));
+            absorptions.Clear();
+            absorptions.AddRange(CopyOf(target.Absorptions));
             int dropped = Math.Max(0, before - entries.Count);
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Unrecorded departures reverted to the {0} target ({1}): before={2} after={3} dropped={4}",
-                prelaunch ? "prelaunch" : "launch", reason ?? "unspecified", before, entries.Count, dropped));
+                "Unrecorded departures reverted to the {0} target ({1}): before={2} after={3} dropped={4} absorptions={5}",
+                prelaunch ? "prelaunch" : "launch", reason ?? "unspecified", before, entries.Count, dropped,
+                absorptions.Count));
             return dropped;
         }
 
@@ -198,6 +255,90 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A dock absorbed <paramref name="a"/> into its dominant vessel. A row already naming the
+        /// absorbed vessel is replaced, and every row the absorbed vessel itself held moves to the
+        /// dominant one (it now holds those root parts). Needs both identities (pid and launch
+        /// guid). Returns true when the set changed.
+        /// </summary>
+        internal static bool RecordAbsorption(Absorption a)
+        {
+            if (a == null)
+                return false;
+            a.Guid = VesselLaunchIdentity.NormalizeGuid(a.Guid);
+            a.DominantGuid = VesselLaunchIdentity.NormalizeGuid(a.DominantGuid);
+            if (a.Pid == 0u || a.Guid == null || a.DominantPid == 0u || a.DominantGuid == null
+                || (a.Pid == a.DominantPid && string.Equals(a.Guid, a.DominantGuid, StringComparison.Ordinal)))
+            {
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "Dock absorption of pid={0} ('{1}') into pid={2} not kept: an identity is missing",
+                    a.Pid, a.Name ?? "", a.DominantPid));
+                return false;
+            }
+            int replaced = absorptions.RemoveAll(x => x.Pid == a.Pid && string.Equals(x.Guid, a.Guid, StringComparison.Ordinal));
+            int moved = 0;
+            for (int i = 0; i < absorptions.Count; i++)
+            {
+                Absorption x = absorptions[i];
+                if (x.DominantPid != a.Pid || !string.Equals(x.DominantGuid, a.Guid, StringComparison.Ordinal))
+                    continue;
+                x.DominantPid = a.DominantPid;
+                x.DominantGuid = a.DominantGuid;
+                moved++;
+            }
+            absorptions.Add(a);
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Dock absorbed pid={0} guid={1} ('{2}') into pid={3} guid={4}: it leaves the world with that vessel "
+                + "(replaced={5} movedWithIt={6} absorptions={7})",
+                a.Pid, a.Guid, a.Name ?? "", a.DominantPid, a.DominantGuid, replaced, moved, absorptions.Count));
+            return true;
+        }
+
+        /// <summary>
+        /// An undock split <paramref name="leavingPid"/> off the vessel <paramref name="oldPid"/>:
+        /// every row that vessel held whose absorbed root part left with the new vessel now names
+        /// the new one. Returns how many rows moved.
+        /// </summary>
+        internal static int MoveAbsorptionsOnUndock(
+            uint oldPid, string oldGuid, uint leavingPid, string leavingGuid, Func<uint, bool> rootPartLeft)
+        {
+            string og = VesselLaunchIdentity.NormalizeGuid(oldGuid);
+            string lg = VesselLaunchIdentity.NormalizeGuid(leavingGuid);
+            if (oldPid == 0u || og == null || leavingPid == 0u || lg == null || rootPartLeft == null)
+                return 0;
+            int moved = 0;
+            for (int i = 0; i < absorptions.Count; i++)
+            {
+                Absorption x = absorptions[i];
+                if (x.DominantPid != oldPid || !string.Equals(x.DominantGuid, og, StringComparison.Ordinal)
+                    || x.RootPartUId == 0u || !rootPartLeft(x.RootPartUId))
+                    continue;
+                x.DominantPid = leavingPid;
+                x.DominantGuid = lg;
+                moved++;
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "Dock absorption of pid={0} ('{1}') moved on undock: from pid={2} to the leaving pid={3}",
+                    x.Pid, x.Name ?? "", oldPid, leavingPid));
+            }
+            return moved;
+        }
+
+        /// <summary>Pure: the rows the vessel (<paramref name="pid"/>, <paramref name="guid"/>) holds.</summary>
+        internal static List<Absorption> AbsorbedInto(uint pid, string guid)
+        {
+            var result = new List<Absorption>();
+            string g = VesselLaunchIdentity.NormalizeGuid(guid);
+            if (pid == 0u || g == null)
+                return result;
+            for (int i = 0; i < absorptions.Count; i++)
+            {
+                Absorption x = absorptions[i];
+                if (x.DominantPid == pid && string.Equals(x.DominantGuid, g, StringComparison.Ordinal))
+                    result.Add(x);
+            }
+            return result;
+        }
+
+        /// <summary>
         /// Pure: the earliest departure of the vessel with <paramref name="pid"/> and the same
         /// known launch guid (positive identity: both guids known and equal), or null.
         /// </summary>
@@ -241,10 +382,13 @@ namespace Parsek
         }
 
         /// <summary>Replaces the set with a save's copy (a cold load).</summary>
-        internal static void Replace(IList<Entry> next, string reason)
+        internal static void Replace(IList<Entry> next, IList<Absorption> nextAbsorptions, string reason)
         {
             int before = entries.Count;
             entries.Clear();
+            absorptions.Clear();
+            if (nextAbsorptions != null)
+                absorptions.AddRange(nextAbsorptions);
             // The Revert-to-Launch target belongs to the flight the load leaves; the load's
             // flight entry remembers the new one. The prelaunch target survives, as stock's
             // PreLaunchState survives an F9.
@@ -252,8 +396,8 @@ namespace Parsek
             if (next != null)
                 entries.AddRange(next);
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Unrecorded departures replaced ({0}): before={1} after={2}",
-                reason ?? "unspecified", before, entries.Count));
+                "Unrecorded departures replaced ({0}): before={1} after={2} absorptions={3}",
+                reason ?? "unspecified", before, entries.Count, absorptions.Count));
         }
 
         /// <summary>Writes the set as a <see cref="NodeName"/> child (nothing when empty).</summary>
@@ -262,7 +406,7 @@ namespace Parsek
             if (parsekNode == null)
                 return 0;
             parsekNode.RemoveNodes(NodeName);
-            if (entries.Count == 0)
+            if (entries.Count == 0 && absorptions.Count == 0)
                 return 0;
             ConfigNode root = parsekNode.AddNode(NodeName);
             for (int i = 0; i < entries.Count; i++)
@@ -275,6 +419,20 @@ namespace Parsek
                 n.AddValue("kind", e.Kind ?? KindDestroyed);
                 if (!string.IsNullOrEmpty(e.Name))
                     n.AddValue("name", e.Name);
+            }
+            for (int i = 0; i < absorptions.Count; i++)
+            {
+                Absorption a = absorptions[i];
+                ConfigNode n = root.AddNode(AbsorptionNodeName);
+                n.AddValue("pid", a.Pid.ToString(ic));
+                n.AddValue("guid", a.Guid ?? "");
+                n.AddValue("dominantPid", a.DominantPid.ToString(ic));
+                n.AddValue("dominantGuid", a.DominantGuid ?? "");
+                n.AddValue("rootUid", a.RootPartUId.ToString(ic));
+                if (!string.IsNullOrEmpty(a.TypeName))
+                    n.AddValue("type", a.TypeName);
+                if (!string.IsNullOrEmpty(a.Name))
+                    n.AddValue("name", a.Name);
             }
             return entries.Count;
         }
@@ -316,6 +474,43 @@ namespace Parsek
                 ParsekLog.Warn(Tag, string.Format(ic,
                     "Unrecorded departures load: skipped {0} unreadable entr{1}, read {2}",
                     skipped, skipped == 1 ? "y" : "ies", result.Count));
+            return result;
+        }
+
+        /// <summary>Reads the absorptions <see cref="SaveInto"/> wrote; skips a row with a missing identity.</summary>
+        internal static List<Absorption> LoadAbsorptionsFrom(ConfigNode parsekNode)
+        {
+            var result = new List<Absorption>();
+            ConfigNode root = parsekNode?.GetNode(NodeName);
+            if (root == null)
+                return result;
+            ConfigNode[] nodes = root.GetNodes(AbsorptionNodeName);
+            int skipped = 0;
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                ConfigNode n = nodes[i];
+                uint pid, dominantPid, rootUid;
+                string guid = VesselLaunchIdentity.NormalizeGuid(n.GetValue("guid"));
+                string dominantGuid = VesselLaunchIdentity.NormalizeGuid(n.GetValue("dominantGuid"));
+                if (!uint.TryParse(n.GetValue("pid"), NumberStyles.Integer, ic, out pid) || pid == 0u || guid == null
+                    || !uint.TryParse(n.GetValue("dominantPid"), NumberStyles.Integer, ic, out dominantPid)
+                    || dominantPid == 0u || dominantGuid == null)
+                {
+                    skipped++;
+                    continue;
+                }
+                if (!uint.TryParse(n.GetValue("rootUid"), NumberStyles.Integer, ic, out rootUid))
+                    rootUid = 0u;
+                result.Add(new Absorption
+                {
+                    Pid = pid, Guid = guid, DominantPid = dominantPid, DominantGuid = dominantGuid,
+                    RootPartUId = rootUid, TypeName = n.GetValue("type"), Name = n.GetValue("name"),
+                });
+            }
+            if (skipped > 0)
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "Unrecorded departures load: skipped {0} unreadable absorption{1}, read {2}",
+                    skipped, skipped == 1 ? "" : "s", result.Count));
             return result;
         }
     }

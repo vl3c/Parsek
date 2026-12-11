@@ -3075,6 +3075,8 @@ namespace Parsek
             // pre-dock root part) continues the absorbed identity when a dock-absorb row names
             // its root. Linked whatever the recorder state.
             VesselNameLiveSync.OnUndockSplit(newVessel);
+            // A ship a dock absorbed while nothing recorded it follows its root part out.
+            ParsekScenario.NoteUnrecordedUndock(oldVessel, newVessel);
 
             // #267: skip if restore coroutine is mid-yield; it owns activeTree/recorder.
             if (ParsekFlight.restoringActiveTree)

@@ -888,8 +888,9 @@ namespace Parsek
         // The vessels a dock absorbed, noted at every onPartCouple whatever the recorder
         // state (dockingInProgress is set only while a tree records): their destroy that
         // follows is no departure of an unrecorded vessel (todo REWIND-RESTORED-WORLD-PHASE-3
-        // part B). Consumed by that destroy. Made at the first couple (a test host built
-        // without initializers reaches the clears with none).
+        // part B); the absorbing vessel's own departure notes them instead
+        // (UnrecordedDepartures.Absorption). Consumed by that destroy. Made at the first
+        // couple (a test host built without initializers reaches the clears with none).
         private HashSet<uint> coupleAbsorbedPids;
 
         internal void NoteCoupleAbsorbedVessel(GameEvents.FromToAction<Part, Part> data)
@@ -903,6 +904,9 @@ namespace Parsek
             coupleAbsorbedPids.Add(from.persistentId);
             ParsekLog.Verbose("Flight", "Dock couple: vessel pid=" + from.persistentId
                 + " absorbed; its destroy is no unrecorded departure");
+            // It now leaves the world with the vessel that absorbed it: that vessel's departure
+            // notes it too.
+            ParsekScenario.NoteUnrecordedDockAbsorption(from, to);
         }
 
         private bool IsDockAbsorption(uint pid)

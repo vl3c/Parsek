@@ -797,9 +797,13 @@ rescue claim and no recording of a tree kept inert. Every one of these loads zer
 spawned pids (the playback reset, the post-strip reconcile, the restored-world spawn reset) before
 the copy pass runs, so the capture marks each vessel whose pid is an effective recording's spawned
 pid at that moment (`RewindLauncher.ReadPreRewindParsekSpawnPids`); a marked vessel is never copied:
-its recording spawns it again at its end. First the mirror: a vessel no recording covers that
+its recording spawns it again at its end. Only a genuine spawn pid marks (KSP made it unique); an
+adoption stamp is the craft-baked pid every relaunch of the craft carries, so it marks nothing, and
+the adopted vessel itself still reads as recorded through its pid and launch guid. First the mirror: a vessel no recording covers that
 left the world (a stock recovery, a Tracking Station termination, a loss in flight but not a dock
-absorption, whatever the recorder state, kept as
+absorption, whatever the recorder state; a ship a dock absorbed leaves with the vessel that absorbed
+it, whose departure notes it too at the same UT and kind, the row following a later dock or an
+undock of its root part, kept as
 `UNRECORDED_DEPARTURES` in the PARSEK node by pid and launch guid, never debris, a flag, an EVA
 kerbal or a dropped part, never Parsek's own removal or a rewind's strip) and that the loaded
 world still holds is removed when it left at or before the landing UT (`ClaimedVesselRemoval`: no

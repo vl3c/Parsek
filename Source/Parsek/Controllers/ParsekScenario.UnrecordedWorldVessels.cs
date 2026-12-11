@@ -16,12 +16,13 @@ namespace Parsek
             LoadReconcileDecision decision = LoadReconcilePolicy.Decide(kind, LoadStateCategory.UnrecordedDepartures);
             if (decision.Action == LoadReconcileAction.Save)
             {
-                UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(node), "load " + kind);
+                UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(node),
+                    UnrecordedDepartures.LoadAbsorptionsFrom(node), "load " + kind);
                 return;
             }
             ParsekLog.Verbose(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
-                "Load ({0}): unrecorded departures kept from memory ({1}): departures={2}",
-                kind, decision.Action, UnrecordedDepartures.Count));
+                "Load ({0}): unrecorded departures kept from memory ({1}): departures={2} absorptions={3}",
+                kind, decision.Action, UnrecordedDepartures.Count, UnrecordedDepartures.Absorptions.Count));
         }
 
         /// <summary>
@@ -86,8 +87,42 @@ namespace Parsek
             bool parsekRemoving = RemovedReplayFlags.ParsekRemovalInProgress
                 || GameStateRecorder.SuppressCrewEvents
                 || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
-            string skip = UnrecordedDepartures.SkipReason(pid, guid, typeName,
+            NoteDepartureCore(pid, guid, name, typeName, kind, source,
                 GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
+                Planetarium.GetUniversalTime());
+        }
+
+        /// <summary>
+        /// The departure of one vessel at <paramref name="ut"/>, and of every ship a dock absorbed
+        /// into it while nothing recorded them, each judged as its own vessel (skip reasons, the
+        /// recorded predicate).
+        /// </summary>
+        internal static void NoteDepartureCore(
+            uint pid, string guid, string name, string typeName, string kind, string source,
+            bool ghost, bool rewinding, bool parsekRemoving, double ut)
+        {
+            Func<uint, string, bool> isRecorded = null;
+            NoteOneDeparture(pid, guid, name, typeName, kind, source, ghost, rewinding, parsekRemoving, ut, ref isRecorded);
+            if (ghost || rewinding || parsekRemoving)
+                return;
+
+            // The ships a dock absorbed while nothing recorded them leave with this one
+            // (UnrecordedDepartures.Absorption), each judged as its own vessel.
+            List<UnrecordedDepartures.Absorption> absorbed = UnrecordedDepartures.AbsorbedInto(pid, guid);
+            for (int i = 0; i < absorbed.Count; i++)
+            {
+                UnrecordedDepartures.Absorption a = absorbed[i];
+                NoteOneDeparture(a.Pid, a.Guid, a.Name, a.TypeName, kind,
+                    (source ?? "?") + ", absorbed into pid=" + pid.ToString(CultureInfo.InvariantCulture),
+                    GhostMapPresence.IsGhostOrDroneVessel(a.Pid), rewinding, false, ut, ref isRecorded);
+            }
+        }
+
+        private static void NoteOneDeparture(
+            uint pid, string guid, string name, string typeName, string kind, string source,
+            bool ghost, bool rewinding, bool parsekRemoving, double ut, ref Func<uint, string, bool> isRecorded)
+        {
+            string skip = UnrecordedDepartures.SkipReason(pid, guid, typeName, ghost, rewinding, parsekRemoving,
                 recorded: false);
             if (skip != null)
             {
@@ -99,7 +134,9 @@ namespace Parsek
                         pid, name ?? "", kind, source ?? "?", skip));
                 return;
             }
-            if (BuildLiveRecordedPredicate()(pid, guid))
+            if (isRecorded == null)
+                isRecorded = BuildLiveRecordedPredicate();
+            if (isRecorded(pid, guid))
             {
                 ParsekLog.Verbose(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
                     "Departure of pid={0} ('{1}') {2} ({3}) not noted: a recording covers it, the ledger owns it",
@@ -111,9 +148,71 @@ namespace Parsek
                 Pid = pid,
                 Guid = guid,
                 Name = name,
-                UT = Planetarium.GetUniversalTime(),
+                UT = ut,
                 Kind = kind,
             });
+        }
+
+        /// <summary>
+        /// <c>onPartCouple</c>, whatever the recorder state: the absorbed vessel now leaves the
+        /// world with the dominant one (<see cref="UnrecordedDepartures.RecordAbsorption"/>).
+        /// A ghost map vessel on either side is skipped. Never throws.
+        /// </summary>
+        internal static void NoteUnrecordedDockAbsorption(Vessel absorbed, Vessel dominant)
+        {
+            if (absorbed == null || dominant == null || ReferenceEquals(absorbed, dominant))
+                return;
+            try
+            {
+                if (GhostMapPresence.IsGhostOrDroneVessel(absorbed.persistentId)
+                    || GhostMapPresence.IsGhostOrDroneVessel(dominant.persistentId))
+                    return;
+                Part root = absorbed.rootPart;
+                UnrecordedDepartures.RecordAbsorption(new UnrecordedDepartures.Absorption
+                {
+                    Pid = absorbed.persistentId,
+                    Guid = absorbed.id != Guid.Empty ? absorbed.id.ToString("N", CultureInfo.InvariantCulture) : null,
+                    Name = absorbed.vesselName,
+                    TypeName = absorbed.vesselType.ToString(),
+                    RootPartUId = root != null ? root.flightID : 0u,
+                    DominantPid = dominant.persistentId,
+                    DominantGuid = dominant.id != Guid.Empty ? dominant.id.ToString("N", CultureInfo.InvariantCulture) : null,
+                });
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(UnrecordedDepartures.Tag,
+                    $"Dock absorption not recorded: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// <c>onVesselsUndocking</c>, whatever the recorder state: an absorbed ship whose root
+        /// part left with the new vessel now leaves the world with that one. Never throws.
+        /// </summary>
+        internal static void NoteUnrecordedUndock(Vessel oldVessel, Vessel newVessel)
+        {
+            if (oldVessel == null || newVessel == null || ReferenceEquals(oldVessel, newVessel))
+                return;
+            try
+            {
+                var leftUids = new HashSet<uint>();
+                List<Part> parts = newVessel.parts;
+                for (int i = 0; parts != null && i < parts.Count; i++)
+                    if (parts[i] != null)
+                        leftUids.Add(parts[i].flightID);
+                UnrecordedDepartures.MoveAbsorptionsOnUndock(
+                    oldVessel.persistentId,
+                    oldVessel.id != Guid.Empty ? oldVessel.id.ToString("N", CultureInfo.InvariantCulture) : null,
+                    newVessel.persistentId,
+                    newVessel.id != Guid.Empty ? newVessel.id.ToString("N", CultureInfo.InvariantCulture) : null,
+                    leftUids.Contains);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(UnrecordedDepartures.Tag,
+                    $"Dock absorption undock move failed: {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         // ---- the restored-world pass ----
@@ -442,7 +541,9 @@ namespace Parsek
             ProtoCrewMember pcm = roster != null ? roster[name] : null;
             if (pcm == null)
                 return;
-            roster.Remove(pcm);
+            // Undoing a copy that failed is no roster event the ledger should see.
+            using (SuppressionGuard.Crew())
+                roster.Remove(pcm);
             ParsekLog.Info(UnrecordedWorldVessels.Tag,
                 "Restored-world unrecorded vessel: kerbal '" + name + "' removed again (the copy failed)");
         }

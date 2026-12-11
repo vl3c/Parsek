@@ -212,7 +212,8 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 Name = "UnrecordedDepartures", Store = typeof(UnrecordedDepartures),
                 Save = n => UnrecordedDepartures.SaveInto(n), Reset = UnrecordedDepartures.ResetForTesting,
-                Load = n => UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(n), "round-trip test"),
+                Load = n => UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(n),
+                    UnrecordedDepartures.LoadAbsorptionsFrom(n), "round-trip test"),
                 Spec = () => new FieldSpec(typeof(UnrecordedDepartures))
                     .NotPersisted("a stock revert's targets: the departures at the flight entry and at the fresh launch, "
                         + "memory only like the ledger's flight entry rows", "flightEntrySnapshot", "prelaunchSnapshot"),
@@ -221,6 +222,9 @@ namespace Parsek.Tests.SaveRoundTrip
                 {
                     new FieldSpec(typeof(UnrecordedDepartures.Entry))
                         .Fill("Guid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
+                    new FieldSpec(typeof(UnrecordedDepartures.Absorption))
+                        .Fill("Guid", () => "0c1d2e3f4a5b4c6d8e7f901234567890")
+                        .Fill("DominantGuid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
                 },
             },
             new StoreCase

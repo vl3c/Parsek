@@ -21,19 +21,38 @@ namespace Parsek
         /// The persistent ids of the vessels Parsek's end spawns made, read before a restored-world
         /// load (todo REWIND-RESTORED-WORLD-PHASE-3 part B): every path that lands in a restored
         /// world zeroes the recordings' <c>SpawnedVesselPersistentId</c> before the copy pass
-        /// runs, so the pre-rewind capture marks those vessels here. A Parsek spawn gets a pid
-        /// KSP made unique, so a pid alone names it.
+        /// runs, so the pre-rewind capture marks those vessels here. Only a GENUINE spawn pid
+        /// counts (<see cref="VesselLaunchIdentity.IsGenuineSpawnPidMatch"/>: KSP made it unique,
+        /// so a pid alone names that vessel). An adoption stamp is the craft-baked pid that every
+        /// relaunch of the craft carries, so it is left out: a relaunch the player never recorded
+        /// must not read as a Parsek spawn, and the adopted vessel itself still classifies as
+        /// recorded through its pid and launch guid.
         /// </summary>
         internal static Func<uint, bool> ReadPreRewindParsekSpawnPids()
         {
+            return BuildParsekSpawnPidPredicate(EffectiveState.ComputeERS());
+        }
+
+        /// <summary>Pure half of <see cref="ReadPreRewindParsekSpawnPids"/>.</summary>
+        internal static Func<uint, bool> BuildParsekSpawnPidPredicate(IReadOnlyList<Recording> recordings)
+        {
             var pids = new HashSet<uint>();
-            IReadOnlyList<Recording> recordings = EffectiveState.ComputeERS();
+            int adoptionStamps = 0;
             for (int i = 0; recordings != null && i < recordings.Count; i++)
             {
-                uint pid = recordings[i]?.SpawnedVesselPersistentId ?? 0u;
-                if (pid != 0u)
+                Recording rec = recordings[i];
+                uint pid = rec?.SpawnedVesselPersistentId ?? 0u;
+                if (pid == 0u)
+                    continue;
+                if (VesselLaunchIdentity.IsGenuineSpawnPidMatch(rec, pid))
                     pids.Add(pid);
+                else
+                    adoptionStamps++;
             }
+            ParsekLog.Verbose("Rewind",
+                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Pre-rewind Parsek spawn pids: genuine={0} adoptionStampsSkipped={1}",
+                    pids.Count, adoptionStamps));
             return pid => pid != 0u && pids.Contains(pid);
         }
 

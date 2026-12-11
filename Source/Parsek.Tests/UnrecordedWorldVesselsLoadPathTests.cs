@@ -213,7 +213,7 @@ namespace Parsek.Tests
             UnrecordedDepartures.RememberFlightEntry(freshLaunch: true, "test");
             Assert.True(UnrecordedDepartures.HasFlightEntrySnapshotForTesting);
             UnrecordedDepartures.Replace(new List<UnrecordedDepartures.Entry>
-                { Departure(10, GuidA, 900, UnrecordedDepartures.KindRecovered) }, "cold");
+                { Departure(10, GuidA, 900, UnrecordedDepartures.KindRecovered) }, null, "cold");
             Assert.False(UnrecordedDepartures.HasFlightEntrySnapshotForTesting);
             // Revert-to-editor still goes back to the fresh launch's (empty) set.
             UnrecordedDepartures.RevertToFlightEntry(prelaunch: true, 800, "test");
@@ -377,6 +377,207 @@ namespace Parsek.Tests
         {
             Assert.Equal(expected,
                 UnrecordedDepartures.SkipReason(pid, guid, type, ghost, rewinding, parsekRemoving, recorded));
+        }
+
+        // ---- re-review blocker: an adoption stamp is the craft-baked pid ----
+
+        private static Recording AdoptedRecording(uint bakedPid)
+        {
+            // An adoption stamps the recording's own (craft-baked) pid as its spawned pid.
+            return new Recording
+            {
+                VesselName = "Kerbal X",
+                VesselPersistentId = bakedPid,
+                RecordedVesselGuid = GuidA,
+                SpawnedVesselPersistentId = bakedPid,
+                VesselSpawned = true,
+            };
+        }
+
+        [Fact]
+        public void AdoptionStamp_DoesNotMarkAnUnrecordedRelaunchOfTheSameCraft()
+        {
+            Recording r = AdoptedRecording(500);
+            RecordingStore.AddRecordingWithTreeForTesting(r);
+
+            Func<uint, bool> isSpawn = RewindLauncher.ReadPreRewindParsekSpawnPids();
+            Assert.False(isSpawn(500));
+            Assert.Contains(logLines, l => l.Contains("Pre-rewind Parsek spawn pids: genuine=0 adoptionStampsSkipped=1"));
+
+            // The player relaunched the craft (baked pid 500, fresh guid C) and discarded that flight.
+            CapturedWorldVessel relaunch = CapturedWorldVessel.FromVesselNode(
+                VesselNode(500, GuidC, 500, "Kerbal X"), isGhost: false, isParsekSpawn: isSpawn(500));
+            r.ClearTransientSpawnState();
+            var empty = new List<(uint pid, string guid)>();
+            Func<uint, string, bool> isRecorded = ParsekScenario.BuildLiveRecordedPredicate();
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack,
+                UnrecordedWorldVessels.ClassifyCapturedWorldVessel(relaunch, empty, T, isRecorded, null));
+
+            // The adopted vessel itself still reads as recorded through its pid and guid A.
+            CapturedWorldVessel adopted = CapturedWorldVessel.FromVesselNode(
+                VesselNode(500, GuidA, 500, "Kerbal X"), isGhost: false, isParsekSpawn: isSpawn(500));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Recorded,
+                UnrecordedWorldVessels.ClassifyCapturedWorldVessel(adopted, empty, T, isRecorded, null));
+        }
+
+        [Fact]
+        public void SpawnPidPredicate_KeepsGenuineSpawns_SkipsAdoptionStamps()
+        {
+            var list = new List<Recording> { SpawnedRecording(77), AdoptedRecording(500), null, new Recording() };
+            Func<uint, bool> isSpawn = RewindLauncher.BuildParsekSpawnPidPredicate(list);
+            Assert.True(isSpawn(77));
+            Assert.False(isSpawn(500));
+            Assert.False(isSpawn(10));
+            Assert.False(isSpawn(0));
+            Assert.False(RewindLauncher.BuildParsekSpawnPidPredicate(null)(77));
+        }
+
+        // ---- re-review should-fix: a dock with nothing recording, then a departure ----
+
+        private const string GuidD = "dddddddddddddddddddddddddddddddd";
+        private const string GuidE = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+        private const string GuidF = "ffffffffffffffffffffffffffffffff";
+
+        private static UnrecordedDepartures.Absorption Absorb(uint pid, string guid, uint into, string intoGuid, uint rootUid,
+            string type = "Ship")
+            => new UnrecordedDepartures.Absorption
+            {
+                Pid = pid, Guid = guid, Name = "Ship" + pid, TypeName = type, RootPartUId = rootUid,
+                DominantPid = into, DominantGuid = intoGuid,
+            };
+
+        private static void Depart(uint pid, string guid, string kind, double ut)
+            => ParsekScenario.NoteDepartureCore(pid, guid, "Ship" + pid, "Ship", kind, "test",
+                ghost: false, rewinding: false, parsekRemoving: false, ut: ut);
+
+        [Fact]
+        public void DockThenRecover_NotesTheAbsorbedShipWithTheSameUTAndKind()
+        {
+            Assert.True(UnrecordedDepartures.RecordAbsorption(Absorb(20, GuidC, 30, GuidD, 9001)));
+            Depart(30, GuidD, UnrecordedDepartures.KindRecovered, 2000);
+
+            Assert.Equal(2, UnrecordedDepartures.Count);
+            UnrecordedDepartures.Entry u = UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 20, GuidC);
+            Assert.NotNull(u);
+            Assert.Equal(2000, u.UT);
+            Assert.Equal(UnrecordedDepartures.KindRecovered, u.Kind);
+            Assert.NotNull(UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 30, GuidD));
+
+            // A rewind to before the dock holds the absorbed ship until the recovery, then removes it.
+            UnrecordedWorldVessels.DepartureDecision held = UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(
+                20, GuidC, 1500, UnrecordedDepartures.Entries, null);
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.HoldUntilDeparture, held.Verdict);
+            Assert.Equal(2000, held.Departure.UT);
+        }
+
+        [Fact]
+        public void DockThenStay_NotesNothing_AndTheRowSurvivesSaveAndRevert()
+        {
+            UnrecordedDepartures.RecordAbsorption(Absorb(20, GuidC, 30, GuidD, 9001));
+            Assert.Equal(0, UnrecordedDepartures.Count);
+            Assert.Single(UnrecordedDepartures.Absorptions);
+
+            var node = new ConfigNode("PARSEK");
+            UnrecordedDepartures.SaveInto(node);
+            UnrecordedDepartures.ResetForTesting();
+            UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(node),
+                UnrecordedDepartures.LoadAbsorptionsFrom(node), "test");
+            UnrecordedDepartures.Absorption back = Assert.Single(UnrecordedDepartures.Absorptions);
+            Assert.Equal(20u, back.Pid);
+            Assert.Equal(GuidC, back.Guid);
+            Assert.Equal(30u, back.DominantPid);
+            Assert.Equal(GuidD, back.DominantGuid);
+            Assert.Equal(9001u, back.RootPartUId);
+            Assert.Equal("Ship", back.TypeName);
+
+            // A stock revert of a flight that docked again goes back to the flight entry's rows.
+            UnrecordedDepartures.RememberFlightEntry(freshLaunch: true, "test");
+            UnrecordedDepartures.RecordAbsorption(Absorb(40, GuidE, 30, GuidD, 9002));
+            Depart(30, GuidD, UnrecordedDepartures.KindDestroyed, 2500);
+            Assert.Equal(3, UnrecordedDepartures.Count);
+            UnrecordedDepartures.RevertToFlightEntry(prelaunch: false, 1000, "test");
+            Assert.Equal(0, UnrecordedDepartures.Count);
+            Assert.Single(UnrecordedDepartures.Absorptions);
+        }
+
+        [Fact]
+        public void Absorption_FollowsALaterDockAndAnUndock()
+        {
+            // U (20) docks into D (30), then D docks into E (40): E's departure takes both.
+            UnrecordedDepartures.RecordAbsorption(Absorb(20, GuidC, 30, GuidD, 9001));
+            UnrecordedDepartures.RecordAbsorption(Absorb(30, GuidD, 40, GuidE, 9002));
+            Assert.All(UnrecordedDepartures.Absorptions, a => Assert.Equal(40u, a.DominantPid));
+
+            // U's root part undocks as pid 50 (fresh guid F): U now leaves with 50, not with E.
+            int moved = UnrecordedDepartures.MoveAbsorptionsOnUndock(40, GuidE, 50, GuidF, uid => uid == 9001);
+            Assert.Equal(1, moved);
+            Depart(40, GuidE, UnrecordedDepartures.KindRecovered, 3000);
+            Assert.Null(UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 20, GuidC));
+            Assert.NotNull(UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 30, GuidD));
+            Depart(50, GuidF, UnrecordedDepartures.KindDestroyed, 3100);
+            Assert.Equal(3100, UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 20, GuidC).UT);
+        }
+
+        [Fact]
+        public void Absorption_ARecordedOrDebrisShipIsNotNoted_AndADestroyThenRecoverReadsRecovered()
+        {
+            Recording rec = new Recording { VesselName = "Rec", VesselPersistentId = 21, RecordedVesselGuid = GuidB };
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            UnrecordedDepartures.RecordAbsorption(Absorb(21, GuidB, 30, GuidD, 9003));
+            UnrecordedDepartures.RecordAbsorption(Absorb(22, GuidC, 30, GuidD, 9004, type: "Debris"));
+            UnrecordedDepartures.RecordAbsorption(Absorb(23, GuidE, 30, GuidD, 9005));
+
+            Depart(30, GuidD, UnrecordedDepartures.KindDestroyed, 2000);
+            Depart(30, GuidD, UnrecordedDepartures.KindRecovered, 2001);
+
+            Assert.Null(UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 21, GuidB));
+            Assert.Null(UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 22, GuidC));
+            Assert.Equal(UnrecordedDepartures.KindRecovered,
+                UnrecordedDepartures.FindPositive(UnrecordedDepartures.Entries, 23, GuidE).Kind);
+            Assert.Equal(2, UnrecordedDepartures.Count);
+        }
+
+        [Fact]
+        public void Absorption_ParsekRemovalOrRewind_NotesNoAbsorbedShip()
+        {
+            UnrecordedDepartures.RecordAbsorption(Absorb(20, GuidC, 30, GuidD, 9001));
+            ParsekScenario.NoteDepartureCore(30, GuidD, "D", "Ship", UnrecordedDepartures.KindDestroyed, "test",
+                ghost: false, rewinding: false, parsekRemoving: true, ut: 2000);
+            ParsekScenario.NoteDepartureCore(30, GuidD, "D", "Ship", UnrecordedDepartures.KindDestroyed, "test",
+                ghost: false, rewinding: true, parsekRemoving: false, ut: 2000);
+            Assert.Equal(0, UnrecordedDepartures.Count);
+        }
+
+        [Fact]
+        public void Absorption_NeedsBothIdentities()
+        {
+            Assert.False(UnrecordedDepartures.RecordAbsorption(Absorb(20, null, 30, GuidD, 1)));
+            Assert.False(UnrecordedDepartures.RecordAbsorption(Absorb(20, GuidC, 0, GuidD, 1)));
+            Assert.False(UnrecordedDepartures.RecordAbsorption(Absorb(20, GuidC, 20, GuidC, 1)));
+            Assert.Empty(UnrecordedDepartures.Absorptions);
+        }
+
+        [Fact]
+        public void CoupleAndUndock_RecordAndMoveTheAbsorption_WhateverTheRecorderState()
+        {
+            string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Controllers");
+            string flight = File.ReadAllText(Path.Combine(dir, "ParsekFlight.cs"));
+            int note = flight.IndexOf("internal void NoteCoupleAbsorbedVessel(", StringComparison.Ordinal);
+            Assert.True(flight.IndexOf("ParsekScenario.NoteUnrecordedDockAbsorption(from, to);", note, StringComparison.Ordinal) > note);
+
+            string brancher = File.ReadAllText(Path.Combine(dir, "ParsekFlightSplitBrancher.cs"));
+            int undock = brancher.IndexOf("internal void OnVesselsUndocking(", StringComparison.Ordinal);
+            int move = brancher.IndexOf("ParsekScenario.NoteUnrecordedUndock(oldVessel, newVessel);", undock, StringComparison.Ordinal);
+            int restoreGuard = brancher.IndexOf("if (ParsekFlight.restoringActiveTree)", undock, StringComparison.Ordinal);
+            Assert.True(undock >= 0 && move > undock && move < restoreGuard,
+                "the undock moves the absorption before any early return of OnVesselsUndocking");
+
+            string scenario = File.ReadAllText(Path.Combine(dir, "ParsekScenario.UnrecordedWorldVessels.cs"));
+            int remove = scenario.IndexOf("private static void RemoveCreatedKerbal(", StringComparison.Ordinal);
+            int guard = scenario.IndexOf("using (SuppressionGuard.Crew())", remove, StringComparison.Ordinal);
+            int call = scenario.IndexOf("roster.Remove(pcm);", remove, StringComparison.Ordinal);
+            Assert.True(remove >= 0 && guard > remove && call > guard, "the rollback removal writes no crew event");
         }
     }
 }
