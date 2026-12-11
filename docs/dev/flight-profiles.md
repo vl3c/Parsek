@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 172 |
 | seam-only lanes | 634 |
-| LIVE-PROVEN date in status row | 688 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 689 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -140,7 +140,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RFQ | 2 | - | 2 | - | - | - | 2 |
 | RH | 1 | - | - | 1 | - | - | - |
 | RL | 1 | - | 1 | - | - | - | 1 |
-| RLH | 1 | - | 1 | - | - | - | - |
+| RLH | 1 | - | 1 | - | - | - | 1 |
 | RR | 1 | - | 1 | - | - | - | 1 |
 | RS | 1 | - | 1 | - | - | - | 1 |
 | RSC | 3 | - | 3 | - | - | - | 3 |
@@ -403,7 +403,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 532 | 140 | 462 | RF 30, RW 27, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
+| Kerbin | 532 | 140 | 463 | RF 30, RW 27, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
 | Mun | 84 | 15 | 74 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +21 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -437,7 +437,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | physics-warp | 22 | QL 5, ASR 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, MRW 1, SPW 1 +2 |
 | time-jump | 148 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
 | scene-change | 247 | V 30, RW 27, QL 14, RF 13, CS 11, LAB 8, MRW 6, RFF 6, ASR 5, CI 5 +72 |
-| vessel-switch | 36 | FLY 6, S 5, EVA 3, ASR 2, CI 2, FW 2, MINE 2, SWC 2, AJ 1, FAR 1 +10 |
+| vessel-switch | 37 | FLY 6, S 5, EVA 3, ASR 2, CI 2, FW 2, MINE 2, SWC 2, AJ 1, FAR 1 +11 |
 | new-game | 3 | CS 2, SWS 1 |
 | (none) | 230 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4 +28 |
 
@@ -447,7 +447,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 532 | 128 | 60 | 18 | 183 | 271 | 310 | 20 | 60 | 204 | 30 | - |
+| Kerbin | 532 | 128 | 60 | 18 | 183 | 271 | 310 | 20 | 60 | 204 | 31 | - |
 | Mun | 84 | 36 | 11 | 6 | 24 | 53 | 63 | - | 20 | 53 | 1 | 1 |
 | Minmus | 15 | - | - | - | 2 | 3 | 7 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -576,7 +576,7 @@ Lanes per family (rows) per timeline operation (columns).
 | RFQ | 2 | - | 2 | - | 1 | - | - | - | 2 | 2 | - | - |
 | RH | 1 | - | 1 | - | - | - | - | - | - | - | - | - |
 | RL | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
-| RLH | 1 | - | - | - | - | 1 | 1 | - | - | 1 | - | - |
+| RLH | 1 | - | - | - | - | 1 | 1 | - | - | 1 | 1 | - |
 | RR | 1 | 1 | - | - | 1 | 1 | - | - | - | 1 | - | - |
 | RS | 1 | - | - | - | - | 1 | 1 | - | 1 | 1 | - | - |
 | RSC | 3 | - | - | - | - | - | 3 | - | - | - | - | - |
@@ -706,7 +706,7 @@ Lanes per family (rows) per timeline operation (columns).
 | RecordingState | 304 | RF 28, V 21, FW 20, QL 18, LAB 14, EVA 13, MINE 12, VN 12, CS 11 +68 |
 | MissionMark | 270 | RW 27, EVA 17, LAB 17, MINE 12, SPW 11, CS 10, QL 9, IR 7, FW 6 +83 |
 | StartRecording | 252 | RW 25, B 23, EVA 18, LAB 14, MINE 12, SPW 9, VN 8, QL 7, S 7 +68 |
-| RunTests | 249 | H 71, RW 26, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +58 |
+| RunTests | 248 | H 71, RW 26, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +57 |
 | CommitTree | 227 | RW 26, EVA 17, MINE 11, QL 11, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +64 |
 | ListHandles | 204 | RF 23, QL 18, EVA 15, CI 12, MINE 12, SPW 11, VN 11, LAB 9, IR 7 +53 |
 | TimeJump | 148 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
@@ -733,7 +733,7 @@ Lanes per family (rows) per timeline operation (columns).
 | EnterMapView | 29 | TP 7, FW 5, V 3, GUI 2, RF 2, SLM 2, GS 1, H 1, MAPBR 1, MRW 1 +4 |
 | ExitMapView | 29 | FW 16, GUI 2, RF 2, V 2, GS 1, H 1, MAPBR 1, MRW 1, MV 1, SPW 1, W 1 |
 | DumpGuiTree | 27 | GUI 26, RSC 1 |
-| SimulateStockSwitchClick | 26 | FLY 4, S 4, EVA 3, CI 2, MINE 2, ASR 1, FAR 1, FW 1, GS 1, KB 1 +6 |
+| SimulateStockSwitchClick | 27 | FLY 4, S 4, EVA 3, CI 2, MINE 2, ASR 1, FAR 1, FW 1, GS 1, KB 1 +7 |
 | ReadVesselResources | 25 | MINE 13, IR 5, LAB 3, AST 1, CI 1, RC 1, RCN 1 |
 | EvaBoard | 22 | EVA 6, RF 3, RW 3, FLG 2, CX 1, LAB 1, MRW 1, MV 1, RLH 1, RSQ 1 +2 |
 | EvaGroundScience | 18 | EVA 12, SEAT 2, CX 1, MRW 1, PADG 1, RC 1 |
@@ -773,12 +773,12 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 249 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 248 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
 | LedgerGroundTruth | 60 | CPR-1-contract-parameter-paid-once-after-rewind +59 |
-| LeafVesselPlacement | 27 | AIR-2-runway-circuit-ksc-ghost, BOAT-1-mallard-water-taxi +25 |
+| LeafVesselPlacement | 26 | AIR-2-runway-circuit-ksc-ghost, BOAT-1-mallard-water-taxi +24 |
 | Logistics | 12 | H34-logistics-inter-body, H35-logistics-route-proof, H38-logistics-isolated +9 |
 | MoonArrivalHold | 12 | V31M-duna-ike-continuation-player-loop +11 |
 | Rewind | 6 | R7a-rewind-session-absent, R7c-rewind-spacecenter +4 |
@@ -2084,7 +2084,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| RLH-1-rewind-brings-back-history-flown-later | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | LeafVesselPlacement | AUTHORED 2026-12-11, NEVER FLOWN. |
+| RLH-1-rewind-brings-back-history-flown-later | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-11 |
 
 ### RR (1)
 

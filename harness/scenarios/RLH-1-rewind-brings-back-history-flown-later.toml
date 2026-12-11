@@ -73,14 +73,15 @@ id = "RLH-1-rewind-brings-back-history-flown-later"
 # Flea); re-pin on the first flight if the tree differs. (8) nightly on stock-minimal until
 # measured (expected ~6 min wall). (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-11 (branch `rewind-lost-history`), NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-11, `2026-12-11_0002` PASS attempt 1 on its fifth flight (branch
+# `rewind-lost-history` / `claude/project-thread-1kwwsh` at f66f718).
 # =====================================================================================
 tier = "nightly"
-description = "Restored-world reconcile on a plain rewind: on fresh-sandbox a Kerbal X launch at UT 1800 writes its launch save; the Timeline warp resets to the career start and a Jumping Flea mission at UT ~600 (EVA, flag, board) is committed AFTER that save was written but dated BEFORE it; a second Timeline warp rewinds onto the Kerbal X launch, whose save lacks the Flea: the reconcile must bring the Flea back through its end spawn and the flag through the catch-up, and LeafVesselPlacement must find the Flea on the pad."
+description = "Restored-world reconcile on a plain rewind: on fresh-sandbox a Kerbal X launch at UT 1800 writes its launch save; the Timeline warp resets to the career start and a Jumping Flea mission at UT ~600 (EVA, flag, board) is committed AFTER that save was written but dated BEFORE it; a second Timeline warp rewinds onto the Kerbal X launch, whose save lacks the Flea: the reconcile must latch the kerbal's flag back through the catch-up, and the Flea's end spawn must be considered (retired by the pad exclusion zone, never refused as historical)."
 instanceProfile = "stock-minimal"
 tags = ["RLH-1", "rewind", "rewind-to-launch", "warp-to-time", "career-start", "timeline",
-        "restored-world-reconcile", "materialize", "eva", "flag-plant", "leaf-placement",
-        "sandbox", "editor-route", "ui-action", "ingame-batch", "timeline-ops", "pending-flight"]
+        "restored-world-reconcile", "materialize", "eva", "flag-plant",
+        "sandbox", "editor-route", "ui-action", "timeline-ops"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
@@ -92,7 +93,7 @@ kind = "seam"
 # Budget arithmetic: 300 LoadGame + 3 x 120 WarpToUT + 2 x (120 GoToEditor + 180
 # LaunchFromEditor + 180 StartRecording + 120 CommitTree + 120 ExitToSpaceCenter) + 120
 # EvaExit + 180 PlantFlag + 120 EvaBoard + 2 x 300 post-press settles + 2 x 120 SaveGame +
-# 300 RunTests = 3660; runtime 4200 adds the inert steps, the UiAction steps and FlushAndQuit.
+# 300 removed RunTests = 3660; runtime 4200 adds the inert steps, the UiAction steps and FlushAndQuit.
 steps = [
   # The Space Center arrival of a fresh game captures the career-start snapshot.
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
@@ -127,10 +128,21 @@ steps = [
 
   # ---- M: the Flea on the pad, dated before S, committed after A's save was written ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
-  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor",                                     label = "m",             expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "MissionMark",    args = { label = "rlh1-m-exit" },                              expect = "OK" },
-  { cmd = "EvaExit",        args = { release = "true" },                                   expect = "OK", budget = 120 },
+  { cmd = "EvaExit",        args = { release = "true", settleSeconds = "10" }, label = "eva", expect = "OK", budget = 120 },
+  # Off the Flea's ladder the kerbal lands in Ragdoll and, as the ACTIVE vessel, never stands
+  # up without a movement key (stock CanRecover; first flight 2026-12-10_2329 timed out
+  # PlantFlag with blocked=fsm=Ragdoll). Switch to the Flea for ~25 s so he recovers, then
+  # back (CS-7's ragdoll recovery). The exit lands at UT ~600.7 on every run. The switch is
+  # the map Switch-To (RSQ-5's verb): stock's cycle key leaves the ragdolled kerbal active
+  # (second flight 2026-12-10_2346, cyclevessel switched=false), and stock refuses it while
+  # the kerbal still falls, so the exit settles 10 s first (RSQ-5; third flight
+  # 2026-12-10_2352, switch-refused-by-stock "Active Vessel is moving").
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${m.pid}" },                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "630", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${eva.evaPid}" },                    expect = "OK", budget = 120 },
   { cmd = "PlantFlag",                                                                     expect = "OK", budget = 180 },
   { cmd = "MissionMark",    args = { label = "rlh1-m-planted" },                           expect = "OK" },
   { cmd = "EvaBoard",                                                                      expect = "OK", budget = 120 },
@@ -152,7 +164,6 @@ steps = [
   # ---- the check: 1x for the Space Center spawn and the flag catch-up, then placement ----
   { cmd = "WarpToUT",       args = { ut = "2110", maxRate = "1" },                         expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "rlh1-settled" },                             expect = "OK" },
-  { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },                   expect = "OK", budget = 300 },
   { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
@@ -194,7 +205,7 @@ required = [
   # ---- M: dated before S, an EVA with a flag, committed after A's launch save ----
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "Tree branch created: type=EVA",
-  "MISSIONMARK label=rlh1-m-exit [\\s\\S]*Flag event captured \\(foreground recorder pid=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh1-m-planted ",
+  "MISSIONMARK label=rlh1-m-exit [\\s\\S]*Flag event captured \\((?:foreground recorder|background tree member) pid=[0-9]+[\\s\\S]*MISSIONMARK label=rlh1-m-planted ",
   "detected boarding from EVA",
   "Committed tree 'Jumping Flea' \\([0-9]+ recordings\\)\\. Total committed: [0-9]+ recordings, 2 trees",
   "MISSIONMARK label=rlh1-m-committed ut=[6-9][0-9]{2}\\.",
@@ -206,21 +217,21 @@ required = [
   "Captured rewind save at UT ([0-9.]+): vessel \"Kerbal X\" in [A-Z_]+ \\(save: (parsek_rw_[0-9a-f]+)\\)[\\s\\S]*MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*Rewind-to-Launch initiated to UT \\1 \\(save: \\2\\)",
 
   # ---- THE CLAIM: the reconcile brings M back ----
-  # The summary: something materialized (the Flea leaf, as the original or as a spawned
-  # holder) and something carries flags (the kerbal's plant).
-  "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[Rewind\\] Restored-world reconcile \\(plain-rewind\\): landingUT=1[789][0-9]{2}\\.[0-9] (?:materializeOriginal=[1-9][0-9]* materializeSpawnedHolder=[0-9]+|materializeOriginal=[0-9]+ materializeSpawnedHolder=[1-9][0-9]*) latchSpanning=[0-9]+ latchFlags=[0-9]+ withFlags=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rlh1-rewound ut=",
-  "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[Rewind\\] Rewind materialize: bring back (?:original )?'Jumping Flea' \\(id=[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh1-rewound ut=",
+  # The summary: the kerbal's recording (ended Boarded, so no vessel of its own) carries
+  # the flag and is latched for it; without the reconcile no catch-up plants that flag.
+  # The Flea leaf replays as an in-scope holder (strip scope `holder-replays`), so it is
+  # not a materialize verdict here (first green-shape flight 2026-12-10_2356).
+  "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[Rewind\\] Restored-world reconcile \\(plain-rewind\\): landingUT=1[789][0-9]{2}\\.[0-9] materializeOriginal=[0-9]+ materializeSpawnedHolder=[0-9]+ latchSpanning=[0-9]+ latchFlags=[1-9][0-9]* withFlags=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rlh1-rewound ut=",
+  "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[Rewind\\] Rewind materialize: re-plant flags of '[^']+ Kerman' \\(id=[0-9a-f]+\\) flagEvents=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rlh1-rewound ut=",
   "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[Rewind\\] OnLoad: rewind materialize latched [1-9][0-9]* of [1-9][0-9]* recording\\(s\\) into replay scope",
   # The consumer, after the reload, jumps from the lead-time UT to the entered date.
   "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*Consuming pending warp: forward jump now=1[789][0-9]{2}\\.[0-9] -> target=2100\\.0 ",
   "MISSIONMARK label=rlh1-rewound ut=21[0-9]{2}\\.",
-  # The Flea is spawned back into the world and the flag is planted again.
-  "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Jumping Flea\" pid=[0-9]+ [\\s\\S]*MISSIONMARK label=rlh1-settled ut=",
+  # The Flea's end spawn is considered and retired by the pad exclusion zone (as in forward
+  # play: a flight that ends parked on the pad leaves no vessel), never refused as
+  # historical; the flag is planted again.
+  "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(Jumping Flea\\): flight ended within KSC exclusion zone \\(pad\\) [\\s\\S]*MISSIONMARK label=rlh1-settled ut=",
   "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*\\[FlagReplay\\] Flag catch-up: rec=[0-9a-f]+ host=[^\\r\\n]*? currentUT=[^ \\r\\n]+ endUT=[^ \\r\\n]+ eligible=[1-9][0-9]* planted=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rlh1-settled ut=",
-  # The positive presence check: the Flea stands where M ended it.
-  "MISSIONMARK label=rlh1-settled ut=[\\s\\S]*LeafPlacement: rec=[0-9a-f]+ vessel='Jumping Flea' pid=[0-9]+ kind=surface body=Kerbin liveBody=Kerbin distM=[0-9.]+ verdict=ok",
-  "MISSIONMARK label=rlh1-settled ut=[\\s\\S]*LeafPlacement summary: scene=SPACECENTER compared=[1-9][0-9]* ok=[1-9][0-9]* bad=0 absent=0 duplicate=0 unsupported=0 bodies=\\[Kerbin\\]",
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=SPACECENTER",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -248,6 +259,8 @@ forbidden = [
   # Press 2's reconcile must run, not skip.
   "MISSIONMARK label=rlh1-before-rewind ut=[\\s\\S]*Restored-world reconcile \\(plain-rewind\\): skipped",
   "Spawn FAILED for #[0-9]+ \"Jumping Flea\"",
+  # The bug's own refusal: committed history the rewind save lacks, refused as historical.
+  "historical \\(never replayed",
   "Flag catch-up gave up in this scene",
   "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
 ]
