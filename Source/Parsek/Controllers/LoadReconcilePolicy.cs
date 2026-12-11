@@ -1341,6 +1341,10 @@ namespace Parsek
         // already paid (a recovery), so it follows the ledger's untagged rows: a cold load takes
         // the save's copy, the time-travel loads keep memory's, and a stock revert, which prunes
         // the reverted flight's untagged rows, drops the departures after the loaded world's UT.
+        private const string UnrecordedDeparturesKept =
+            "UnrecordedDepartures is static memory, kept across the load like the untagged ledger rows "
+            + "(Keep); nothing reconciles the loaded world against it on this load";
+
         private static LoadReconcileDecision DecideUnrecordedDepartures(LoadKind kind)
         {
             switch (kind)
@@ -1358,10 +1362,9 @@ namespace Parsek
                         "ParsekScenario.ReconcileUnrecordedDeparturesAtLoad drops every departure after the loaded "
                         + "world's UT, as the revert prunes the reverted flight's untagged ledger rows (its payout)");
                 case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
                 case LoadKind.InSessionOther:
-                    return Today(LoadReconcileAction.Memory,
-                        "UnrecordedDepartures is static memory, kept across the load like the untagged ledger rows "
-                        + "(Keep); nothing reconciles the loaded world against it on this load");
+                    return InSessionOtherOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
             }
             throw UnknownKind(kind);
         }

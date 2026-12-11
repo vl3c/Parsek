@@ -121,6 +121,8 @@ phase vessel-names-restored-tree-apply
 call VesselNameStore.ApplyNamesForLoad
 phase milestones
 call MilestoneStore.RestoreMutableState
+phase unrecorded-departures-load
+call ParsekScenario.LoadUnrecordedDepartures
 phase ledger-load
 call ParsekScenario.BuildValidRecordingIdsForKspLoad
 call ParsekScenario.ReadLoadedFlightStateUTRaw
@@ -373,6 +375,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
 call ParsekFlight.IsFreshLaunchStartupBehaviour
@@ -536,6 +539,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
 phase vessel-names-revert-undo
@@ -703,6 +707,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
 phase vessel-names-revert-undo
@@ -883,6 +888,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
 call ParsekFlight.IsFreshLaunchStartupBehaviour
@@ -1047,6 +1053,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
 call ParsekFlight.IsFreshLaunchStartupBehaviour

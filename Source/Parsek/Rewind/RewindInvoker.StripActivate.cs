@@ -220,10 +220,11 @@ namespace Parsek
                 // back through its replay and end spawn. The re-flown and stripped vessels and the
                 // session's own tree are left alone. Before the step 5 recalc, so the kerbals the
                 // removal sets Available are what the recalc reserves from.
+                HashSet<uint> invokeExcludedPids;
                 ParsekScenario.ApplyRestoredWorldStaleVessels(
                     restoredWorldPlan?.Inventory, retireCutoffUT,
                     restoredWorldPlan?.ExemptTreeId ?? ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId,
-                    BuildInvokeHoldExcludedPids(stripResult),
+                    invokeExcludedPids = BuildInvokeHoldExcludedPids(stripResult),
                     liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
 
                 // Step 4d (todo REWIND-RESTORED-WORLD-PHASE-3 part B): the vessels no recording
@@ -231,8 +232,8 @@ namespace Parsek
                 // was before the Re-Fly; one that left the world is removed, or held until it
                 // leaves. The re-flown and stripped vessels are left alone. Before the step 5 recalc.
                 ParsekScenario.ApplyUnrecordedWorldVessels(
-                    retireCutoffUT, BuildInvokeHoldExcludedPids(stripResult),
-                    liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
+                    retireCutoffUT, invokeExcludedPids, true /* live world */,
+                    RewindSpawnScope.RestoredWorldContextReFlyStart);
 
                 // Phase 2 (ghost rendering pipeline, design doc §6.3 / §17.2 /
                 // §18 Phase 2): rebuild the in-memory anchor ε map from the

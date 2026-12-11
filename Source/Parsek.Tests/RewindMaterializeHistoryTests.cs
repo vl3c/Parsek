@@ -933,6 +933,7 @@ namespace Parsek.Tests
                 "ParsekScenario.ApplyRestoredWorldStaleVessels(",
                 "BuildInvokeHoldExcludedPids(stripResult)",
                 "liveWorld: true",
+                "ParsekScenario.ApplyUnrecordedWorldVessels(",
                 "LedgerOrchestrator.RecalculateAndPatch(");
         }
 
@@ -945,6 +946,7 @@ namespace Parsek.Tests
                 "HandleRewindOnLoadPhaseStripFutureVessels();",
                 "ApplyRewindVesselHolds(RewindContext.RewindAdjustedUT);",
                 "ApplyRestoredWorldStaleVessels(",
+                "ApplyUnrecordedWorldVessels(",
                 "ReconcileSpawnStateAfterStrip(",
                 "CrewReservationManager.RescueOrphanedCrew(");
         }
