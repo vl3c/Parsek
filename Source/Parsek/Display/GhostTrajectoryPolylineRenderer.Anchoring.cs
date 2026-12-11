@@ -55,6 +55,18 @@ namespace Parsek.Display
             }
         }
 
+        /// <summary>
+        /// The bracketing conic <paramref name="segmentIndex"/> of <paramref name="rec"/> as the map
+        /// draws it: turned with the planet for a loop replay of a predicted path ending on the
+        /// ground (R4b, <see cref="GhostPlaybackLogic.TurnMapTailSegment(IPlaybackTrajectory, OrbitSegment, double, CelestialBody, string, LoopTurnBack)"/>),
+        /// the recorded segment otherwise. The anchor and the head publish both read it, so they
+        /// keep agreeing on every leg.
+        /// </summary>
+        private static OrbitSegment AnchorSeamSegment(
+            Recording rec, int segmentIndex, CelestialBody body, LoopTurnBack turnBack, string site)
+            => GhostPlaybackLogic.TurnMapTailSegment(
+                rec, rec.OrbitSegments[segmentIndex], turnBack.ReplayOffsetSeconds, body, site, turnBack);
+
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
             => !double.IsNaN(v.x) && !double.IsInfinity(v.x)
@@ -367,7 +379,8 @@ namespace Parsek.Display
         /// the caller's live body-fixed capture untouched.</para>
         /// </summary>
         private static bool TryAnchorLegToConicSeam(
-            Recording rec, LegPolyline leg, CelestialBody body, Transform scaledXform)
+            Recording rec, LegPolyline leg, CelestialBody body, Transform scaledXform,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             int m = leg.PointCount;
             if (rec == null || body == null || m < 2 || leg.scratchScaledSpace == null) return false;
@@ -387,8 +400,10 @@ namespace Parsek.Display
                 return false;
             }
 
-            if (!TryConicWorldAtUT(rec.OrbitSegments[beforeIdx], body, leg.startUT, out Vector3d cBeforeWorld)
-                || !TryConicWorldAtUT(rec.OrbitSegments[afterIdx], body, leg.endUT, out Vector3d cAfterWorld))
+            if (!TryConicWorldAtUT(AnchorSeamSegment(rec, beforeIdx, body, turnBack, "anchor-seam"),
+                    body, leg.startUT, out Vector3d cBeforeWorld)
+                || !TryConicWorldAtUT(AnchorSeamSegment(rec, afterIdx, body, turnBack, "anchor-seam"),
+                    body, leg.endUT, out Vector3d cAfterWorld))
                 return false;
 
             Vector3 center = scaledXform != null

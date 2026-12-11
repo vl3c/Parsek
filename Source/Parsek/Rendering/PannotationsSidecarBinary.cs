@@ -109,7 +109,10 @@ namespace Parsek
         // via alg-stamp-drift on first load (HR-10). Bumped to 1 when the
         // useAnchorTaxonomy + useOutlierRejection rollout flags were removed
         // and their bytes dropped from the configuration-hash encoding.
-        internal const int AlgorithmStampVersion = 1;
+        // Bumped to 2 when the Catmull-Rom fit began skipping a sample that
+        // repeats the previous one exactly (same UT, same position): a section
+        // that failed its fit on such a pair now carries a spline.
+        internal const int AlgorithmStampVersion = 2;
         private const int CanonicalEncoderVersion = 0;
 
         // Configuration-hash canonical encoding length: PANC(4) + encVer(4) +

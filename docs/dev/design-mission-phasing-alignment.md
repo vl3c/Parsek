@@ -31,11 +31,17 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    `Support.UnsupportedRendezvous` (`MissionPeriodicity.HasRendezvousWithinWindow`,
    `MissionPeriodicity.cs:1474`; consumed at `:351`/`:464`): no phase-lock, no re-aim, the
    loop relaunches at whatever phase the cadence lands on. The docked/approach Relative
-   sections themselves render against the LIVE station (loop playback resolves the anchor
-   through the live-PID contract, `Recording.LoopAnchorVesselId`), so the FINAL approach
-   follows the station correctly - but every inertial leg BEFORE it (launch, phasing,
-   transfer) replays at an arbitrary station phase, and the approach-to-station seam
-   teleports each cycle. This is the rendezvous twin of the Mun desync.
+   sections do NOT render against the live station in production today: loop playback
+   follows a live anchor only through `Recording.LoopAnchorVesselId`
+   (`GhostPlaybackLogic.ShouldUseLoopAnchor`), and no recorder writes that field (only the
+   codec, copies and synthetic test recordings set it), so a loop draws a Relative section
+   from its body-fixed shadow, at the recorded place. The recorder also opens a Relative
+   section only against a vessel of its own tree, so an approach to another mission's
+   station is recorded Absolute (the committed `bdock-recorded` shape). Every leg of the
+   loop, the final approach included, therefore replays at the recorded station phase while
+   the live station is elsewhere. This is the rendezvous twin of the Mun desync. The fix is
+   todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
+   station's pass; see also WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 2. **Recorded phasing loiters poison the loop.** A recorded LKO resupply that loitered ~100
    parking revs before rendezvous (the player's own phase-matching) replays all ~100 revs
    every cycle (days of dead time per loop) AND makes joint faithful windows astronomically
@@ -144,7 +150,14 @@ Loop playback today resolves Relative sections through the live PID ONLY
 (`Recording.LoopAnchorVesselId`; an unresolvable anchor skips/retires the member via the
 engine's `loop-anchor-unloaded` / `unit-member-anchor-unloaded` paths). The recorded-anchor
 trajectory fallback (`TrackSection.anchorRecordingId`) exists only on non-loop paths. This
-milestone does NOT extend the recorded-anchor fallback to loops:
+milestone does NOT extend the recorded-anchor fallback to loops.
+
+What production does today (re-read 2026-12-10, todo LOOPED-DOCK-LIVE-STATION): the
+live-PID path runs only for a recording with `LoopAnchorVesselId != 0`
+(`GhostPlaybackLogic.ShouldUseLoopAnchor`), and no recorder sets that field, so for every
+real recording the loop positioner hides the Relative stretch as anchor-retired and the
+engine draws it from the section's body-fixed shadow: at the recorded place, not at the
+live station. The bullets below are the intended contract, which that todo builds:
 
 - The point of alignment is that the LIVE station is at its recorded-relative phase when
   the approach plays, which makes the live-PID contract MORE correct, not less.
@@ -166,7 +179,7 @@ milestone does NOT extend the recorded-anchor fallback to loops:
 - **Composition/mass change**: ignored for phasing. Phase alignment depends only on the
   anchor's orbit; a heavier or re-shaped station changes nothing in the constraint. The
   docked-approach VISUAL against a changed station is accepted (the recording is immutable;
-  rendering it against the live station is the existing contract).
+  rendering it against the live station is the intended contract, section 3.3).
 - **Player boosts the station mid-loop (within a cycle)**: the in-flight cycle finishes on
   the old schedule (units are rebuilt next build; the schedule snaps forward per the
   zero-drift scheduler's existing never-accumulate property). No special handling.

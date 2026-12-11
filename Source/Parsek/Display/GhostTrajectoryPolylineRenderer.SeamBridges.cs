@@ -79,9 +79,12 @@ namespace Parsek.Display
             // swap a segment's Kepler elements while keeping its UT span, and a UT-only key would then
             // serve stale wrong-aimed samples (the forward-arc cache keys on the re-aim window for the
             // same reason; sma+ecc discriminate the swapped geometry without plumbing the window index).
+            // The node longitude keys an R4b-turned copy of a looped ground-ending predicted tail
+            // (GhostPlaybackLogic.TurnMapTailSegment), so a turned and an unturned sample set of one
+            // conic never share an entry.
             string key = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "{0}|{1:F1}|{2:F1}|{3:F0}|{4:F6}|{5}", recordingId, seg.startUT, seg.endUT,
-                seg.semiMajorAxis, seg.eccentricity, tail ? "t" : "l");
+                "{0}|{1:F1}|{2:F1}|{3:F0}|{4:F6}|{5}|{6:F2}", recordingId, seg.startUT, seg.endUT,
+                seg.semiMajorAxis, seg.eccentricity, tail ? "t" : "l", seg.longitudeOfAscendingNode);
             double liveRotAngle = Planetarium.InverseRotAngle;
             if (bridgeConicSampleCache.TryGetValue(key, out var cached))
             {
