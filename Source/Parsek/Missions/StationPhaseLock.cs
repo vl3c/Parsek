@@ -230,10 +230,12 @@ namespace Parsek
             return -1;
         }
 
-        private static bool IsSameStation(uint pid, string guid, in StationMeetingCandidate dock)
+        // One station: the same pid whose guids do not conclusively differ, or two guids joined
+        // by an identity link row (an undock re-keys the station piece it leaves behind), the
+        // extraction's own anchor merge rule (MissionPeriodicity.IsSameAnchorIdentity).
+        internal static bool IsSameStation(uint pid, string guid, in StationMeetingCandidate dock)
         {
-            return dock.StationPid == pid
-                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(guid, dock.StationGuid);
+            return MissionPeriodicity.IsSameAnchorIdentity(pid, guid, dock.StationPid, dock.StationGuid);
         }
 
         /// <summary>

@@ -455,8 +455,17 @@ namespace Parsek
                 // (loaded and unloaded) by the delta so nothing catches up the jumped span.
                 ConverterJumpPolicy.Apply(t0, targetUT, "forward");
 
-                // Take vessels off rails
-                TakeVesselsOffRails(onRailsVessels);
+                // Place each vessel whose orbit provably holds to the new UT where that orbit
+                // is now, the way stock's PostOrbitSet places a teleported ship: no FixedUpdate
+                // runs between the clock move and an unpack in this frame, so a vessel unpacked
+                // without it keeps its pre-jump state and its orbit loses the jumped time.
+                ForwardJumpPlacement placement = PlaceOnRailsVesselsFromOrbit(onRailsVessels, targetUT);
+
+                // Then stock's PostOrbitSet tail for the placed ones (origin on the active
+                // vessel while packed, reference frame, unpack hold), and today's immediate
+                // off-rails for the kept ones (ForwardJumpStepsAfterPlacement).
+                RunForwardJumpStepsAfterPlacement(
+                    ForwardJumpStepsAfterPlacement(placement.Placed.Count), placement);
 
                 // Mirror normal time-warp exit after the clock has advanced naturally,
                 // preserving the jump target as the ledger cutoff.

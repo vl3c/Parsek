@@ -526,11 +526,16 @@ namespace Parsek
                     PhasingKnobInput knobInput = BuildPhasingKnobInput(
                         committed, memberIndices, ownerIndex, extraction, spanStartUT, spanEndUT,
                         bodyInfo, mission.Name);
+                    // A station-locked schedule keeps the launches the last build resolved while
+                    // they are still admissible under this build's reading (StationLaunchCommitment).
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             extraction.Constraints, extraction.Support, extraction.UT0, referenceUT,
                             bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
-                            extraction.LaunchBodyName, transitedBodyRotationMode, knobInput))
+                            extraction.LaunchBodyName, transitedBodyRotationMode, knobInput,
+                            StationLaunchCommitment.For(mission.Id, minSpacing)))
                     {
+                        if (sched.IsStationLocked)
+                            StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                         // minSpacing >= span guarantees sched.MinIntervalSeconds >= span; this gate is a
                         // defensive belt-and-suspenders that always passes for a built schedule.
                         if (sched.IsPendingNoLaunch)

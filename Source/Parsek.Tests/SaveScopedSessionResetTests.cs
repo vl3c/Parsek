@@ -496,6 +496,9 @@ namespace Parsek.Tests
             // ParsekScenario.OnLoad (every load, Cold included): the looped station dock's loop
             // cancel transition memory is dropped, so the first reading after the load seeds it.
             [typeof(StationLoopCancel)] = () => StationLoopCancel.ResetForLoad(),
+            // ParsekScenario.OnLoad (every load, Cold included): the looped station dock's launch
+            // commitment is dropped, so the first build after the load derives its schedule afresh.
+            [typeof(StationLaunchCommitment)] = () => StationLaunchCommitment.ResetForLoad(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).

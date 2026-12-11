@@ -1545,7 +1545,8 @@ namespace Parsek
             double minSpacingSeconds = 0.0,
             string launchBodyName = null,
             TransitedBodyRotationMode mode = TransitedBodyRotationMode.Tight,
-            PhasingKnobInput knobInput = null)
+            PhasingKnobInput knobInput = null,
+            IReadOnlyList<StationCommittedLaunch> committedLaunches = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1652,7 +1653,8 @@ namespace Parsek
 
             var candidate = new MissionRelaunchSchedule(
                 scheduleUT0, anchorPeriod, periods.ToArray(), tolerances.ToArray(), floorUT,
-                ScheduleLookaheadMultiples, minSpacingSeconds, knobConfig, stationLock);
+                ScheduleLookaheadMultiples, minSpacingSeconds, knobConfig, stationLock,
+                committedLaunches);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
                 return false; // could not resolve a first launch (degenerate)
 
@@ -2489,6 +2491,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when two resolved rendezvous anchors name one vessel: the same pid whose guids do
+        /// not conclusively differ (craft-baked pids are not launch-unique), or two guids joined
+        /// by an identity link row (<see cref="VesselLaunchIdentity.GuidsPositivelySameIdentity"/>:
+        /// an undock or a Parsek spawn re-keys a vessel that stays the same one, so the station
+        /// a ship docked to and the station piece it left behind are one anchor). Two unlinked
+        /// vessels stay two anchors. Pure apart from the installed link rule.
+        /// </summary>
+        internal static bool IsSameAnchorIdentity(uint pid, string guid, uint otherPid, string otherGuid)
+        {
+            if (otherPid == pid && !VesselLaunchIdentity.GuidsConclusivelyDiffer(guid, otherGuid))
+                return true;
+            return VesselLaunchIdentity.GuidsPositivelySameIdentity(guid, otherGuid);
+        }
+
+        /// <summary>
         /// M4a classifier (design note 5.2 / D7, self-partition revision from the 2026-06-11
         /// playtest): emits the VesselOrbital constraint for the SUPPORTED rendezvous shape -
         /// exactly ONE foreign same-parent closed-orbit vessel - or fails closed with a reason.
@@ -2570,8 +2587,7 @@ namespace Parsek
                     earliestUT = raw.EarliestUT;
                     compareRecordingId = candRecId;
                 }
-                else if (candPid == pid
-                    && !VesselLaunchIdentity.GuidsConclusivelyDiffer(recordedGuid, candGuid))
+                else if (IsSameAnchorIdentity(pid, recordedGuid, candPid, candGuid))
                 {
                     // Both directions of the same rendezvous (and any later re-rendezvous): keep
                     // the FIRST rendezvous UT and its comparison recording. The recId backfill
@@ -2580,12 +2596,34 @@ namespace Parsek
                     // recording is a valid drift-comparison source, and ComputeDriftAmberReason
                     // only compares when that recording has a segment COVERING earliestUT
                     // (otherwise null = no amber, the best available outcome when the earliest
-                    // entry carried no recording id).
+                    // entry carried no recording id). A station that undocked from the mission's
+                    // ship comes back under a fresh pid and guid joined to its old guid by a link
+                    // row; the earliest rendezvous's identity is the one kept, so the constraint
+                    // names the vessel the mission first met (the live lookup follows the link).
                     if (raw.EarliestUT < earliestUT)
                     {
                         earliestUT = raw.EarliestUT;
                         if (!string.IsNullOrEmpty(candRecId))
                             compareRecordingId = candRecId;
+                        if (candPid != pid && !string.IsNullOrEmpty(candGuid))
+                        {
+                            if (!SuppressLogging)
+                                ParsekLog.Verbose("MissionPeriodicity",
+                                    "vessel anchor merge: pid=" + pid.ToString(CultureInfo.InvariantCulture) +
+                                    " and pid=" + candPid.ToString(CultureInfo.InvariantCulture) +
+                                    " are one vessel through a link row; keeping the earlier pid=" +
+                                    candPid.ToString(CultureInfo.InvariantCulture));
+                            pid = candPid;
+                            recordedGuid = candGuid;
+                        }
+                    }
+                    else if (candPid != pid && !SuppressLogging)
+                    {
+                        ParsekLog.Verbose("MissionPeriodicity",
+                            "vessel anchor merge: pid=" + candPid.ToString(CultureInfo.InvariantCulture) +
+                            " and pid=" + pid.ToString(CultureInfo.InvariantCulture) +
+                            " are one vessel through a link row; keeping the earlier pid=" +
+                            pid.ToString(CultureInfo.InvariantCulture));
                     }
                     if (string.IsNullOrEmpty(compareRecordingId))
                         compareRecordingId = candRecId;
@@ -2996,6 +3034,18 @@ namespace Parsek
     }
 
     /// <summary>
+    /// One launch a station-locked schedule has resolved (todo LOOPED-DOCK-LIVE-STATION,
+    /// LSD-2 follow-up): its launch UT and the phasing knob's rev shift. A rebuild hands the
+    /// previous build's list back (<see cref="StationLaunchCommitment"/>), and the new schedule
+    /// keeps each launch, in order, while the station still admits it under the new reading.
+    /// </summary>
+    internal struct StationCommittedLaunch
+    {
+        public double LaunchUT;
+        public long ShiftRevs;
+    }
+
+    /// <summary>
     /// The station lock a <see cref="MissionRelaunchSchedule"/> solves with (todo
     /// LOOPED-DOCK-LIVE-STATION, step 3): built by <see cref="MissionPeriodicity.TryBuildRelaunchSchedule"/>
     /// only when a constraint is a locked station. Biases are relative to the anchor's own bias;
@@ -3066,6 +3116,17 @@ namespace Parsek
         private long tailScanK = -1;          // next k that search scans
         private bool tailPending;             // the last strict scan found no admissible launch
         private double noLaunchScannedUntilUT = double.NaN;
+        private long lastStrictShift;         // the rev shift d of the last strict-search pick
+
+        // Commitment (LSD-2 follow-up): the launches the previous build of this mission resolved
+        // (null = none), kept in order while each is still admissible under this build's reading,
+        // and the launches this schedule resolved (published for the next build). Once one is
+        // released (out of tolerance, off this schedule's grid, or before the search start) the
+        // rest are re-derived, since each later launch was spaced from the one before it.
+        private readonly IReadOnlyList<StationCommittedLaunch> committedLaunches;
+        private bool commitmentReleased;
+        private readonly List<StationCommittedLaunch> resolvedStationLaunches =
+            new List<StationCommittedLaunch>();
 
         /// <summary>The first scheduled relaunch UT (= the unit's phase anchor). NaN if none could
         /// be resolved (degenerate inputs), or, for a station-locked schedule, while no admissible
@@ -3074,6 +3135,14 @@ namespace Parsek
 
         /// <summary>True when the schedule carries a locked station (step 3).</summary>
         internal bool IsStationLocked => stationLock != null;
+
+        /// <summary>The launches this station-locked schedule has resolved so far, in order (it
+        /// grows as the schedule extends). The builder publishes it as the mission's commitment
+        /// (<see cref="StationLaunchCommitment"/>); empty for every other schedule.</summary>
+        internal List<StationCommittedLaunch> ResolvedStationLaunches => resolvedStationLaunches;
+
+        /// <summary>How many of the previous build's launches this schedule kept (diagnostic).</summary>
+        internal int CommittedLaunchesKept { get; private set; }
 
         /// <summary>True while a station-locked schedule has found no admissible first launch:
         /// "no launch scheduled yet". The scan resumes from <see cref="NoLaunchScannedUntilUT"/>
@@ -3134,9 +3203,13 @@ namespace Parsek
             double[] otherPeriods, double[] otherTolerances,
             double floorUT, int lookaheadMultiples, double minSpacingSeconds = 0.0,
             PhasingKnobConfig knobConfig = null,
-            StationLockScheduleInput stationLock = null)
+            StationLockScheduleInput stationLock = null,
+            IReadOnlyList<StationCommittedLaunch> committedLaunches = null)
         {
             this.stationLock = stationLock;
+            this.committedLaunches = stationLock != null && committedLaunches != null && committedLaunches.Count > 0
+                ? committedLaunches
+                : null;
             this.ut0 = ut0;
             this.anchorPeriod = anchorPeriod;
             this.otherPeriods = otherPeriods ?? System.Array.Empty<double>();
@@ -3249,7 +3322,7 @@ namespace Parsek
             bool within;
             if (stationLock != null)
             {
-                if (!ResolveLaunchStrict(kStart, horizonUT, out k, out resid, out within))
+                if (!ResolveStationLaunch(kStart, horizonUT, out k, out resid, out within))
                     return false;
             }
             else if (!ResolveLaunch(kStart, out k, out resid, out within))
@@ -3266,7 +3339,7 @@ namespace Parsek
         {
             if (!double.IsNaN(FirstLaunchUT))
                 return true;
-            if (!ResolveLaunchStrict(kFloorFirst, horizonUT, out long k0, out double r0, out bool w0))
+            if (!ResolveStationLaunch(kFloorFirst, horizonUT, out long k0, out double r0, out bool w0))
                 return false;
             launches.Add(ut0 + k0 * anchorPeriod);
             lastK = k0;
@@ -3274,6 +3347,140 @@ namespace Parsek
             FoldLaunchTolerance(r0, w0);
             return true;
         }
+
+        // A station-locked launch: the previous build's launch at this index while it is still
+        // admissible (the commitment), else the strict search. Records the pick for the next
+        // build either way.
+        private bool ResolveStationLaunch(
+            long kStart, double horizonUT, out long k, out double resid, out bool within)
+        {
+            long d;
+            if (TryKeepCommittedLaunch(kStart, out k, out d, out resid, out within))
+            {
+                tailStartK = -1;
+                tailScanK = -1;
+                tailPending = false;
+                noLaunchScannedUntilUT = double.NaN;
+                if (knob != null)
+                    timings.Add(BuildTimingEntry(d, resid, within));
+                stationLeftovers.Add(ComputeStationLeftoverSeconds(k, d));
+                CommittedLaunchesKept++;
+            }
+            else
+            {
+                if (!ResolveLaunchStrict(kStart, horizonUT, out k, out resid, out within))
+                    return false;
+                d = lastStrictShift;
+            }
+            resolvedStationLaunches.Add(new StationCommittedLaunch
+            {
+                LaunchUT = ut0 + k * anchorPeriod,
+                ShiftRevs = knob != null ? d : 0,
+            });
+            return true;
+        }
+
+        // The commitment: keeps the previous build's launch at this index when it lies on this
+        // schedule's anchor grid at or after kStart and the locked station is within its
+        // tolerance at its (k, d) under this build's reading, the strict search's own
+        // admissibility rule (the other constraints are scored as the search scores them: a
+        // launch the search took as its bounded-best stays one). A launch the previous build
+        // resolved is therefore never moved by a re-read that still admits it (a re-solve's
+        // first-fit could otherwise pick an earlier k, a smaller |d| at the same k, or another
+        // bounded-best, each of which moves a launch the player may already see); one the
+        // station no longer admits is released with the rest of the list.
+        private bool TryKeepCommittedLaunch(
+            long kStart, out long k, out long d, out double resid, out bool within)
+        {
+            k = -1;
+            d = 0;
+            resid = double.NaN;
+            within = false;
+            int index = launches.Count;
+            if (committedLaunches == null || commitmentReleased || index >= committedLaunches.Count)
+                return false;
+            StationCommittedLaunch pin = committedLaunches[index];
+            string why = EvaluateCommittedLaunch(pin, kStart, out k, out resid, out within);
+            var ic = CultureInfo.InvariantCulture;
+            if (why != null)
+            {
+                commitmentReleased = true;
+                if (!MissionPeriodicity.SuppressLogging)
+                    ParsekLog.Verbose("MissionPeriodicity",
+                        $"station lock commitment released: launch#{index.ToString(ic)} " +
+                        $"launchUT={pin.LaunchUT.ToString("F2", ic)} d={pin.ShiftRevs.ToString(ic)}: {why}; " +
+                        "this and every later launch are re-derived");
+                k = -1;
+                return false;
+            }
+            d = pin.ShiftRevs;
+            if (!MissionPeriodicity.SuppressLogging)
+                ParsekLog.VerboseRateLimited(
+                    "MissionPeriodicity",
+                    $"station-lock-kept.{ut0.ToString("R", ic)}.{anchorPeriod.ToString("R", ic)}",
+                    $"station lock window: launch#{index.ToString(ic)} k={k.ToString(ic)} " +
+                    $"d={d.ToString(ic)} residual={resid.ToString("F1", ic)}s kept (committed by the previous build)");
+            return true;
+        }
+
+        // Null when the committed launch is still admissible at (k, d) on this schedule, else
+        // the reason it is released.
+        private string EvaluateCommittedLaunch(
+            in StationCommittedLaunch pin, long kStart, out long k, out double resid, out bool within)
+        {
+            k = -1;
+            resid = double.NaN;
+            within = false;
+            var ic = CultureInfo.InvariantCulture;
+            if (double.IsNaN(pin.LaunchUT) || double.IsInfinity(pin.LaunchUT))
+                return "no launch UT";
+            double kReal = (pin.LaunchUT - ut0) / anchorPeriod;
+            if (double.IsNaN(kReal) || Math.Abs(kReal) > long.MaxValue / 4)
+                return "off the anchor grid";
+            long kPin = (long)Math.Round(kReal);
+            if (Math.Abs(ut0 + kPin * anchorPeriod - pin.LaunchUT) > CommittedLaunchGridSeconds)
+                return "off the anchor grid";
+            if (kPin < kStart)
+                return $"before the search start k={kStart.ToString(ic)}";
+            long dPin = pin.ShiftRevs;
+            if (knob == null ? dPin != 0 : (dPin < knob.ShiftMin || dPin > knob.ShiftMax))
+                return "rev shift outside the knob's range";
+            int stationOtherIndex = stationLock.StationGroup == StationScheduleGroup.Other
+                ? stationLock.StationIndex : -1;
+            int stationShiftIndex = stationLock.StationGroup == StationScheduleGroup.Shift
+                ? stationLock.StationIndex : -1;
+            bool found;
+            long foundK;
+            if (knob == null)
+            {
+                found = MissionPeriodicity.TryFindNextScheduleK(
+                    anchorPeriod, otherPeriods, otherTolerances,
+                    null, null, 0.0, 0, 0,
+                    kPin, 1,
+                    out foundK, out _, out resid, out within,
+                    stationLock.OtherBiases, null, stationOtherIndex, -1);
+            }
+            else
+            {
+                found = MissionPeriodicity.TryFindNextScheduleK(
+                    anchorPeriod, otherPeriods, otherTolerances,
+                    knob.ShiftPeriods, knob.ShiftTolerances,
+                    knob.PeriodSeconds, dPin, dPin,
+                    kPin, 1,
+                    out foundK, out _, out resid, out within,
+                    stationLock.OtherBiases, stationLock.ShiftBiases, stationOtherIndex, stationShiftIndex);
+            }
+            // found at kPin = the station is within its tolerance there (a one-k scan returns
+            // false when it is not); `within` (every constraint) is carried, not required.
+            if (!found || foundK != kPin)
+                return "station out of tolerance under the new reading";
+            k = kPin;
+            return null;
+        }
+
+        // A committed launch UT must sit on this schedule's grid to this precision (the schedule
+        // UT0 moves with a station anchor's bias; a launch off the grid is not this schedule's).
+        private const double CommittedLaunchGridSeconds = 1e-3;
 
         // The strict (station-locked) search for the launch after the cached tail, started at
         // kStart. A launch is admissible only when the locked station is within its tolerance;
@@ -3361,6 +3568,7 @@ namespace Parsek
             tailScanK = -1;
             tailPending = false;
             noLaunchScannedUntilUT = double.NaN;
+            lastStrictShift = d;
             if (knob != null)
                 timings.Add(BuildTimingEntry(d, resid, within));
             stationLeftovers.Add(ComputeStationLeftoverSeconds(k, d));

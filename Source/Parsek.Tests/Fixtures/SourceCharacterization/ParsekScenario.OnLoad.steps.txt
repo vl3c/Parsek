@@ -17,6 +17,7 @@ call ParsekScenario.DropHeldSaveAttemptEvents
 call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
+call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
@@ -196,6 +197,7 @@ call ParsekScenario.DropHeldSaveAttemptEvents
 call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
+call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
@@ -298,6 +300,7 @@ call ParsekScenario.DropHeldSaveAttemptEvents
 call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
+call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
@@ -465,6 +468,7 @@ call ParsekScenario.DropHeldSaveAttemptEvents
 call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
+call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
@@ -637,6 +641,7 @@ call ParsekScenario.DropHeldSaveAttemptEvents
 call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
+call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
@@ -821,6 +826,7 @@ call ParsekScenario.DropHeldSaveAttemptEvents
 call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
+call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
@@ -989,6 +995,7 @@ call ParsekScenario.DropHeldSaveAttemptEvents
 call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
+call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog

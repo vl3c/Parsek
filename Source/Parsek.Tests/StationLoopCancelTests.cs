@@ -36,6 +36,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = true;
             MissionPeriodicity.SuppressLogging = true;
             StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
@@ -47,6 +48,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = false;
             MissionPeriodicity.SuppressLogging = false;
             StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
@@ -522,6 +524,7 @@ namespace Parsek.Tests
             foreach (double delta in deltas)
             {
                 StationLockMemo.ResetForTesting();
+                StationLaunchCommitment.ResetForTesting();
                 StationLoopCancel.ResetForTesting();
                 logLines.Clear();
                 f.Source.Station = MovedStation(delta);

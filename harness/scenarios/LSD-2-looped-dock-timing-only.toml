@@ -31,13 +31,26 @@ tier = "operator"
 #     live station at the dock (`ghostToStation=` at most three integer digits);
 #   - the after-dock hide (Verbose, rate limited) of a member after the dock.
 # The leftover, the applied skew, the dock origin word (skewed-clock when the leftover is
-# positive, window-end otherwise) and every number are read from the first flight.
+# positive, window-end otherwise) and every number are read from the flight.
 #
-# TIMING SEEDS (calibration, never flown): the loop's relaunch maps the span start (about
-# UT 391.07) onto `slp.relaunchUt`, so the dock lands near relaunchUt + 8558. The warp
-# runs at 100x (ghosts hidden above the warp hide rate) to relaunchUt + 8100, then at 10x
-# (ghosts drawn) through the dock to relaunchUt + 8640. Re-derive both from the first
-# flight's `startloopplayback complete` and `dock reached` lines.
+# TIMING (re-pinned 2026-12-11 from the first flight of 874219eba, which stopped one parking
+# rev short, and the headless walk LoopedDockLoiterExtensionTests over this fixture). The
+# station-locked launch keeps extra parking revs: launch#0 is k=3 d=9, so the phasing knob
+# plays the chaser's last parking rev (recorded [5225.93, 7141.79), T_park 1915.86 s) nine
+# more times (extension 9 x 1915.86 = 17242.73 s). That wait is intended: the lock's
+# leftover counts it, and the ghost meets the live station on time (its phase against the
+# ghost at the skewed dock is 0.00 s headless). From the wrapped rev on, the loop clock runs
+# whole revs behind relaunchUt + (recorded UT - 391.07): the flight's stop at +8640 read
+# loopUT 7114.09, one rev into the extension. On the launch's timeline (relaunchUt = the
+# `slp` launch):
+#   lead starts      +0 .. +177   (rampStart 391.07 headless, 568.23 in the flight)
+#   dock (recorded 8949.27)  +8558.20 + 17242.73 = +25800.93 unskewed; the timing-only skew
+#                    docks it the leftover earlier (3.34 s headless, 3.82 s in the flight):
+#                    about +25797.1 .. +25797.6
+#   after-dock members (8949.27 .. span end 8951.55)  +25800.93 .. +25803.21
+# Warps: two legs at up to 100x (ghosts hidden) to +12900 and +25770 (each under 260 s of
+# wall time at the 50x the station's altitude may clamp it to), then 10x (ghosts drawn)
+# from 27 s before the dock to +25810, 6.8 s past the last after-dock member.
 #
 # READ-ONLY on the fixture: the lane runs on the harness's throwaway staged copy and no
 # fixture is harvested from it.
@@ -45,7 +58,8 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: LSD-0 loops the same tree but only reads the build line (no warp); this lane
 #     needs the cycle flown through the dock, so it is its own spec.
-#   2 waits: explicit-UT WarpToUT only. 3 dwells: none. 4 burns: none. 5 coasts: none.
+#   2 waits: explicit-UT WarpToUT only, the coast split in two legs to keep each under
+#     its budget. 3 dwells: none. 4 burns: none. 5 coasts: none.
 #   6 fail fast: `[retry] policy = "none"` until the first green flight.
 #   7 count: a floor only (the lane records nothing of its own).
 #   8 tier: operator by the calibration discipline until the first green flight.
@@ -73,9 +87,11 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "8c677bba0ec04e558c6ebec4ad8c3c9f", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "8c677bba0ec04e558c6ebec4ad8c3c9f" }, label = "slp", expect = "OK", budget = 300 },
 
-  # The long coast at 100x (ghosts hidden), then the approach and the dock at 10x.
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8100}", maxRate = "100" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8640}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # The coast through the nine extra parking revs at up to 100x (ghosts hidden), then the
+  # dock (about +25797.4) and the after-dock members (+25800.93 .. +25803.21) at 10x.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+12900}", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25770}", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25810}", maxRate = "10" }, expect = "OK", budget = 120 },
 
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -106,8 +122,9 @@ forbidden = [
 ]
 
 [runtime]
-# A 300 s cold load, the loop fast-forward and two warps (about 8,600 s of game time).
-budgetSeconds = 1200
+# A 300 s cold load, the loop fast-forward and three warps (about 25,800 s of game time,
+# up to about 520 s of wall time at 50x).
+budgetSeconds = 1500
 
 [retry]
 policy = "none"

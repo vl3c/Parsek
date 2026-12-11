@@ -31,7 +31,9 @@ namespace Parsek
             // and dedup key from the previous set is meaningless - carrying them across would
             // silently suppress whatever marker now sits at those indices for the rest of the loop
             // cycle. The host re-pushes the SAME reference every frame between rebuilds, so this is
-            // one reference compare per frame and a clear only on an actual rebuild.
+            // one reference compare per frame and a clear only on an actual rebuild. The station
+            // approach runtime is keyed by the carrier's recording id, not an index, so it is kept
+            // for a carrier whose approach the new set draws the same way.
             if (!ReferenceEquals(previous, currentLoopUnits))
             {
                 if (seamMarkerRuntime.TrackedMemberCount > 0)
@@ -40,7 +42,7 @@ namespace Parsek
                         + seamMarkerRuntime.TrackedMemberCount.ToString(CultureInfo.InvariantCulture)
                         + " member(s)");
                 seamMarkerRuntime.Reset();
-                ResetStationApproachRuntime();
+                RetainStationApproachRuntime(previous, currentLoopUnits);
             }
         }
 
