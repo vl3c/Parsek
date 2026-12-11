@@ -651,42 +651,342 @@ namespace Parsek.Tests
                 && l.Contains("station launch commitment cleared on load: missions=1"));
         }
 
-        [Fact]
-        public void ForwardJump_PlacesOnlyVesselsOnAnOrbitThatHolds()
+        // Kerbin as KSP 1.12.5 builds it (radius 600 km, atmosphere 70 km, rotating frame
+        // below 100 km, SOI 84,159,286 m) with the Mun (orbit radius 12,000 km, SOI 2,429,559 m)
+        // and Minmus (orbit radius 47,000 km, SOI 2,247,428 m).
+        private const double KerbinRadius = 600000.0;
+        private const double KerbinSoi = 84159286.0;
+        private const double TargetUt = 65024.35;
+
+        private static readonly ForwardJumpChildBand[] KerbinMoons =
         {
-            // An orbiting vessel above the air is placed; a landed one (IDLE), one still under
-            // physics (TRACK_Phys) and one whose orbit dips into the air or the ground keep
-            // their place, as before the fix.
-            const OrbitDriver.UpdateMode Rails = OrbitDriver.UpdateMode.UPDATE;
-            Assert.True(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(Rails, 116000.0, true, 70000.0));
-            Assert.True(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(Rails, 5000.0, false, 0.0));
-            Assert.False(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(
-                OrbitDriver.UpdateMode.IDLE, 116000.0, true, 70000.0));
-            Assert.False(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(
-                OrbitDriver.UpdateMode.TRACK_Phys, 116000.0, true, 70000.0));
-            Assert.False(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(Rails, 40000.0, true, 70000.0));
-            Assert.False(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(Rails, 70000.0, true, 70000.0));
-            Assert.False(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(Rails, -300000.0, false, 0.0));
-            Assert.False(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(Rails, double.NaN, true, 70000.0));
-            Assert.False(TimeJumpManager.ShouldPlaceFromOrbitAfterForwardJump(Rails, 116000.0, true, double.NaN));
+            TimeJumpManager.BuildForwardJumpChildBand("Mun", 12000000.0, 12000000.0, 2429559.0),
+            TimeJumpManager.BuildForwardJumpChildBand("Minmus", 47000000.0, 47000000.0, 2247428.0),
+        };
+
+        /// <summary>LSD-2's station in bdock-recorded: Pe 102.1 km, Ap 117.2 km, not active,
+        /// no patched conic solver (stock attaches one to the active vessel only).</summary>
+        private static ForwardJumpOrbitFacts StationFacts()
+        {
+            double peR = KerbinRadius + 102143.9;
+            double apR = KerbinRadius + 117207.4;
+            return new ForwardJumpOrbitFacts
+            {
+                Mode = OrbitDriver.UpdateMode.UPDATE,
+                IsActiveVessel = false,
+                Eccentricity = (apR - peR) / (apR + peR),
+                PeriapsisRadius = peR,
+                ApoapsisRadius = apR,
+                BodyRadius = KerbinRadius,
+                BodyHasAtmosphere = true,
+                AtmosphereDepth = 70000.0,
+                BodyRotates = true,
+                RotatingFrameThresholdAltitude = 100000.0,
+                RotatingFrameActive = false,
+                SphereOfInfluence = KerbinSoi,
+                HasPatchSolver = false,
+                PatchEndTransition = Orbit.PatchTransitionType.INITIAL,
+                PatchEndUT = 0.0,
+                TargetUT = TargetUt,
+                ChildBands = KerbinMoons,
+            };
+        }
+
+        /// <summary>A vessel in a Mun-crossing orbit (Pe 200 km, Ap 11,000 km): its radius range
+        /// reaches the Mun's SOI band.</summary>
+        private static ForwardJumpOrbitFacts MunCrossingFacts()
+        {
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.PeriapsisRadius = KerbinRadius + 200000.0;
+            f.ApoapsisRadius = 11000000.0;
+            f.Eccentricity = (f.ApoapsisRadius - f.PeriapsisRadius) / (f.ApoapsisRadius + f.PeriapsisRadius);
+            return f;
+        }
+
+        private static ForwardJumpPlacementVerdict Decide(ForwardJumpOrbitFacts f)
+            => TimeJumpManager.DecideForwardJumpPlacement(f, out _);
+
+        [Fact]
+        public void ForwardJump_LsdTwoStation_IsPlaced()
+        {
+            // The LSD-2 station: elliptic, inside Kerbin's SOI, above the air, out of reach of
+            // both moons. It has no patched conic solver, so the moon bands alone prove it.
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(StationFacts()));
         }
 
         [Fact]
-        public void ForwardJump_PlacesVesselsOnTheirOrbitsBetweenTheClockMoveAndOffRails()
+        public void ForwardJump_LandedOrUnderPhysics_IsKept()
         {
-            // No FixedUpdate runs between SetUniversalTime and GoOffRails inside the jump, so the
-            // placement must sit between them, or a loaded vessel unpacks at its pre-jump
-            // position and its orbit loses the jumped time (LSD-2's station, bias -148.39 s).
-            string src = File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers", "TimeJumpManager.cs"));
-            int start = src.IndexOf("internal static void ExecuteForwardJump(", StringComparison.Ordinal);
-            Assert.True(start >= 0);
-            int end = src.IndexOf("\n        }\n", start, StringComparison.Ordinal);
-            string body = src.Substring(start, end - start);
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.Mode = OrbitDriver.UpdateMode.IDLE;
+            Assert.Equal(ForwardJumpPlacementVerdict.NotOrbiting, Decide(f));
+            f.Mode = OrbitDriver.UpdateMode.TRACK_Phys;
+            Assert.Equal(ForwardJumpPlacementVerdict.NotOrbiting, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_Hyperbolic_IsKept()
+        {
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.Eccentricity = 1.2;
+            f.ApoapsisRadius = -2.0e6; // a hyperbola's ApR is negative
+            Assert.Equal(ForwardJumpPlacementVerdict.NotElliptic, Decide(f));
+            f.Eccentricity = 1.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.NotElliptic, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_ApoapsisBeyondTheSoi_IsKept()
+        {
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.ApoapsisRadius = KerbinSoi + 1000.0;
+            f.Eccentricity = 0.98;
+            Assert.Equal(ForwardJumpPlacementVerdict.LeavesSoi, Decide(f));
+            f.ApoapsisRadius = KerbinSoi;
+            Assert.Equal(ForwardJumpPlacementVerdict.LeavesSoi, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_EscapeOrEncounterPatchEndingBeforeTheTarget_IsKept()
+        {
+            // The active vessel's solver says its patch ends before the target: never placed,
+            // whatever the geometry says.
+            foreach (Orbit.PatchTransitionType t in new[]
+            {
+                Orbit.PatchTransitionType.ESCAPE,
+                Orbit.PatchTransitionType.ENCOUNTER,
+                Orbit.PatchTransitionType.IMPACT,
+            })
+            {
+                ForwardJumpOrbitFacts f = StationFacts();
+                f.HasPatchSolver = true;
+                f.PatchEndTransition = t;
+                f.PatchEndUT = TargetUt - 100.0;
+                Assert.Equal(ForwardJumpPlacementVerdict.PatchEndsBeforeTarget, Decide(f));
+            }
+            ForwardJumpOrbitFacts mun = MunCrossingFacts();
+            mun.HasPatchSolver = true;
+            mun.PatchEndTransition = Orbit.PatchTransitionType.ENCOUNTER;
+            mun.PatchEndUT = TargetUt - 1.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.PatchEndsBeforeTarget, Decide(mun));
+        }
+
+        [Fact]
+        public void ForwardJump_EncounterPatchEndingAfterTheTarget_IsPlaced()
+        {
+            ForwardJumpOrbitFacts f = MunCrossingFacts();
+            f.HasPatchSolver = true;
+            f.PatchEndTransition = Orbit.PatchTransitionType.ENCOUNTER;
+            f.PatchEndUT = TargetUt + 500.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+            f.PatchEndUT = TargetUt;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_MoonCrossingOrbit_NeedsAPatchThatReachesTheTarget()
+        {
+            // No solver (a non-active vessel): the band crossing alone keeps it.
+            ForwardJumpOrbitFacts f = MunCrossingFacts();
+            Assert.Equal(ForwardJumpPlacementVerdict.MayMeetChildBody, Decide(f));
+            // A FINAL patch proves one period only (EndUT = StartUT + period).
+            f.HasPatchSolver = true;
+            f.PatchEndTransition = Orbit.PatchTransitionType.FINAL;
+            f.PatchEndUT = TargetUt - 30000.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.MayMeetChildBody, Decide(f));
+            f.PatchEndUT = TargetUt + 10.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+            // A maneuver node ends the computed patch; the conic past it is unknown.
+            f.PatchEndTransition = Orbit.PatchTransitionType.MANEUVER;
+            f.PatchEndUT = TargetUt - 10.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.MayMeetChildBody, Decide(f));
+            // A solver that never computed the patch (INITIAL) proves nothing.
+            f.PatchEndTransition = Orbit.PatchTransitionType.INITIAL;
+            f.PatchEndUT = TargetUt + 10.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.MayMeetChildBody, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_ManeuverOrFinalPatch_OnAnOrbitClearOfTheMoons_IsPlaced()
+        {
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.HasPatchSolver = true;
+            f.PatchEndTransition = Orbit.PatchTransitionType.MANEUVER;
+            f.PatchEndUT = TargetUt - 1000.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+            f.PatchEndTransition = Orbit.PatchTransitionType.FINAL;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_SubOrbitalOrInTheAtmosphere_IsKept()
+        {
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.PeriapsisRadius = KerbinRadius + 40000.0; // dips into the air
+            Assert.Equal(ForwardJumpPlacementVerdict.IntoAirOrGround, Decide(f));
+            f.PeriapsisRadius = KerbinRadius + 70000.0; // exactly at the top
+            Assert.Equal(ForwardJumpPlacementVerdict.IntoAirOrGround, Decide(f));
+            f.PeriapsisRadius = KerbinRadius - 300000.0; // sub-orbital
+            Assert.Equal(ForwardJumpPlacementVerdict.IntoAirOrGround, Decide(f));
+            // An airless body: the surface is the floor.
+            f.BodyHasAtmosphere = false;
+            f.AtmosphereDepth = 0.0;
+            f.BodyRotates = false;
+            f.PeriapsisRadius = KerbinRadius - 1.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.IntoAirOrGround, Decide(f));
+            f.PeriapsisRadius = KerbinRadius + 5000.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_RotatingFrame_IsKept()
+        {
+            // A rotating frame active now (Zup follows the clock only at the next CBUpdate).
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.RotatingFrameActive = true;
+            Assert.Equal(ForwardJumpPlacementVerdict.RotatingFrame, Decide(f));
+            // The active vessel on an 85 km orbit: the frame check after the placement could
+            // switch into the rotating frame, so it is kept.
+            f = StationFacts();
+            f.IsActiveVessel = true;
+            f.PeriapsisRadius = KerbinRadius + 85000.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.RotatingFrame, Decide(f));
+            // A non-active vessel on the same orbit does not move the frame.
+            f.IsActiveVessel = false;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+            // The active station itself (Pe 102.1 km) stays above Kerbin's 100 km threshold.
+            f = StationFacts();
+            f.IsActiveVessel = true;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+            // A body that does not rotate has no rotating frame.
+            f.BodyRotates = false;
+            f.PeriapsisRadius = KerbinRadius + 85000.0;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_NonFiniteFacts_AreKept()
+        {
+            ForwardJumpOrbitFacts f = StationFacts();
+            f.PeriapsisRadius = double.NaN;
+            Assert.Equal(ForwardJumpPlacementVerdict.NonFinite, Decide(f));
+            f = StationFacts();
+            f.AtmosphereDepth = double.NaN;
+            Assert.Equal(ForwardJumpPlacementVerdict.NonFinite, Decide(f));
+            f = StationFacts();
+            f.Eccentricity = double.NaN;
+            Assert.Equal(ForwardJumpPlacementVerdict.NonFinite, Decide(f));
+            f = StationFacts();
+            f.SphereOfInfluence = double.NaN;
+            Assert.Equal(ForwardJumpPlacementVerdict.NonFinite, Decide(f));
+            // The Sun's SOI is infinite: no escape.
+            f = StationFacts();
+            f.SphereOfInfluence = double.PositiveInfinity;
+            Assert.Equal(ForwardJumpPlacementVerdict.Place, Decide(f));
+            // A moon band that cannot be read fails closed.
+            f = StationFacts();
+            f.ChildBands = new[] { new ForwardJumpChildBand { Name = "X", MinRadius = double.NaN, MaxRadius = double.NaN } };
+            Assert.Equal(ForwardJumpPlacementVerdict.MayMeetChildBody, Decide(f));
+        }
+
+        [Fact]
+        public void ForwardJump_StepsWithNothingPlaced_AreTodaysOffRailsOnly()
+        {
+            Assert.Equal(new[] { ForwardJumpStep.TakeKeptVesselsOffRails },
+                TimeJumpManager.ForwardJumpStepsAfterPlacement(0));
+        }
+
+        [Fact]
+        public void ForwardJump_StepsWithAVesselPlaced_FollowStocksPostOrbitSet()
+        {
+            // FlightGlobals.PostOrbitSet (decompiled, KSP 1.12.5): updateFromParameters;
+            // CollisionEnhancer.bypass; FloatingOrigin.SetOffset(active); CheckReferenceFrame;
+            // HoldVesselUnpack(10); IgnoreGForces(20) / IgnoreSpeed(20). No GoOffRails for a
+            // placed vessel: stock unpacks it after the hold.
+            Assert.Equal(new[]
+            {
+                ForwardJumpStep.TakeKeptVesselsOffRails,
+                ForwardJumpStep.OriginOnActiveVessel,
+                ForwardJumpStep.CheckReferenceFrame,
+                ForwardJumpStep.HoldVesselUnpack,
+                ForwardJumpStep.IgnoreGForcesOnPlaced,
+            }, TimeJumpManager.ForwardJumpStepsAfterPlacement(1));
+            Assert.Equal(10, TimeJumpManager.ForwardJumpUnpackHoldFixedUpdates);
+            Assert.Equal(20, TimeJumpManager.ForwardJumpIgnoreGForceFrames);
+        }
+
+        [Fact]
+        public void ForwardJump_PlacesBetweenTheClockMoveAndTheStepPlan()
+        {
+            // No FixedUpdate runs inside the jump, so the placement must follow the clock move
+            // and precede every unpack step (LSD-2's station, bias -148.39 s).
+            string body = SourceMethodBody(
+                Path.Combine("Controllers", "TimeJumpManager.cs"), "internal static void ExecuteForwardJump(");
             int setUt = body.IndexOf("Planetarium.SetUniversalTime(targetUT);", StringComparison.Ordinal);
-            int place = body.IndexOf("PlaceOnRailsVesselsFromOrbit(onRailsVessels);", StringComparison.Ordinal);
-            int offRails = body.IndexOf("TakeVesselsOffRails(onRailsVessels);", StringComparison.Ordinal);
-            Assert.True(setUt >= 0 && place >= 0 && offRails >= 0, "the jump's three steps are present");
-            Assert.True(setUt < place && place < offRails, "placement runs after the clock moves and before off-rails");
+            int place = body.IndexOf("PlaceOnRailsVesselsFromOrbit(onRailsVessels, targetUT);", StringComparison.Ordinal);
+            int plan = body.IndexOf("ForwardJumpStepsAfterPlacement(placement.Placed.Count)", StringComparison.Ordinal);
+            int run = body.IndexOf("RunForwardJumpStepsAfterPlacement(", StringComparison.Ordinal);
+            Assert.True(setUt >= 0 && place >= 0 && plan >= 0 && run >= 0, "the jump's steps are present");
+            Assert.True(setUt < place && place < run, "placement runs after the clock moves and before the step plan");
+            Assert.True(body.IndexOf("TakeVesselsOffRails(", StringComparison.Ordinal) < 0,
+                "the jump unpacks only through the step plan");
+            Assert.True(body.IndexOf(".GoOffRails(", StringComparison.Ordinal) < 0,
+                "the jump unpacks only through the step plan");
+        }
+
+        [Fact]
+        public void ForwardJump_StepRunner_MapsEachStepToItsStockCall()
+        {
+            string body = SourceMethodBody(
+                Path.Combine("Controllers", "TimeJumpManager.ForwardJumpPlacement.cs"),
+                "private static void RunForwardJumpStepsAfterPlacement(");
+            AssertCaseCalls(body, "ForwardJumpStep.TakeKeptVesselsOffRails", "TakeVesselsOffRails(placement.Kept);");
+            AssertCaseCalls(body, "ForwardJumpStep.OriginOnActiveVessel", "CollisionEnhancer.bypass = true;");
+            AssertCaseCalls(body, "ForwardJumpStep.OriginOnActiveVessel", "FloatingOrigin.SetOffset(active.transform.position);");
+            AssertCaseCalls(body, "ForwardJumpStep.CheckReferenceFrame", "OrbitPhysicsManager.CheckReferenceFrame();");
+            AssertCaseCalls(body, "ForwardJumpStep.HoldVesselUnpack",
+                "OrbitPhysicsManager.HoldVesselUnpack(ForwardJumpUnpackHoldFixedUpdates);");
+            AssertCaseCalls(body, "ForwardJumpStep.IgnoreGForcesOnPlaced", "v.IgnoreGForces(ForwardJumpIgnoreGForceFrames);");
+            AssertCaseCalls(body, "ForwardJumpStep.IgnoreGForcesOnPlaced", "v.IgnoreSpeed(ForwardJumpIgnoreGForceFrames);");
+            int bypass = body.IndexOf("CollisionEnhancer.bypass = true;", StringComparison.Ordinal);
+            int offset = body.IndexOf("FloatingOrigin.SetOffset(", StringComparison.Ordinal);
+            Assert.True(bypass < offset, "stock sets the collision bypass before the origin shift");
+
+            // The placement itself is stock's updateFromParameters, never UpdateOrbit (whose
+            // dominant-body check reads body positions the jump frame has not moved yet).
+            string place = SourceMethodBody(
+                Path.Combine("Controllers", "TimeJumpManager.ForwardJumpPlacement.cs"),
+                "private static ForwardJumpPlacement PlaceOnRailsVesselsFromOrbit(");
+            Assert.Contains("v.orbitDriver.updateFromParameters();", place);
+            Assert.DoesNotContain("UpdateOrbit(", place);
+            Assert.Contains("DecideForwardJumpPlacement(facts, out string detail)", place);
+        }
+
+        private static void AssertCaseCalls(string body, string caseLabel, string call)
+        {
+            int c = body.IndexOf("case " + caseLabel + ":", StringComparison.Ordinal);
+            Assert.True(c >= 0, "missing " + caseLabel);
+            int next = body.IndexOf("case ForwardJumpStep.", c + 1, StringComparison.Ordinal);
+            if (next < 0) next = body.Length;
+            int at = body.IndexOf(call, c, StringComparison.Ordinal);
+            Assert.True(at > c && at < next, caseLabel + " no longer runs " + call);
+        }
+
+        private static string SourceMethodBody(string relPath, string signature)
+        {
+            string src = SourceScanText.StripCSharpComments(
+                File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", relPath)).Replace("\r\n", "\n"));
+            int start = src.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, "signature not found: " + signature);
+            int open = src.IndexOf('{', start);
+            int depth = 0;
+            for (int i = open; i < src.Length; i++)
+            {
+                if (src[i] == '{') depth++;
+                else if (src[i] == '}' && --depth == 0)
+                    return src.Substring(open, i - open + 1);
+            }
+            throw new InvalidOperationException("unbalanced braces after " + signature);
         }
 
     }

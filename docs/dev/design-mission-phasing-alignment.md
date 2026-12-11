@@ -485,13 +485,43 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   at the new UT, its phase set back by the jumped time modulo the period: the LSD-2 station
   read `bias=-148.39s` after a jump of about 56071 s, from the loop start at 8953.09 to about
   15 s before the launch (56071 mod 1997.25 is about 148 s), which moved the launch the jump had targeted (k=3 d=9 at
-  65039.35) to the next window (k=4 d=2 at 86588.77). The jump now runs the on-rails step
-  (`OrbitDriver.UpdateOrbit`, what one on-rails FixedUpdate does) for every loaded vessel in
-  OrbitDriver UPDATE mode whose periapsis clears the atmosphere (an airless body: the
-  surface) before taking it off rails; a landed vessel, and one whose orbit dips into the air
-  or the ground, keeps its place as before (its Keplerian place after the jump could be inside
-  the planet). A loaded station's token carries no bias, so that re-phase showed only at the
-  next pack (the warp), not at the jump.
+  65039.35) to the next window (k=4 d=2 at 86588.77). The jump now places, between the clock
+  move and any unpack, every vessel it put on rails whose current conic provably holds through
+  the target UT (`TimeJumpManager.DecideForwardJumpPlacement`, pure): OrbitDriver UPDATE mode
+  (a landed or splashed vessel is IDLE); elliptic with the apoapsis inside the reference body's
+  sphere of influence; periapsis above the atmosphere (airless: the surface); no rotating
+  reference frame active, and, for the active vessel, a periapsis above its body's
+  rotating-frame threshold (`inverseRotThresholdAltitude`, 100 km on Kerbin); and no possible
+  encounter, proven either by the orbit's radius range [PeR, ApR] missing every moon's
+  sphere-of-influence band [moon PeR - SOI, moon ApR + SOI] (a moon on its fixed conic can then
+  never come within its SOI of the vessel, at any UT), or by the vessel's own computed patch
+  reaching the target UT; a computed patch that ends in an encounter, escape or impact before
+  the target refuses. The rotating frame is excluded because `Planetarium.Zup` follows the
+  clock there only at the next `CelestialBody.CBUpdate` (decompiled: `InverseRotAngle =
+  (rotationAngle - directRotAngle) % 360`), so a placement in the jump frame would read a stale
+  frame; stock's own orbit set clears the rotating frame first (`PrepForOrbitSet`'s
+  `clearInverseRotation`), which a jump cannot do without changing the frame of every vessel
+  it keeps. The patch fields are not enough on their own: stock attaches a patched conic
+  solver to the active vessel only (`Vessel.MakeActive` -> `AttachPatchedConicsSolver`, and
+  only once patched conics are unlocked), so a non-active station has no computed patch, and a
+  FINAL patch proves one period only (`EndUT = StartUT + period`). The placement is stock's
+  `OrbitDriver.updateFromParameters` (not `UpdateOrbit`, whose dominant-body check reads body
+  positions the jump frame has not moved yet). Then the jump follows stock's teleport tail,
+  `FlightGlobals.PostOrbitSet` (decompiled): `updateFromParameters()`, `CollisionEnhancer.bypass
+  = true`, `FloatingOrigin.SetOffset(ActiveVessel.transform.position)` while everything is
+  packed, `OrbitPhysicsManager.CheckReferenceFrame()`, `OrbitPhysicsManager.HoldVesselUnpack(10)`,
+  then `IgnoreGForces(20)` / `IgnoreSpeed(20)` on each placed vessel (the SOI-changed event of
+  `PostOrbitSet` never applies: the gate keeps the body). A placed vessel is not taken off
+  rails by the jump: stock's `OrbitPhysicsManager.LateUpdate` unpacks it once the hold expires
+  and it is in range of the active vessel, near the moved origin, so no part is unpacked up to
+  twice the semi-major axis from the origin and rounded to float spacing. A kept vessel goes
+  off rails at once, as before, ahead of the origin step (`ForwardJumpStepsAfterPlacement`,
+  pure, pins the order); with nothing placed the jump is exactly as before. One Verbose line per
+  vessel (`Forward jump: placed pid=...` or `kept pid=... reason=...`), one summary, the origin
+  and hold lines. A loaded station's token carries no bias, so that re-phase showed only at the
+  next pack (the warp), not at the jump. Open: the timing change (a placed vessel unpacks about
+  10 physics ticks after the jump instead of in its frame) is unit-tested by its step order
+  only; a low orbit in the rotating frame (under 100 km on Kerbin) keeps the old re-phase.
 - **What it does not change.** Missions with no station, whose station does not match, or
   that meet two or more different vessels outside them, build exactly as before; the
   Missions window's display extraction (basis label, drift amber) has no live source and
