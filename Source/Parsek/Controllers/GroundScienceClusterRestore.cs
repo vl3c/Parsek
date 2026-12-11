@@ -167,8 +167,7 @@ namespace Parsek
             }
 
             int total = GroundScienceClusterCopy.ClusterPartIds(stored).Count;
-            ConfigNode remapped = GroundScienceClusterCopy.RemapScienceClusterNode(
-                stored, ResolvePartPid, ResolveVesselGuid, nowUT, out int kept, out int dropped);
+            ConfigNode remapped = RemapStored(stored, nowUT, WorldHasPartCore, out int kept, out int dropped);
             if (remapped == null)
             {
                 ParsekLog.Info(Tag, string.Format(ic,
@@ -212,16 +211,47 @@ namespace Parsek
             return merge ? ClusterRestoreOutcome.Merged : ClusterRestoreOutcome.Registered;
         }
 
-        private static uint? ResolvePartPid(uint oldPid)
+        /// <summary>
+        /// A stored cluster made ready for the world now: every id resolved through
+        /// <see cref="ResolvePartPid"/> and <see cref="ResolveVesselGuid"/>
+        /// (<see cref="GroundScienceClusterCopy.RemapScienceClusterNode"/>).
+        /// <paramref name="worldHas"/> answers whether a part id is in the world.
+        /// </summary>
+        internal static ConfigNode RemapStored(
+            ConfigNode stored, double nowUT, Func<uint, bool> worldHas, out int kept, out int dropped)
         {
-            uint candidate = partPidMap.TryGetValue(oldPid, out uint mapped) ? mapped : oldPid;
-            return WorldHasPartCore(candidate) ? candidate : (uint?)null;
+            return GroundScienceClusterCopy.RemapScienceClusterNode(
+                stored, oldPid => ResolvePartPid(oldPid, worldHas), ResolveVesselGuid, nowUT, out kept, out dropped);
+        }
+
+        /// <summary>
+        /// The id a stored (recorded) part id has in the world now: the id this load's spawn
+        /// gave it, else the id itself; and for a part this load did not spawn, the live id a
+        /// pre-rewind Parsek spawn gave it (a station part spawned before the rewind point stays
+        /// in the restored world under that id). Null when none is in the world.
+        /// </summary>
+        internal static uint? ResolvePartPid(uint oldPid, Func<uint, bool> worldHas)
+        {
+            if (worldHas == null)
+                return null;
+            bool spawnedNow = partPidMap.TryGetValue(oldPid, out uint mapped);
+            uint candidate = spawnedNow ? mapped : oldPid;
+            if (worldHas(candidate))
+                return candidate;
+            if (!spawnedNow && PreRewindWorldCapture.TryGetLivePartForRecorded(oldPid, out uint livePid)
+                && livePid != 0 && worldHas(livePid))
+                return livePid;
+            return null;
         }
 
         private static string ResolveVesselGuid(string oldGuidText)
         {
-            if (Guid.TryParse(oldGuidText ?? "", out Guid oldGuid) && vesselGuidMap.TryGetValue(oldGuid, out Guid newGuid))
+            if (!Guid.TryParse(oldGuidText ?? "", out Guid oldGuid))
+                return null;
+            if (vesselGuidMap.TryGetValue(oldGuid, out Guid newGuid))
                 return newGuid.ToString();
+            if (PreRewindWorldCapture.TryGetLiveGuidForRecorded(oldGuid, out Guid liveGuid) && liveGuid != Guid.Empty)
+                return liveGuid.ToString();
             return null;
         }
 

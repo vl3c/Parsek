@@ -286,6 +286,9 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                if (v.LiveVessel != null)
+                    ParsekRemovalContractGuard.OnRemovalFailed(
+                        v.LiveVessel, v.LiveVessel.state == Vessel.State.DEAD, pid, "Re-Fly strip");
                 ParsekLog.Warn(Tag,
                     $"Strip Die() threw for v={pid} name='{v.VesselName}': {ex.Message}");
             }

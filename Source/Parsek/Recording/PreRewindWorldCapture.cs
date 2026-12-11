@@ -21,6 +21,10 @@ namespace Parsek
 
         private static Dictionary<uint, ConfigNode> clusters;
         private static Dictionary<string, ConfigNode> kerbals;
+        // Recorded snapshot id -> the live id a pre-rewind Parsek spawn gave it, for a station
+        // part the restored world does not spawn again (it keeps its live id).
+        private static Dictionary<uint, uint> recordedToLivePart;
+        private static Dictionary<Guid, Guid> recordedToLiveGuid;
         private static string captureContext;
         private static bool consumedByLoad;
 
@@ -44,6 +48,17 @@ namespace Parsek
             GroundScienceSpawnLineage lineage = null)
         {
             clusters = new Dictionary<uint, ConfigNode>();
+            recordedToLivePart = new Dictionary<uint, uint>();
+            recordedToLiveGuid = new Dictionary<Guid, Guid>();
+            if (lineage != null)
+            {
+                foreach (KeyValuePair<uint, uint> kv in lineage.LivePartToRecorded)
+                    if (!recordedToLivePart.ContainsKey(kv.Value))
+                        recordedToLivePart[kv.Value] = kv.Key;
+                foreach (KeyValuePair<Guid, Guid> kv in lineage.LiveGuidToRecorded)
+                    if (!recordedToLiveGuid.ContainsKey(kv.Value))
+                        recordedToLiveGuid[kv.Value] = kv.Key;
+            }
             int onSpawnedStations = 0;
             if (clusterNodes != null)
                 foreach (KeyValuePair<uint, ConfigNode> kv in clusterNodes)
@@ -161,6 +176,8 @@ namespace Parsek
                     + "): " + (reason ?? "(none)"));
             clusters = null;
             kerbals = null;
+            recordedToLivePart = null;
+            recordedToLiveGuid = null;
             captureContext = null;
             consumedByLoad = false;
         }
@@ -170,6 +187,25 @@ namespace Parsek
         {
             node = null;
             return IsActive && clusters != null && clusters.TryGetValue(controllerPid, out node) && node != null;
+        }
+
+        /// <summary>
+        /// The live part id a pre-rewind Parsek spawn gave the recorded part
+        /// <paramref name="recordedPid"/>, while the restored-world load is in force. A station
+        /// part the restored world does not spawn again keeps that id, so the cluster restore
+        /// tries it when the recorded id is not in the world.
+        /// </summary>
+        internal static bool TryGetLivePartForRecorded(uint recordedPid, out uint livePid)
+        {
+            livePid = 0;
+            return IsActive && recordedToLivePart != null && recordedToLivePart.TryGetValue(recordedPid, out livePid);
+        }
+
+        /// <summary>The live vessel guid a pre-rewind Parsek spawn gave the recorded vessel guid.</summary>
+        internal static bool TryGetLiveGuidForRecorded(Guid recordedGuid, out Guid liveGuid)
+        {
+            liveGuid = Guid.Empty;
+            return IsActive && recordedToLiveGuid != null && recordedToLiveGuid.TryGetValue(recordedGuid, out liveGuid);
         }
 
         /// <summary>The captured KERBAL node of <paramref name="name"/>, only while the
@@ -185,6 +221,8 @@ namespace Parsek
         {
             clusters = null;
             kerbals = null;
+            recordedToLivePart = null;
+            recordedToLiveGuid = null;
             captureContext = null;
             consumedByLoad = false;
         }

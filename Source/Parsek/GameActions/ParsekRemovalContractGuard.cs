@@ -69,6 +69,26 @@ namespace Parsek
                 context ?? "(none)", pid, vesselId.ToString("N")));
         }
 
+        /// <summary>
+        /// Pure: a removal whose <c>Die()</c> threw is forgotten when the vessel did not reach
+        /// its dead state (stock sets <c>Vessel.state = DEAD</c> inside <c>Die()</c>, after the
+        /// will-destroy event): the vessel is still in the world, so a later real loss of it
+        /// must reach stock.
+        /// </summary>
+        internal static bool ShouldForgetFailedRemoval(bool vesselReachedDeadState) => !vesselReachedDeadState;
+
+        /// <summary>Called when a noted removal's <c>Die()</c> threw.</summary>
+        internal static void OnRemovalFailed(object vesselInstance, bool vesselReachedDeadState, uint pid, string context)
+        {
+            if (vesselInstance == null || !ShouldForgetFailedRemoval(vesselReachedDeadState))
+                return;
+            if (removedVessels.Remove(vesselInstance))
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Parsek removal forgotten for stock contract checks ({0}): pid={1} - Die() threw and the " +
+                    "vessel is still alive",
+                    context ?? "(none)", pid));
+        }
+
         /// <summary>The live answer for a stock trigger; logs one Info per skipped trigger.</summary>
         internal static bool ShouldSkip(object vesselInstance, Guid vesselId, uint pid, string vesselName, string trigger)
         {

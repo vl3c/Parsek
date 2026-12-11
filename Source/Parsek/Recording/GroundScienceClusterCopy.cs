@@ -310,6 +310,28 @@ namespace Parsek
             return lineage;
         }
 
+        /// <summary>
+        /// Pure: the recording a live Parsek-spawned vessel came from, when several effective
+        /// recordings name its persistentId as their spawned vessel. The one whose
+        /// <c>RecordedVesselGuid</c> is the launch the live vessel's spawn link names
+        /// (<paramref name="linkedLaunchGuid"/>, the guid <c>RegenerateVesselIdentity</c> linked
+        /// the fresh guid to) wins; otherwise the first. <paramref name="collision"/> is true when
+        /// there was more than one candidate.
+        /// </summary>
+        internal static Recording PickSpawnSource(IList<Recording> candidates, string linkedLaunchGuid, out bool collision)
+        {
+            collision = candidates != null && candidates.Count > 1;
+            if (candidates == null || candidates.Count == 0)
+                return null;
+            if (collision && Guid.TryParse(linkedLaunchGuid ?? "", out Guid linked) && linked != Guid.Empty)
+            {
+                for (int i = 0; i < candidates.Count; i++)
+                    if (candidates[i] != null && Guid.TryParse(candidates[i].RecordedVesselGuid ?? "", out Guid g) && g == linked)
+                        return candidates[i];
+            }
+            return candidates[0];
+        }
+
         private static bool SamePartName(string a, string b)
         {
             if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b))

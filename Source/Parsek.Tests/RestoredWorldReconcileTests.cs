@@ -422,6 +422,71 @@ namespace Parsek.Tests
             Assert.Equal(RecordedControllerGuid, lineage.LiveGuidToRecorded[LiveControllerGuid]);
         }
 
+        /// <summary>Experiment E was spawned before the rewind point (it stays in the restored
+        /// world under its live id) and controller C after it (the restored world spawns it
+        /// again). The capture holds E under its recorded id; the restore must find E by the
+        /// live id the earlier spawn gave it and keep it, with its progress.</summary>
+        [Fact]
+        public void ClusterRestore_PartNotSpawnedAgain_KeptUnderItsLiveId()
+        {
+            ConfigNode controllerSnapshot = SnapshotVessel(RecordedControllerGuid.ToString("N"),
+                GroundPart(10, "ModuleGroundExpControl", 10));
+            ConfigNode experimentSnapshot = SnapshotVessel(RecordedExperimentGuid.ToString("N"),
+                GroundPart(11, "ModuleGroundExperiment", 10));
+            GroundScienceSpawnLineage lineage = GroundScienceClusterCopy.BuildSpawnLineage(new List<LiveSpawnedVessel>
+            {
+                Spawned(LiveControllerGuid, 510, "groundPart", controllerSnapshot),
+                Spawned(LiveExperimentGuid, 511, "groundPart", experimentSnapshot),
+            });
+            ConfigNode live = Cluster(510, ClusterPart(511, LiveExperimentGuid.ToString(), 7.5, 4000));
+            PreRewindWorldCapture.Install(new Dictionary<uint, ConfigNode> { { 510, live } }, null, "test", lineage);
+            PreRewindWorldCapture.OnScenarioLoad(true, "OnLoad");
+
+            // The restored world spawns only the controller: recorded 10 -> new 910.
+            Guid respawnedControllerGuid = Guid.NewGuid();
+            ConfigNode spawn = SnapshotVessel(respawnedControllerGuid.ToString("N"), GroundPart(910, "ModuleGroundExpControl", 10));
+            GroundScienceClusterRestore.NoteSpawn(spawn, new Dictionary<uint, uint> { { 10, 910 } },
+                RecordedControllerGuid.ToString("N"), respawnedControllerGuid.ToString("N"), null, 0f);
+
+            Assert.True(PreRewindWorldCapture.TryGetCluster(10, out ConfigNode stored));
+            var world = new HashSet<uint> { 910, 511 };
+            ConfigNode remapped = GroundScienceClusterRestore.RemapStored(stored, 5000.0, world.Contains,
+                out int kept, out int dropped);
+
+            Assert.NotNull(remapped);
+            Assert.Equal("910", remapped.GetValue("ControlModulePartId"));
+            Assert.Equal(1, kept);
+            Assert.Equal(0, dropped);
+            ConfigNode part = remapped.GetNode("MANNEDSCIENCEPARTS").GetNode("MANNEDSCIENCEPART");
+            Assert.Equal("511", part.GetValue("PartId"));
+            ConfigNode exp = part.GetNode("EXPERIMENT");
+            Assert.Equal(LiveExperimentGuid, new Guid(exp.GetValue("VesselId")));
+            Assert.Equal(7.5, double.Parse(exp.GetValue("TotalScienceGenerated"), ic));
+            Assert.Equal(5000.0, double.Parse(exp.GetValue("LastScienceGeneratedUT"), ic));
+
+            // A part this load spawned again resolves only to its new id, never to the old live one.
+            Assert.Null(GroundScienceClusterRestore.ResolvePartPid(10, new HashSet<uint> { 510 }.Contains));
+            // Without the capture (another load), the recorded id is not in the world: dropped.
+            PreRewindWorldCapture.OnScenarioLoad(false, "OnLoad");
+            Assert.Null(GroundScienceClusterRestore.ResolvePartPid(11, world.Contains));
+        }
+
+        [Fact]
+        public void PickSpawnSource_PrefersTheSpawnLinksLaunch_LogsNothingForOne()
+        {
+            var a = new Recording { RecordingId = "a", RecordedVesselGuid = Guid.NewGuid().ToString("N") };
+            var b = new Recording { RecordingId = "b", RecordedVesselGuid = Guid.NewGuid().ToString("N") };
+            Assert.Same(b, GroundScienceClusterCopy.PickSpawnSource(new[] { a, b }, b.RecordedVesselGuid, out bool collision));
+            Assert.True(collision);
+            Assert.Same(a, GroundScienceClusterCopy.PickSpawnSource(new[] { a, b }, null, out collision));
+            Assert.True(collision);
+            Assert.Same(a, GroundScienceClusterCopy.PickSpawnSource(new[] { a, b }, Guid.NewGuid().ToString("N"), out _));
+            Assert.Same(b, GroundScienceClusterCopy.PickSpawnSource(new[] { b }, a.RecordedVesselGuid, out collision));
+            Assert.False(collision);
+            Assert.Null(GroundScienceClusterCopy.PickSpawnSource(new Recording[0], null, out collision));
+            Assert.False(collision);
+        }
+
         [Theory]
         [InlineData(null, 0f)]
         [InlineData(12.5, 12.5f)]
@@ -644,6 +709,87 @@ namespace Parsek.Tests
             ParsekRemovalContractGuard.ResetForLoad();
             Assert.False(ParsekRemovalContractGuard.ShouldSkip(instance, removed, 42, "Station", "test-trigger"));
             Assert.Equal(0, ParsekRemovalContractGuard.NotedCountForTesting);
+        }
+
+        private sealed class EqualsEverything
+        {
+            public override bool Equals(object obj) => true;
+            public override int GetHashCode() => 1;
+        }
+
+        [Fact]
+        public void ContractGuard_ComparesInstancesByReference_NotByAnOverriddenEquals()
+        {
+            Guid launchGuid = Guid.NewGuid();
+            var removedInstance = new EqualsEverything();
+            var respawnedInstance = new EqualsEverything();
+            Assert.True(removedInstance.Equals(respawnedInstance));
+            var table = ParsekRemovalContractGuard.NewRemovalTable();
+            table[removedInstance] = launchGuid;
+            table[respawnedInstance] = launchGuid;
+            Assert.Equal(2, table.Count);
+            table.Remove(respawnedInstance);
+            Assert.True(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(removedInstance, launchGuid, table));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(respawnedInstance, launchGuid, table));
+        }
+
+        [Fact]
+        public void ContractGuard_FailedRemoval_ForgottenOnlyWhileTheVesselIsAlive()
+        {
+            Assert.True(ParsekRemovalContractGuard.ShouldForgetFailedRemoval(vesselReachedDeadState: false));
+            Assert.False(ParsekRemovalContractGuard.ShouldForgetFailedRemoval(vesselReachedDeadState: true));
+
+            Guid g = Guid.NewGuid();
+            object alive = new object();
+            object dead = new object();
+            ParsekRemovalContractGuard.NoteRemoval(alive, g, 1, "test");
+            ParsekRemovalContractGuard.NoteRemoval(dead, g, 2, "test");
+            ParsekRemovalContractGuard.OnRemovalFailed(alive, false, 1, "test");
+            ParsekRemovalContractGuard.OnRemovalFailed(dead, true, 2, "test");
+            Assert.False(ParsekRemovalContractGuard.ShouldSkip(alive, g, 1, "A", "t"));
+            Assert.True(ParsekRemovalContractGuard.ShouldSkip(dead, g, 2, "D", "t"));
+            Assert.Contains(logLines, l => l.Contains("[ContractGuard]")
+                && l.Contains("Parsek removal forgotten for stock contract checks (test): pid=1"));
+        }
+
+        /// <summary>Every live <c>Die()</c> a Parsek timeline removal issues (the claimed-vessel
+        /// hold and the three Re-Fly strips) notes the vessel with the contract guard first and
+        /// forgets it when <c>Die()</c> throws. Source gate: a new Die() in these files without
+        /// the guard reds here.</summary>
+        [Theory]
+        [InlineData("Controllers/ClaimedVesselRemoval.cs", 1)]
+        [InlineData("Rewind/PostLoadStripper.cs", 1)]
+        [InlineData("Rewind/RewindInvoker.SlotStrip.cs", 1)]
+        [InlineData("Rewind/RewindInvoker.InPlaceDebris.cs", 1)]
+        public void ParsekRemovalDieSites_AreGuardedForStockContracts(string relPath, int expectedSites)
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string[] lines = System.IO.File.ReadAllLines(System.IO.Path.Combine(root, "Source", "Parsek", relPath));
+            var code = new string[lines.Length];
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int c = lines[i].IndexOf("//", StringComparison.Ordinal);
+                code[i] = c >= 0 ? lines[i].Substring(0, c) : lines[i];
+            }
+            int sites = 0;
+            for (int i = 0; i < code.Length; i++)
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(code[i], @"\b\w+\.Die\(\);"))
+                    continue;
+                // The adapter's own body is the call StripVessel guards.
+                if (i > 0 && code[i - 2 < 0 ? 0 : i - 2].Contains("public void Die()"))
+                    continue;
+                sites++;
+                bool noted = false, forgotten = false;
+                for (int k = Math.Max(0, i - 15); k < i; k++)
+                    if (code[k].Contains("ParsekRemovalContractGuard.NoteRemoval(")) noted = true;
+                for (int k = i + 1; k < Math.Min(code.Length, i + 25); k++)
+                    if (code[k].Contains("ParsekRemovalContractGuard.OnRemovalFailed(")) forgotten = true;
+                Assert.True(noted, relPath + ":" + (i + 1) + " Die() without ParsekRemovalContractGuard.NoteRemoval before it");
+                Assert.True(forgotten, relPath + ":" + (i + 1) + " Die() without ParsekRemovalContractGuard.OnRemovalFailed in its catch");
+            }
+            Assert.Equal(expectedSites, sites);
         }
 
         [Fact]

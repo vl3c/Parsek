@@ -644,6 +644,8 @@ namespace Parsek
                 var v = killTargets[i];
                 if (v == null) continue;
                 string name = v.vesselName ?? "<unnamed>";
+                // Stock contracts must not read the strip as the vessel being lost.
+                ParsekRemovalContractGuard.NoteRemoval(v, v.id, v.persistentId, "Re-Fly debris strip");
                 try
                 {
                     using (SuppressionGuard.Crew())
@@ -655,6 +657,8 @@ namespace Parsek
                 }
                 catch (Exception ex)
                 {
+                    ParsekRemovalContractGuard.OnRemovalFailed(
+                        v, v.state == Vessel.State.DEAD, v.persistentId, "Re-Fly debris strip");
                     ParsekLog.Warn(InvokeTag,
                         $"Strip post-supplement: Die() threw for v={v.persistentId} " +
                         $"name='{name}': {ex.Message}");

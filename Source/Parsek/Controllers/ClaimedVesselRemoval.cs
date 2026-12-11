@@ -216,8 +216,17 @@ namespace Parsek
             {
                 // Stock contracts must not read the hold as the vessel being lost.
                 ParsekRemovalContractGuard.NoteRemoval(vessel, vesselId, pid, "claimed-vessel removal");
-                using (RemovedReplayFlags.BeginParsekRemoval())
-                    vessel.Die();
+                try
+                {
+                    using (RemovedReplayFlags.BeginParsekRemoval())
+                        vessel.Die();
+                }
+                catch
+                {
+                    ParsekRemovalContractGuard.OnRemovalFailed(
+                        vessel, vessel.state == Vessel.State.DEAD, pid, "claimed-vessel removal");
+                    throw;
+                }
             }
             int removed = RemoveFlightStateEntries(protoVessels, proto, pid, vesselId);
             if (protoVessels != null)
