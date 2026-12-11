@@ -428,6 +428,13 @@ namespace Parsek
                 haveAnchor = TryResolveStoredRecordedAnchorPose(
                     e.relativeRecordedAnchorPose, out anchorPos, out anchorRotation);
             }
+            else if (e.relativeStationApproach)
+            {
+                // The live station of a station-locked loop's approach (no recorded pose: the
+                // entry's offset is the blended pose in the station's frame).
+                haveAnchor = host.Positioner.TryResolveStationApproachPose(
+                    e.anchorVesselId, e.relativeStationApproachGuid, out anchorPos, out anchorRotation);
+            }
             else if (e.relativeLoopLiveAnchor)
             {
                 // Loop-relative entries keep the explicit live

@@ -282,17 +282,19 @@ namespace Parsek
         /// renderer's below-surface OrbitSegment classification at build time. NaN for an unknown body.</summary>
         double Radius(string bodyName);
 
-        /// <summary>Resolves a vessel by persistentId to its CURRENT orbit. False when the vessel
-        /// does not exist in the save, has no orbit, the orbit is not closed (ecc &gt;= 1 /
+        /// <summary>Resolves a recorded vessel (persistentId plus launch guid, through
+        /// <see cref="LiveStationIdentity"/>: the guid on any pid, a guid linked to it, or the pid
+        /// with a guid unknown on one side) to its CURRENT orbit. False when no live vessel is it,
+        /// it has no orbit, the orbit is not closed (ecc &gt;= 1 /
         /// degenerate period), the orbit INTERSECTS the surface or the atmosphere (see
         /// <see cref="MissionPeriodicity.IsPhaseAnchorEligible"/> - this covers the surface
         /// pseudo-orbit stock keeps on a LANDED / SPLASHED / PRELAUNCH craft as well as an
         /// aircraft FLYING and an ascending SUB_ORBITAL rocket, none of which is a phase
-        /// reference), or
-        /// <paramref name="recordedVesselGuid"/> conclusively differs from
-        /// the live vessel's launch Guid (persistentId is craft-baked, NOT launch-unique: a fresh
-        /// launch of the same craft reuses the pid and must not read as the recorded anchor;
-        /// null/empty guid falls back to pid-only, the VesselLaunchIdentity contract).
+        /// reference). A live vessel with the pid whose launch guid conclusively differs from
+        /// <paramref name="recordedVesselGuid"/> with no link row is not it (persistentId is
+        /// craft-baked, NOT launch-unique: a fresh launch of the same craft reuses the pid and
+        /// must not read as the recorded anchor; null/empty guid falls back to pid-only, the
+        /// VesselLaunchIdentity contract).
         /// periodSeconds = elliptical orbital period; orbitBodyName = the body it orbits. Loaded
         /// and on-rails vessels both resolve (design note D1).</summary>
         bool TryGetVesselOrbit(
@@ -3708,17 +3710,17 @@ namespace Parsek
             orbitBodyName = null;
             if (vesselPid == 0)
                 return false;
-            // The same pid resolution loop playback uses (FlightGlobals.Vessels scan with the
-            // ghost-map-vessel guard, so a Parsek map proto ghost never reads as a live anchor).
-            // Loaded and packed/on-rails vessels both carry a usable Orbit (design D1).
-            Vessel v = FlightRecorder.FindVesselByPid(vesselPid);
+            // The live vessel that IS the recorded anchor (LiveStationIdentity, the resolution
+            // the looped station dock's live approach shares): the recorded launch guid on any
+            // pid, else a live guid that continues it through the identity link rows (an undock
+            // returns a station under a fresh pid and guid), else the recorded pid when a guid is
+            // unknown on one side. The craft-baked pid is reused by every launch of the craft, so
+            // a pid whose guid conclusively differs with no link is a DIFFERENT launch and never
+            // resolves. FlightGlobals.Vessels scan with the ghost-map / drone guard, so a Parsek
+            // map proto ghost never reads as a live anchor. Loaded and packed/on-rails vessels
+            // both carry a usable Orbit (design D1).
+            Vessel v = FindStationVessel(vesselPid, recordedVesselGuid, out _);
             if (v == null)
-                return false;
-            // Launch-identity gate: the craft-baked pid is reused by every launch of the craft,
-            // so a recorded guid that conclusively differs from the live vessel's means this is a
-            // DIFFERENT launch, not the recorded anchor (VesselLaunchIdentity contract; unknown
-            // guid falls back to pid-only).
-            if (VesselLaunchIdentity.GuidsConclusivelyDiffer(recordedVesselGuid, v.id.ToString()))
                 return false;
             // Surface pre-check, ahead of the orbit read purely so the log can name the reason:
             // a landed / splashed / prelaunch craft's pseudo-orbit (e ~0.9948 with a finite,

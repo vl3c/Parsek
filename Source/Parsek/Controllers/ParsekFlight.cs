@@ -476,6 +476,10 @@ namespace Parsek
             public RelativeAnchorPoseSnapshot relativeRecordedAnchorPose;
             public string relativeAnchorRecordingId;
             public bool relativeLoopLiveAnchor;     // true only for loop playback's explicit live-PID contract
+            // A station-locked loop's docking ship drawn against the live station (looped station
+            // dock step 5): the LateUpdate reapply re-reads the station by pid plus this guid.
+            public bool relativeStationApproach;
+            public string relativeStationApproachGuid;
             // The loop turn-back the recorded anchor pose was resolved with (todo
             // LOOP-BODY-FIXED-PHASE-MISMATCH), so the LateUpdate re-resolve turns it the same way.
             public LoopTurnBack relativeLoopTurnBack;

@@ -67,6 +67,7 @@ namespace Parsek
         internal static bool EnsureLaunchIdentityLinkRuleInstalled()
         {
             VesselLaunchIdentity.GuidLinkRule = GuidContinuesIdentity;
+            VesselLaunchIdentity.JoinedGuidsRule = GuidsJoinedToIdentity;
             return true;
         }
 
@@ -107,6 +108,41 @@ namespace Parsek
                 current = next;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Every guid joined to <paramref name="guid"/> through the link rows, either direction:
+        /// the guids its chain continues (<c>GuidContinuesIdentity(guid, g)</c>) and the link
+        /// sources whose chain reaches it (<c>GuidContinuesIdentity(g, guid)</c>), with the same
+        /// hop bound and cycle stop, so the set is exactly the link half of
+        /// <see cref="VesselLaunchIdentity.GuidsPositivelySameIdentity"/>. Two guids that only
+        /// share an ancestor are not joined. Null for an unknown guid or no rows. Allocates; a
+        /// caller keeps the answer per <see cref="VesselLaunchIdentity.LinkRowsVersion"/>.
+        /// </summary>
+        internal static List<string> GuidsJoinedToIdentity(string guid)
+        {
+            string start = NormalizeKnownGuid(guid);
+            if (start == null || links.Count == 0) return null;
+            var joined = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string current = start;
+            for (int hop = 0; hop < 32; hop++)
+            {
+                if (!seen.Add(current)) break;
+                if (!links.TryGetValue(current, out VesselIdentityLink link)) break;
+                string next = NormalizeKnownGuid(link.ToGuid);
+                if (next == null) break;
+                if (!string.Equals(next, start, StringComparison.OrdinalIgnoreCase))
+                    joined.Add(next);
+                current = next;
+            }
+            foreach (string source in links.Keys)
+            {
+                if (string.Equals(source, start, StringComparison.OrdinalIgnoreCase)) continue;
+                if (GuidContinuesIdentity(source, start))
+                    joined.Add(source);
+            }
+            return joined;
         }
 
         /// <summary>
@@ -189,7 +225,7 @@ namespace Parsek
             links[from] = new VesselIdentityLink { Guid = from, ToGuid = to, Kind = kind };
             linkApplyDue = true;
             Version++;
-            VesselLaunchIdentity.NoteLinkRowsChanged();
+            VesselLaunchIdentity.NoteLinkRowsChanged(links.Count);
             ParsekLog.Info(Tag, "Link added: kind=" + kind + " guid=" + from + " -> " + to +
                 " reason=" + (reason ?? "<none>") + " links=" + links.Count.ToString(CultureInfo.InvariantCulture));
             return true;
@@ -500,7 +536,7 @@ namespace Parsek
                 if (links.ContainsKey(from)) { skipped++; continue; }
                 links[from] = new VesselIdentityLink { Guid = from, ToGuid = to, Kind = kind };
             }
-            VesselLaunchIdentity.NoteLinkRowsChanged();
+            VesselLaunchIdentity.NoteLinkRowsChanged(links.Count);
             foreach (ConfigNode dn in node.GetNodes(DockAbsorbNodeName))
             {
                 string rawUid = dn.GetValue("rootUid");
@@ -522,7 +558,7 @@ namespace Parsek
             links.Clear();
             dockAbsorbs.Clear();
             linkApplyDue = false;
-            VesselLaunchIdentity.NoteLinkRowsChanged();
+            VesselLaunchIdentity.NoteLinkRowsChanged(links.Count);
         }
     }
 }

@@ -74,6 +74,9 @@ namespace Parsek.Tests
                 new Func<string, string, bool>(VesselNameStore.GuidContinuesIdentity),
                 VesselLaunchIdentity.GuidLinkRule);
             Assert.Equal(
+                new Func<string, List<string>>(VesselNameStore.GuidsJoinedToIdentity),
+                VesselLaunchIdentity.JoinedGuidsRule);
+            Assert.Equal(
                 new Func<Recording, bool>(RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar),
                 VesselLaunchIdentity.SnapshotHydrateRule);
         }
