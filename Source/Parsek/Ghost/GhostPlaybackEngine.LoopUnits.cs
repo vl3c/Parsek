@@ -40,6 +40,7 @@ namespace Parsek
                         + seamMarkerRuntime.TrackedMemberCount.ToString(CultureInfo.InvariantCulture)
                         + " member(s)");
                 seamMarkerRuntime.Reset();
+                ResetStationApproachRuntime();
             }
         }
 
@@ -467,6 +468,13 @@ namespace Parsek
             bool boundarySecondaryLive =
                 boundarySecondaryDecision == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render;
 
+            // (2d) STATION APPROACH (looped station dock step 5, LoopStationAnchor): the carrier's
+            // approach frame (a timing-only ship whose skewed clock reached the dock hides as docked)
+            // and the hide of the members after the dock while the live station exists. A unit
+            // with no StationApproach plan returns a None frame and leaves the decision alone.
+            LoopStationApproachFrame approachFrame = ApplyStationApproachBeforeHide(
+                i, traj, unit, ctx, unitCycle, spanLoopUT, ref decision);
+
             // (3) Not in THIS member's window (the shared clock is outside [StartUT, EndUT]), or in
             // the inter-cycle tail-wait (cadence greater than span): hide / destroy THIS member's ghost.
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
@@ -549,19 +557,48 @@ namespace Parsek
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                     ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
             }
+            // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
+            // shift becomes the knob's less the skew, so its body-fixed samples land at their
+            // recorded inertial positions of that UT. Inactive frames leave the shift untouched.
+            bool approachDraw = approachFrame.IsActive;
+            if (approachDraw)
+            {
+                approachFrame.KnobShiftSeconds = bodyFixedShift;
+                bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
+            }
             if (state != null)
                 state.bodyFixedShiftSeconds = bodyFixedShift;
 
             // (6) Render THIS member at the shared loopUT via the normal in-range path. Override the
-            // frame UT for positioning (same technique as TryUpdateLoopSyncedDebris).
+            // frame UT for positioning (same technique as TryUpdateLoopSyncedDebris). The station
+            // approach carrier renders at its skewed UT (position, part events and FX together);
+            // the window decisions above and the span clock stay on loopUT.
             GhostPlaybackState stateBeforeRender = state;
             long cycleBeforeRender = state != null ? state.loopCycleIndex : -1;
             var syncCtx = ctx;
             syncCtx.currentUT = spanLoopUT;
-            if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
+            var renderCtx = syncCtx;
+            if (approachDraw)
+            {
+                renderCtx.currentUT = approachFrame.PositionUT;
+                BeginStationApproachDraw(i, approachFrame);
+            }
+            bool rendered;
+            try
+            {
+                rendered = RenderInRangeGhost(i, traj, f, renderCtx, suppressVisualFx,
                     hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
                     allowEarlyDestroyedDebrisCompletion: false,
-                    ref state, ref ghostActive))
+                    ref state, ref ghostActive);
+            }
+            finally
+            {
+                if (approachDraw)
+                    EndStationApproachDraw();
+            }
+            if (approachDraw)
+                ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, approachFrame, state);
+            if (rendered)
             {
                 if (state != null)
                 {

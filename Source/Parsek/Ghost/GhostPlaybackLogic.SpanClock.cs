@@ -182,7 +182,8 @@ namespace Parsek
                 int arrivalJointMaxWholeHoldPeriods = 0,
                 string transferMemberRecordingId = null,
                 IReadOnlyList<LoopSeamMarker> seamMarkers = null,
-                double renderSpanEndUT = double.NaN)
+                double renderSpanEndUT = double.NaN,
+                LoopStationApproachPlan stationApproach = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -218,6 +219,7 @@ namespace Parsek
                 TransferMemberRecordingId = transferMemberRecordingId;
                 SeamMarkers = seamMarkers;
                 RenderSpanEndUT = renderSpanEndUT > spanEndUT ? renderSpanEndUT : spanEndUT;
+                StationApproach = stationApproach;
             }
 
             /// <summary>
@@ -542,6 +544,16 @@ namespace Parsek
             /// Runtime-only, never persisted.
             /// </summary>
             internal IReadOnlyList<LoopSeamMarker> SeamMarkers { get; }
+
+            /// <summary>
+            /// The station approach of a station-locked mission (looped station dock step 5,
+            /// <see cref="LoopStationAnchor"/>): which member docks with the station outside the
+            /// mission, its lead / hand-over / dock instants, and the members left undrawn after
+            /// the dock while the live station exists. Null on every other unit. Only the flight
+            /// engine reads it: the map, Tracking Station and Space Center draw the unit exactly as
+            /// before. Runtime-only, never persisted.
+            /// </summary>
+            internal LoopStationApproachPlan StationApproach { get; }
 
             /// <summary>True only when this unit carries a fully-resolved descent trigger (a re-aim looped
             /// arrival with a non-empty descent member set, an early arrival, and valid periods).</summary>

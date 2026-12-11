@@ -41,7 +41,8 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    loop, the final approach included, therefore replays at the recorded station phase while
    the live station is elsewhere. This is the rendezvous twin of the Mun desync. The fix is
    todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
-   station's pass, step 3 times the launches to the live station, section 5.5; see also
+   station's pass, step 3 times the launches to the live station, section 5.5, and step 5
+   draws the approach and dock against the live station, section 5.6; see also
    WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 2. **Recorded phasing loiters poison the loop.** A recorded LKO resupply that loitered ~100
    parking revs before rendezvous (the player's own phase-matching) replays all ~100 revs
@@ -165,6 +166,13 @@ live station. The bullets below are the intended contract, which that todo build
 - A recorded-anchor loop fallback would render an approach onto a ghost station while a
   live station sits elsewhere - worse than hiding.
 - Revisit only if playtest shows missing finals that matter (then as its own decision).
+
+Step 5 (section 5.6) leaves `LoopAnchorVesselId` and this path untouched. It adds a second,
+narrower live anchor: for the carrier of a station-locked mission unit only, each Relative
+section is decided on its own (`LoopStationAnchor.Decide`: a section anchored to the locked
+station's pid, guid-matched when both guids are known, draws against the live station; any
+other section keeps the body-fixed shadow). It never falls back to a recorded-anchor
+trajectory.
 
 ### 3.4 Divergence and change-between-loops (D3)
 
@@ -464,11 +472,32 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
   availability.
 
 Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
-`StationMeetingPoint` / `StationOrbitMatch`) and step 3 (the live timing lock, 5.5). Not built:
-the recorder's foreign live anchor (step 4), the loop replay handed over to the live station
-(step 5; until then the approach replays at the recorded place, 3.3), the cancel / pause rule
+`StationMeetingPoint` / `StationOrbitMatch`), step 3 (the live timing lock, 5.5), step 4 (the
+recorder's foreign live anchor) and step 5 (the loop replay handed over to the live station,
+5.7). Not built: the cancel / pause rule
 wired into the unit build (step 6, where Q2 and the `Moved` cancel act; today a station that does
 not match leaves the unit as 5.1 to 5.4 build it), and the Logistics read side (step 7).
+
+### 5.7 The live station approach and dock (step 5)
+
+Step 5 spends the leftover of section 5.5 on the approach and draws the final against the
+live station. The player-facing rule, the stretches, the decompile facts and the dock end
+rule are in `docs/parsek-ghost-trajectory-rendering-design.md` section 7.10.1; this
+section records only how it hangs off the station lock.
+
+- **Plan.** `StationApproachPlanBuilder` builds one plan per station-locked unit at the
+  unit build: `LiveApproach` when the carrier's recording has a Relative section anchored
+  to the locked station before the dock, `TimingOnly` when it has none (every recording
+  committed before step 4, owner decision: old recordings get timing only) or when the
+  guids show a different launch of the station. No plan for a unit with no station lock.
+- **Skew.** The carrier's playback clock is skewed by up to 0.05 s per second (the
+  schedule's admissible rate, `MissionPeriodicity.MaxApproachSkewRate`) across a lead
+  stretch of about 20 s before the approach, so the ghost arrives at the live station's
+  phase; what the rate cannot absorb is left to the hand-over blend.
+- **End.** At the dock the looped ship disappears; the members after the dock are hidden
+  while the live station exists and drawn as before when it does not (owner decision).
+- **Station lost.** A station that vanishes mid-cycle ends the live drawing for that cycle
+  (`station lost mid-cycle:`) and the body-fixed shadow takes over.
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 

@@ -4181,12 +4181,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Looped station dock step 3: the builder calls StationPhaseLock (which reads
         # StationMeetingDiagnostic, whose lock line reads it back) and StationLockMemo (which
         # calls StationOrbitMatch), so both join: 465.
+        # Looped station dock step 5: the builder calls StationApproachPlanBuilder, which
+        # reads the tree, the member windows, the schedule and StationMeetingDiagnostic, so
+        # it joins: 466 (LoopStationAnchor holds its skew rate as a literal and stays out).
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [465, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [466, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4406,10 +4409,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # lock pair (step 3) sits on the uncut side of the first three cuts, each two higher
         # at the start of the first and one higher after the ghost playback cut takes
         # StationPhaseLock's reference (465 -> 431, 431 -> 406, 406 -> 387, 387 -> 369).
+        # StationApproachPlanBuilder (step 5) sits on the uncut side of all four, each one
+        # higher (466 -> 432, 432 -> 407, 407 -> 388, 388 -> 370).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 465)
-        self.assertEqual(first["sizeAfter"], 431)
+        self.assertEqual(first["sizeBefore"], 466)
+        self.assertEqual(first["sizeAfter"], 432)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4417,8 +4422,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 431)
-        self.assertEqual(second["sizeAfter"], 406)
+        self.assertEqual(second["sizeBefore"], 432)
+        self.assertEqual(second["sizeAfter"], 407)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4446,13 +4451,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # type, reached only from the scenario's cold load, so the scenario cut takes them
         # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 406)
-        self.assertEqual(third["sizeAfter"], 387)
+        self.assertEqual(third["sizeBefore"], 407)
+        self.assertEqual(third["sizeAfter"], 388)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 387)
-        self.assertEqual(fourth["sizeAfter"], 369)
+        self.assertEqual(fourth["sizeBefore"], 388)
+        self.assertEqual(fourth["sizeAfter"], 370)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 

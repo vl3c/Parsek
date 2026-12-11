@@ -958,6 +958,7 @@ namespace Parsek
             loopFirstRunSpawnFired.Clear();
             earlyDestroyedDebrisCompleted.Clear();
             seamMarkerRuntime.Reset();
+            ResetStationApproachRuntime();
             chainBridgeOpenedUT.Clear();
             // Chain-loop unit state is per-frame (rebuilt from host detection on the next
             // SetLoopUnits), but drop the cached transition log state so a re-spawned unit logs

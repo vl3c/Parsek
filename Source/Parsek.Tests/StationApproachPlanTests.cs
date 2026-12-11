@@ -1,0 +1,511 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Security;
+using Parsek.Reaim;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    // Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION): the plan a station-locked mission
+    // unit carries for the ship that docks with the station outside the mission
+    // (StationApproachPlanBuilder), and the flight engine driving it through a loop cycle (the
+    // stretch sequence, the dock end rule, the after-dock hide and the no-plan identity).
+    [Collection("Sequential")]
+    public class StationApproachPlanTests : IDisposable
+    {
+        private readonly List<string> logLines = new List<string>();
+
+        public StationApproachPlanTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MissionPeriodicity.SuppressLogging = true;
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            GhostPlaybackLogic.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            MissionPeriodicity.SuppressLogging = false;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            GhostPlaybackLogic.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        // ------------------------------------------------------------------
+        // The plan builder
+        // ------------------------------------------------------------------
+
+        private static StationLockResult Locked(double lead = 50.0, string guid = StationMeetingDiagnosticTests.StationGuid)
+            => new StationLockResult
+            {
+                State = StationLockState.Locked,
+                HaveCandidate = true,
+                Candidate = new StationMeetingCandidate
+                {
+                    StationPid = StationMeetingDiagnosticTests.StationPid,
+                    StationGuid = guid,
+                },
+                LeadSeconds = lead,
+                ToleranceSeconds = 16.0,
+                BiasSeconds = 0.0,
+            };
+
+        private static MissionRelaunchSchedule StationLockedSchedule()
+            => new MissionRelaunchSchedule(0.0, 100.0, new[] { 777.0 }, new[] { 0.001 }, 0.0, 64, 0.0, null,
+                new StationLockScheduleInput { StationGroup = StationScheduleGroup.Anchor, StationIndex = -1 });
+
+        private static TrajectoryPoint Offset(double ut, double x, double z)
+            => new TrajectoryPoint
+            {
+                ut = ut, latitude = x, longitude = 0.0, altitude = z,
+                rotation = new Quaternion(0f, 0f, 0f, 1f), bodyName = "Kerbin",
+            };
+
+        // A foreign-anchored Relative section of the chaser, anchored to the station, 180..200.
+        private static void AddApproachSection(Recording chaser, string anchorGuid)
+        {
+            chaser.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative,
+                anchorVesselId = StationMeetingDiagnosticTests.StationPid,
+                startUT = 180.0,
+                endUT = StationMeetingDiagnosticTests.DockUT,
+                frames = new List<TrajectoryPoint>
+                {
+                    Offset(180.0, 3000.0, 4000.0), Offset(190.0, 1500.0, 2000.0), Offset(200.0, 600.0, 800.0),
+                },
+                bodyFixedFrames = new List<TrajectoryPoint> { Offset(180.0, 0.1, 80000.0), Offset(200.0, 0.2, 80000.0) },
+            });
+            chaser.ForeignAnchors = new List<ForeignAnchorRecord>
+            {
+                new ForeignAnchorRecord
+                {
+                    Pid = StationMeetingDiagnosticTests.StationPid, Guid = anchorGuid, Name = "Station", FirstUT = 180.0,
+                },
+            };
+        }
+
+        [Fact]
+        public void Plan_DockWithoutStationSection_IsTimingOnly()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(
+                StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            var windows = StationMeetingDiagnosticTests.Windows((0, 100.0, 200.0), (1, 200.0, 300.0));
+
+            LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                Locked(), tree, windows, committed, StationLockedSchedule(), out string reason);
+
+            Assert.NotNull(plan);
+            Assert.Null(reason);
+            Assert.Equal(StationApproachMode.TimingOnly, plan.Mode);
+            Assert.Equal(0, plan.CarrierIndex);
+            Assert.Equal("a", plan.CarrierRecordingId);
+            Assert.Equal(StationMeetingDiagnosticTests.StationPid, plan.StationPid);
+            Assert.Equal(StationMeetingDiagnosticTests.StationGuid, plan.StationGuid);
+            Assert.Equal(200.0, plan.DockUT, 9);
+            Assert.Equal(200.0, plan.MeetingUT, 9);
+            Assert.Equal(150.0, plan.RampStartUT, 9);
+            Assert.Equal("bp1", plan.DockBranchPointId);
+            Assert.Equal(new[] { 1 }, plan.HiddenAfterDockMembers);
+            Assert.True(plan.IsHiddenAfterDock(1));
+            Assert.False(plan.IsHiddenAfterDock(0));
+
+            // A lead longer than the window: the ramp starts at the window's start.
+            LoopStationApproachPlan longLead = StationApproachPlanBuilder.TryBuild(
+                Locked(lead: 500.0), tree, windows, committed, StationLockedSchedule(), out _);
+            Assert.Equal(100.0, longLead.RampStartUT, 9);
+        }
+
+        [Fact]
+        public void Plan_StationSection_IsLiveApproach()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(
+                StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            AddApproachSection(committed[0], StationMeetingDiagnosticTests.StationGuid);
+            var windows = StationMeetingDiagnosticTests.Windows((0, 100.0, 200.0), (1, 200.0, 300.0));
+
+            LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                Locked(), tree, windows, committed, StationLockedSchedule(), out _);
+
+            Assert.NotNull(plan);
+            Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
+            Assert.Equal(1, plan.SectionIndex);
+            Assert.Equal(180.0, plan.MeetingUT, 9);
+            Assert.Equal(180.0, plan.SectionStartUT, 9);
+            Assert.Equal(200.0, plan.SectionEndUT, 9);
+            Assert.Equal(130.0, plan.RampStartUT, 9);
+            Assert.Equal("Station", plan.StationName);
+            // No frame comes within 200 m: the hand-over runs to the section end, capped at the dock.
+            Assert.Equal(200.0, plan.HandOverEndUT, 9);
+        }
+
+        [Fact]
+        public void Plan_SectionAnchoredToADifferentLaunch_IsTimingOnly()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(
+                StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            AddApproachSection(committed[0], "ffff0000ffff0000ffff0000ffff0000");
+            var windows = StationMeetingDiagnosticTests.Windows((0, 100.0, 200.0), (1, 200.0, 300.0));
+
+            LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                Locked(), tree, windows, committed, StationLockedSchedule(), out _);
+
+            Assert.NotNull(plan);
+            Assert.Equal(StationApproachMode.TimingOnly, plan.Mode);
+            Assert.Equal(-1, StationApproachPlanBuilder.FindApproachSection(
+                committed[0], windows[0], StationMeetingDiagnosticTests.StationPid,
+                StationMeetingDiagnosticTests.StationGuid, 200.0));
+        }
+
+        [Fact]
+        public void Plan_NotLockedOrNoStationSchedule_IsNull()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(
+                StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            var windows = StationMeetingDiagnosticTests.Windows((0, 100.0, 200.0), (1, 200.0, 300.0));
+
+            StationLockResult notMatched = Locked();
+            notMatched.State = StationLockState.NotMatched;
+            Assert.Null(StationApproachPlanBuilder.TryBuild(
+                notMatched, tree, windows, committed, StationLockedSchedule(), out string r1));
+            Assert.Contains("NotMatched", r1);
+
+            var plain = new MissionRelaunchSchedule(0.0, 100.0, new[] { 777.0 }, new[] { 0.001 }, 0.0, 64, 0.0);
+            Assert.False(plain.IsStationLocked);
+            Assert.Null(StationApproachPlanBuilder.TryBuild(
+                Locked(), tree, windows, committed, plain, out string r2));
+            Assert.Equal("no station-locked schedule", r2);
+
+            // A lock on another station: no dock with it in a member window.
+            StationLockResult other = Locked();
+            other.Candidate.StationPid = 5u;
+            Assert.Null(StationApproachPlanBuilder.TryBuild(
+                other, tree, windows, committed, StationLockedSchedule(), out string r3));
+            Assert.Contains("no Dock branch point", r3);
+
+            // The dock at the very start of the window leaves no lead stretch.
+            var noLead = StationMeetingDiagnosticTests.Windows((0, 200.0, 200.0), (1, 200.0, 300.0));
+            Assert.Null(StationApproachPlanBuilder.TryBuild(
+                Locked(), tree, noLead, committed, StationLockedSchedule(), out string r4));
+            Assert.Equal("no lead stretch before the meeting instant", r4);
+        }
+
+        [Fact]
+        public void Plan_AfterDockMembers_FollowChainsAndBranches()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(
+                StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            // "c": the merged ship's next chain piece; "d": a child of "c"'s own branch point;
+            // "e": an unrelated member that is not drawn from the dock.
+            Recording c = StationMeetingDiagnosticTests.Leg("c", StationMeetingDiagnosticTests.StationPid, 300.0, 400.0);
+            c.ChainIndex = 1;
+            c.ChildBranchPointId = "bp2";
+            Recording d = StationMeetingDiagnosticTests.Leg("d", 222u, 400.0, 500.0);
+            d.ChainId = "D";
+            Recording e = StationMeetingDiagnosticTests.Leg("e", 333u, 100.0, 500.0);
+            e.ChainId = "E";
+            tree.Recordings["c"] = c;
+            tree.Recordings["d"] = d;
+            tree.Recordings["e"] = e;
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp2", Type = BranchPointType.Undock, UT = 400.0,
+                ParentRecordingIds = new List<string> { "c" },
+                ChildRecordingIds = new List<string> { "d" },
+            });
+            committed.Add(c);
+            committed.Add(d);
+            committed.Add(e);
+            var windows = StationMeetingDiagnosticTests.Windows(
+                (0, 100.0, 200.0), (1, 200.0, 300.0), (2, 300.0, 400.0), (3, 400.0, 500.0), (4, 100.0, 500.0));
+
+            int[] hidden = StationApproachPlanBuilder.CollectAfterDockMembers(tree, "bp1", windows, committed, 0);
+
+            Assert.Equal(new[] { 1, 2, 3 }, hidden);
+            Assert.Empty(StationApproachPlanBuilder.CollectAfterDockMembers(tree, "nope", windows, committed, 0));
+        }
+
+        // ------------------------------------------------------------------
+        // The engine: one cycle of a live-approach carrier
+        // ------------------------------------------------------------------
+
+        private const double PadPeriod = 21600.0;
+        private const double StationPeriod = 2000.0;
+        private const double StationTol = StationPeriod * 3.0 / 360.0;
+
+        private sealed class PadBodies : IBodyInfo
+        {
+            public double RotationPeriod(string bodyName) => bodyName == "Kerbin" ? PadPeriod : double.NaN;
+            public double OrbitPeriod(string bodyName) => double.NaN;
+            public string ReferenceBodyName(string bodyName) => null;
+            public double SoiRadius(string bodyName) => 8.4e7;
+            public double Radius(string bodyName) => 6.0e5;
+            public double OrbitalVelocity(string bodyName) => 9285.0;
+            public double GravParameter(string bodyName) => bodyName == "Kerbin" ? 3.5316e12 : double.NaN;
+            public bool TryGetVesselOrbit(
+                uint vesselPid, string recordedVesselGuid,
+                out double periodSeconds, out string orbitBodyName)
+            {
+                periodSeconds = double.NaN;
+                orbitBodyName = null;
+                return false;
+            }
+        }
+
+        // The StationPhaseBiasTests pad + 2000 s station locked with bias 405: first launch at UT
+        // 21600 with a +5 s leftover (the ghost is 5 s late).
+        private static MissionRelaunchSchedule BiasedSchedule()
+        {
+            var constraints = new List<PhaseConstraint>
+            {
+                new PhaseConstraint
+                {
+                    Kind = ConstraintKind.Rotation, BodyName = "Kerbin",
+                    PeriodSeconds = PadPeriod, PhaseOffsetSeconds = 0.0,
+                },
+                new PhaseConstraint
+                {
+                    Kind = ConstraintKind.VesselOrbital, BodyName = "Kerbin",
+                    PeriodSeconds = StationPeriod, PhaseOffsetSeconds = 1500.0,
+                    AnchorVesselPid = 42,
+                    StationLocked = true,
+                    LivePhaseBiasSeconds = 405.0,
+                    StationToleranceSeconds = StationTol,
+                },
+            };
+            Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
+                constraints, Support.Supported, 0.0, 0.0, new PadBodies(),
+                out MissionRelaunchSchedule sched, 0.0, "Kerbin",
+                TransitedBodyRotationMode.Tight, null));
+            Assert.Equal(PadPeriod, sched.FirstLaunchUT, 6);
+            Assert.True(sched.TryGetStationLeftoverSeconds(0, out double leftover));
+            Assert.Equal(5.0, leftover, 6);
+            return sched;
+        }
+
+        private sealed class FakeStationPositioner : IGhostPositioner, IStationApproachPositioner
+        {
+            internal bool StationLive = true;
+            internal int LiveQueries;
+
+            public void InterpolateAndPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) { }
+            public void InterpolateAndPositionRelative(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx, RelativeSectionPlaybackTarget target) { }
+            public bool TryPositionFromBodyFixedPrimary(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, RelativeSectionPlaybackTarget target, out double bracketBeforeUT, out double bracketAfterUT)
+            {
+                bracketBeforeUT = double.NaN;
+                bracketAfterUT = double.NaN;
+                return false;
+            }
+            public void PositionAtPoint(int index, IPlaybackTrajectory traj, GhostPlaybackState state, TrajectoryPoint point) { }
+            public void PositionAtSurface(int index, IPlaybackTrajectory traj, GhostPlaybackState state) { }
+            public void PositionFromOrbit(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut) { }
+            public void PositionLoop(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) { }
+            public bool TryResolveExplosionAnchorPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, out Vector3 worldPosition)
+            {
+                worldPosition = default(Vector3);
+                return false;
+            }
+            public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state, IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
+                => default(ZoneRenderingResult);
+
+            public bool TryPositionStationApproach(int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+                in LoopStationApproachFrame frame, int sectionIndex, TrackSection section, out StationApproachMeasure measure)
+            {
+                measure = default;
+                return false;
+            }
+            public bool TryMeasureStation(uint stationPid, string stationGuid, GhostPlaybackState state, out StationApproachMeasure measure)
+            {
+                measure = default;
+                return false;
+            }
+            public bool IsStationLive(uint stationPid, string stationGuid)
+            {
+                LiveQueries++;
+                return StationLive;
+            }
+        }
+
+        private static LoopStationApproachPlan EnginePlan() => new LoopStationApproachPlan
+        {
+            Mode = StationApproachMode.LiveApproach,
+            StationPid = 3620499050u,
+            StationGuid = "97813bb6fd9b462288d98258fcff0bbd",
+            StationName = "Station",
+            CarrierIndex = 0,
+            CarrierRecordingId = "carrier",
+            RampStartUT = 1000.0,
+            MeetingUT = 1100.0,
+            HandOverEndUT = 1150.0,
+            DockUT = 1200.0,
+            SectionIndex = 0,
+            SectionStartUT = 1100.0,
+            SectionEndUT = 1200.0,
+            DockBranchPointId = "bp1",
+            HiddenAfterDockMembers = new[] { 1 },
+        };
+
+        private static GhostPlaybackLogic.LoopUnitSet UnitSet(MissionRelaunchSchedule schedule, LoopStationApproachPlan plan)
+        {
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                { 0, new GhostPlaybackLogic.LoopUnit.MemberWindow(1000.0, 1200.0) },
+                { 1, new GhostPlaybackLogic.LoopUnit.MemberWindow(1200.0, 1300.0) },
+            };
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0, 1 }, 1000.0, 1300.0, 1.0e5, 1000.0, 1.0e5, windows, schedule,
+                null, null, stationApproach: plan);
+            return new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
+                new Dictionary<int, int> { { 0, 0 }, { 1, 0 } });
+        }
+
+        private static MockTrajectory Traj(string id, double start, double end)
+        {
+            var t = new MockTrajectory().WithTimeRange(start, end);
+            t.RecordingId = id;
+            t.VesselName = "V-" + id;
+            return t;
+        }
+
+        private static GhostPlaybackEngine NewEngine(FakeStationPositioner positioner, GhostPlaybackLogic.LoopUnitSet set)
+        {
+            var engine = new GhostPlaybackEngine(positioner);
+            engine.SetLoopUnits(set);
+            engine.DestroyGhostResourcesOverrideForTesting = s => { };
+            // The frame's spawn budget is spent, so a render defers its ghost build (no Unity).
+            while (engine.FrameSpawnCountForTesting < GhostPlayback.MaxSpawnsPerFrame)
+                engine.IncrementFrameSpawnCountForTesting();
+            return engine;
+        }
+
+        private static bool IsHeadlessUnityRefusal(Exception ex)
+            => ex is MissingMethodException || ex is SecurityException || ex is MethodAccessException;
+
+        // The schedule's first launch is UT 21600 at span start 1000: loopUT L is UT 21600 + (L - 1000).
+        private void Drive(GhostPlaybackEngine engine, int i, IPlaybackTrajectory traj,
+            IReadOnlyList<IPlaybackTrajectory> trajs, double loopUT)
+        {
+            ParsekLog.ResetRateLimitsForTesting();
+            var ctx = new FrameContext { currentUT = PadPeriod + (loopUT - 1000.0), warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
+            GhostPlaybackState state = null;
+            bool ghostActive = false;
+            bool hasPoints = traj.Points != null && traj.Points.Count > 0;
+            try
+            {
+                engine.UpdateUnitMemberPlaybackForTesting(
+                    i, traj, new TrajectoryPlaybackFlags { recordingId = traj.RecordingId, chainEndUT = traj.EndUT },
+                    ctx, trajs, false, true, hasPoints, hasPoints && traj.Points.Count > 1, false, false,
+                    ref state, ref ghostActive);
+            }
+            catch (Exception ex) when (IsHeadlessUnityRefusal(ex))
+            {
+            }
+        }
+
+        private List<string> ApproachLines()
+            => logLines.FindAll(l => l.Contains("[" + LoopStationAnchor.Tag + "]"));
+
+        [UnityEntryFact]
+        public void Engine_LiveApproachCycle_WalksTheStretchesAndEndsAtTheDock()
+        {
+            var positioner = new FakeStationPositioner();
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), EnginePlan()));
+            var carrier = Traj("carrier", 1000.0, 1200.0);
+            var merged = Traj("merged", 1200.0, 1300.0);
+            var trajs = new List<IPlaybackTrajectory> { carrier, merged };
+
+            Drive(engine, 0, carrier, trajs, 1050.0);
+            Drive(engine, 0, carrier, trajs, 1099.0);
+            Drive(engine, 0, carrier, trajs, 1160.0);
+            Drive(engine, 0, carrier, trajs, 1250.0);
+
+            List<string> lines = ApproachLines();
+            string all = string.Join("\n", lines);
+            // The +5 s leftover is clamped to the lead's rate limit (0.05 * 100 / 1.55 = 3.226 s).
+            Assert.True(lines.Exists(l => l.Contains("stretch None->Lead member=#0") && l.Contains("cycle=0")
+                && l.Contains("mode=LiveApproach") && l.Contains("leftover=5.000")
+                && l.Contains("applied=3.226") && l.Contains(" clamped")), all);
+            Assert.True(lines.Exists(l => l.Contains("stretch Lead->HandOver member=#0") && l.Contains("loopUT=1099.00")
+                && l.Contains("positionUT=1102.23")), all);
+            Assert.True(lines.Exists(l => l.Contains("stretch HandOver->Final member=#0")), all);
+            Assert.True(lines.Exists(l => l.Contains("dock reached: member=#0") && l.Contains("origin=window-end")
+                && l.Contains("dockUT=1200.00") && l.Contains("mode=LiveApproach")), all);
+            Assert.True(lines.Exists(l => l.Contains("frame member=#0 stretch=Lead loopUT=1050.00")), all);
+            Assert.DoesNotContain(lines, l => l.Contains("station lost mid-cycle"));
+
+            StationApproachRuntimeAssert(engine);
+        }
+
+        private static void StationApproachRuntimeAssert(GhostPlaybackEngine engine)
+        {
+            Assert.True(engine.StationApproachRuntimeForTesting.TryGetValue(0, out GhostPlaybackEngine.StationApproachRuntime rt));
+            Assert.True(rt.DockLogged);
+            Assert.Equal(0L, rt.Cycle);
+        }
+
+        [UnityEntryFact]
+        public void Engine_AfterDockMember_HiddenOnlyWhileTheStationIsLive()
+        {
+            var positioner = new FakeStationPositioner { StationLive = true };
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), EnginePlan()));
+            var carrier = Traj("carrier", 1000.0, 1200.0);
+            var merged = Traj("merged", 1200.0, 1300.0);
+            var trajs = new List<IPlaybackTrajectory> { carrier, merged };
+
+            Drive(engine, 1, merged, trajs, 1250.0);
+            Assert.Contains(ApproachLines(), l => l.Contains("after-dock hide: member=#1")
+                && l.Contains("station pid=3620499050 is live"));
+            Assert.Equal(1, positioner.LiveQueries);
+
+            logLines.Clear();
+            positioner.StationLive = false;
+            Drive(engine, 1, merged, trajs, 1260.0);
+            Assert.DoesNotContain(ApproachLines(), l => l.Contains("after-dock hide"));
+            Assert.Equal(2, positioner.LiveQueries);
+        }
+
+        [UnityEntryFact]
+        public void Engine_NoPlan_LogsNothingAndAsksNothing()
+        {
+            var positioner = new FakeStationPositioner();
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), null));
+            var carrier = Traj("carrier", 1000.0, 1200.0);
+            var merged = Traj("merged", 1200.0, 1300.0);
+            var trajs = new List<IPlaybackTrajectory> { carrier, merged };
+
+            Drive(engine, 0, carrier, trajs, 1050.0);
+            Drive(engine, 0, carrier, trajs, 1160.0);
+            Drive(engine, 1, merged, trajs, 1250.0);
+
+            Assert.Empty(ApproachLines());
+            Assert.Equal(0, positioner.LiveQueries);
+            Assert.Empty(engine.StationApproachRuntimeForTesting);
+        }
+
+        [Fact]
+        public void ResolveFrame_OnlyTheCarrierOfAPlannedUnitIsSkewed()
+        {
+            MissionRelaunchSchedule sched = BiasedSchedule();
+            GhostPlaybackLogic.LoopUnitSet set = UnitSet(sched, EnginePlan());
+            Assert.True(set.TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+
+            LoopStationApproachFrame carrier = GhostPlaybackEngine.ResolveStationApproachFrame(
+                unit, 0, PadPeriod + 50.0, 1050.0);
+            Assert.Equal(StationApproachStretch.Lead, carrier.Stretch);
+            Assert.True(carrier.SkewSeconds > 0.0);
+            Assert.Equal(1050.0 + carrier.SkewSeconds, carrier.PositionUT, 9);
+
+            LoopStationApproachFrame other = GhostPlaybackEngine.ResolveStationApproachFrame(
+                unit, 1, PadPeriod + 50.0, 1050.0);
+            Assert.Equal(StationApproachStretch.None, other.Stretch);
+            Assert.Equal(BitConverter.DoubleToInt64Bits(1050.0), BitConverter.DoubleToInt64Bits(other.PositionUT));
+            Assert.Equal(0.0, other.SkewSeconds);
+        }
+    }
+}

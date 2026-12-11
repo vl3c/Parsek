@@ -280,6 +280,16 @@ namespace Parsek
                 usedBodyFixedPrimary = true;
                 return true;
             }
+            // A station-locked loop's docking ship inside its approach section, on a hand-over
+            // or final frame: drawn against the live station (looped station dock step 5).
+            if (!parentAnchored
+                && stationApproachDrawActive
+                && IsForeignAnchoredRelativeDraw(traj, target.Section)
+                && TryPositionStationApproachSection(index, traj, state, target))
+            {
+                usedBodyFixedPrimary = true;
+                return true;
+            }
             // A section the recorder anchored to a live vessel outside the tree (another
             // mission's station) names no recording to resolve against, so its body-fixed
             // frames are the playback surface: the same samples an Absolute approach holds.

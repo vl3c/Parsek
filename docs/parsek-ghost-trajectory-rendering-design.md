@@ -320,6 +320,24 @@ This anchor source (`AnchorSource.CoBubblePeer`) was retired in v0.9.3 (PR #912)
 
 **Applies to:** The looped segment for its full duration. Loops are continuous-anchor like 7.9.
 
+### 7.10.1 Looped Station Dock (Live Station Approach)
+
+**Player rule** (owner decisions of 2026-12-10, todo LOOPED-DOCK-LIVE-STATION step 5): when a looped mission docks with a station outside the mission (another mission's station, still flying), the looped ship meets the real station and docks with it, lined up to within about 20 s; it then disappears into the station, and the recordings after the dock (the merged ship and station, anything that undocks from it) are not drawn while the real station exists. A recording made before the station-relative recorder (step 4) keeps its recorded approach path and is fixed in timing only. Map view, the Tracking Station and the Space Center are unchanged.
+
+**Trigger:** a station-locked mission loop unit (the schedule launches the mission when the live station will pass the recorded meeting point, `MissionPeriodicity` station lock, step 3) whose docking member (the carrier) has a foreign Dock branch point with the locked station. The unit carries a `LoopStationApproachPlan` (`Missions/StationApproachPlanBuilder.cs`); a unit without one is drawn exactly as before.
+
+**Reference position:** the carrier is drawn at a skewed recorded UT `u = loopUT + skew`, where the launch's stored leftover `L` (the station phase the schedule could not absorb, positive when the ghost is late) is brought in by three stretches (`Ghost/LoopStationAnchor.cs`):
+
+- **Lead** (from the ramp start, the meeting instant `E` less the lock's lead stretch, to `B = E - L`): the carrier's own recorded track at `u`, the skew rising by a smoothstep from 0 to `L`. `L` is clamped so the skew's peak rate stays under 5 percent of the recorded rate (`L <= 0.05 lead / 1.55`); the rest stays to the hand-over.
+- **Hand-over** (while `u < H`): inside the carrier's foreign-anchored Relative section, position lerp and attitude slerp, by a smoothstep weight, from the section's body-fixed sample to the live-anchored pose `stationPos + stationRot * offset(u)` (the recorder's frame, `TrajectoryMath.ResolveRelativePlaybackPosition`). `E` is the section's start, `H` the first recorded offset under 200 m (`DistanceThresholds.RelativeFrame.DockingApproachMeters`), else the section end, at least `E + 20 s` and at most the dock.
+- **Final** (to the dock): weight 1, the live-anchored pose itself; the skew returns to 0 by a smoothstep from `C = H - L` to the dock when that return stays under 0.9 of the recorded rate (else it is held: the docked pose is held, or a negative leftover ends short of the port).
+
+Smoothstep slopes are zero at both ends, so the drawn position relative to the live station is continuous in position and velocity at every seam. The body-fixed frames are drawn with the phasing knob's frame shift less the skew, so they land at their recorded inertial positions of the drawn UT. The live station's pose (risk R2, decompile of KSP 1.12.5): a packed vessel is moved by `OrbitDriver.updateFromParameters`, which sets only its position, and its rotation is written only at `ProtoVessel.Load` and by the landed paths, so `transform.rotation` is read as is, and a packed station's position is read in doubles from its orbit. Per section, the live station is used only when `LoopStationAnchor.Decide` finds it (the section's pid on a live vessel whose launch guid does not conclusively differ, `VesselLaunchIdentity`); a station missing, not matched or a different launch leaves the body-fixed frames, and a station lost mid-cycle keeps them for the rest of that cycle. A timing-only plan (no foreign-anchored section) draws the recorded Absolute path at the skewed clock; with a positive leftover the ship reaches the dock early and is hidden there.
+
+**Dock end rule:** the carrier ends at the dock (its window end, or the skewed clock reaching the dock in timing-only mode) and logs one `[StationApproach] dock reached:` line per cycle with the ghost-to-station distance; the members that descend from the dock are hidden while the live station exists.
+
+**Applies to:** the flight scene's loop unit engine only (`Ghost/GhostPlaybackEngine.StationApproach.cs`, positioner `Controllers/ParsekFlightGhostPositioner.StationApproach.cs`, LateUpdate re-apply through `ParsekFlight.GhostPosEntry.relativeStationApproach`). Events and FX of the carrier play at the drawn UT.
+
 ### 7.11 Anchor Priority
 
 When multiple anchor types apply at the same UT, priority order:
