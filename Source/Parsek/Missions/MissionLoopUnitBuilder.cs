@@ -607,6 +607,28 @@ namespace Parsek
                 }
             }
 
+            // 7g. Station approach (looped station dock step 5, LoopStationAnchor): the docking
+            //     member of a station-locked mission is drawn against the live station. Built only
+            //     on a station-locked schedule; null keeps every other unit byte-identical.
+            LoopStationApproachPlan stationApproach = null;
+            if (relaunchSchedule != null && relaunchSchedule.IsStationLocked)
+            {
+                stationApproach = StationApproachPlanBuilder.TryBuild(
+                    stationLock, tree, memberWindowByIndex, committed, relaunchSchedule,
+                    out string approachReason);
+                if (!SuppressLogging)
+                {
+                    if (stationApproach != null)
+                        ParsekLog.Info(LoopStationAnchor.Tag,
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} station approach plan: " +
+                            stationApproach.Describe());
+                    else
+                        ParsekLog.Info(LoopStationAnchor.Tag,
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
+                            (approachReason ?? "?"));
+                }
+            }
+
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
             //    optional re-aim plan + synodic schedule drive the flight engine's per-window transfer
@@ -626,7 +648,8 @@ namespace Parsek
                 arrivalHold.IsJointHold ? arrivalHold.JointMaxWholeHoldPeriods : 0,
                 transferMemberRecordingId,
                 seamMarkers,
-                renderSpanEndUT);
+                renderSpanEndUT,
+                stationApproach);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,

@@ -2374,7 +2374,7 @@ namespace Parsek
         /// native code is not available). Production callers see the same value
         /// as the underlying property.
         /// </summary>
-        private static List<Vessel> TryGetFlightGlobalsVessels()
+        internal static List<Vessel> TryGetFlightGlobalsVessels()
         {
             try { return FlightGlobals.Vessels; }
             catch (TypeInitializationException) { return null; }

@@ -139,7 +139,7 @@ namespace Parsek
             }
             result.Meeting = meeting;
 
-            StationLiveOrbit live = source.ReadStationOrbit(candidate.StationPid);
+            StationLiveOrbit live = source.ReadStationOrbit(candidate.StationPid, candidate.StationGuid);
             StationOrbitMatchResult match = StationOrbitMatch.Classify(meeting, candidate.StationGuid, live);
             result.LiveRead = true;
             result.Match = match;
@@ -428,7 +428,7 @@ namespace Parsek
             string pid = e.Pid.ToString(CultureInfo.InvariantCulture);
             if (!e.HaveMeeting)
                 return pid + "=nm";
-            StationLiveOrbit live = source.ReadStationOrbit(e.Pid);
+            StationLiveOrbit live = source.ReadStationOrbit(e.Pid, e.Guid);
             if (!live.Found)
                 return pid + "=G";
             if (!live.Packed)

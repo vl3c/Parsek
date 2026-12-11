@@ -36,7 +36,18 @@ namespace Parsek
         /// </summary>
         internal static Func<string, string, bool> GuidLinkRule;
 
+        /// <summary>
+        /// Every guid joined to a guid through the link rows, either direction (the guids that
+        /// continue it and the guids it continues, the link half of
+        /// <see cref="GuidsPositivelySameIdentity"/>), normalized; null or empty when none.
+        /// Installed beside <see cref="GuidLinkRule"/> by the same store, for a caller that tests
+        /// many live guids against one recorded identity and keeps the set per
+        /// <see cref="LinkRowsVersion"/> (<see cref="LiveStationIdentity"/>).
+        /// </summary>
+        internal static Func<string, List<string>> JoinedGuidsRule;
+
         private static int linkRowsVersion;
+        private static int linkRowCount;
 
         /// <summary>
         /// Moves whenever the link rows <see cref="GuidLinkRule"/> reads change (a row added, the
@@ -45,11 +56,46 @@ namespace Parsek
         /// </summary>
         internal static int LinkRowsVersion => linkRowsVersion;
 
-        /// <summary>Called by the store that holds the link rows after it changed them.</summary>
-        internal static void NoteLinkRowsChanged()
+        /// <summary>The number of link rows as of the last <see cref="NoteLinkRowsChanged"/>; 0
+        /// lets a caller skip the link check entirely.</summary>
+        internal static int LinkRowCount => linkRowCount;
+
+        /// <summary>Called by the store that holds the link rows after it changed them, with
+        /// the number of rows it now holds.</summary>
+        internal static void NoteLinkRowsChanged(int rowCount)
         {
             unchecked { linkRowsVersion++; }
+            linkRowCount = rowCount < 0 ? 0 : rowCount;
         }
+
+        /// <summary>
+        /// The guids joined to <paramref name="guid"/> through the link rows
+        /// (<see cref="JoinedGuidsRule"/>); null when there are no rows, no rule, or the guid is
+        /// unknown.
+        /// </summary>
+        internal static List<string> GuidsJoinedThroughLinks(string guid)
+        {
+            if (linkRowCount == 0 || KnownGuidOrNull(guid) == null)
+                return null;
+            Func<string, List<string>> rule = JoinedGuidsRule;
+            return rule == null ? null : rule(guid);
+        }
+
+        /// <summary>
+        /// The normalized guid (<see cref="NormalizeGuid"/>), or null when it is unknown: null,
+        /// blank or the all-zero guid. The all-zero guid is what an absent <c>Vessel.id</c> reads
+        /// as (<see cref="ReadLaunchGuid"/> returns null for it, and
+        /// <see cref="GuidsPositivelySameIdentity"/> never matches it). Pure.
+        /// </summary>
+        internal static string KnownGuidOrNull(string guid)
+        {
+            string g = NormalizeGuid(guid);
+            if (g == null)
+                return null;
+            return string.Equals(g, EmptyGuidN, StringComparison.OrdinalIgnoreCase) ? null : g;
+        }
+
+        private static readonly string EmptyGuidN = Guid.Empty.ToString("N", CultureInfo.InvariantCulture);
 
         /// <summary>
         /// Re-hydrates a recording's dropped end snapshot from its <c>_vessel.craft</c> sidecar.
