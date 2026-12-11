@@ -25,6 +25,8 @@ Not released yet.
 
 ### Changed
 
+- **A looped flight to a station now launches when the real station lines up with the docking,**
+  or waits until it does. (LOOPED-DOCK-LIVE-STATION)
 - **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
   them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
 - **Rewind-to-Launch saves made from now on take about a tenth of the space.** An older Parsek

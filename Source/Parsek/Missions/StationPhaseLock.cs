@@ -1,0 +1,477 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // Step 3 of the looped station dock (todo LOOPED-DOCK-LIVE-STATION, plan section 2.2): the
+    // TIMING. When a looped mission meets a vessel outside it and the live station still passes
+    // the recorded meeting point (StationOrbitClass.Match), the mission's VesselOrbital
+    // constraint is locked to the live station: it carries the live phase bias, the admissible
+    // tolerance (owner decision Q1) and switches the schedule's bounded-best fallback off. A
+    // mission whose only evidence of the station is a Dock branch point (an Absolute approach, a
+    // route whose window ends at the dock, an old recording) gets the same constraint from the
+    // branch point. A station that does not match leaves the unit exactly as before (step 6
+    // decides what to do with it). Pure over its inputs and one live read through
+    // IStationGeometrySource.
+
+    /// <summary>What the station lock did with one loop-unit build.</summary>
+    internal enum StationLockState
+    {
+        /// <summary>No live geometry source (a test fake, the Missions-window extraction): nothing
+        /// read, nothing changed.</summary>
+        NotEvaluated,
+        /// <summary>The mission meets no vessel outside it.</summary>
+        NoStation,
+        /// <summary>The recorded meeting point did not resolve.</summary>
+        NoMeetingPoint,
+        /// <summary>The live station does not match (Gone / NotAnOrbit / OtherBody / Moved):
+        /// today's rule for this unit.</summary>
+        NotMatched,
+        /// <summary>The station matches but no constraint can carry it (the mission's extraction
+        /// rejected it, no launch body, or it orbits a body the mission does not transit).</summary>
+        NoConstraint,
+        /// <summary>Two different stations (relative sections and dock branch points disagree):
+        /// the multi-rendezvous rule rejected the mission.</summary>
+        Rejected,
+        /// <summary>The constraint is locked to the live station.</summary>
+        Locked
+    }
+
+    /// <summary>The outcome of <see cref="StationPhaseLock.Apply"/>.</summary>
+    internal struct StationLockResult
+    {
+        public StationLockState State;
+        public bool HaveCandidate;
+        public StationMeetingCandidate Candidate;
+        public bool HaveMeeting;
+        public StationMeetingPoint Meeting;
+        public StationOrbitMatchResult Match;
+        /// <summary>True when the read ran (the match numbers are meaningful).</summary>
+        public bool LiveRead;
+        /// <summary>True when the locked constraint was added from the Dock branch point (the
+        /// extraction emitted none).</summary>
+        public bool DockSourced;
+        /// <summary>The chaser's lead stretch before the meeting instant (seconds, capped at one
+        /// station period); NaN when none was found.</summary>
+        public double LeadSeconds;
+        /// <summary>The admissible tolerance of the locked constraint; NaN unless Locked.</summary>
+        public double ToleranceSeconds;
+        /// <summary>The locked bias (seconds); NaN unless Locked.</summary>
+        public double BiasSeconds;
+        public string Reason;
+    }
+
+    internal static class StationPhaseLock
+    {
+        internal const string Tag = "MissionPeriodicity";
+
+        private const double LeadGapToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Locks the mission's station constraint to the live station, or adds one from a foreign
+        /// Dock branch point, when the live station matches the recorded meeting point. Mutates
+        /// <paramref name="extraction"/> only in these cases: Locked (the VesselOrbital
+        /// constraint's bias / lock / tolerance set, or a dock-sourced VesselOrbital appended) and
+        /// Rejected (two different stations: Support becomes UnsupportedRendezvous and the
+        /// VesselOrbital constraint is removed, today's multi-rendezvous rule over both sources).
+        /// Every other state leaves it untouched. Reads the live station once through
+        /// <paramref name="source"/>.
+        /// </summary>
+        internal static StationLockResult Apply(
+            ref ConstraintExtraction extraction,
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows,
+            IReadOnlyList<Recording> committed,
+            IBodyInfo bodyInfo,
+            IStationGeometrySource source)
+        {
+            var result = new StationLockResult
+            {
+                State = StationLockState.NotEvaluated,
+                LeadSeconds = double.NaN,
+                ToleranceSeconds = double.NaN,
+                BiasSeconds = double.NaN,
+            };
+            if (source == null || tree == null || timingWindows == null || committed == null
+                || extraction.Constraints == null)
+                return result;
+
+            int emittedIdx = FindVesselOrbitalIndex(extraction.Constraints);
+            uint emittedPid = emittedIdx >= 0 ? extraction.Constraints[emittedIdx].AnchorVesselPid : 0;
+
+            if (!StationMeetingDiagnostic.TryFindStation(tree, timingWindows, committed, emittedPid,
+                    out StationMeetingCandidate candidate))
+            {
+                result.State = StationLockState.NoStation;
+                return result;
+            }
+            result.HaveCandidate = true;
+            result.Candidate = candidate;
+
+            // Two different stations (the multi-rendezvous rule over both sources): every foreign
+            // dock must name the candidate's vessel.
+            List<StationMeetingCandidate> docks =
+                StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
+            for (int i = 0; i < docks.Count; i++)
+            {
+                if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
+                    continue;
+                result.State = StationLockState.Rejected;
+                result.Reason = "the mission meets two different vessels (station pid=" +
+                    candidate.StationPid.ToString(CultureInfo.InvariantCulture) + " and dock target pid=" +
+                    docks[i].StationPid.ToString(CultureInfo.InvariantCulture) + "; multi-rendezvous)";
+                if (extraction.Support != Support.UnsupportedRendezvous)
+                {
+                    extraction.Support = Support.UnsupportedRendezvous;
+                    extraction.UnsupportedReason = result.Reason;
+                }
+                if (emittedIdx >= 0)
+                    extraction.Constraints.RemoveAt(emittedIdx);
+                return result;
+            }
+
+            result.HaveMeeting = StationMeetingDiagnostic.TryReadMeetingPoint(
+                candidate, source.BodyRotationOf, out StationMeetingPoint meeting);
+            if (!result.HaveMeeting)
+            {
+                result.State = StationLockState.NoMeetingPoint;
+                result.Reason = "meeting point unresolved";
+                return result;
+            }
+            result.Meeting = meeting;
+
+            StationLiveOrbit live = source.ReadStationOrbit(candidate.StationPid);
+            StationOrbitMatchResult match = StationOrbitMatch.Classify(meeting, candidate.StationGuid, live);
+            result.LiveRead = true;
+            result.Match = match;
+            if (match.Class != StationOrbitClass.Match)
+            {
+                result.State = StationLockState.NotMatched;
+                result.Reason = match.Reason;
+                return result;
+            }
+
+            double period = emittedIdx >= 0
+                ? extraction.Constraints[emittedIdx].PeriodSeconds
+                : match.PeriodSeconds;
+            result.LeadSeconds = ComputeLeadSeconds(
+                timingWindows, committed, candidate.StationPid, candidate.StationGuid,
+                meeting.BodyName, meeting.UT, period);
+            double tolerance = MissionPeriodicity.ComputeStationToleranceSeconds(period, result.LeadSeconds);
+
+            if (emittedIdx >= 0)
+            {
+                PhaseConstraint c = extraction.Constraints[emittedIdx];
+                c.LivePhaseBiasSeconds = match.BiasSeconds;
+                c.StationLocked = true;
+                c.StationToleranceSeconds = tolerance;
+                extraction.Constraints[emittedIdx] = c;
+            }
+            else
+            {
+                // The dock source: today's extraction saw no station. Same rules as the relative
+                // source's emission (a rejected rendezvous stays rejected; the station must orbit
+                // the launch body or a body the mission enters).
+                if (extraction.Support == Support.UnsupportedRendezvous)
+                    return NoConstraint(result, "the mission's rendezvous was rejected (" +
+                        (extraction.UnsupportedReason ?? "?") + ")");
+                if (string.IsNullOrEmpty(extraction.LaunchBodyName) || double.IsNaN(extraction.UT0))
+                    return NoConstraint(result, "no launch body to phase against");
+                string stationBody = live.Elements.bodyName;
+                if (stationBody != extraction.LaunchBodyName
+                    && !MissionPeriodicity.HasOrbitalConstraintForBody(extraction.Constraints, stationBody))
+                    return NoConstraint(result, "station orbits '" + (stationBody ?? "?") +
+                        "', which the mission does not enter");
+                double dockPeriod = match.PeriodSeconds;
+                if (bodyInfo != null
+                    && bodyInfo.TryGetVesselOrbit(candidate.StationPid, candidate.StationGuid,
+                        out double livePeriod, out string _)
+                    && !double.IsNaN(livePeriod) && livePeriod > 0.0)
+                    dockPeriod = livePeriod;
+                period = dockPeriod;
+                tolerance = MissionPeriodicity.ComputeStationToleranceSeconds(period, result.LeadSeconds);
+                extraction.Constraints.Add(new PhaseConstraint
+                {
+                    Kind = ConstraintKind.VesselOrbital,
+                    BodyName = stationBody,
+                    PeriodSeconds = period,
+                    PhaseOffsetSeconds = candidate.UT - extraction.UT0,
+                    RelativeToParent = false,
+                    AnchorVesselPid = candidate.StationPid,
+                    LivePhaseBiasSeconds = match.BiasSeconds,
+                    StationLocked = true,
+                    StationToleranceSeconds = tolerance,
+                });
+                result.DockSourced = true;
+            }
+
+            result.State = StationLockState.Locked;
+            result.ToleranceSeconds = tolerance;
+            result.BiasSeconds = match.BiasSeconds;
+            return result;
+        }
+
+        private static StationLockResult NoConstraint(StationLockResult result, string reason)
+        {
+            result.State = StationLockState.NoConstraint;
+            result.Reason = reason;
+            return result;
+        }
+
+        private static int FindVesselOrbitalIndex(List<PhaseConstraint> constraints)
+        {
+            for (int i = 0; i < constraints.Count; i++)
+                if (constraints[i].Kind == ConstraintKind.VesselOrbital)
+                    return i;
+            return -1;
+        }
+
+        private static bool IsSameStation(uint pid, string guid, in StationMeetingCandidate dock)
+        {
+            return dock.StationPid == pid
+                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(guid, dock.StationGuid);
+        }
+
+        /// <summary>
+        /// The chaser's lead stretch before the meeting instant (plan 2.2): the length of the
+        /// contiguous run of included track sections, ending at <paramref name="meetingUT"/>, in
+        /// which a mission vessel other than the station flies or coasts in space around
+        /// <paramref name="stationBody"/>. The run breaks at an atmospheric, surface or approach
+        /// section, at another body, or at a gap over one second. Capped at
+        /// <paramref name="capSeconds"/> (one station period). NaN when no such section ends at the
+        /// meeting instant. Pure.
+        /// </summary>
+        internal static double ComputeLeadSeconds(
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed,
+            uint stationPid,
+            string stationGuid,
+            string stationBody,
+            double meetingUT,
+            double capSeconds)
+        {
+            if (windows == null || committed == null || string.IsNullOrEmpty(stationBody)
+                || double.IsNaN(meetingUT))
+                return double.NaN;
+
+            var spans = new List<LeadSpan>();
+            foreach (var kv in windows)
+            {
+                if (kv.Key < 0 || kv.Key >= committed.Count)
+                    continue;
+                Recording rec = committed[kv.Key];
+                if (rec?.TrackSections == null || rec.IsDebris
+                    || !string.IsNullOrEmpty(rec.ParentAnchorRecordingId))
+                    continue;
+                if (rec.VesselPersistentId == stationPid
+                    && !VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, stationGuid))
+                    continue; // the station's own pieces are not the chaser
+                GhostPlaybackLogic.LoopUnit.MemberWindow win = kv.Value;
+                for (int i = 0; i < rec.TrackSections.Count; i++)
+                {
+                    TrackSection sec = rec.TrackSections[i];
+                    double start = Math.Max(sec.startUT, win.StartUT);
+                    double end = Math.Min(Math.Min(sec.endUT, win.EndUT), meetingUT);
+                    if (!(end > start))
+                        continue;
+                    spans.Add(new LeadSpan
+                    {
+                        Start = start,
+                        End = end,
+                        InSpace = IsSpaceSectionOn(rec, sec, stationBody),
+                    });
+                }
+            }
+            if (spans.Count == 0)
+                return double.NaN;
+            spans.Sort((a, b) => b.End.CompareTo(a.End));
+
+            double cursor = meetingUT;
+            bool any = false;
+            for (int i = 0; i < spans.Count; i++)
+            {
+                LeadSpan sp = spans[i];
+                if (sp.End < cursor - LeadGapToleranceSeconds)
+                {
+                    // A gap: the run is over unless an already-walked span reaches further back.
+                    break;
+                }
+                if (sp.Start >= cursor)
+                    continue; // fully inside the stretch already walked
+                if (!sp.InSpace)
+                    break;
+                cursor = sp.Start;
+                any = true;
+                if (!double.IsNaN(capSeconds) && capSeconds > 0.0 && meetingUT - cursor >= capSeconds)
+                    return capSeconds;
+            }
+            if (!any)
+                return double.NaN;
+            double lead = meetingUT - cursor;
+            if (!double.IsNaN(capSeconds) && capSeconds > 0.0 && lead > capSeconds)
+                lead = capSeconds;
+            return lead;
+        }
+
+        private struct LeadSpan
+        {
+            public double Start;
+            public double End;
+            public bool InSpace;
+        }
+
+        private static bool IsSpaceSectionOn(Recording rec, TrackSection sec, string body)
+        {
+            switch (sec.environment)
+            {
+                case SegmentEnvironment.Atmospheric:
+                case SegmentEnvironment.SurfaceMobile:
+                case SegmentEnvironment.SurfaceStationary:
+                case SegmentEnvironment.Approach:
+                    return false;
+            }
+            string sectionBody = null;
+            if (sec.checkpoints != null)
+            {
+                for (int c = 0; c < sec.checkpoints.Count && sectionBody == null; c++)
+                    if (!string.IsNullOrEmpty(sec.checkpoints[c].bodyName))
+                        sectionBody = sec.checkpoints[c].bodyName;
+            }
+            if (sectionBody == null)
+                sectionBody = MissionPeriodicity.ResolveSectionBody(rec, sec);
+            return string.Equals(sectionBody, body, StringComparison.Ordinal);
+        }
+
+        /// <summary>The short lock summary appended to the StationMeeting diagnostic line.</summary>
+        internal static string FormatLockTokens(in StationLockResult result)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return " lock=" + result.State.ToString() +
+                " lockSource=" + (result.State == StationLockState.Locked
+                    ? (result.DockSourced ? "dock" : "relative")
+                    : "-") +
+                " lead=" + Num(result.LeadSeconds, "F1", ic) + "s" +
+                " tolerance=" + Num(result.ToleranceSeconds, "F2", ic) + "s";
+        }
+
+        private static string Num(double v, string format, CultureInfo ic)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v))
+                return "n/a";
+            return v.ToString(format, ic);
+        }
+    }
+
+    /// <summary>
+    /// What the last loop-unit build of each mission read about its station (todo
+    /// LOOPED-DOCK-LIVE-STATION, step 3), so the per-frame rebuild signature can fold in the live
+    /// station's class and bias without re-deriving the meeting point. Only gates cache
+    /// invalidation: a stale entry can at worst cost one extra rebuild, never a wrong unit.
+    /// Keyed by mission id; the classification of an on-rails station is cached on its exact
+    /// elements (they do not change on rails), so a packed station costs one read per frame.
+    /// </summary>
+    internal static class StationLockMemo
+    {
+        private sealed class Entry
+        {
+            public uint Pid;
+            public string Guid;
+            public bool HaveMeeting;
+            public StationMeetingPoint Meeting;
+            public bool HaveCachedToken;
+            public OrbitSegment CachedElements;
+            public string CachedGuid;
+            public string CachedToken;
+        }
+
+        private static readonly Dictionary<string, Entry> byMission =
+            new Dictionary<string, Entry>(StringComparer.Ordinal);
+
+        /// <summary>Records what one build of <paramref name="missionId"/> read; forgets the
+        /// mission when it met no station.</summary>
+        internal static void Remember(string missionId, in StationLockResult result)
+        {
+            if (string.IsNullOrEmpty(missionId))
+                return;
+            if (result.State == StationLockState.NotEvaluated)
+                return;
+            if (!result.HaveCandidate)
+            {
+                byMission.Remove(missionId);
+                return;
+            }
+            if (byMission.TryGetValue(missionId, out Entry existing)
+                && existing.Pid == result.Candidate.StationPid
+                && string.Equals(existing.Guid, result.Candidate.StationGuid, StringComparison.Ordinal)
+                && existing.HaveMeeting == result.HaveMeeting
+                && (!result.HaveMeeting || SameMeeting(existing.Meeting, result.Meeting)))
+                return; // unchanged: keep the cached token
+            byMission[missionId] = new Entry
+            {
+                Pid = result.Candidate.StationPid,
+                Guid = result.Candidate.StationGuid,
+                HaveMeeting = result.HaveMeeting,
+                Meeting = result.Meeting,
+            };
+        }
+
+        /// <summary>
+        /// The signature token for one mission: <c>-</c> before its first build or when it meets
+        /// no station; else the station pid and <c>nm</c> (no meeting point), <c>G</c> (no live
+        /// vessel), <c>live</c> (loaded: physics noise moves its elements every frame, so neither
+        /// class nor bias is folded in), or, on rails, the class plus the bias rounded to 0.1 s.
+        /// </summary>
+        internal static string SignatureToken(string missionId, IStationGeometrySource source)
+        {
+            if (source == null || string.IsNullOrEmpty(missionId)
+                || !byMission.TryGetValue(missionId, out Entry e))
+                return "-";
+            string pid = e.Pid.ToString(CultureInfo.InvariantCulture);
+            if (!e.HaveMeeting)
+                return pid + "=nm";
+            StationLiveOrbit live = source.ReadStationOrbit(e.Pid);
+            if (!live.Found)
+                return pid + "=G";
+            if (!live.Packed)
+                return pid + "=live";
+            if (e.HaveCachedToken
+                && SameElements(e.CachedElements, live.Elements)
+                && string.Equals(e.CachedGuid, live.LaunchGuid, StringComparison.Ordinal))
+                return e.CachedToken;
+            StationOrbitMatchResult match = StationOrbitMatch.Classify(e.Meeting, e.Guid, live);
+            string token = pid + "=" + match.Class.ToString();
+            if (match.Class == StationOrbitClass.Match)
+                token += "@" + (Math.Round(match.BiasSeconds * 10.0) / 10.0).ToString("F1", CultureInfo.InvariantCulture);
+            e.HaveCachedToken = true;
+            e.CachedElements = live.Elements;
+            e.CachedGuid = live.LaunchGuid;
+            e.CachedToken = token;
+            return token;
+        }
+
+        internal static void ResetForTesting()
+        {
+            byMission.Clear();
+        }
+
+        private static bool SameMeeting(in StationMeetingPoint a, in StationMeetingPoint b)
+        {
+            return a.UT == b.UT
+                && string.Equals(a.BodyName, b.BodyName, StringComparison.Ordinal)
+                && a.Inertial.x == b.Inertial.x && a.Inertial.y == b.Inertial.y && a.Inertial.z == b.Inertial.z;
+        }
+
+        private static bool SameElements(in OrbitSegment a, in OrbitSegment b)
+        {
+            return string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal)
+                && a.semiMajorAxis == b.semiMajorAxis
+                && a.eccentricity == b.eccentricity
+                && a.inclination == b.inclination
+                && a.longitudeOfAscendingNode == b.longitudeOfAscendingNode
+                && a.argumentOfPeriapsis == b.argumentOfPeriapsis
+                && a.meanAnomalyAtEpoch == b.meanAnomalyAtEpoch
+                && a.epoch == b.epoch;
+        }
+    }
+}

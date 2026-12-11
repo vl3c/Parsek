@@ -15,10 +15,10 @@ namespace Parsek.Tests
     {
         private readonly List<string> logLines = new List<string>();
 
-        private const uint ChaserPid = 111;
-        private const uint StationPid = 999;
-        private const string StationGuid = "aaaa1111bbbb2222cccc3333dddd4444";
-        private const double DockUT = 200.0;
+        internal const uint ChaserPid = 111;
+        internal const uint StationPid = 999;
+        internal const string StationGuid = "aaaa1111bbbb2222cccc3333dddd4444";
+        internal const double DockUT = 200.0;
 
         public StationMeetingDiagnosticTests()
         {
@@ -37,7 +37,7 @@ namespace Parsek.Tests
 
         // --- Fakes and helpers ---
 
-        private sealed class PlainBodies : IBodyInfo
+        internal sealed class PlainBodies : IBodyInfo
         {
             public double RotationPeriod(string b) => double.NaN;
             public double OrbitPeriod(string b) => double.NaN;
@@ -50,7 +50,7 @@ namespace Parsek.Tests
             { periodSeconds = double.NaN; orbitBodyName = null; return false; }
         }
 
-        private sealed class StationBodies : IBodyInfo, IStationGeometrySource
+        internal sealed class StationBodies : IBodyInfo, IStationGeometrySource
         {
             private readonly PlainBodies plain = new PlainBodies();
             public StationLiveOrbit Station;
@@ -77,7 +77,7 @@ namespace Parsek.Tests
             }
         }
 
-        private static OrbitSegment StationElements(double mEp = 0.5) => new OrbitSegment
+        internal static OrbitSegment StationElements(double mEp = 0.5) => new OrbitSegment
         {
             bodyName = "Kerbin",
             semiMajorAxis = 700000.0,
@@ -89,7 +89,7 @@ namespace Parsek.Tests
             epoch = 0.0,
         };
 
-        private static StationLiveOrbit LiveStation(OrbitSegment e, string guid = StationGuid) => new StationLiveOrbit
+        internal static StationLiveOrbit LiveStation(OrbitSegment e, string guid = StationGuid) => new StationLiveOrbit
         {
             Found = true,
             LaunchGuid = guid,
@@ -101,7 +101,7 @@ namespace Parsek.Tests
         };
 
         // A body-fixed sample of the station orbit at ut (the chaser sits on the station at the dock).
-        private static TrajectoryPoint OnStation(OrbitSegment e, double ut)
+        internal static TrajectoryPoint OnStation(OrbitSegment e, double ut)
         {
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(e, StationMeetingPointTests.KerbinMu, out TwoBodyOrbit o));
             Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
@@ -114,7 +114,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static Recording Leg(string id, uint pid, double start, double end, string guid = null)
+        internal static Recording Leg(string id, uint pid, double start, double end, string guid = null)
         {
             return new Recording
             {
@@ -129,7 +129,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static BranchPoint Dock(string id, string parent, string child, double ut, uint target, string targetGuid = null)
+        internal static BranchPoint Dock(string id, string parent, string child, double ut, uint target, string targetGuid = null)
         {
             return new BranchPoint
             {
@@ -145,7 +145,7 @@ namespace Parsek.Tests
 
         // The bdock-recorded shape: chaser "a" (100..200) docks at 200 with a station no recording of
         // the tree claims; the merged child "b" (200..300) carries the station's pid and guid.
-        private static RecordingTree DockTree(OrbitSegment stationAtDock, out List<Recording> committed)
+        internal static RecordingTree DockTree(OrbitSegment stationAtDock, out List<Recording> committed)
         {
             Recording a = Leg("a", ChaserPid, 100.0, DockUT);
             a.TrackSections.Add(new TrackSection
@@ -164,7 +164,7 @@ namespace Parsek.Tests
             return tree;
         }
 
-        private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Windows(params (int idx, double s, double e)[] w)
+        internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Windows(params (int idx, double s, double e)[] w)
         {
             var d = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             foreach (var x in w)
@@ -408,55 +408,71 @@ namespace Parsek.Tests
             Assert.Equal(0, src.StationReads);
         }
 
-        // --- The unit build writes the line, and only the line ---
+        // --- The unit build: step 3 locks the dock-sourced station; the line reports the lock ---
 
         [Fact]
-        public void Build_LoopedDockMission_LogsStationMeeting_UnitUnchanged()
+        public void Build_LoopedDockMission_LocksToStationAndLogsTheLock()
         {
+            StationLockMemo.ResetForTesting();
             OrbitSegment e = StationElements();
             RecordingTree tree = DockTree(e, out List<Recording> committed);
             var missions = new List<Mission> { LoopMission("t1") };
             var src = new StationBodies { Station = LiveStation(e) };
 
-            GhostPlaybackLogic.LoopUnitSet withLine = MissionLoopUnitBuilder.Build(
+            GhostPlaybackLogic.LoopUnitSet locked = MissionLoopUnitBuilder.Build(
                 missions, new[] { tree }, committed, 30.0, src);
 
             Assert.Contains(logLines, l => l.Contains("[MissionPeriodicity]")
                 && l.Contains("StationMeeting: mission='Loopy' tree=t1 source=dock station=999 ")
-                && l.Contains(" class=Match "));
+                && l.Contains(" class=Match ")
+                && l.Contains(" lock=Locked lockSource=dock "));
+            // One live read per build: the line reuses the lock's reading.
             Assert.Equal(1, src.StationReads);
 
-            // The same build through a body seam without the station reads: no line, same unit.
+            // The same build without the station seam: no line, and no station lock.
             int before = logLines.Count;
             GhostPlaybackLogic.LoopUnitSet plain = MissionLoopUnitBuilder.Build(
                 missions, new[] { tree }, committed, 30.0, new PlainBodies());
             Assert.DoesNotContain(logLines.GetRange(before, logLines.Count - before),
                 l => l.Contains("StationMeeting:"));
 
-            Assert.Equal(withLine.Count, plain.Count);
-            Assert.Equal(1, withLine.Count);
-            GhostPlaybackLogic.LoopUnit uw = SingleUnit(withLine);
+            Assert.Equal(1, locked.Count);
+            Assert.Equal(1, plain.Count);
+            GhostPlaybackLogic.LoopUnit ul = SingleUnit(locked);
             GhostPlaybackLogic.LoopUnit up = SingleUnit(plain);
-            Assert.Equal(up.SpanStartUT, uw.SpanStartUT);
-            Assert.Equal(up.SpanEndUT, uw.SpanEndUT);
-            Assert.Equal(up.CadenceSeconds, uw.CadenceSeconds);
-            Assert.Equal(up.PhaseAnchorUT, uw.PhaseAnchorUT);
-            Assert.Equal(up.OverlapCadenceSeconds, uw.OverlapCadenceSeconds);
-            Assert.Equal(up.RenderSpanEndUT, uw.RenderSpanEndUT);
+            Assert.Equal(up.SpanStartUT, ul.SpanStartUT);
+            Assert.Equal(up.SpanEndUT, ul.SpanEndUT);
+            // The dock-sourced station constraint phase-locks the cadence to the live station period.
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(e, StationMeetingPointTests.KerbinMu, out TwoBodyOrbit o));
+            double periods = ul.CadenceSeconds / o.Period;
+            Assert.True(Math.Abs(periods - Math.Round(periods)) < 1e-6,
+                "cadence " + ul.CadenceSeconds + " is not a whole number of station periods " + o.Period);
+            Assert.NotEqual(up.CadenceSeconds, ul.CadenceSeconds);
         }
 
         [Fact]
-        public void Build_SuppressLogging_NoLineAndNoLiveRead()
+        public void Build_SuppressLogging_NoLineButTheSameLock()
         {
+            StationLockMemo.ResetForTesting();
             OrbitSegment e = StationElements();
             RecordingTree tree = DockTree(e, out List<Recording> committed);
+            var missions = new List<Mission> { LoopMission("t1") };
             var src = new StationBodies { Station = LiveStation(e) };
+            GhostPlaybackLogic.LoopUnitSet logged = MissionLoopUnitBuilder.Build(
+                missions, new[] { tree }, committed, 30.0, src);
+            logLines.Clear();
+            src.StationReads = 0;
             MissionLoopUnitBuilder.SuppressLogging = true;
 
-            MissionLoopUnitBuilder.Build(new List<Mission> { LoopMission("t1") }, new[] { tree }, committed, 30.0, src);
+            GhostPlaybackLogic.LoopUnitSet quiet = MissionLoopUnitBuilder.Build(
+                missions, new[] { tree }, committed, 30.0, src);
 
-            Assert.Equal(0, src.StationReads);
+            // The lock reads the live station in every build (the Missions window and the scene
+            // drivers must build the same unit); only the line is suppressed.
+            Assert.Equal(1, src.StationReads);
             Assert.DoesNotContain(logLines, l => l.Contains("StationMeeting:"));
+            Assert.Equal(SingleUnit(logged).CadenceSeconds, SingleUnit(quiet).CadenceSeconds);
+            Assert.Equal(SingleUnit(logged).PhaseAnchorUT, SingleUnit(quiet).PhaseAnchorUT);
         }
 
         private static GhostPlaybackLogic.LoopUnit SingleUnit(GhostPlaybackLogic.LoopUnitSet set)

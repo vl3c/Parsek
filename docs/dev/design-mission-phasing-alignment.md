@@ -41,7 +41,8 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    loop, the final approach included, therefore replays at the recorded station phase while
    the live station is elsewhere. This is the rendezvous twin of the Mun desync. The fix is
    todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
-   station's pass; see also WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
+   station's pass, step 3 times the launches to the live station, section 5.5; see also
+   WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 2. **Recorded phasing loiters poison the loop.** A recorded LKO resupply that loitered ~100
    parking revs before rendezvous (the player's own phase-matching) replays all ~100 revs
    every cycle (days of dead time per loop) AND makes joint faithful windows astronomically
@@ -377,6 +378,56 @@ player setting in v1; revisit with the Loose/Tight pattern only if playtest need
   is `VesselOrbital`; `"varies"` zero-drift display unchanged; amber states for drifted
   (3.4) and unreachable-k (4.3). No new toggles or controls (4.4).
 
+### 5.5 The live station lock (todo LOOPED-DOCK-LIVE-STATION, step 3)
+
+The period-only rule above assumes the station sits where the recording left it after
+whole live periods. Step 3 replaces that assumption with the live station's phase when the
+live station still passes the recorded meeting point (`StationOrbitMatch` class `Match`);
+any other class leaves the unit exactly as 5.1 to 5.4 describe (step 6 decides what to do
+with it). `Missions/StationPhaseLock.cs` runs once per loop-unit build that has a live
+geometry source (`IStationGeometrySource`), after the extraction, with one live read.
+
+- **The lock.** The `VesselOrbital` constraint carries `LivePhaseBiasSeconds` (the match
+  bias, `E - passUT` in (-T/2, T/2]), `StationLocked` and `StationToleranceSeconds`.
+- **Tolerance (owner decision Q1).** `MissionPeriodicity.ComputeStationToleranceSeconds`:
+  the smaller of the 3-degree bound `T * 3 / 360` and 5% of the chaser's lead (the
+  contiguous in-space stretch of a mission vessel other than the station, on the station's
+  body, ending at the meeting instant, capped at one station period), floored at 1 s. No
+  lead found leaves the 3-degree bound.
+- **A second source: the Dock branch point.** A mission whose only evidence of the station
+  is a foreign Dock branch point (an Absolute approach such as `bdock-recorded`, an old
+  recording, owner decision Q3) gets the same locked constraint from it: period from the
+  live vessel, offset = dock UT - UT0, when the station orbits the launch body or a body the
+  mission enters. A dock is foreign when no recording of the tree claims its target (the
+  same-tree claim: the mission's own launch line and its other own vessels) and no debris
+  recording of the tree that existed before the dock carries the target pid with a launch
+  guid that does not conclusively differ (debris never claims a dock, so such a dock is
+  ambiguous and fails closed). A relative section and a dock naming the same vessel give
+  ONE constraint; two different vessels reject the mission (`UnsupportedRendezvous`, the
+  multi-rendezvous rule of 5.2 over both sources), whether or not the station matches.
+- **Scoring.** The schedule pins the anchor at `UT0 - bias_anchor + k * P_anchor` and
+  scores constraint j at `CircularPhaseError(k * P_anchor [+ d * T_park] + bias_j -
+  bias_anchor, P_j)`. With every relative bias 0 the bias lists are null and the scored
+  expression is the one above, bit for bit.
+- **No bounded-best.** A launch that misses the station tolerance is never scheduled. When
+  the look-ahead window holds no admissible launch the schedule is pending ("no launch
+  scheduled yet", the T- cell reads "not aligned"); the scan resumes from the window end
+  as the queried UT moves (up to one window past it, at most one window per call), and the
+  launch it finds is the first admissible one whatever the chunking (the rolling horizon).
+  The unit parks at the scanned-to UT while nothing is scheduled.
+- **Leftover.** Each scheduled launch stores the station's signed leftover in (-T/2, T/2]
+  seconds (positive: the ghost reaches the meeting point after the live station passed
+  it), what step 5's approach skew must absorb.
+- **Arrival hold.** The station hold of section 6 aligns to the recorded arrival less the
+  locked bias (`ArrivalHoldPlanner.StationHoldReferenceUT`); still a hold on the station's
+  own period, never a per-leg Lambert.
+- **Rebuild signature.** `SL:<pid>=<class>@<bias to 0.1 s>` for an on-rails station
+  (`StationLockMemo`, cached on its exact elements), `live` for a loaded one (its elements
+  move with physics every frame), `G` gone, `nm` no meeting point, `-` no station.
+- **What it does not change.** Missions with no station, or whose station does not match,
+  build exactly as before; the Missions window's display extraction (basis label, drift
+  amber) has no live source and does not see a dock-sourced constraint.
+
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 
 The shipped per-loop arrival hold already aligns ONE destination phase by inserting
@@ -433,6 +484,14 @@ so the hold is cheap and achievable every window.
 - Build-signature inputs grow (anchor orbit identity), so the signature gate keeps
   suppressing rebuild spam; the route-side resolve stays under the existing suppression
   flags.
+- The `[MissionPeriodicity] StationMeeting:` line (todo LOOPED-DOCK-LIVE-STATION) carries
+  the lock: `lock=<state> lockSource=dock|relative|- lead= tolerance= leftover=
+  noLaunchYet=` (and `lockReason=` when the lock could not hold a constraint);
+  `residualAccepted` uses the locked bias. A station-locked schedule logs
+  `station lock window:` per accepted launch and `station lock: no admissible launch`
+  while pending (both rate-limited Verbose), and the builder logs
+  `station-locked: no launch scheduled yet` (Info, `[Mission]`) when it attaches a pending
+  schedule.
 
 ## 9. Build order and phasing (D9)
 

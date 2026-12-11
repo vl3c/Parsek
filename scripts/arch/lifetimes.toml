@@ -583,6 +583,12 @@ reason = "the builder's logging switch"
 SuppressLogging = "scoped: the Missions window, MissionStructureBuilder and RouteOrchestrator.ResolveLoopUnit set and restore it around one call"
 
 [[type]]
+name = "Parsek.StationLockMemo"
+reason = "what the last loop-unit build of each mission read about its station, for the rebuild signature"
+[type.fields]
+byMission = "process: cache keyed on the mission id; it only gates the rebuild signature, so an entry from another save costs at most one extra rebuild"
+
+[[type]]
 name = "Parsek.MissionLoopUnitBuilder"
 reason = "the builder's logging switch"
 [type.fields]
