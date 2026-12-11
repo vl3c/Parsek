@@ -1804,7 +1804,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | MRW-1-rewatch-the-loop | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-01 |
-| MRW-10-rewatch-jump-follows-row-vessel | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, physics-warp, scene-change | - | AUTHORED 2026-12-11, NEVER FLOWN |
+| MRW-10-rewatch-jump-follows-row-vessel | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, physics-warp, scene-change | - | FLOWN ONCE 2026-12-11: 2026-12-11_1442 PA... |
 | MRW-2-rewatch-ends-by-itself | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-01 |
 | MRW-3-rewatch-mission-only | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-01 |
 | MRW-4-rewatch-crash-recovery | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-01 |

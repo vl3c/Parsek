@@ -6,8 +6,10 @@ id = "MRW-10-rewatch-jump-follows-row-vessel"
 # DROPPING THE WARP, AND ARRIVES WATCHING THE ROW'S SHIP.
 #
 # AUTHORED 2026-12-11 (branch `claude/project-thread-5dn1qz`, todo
-# REWATCH-JUMP-FOLLOWS-ROW-VESSEL, design `docs/dev/design-mission-rewatch.md` 13.9). NEVER
-# FLOWN. Owner rulings 2026-12-11 12:38Z ("we should follow the correct event vessel at
+# REWATCH-JUMP-FOLLOWS-ROW-VESSEL, design `docs/dev/design-mission-rewatch.md` 13.9). FIRST
+# FLOWN 2026-12-11: `2026-12-11_1442` PASS attempt 1 (366 s, cc67f52), but its switch came at
+# UT 52.8, 21 game s after the split at 31.3 (a refused hand-over retried every 0.5 real s);
+# fixed (retry every Update while the jump runs) and the switch UT pinned; re-flight owed. Owner rulings 2026-12-11 12:38Z ("we should follow the correct event vessel at
 # branching while maintaining warp factor (should be in the same scene basically so it's
 # fast)") and 12:42Z (a jump started while another branch is watched switches first and
 # settles a few seconds at 1x before the warp; not exercised here: the watch starts on the
@@ -80,7 +82,7 @@ id = "MRW-10-rewatch-jump-follows-row-vessel"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch Profile jump that follows the row's vessel through a separation (todo REWATCH-JUMP-FOLLOWS-ROW-VESSEL; design-mission-rewatch.md 13.9) on MRW-9's GS1 hop (gs1-two-stage-pad): Rewatch op=start follows the upper stage; Rewatch op=jump to=last vessel=<booster> warps to the booster line's last row; the follow stays on the upper stage until the separation, then switches the watch to the booster with the warp still running (Jump follow switch ... jump=running), the far watch rekeys and the jump arrives watching the booster (Jump follow done); the booster's Landed end runs the end countdown and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-11, NEVER FLOWN."
+description = "Mission Rewatch Profile jump that follows the row's vessel through a separation (todo REWATCH-JUMP-FOLLOWS-ROW-VESSEL; design-mission-rewatch.md 13.9) on MRW-9's GS1 hop (gs1-two-stage-pad): Rewatch op=start follows the upper stage; Rewatch op=jump to=last vessel=<booster> warps to the booster line's last row; the follow stays on the upper stage until the separation, then switches the watch to the booster with the warp still running (Jump follow switch ... jump=running), the far watch rekeys and the jump arrives watching the booster (Jump follow done); the booster's Landed end runs the end countdown and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-11; FLOWN ONCE 2026-12-11 (2026-12-11_1442 PASS, switch 21 game s late), RE-PINNED on the retry fix."
 instanceProfile = "stock-minimal"
 tags = ["MRW-10", "rewatch", "far-watch", "watch-mode", "jump", "jump-follow", "staging",
         "controlled-child", "kerbin", "save-compare", "warp-rails", "pending-flight"]
@@ -170,8 +172,11 @@ required = [
   "\\[Rewatch\\] Jump requested row=[^\\n]* source=seam",
   "\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) path=[0-9a-z_]+@[0-9.]+>\\1@[0-9.]+ targetStartUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] watched=([0-9a-z_]+) watchedLine=([0-9a-z_]+) pick=\\2 pickLine=\\3 why=ancestor-before-split settle=none",
   # 2. At the separation, the switch to the booster with the warp running, the far watch's
-  #    step and the rekey.
-  "(?s)\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) .*?\\[Rewatch\\] Step from=#-?[0-9]+ to=#[0-9]+ via=jump-follow rec=([0-9a-z_]+)(?![0-9a-z_]).*?\\[Rewatch\\] Jump follow switch to=\\2 line=\\1 from=[0-9a-z_]+ fromLine=[0-9a-z_]+ why=target-line path=2/2 now=[0-9]+\\.[0-9] rate=[0-9.]+ jump=running row=.*?\\[Rewatch\\] Jump follow rekeyed to=\\2 line=\\1 ",
+  #    step (logged inside the hand-over, before the follow's switch line) and the rekey. The
+  #    switch lands within 10 game s of the split (UT 30 to 39.9): the first flight
+  #    (`2026-12-11_1442`) switched at 52.8, 21 game s late, because a refused hand-over was
+  #    retried only every 0.5 real s; it now retries every Update while the jump runs.
+  "(?s)\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) .*?\\[Rewatch\\] Step from=#-?[0-9]+ to=#[0-9]+ via=jump-follow rec=([0-9a-z_]+)(?![0-9a-z_]).*?\\[Rewatch\\] Jump follow switch to=\\2 line=\\1 from=[0-9a-z_]+ fromLine=[0-9a-z_]+ why=target-line path=2/2 now=3[0-9]\\.[0-9] rate=[0-9.]+ jump=running row=.*?\\[Rewatch\\] Jump follow rekeyed to=\\2 line=\\1 ",
   # 3. The arrival on the booster's line, the follow done, the status on a ghost.
   "(?s)\\[Rewatch\\] Jump follow switch to=[0-9a-z_]+ line=([0-9a-z_]+) .*?\\[Rewatch\\] Jump arrived row=[^\\n]* errS=-?0\\.[0-9]+ .*?\\[Rewatch\\] Jump follow done row=[^ \\n]+ line=\\1 watched=[0-9a-z_]+ now=[0-9]+\\.[0-9] transfers=1",
   "(?s)\\[Rewatch\\] Jump follow done .*?\\[TestCommands\\] rewatch status state=Watching [^\\n]*watching=true",
