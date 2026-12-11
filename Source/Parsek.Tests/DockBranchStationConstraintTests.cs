@@ -43,7 +43,7 @@ namespace Parsek.Tests
         }
 
         // A geometry source with any number of live vessels, keyed by pid.
-        private sealed class Stations : IBodyInfo, IStationGeometrySource
+        internal sealed class Stations : IBodyInfo, IStationGeometrySource
         {
             public readonly Dictionary<uint, StationLiveOrbit> Live = new Dictionary<uint, StationLiveOrbit>();
             public int Reads;
@@ -416,14 +416,14 @@ namespace Parsek.Tests
 
         // --- The recorded bdock fixture ---
 
-        private static string FixtureDir(string leaf = "bdock-recorded")
+        internal static string FixtureDir(string leaf = "bdock-recorded")
         {
             string full = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "harness", "fixtures", "saves", leaf));
             return File.Exists(Path.Combine(full, "persistent.sfs")) ? full : null;
         }
 
-        private static ConfigNode FindTreeNode(ConfigNode node, string treeId)
+        internal static ConfigNode FindTreeNode(ConfigNode node, string treeId)
         {
             if (node == null)
                 return null;
@@ -519,7 +519,7 @@ namespace Parsek.Tests
                 "the live stack 2.5 s after the dock should sit close to the recorded meeting point");
         }
 
-        private static ConfigNode FindNodeWithChild(ConfigNode node, string childName)
+        internal static ConfigNode FindNodeWithChild(ConfigNode node, string childName)
         {
             if (node == null)
                 return null;
@@ -534,7 +534,7 @@ namespace Parsek.Tests
             return null;
         }
 
-        private static StationLiveOrbit SavedOrbit(ConfigNode root, uint pid, string guid)
+        internal static StationLiveOrbit SavedOrbit(ConfigNode root, uint pid, string guid)
         {
             ConfigNode orbit = FindVesselOrbit(root, pid);
             Assert.NotNull(orbit);
@@ -633,7 +633,7 @@ namespace Parsek.Tests
         private static double Num(ConfigNode node, string key)
             => double.Parse(node.GetValue(key), System.Globalization.CultureInfo.InvariantCulture);
 
-        private static ConfigNode FindVesselOrbit(ConfigNode node, uint pid)
+        internal static ConfigNode FindVesselOrbit(ConfigNode node, uint pid)
         {
             if (node == null)
                 return null;

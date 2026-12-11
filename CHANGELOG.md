@@ -26,6 +26,10 @@ Not released yet.
   action group keys. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
 - **Edits in Parsek windows are greyed during a rewatch** instead of being lost when it ends.
   (MISSION-REWATCH)
+- **A Profile warp in a rewatch follows the row's vessel** through each separation, keeping the
+  warp. (REWATCH-JUMP-FOLLOWS-ROW-VESSEL)
+- **In a rewatch, [ or ] during a time warp first brings time back to 1x;** the next press steps.
+  (REWATCH-JUMP-FOLLOWS-ROW-VESSEL)
 
 ### Changed
 
@@ -33,6 +37,8 @@ Not released yet.
   or waits until it does. (LOOPED-DOCK-LIVE-STATION)
 - **A looped ship now meets and docks with the real station,** then disappears into it.
   (LOOPED-DOCK-LIVE-STATION)
+- **A looped flight to a station stops when the station moves to another orbit,** and resumes
+  when it is back. (LOOPED-DOCK-LIVE-STATION)
 - **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
   them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
 - **Rewind-to-Launch saves made from now on take about a tenth of the space.** An older Parsek

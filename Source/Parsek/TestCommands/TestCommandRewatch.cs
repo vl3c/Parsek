@@ -137,6 +137,8 @@ namespace Parsek.TestCommands
         internal const string UtKey = "ut";
         internal const string ShowKey = "show";
         internal const string AwaitKey = "await";
+        /// <summary>op=jump with <c>to</c>: pick the row on this drawn Profile line (its vessel name), not the watched one.</summary>
+        internal const string VesselKey = "vessel";
 
         /// <summary>Start crosses the rewind's load and the flight start's; stop the cold return.</summary>
         internal const double BudgetSeconds = 240.0;
@@ -174,13 +176,17 @@ namespace Parsek.TestCommands
         internal const string JumpStopFailedReasonPrefix = "jump-stop-failed:";
         /// <summary>check=part-menu-blocked: no loaded real vessel (not the drone, not a ghost) with a part.</summary>
         internal const string NoRealVesselReason = "no-real-vessel";
+        /// <summary>op=jump vessel=: no drawn Profile line has that name.</summary>
+        internal const string VesselNotFoundReason = "vessel-not-found";
+        /// <summary>op=jump vessel=: more than one drawn Profile line has that name.</summary>
+        internal const string VesselAmbiguousReason = "vessel-ambiguous";
         /// <summary>Real seconds a queued jump may wait for the session to start it.</summary>
         internal const double JumpStartWaitSeconds = 10.0;
 
         internal static readonly string[] OpValues =
             { "start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop" };
         internal static readonly string[] ArgKeys =
-            { OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey };
+            { OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey };
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
@@ -207,6 +213,8 @@ namespace Parsek.TestCommands
             internal RewatchProfileShow Show;
             /// <summary>op=jump <c>await=start</c>: answer once the jump runs above 1x, not at arrival.</summary>
             internal bool AwaitStart;
+            /// <summary>op=jump with <c>to</c>: the drawn Profile line (by vessel name) to pick on, or null for the watched one.</summary>
+            internal string Vessel;
         }
 
         /// <summary>The checks that name a target (a body name, or a vessel's persistent id).</summary>
@@ -270,6 +278,16 @@ namespace Parsek.TestCommands
         internal static string TryParseArgs(string op, string tree, string check, string target,
             string to, string row, string ut, string show, string awaitArg, out Args args)
         {
+            return TryParseArgs(op, tree, check, target, to, row, ut, show, awaitArg, null, out args);
+        }
+
+        /// <summary>
+        /// Pure parse with the jump's line: op=jump reads <c>vessel</c> (a drawn Profile line's
+        /// name, non-empty) only beside <c>to</c>; no other op reads it.
+        /// </summary>
+        internal static string TryParseArgs(string op, string tree, string check, string target,
+            string to, string row, string ut, string show, string awaitArg, string vessel, out Args args)
+        {
             args = default(Args);
             args.Ut = double.NaN;
             if (string.IsNullOrEmpty(op))
@@ -278,7 +296,7 @@ namespace Parsek.TestCommands
                 return System.Array.IndexOf(OpValues, op) >= 0 ? ArgUnreadReason : OpInvalidReason;
             if (op != "profile" && show != null)
                 return System.Array.IndexOf(OpValues, op) >= 0 ? ArgUnreadReason : OpInvalidReason;
-            if (op != "jump" && awaitArg != null)
+            if (op != "jump" && (awaitArg != null || vessel != null))
                 return System.Array.IndexOf(OpValues, op) >= 0 ? ArgUnreadReason : OpInvalidReason;
             switch (op)
             {
@@ -287,6 +305,14 @@ namespace Parsek.TestCommands
                     string jumpReason = TryParseJump(tree, check, target, to, row, ut, out args);
                     if (jumpReason != null)
                         return jumpReason;
+                    if (vessel != null)
+                    {
+                        if (args.To == null)
+                            return ArgUnreadReason;
+                        if (vessel.Trim().Length == 0)
+                            return VesselNotFoundReason;
+                        args.Vessel = vessel;
+                    }
                     if (awaitArg == null || awaitArg == "arrive")
                         return null;
                     if (awaitArg != "start")
@@ -512,6 +538,39 @@ namespace Parsek.TestCommands
                 return NoLaterRowReason;
             request = RewatchJumpRows.BuildRequest(rows, row, "seam");
             return null;
+        }
+
+        /// <summary>
+        /// Pure: the line a <c>vessel=</c> jump picks on: the one drawn Profile line (nested
+        /// lines included) whose name is <paramref name="vessel"/>, ordinal. Null with
+        /// <see cref="VesselNotFoundReason"/> or <see cref="VesselAmbiguousReason"/> otherwise.
+        /// </summary>
+        internal static string ResolveVesselLineId(MissionProfile profile, string vessel, out string reason)
+        {
+            reason = null;
+            string found = null;
+            int matches = 0;
+            if (profile != null && !string.IsNullOrEmpty(vessel))
+                for (int i = 0; i < profile.Lines.Count; i++)
+                    CountNamedLines(profile.Lines[i], vessel, ref found, ref matches, 0);
+            if (matches == 1)
+                return found;
+            reason = matches == 0 ? VesselNotFoundReason : VesselAmbiguousReason;
+            return null;
+        }
+
+        private static void CountNamedLines(MissionProfileLine line, string vessel, ref string found, ref int matches,
+            int depth)
+        {
+            if (line == null || depth > 64)
+                return;
+            if (line.IsDrawn && string.Equals(line.Name, vessel, System.StringComparison.Ordinal))
+            {
+                found = line.LineId;
+                matches++;
+            }
+            for (int i = 0; i < line.Children.Count; i++)
+                CountNamedLines(line.Children[i], vessel, ref found, ref matches, depth + 1);
         }
 
         /// <summary>

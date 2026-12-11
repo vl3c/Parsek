@@ -2153,10 +2153,13 @@ namespace Parsek
             return watchMode.StepRewatchMember(previous);
         }
 
-        /// <summary>The next-ship jump of a Mission Rewatch (design-mission-rewatch.md 14).</summary>
-        internal bool StepRewatchMemberToRecording(string recordingId)
+        /// <summary>
+        /// The camera hand-over of a Mission Rewatch to one of its recordings: the next-ship jump
+        /// (design-mission-rewatch.md 14) and a Profile jump's follow (13.9), named by <paramref name="via"/>.
+        /// </summary>
+        internal bool StepRewatchMemberToRecording(string recordingId, string via = "next-ship")
         {
-            return watchMode.TransferRewatchToRecording(recordingId);
+            return watchMode.TransferRewatchToRecording(recordingId, via);
         }
 
         /// <summary>The rewatched mission's ghost rows for the next-ship pick (design-mission-rewatch.md 14).</summary>

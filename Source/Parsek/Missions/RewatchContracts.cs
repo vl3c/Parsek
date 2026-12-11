@@ -137,6 +137,12 @@ namespace Parsek
         /// </summary>
         internal static Func<string, double> MemberLineEndUT;
 
+        /// <summary>
+        /// A recording a Profile jump's follow is about to watch (design 13.9): built at any warp
+        /// like the watched successor.
+        /// </summary>
+        internal static Func<string, bool> JumpFollowWarpExempt;
+
         /// <summary>The answer of <see cref="GhostRecordingIndexForPid"/> for a vessel that is no ghost.</summary>
         internal const int NotAGhostMapVessel = -2;
 
@@ -218,6 +224,18 @@ namespace Parsek
         internal static void InstallNextShip(Func<string, double> memberLineEndUT)
         {
             MemberLineEndUT = memberLineEndUT;
+        }
+
+        /// <summary>The jump follow's read (design 13.9), installed by the session.</summary>
+        internal static void InstallJumpFollow(Func<string, bool> jumpFollowWarpExempt)
+        {
+            JumpFollowWarpExempt = jumpFollowWarpExempt;
+        }
+
+        /// <summary>False (nothing exempt) until the session installs the read.</summary>
+        internal static bool CallIsJumpFollowWarpExempt(string recordingId)
+        {
+            return JumpFollowWarpExempt != null && JumpFollowWarpExempt(recordingId);
         }
 
         /// <summary>A member line's original-pass end; NaN (no loop term) until the session installs it.</summary>

@@ -11519,6 +11519,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines; owed: the first flight",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
+        "MRW-10-rewatch-jump-follows-row-vessel.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch claude/project-thread-5dn1qz, flown 2026-12-11_1442 PASS, re-pinned, LIVE-PROVEN 2026-12-11_1632, tag `flown`), NOT debt; design-mission-rewatch.md 13.9 (a Profile jump follows the row's ship) on MRW-9's host gs1-two-stage-pad and flight: a Mission Rewatch watching the upper stage presses the booster line's last row, the follow stays on the upper stage until the separation, hands the watch to the booster with the warp running, the jump arrives on the booster and its Landed end ends the visit; owed: the ordinary promotion call",
         "MRW-9-rewatch-crash-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11, tag `flown`), NOT debt; design-mission-rewatch.md 14 (S2, a crash plays first) on CA-1's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose watched upper stage crashes while the booster still flies, the explosion and the 5 s wreck hold first, then the far watch's end picks the booster, counts 5 to 1 and jumps, and the booster's Landed end with no ship left starts the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0031`, second flight, 449 s; `2026-12-10_2349` PARSEK-FAIL on the lane's own pins); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
@@ -15187,6 +15188,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-8-rewatch-next-ship",
         # The crash path: the explosion and the wreck hold first, then the jump to the ship still flying.
         "MRW-9-rewatch-crash-next-ship",
+        # A Profile jump that follows the row's ship through a separation: the save comes back as it was.
+        "MRW-10-rewatch-jump-follows-row-vessel",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -20513,8 +20516,12 @@ class RewatchSourceSyncTests(unittest.TestCase):
         arr = StockScreenSourceSyncTests._cs_string_array
         self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
         self.assertEqual(list(hlib.REWATCH_ARG_KEYS),
-                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await"])
-        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey };", text)
+                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await", "vessel"])
+        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey };",
+                      text)
+        self.assertIn('internal const string VesselKey = "%s";' % hlib.REWATCH_VESSEL_KEY, text)
+        self.assertIn('VesselNotFoundReason = "%s";' % hlib.REWATCH_VESSEL_NOT_FOUND_REASON, text)
+        self.assertIn('VesselAmbiguousReason = "%s";' % hlib.REWATCH_VESSEL_AMBIGUOUS_REASON, text)
         self.assertIn('internal const string AwaitKey = "%s";' % hlib.REWATCH_AWAIT_KEY, text)
         self.assertEqual(list(hlib.REWATCH_AWAIT_VALUES), arr(text, "AwaitValues"))
         self.assertIn('AwaitInvalidReason = "%s";' % hlib.REWATCH_AWAIT_INVALID_REASON, text)
@@ -20649,7 +20656,14 @@ class RewatchSourceSyncTests(unittest.TestCase):
             ({"op": "status", "await": "start"}, "arg-unread"),
             ({"op": "profile", "await": "start"}, "arg-unread"),
             ({"op": "jumpstop", "await": "start"}, "arg-unread"),
+            ({"op": "status", "vessel": "Probe"}, "arg-unread"),
+            ({"op": "jump", "row": "L1/phase/3", "vessel": "Probe"}, "arg-unread"),
+            ({"op": "jump", "ut": "1234.5", "vessel": "Probe"}, "arg-unread"),
+            ({"op": "jump", "to": "last", "vessel": " "}, "vessel-not-found"),
+            ({"op": "jump", "to": "last", "vessel": True}, "vessel-not-found"),
         ]
+        self.assertEqual([], v(0, {"op": "jump", "to": "last", "vessel": "GS1 Auto-Chute Booster Probe"}))
+        self.assertEqual([], v(0, {"op": "jump", "to": "next", "vessel": "Probe", "await": "arrive"}))
         self.assertEqual([], v(0, {"op": "jump", "to": "next", "await": "start"}))
         self.assertEqual([], v(0, {"op": "jump", "row": "L1/phase/3", "await": "arrive"}))
         self.assertEqual([], v(0, {"op": "profile"}))

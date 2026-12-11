@@ -33,15 +33,16 @@ namespace Parsek.TestCommands
             string utArg = ArgOrNull(cmd, TestCommandRewatch.UtKey);
             string showArg = ArgOrNull(cmd, TestCommandRewatch.ShowKey);
             string awaitArg = ArgOrNull(cmd, TestCommandRewatch.AwaitKey);
+            string vesselArg = ArgOrNull(cmd, TestCommandRewatch.VesselKey);
             string argReason = TestCommandRewatch.TryParseArgs(opArg, treeArg, checkArg, targetArg,
-                toArg, rowArg, utArg, showArg, awaitArg, out TestCommandRewatch.Args args);
+                toArg, rowArg, utArg, showArg, awaitArg, vesselArg, out TestCommandRewatch.Args args);
             if (argReason != null)
             {
                 RejectRewatch(argReason, "op=" + (opArg ?? string.Empty) + " tree=" + (treeArg ?? string.Empty)
                     + " check=" + (checkArg ?? string.Empty) + " target=" + (targetArg ?? string.Empty)
                     + " to=" + (toArg ?? string.Empty) + " row=" + (rowArg ?? string.Empty)
                     + " ut=" + (utArg ?? string.Empty) + " show=" + (showArg ?? string.Empty)
-                    + " await=" + (awaitArg ?? string.Empty));
+                    + " await=" + (awaitArg ?? string.Empty) + " vessel=" + (vesselArg ?? string.Empty));
                 return;
             }
 
@@ -185,9 +186,22 @@ namespace Parsek.TestCommands
             {
                 MissionProfile profile = BuildRewatchProfile(treeId);
                 rows = profile != null ? profile.Rows : null;
-                ParsekFlight flight = ParsekFlight.Instance;
-                lineId = RewatchJumpRows.ResolveWatchedLineId(profile,
-                    flight != null && flight.FarWatch != null ? flight.FarWatch.FollowedRecordingId : null);
+                if (args.Vessel != null)
+                {
+                    string vesselReason;
+                    lineId = TestCommandRewatch.ResolveVesselLineId(profile, args.Vessel, out vesselReason);
+                    if (vesselReason != null)
+                    {
+                        RejectRewatch(vesselReason, "vessel=" + args.Vessel + " rows=" + (rows != null ? rows.Count : -1));
+                        return;
+                    }
+                }
+                else
+                {
+                    ParsekFlight flight = ParsekFlight.Instance;
+                    lineId = RewatchJumpRows.ResolveWatchedLineId(profile,
+                        flight != null && flight.FarWatch != null ? flight.FarWatch.FollowedRecordingId : null);
+                }
             }
             double now = Planetarium.GetUniversalTime();
             string reason = TestCommandRewatch.ResolveJump(args, rows, now, lineId, out RewatchJumpRequest request);
@@ -208,7 +222,8 @@ namespace Parsek.TestCommands
             }
             ParsekLog.Info(Tag, "rewatch jump requested row=" + (request.RowKey ?? "(ut)") + " label='"
                 + (request.Label ?? "") + "' targetUT=" + request.TargetUT.ToString("R", CultureInfo.InvariantCulture)
-                + " await=" + (args.AwaitStart ? "start" : "arrive"));
+                + " await=" + (args.AwaitStart ? "start" : "arrive") + " line=" + (request.LineId ?? "(none)")
+                + " vessel=" + (args.Vessel ?? "(watched)"));
             rewatchJumpAwaitStart = args.AwaitStart;
             rewatchPendingOp = RewatchOp.Jump;
             SetExecResult(PendingVerdict, null, null);
