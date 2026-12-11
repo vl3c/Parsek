@@ -10,7 +10,8 @@ namespace Parsek.Tests
     /// cut it is now <c>ParsekFlightGhostPositioner.cs</c> (the class comment, <c>host</c>, the
     /// constructor, every field and constant, the thin IGhostPositioner entry points, the body
     /// lookups and the engine distance queries) and the eleven
-    /// <c>ParsekFlightGhostPositioner.&lt;Group&gt;.cs</c> files that script writes. A source gate
+    /// <c>ParsekFlightGhostPositioner.&lt;Group&gt;.cs</c> files that script writes, plus the
+    /// hand-written <c>ParsekFlightGhostPositioner.StationApproach.cs</c>. A source gate
     /// that read "ParsekFlightGhostPositioner.cs" as a whole reads exactly that set as one text:
     /// the main file first, then the group files in ordinal file-name order, each file whole, so
     /// a member's body is never split across the join. <see cref="ParsekFlightSourceFiles"/>
@@ -36,6 +37,7 @@ namespace Parsek.Tests
             "ParsekFlightGhostPositioner.Points.cs",
             "ParsekFlightGhostPositioner.RecordedRelative.cs",
             "ParsekFlightGhostPositioner.RelativeAnchor.cs",
+            "ParsekFlightGhostPositioner.StationApproach.cs",
             "ParsekFlightGhostPositioner.TailLift.cs",
             "ParsekFlightGhostPositioner.Trace.cs",
             "ParsekFlightGhostPositioner.WorldPosition.cs",
