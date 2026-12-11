@@ -101,6 +101,10 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Quiet form of <see cref="ShouldSkip"/>: did Parsek remove this vessel instance?</summary>
+        internal static bool IsParsekRemoval(object vesselInstance, Guid vesselId)
+            => ShouldSkipStockVesselLoss(vesselInstance, vesselId, removedVessels);
+
         internal static int NotedCountForTesting => removedVessels.Count;
 
         internal static void ResetForLoad() => removedVessels.Clear();

@@ -645,6 +645,11 @@ namespace Parsek
                 savePhase = "removed-replay-flags";
                 RemovedReplayFlags.SaveInto(node);
 
+                // When unrecorded vessels left the world, so a later rewind never pays one twice
+                // (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
+                savePhase = "unrecorded-departures";
+                UnrecordedDepartures.SaveInto(node);
+
                 // The rescues whose stranded vessel waits for the next Space Center or Tracking
                 // Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS).
                 savePhase = "rescue-accept-deferrals";
@@ -1135,9 +1140,11 @@ namespace Parsek
             timelineAtLoad = TimelineAtLoad.OnTimeline;
             // The pre-rewind world capture lives for the restored-world load it was armed for
             // only; the ground-science spawn maps and the removal guard name the last scene's
-            // vessels (todo REWIND-RESTORED-WORLD-PHASE-3).
+            // vessels (todo REWIND-RESTORED-WORLD-PHASE-3). A Discard Re-fly load keeps the
+            // vessel capture its handler took (part B).
             bool restoredWorldLoad = RewindContext.IsRewinding || RewindInvokeContext.Pending;
-            PreRewindWorldCapture.OnScenarioLoad(restoredWorldLoad, "OnLoad");
+            PreRewindWorldCapture.OnScenarioLoad(
+                restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed, "OnLoad");
             GroundScienceClusterRestore.ResetForLoad();
             ParsekRemovalContractGuard.ResetForLoad();
             KerbalOccupancyAudit.ResetForLoad();
@@ -1775,6 +1782,8 @@ namespace Parsek
             LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT);
             // The same load forgets the player's flag removals after the loaded UT.
             ReconcileRemovedReplayFlagsAtLoad(refinedLoadKind, loadedWorldUT);
+            // A stock revert forgets the unrecorded departures of the reverted flight.
+            ReconcileUnrecordedDeparturesAtLoad(refinedLoadKind, loadedWorldUT, revertKind);
             // And it forgets every vessel stock held after the loaded UT (a predicted
             // touchdown's craft is then not in this timeline yet; its replay spawns it).
             ForgetStockHeldVesselsAfterTimeTravel(refinedLoadKind, loadedWorldUT);
@@ -2451,6 +2460,11 @@ namespace Parsek
             // Restore milestone mutable state (LastReplayedEventIndex) from .sfs
             ctx.Phase = "milestones";
             MilestoneStore.RestoreMutableState(node);
+
+            // When unrecorded vessels left the save's world (LoadReconcilePolicy,
+            // UnrecordedDepartures: a cold load takes the save's copy).
+            ctx.Phase = "unrecorded-departures-load";
+            LoadUnrecordedDepartures(node, LoadKind.Cold);
 
             // Reconcile ledger against loaded recordings (prunes orphaned actions, recalculates)
             // at the loaded save's own clock (design 4.1): never the clock from before the load.

@@ -8,9 +8,12 @@ namespace Parsek
     /// <summary>
     /// The pre-rewind world, captured just before a restored-world load replaces it (todo
     /// REWIND-RESTORED-WORLD-PHASE-3, design note section 6): the stock ground-science
-    /// clusters (keyed by controller part pid) and the roster's crew KERBAL nodes (keyed by
-    /// name). Memory only: armed by the plain rewind (<c>RewindLauncher.ExecuteRewindSaveLoad</c>)
-    /// and the Re-Fly start (<c>RewindInvoker</c>) right before their <c>LoadGame</c>, kept by
+    /// clusters (keyed by controller part pid), the roster's crew KERBAL nodes (keyed by
+    /// name) and every vessel of the world with the KERBAL nodes of its crew (part B: the
+    /// unrecorded vessels a restored world lacks, <c>UnrecordedWorldVessels</c>).
+    /// Memory only: armed by the plain rewind (<c>RewindLauncher.ExecuteRewindSaveLoad</c>)
+    /// and the Re-Fly start (<c>RewindInvoker</c>) right before their <c>LoadGame</c>, and by
+    /// the Discard Re-fly (<c>RevertInterceptor</c>, vessels only), kept by
     /// the restored-world <c>ParsekScenario.OnLoad</c> it was armed for, and dropped by the
     /// next load of any other kind (a Cold load, F9 and the Load menu never see it). A
     /// failed <c>LoadGame</c> drops it at once.
@@ -25,11 +28,13 @@ namespace Parsek
         // part the restored world does not spawn again (it keeps its live id).
         private static Dictionary<uint, uint> recordedToLivePart;
         private static Dictionary<Guid, Guid> recordedToLiveGuid;
+        private static List<CapturedWorldVessel> vessels;
+        private static Dictionary<string, ConfigNode> vesselKerbals;
         private static string captureContext;
         private static bool consumedByLoad;
 
         /// <summary>True while a capture is held (armed or kept by its restored-world load).</summary>
-        internal static bool IsHeld => clusters != null || kerbals != null;
+        internal static bool IsHeld => clusters != null || kerbals != null || vessels != null;
 
         /// <summary>True once the restored-world load the capture was armed for has started.</summary>
         internal static bool IsActive => IsHeld && consumedByLoad;
@@ -85,6 +90,8 @@ namespace Parsek
                         kerbals[kv.Key] = kv.Value.CreateCopy();
             captureContext = context ?? "(none)";
             consumedByLoad = false;
+            vessels = null;
+            vesselKerbals = null;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Pre-rewind world captured ({0}): clusters={1} crew={2} clustersOnParsekSpawns={3} " +
                 "spawnLineageVessels={4} spawnLineageRefused={5}",
@@ -93,10 +100,141 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Adds the pre-rewind world's vessels to the capture (pure: no live reads), with the
+        /// KERBAL node of each kerbal aboard one. Installs an empty capture first when none is
+        /// held (the Discard Re-fly captures vessels only).
+        /// </summary>
+        internal static void InstallVessels(
+            IList<CapturedWorldVessel> captured,
+            IDictionary<string, ConfigNode> crewNodes,
+            string context)
+        {
+            if (!IsHeld || consumedByLoad)
+            {
+                clusters = new Dictionary<uint, ConfigNode>();
+                kerbals = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+                recordedToLivePart = new Dictionary<uint, uint>();
+                recordedToLiveGuid = new Dictionary<Guid, Guid>();
+                captureContext = context ?? "(none)";
+                consumedByLoad = false;
+            }
+            vessels = new List<CapturedWorldVessel>();
+            if (captured != null)
+                for (int i = 0; i < captured.Count; i++)
+                    if (captured[i] != null)
+                        vessels.Add(captured[i]);
+            vesselKerbals = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+            if (crewNodes != null)
+                foreach (KeyValuePair<string, ConfigNode> kv in crewNodes)
+                    if (!string.IsNullOrEmpty(kv.Key) && kv.Value != null)
+                        vesselKerbals[kv.Key] = kv.Value.CreateCopy();
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Pre-rewind world vessels captured ({0}): vessels={1} crewAboard={2}",
+                captureContext, vessels.Count, vesselKerbals.Count));
+        }
+
+        /// <summary>
+        /// Live: captures the current world's vessels (every one but those
+        /// <paramref name="isGhostOrDrone"/> names: the Parsek ghost map vessels and the camera
+        /// drone) and the roster entries of their crew. <paramref name="isParsekSpawn"/> marks a
+        /// vessel a recording's end spawn made: the load's spawn-state resets zero every
+        /// recording's spawned pid before the copy pass runs, so the capture is the last moment
+        /// that pid still names it. Never throws.
+        /// </summary>
+        internal static void CaptureLiveVessels(
+            string context, Func<uint, bool> isGhostOrDrone, Func<uint, bool> isParsekSpawn = null)
+        {
+            List<CapturedWorldVessel> captured = null;
+            Dictionary<string, ConfigNode> crewNodes = null;
+            try
+            {
+                captured = ReadLiveVesselsCore(isGhostOrDrone, isParsekSpawn);
+                crewNodes = ReadLiveVesselCrewNodesCore(captured);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "Pre-rewind vessel capture failed (" + (context ?? "(none)") + "): "
+                    + ex.GetType().Name + ": " + ex.Message + " - no unrecorded vessel is copied back");
+                captured = null;
+                crewNodes = null;
+            }
+            InstallVessels(captured, crewNodes, context);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<CapturedWorldVessel> ReadLiveVesselsCore(
+            Func<uint, bool> isGhostOrDrone, Func<uint, bool> isParsekSpawn)
+        {
+            var result = new List<CapturedWorldVessel>();
+            List<Vessel> live = FlightGlobals.Vessels;
+            if (live != null && live.Count > 0)
+            {
+                for (int i = 0; i < live.Count; i++)
+                {
+                    Vessel v = live[i];
+                    if (v == null || (isGhostOrDrone != null && isGhostOrDrone(v.persistentId)))
+                        continue;
+                    ProtoVessel pv = v.loaded ? v.BackupVessel() : v.protoVessel;
+                    AddCapturedProtoVessel(pv, isParsekSpawn, result);
+                }
+                return result;
+            }
+            List<ProtoVessel> protos = HighLogic.CurrentGame?.flightState?.protoVessels;
+            for (int i = 0; protos != null && i < protos.Count; i++)
+            {
+                ProtoVessel pv = protos[i];
+                if (pv == null || (isGhostOrDrone != null && isGhostOrDrone(pv.persistentId)))
+                    continue;
+                AddCapturedProtoVessel(pv, isParsekSpawn, result);
+            }
+            return result;
+        }
+
+        private static void AddCapturedProtoVessel(
+            ProtoVessel pv, Func<uint, bool> isParsekSpawn, List<CapturedWorldVessel> into)
+        {
+            if (pv == null)
+                return;
+            var node = new ConfigNode("VESSEL");
+            pv.Save(node);
+            CapturedWorldVessel c = CapturedWorldVessel.FromVesselNode(node, isGhost: false,
+                isParsekSpawn: isParsekSpawn != null && pv.persistentId != 0u && isParsekSpawn(pv.persistentId));
+            if (c != null)
+                into.Add(c);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Dictionary<string, ConfigNode> ReadLiveVesselCrewNodesCore(
+            List<CapturedWorldVessel> captured)
+        {
+            var result = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            if (roster == null || captured == null)
+                return result;
+            for (int i = 0; i < captured.Count; i++)
+            {
+                for (int k = 0; k < captured[i].Crew.Count; k++)
+                {
+                    string name = captured[i].Crew[k];
+                    if (string.IsNullOrEmpty(name) || result.ContainsKey(name))
+                        continue;
+                    ProtoCrewMember pcm = roster[name];
+                    if (pcm == null)
+                        continue;
+                    var node = new ConfigNode("KERBAL");
+                    pcm.Save(node);
+                    result[name] = node;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
         /// Live: captures the current game's stock clusters and crew roster before a
         /// restored-world <c>LoadGame</c>. Never throws: a failed read captures less.
         /// </summary>
-        internal static void CaptureLive(string context, Func<GroundScienceSpawnLineage> readSpawnLineage = null)
+        internal static void CaptureLive(string context, Func<GroundScienceSpawnLineage> readSpawnLineage = null,
+            Func<uint, bool> isGhostOrDrone = null, Func<uint, bool> isParsekSpawn = null)
         {
             Dictionary<uint, ConfigNode> clusterNodes = null;
             Dictionary<string, ConfigNode> kerbalNodes = null;
@@ -132,6 +270,7 @@ namespace Parsek
                 }
             }
             Install(clusterNodes, kerbalNodes, context, lineage);
+            CaptureLiveVessels(context, isGhostOrDrone, isParsekSpawn);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -176,6 +315,8 @@ namespace Parsek
                     + "): " + (reason ?? "(none)"));
             clusters = null;
             kerbals = null;
+            vessels = null;
+            vesselKerbals = null;
             recordedToLivePart = null;
             recordedToLiveGuid = null;
             captureContext = null;
@@ -217,10 +358,34 @@ namespace Parsek
                 && kerbals.TryGetValue(name, out node) && node != null;
         }
 
+        /// <summary>
+        /// The captured vessels, only while the restored-world load the capture was armed for
+        /// is in force. False (and null) when no vessel capture is held.
+        /// </summary>
+        internal static bool TryGetVessels(out IReadOnlyList<CapturedWorldVessel> captured)
+        {
+            captured = null;
+            if (!IsActive || vessels == null)
+                return false;
+            captured = vessels;
+            return true;
+        }
+
+        /// <summary>The captured KERBAL node of a kerbal aboard a captured vessel, only while
+        /// the restored-world load the capture was armed for is in force.</summary>
+        internal static bool TryGetVesselKerbal(string name, out ConfigNode node)
+        {
+            node = null;
+            return IsActive && vesselKerbals != null && !string.IsNullOrEmpty(name)
+                && vesselKerbals.TryGetValue(name, out node) && node != null;
+        }
+
         internal static void ResetForTesting()
         {
             clusters = null;
             kerbals = null;
+            vessels = null;
+            vesselKerbals = null;
             recordedToLivePart = null;
             recordedToLiveGuid = null;
             captureContext = null;

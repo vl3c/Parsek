@@ -67,6 +67,7 @@ namespace Parsek.Tests
             "ParsekScenario.RewindVesselHold.cs",
             "ParsekScenario.SessionReset.cs",
             "ParsekScenario.Trim.cs",
+            "ParsekScenario.UnrecordedWorldVessels.cs",
         };
 
         internal static IReadOnlyList<string> Paths(string parsekSourceDir)

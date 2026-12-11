@@ -1548,7 +1548,10 @@ namespace Parsek.Tests
         /// Space Center end spawn, from its adjusted working copy. VesselGhoster (3): the
         /// chain tip's adjusted copy (2) and the restore after a failed despawn (1).
         /// ParsekScenario.RewindVesselHold (1): a rescue pickup hold's release, the rewind
-        /// save's own copy of the pod (no route reaches a held vessel). VesselSpawner (2): the flight / Tracking Station / deferred-queue end spawn and
+        /// save's own copy of the pod (no route reaches a held vessel).
+        /// ParsekScenario.UnrecordedWorldVessels (1): the Re-Fly start's copy of an unrecorded
+        /// vessel, a restore of the vessel as it was live before the rewind (no recording, so no
+        /// route, covers it). VesselSpawner (2): the flight / Tracking Station / deferred-queue end spawn and
         /// RespawnValidatedRecording, both from BuildValidatedRespawnSnapshot(Recording).
         /// </summary>
         [Fact]
@@ -1561,6 +1564,7 @@ namespace Parsek.Tests
                 { "ChainTipStaleVessel.cs", 1 },
                 { "ParsekKSC.cs", 2 },
                 { "ParsekScenario.RewindVesselHold.cs", 1 },
+                { "ParsekScenario.UnrecordedWorldVessels.cs", 1 },
                 { "VesselGhoster.cs", 3 },
                 { "VesselSpawner.cs", 2 },
             };

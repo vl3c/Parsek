@@ -313,7 +313,7 @@ namespace Parsek.Tests
             "\"vessel-names-load-apply\"",
             "\"sanitize-nonloopable-loop\"", "\"missions\"", "\"cold-active-tree-restore\"",
             "\"cold-attempt-events\"", "\"vessel-names-restored-tree-apply\"",
-            "\"milestones\"", "\"ledger-load\"", "\"routes\"",
+            "\"milestones\"", "\"unrecorded-departures-load\"", "\"ledger-load\"", "\"routes\"",
             "\"route-loop-reconcile\"", "\"deferred-seed\"", "\"load-summary\"",
             "\"optimization\"", "\"crew-auto-unreserve\"", "\"pending-outside-flight\"",
             "\"sidecar-reconcile\"", "\"rewind-post-load\"", "\"merge-journal\"",

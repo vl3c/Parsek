@@ -532,6 +532,10 @@ namespace Parsek.Tests
             // The rescue accept deferrals' Save cell: Replace(LoadFrom(node)).
             [typeof(RescueAcceptDeferrals)] = () => RescueAcceptDeferrals.Replace(
                 RescueAcceptDeferrals.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The unrecorded departures' Save cell, in the Cold flow: Replace(LoadFrom(node)).
+            [typeof(UnrecordedDepartures)] = () => UnrecordedDepartures.Replace(
+                UnrecordedDepartures.LoadFrom(EmptyScenarioNode()),
+                UnrecordedDepartures.LoadAbsorptionsFrom(EmptyScenarioNode()), "load Cold"),
             // The helper captures the dropped flight; the cold branch reaps it once the lists are final.
             [typeof(NoSaveSceneExit)] = () => NoSaveSceneExit.ReapDroppedFlightSidecars(false, false, false),
             // Every OnLoad consumes the intent while it classifies, before the helper runs.
@@ -587,6 +591,7 @@ namespace Parsek.Tests
             RewindVesselHold.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
+            UnrecordedDepartures.ResetForTesting();
             Ledger.ResetForTesting();
             NoSaveSceneExit.ResetForTesting();
             SaveFileLoadIntent.ResetForTesting();

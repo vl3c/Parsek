@@ -141,6 +141,7 @@ SRC_SCENARIO_OTHER = (
     "ParsekScenario.RewindVesselHold.cs",
     "ParsekScenario.SessionReset.cs",
     "ParsekScenario.Trim.cs",
+    "ParsekScenario.UnrecordedWorldVessels.cs",
 )
 SRC_TERMINAL_ORBIT = "Source/Parsek/Controllers/ParsekFlight.TerminalOrbit.cs"
 SRC_FLIGHT_TREE_RESTORE = "Source/Parsek/Controllers/ParsekFlight.TreeRestore.cs"
