@@ -125,7 +125,14 @@ namespace Parsek
         /// boarded, Left; a predicted crash, <see cref="StaleWorldVerdict.LeavePredicted"/>;
         /// any other ending, <see cref="StaleWorldVerdict.KeepRefused"/>.</item>
         /// </list>
-        /// Anything else is <see cref="StaleWorldVerdict.None"/>.
+        /// Anything else is <see cref="StaleWorldVerdict.None"/>. An ended leg is replaced only
+        /// when every end-spawn gate would let it spawn: the pure ones here, then
+        /// <paramref name="endSpawnRefusal"/> (the live spawn path's other gates, a refusal
+        /// reason or null; the live caller passes
+        /// <c>ParsekScenario.StaleWorldReplaceEndSpawnRefusal</c>), because the old copy is
+        /// removed before the end spawn runs and a refused spawn would bring nothing back. A
+        /// leg still under way at the landing is replaced regardless: committed history has the
+        /// vessel flying then, and its end is the replay's, as for any flight.
         /// </summary>
         internal static StaleWorldDecision ClassifyStaleWorldVessel(
             uint pid,
@@ -137,7 +144,8 @@ namespace Parsek
             ICollection<string> timelineInactiveIds,
             string exemptTreeId,
             IReadOnlyList<GameAction> ledgerActions,
-            IReadOnlyList<ReFlyInvokeHold.ChangeClaim> dockClaims)
+            IReadOnlyList<ReFlyInvokeHold.ChangeClaim> dockClaims,
+            Func<Recording, string> endSpawnRefusal = null)
         {
             var d = new StaleWorldDecision { Pid = pid, Guid = guid, Verdict = StaleWorldVerdict.None };
             if (pid == 0u || inventory == null || double.IsNaN(landingUT) || double.IsInfinity(landingUT))
@@ -261,6 +269,11 @@ namespace Parsek
                 return d;
             }
             bool refused = IsEndSpawnRefusedRegardless(latest, recordings, out string refusal);
+            if (!refused && EndsInSpawnableVessel(latest) && endSpawnRefusal != null)
+            {
+                refusal = endSpawnRefusal(latest);
+                refused = !string.IsNullOrEmpty(refusal);
+            }
             if (!refused && EndsInSpawnableVessel(latest))
             {
                 d.Verdict = StaleWorldVerdict.Replace;
@@ -359,6 +372,34 @@ namespace Parsek
             return best;
         }
 
+        /// <summary>
+        /// Pure: the committed dock claims at or before <paramref name="landingUT"/> the
+        /// stale-world pass reads (<see cref="FindStaleWorldDockInto"/>), filtered and identified
+        /// the way the vessel holds do: a claimant <paramref name="claimantSkipped"/> names (a
+        /// superseded claimant, one inside the active Re-Fly session's suppressed subtree) never
+        /// claims; a claim with no launch guid takes the space object's own guid on a pid match
+        /// (<see cref="ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches"/>, a klaw grab of an asteroid
+        /// recorded before the partner guid was stamped) or the guid of the world vessel whose
+        /// root part the claimer recorded (<see cref="ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches"/>);
+        /// every other unstamped claim stays unmatched, never matched on its pid alone.
+        /// </summary>
+        internal static List<ReFlyInvokeHold.ChangeClaim> CollectStaleWorldDockClaims(
+            IReadOnlyList<RecordingTree> committedTrees,
+            double landingUT,
+            Func<string, bool> claimantSkipped,
+            IReadOnlyDictionary<uint, string> spaceObjectGuidByPid,
+            IReadOnlyDictionary<uint, ReFlyInvokeHold.RootPartWitness> rootPartByPid,
+            out int skipped,
+            out int spaceObjectClaims,
+            out int partWitnessClaims)
+        {
+            List<ReFlyInvokeHold.ChangeClaim> claims = ReFlyInvokeHold.CollectChangeClaimsInWindow(
+                committedTrees, double.NegativeInfinity, landingUT, claimantSkipped, out skipped);
+            spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(claims, spaceObjectGuidByPid);
+            partWitnessClaims = ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(claims, rootPartByPid, out _);
+            return claims;
+        }
+
         private static bool GuidsKnownAndEqual(string a, string b)
         {
             string na = VesselLaunchIdentity.NormalizeGuid(a);
@@ -396,7 +437,8 @@ namespace Parsek
             string exemptTreeId,
             IReadOnlyList<GameAction> ledgerActions,
             IReadOnlyList<ReFlyInvokeHold.ChangeClaim> dockClaims,
-            string context)
+            string context,
+            Func<Recording, string> endSpawnRefusal = null)
         {
             var plan = new StaleWorldPlan();
             if (worldVessels == null || !CanReconcileStaleWorld(inventory, landingUT, context))
@@ -413,7 +455,7 @@ namespace Parsek
                     plan.Unmatched++;
                 StaleWorldDecision d = ClassifyStaleWorldVessel(
                     pid, guid, legs, recordings, landingUT, inventory, timelineInactiveIds, exemptTreeId,
-                    ledgerActions, dockClaims);
+                    ledgerActions, dockClaims, endSpawnRefusal);
                 switch (d.Verdict)
                 {
                     case StaleWorldVerdict.None:

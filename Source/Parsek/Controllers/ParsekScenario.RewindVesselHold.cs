@@ -795,19 +795,23 @@ namespace Parsek
                 Func<uint, string, List<Recording>> legsOf = RewindSpawnScope.BuildIdentityLegLookup(
                     VesselNameStore.ResolveUniverse(trees, VesselNameStore.GatherLoose(trees)), recordings);
                 var scenario = Instance;
-                var supersededClaimants = GhostChainWalker.BuildSupersededClaimantMap(
-                    object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes);
-                List<ReFlyInvokeHold.ChangeClaim> dockClaims = ReFlyInvokeHold.CollectChangeClaimsInWindow(
-                    RecordingStore.CommittedTrees, double.NegativeInfinity, landingUT,
-                    id => supersededClaimants.ContainsKey(id), out _);
-                ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(
-                    dockClaims, CollectRootPartWitnesses(protoVessels), out _);
+                List<ReFlyInvokeHold.ChangeClaim> dockClaims = RewindSpawnScope.CollectStaleWorldDockClaims(
+                    RecordingStore.CommittedTrees, landingUT,
+                    BuildStaleWorldDockClaimantFilter(
+                        object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes),
+                    CollectSpaceObjectGuids(protoVessels), CollectRootPartWitnesses(protoVessels),
+                    out int claimsSkipped, out int spaceObjectClaims, out int partWitnessClaims);
+                ParsekLog.Verbose("Rewind", string.Format(CultureInfo.InvariantCulture,
+                    "Restored-world stale vessels ({0}): dockClaims={1} claimsSkipped={2} " +
+                    "spaceObjectClaims={3} partWitnessClaims={4}",
+                    context, dockClaims.Count, claimsSkipped, spaceObjectClaims, partWitnessClaims));
 
                 RewindSpawnScope.StaleWorldPlan plan = RewindSpawnScope.ResolveStaleWorldPlan(
                     CollectSurvivingVesselIdentities(protoVessels), excludedPids, legsOf, recordings,
                     landingUT, inventory,
                     EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys,
-                    exemptTreeId, EffectiveState.ComputeELS(), dockClaims, context);
+                    exemptTreeId, EffectiveState.ComputeELS(), dockClaims, context,
+                    StaleWorldReplaceEndSpawnRefusal);
                 return ApplyStaleWorldPlan(plan, protoVessels, recordings, landingUT, liveWorld, context);
             }
             catch (Exception ex)
@@ -899,6 +903,64 @@ namespace Parsek
                 plan.LeftToHolds, plan.Left, plan.Replaced, plan.LeftPredicted, plan.KeptRefused,
                 removed, notInWorld, removeFailed, crewReleased, latch.Count, reset));
             return removed;
+        }
+
+        /// <summary>
+        /// The claimants whose docks the stale-world pass does not read, the same set the
+        /// Re-Fly start hold skips: a claimant a supersede row replaced, and one inside the
+        /// active Re-Fly session's suppressed subtree (<see cref="SessionSuppressionState.IsSuppressed"/>),
+        /// whose flight the attempt may re-fly.
+        /// </summary>
+        internal static Func<string, bool> BuildStaleWorldDockClaimantFilter(
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            Dictionary<string, string> superseded = GhostChainWalker.BuildSupersededClaimantMap(supersedes);
+            return id => superseded.ContainsKey(id) || SessionSuppressionState.IsSuppressed(id);
+        }
+
+        /// <summary>
+        /// The end-spawn gates of <see cref="GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(Recording, bool, RecordingTree, bool)"/>
+        /// and the end-of-flight launch-site retirement that the stale-world classifier's pure
+        /// checks do not read (<see cref="RewindSpawnScope.ClassifyStaleWorldVessel"/>): a
+        /// destroyed spawn, the #573 rewind-target block (read with the old copy still present,
+        /// so it blocks wherever it can), no vessel snapshot (re-hydrated from the sidecar as the
+        /// spawn does), the chain and tree shape and the stock debris setting, the ending and the
+        /// snapshot situation, and a flight that ended parked on a launch site. The transient
+        /// spawn state (already spawned, abandoned, debris gone) is not read: the Replace clears
+        /// it when it latches the recording. Returns the refusal reason, or null when the end
+        /// spawn would run; then, and only then, the old copy is replaced.
+        /// </summary>
+        internal static string StaleWorldReplaceEndSpawnRefusal(Recording rec)
+        {
+            if (rec == null)
+                return "no recording";
+            if (rec.VesselDestroyed)
+                return "vessel destroyed";
+            string reason;
+            if (GhostPlaybackLogic.ShouldBlockSpawnForRewindSuppression(
+                    rec, liveSameLaunchVesselPresent: true, out reason))
+                return reason;
+            if (rec.VesselSnapshot == null && !RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar(rec))
+                return "no vessel snapshot";
+            if (GhostPlaybackLogic.TryRejectSpawnForTreeShape(
+                    rec, isActiveChainMember: false, FindCommittedTreeById(rec.TreeId), out reason))
+                return reason;
+            if (GhostPlaybackLogic.TryRejectSpawnForTerminalAndSituation(rec, out reason))
+                return reason;
+            if (VesselSpawner.EvaluateKscEndOfFlightRetirement(rec).Zone != KscExclusionZone.None)
+                return "ended parked on a launch site (end-of-flight retirement)";
+            return null;
+        }
+
+        private static RecordingTree FindCommittedTreeById(string treeId)
+        {
+            if (string.IsNullOrEmpty(treeId))
+                return null;
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            for (int i = 0; trees != null && i < trees.Count; i++)
+                if (trees[i] != null && string.Equals(trees[i].Id, treeId, StringComparison.Ordinal))
+                    return trees[i];
+            return null;
         }
 
         /// <summary>The loaded vessel of a stale-world decision, only when its launch guid does not conclusively differ.</summary>

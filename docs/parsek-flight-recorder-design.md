@@ -752,12 +752,16 @@ or after the landing, or a recovery or Tracking Station termination row after it
 (the vessel exists until that UT and then leaves, exactly like a later recovery: owner ruling Q2).
 A recovery or termination row at or before the landing, with nothing flown after it, or a committed
 dock into the vessel at or before the landing by a flight the save does not hold, removes the
-vessel. Otherwise the vessel's latest leg decides when the save does not hold it: ended recovered,
+vessel; the dock claims are filtered and identified as the holds do (no superseded claimant, none
+inside the active Re-Fly session's suppressed subtree; an unstamped claim on an asteroid takes the
+rock's own guid). Otherwise the vessel's latest leg decides when the save does not hold it: ended recovered,
 destroyed, docked away or boarded removes the vessel; ended in a vessel whose end spawn runs, or
 still under way at the landing, removes the stale copy and latches that leg (and its chain's
 historical segments), so the ship comes back where the later flight left it (owner ruling Q1,
-never two copies); a predicted crash is left to the crash reconciler; a refused end spawn keeps
-the ship. Removal writes no ledger row and pays nothing (`ClaimedVesselRemoval`, the kerbals aboard
+never two copies); a predicted crash is left to the crash reconciler; an end spawn any gate of the
+spawn path would refuse (the stock debris setting, a launch-site retirement, no snapshot, the
+rewind-target block and the rest) keeps the ship, because the old copy is removed before the end
+spawn runs. Removal writes no ledger row and pays nothing (`ClaimedVesselRemoval`, the kerbals aboard
 go back to the roster as Available); a merged, continuing or boarding vessel comes back only
 through its own recording's end spawn. The Re-Fly start never touches the re-flown and stripped
 vessels or the session's own tree. The Discard Re-fly load runs the restored-world reconcile

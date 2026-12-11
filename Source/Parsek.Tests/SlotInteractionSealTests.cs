@@ -509,6 +509,45 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Pure_ALaterTrackingStationTermination_Seals_AsARecoveryDoes()
+        {
+            // Owner ruling Q2 (2026-12-11): a ship terminated in the Tracking Station exists until
+            // the termination, then is gone, the same as a recovered one. Another tree's recording
+            // of the slot vessel that left it in the world, terminated after the rewind point,
+            // seals the slot (kind terminated) the way a recovery row seals it (kind recovery).
+            RecordingTree a = MissionA();
+            var older = Rec("o_station", "tree_o", StationPid, StationGuid, 100, 300, TerminalState.Orbiting);
+            List<RecordingTree> trees = Trees(a, Tree("tree_o", older));
+            SlotInteractionSeal.SealingClaim claim;
+
+            var terminated = new List<GameAction>
+            {
+                new GameAction { Type = GameActionType.VesselTerminated, RecordingId = "o_station", UT = 9000 },
+            };
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", trees, terminated, null, null, null, out claim));
+            Assert.Equal(ReFlyInvokeHold.EvidenceTerminated, claim.Kind);
+            Assert.Equal("o_station", claim.ClaimantRecordingId);
+            Assert.Equal(9000, claim.UT);
+
+            var recovered = new List<GameAction>
+            {
+                new GameAction { Type = GameActionType.VesselRecovered, RecordingId = "o_station", UT = 9000 },
+            };
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", trees, recovered, null, null, null, out claim));
+            Assert.Equal(ReFlyInvokeHold.EvidenceRecovery, claim.Kind);
+
+            // A termination at or before the rewind point is the restored save's own past.
+            var early = new List<GameAction>
+            {
+                new GameAction { Type = GameActionType.VesselTerminated, RecordingId = "o_station", UT = 350 },
+            };
+            Assert.False(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", trees, early, null, null, null, out claim));
+        }
+
+        [Fact]
         public void Pure_AnUndockSplitClaim_ReadsTheChildAsClaimant_AndTheEarliestUseWins()
         {
             RecordingTree a = MissionA();

@@ -24,6 +24,12 @@ namespace Parsek.Tests
 
         public RewindStaleWorldTests()
         {
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            SessionSuppressionState.ResetForTesting();
+            StockDebrisSettings.MaxPersistentDebrisForTesting = null;
             RecordingStore.SuppressLogging = false;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
@@ -32,6 +38,12 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            StockDebrisSettings.MaxPersistentDebrisForTesting = null;
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            SessionSuppressionState.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
@@ -138,6 +150,82 @@ namespace Parsek.Tests
 
             Assert.Equal(RewindSpawnScope.StaleWorldVerdict.KeepRefused, d.Verdict);
             Assert.Contains("chain branch", d.Reason);
+        }
+
+        [Fact]
+        public void LaterFlightWhoseEndSpawnAnotherGateRefuses_KeepsTheShip()
+        {
+            var original = Leg("orig", 100, 300, TerminalState.Orbiting);
+            var reflight = Leg("reflight", 500, 700, TerminalState.Landed);
+            var legs = new List<Recording> { original, reflight };
+            var asked = new List<string>();
+            Func<Recording, string> refuses = r => { asked.Add(r.RecordingId); return "debris not kept"; };
+
+            var d = RewindSpawnScope.ClassifyStaleWorldVessel(
+                ShipPid, ShipGuid, legs, legs, LandingUT, Inventory("orig"), null, null, null, null, refuses);
+
+            Assert.Equal(RewindSpawnScope.StaleWorldVerdict.KeepRefused, d.Verdict);
+            Assert.Equal("its end spawn is refused: debris not kept", d.Reason);
+            Assert.Equal(new[] { "reflight" }, asked);
+
+            // A gate that lets it spawn, or none given: replaced as before.
+            Assert.Equal(RewindSpawnScope.StaleWorldVerdict.Replace, RewindSpawnScope.ClassifyStaleWorldVessel(
+                ShipPid, ShipGuid, legs, legs, LandingUT, Inventory("orig"), null, null, null, null,
+                r => null).Verdict);
+
+            // A flight still under way at the landing is replaced regardless (its end is the replay's).
+            var underWay = Leg("uw", 500, 1500, TerminalState.Landed);
+            Assert.Equal(RewindSpawnScope.StaleWorldVerdict.Replace, RewindSpawnScope.ClassifyStaleWorldVessel(
+                ShipPid, ShipGuid, new List<Recording> { original, underWay }, null, LandingUT,
+                Inventory("orig"), null, null, null, null, refuses).Verdict);
+
+            // The plan passes the gate through and counts the keep.
+            var plan = RewindSpawnScope.ResolveStaleWorldPlan(
+                new List<(uint pid, string guid)> { (ShipPid, ShipGuid) }, null, (p, g) => legs, legs,
+                LandingUT, Inventory("orig"), null, null, null, null,
+                RewindSpawnScope.RestoredWorldContextPlainRewind, refuses);
+            Assert.Equal(1, plan.KeptRefused);
+            Assert.Equal(0, plan.Replaced);
+            Assert.Contains(logLines, l => l.Contains("Restored-world stale vessel (plain-rewind): keep pid=42")
+                && l.Contains("its end spawn is refused: debris not kept"));
+        }
+
+        private static Recording SpawnableEnd(bool debris)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("sit", "ORBITING");
+            snapshot.AddValue("type", debris ? "Debris" : "Ship");
+            var rec = Leg("end", 500, 700, TerminalState.Orbiting);
+            rec.IsDebris = debris;
+            rec.VesselSnapshot = snapshot;
+            return rec;
+        }
+
+        [Fact]
+        public void ReplaceEndSpawnGate_ReadsTheSpawnPathsOtherGates()
+        {
+            // The stock debris setting keeps no debris: the replay would bring nothing back.
+            StockDebrisSettings.MaxPersistentDebrisForTesting = 0;
+            Assert.Equal(GhostPlaybackLogic.DebrisNotKeptByStockSettingReason,
+                ParsekScenario.StaleWorldReplaceEndSpawnRefusal(SpawnableEnd(debris: true)));
+            Assert.Null(ParsekScenario.StaleWorldReplaceEndSpawnRefusal(SpawnableEnd(debris: false)));
+            StockDebrisSettings.MaxPersistentDebrisForTesting = 25;
+            Assert.Null(ParsekScenario.StaleWorldReplaceEndSpawnRefusal(SpawnableEnd(debris: true)));
+
+            // A destroyed spawn and the #573 rewind-target block are refusals too.
+            var destroyed = SpawnableEnd(debris: false);
+            destroyed.VesselDestroyed = true;
+            Assert.Equal("vessel destroyed", ParsekScenario.StaleWorldReplaceEndSpawnRefusal(destroyed));
+            var rewound = SpawnableEnd(debris: false);
+            rewound.SpawnSuppressedByRewind = true;
+            rewound.SpawnSuppressedByRewindReason = ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
+            Assert.Contains("#573", ParsekScenario.StaleWorldReplaceEndSpawnRefusal(rewound));
+
+            // The transient spawn state is not read: the Replace clears it.
+            var spawnedBefore = SpawnableEnd(debris: false);
+            spawnedBefore.VesselSpawned = true;
+            spawnedBefore.SpawnedVesselPersistentId = 99u;
+            Assert.Null(ParsekScenario.StaleWorldReplaceEndSpawnRefusal(spawnedBefore));
         }
 
         // ---- Q2: recovered or terminated, before and after the landing ----
@@ -402,6 +490,111 @@ namespace Parsek.Tests
             // The holds' window (after the rewind UT) is unchanged.
             Assert.Empty(ReFlyInvokeHold.CollectChangeClaims(trees, LandingUT, null, out _));
             Assert.Single(ReFlyInvokeHold.CollectChangeClaims(trees, 500.0, null, out _));
+        }
+
+        private static List<RecordingTree> UnstampedDockTree(out Recording docker)
+        {
+            var tree = new RecordingTree { Id = "tree-klaw" };
+            docker = Leg("docker", 400, 600, null, pid: 77u, guid: OtherGuid, treeId: tree.Id);
+            tree.Recordings[docker.RecordingId] = docker;
+            tree.RootRecordingId = docker.RecordingId;
+            var (bp, child) = ParsekFlight.BuildMergeBranchData(
+                new List<string> { "docker" }, tree.Id, 600.0, BranchPointType.Dock, 77u, "Docker",
+                branchPartnerPid: ShipPid, branchPartnerGuid: null);
+            tree.BranchPoints.Add(bp);
+            child.TreeId = tree.Id;
+            tree.Recordings[child.RecordingId] = child;
+            return new List<RecordingTree> { tree };
+        }
+
+        [Fact]
+        public void GapA_UnstampedDockIntoASpaceObject_TakesTheRocksGuid_AndRemovesIt()
+        {
+            // A klaw grab recorded before the partner guid was stamped: the claim names the
+            // asteroid by pid only. A space object's pid is not craft-baked, so the rock's own
+            // guid identifies it, as in the holds.
+            List<RecordingTree> trees = UnstampedDockTree(out Recording docker);
+            var rocks = new Dictionary<uint, string> { { ShipPid, ShipGuid } };
+
+            var claims = RewindSpawnScope.CollectStaleWorldDockClaims(
+                trees, LandingUT, null, rocks, null, out int skipped, out int spaceObjects, out int witnessed);
+
+            var claim = Assert.Single(claims);
+            Assert.Equal(ShipGuid, claim.LaunchGuid);
+            Assert.Equal(0, skipped);
+            Assert.Equal(1, spaceObjects);
+            Assert.Equal(0, witnessed);
+            var d = Decide(null, Inventory(), claims: claims, all: new List<Recording> { docker });
+            Assert.Equal(RewindSpawnScope.StaleWorldVerdict.Left, d.Verdict);
+            Assert.StartsWith("docked into by 'Ship docker'", d.Reason);
+
+            // Not a space object of the world: the unstamped claim stays unmatched.
+            var unmatched = RewindSpawnScope.CollectStaleWorldDockClaims(
+                trees, LandingUT, null, new Dictionary<uint, string>(), null, out _, out spaceObjects, out _);
+            Assert.Equal(0, spaceObjects);
+            Assert.Null(Assert.Single(unmatched).LaunchGuid);
+            Assert.Equal(RewindSpawnScope.StaleWorldVerdict.None,
+                Decide(null, Inventory(), claims: unmatched, all: new List<Recording> { docker }).Verdict);
+        }
+
+        [Fact]
+        public void GapA_SkippedClaimant_DoesNotClaim()
+        {
+            List<RecordingTree> trees = UnstampedDockTree(out Recording docker);
+            var rocks = new Dictionary<uint, string> { { ShipPid, ShipGuid } };
+
+            var claims = RewindSpawnScope.CollectStaleWorldDockClaims(
+                trees, LandingUT, id => id == "docker", rocks, null, out int skipped, out _, out _);
+
+            Assert.Empty(claims);
+            Assert.Equal(1, skipped);
+            Assert.Equal(RewindSpawnScope.StaleWorldVerdict.None,
+                Decide(null, Inventory(), claims: claims, all: new List<Recording> { docker }).Verdict);
+        }
+
+        [Fact]
+        public void DockClaimantFilter_SkipsSupersededAndSessionSuppressedClaimants()
+        {
+            // The active Re-Fly session suppresses its origin's subtree: the origin's dock may be
+            // re-flown, so it never removes a vessel, as in the Re-Fly start hold.
+            var origin = new Recording { RecordingId = "rec_origin", TreeId = "tree_1", VesselPersistentId = 1001u };
+            var outside = new Recording { RecordingId = "rec_outside", TreeId = "tree_1", VesselPersistentId = 1003u };
+            var tree = new RecordingTree { Id = "tree_1", TreeName = "Test_tree_1" };
+            tree.AddOrReplaceRecording(origin);
+            tree.AddOrReplaceRecording(outside);
+            RecordingStore.AddRecordingWithTreeForTesting(origin, "tree_1");
+            RecordingStore.AddRecordingWithTreeForTesting(outside, "tree_1");
+            RecordingStore.CommittedTrees.Add(tree);
+            var scenario = new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(),
+                LedgerTombstones = new List<LedgerTombstone>(),
+                RewindPoints = new List<RewindPoint>(),
+                ActiveReFlySessionMarker = new ReFlySessionMarker
+                {
+                    SessionId = "sess_1", TreeId = "tree_1", ActiveReFlyRecordingId = "rec_provisional",
+                    OriginChildRecordingId = "rec_origin", RewindPointId = "rp_1", InvokedUT = 0.0,
+                },
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            scenario.BumpSupersedeStateVersion();
+            EffectiveState.ResetCachesForTesting();
+            SessionSuppressionState.ResetForTesting();
+            var supersedes = new List<RecordingSupersedeRelation>
+            {
+                new RecordingSupersedeRelation { RelationId = "rel_1", OldRecordingId = "rec_old", NewRecordingId = "rec_new" },
+            };
+
+            Func<string, bool> skipped = ParsekScenario.BuildStaleWorldDockClaimantFilter(supersedes);
+
+            Assert.True(skipped("rec_origin"));
+            Assert.True(skipped("rec_old"));
+            Assert.False(skipped("rec_outside"));
+            Assert.False(skipped("rec_new"));
+
+            scenario.ActiveReFlySessionMarker = null;
+            SessionSuppressionState.ResetForTesting();
+            Assert.False(ParsekScenario.BuildStaleWorldDockClaimantFilter(null)("rec_origin"));
         }
 
         // ---- Gap (b): a later flight still under way at the landing is latched, not skipped ----
