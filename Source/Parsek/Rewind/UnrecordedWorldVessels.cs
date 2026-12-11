@@ -1,0 +1,548 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The restored-world reconcile for vessels no Parsek recording covers (todo
+    /// REWIND-RESTORED-WORLD-PHASE-3 part B, owner ruling 2026-12-11 10:25Z: "The ship, as before
+    /// going back"). A rescue pod, a contract-built ship, a ship flown without recording or
+    /// another mod's vessel that existed by the landing UT and that the restored save lacks is
+    /// copied from the pre-rewind world (<see cref="PreRewindWorldCapture"/>) as it was just
+    /// before the rewind, its identity (pid, launch guid, part ids, crew) kept; asteroids and
+    /// comets only when the player tracked them. The mirror: an unrecorded vessel the player
+    /// recovered, terminated or lost (<see cref="UnrecordedDepartures"/>) and that the restored
+    /// save still holds leaves the world at or before the landing, or is held until its
+    /// departure after it. Pure: the live appliers are in the Controllers module.
+    /// </summary>
+    internal static class UnrecordedWorldVessels
+    {
+        internal const string Tag = "RestoredWorld";
+
+        /// <summary>Stock <c>DiscoveryLevels.StateVectors</c>: set while the player tracks a space object.</summary>
+        internal const int DiscoveryStateVectorsBit = 8;
+
+        // Absorbs serialization noise between a launch time and the landing UT.
+        private const double EpsilonSeconds = 1e-3;
+
+        private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
+
+        /// <summary>What the copy pass does with one pre-rewind vessel.</summary>
+        internal enum CopyVerdict
+        {
+            /// <summary>Copied into the restored world, identity kept.</summary>
+            BringBack,
+            /// <summary>A Parsek ghost map vessel or the camera drone.</summary>
+            Ghost,
+            /// <summary>No persistent id or no launch guid: not positively identifiable.</summary>
+            NoIdentity,
+            /// <summary>A vessel the Re-Fly start strips or re-flies.</summary>
+            Excluded,
+            /// <summary>The restored world (or the restored save) already holds it.</summary>
+            InSave,
+            /// <summary>A Parsek recording covers it, or a committed flight docks, boards or rescues from it.</summary>
+            Recorded,
+            /// <summary>A flag: a recorded flag comes back through its replay.</summary>
+            Flag,
+            /// <summary>Debris follows its recorded parent; never copied on its own.</summary>
+            Debris,
+            /// <summary>An asteroid or comet the player did not track.</summary>
+            UntrackedSpaceObject,
+            /// <summary>Its creation time is unknown: not copied (no paradox).</summary>
+            UnknownCreation,
+            /// <summary>It came into being after the landing UT.</summary>
+            AfterLanding,
+            /// <summary>Its persistent id belongs to another vessel of the restored world.</summary>
+            PidInUse,
+            /// <summary>A kerbal on EVA whose kerbal the restored world has elsewhere (an empty EVA is no vessel).</summary>
+            EvaKerbalElsewhere,
+        }
+
+        /// <summary>
+        /// Pure: decides one pre-rewind vessel, in order: ghost; no positive identity
+        /// (pid 0 or no launch guid); excluded; in the restored world or save (pid equal, guid
+        /// not conclusively another launch); recorded or claimed
+        /// (<paramref name="isRecorded"/>); flag; debris; an untracked asteroid or comet
+        /// (stock <c>DiscoveryLevels.StateVectors</c> unset); unknown creation time; created
+        /// after <paramref name="landingUT"/>; its pid used by another restored vessel; else
+        /// <see cref="CopyVerdict.BringBack"/>.
+        /// </summary>
+        internal static CopyVerdict ClassifyCapturedWorldVessel(
+            CapturedWorldVessel v,
+            IReadOnlyList<(uint pid, string guid)> restoredWorld,
+            double landingUT,
+            Func<uint, string, bool> isRecorded,
+            ICollection<uint> excludedPids)
+        {
+            if (v == null || v.IsGhost || IsGhostName(v.Name))
+                return CopyVerdict.Ghost;
+            if (v.Pid == 0u || VesselLaunchIdentity.NormalizeGuid(v.Guid) == null)
+                return CopyVerdict.NoIdentity;
+            if (excludedPids != null && excludedPids.Contains(v.Pid))
+                return CopyVerdict.Excluded;
+            if (FindInWorld(restoredWorld, v.Pid, v.Guid, sameLaunch: true))
+                return CopyVerdict.InSave;
+            if (isRecorded != null && isRecorded(v.Pid, v.Guid))
+                return CopyVerdict.Recorded;
+            CopyVerdict? byType = ClassifyByType(v);
+            if (byType.HasValue)
+                return byType.Value;
+            if (double.IsNaN(v.LaunchUT) || double.IsInfinity(v.LaunchUT) || v.LaunchUT < 0.0)
+                return CopyVerdict.UnknownCreation;
+            if (v.LaunchUT > landingUT + EpsilonSeconds)
+                return CopyVerdict.AfterLanding;
+            if (FindInWorld(restoredWorld, v.Pid, v.Guid, sameLaunch: false))
+                return CopyVerdict.PidInUse;
+            return CopyVerdict.BringBack;
+        }
+
+        private static CopyVerdict? ClassifyByType(CapturedWorldVessel v)
+        {
+            if (string.Equals(v.TypeName, "Flag", StringComparison.Ordinal))
+                return CopyVerdict.Flag;
+            if (string.Equals(v.TypeName, "Debris", StringComparison.Ordinal))
+                return CopyVerdict.Debris;
+            if (string.Equals(v.TypeName, "SpaceObject", StringComparison.Ordinal) && !IsTrackedSpaceObject(v.DiscoveryLevel))
+                return CopyVerdict.UntrackedSpaceObject;
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: stock's "tracked" test (<c>DiscoveryInfo.trackingStatus</c> reads
+        /// <c>HaveKnowledgeAbout(StateVectors)</c>): the <c>StateVectors</c> bit of the saved
+        /// level. No <c>DISCOVERY</c> node reads untracked.
+        /// </summary>
+        internal static bool IsTrackedSpaceObject(int discoveryLevel)
+        {
+            return discoveryLevel != CapturedWorldVessel.NoDiscoveryLevel && (discoveryLevel & DiscoveryStateVectorsBit) != 0;
+        }
+
+        /// <summary>The <c>Ghost: </c> name prefix a Parsek ghost map ProtoVessel carries.</summary>
+        internal static bool IsGhostName(string name)
+        {
+            return name != null && name.StartsWith("Ghost: ", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: does <paramref name="world"/> hold a vessel with <paramref name="pid"/>? With
+        /// <paramref name="sameLaunch"/> its guid must not conclusively differ (the same vessel);
+        /// otherwise it must (another vessel on that pid).
+        /// </summary>
+        internal static bool FindInWorld(
+            IReadOnlyList<(uint pid, string guid)> world, uint pid, string guid, bool sameLaunch)
+        {
+            if (world == null || pid == 0u)
+                return false;
+            for (int i = 0; i < world.Count; i++)
+            {
+                if (world[i].pid != pid)
+                    continue;
+                bool differ = VesselLaunchIdentity.GuidsConclusivelyDiffer(world[i].guid, guid);
+                if (sameLaunch != differ)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The log verb of a copy verdict.</summary>
+        internal static string CopyVerdictReason(CopyVerdict verdict)
+        {
+            switch (verdict)
+            {
+                case CopyVerdict.BringBack: return "existed by the landing and the restored save lacks it";
+                case CopyVerdict.Ghost: return "a Parsek ghost or the camera drone";
+                case CopyVerdict.NoIdentity: return "no persistent id or launch guid";
+                case CopyVerdict.Excluded: return "stripped or re-flown by the Re-Fly start";
+                case CopyVerdict.InSave: return "the restored world holds it";
+                case CopyVerdict.Recorded: return "a Parsek recording covers or claims it";
+                case CopyVerdict.Flag: return "a flag (recorded flags come back through replay)";
+                case CopyVerdict.Debris: return "debris (follows its recorded parent, never copied alone)";
+                case CopyVerdict.UntrackedSpaceObject: return "an asteroid or comet nobody tracked";
+                case CopyVerdict.UnknownCreation: return "its creation time is unknown";
+                case CopyVerdict.AfterLanding: return "it came into being after the landing";
+                case CopyVerdict.PidInUse: return "its persistent id belongs to another vessel of the restored world";
+                case CopyVerdict.EvaKerbalElsewhere: return "a kerbal on EVA whose kerbal the restored world has elsewhere";
+                default: return verdict.ToString();
+            }
+        }
+
+        // ---- crew ----
+
+        /// <summary>A kerbal of a copied vessel, as the restored world knows him.</summary>
+        internal enum CrewFact
+        {
+            /// <summary>No roster entry of that name.</summary>
+            Absent,
+            /// <summary>Alive, aboard no vessel of the restored world, and not crew standing at the complex (an Unowned or Tourist kerbal, or Assigned to nothing).</summary>
+            Free,
+            /// <summary>Crew, Available at the complex.</summary>
+            AtComplex,
+            /// <summary>Aboard a vessel of the restored world (or an earlier copy of this pass).</summary>
+            Aboard,
+            /// <summary>Dead or Missing.</summary>
+            DeadOrMissing,
+            /// <summary>A committed flight reserves him at the landing UT.</summary>
+            Reserved,
+        }
+
+        /// <summary>What the copy does with one of its kerbals.</summary>
+        internal enum CrewSeat
+        {
+            /// <summary>Kept in his seat (the roster's own entry, set Assigned).</summary>
+            Seat,
+            /// <summary>Added to the roster from the pre-rewind roster's copy of him, then seated.</summary>
+            CreateAndSeat,
+            /// <summary>Taken out of the copy: one kerbal is never in two places.</summary>
+            Strip,
+        }
+
+        /// <summary>
+        /// Pure: one kerbal of a copied vessel. Absent from the restored roster: recreated from
+        /// his pre-rewind roster entry (<paramref name="hasCapturedNode"/>), else stripped.
+        /// Free: seated. Aboard another vessel, crew at the complex, dead or missing: stripped
+        /// (history moved him; the vessel comes back without him).
+        /// </summary>
+        internal static CrewSeat DecideCrewSeat(CrewFact fact, bool hasCapturedNode, out string reason)
+        {
+            switch (fact)
+            {
+                case CrewFact.Absent:
+                    reason = hasCapturedNode ? "added from the pre-rewind roster" : "not in the restored roster and not captured";
+                    return hasCapturedNode ? CrewSeat.CreateAndSeat : CrewSeat.Strip;
+                case CrewFact.Free:
+                    reason = "free in the restored roster";
+                    return CrewSeat.Seat;
+                case CrewFact.AtComplex:
+                    reason = "at the complex in the restored roster";
+                    return CrewSeat.Strip;
+                case CrewFact.Aboard:
+                    reason = "aboard another vessel of the restored world";
+                    return CrewSeat.Strip;
+                case CrewFact.Reserved:
+                    reason = "reserved for a committed flight";
+                    return CrewSeat.Strip;
+                default:
+                    reason = "dead or missing in the restored roster";
+                    return CrewSeat.Strip;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the roster fact of one kerbal from his roster entry (<paramref name="present"/>,
+        /// <paramref name="kerbalType"/> and <paramref name="rosterStatus"/> as stock names them)
+        /// whether a restored vessel carries him and whether a committed flight reserves him.
+        /// </summary>
+        internal static CrewFact ClassifyCrewFact(
+            bool present, string kerbalType, string rosterStatus, bool aboardRestored, bool reserved)
+        {
+            if (!present)
+                return CrewFact.Absent;
+            if (string.Equals(rosterStatus, "Dead", StringComparison.Ordinal)
+                || string.Equals(rosterStatus, "Missing", StringComparison.Ordinal))
+                return CrewFact.DeadOrMissing;
+            if (aboardRestored)
+                return CrewFact.Aboard;
+            if (reserved)
+                return CrewFact.Reserved;
+            if (string.Equals(kerbalType, "Crew", StringComparison.Ordinal)
+                && string.Equals(rosterStatus, "Available", StringComparison.Ordinal))
+                return CrewFact.AtComplex;
+            return CrewFact.Free;
+        }
+
+        // ---- what a recording covers ----
+
+        /// <summary>
+        /// Pure: the identities Parsek recordings cover or claim: each recording's own vessel
+        /// (pid with its recorded launch guid, pid alone when the guid is unknown), each Parsek
+        /// spawn (pid alone: a spawn pid is unique), each committed dock, board or rescue claim,
+        /// and each recording of a tree kept inert (its saved RECORDING nodes).
+        /// </summary>
+        internal static List<(uint pid, string guid)> CollectRecordedIdentities(
+            IReadOnlyList<Recording> recordings,
+            IReadOnlyList<(uint pid, string guid)> claims,
+            IReadOnlyList<ConfigNode> inertRecordingNodes)
+        {
+            var result = new List<(uint pid, string guid)>();
+            for (int i = 0; recordings != null && i < recordings.Count; i++)
+            {
+                Recording r = recordings[i];
+                if (r == null)
+                    continue;
+                if (r.VesselPersistentId != 0u)
+                    result.Add((r.VesselPersistentId, r.RecordedVesselGuid));
+                if (r.SpawnedVesselPersistentId != 0u)
+                    result.Add((r.SpawnedVesselPersistentId, null));
+            }
+            for (int i = 0; claims != null && i < claims.Count; i++)
+                if (claims[i].pid != 0u)
+                    result.Add(claims[i]);
+            for (int i = 0; inertRecordingNodes != null && i < inertRecordingNodes.Count; i++)
+                AddInertRecordingIdentities(inertRecordingNodes[i], result);
+            return result;
+        }
+
+        private static void AddInertRecordingIdentities(ConfigNode n, List<(uint pid, string guid)> into)
+        {
+            if (n == null)
+                return;
+            uint pid;
+            if (uint.TryParse(n.GetValue("vesselPersistentId"), NumberStyles.Integer, ic, out pid) && pid != 0u)
+                into.Add((pid, n.GetValue("recordedVesselGuid")));
+            if (uint.TryParse(n.GetValue("spawnedPid"), NumberStyles.Integer, ic, out pid) && pid != 0u)
+                into.Add((pid, null));
+        }
+
+        /// <summary>
+        /// Pure: the "a recording covers it" predicate the copy and departure passes read: the
+        /// identity resolver's legs (<paramref name="legsOf"/>, the one same-vessel resolver)
+        /// or any of <paramref name="recordedIdentities"/> (pid equal, guid not conclusively
+        /// another launch; an unknown guid on either side matches on pid, the safe direction).
+        /// </summary>
+        internal static Func<uint, string, bool> BuildRecordedPredicate(
+            Func<uint, string, List<Recording>> legsOf,
+            IReadOnlyList<(uint pid, string guid)> recordedIdentities)
+        {
+            return (pid, guid) =>
+            {
+                if (legsOf != null)
+                {
+                    List<Recording> legs = legsOf(pid, guid);
+                    if (legs != null && legs.Count > 0)
+                        return true;
+                }
+                return FindInWorld(recordedIdentities, pid, guid, sameLaunch: true);
+            };
+        }
+
+        // ---- the copy plan ----
+
+        /// <summary>One decided pre-rewind vessel.</summary>
+        internal sealed class CopyDecision
+        {
+            internal CapturedWorldVessel Vessel;
+            internal CopyVerdict Verdict;
+            /// <summary>For a BringBack: the kerbals taken out, with the reason.</summary>
+            internal readonly List<KeyValuePair<string, string>> StrippedCrew = new List<KeyValuePair<string, string>>();
+            /// <summary>For a BringBack: the kerbals added to the roster from the capture.</summary>
+            internal readonly List<string> CreatedCrew = new List<string>();
+        }
+
+        /// <summary>The copy pass's decisions and counts.</summary>
+        internal sealed class CopyPlan
+        {
+            internal readonly List<CopyDecision> Decisions = new List<CopyDecision>();
+            internal readonly Dictionary<CopyVerdict, int> Counts = new Dictionary<CopyVerdict, int>();
+            internal int Captured;
+
+            internal int Count(CopyVerdict verdict)
+            {
+                int n;
+                return Counts.TryGetValue(verdict, out n) ? n : 0;
+            }
+        }
+
+        /// <summary>
+        /// Pure apart from logging: decides every captured vessel
+        /// (<see cref="ClassifyCapturedWorldVessel"/>), and for each BringBack each of its kerbals
+        /// (<see cref="DecideCrewSeat"/>) through <paramref name="crewFactOf"/>, which sees the
+        /// kerbals seated by earlier copies of the same pass as aboard. Logs one Info line per
+        /// copied or skipped vessel (debris and untracked space objects Verbose: there are many).
+        /// </summary>
+        internal static CopyPlan ResolveCopyPlan(
+            IReadOnlyList<CapturedWorldVessel> captured,
+            IReadOnlyList<(uint pid, string guid)> restoredWorld,
+            double landingUT,
+            Func<uint, string, bool> isRecorded,
+            ICollection<uint> excludedPids,
+            Func<string, CrewFact> crewFactOf,
+            Func<string, bool> hasCapturedKerbal,
+            string context)
+        {
+            var plan = new CopyPlan();
+            var seatedThisPass = new HashSet<string>(StringComparer.Ordinal);
+            var world = new List<(uint pid, string guid)>();
+            if (restoredWorld != null)
+                world.AddRange(restoredWorld);
+            for (int i = 0; captured != null && i < captured.Count; i++)
+            {
+                CapturedWorldVessel v = captured[i];
+                if (v == null)
+                    continue;
+                plan.Captured++;
+                var d = new CopyDecision
+                {
+                    Vessel = v,
+                    Verdict = ClassifyCapturedWorldVessel(v, world, landingUT, isRecorded, excludedPids),
+                };
+                if (d.Verdict == CopyVerdict.BringBack)
+                {
+                    var seatedHere = new List<string>();
+                    DecideCopyCrew(d, crewFactOf, hasCapturedKerbal, seatedThisPass, seatedHere);
+                    if (string.Equals(v.TypeName, "EVA", StringComparison.Ordinal) && d.StrippedCrew.Count > 0)
+                    {
+                        d.Verdict = CopyVerdict.EvaKerbalElsewhere;
+                        d.CreatedCrew.Clear();
+                        for (int k = 0; k < seatedHere.Count; k++)
+                            seatedThisPass.Remove(seatedHere[k]);
+                    }
+                    else
+                    {
+                        world.Add((v.Pid, v.Guid));
+                    }
+                }
+                int n;
+                plan.Counts.TryGetValue(d.Verdict, out n);
+                plan.Counts[d.Verdict] = n + 1;
+                plan.Decisions.Add(d);
+                LogCopyDecision(d, landingUT, context);
+            }
+            return plan;
+        }
+
+        private static void DecideCopyCrew(
+            CopyDecision d, Func<string, CrewFact> crewFactOf, Func<string, bool> hasCapturedKerbal,
+            HashSet<string> seatedThisPass, List<string> seatedHere)
+        {
+            for (int k = 0; k < d.Vessel.Crew.Count; k++)
+            {
+                string name = d.Vessel.Crew[k];
+                CrewFact fact = seatedThisPass.Contains(name)
+                    ? CrewFact.Aboard
+                    : (crewFactOf != null ? crewFactOf(name) : CrewFact.Absent);
+                string reason;
+                CrewSeat seat = DecideCrewSeat(fact, hasCapturedKerbal != null && hasCapturedKerbal(name), out reason);
+                if (seat == CrewSeat.Strip)
+                {
+                    d.StrippedCrew.Add(new KeyValuePair<string, string>(name, reason));
+                    continue;
+                }
+                if (seat == CrewSeat.CreateAndSeat)
+                    d.CreatedCrew.Add(name);
+                seatedThisPass.Add(name);
+                seatedHere.Add(name);
+            }
+        }
+
+        private static void LogCopyDecision(CopyDecision d, double landingUT, string context)
+        {
+            CapturedWorldVessel v = d.Vessel;
+            string line = string.Format(ic,
+                "Restored-world unrecorded vessel ({0}): {1} pid={2} guid={3} ('{4}') type={5} lct={6} landingUT={7}: {8}",
+                context, d.Verdict == CopyVerdict.BringBack ? "copy" : "skip", v.Pid, v.Guid ?? "<none>",
+                v.Name ?? "<unnamed>", v.TypeName ?? "<none>",
+                double.IsNaN(v.LaunchUT) ? "<unknown>" : v.LaunchUT.ToString("F1", ic),
+                landingUT.ToString("F1", ic), CopyVerdictReason(d.Verdict));
+            if (d.Verdict == CopyVerdict.Debris || d.Verdict == CopyVerdict.UntrackedSpaceObject
+                || d.Verdict == CopyVerdict.Ghost)
+            {
+                ParsekLog.Verbose(Tag, line);
+                return;
+            }
+            if (d.Verdict == CopyVerdict.PidInUse)
+            {
+                ParsekLog.Warn(Tag, line);
+                return;
+            }
+            if (d.Verdict == CopyVerdict.BringBack)
+                line += string.Format(ic, " (crew={0} added={1} stripped={2})",
+                    d.Vessel.Crew.Count, d.CreatedCrew.Count, d.StrippedCrew.Count);
+            ParsekLog.Info(Tag, line);
+            if (d.StrippedCrew.Count > 0)
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Restored-world unrecorded vessel ({0}): pid={1} copied without {2}",
+                    context, v.Pid, FormatStripped(d.StrippedCrew)));
+        }
+
+        private static string FormatStripped(List<KeyValuePair<string, string>> stripped)
+        {
+            var parts = new List<string>(stripped.Count);
+            for (int i = 0; i < stripped.Count; i++)
+                parts.Add("'" + stripped[i].Key + "' (" + stripped[i].Value + ")");
+            return string.Join(", ", parts.ToArray());
+        }
+
+        // ---- the mirror: departures ----
+
+        /// <summary>What the departure pass does with one vessel of the restored world.</summary>
+        internal enum DepartureVerdict
+        {
+            /// <summary>No departure of it is known, or a recording covers it (Phase 2 decides those).</summary>
+            None,
+            /// <summary>It left the world at or before the landing: removed, no ledger row, no payout.</summary>
+            Remove,
+            /// <summary>It leaves after the landing: held until its departure UT, never back.</summary>
+            HoldUntilDeparture,
+        }
+
+        /// <summary>One restored vessel's departure decision.</summary>
+        internal sealed class DepartureDecision
+        {
+            internal uint Pid;
+            internal string Guid;
+            internal DepartureVerdict Verdict;
+            internal UnrecordedDepartures.Entry Departure;
+        }
+
+        /// <summary>
+        /// Pure: an unrecorded vessel (<paramref name="isRecorded"/> false) of the restored world
+        /// with a positively matching departure (<see cref="UnrecordedDepartures.FindPositive"/>):
+        /// at or before <paramref name="landingUT"/> it is removed; after it, held until then.
+        /// A recorded vessel is Phase 2's (ledger rows), never this pass's.
+        /// </summary>
+        internal static DepartureDecision ClassifyRestoredVesselDeparture(
+            uint pid, string guid, double landingUT,
+            IReadOnlyList<UnrecordedDepartures.Entry> departures,
+            Func<uint, string, bool> isRecorded)
+        {
+            var d = new DepartureDecision { Pid = pid, Guid = guid, Verdict = DepartureVerdict.None };
+            if (pid == 0u || double.IsNaN(landingUT) || double.IsInfinity(landingUT))
+                return d;
+            UnrecordedDepartures.Entry e = UnrecordedDepartures.FindPositive(departures, pid, guid);
+            if (e == null)
+                return d;
+            if (isRecorded != null && isRecorded(pid, guid))
+                return d;
+            d.Departure = e;
+            d.Verdict = e.UT <= landingUT + EpsilonSeconds ? DepartureVerdict.Remove : DepartureVerdict.HoldUntilDeparture;
+            return d;
+        }
+
+        /// <summary>
+        /// Pure apart from logging: decides every vessel of <paramref name="restoredWorld"/> not
+        /// in <paramref name="excludedPids"/>; logs one Info line per decided vessel.
+        /// </summary>
+        internal static List<DepartureDecision> ResolveDeparturePlan(
+            IReadOnlyList<(uint pid, string guid)> restoredWorld,
+            ICollection<uint> excludedPids,
+            double landingUT,
+            IReadOnlyList<UnrecordedDepartures.Entry> departures,
+            Func<uint, string, bool> isRecorded,
+            string context)
+        {
+            var result = new List<DepartureDecision>();
+            if (restoredWorld == null || departures == null || departures.Count == 0)
+                return result;
+            for (int i = 0; i < restoredWorld.Count; i++)
+            {
+                if (excludedPids != null && excludedPids.Contains(restoredWorld[i].pid))
+                    continue;
+                DepartureDecision d = ClassifyRestoredVesselDeparture(
+                    restoredWorld[i].pid, restoredWorld[i].guid, landingUT, departures, isRecorded);
+                if (d.Verdict == DepartureVerdict.None)
+                    continue;
+                result.Add(d);
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Restored-world unrecorded vessel ({0}): {1} pid={2} guid={3} ('{4}') departed={5} ut={6} landingUT={7}: {8}",
+                    context, d.Verdict == DepartureVerdict.Remove ? "remove" : "hold", d.Pid, d.Guid ?? "<none>",
+                    d.Departure.Name ?? "<unnamed>", d.Departure.Kind, d.Departure.UT.ToString("F1", ic),
+                    landingUT.ToString("F1", ic),
+                    d.Verdict == DepartureVerdict.Remove
+                        ? "it left the world at or before the landing: removed, no ledger row, no payout"
+                        : "it leaves after the landing: held until then, never back"));
+            }
+            return result;
+        }
+    }
+}

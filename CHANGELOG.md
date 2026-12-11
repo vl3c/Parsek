@@ -130,6 +130,8 @@ Not released yet.
   it is gone, or back where you left it. (REWIND-MIRROR-VESSELS-NOT-REMOVED)
 - **After going back in time, a replayed ground-science station works again** with its progress,
   and a kerbal hired later is hired again. (REWIND-RESTORED-WORLD-PHASE-3)
+- **Going back now keeps ships you never recorded:** one that existed by then comes back as it was,
+  and one you recovered or lost is not there again. (REWIND-RESTORED-WORLD-PHASE-3)
 - **A ghost's path is no longer drawn in straight lines where a recording repeats one point;**
   it stays smooth. (SPLINE-FIT-DUPLICATE-SAMPLE)
 - **With StageRecovery installed, a stage it recovers now ends recovered in Parsek,** not crashed:

@@ -443,6 +443,14 @@ namespace Parsek
                 RewindContext.RewindSaveInventory, RewindContext.RewindAdjustedUT, null, null,
                 liveWorld: false, context: RewindSpawnScope.RestoredWorldContextPlainRewind);
 
+            // The vessels no recording covers (todo REWIND-RESTORED-WORLD-PHASE-3 part B, owner
+            // ruling 2026-12-11): one the restored save lacks that existed by the landing comes
+            // back as it was before the rewind; one that left the world is removed, or held until
+            // it leaves, so its recovery is never paid twice.
+            ApplyUnrecordedWorldVessels(
+                RewindContext.RewindAdjustedUT, null,
+                liveWorld: false, context: RewindSpawnScope.RestoredWorldContextPlainRewind);
+
             // The rewind save's world holds every ledger row up to its own UT, which lies ahead of
             // the wound-back clock by the lead time (todo REWIND-LEAD-WINDOW-KSC-ACTIONS-LAND-IN-THE-FUTURE):
             // until the clock passes it those rows count as reached for the walks below, the

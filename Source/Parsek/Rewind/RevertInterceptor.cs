@@ -761,10 +761,14 @@ namespace Parsek
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1);
                 // the rewind-point game is written to persistent.sfs from CurrentGame next.
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("DiscardReFly");
+                // The session world's vessels, for the unrecorded ones the rewind point's world
+                // lacks (todo REWIND-RESTORED-WORLD-PHASE-3 part B); vessels only.
+                PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel);
                 Game game = GamePersistence.LoadGame(
                     tempLoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)
                 {
+                    PreRewindWorldCapture.Drop("Discard Re-fly load failed");
                     ParsekLog.Error(RewindSaveTag,
                         $"DiscardReFly: LoadGame returned null rp={rpId} sess={sessionId}");
                     TryDeleteTemp(tempPath);
@@ -778,6 +782,7 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                PreRewindWorldCapture.Drop("Discard Re-fly load threw");
                 ParsekLog.Error(RewindSaveTag,
                     $"DiscardReFly: LoadGame threw rp={rpId} sess={sessionId}: {ex.GetType().Name}: {ex.Message}");
                 TryDeleteTemp(tempPath);

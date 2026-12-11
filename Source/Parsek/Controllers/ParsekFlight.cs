@@ -2247,6 +2247,12 @@ namespace Parsek
 
             RecorderStateLog.RecState("OnVesselWillDestroy:entry", CaptureRecorderState());
 
+            // A vessel no recording covers that is lost here leaves a departure, so a later
+            // rewind removes or holds it (todo REWIND-RESTORED-WORLD-PHASE-3 part B). A docking
+            // absorption is no departure.
+            if (v != null && !dockingInProgress.Contains(v.persistentId))
+                ParsekScenario.NoteUnrecordedVesselDestroyed(v, "destroyed-in-flight");
+
             // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
             // part was picked up into an inventory is a deliberate disassembly, not a loss.
             // Stamped HERE, before the background recorder's "background_destroy"

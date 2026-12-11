@@ -104,6 +104,11 @@ namespace Parsek
         /// Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS), saved in the PARSEK
         /// node.</summary>
         RescueAcceptDeferrals,
+        /// <summary><c>UnrecordedDepartures</c>: when vessels no recording covers left the world
+        /// (recovered, terminated, destroyed), so a restored world that still holds one never
+        /// pays it twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B), saved in the PARSEK
+        /// node.</summary>
+        UnrecordedDepartures,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -564,6 +569,7 @@ namespace Parsek
                 case LoadStateCategory.Missions:
                 case LoadStateCategory.Milestones:
                 case LoadStateCategory.VesselNames:
+                case LoadStateCategory.UnrecordedDepartures:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -625,6 +631,7 @@ namespace Parsek
                 case LoadStateCategory.PlaybackReplayScope: return DecidePlaybackReplayScope(kind);
                 case LoadStateCategory.RemovedReplayFlags: return DecideRemovedReplayFlags(kind);
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
+                case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1321,6 +1328,40 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.ReconcileAtCutoff, RemovedReplayFlagsReconcile);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string UnrecordedDeparturesMemory =
+            "UnrecordedDepartures is static memory, kept across the load: a departure after the restored "
+            + "world's landing is exactly what the restored-world reconcile reads to hold the vessel until "
+            + "then (ParsekScenario.ApplyUnrecordedWorldVessels), so it is never dropped at the cutoff";
+
+        // Todo REWIND-RESTORED-WORLD-PHASE-3 part B: a departure is world history the ledger
+        // already paid (a recovery), so it follows the ledger's untagged rows: a cold load takes
+        // the save's copy, the time-travel loads keep memory's, and a stock revert, which prunes
+        // the reverted flight's untagged rows, drops the departures after the loaded world's UT.
+        private static LoadReconcileDecision DecideUnrecordedDepartures(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.LoadUnrecordedDepartures -> UnrecordedDepartures.LoadFrom installs the loaded "
+                        + "node's UNRECORDED_DEPARTURES in the Cold flow: the departures the save's world has seen");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Memory, UnrecordedDeparturesMemory);
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.ReconcileAtCutoff,
+                        "ParsekScenario.ReconcileUnrecordedDeparturesAtLoad drops every departure after the loaded "
+                        + "world's UT, as the revert prunes the reverted flight's untagged ledger rows (its payout)");
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Memory,
+                        "UnrecordedDepartures is static memory, kept across the load like the untagged ledger rows "
+                        + "(Keep); nothing reconciles the loaded world against it on this load");
             }
             throw UnknownKind(kind);
         }

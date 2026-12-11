@@ -226,6 +226,14 @@ namespace Parsek
                     BuildInvokeHoldExcludedPids(stripResult),
                     liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
 
+                // Step 4d (todo REWIND-RESTORED-WORLD-PHASE-3 part B): the vessels no recording
+                // covers. One the rewind point lacks that existed by the rewind UT comes back as it
+                // was before the Re-Fly; one that left the world is removed, or held until it
+                // leaves. The re-flown and stripped vessels are left alone. Before the step 5 recalc.
+                ParsekScenario.ApplyUnrecordedWorldVessels(
+                    retireCutoffUT, BuildInvokeHoldExcludedPids(stripResult),
+                    liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
+
                 // Phase 2 (ghost rendering pipeline, design doc §6.3 / §17.2 /
                 // §18 Phase 2): rebuild the in-memory anchor ε map from the
                 // freshly-written marker. The catch is HR-9 visible-failure —

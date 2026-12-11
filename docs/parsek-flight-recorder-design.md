@@ -783,6 +783,38 @@ vessel-loss contract handlers (`ParsekRemovalContractGuard`, keyed by the dying 
 respawn that keeps the guid still fails a contract when it is really lost). One audit Warns per kerbal on two
 vessels after a restored-world load.
 
+Vessels no recording covers (todo REWIND-RESTORED-WORLD-PHASE-3 part B, owner ruling 2026-12-11:
+"the ship, as before going back"). The pre-rewind capture also holds every vessel of the world
+(not a ghost map vessel or the camera drone) as its saved VESSEL node, with the roster entry of
+each kerbal aboard; the plain rewind, the Re-Fly start and the Discard Re-fly take it before their
+`LoadGame`, and only that load reads it. After the stale-world pass and before the spawn-state
+reconcile, the orphaned-crew rescue and the career recalc, all three loads run
+`ParsekScenario.ApplyUnrecordedWorldVessels` (pure decisions in `Rewind/UnrecordedWorldVessels.cs`).
+"No recording covers it" is: no leg of the vessel identity resolver, no recording's own pid with a
+launch guid that is not another launch, no Parsek spawn pid, no committed dock / board / rescue
+claim and no recording of a tree kept inert. First the mirror: a vessel no recording covers that
+left the world (a stock recovery, a Tracking Station termination, a loss in flight, kept as
+`UNRECORDED_DEPARTURES` in the PARSEK node by pid and launch guid, never debris, a flag, an EVA
+kerbal or a dropped part, never Parsek's own removal or a rewind's strip) and that the loaded
+world still holds is removed when it left at or before the landing UT (`ClaimedVesselRemoval`: no
+ledger row, no payout) and held until its departure when it left after it (a vessel hold with
+recovery or termination evidence and no flying recording: it never comes back). Then the copy: a
+captured vessel the loaded world lacks (pid equal, launch guid not another launch) comes back with
+its pid, guid, part ids and crew when it came into being (`lct`) at or before the landing, it is
+not debris or a flag, and it is not an asteroid or comet the player stopped tracking (stock's
+`DiscoveryLevels.StateVectors` bit); an unknown creation time, or a pid another vessel of the
+loaded world holds, keeps it out. Crew: a kerbal the loaded roster lacks is made again from his
+captured entry; one who is free (not crew at the complex, aboard no vessel, not reserved by a
+committed flight at the landing) is seated; any other is taken out of the copy (one kerbal is
+never in two places), and an EVA vessel whose kerbal is taken out is not copied. A load that lands
+in Space Center or the editor only edits the flight state; the Re-Fly start spawns the copy with
+its identity kept (`VesselSpawner.RespawnVessel`, `preserveIdentity`). A cold load (F9, the Load
+menu) reads the save's departures and copies nothing; a stock revert drops the departures after
+the loaded UT. Logs: one `[RestoredWorld] Restored-world unrecorded vessel (<context>): copy|skip|
+remove|hold pid= guid= ...` line per vessel, `Restored-world unrecorded vessels (<context>):
+captured= copied= ...` and `Restored-world unrecorded departures (<context>): ...` summaries, and
+`Unrecorded vessel left the world: ...` at each departure.
+
 ### 4.13 Flag Plants
 
 A flag a kerbal plants (`GameEvents.afterFlagPlanted`, after the stock site-name dialog) is captured
