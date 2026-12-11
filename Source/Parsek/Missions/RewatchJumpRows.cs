@@ -3,6 +3,21 @@ using System.Collections.Generic;
 
 namespace Parsek
 {
+    /// <summary>
+    /// One vessel line of the rewatched mission as the next-ship pick reads it
+    /// (docs/dev/design-mission-rewatch.md 14): the recordings it flies and the end of its
+    /// original pass (a loop repeat after it is not this line flying).
+    /// </summary>
+    internal sealed class RewatchMemberLine
+    {
+        internal string LineId;
+        internal string Name;
+        internal double StartUT = double.NaN;
+        internal double EndUT = double.NaN;
+        internal bool IsPerson;
+        internal readonly List<string> RecordingIds = new List<string>();
+    }
+
     /// <summary>What one Profile row's jump cell shows during a rewatch of its mission.</summary>
     internal enum RewatchJumpRowState
     {
@@ -173,6 +188,21 @@ namespace Parsek
             return first;
         }
 
+        /// <summary>The <c>why</c> of a line whose last piece ends in an explosion (design 14).</summary>
+        internal const string WhyEndsDestroyedAfterExplosion = "ends-destroyed-after-explosion";
+
+        /// <summary>
+        /// A line's last piece plays the explosion at its end: Destroyed, not a quiet end (stock
+        /// deleted it under its chutes, owner ruling Q14) and not a linked old tip (split rule v4
+        /// 5.4: its kept Destroyed is a chain seam). The same three facts
+        /// <c>GhostPlaybackEngine.TriggerExplosionIfDestroyed</c> reads, from the recording.
+        /// </summary>
+        internal static bool EndPlaysExplosion(Recording last, bool lastIsLinkedOldTip)
+        {
+            return last != null && last.TerminalStateValue == TerminalState.Destroyed
+                && !last.QuietDestroyedEnd && !lastIsLinkedOldTip;
+        }
+
         /// <summary>
         /// The end UT of the line the watched recording flies on (design-mission-rewatch.md 11.21:
         /// the end countdown starts 5 s before it). The line is <see cref="ResolveWatchedLineId"/>'s,
@@ -180,11 +210,18 @@ namespace Parsek
         /// another vessel's end) and is drawn. NaN, with <paramref name="why"/> naming the reason,
         /// when no such line exists, when the line ends Docked, Boarded or with no ending (the
         /// vessel goes on as another line's, or is still flying: the far watch's own end starts
-        /// the countdown then, as before), or when its end UT is not finite.
+        /// the countdown then, as before), or when its end UT is not finite. The crash rule
+        /// (owner item 1, 2026-12-10; design 14): a line whose last piece ends in an
+        /// explosion (<see cref="EndPlaysExplosion"/>) returns NaN with
+        /// <see cref="WhyEndsDestroyedAfterExplosion"/>, so no countdown starts before the
+        /// explosion, and its end UT in <paramref name="explosionUT"/> (NaN otherwise), so the
+        /// approach still brings the clock there at 1x. <paramref name="isLinkedOldTip"/> null
+        /// reads no recording as a linked old tip.
         /// </summary>
         internal static double WatchedLineEndUT(MissionProfile profile, string watchedRecordingId,
-            out string lineId, out string why)
+            Func<Recording, bool> isLinkedOldTip, out string lineId, out string why, out double explosionUT)
         {
+            explosionUT = double.NaN;
             lineId = null;
             if (profile == null)
             {
@@ -226,8 +263,84 @@ namespace Parsek
                 why = "no-end-ut";
                 return double.NaN;
             }
+            if (EndPlaysExplosion(last, isLinkedOldTip != null && isLinkedOldTip(last)))
+            {
+                why = WhyEndsDestroyedAfterExplosion;
+                explosionUT = line.EndUT;
+                return double.NaN;
+            }
             why = "ends-" + terminal.Value.ToString().ToLowerInvariant();
             return line.EndUT;
+        }
+
+        /// <summary>
+        /// Every vessel line of the rewatched mission the next-ship pick can read (design 14):
+        /// each drawn line, with its own pieces and the pieces of every line bridged into it
+        /// (a Re-Fly bridge's <c>MergedIntoLineId</c>), and its start and end UT, the end of
+        /// its original pass. Hidden, partner and collapsed lines are left out. Pure.
+        /// </summary>
+        internal static List<RewatchMemberLine> CollectMemberLines(MissionProfile profile)
+        {
+            var result = new List<RewatchMemberLine>();
+            if (profile == null)
+                return result;
+            var byId = new Dictionary<string, RewatchMemberLine>(StringComparer.Ordinal);
+            var all = new List<MissionProfileLine>();
+            AddDepthFirst(all, profile.Lines);
+            foreach (MissionProfileLine l in all)
+            {
+                if (l == null || !l.IsDrawn || string.IsNullOrEmpty(l.LineId) || byId.ContainsKey(l.LineId))
+                    continue;
+                var m = new RewatchMemberLine
+                {
+                    LineId = l.LineId, Name = l.Name, StartUT = l.StartUT, EndUT = l.EndUT, IsPerson = l.IsPerson,
+                };
+                AddPieceIds(m, l);
+                byId[l.LineId] = m;
+                result.Add(m);
+            }
+            foreach (MissionProfileLine l in all)
+            {
+                RewatchMemberLine into;
+                if (l == null || l.MergedIntoLineId == null || !byId.TryGetValue(l.MergedIntoLineId, out into))
+                    continue;
+                AddPieceIds(into, l);
+            }
+            return result;
+        }
+
+        // Every line depth first, the Profile builder's own order (kept here so this pure
+        // reader names no builder).
+        private static void AddDepthFirst(List<MissionProfileLine> into, IList<MissionProfileLine> lines)
+        {
+            for (int i = 0; lines != null && i < lines.Count; i++)
+            {
+                if (lines[i] == null)
+                    continue;
+                into.Add(lines[i]);
+                AddDepthFirst(into, lines[i].Children);
+            }
+        }
+
+                private static void AddPieceIds(RewatchMemberLine m, MissionProfileLine l)
+        {
+            for (int p = 0; p < l.Pieces.Count; p++)
+            {
+                string id = l.Pieces[p] != null ? l.Pieces[p].RecordingId : null;
+                if (!string.IsNullOrEmpty(id) && !m.RecordingIds.Contains(id))
+                    m.RecordingIds.Add(id);
+            }
+        }
+
+        /// <summary>The member line that holds <paramref name="recordingId"/>, or null.</summary>
+        internal static RewatchMemberLine FindMemberLine(IList<RewatchMemberLine> lines, string recordingId)
+        {
+            if (lines == null || string.IsNullOrEmpty(recordingId))
+                return null;
+            for (int i = 0; i < lines.Count; i++)
+                if (lines[i] != null && lines[i].RecordingIds.Contains(recordingId))
+                    return lines[i];
+            return null;
         }
 
         private static MissionProfileLine FindLineById(IList<MissionProfileLine> lines, string lineId)

@@ -87,6 +87,11 @@ namespace Parsek
         internal static Func<bool> MainMenuExitOpen;
         /// <summary>The rewatch flight is ending: no real vessel may be spawned into it.</summary>
         internal static Func<bool> BlocksRealSpawns;
+        /// <summary>
+        /// The visit is in its flight: no real vessel can be touched (no part menu, no crew hatch;
+        /// design 15). Read by the interaction patches, which reach the session only through here.
+        /// </summary>
+        internal static Func<bool> BlocksVesselInteraction;
 
         /// <summary>
         /// The rewatched mission's tree id while the visit is in its flight (Entering, Watching,
@@ -125,6 +130,12 @@ namespace Parsek
         internal static Func<RewatchJumpRequest, string> RequestJump;
         /// <summary>Stop a running jump (the target row's `x`), from the next Update.</summary>
         internal static Action<string> RequestCancelJump;
+
+        /// <summary>
+        /// The end of the original pass of the mission line holding a recording, NaN when unknown
+        /// (design 14: `[` `]` skip a loop repeat after it).
+        /// </summary>
+        internal static Func<string, double> MemberLineEndUT;
 
         /// <summary>The answer of <see cref="GhostRecordingIndexForPid"/> for a vessel that is no ghost.</summary>
         internal const int NotAGhostMapVessel = -2;
@@ -188,6 +199,12 @@ namespace Parsek
             OverlayFacts = overlayFacts;
         }
 
+        /// <summary>The session installs the real-vessel interaction lock (design 15).</summary>
+        internal static void InstallInteraction(Func<bool> blocksVesselInteraction)
+        {
+            BlocksVesselInteraction = blocksVesselInteraction;
+        }
+
         /// <summary>The session installs the jump's entry points (design 13).</summary>
         internal static void InstallJump(Func<string, RewatchJumpFacts> jumpFacts,
             Func<RewatchJumpRequest, string> requestJump, Action<string> requestCancelJump)
@@ -195,6 +212,18 @@ namespace Parsek
             JumpFacts = jumpFacts;
             RequestJump = requestJump;
             RequestCancelJump = requestCancelJump;
+        }
+
+        /// <summary>The next-ship reads (design 14), installed by the session.</summary>
+        internal static void InstallNextShip(Func<string, double> memberLineEndUT)
+        {
+            MemberLineEndUT = memberLineEndUT;
+        }
+
+        /// <summary>A member line's original-pass end; NaN (no loop term) until the session installs it.</summary>
+        internal static double CallMemberLineEndUT(string recordingId)
+        {
+            return MemberLineEndUT != null ? MemberLineEndUT(recordingId) : double.NaN;
         }
 
         /// <summary>The jump facts for a tree; not in the visit until the session installs them.</summary>
@@ -276,6 +305,12 @@ namespace Parsek
         internal static bool CallBlocksRealSpawns()
         {
             return BlocksRealSpawns != null && BlocksRealSpawns();
+        }
+
+        /// <summary>False (nothing blocked) until the session installs the lock.</summary>
+        internal static bool CallBlocksVesselInteraction()
+        {
+            return BlocksVesselInteraction != null && BlocksVesselInteraction();
         }
     }
 }

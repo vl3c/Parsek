@@ -24695,6 +24695,18 @@ class Gs1Params:
     # 0.0 = exact compare; the params builder defaults it to
     # HOP_FROZEN_TOLERANCE_ABS (see that constant for the gated-phase argument).
     frozen_tolerance_abs: float = 0.0
+    # THE PITCH-OVER (spec keys ascentPitchDeg / ascentHeadingDeg, MRW-8). None = the
+    # vertical hop every other GS-1 lane flies, byte for byte (no autopilot action is
+    # emitted; `Gs1PitchOverTests` replays a flight with the key absent). Set, the
+    # first decision also engages kRPC's native autopilot at this surface pitch and
+    # heading for the burn, and the throttle cut releases it, so the stack carries a
+    # horizontal speed into the coast and both stages come down a few hundred metres
+    # downrange of the pad instead of on it: outside Parsek's 50 m KSC pad exclusion
+    # circle (`SpawnCollisionDetector.DefaultKscExclusionRadiusMeters`), where a
+    # landed end turns real instead of being retired, and well inside the ~2.25 km
+    # physics bubble. COMMANDED ONLY: no row reads it.
+    ascent_pitch_deg: Optional[float] = None
+    ascent_heading_deg: float = 90.0
 
 
 def gs1_params_from_dict(params: Dict) -> Gs1Params:
@@ -24723,6 +24735,9 @@ def gs1_params_from_dict(params: Dict) -> Gs1Params:
         frozen_sample_limit=int(params.get("frozenTelemetrySamples", 10)),
         frozen_tolerance_abs=float(params.get("frozenToleranceAbs",
                                               HOP_FROZEN_TOLERANCE_ABS)),
+        ascent_pitch_deg=(float(params["ascentPitchDeg"])
+                          if params.get("ascentPitchDeg") is not None else None),
+        ascent_heading_deg=float(params.get("ascentHeadingDeg", 90.0)),
     )
 
 
@@ -25104,6 +25119,12 @@ def gs1_decide(state: Gs1State, snapshot: TelemetrySnapshot) -> Tuple[Gs1State, 
         # reading is allowed to mean "destroyed".
         actions = [Action(ACTION_SET_THROTTLE, state.params.throttle),
                    Action(ACTION_ACTIVATE_STAGE)]
+        # The opt-in pitch-over: the autopilot holds the burn's attitude from the
+        # first frame (before the ignition, so the stack never climbs vertical first).
+        if state.params.ascent_pitch_deg is not None:
+            actions.insert(0, Action(ACTION_AP_SET_PITCH_HEADING,
+                                     pitch_heading=(float(state.params.ascent_pitch_deg),
+                                                    float(state.params.ascent_heading_deg))))
         if state.params.sibling_vessel_name:
             actions.insert(0, Action(ACTION_SET_SIBLING_WATCH,
                                      text=state.params.sibling_vessel_name))
@@ -25118,8 +25139,12 @@ def gs1_decide(state: Gs1State, snapshot: TelemetrySnapshot) -> Tuple[Gs1State, 
             # later: stageSettleFrames is what stands between the throttle cut and
             # the decoupler, and firing one while the lower stage is still pushing
             # drives the spent booster INTO the upper stage.
-            return (_gs1_enter(state, GS1_STAGE, snapshot.ut, peak),
-                    [Action(ACTION_CUT_THROTTLE, 0.0)])
+            cut = [Action(ACTION_CUT_THROTTLE, 0.0)]
+            # The pitch-over's autopilot is released with the cut: the separation and
+            # the coast fly unsteered, as on the vertical hop.
+            if state.params.ascent_pitch_deg is not None:
+                cut.append(Action(ACTION_AP_DISENGAGE))
+            return (_gs1_enter(state, GS1_STAGE, snapshot.ut, peak), cut)
         return _gs1_stay_or_flake(state, snapshot, peak), []
 
     if state.phase == GS1_STAGE:

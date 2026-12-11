@@ -12,6 +12,14 @@ namespace Parsek
         internal string LineId;
         /// <summary>Why the end is what it is (<see cref="RewatchJumpRows.WatchedLineEndUT"/>'s token).</summary>
         internal string Why;
+        /// <summary>The line ends in an explosion (design 14): <see cref="EndUT"/> is then NaN and <see cref="ExplosionUT"/> its time.</summary>
+        internal bool EndsInExplosion;
+        /// <summary>The explosion's UT when <see cref="EndsInExplosion"/>.</summary>
+        internal double ExplosionUT;
+        /// <summary>The mission's member lines the next-ship pick reads (design 14); null when not built.</summary>
+        internal List<RewatchMemberLine> MemberLines;
+        /// <summary>Another member line outlives the watched line's decision point (design 14).</summary>
+        internal bool PotentialNext;
     }
 
     /// <summary>
@@ -33,7 +41,7 @@ namespace Parsek
         private static string endApproachTreeId;
         private static string endApproachRecordingId;
         private static int endApproachStateVersion = -1;
-        private static RewatchLineEnd endApproachEnd = new RewatchLineEnd { EndUT = double.NaN };
+        private static RewatchLineEnd endApproachEnd = new RewatchLineEnd { EndUT = double.NaN, ExplosionUT = double.NaN };
         private static int endApproachBuilds;
         private static int endApproachCaps;
         private static bool endApproachStarted;
@@ -69,9 +77,20 @@ namespace Parsek
             endApproachHintActive = false;
             if (state != RewatchState.Watching || restoreQueued || pendingLeave)
                 return;
-            RewatchLineEnd end = ReadWatchedLineEnd(ReadWatchedRecordingId());
-            if (!RewatchEndApproach.HasEnd(end.EndUT))
+            // A next-ship countdown or its hand-over owns the Update (design 14).
+            if (TickNextShip())
                 return;
+            RewatchLineEnd end = ReadWatchedLineEnd(ReadWatchedRecordingId());
+            // A line ending in an explosion: the approach brings the clock to the explosion at
+            // 1x, and the far watch's end after the wreck hold decides (owner item 1, D6).
+            bool explosionOnly = !RewatchEndApproach.HasEnd(end.EndUT) && end.EndsInExplosion
+                && RewatchEndApproach.HasEnd(end.ExplosionUT);
+            if (!RewatchEndApproach.HasEnd(end.EndUT) && !explosionOnly)
+                return;
+            bool decided = !explosionOnly && IsNextShipEndDecided(end);
+            double approachEnd = explosionOnly
+                ? end.ExplosionUT + RewatchDecisions.EndCountdownSeconds
+                : (decided ? end.EndUT : RewatchDecisions.ApproachEndUT(end.EndUT, end.PotentialNext));
             int rateIndex;
             float rate;
             ReadWarp(out rateIndex, out rate);
@@ -84,7 +103,7 @@ namespace Parsek
             IList<float> rates = low ? ReadPhysicsWarpRates() : ReadWarpRates();
             var inputs = new RewatchEndApproachInputs
             {
-                EndUT = end.EndUT,
+                EndUT = approachEnd,
                 NowUT = NowUT(),
                 JumpRunning = jumpRunning || jumpPending,
                 Paused = ReadPaused(),
@@ -99,6 +118,21 @@ namespace Parsek
             switch (result.Step)
             {
                 case RewatchEndApproachStep.StartEnding:
+                    if (explosionOnly)
+                    {
+                        NoteNextShipWaitForExplosion(end, inputs.NowUT);
+                        return;
+                    }
+                    if (!decided)
+                    {
+                        // The next-ship decision (design 14): a countdown to another ship owns
+                        // the end; with none the line's own end counts down as before.
+                        if (DecideNextShipAtLineEnd(end, false, "approach"))
+                            return;
+                        MarkNextShipEndDecided(end);
+                        if (approachEnd < end.EndUT && inputs.NowUT < RewatchEndApproach.CountdownStartUT(end.EndUT))
+                            return;
+                    }
                     endApproachStarted = true;
                     ParsekLog.Info(Tag, string.Format(ic,
                         "End approach: the watched line ends at endUT={0} line={1} watched={2} ({3}); now={4}, {5}: Ending starts {6} s before the end{7}",
@@ -123,8 +157,8 @@ namespace Parsek
                             rates != null && rates.Count > 0 ? rates[rates.Count - 1].ToString("0.##", ic) : "?",
                             RewatchDecisions.EndSettleRealSeconds.ToString("0.0", ic), tick.ToString("0.000", ic),
                             low ? "physics" : "rails",
-                            RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(end.EndUT)),
-                            RewatchDecisions.FormatUT(end.EndUT), end.LineId ?? "(none)",
+                            RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(approachEnd)),
+                            RewatchDecisions.FormatUT(explosionOnly ? end.ExplosionUT : end.EndUT), end.LineId ?? "(none)",
                             RewatchDecisions.WarpStepSettleRealSeconds.ToString("0.0", ic),
                             RewatchDecisions.WarpStepEaseRealSeconds.ToString("0.0", ic)));
                     }
@@ -156,9 +190,11 @@ namespace Parsek
         /// <summary>The Watching box's hint line in a rewatch: the end approach's hold, else the default.</summary>
         private static string ReadEndApproachHint(double nowUT)
         {
-            if (!EndApproachHintActive || !RewatchEndApproach.HasEnd(endApproachEnd.EndUT))
+            double end = RewatchEndApproach.HasEnd(endApproachEnd.EndUT) ? endApproachEnd.EndUT
+                : (endApproachEnd.EndsInExplosion ? endApproachEnd.ExplosionUT : double.NaN);
+            if (!EndApproachHintActive || !RewatchEndApproach.HasEnd(end))
                 return RewatchDecisions.OverlayHintText;
-            return RewatchDecisions.OverlayHint(true, endApproachEnd.EndUT - nowUT);
+            return RewatchDecisions.OverlayHint(true, end - nowUT, endApproachEnd.PotentialNext);
         }
 
         private static IList<float> ReadPhysicsWarpRates()
@@ -217,20 +253,32 @@ namespace Parsek
             endApproachBuilds++;
             RewatchLineEnd end;
             if (string.IsNullOrEmpty(watchedRecordingId) || string.IsNullOrEmpty(missionTreeId))
-                end = new RewatchLineEnd { EndUT = double.NaN, Why = "no-watched-recording" };
+                end = new RewatchLineEnd { EndUT = double.NaN, ExplosionUT = double.NaN, Why = "no-watched-recording" };
             else if (WatchedLineEndForTesting != null)
                 end = WatchedLineEndForTesting(missionTreeId, watchedRecordingId);
             else
                 end = BuildWatchedLineEndCore(missionTreeId, watchedRecordingId);
+            end.PotentialNext = RewatchDecisions.HasPotentialNextShip(end.MemberLines, end.LineId,
+                RewatchEndApproach.HasEnd(end.EndUT) ? end.EndUT : (end.EndsInExplosion ? end.ExplosionUT : double.NaN));
             endApproachEnd = end;
+            string tail;
+            if (RewatchEndApproach.HasEnd(end.EndUT))
+                tail = end.PotentialNext
+                    ? "; another ship may take the camera: the next-ship decision at "
+                        + RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(
+                            RewatchDecisions.ApproachEndUT(end.EndUT, true)))
+                    : "; the countdown starts at " + RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(end.EndUT));
+            else if (end.EndsInExplosion && RewatchEndApproach.HasEnd(end.ExplosionUT))
+                tail = "; explosionUT=" + RewatchDecisions.FormatUT(end.ExplosionUT)
+                    + ": the explosion plays first, the far watch's end after the wreck hold decides";
+            else
+                tail = "; the far watch's end starts the countdown";
             ParsekLog.Info(Tag, string.Format(ic,
-                "End approach: watched={0} line={1} endUT={2} ({3}) tree={4} stateVersion={5} build={6}{7}",
+                "End approach: watched={0} line={1} endUT={2} ({3}) tree={4} stateVersion={5} build={6} memberLines={7}{8}",
                 watchedRecordingId ?? "(none)", end.LineId ?? "(none)",
                 RewatchEndApproach.HasEnd(end.EndUT) ? RewatchDecisions.FormatUT(end.EndUT) : "none", end.Why ?? "",
                 missionTreeId ?? "(none)", version.ToString(ic), endApproachBuilds.ToString(ic),
-                RewatchEndApproach.HasEnd(end.EndUT)
-                    ? "; the countdown starts at " + RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(end.EndUT))
-                    : "; the far watch's end starts the countdown"));
+                end.MemberLines != null ? end.MemberLines.Count.ToString(ic) : "0", tail));
             return end;
         }
 
@@ -250,20 +298,27 @@ namespace Parsek
                         break;
                     }
                 if (tree == null)
-                    return new RewatchLineEnd { EndUT = double.NaN, Why = "no-tree" };
+                    return new RewatchLineEnd { EndUT = double.NaN, ExplosionUT = double.NaN, Why = "no-tree" };
                 Mission mission = MissionStore.FindOriginalMission(treeId);
                 MissionProfile profile = MissionProfileBuilder.BuildProfile(
                     StructureListWindowUI.BuildProfileRequest(mission, tree));
                 string lineId;
                 string why;
-                double endUT = RewatchJumpRows.WatchedLineEndUT(profile, watchedRecordingId, out lineId, out why);
-                return new RewatchLineEnd { EndUT = endUT, LineId = lineId, Why = why };
+                double explosionUT;
+                double endUT = RewatchJumpRows.WatchedLineEndUT(profile, watchedRecordingId,
+                    IsLinkedOldTipInCommitted, out lineId, out why, out explosionUT);
+                return new RewatchLineEnd
+                {
+                    EndUT = endUT, ExplosionUT = explosionUT, LineId = lineId, Why = why,
+                    EndsInExplosion = string.Equals(why, RewatchJumpRows.WhyEndsDestroyedAfterExplosion, StringComparison.Ordinal),
+                    MemberLines = RewatchJumpRows.CollectMemberLines(profile),
+                };
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn(Tag, "End approach: the Profile build threw " + ex.GetType().Name + ": " + ex.Message
                     + "; the far watch's end starts the countdown");
-                return new RewatchLineEnd { EndUT = double.NaN, Why = "build-threw" };
+                return new RewatchLineEnd { EndUT = double.NaN, ExplosionUT = double.NaN, Why = "build-threw" };
             }
         }
 
@@ -280,7 +335,7 @@ namespace Parsek
             endApproachTreeId = null;
             endApproachRecordingId = null;
             endApproachStateVersion = -1;
-            endApproachEnd = new RewatchLineEnd { EndUT = double.NaN };
+            endApproachEnd = new RewatchLineEnd { EndUT = double.NaN, ExplosionUT = double.NaN };
             endApproachBuilds = 0;
             endApproachCaps = 0;
             endApproachStarted = false;

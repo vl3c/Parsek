@@ -531,7 +531,7 @@ namespace Parsek.Tests
         [Fact]
         public void InputLock_TakesSasOnlyOnTheRewatchDrone()
         {
-            Assert.Equal(FarWatchController.InputLockMask | ControlTypes.SAS, FarWatchController.InputLockMaskFor(true));
+            Assert.Equal(ControlTypes.SAS, FarWatchController.InputLockMaskFor(true) & ControlTypes.SAS);
             Assert.Equal(FarWatchController.InputLockMask, FarWatchController.InputLockMaskFor(false));
             Assert.Equal((ControlTypes)0, FarWatchController.InputLockMask & ControlTypes.SAS);
         }

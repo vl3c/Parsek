@@ -564,7 +564,7 @@ namespace Parsek.Tests
             MissionProfile p = Build(t);
             MissionProfileLine kerbalLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.IsPerson);
             Assert.DoesNotContain(kerbalLine.Pieces, r => r.RecordingId == "panel" || r.RecordingId == "panel2");
-            double end = RewatchJumpRows.WatchedLineEndUT(p, "jeb", out string lineId, out string why);
+            double end = RewatchLineEndReads.WatchedLineEndUT(p, "jeb", out string lineId, out string why);
             Assert.True(double.IsNaN(end), "the kerbal's line must not end at the placed part: end=" + end + " why=" + why);
             Assert.Equal("line-ends-boarded", why);
         }

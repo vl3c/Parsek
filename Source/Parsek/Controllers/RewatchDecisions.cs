@@ -147,7 +147,7 @@ namespace Parsek
         Start,
     }
 
-    internal static class RewatchDecisions
+    internal static partial class RewatchDecisions
     {
         internal const string Tag = "Rewatch";
 
@@ -684,6 +684,37 @@ namespace Parsek
             if (state == RewatchState.Ending || state == RewatchState.Restoring || state == RewatchState.Returning)
                 return true;
             return restoreQueued && IsInVisitFlight(state);
+        }
+
+        /// <summary>
+        /// No real vessel can be touched in the visit (owner rulings 2026-12-10 D1, item 8, item
+        /// 9B; design 15): no part menu, no crew hatch, on any real vessel, the mission's own,
+        /// another mission's or the launch save's, near or far. True in the states whose scene is
+        /// the visit's flight (Entering, Watching, Ending). Restoring and Returning are left out:
+        /// the restore puts the folder back in the frame it starts and the cold load follows, and a
+        /// held Restoring (a failed restore) outlives the flight into the main menu, where a part
+        /// menu lock would only get in the way.
+        /// </summary>
+        internal static bool BlocksVesselInteraction(RewatchState state)
+        {
+            return IsInVisitFlight(state);
+        }
+
+        /// <summary>The rate key of a refused part or hatch click: one line per part and surface.</summary>
+        internal static string InteractionRefusedRateKey(string surface, uint partPersistentId)
+        {
+            return "interaction-refused-" + (surface ?? "?") + "-" + partPersistentId.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The log line of a refused part or hatch click (silent for the player, owner ruling D5).</summary>
+        internal static string FormatInteractionRefused(string surface, uint partPersistentId, string partName,
+            uint vesselPersistentId, string vesselName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Interaction refused surface={0} part={1} pid={2} vessel=\"{3}\" vesselPid={4}: "
+                + "real vessels cannot be touched in a rewatch",
+                surface ?? "?", string.IsNullOrEmpty(partName) ? "(unknown)" : partName, partPersistentId,
+                vesselName ?? "(none)", vesselPersistentId);
         }
 
         /// <summary>The parked drone's altitude above the body radius: 50 km over the atmosphere, 30 km over an airless body.</summary>

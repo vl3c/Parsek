@@ -274,6 +274,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// As the two-argument form, and also while a rewatch's next-ship hand-over runs
+        /// (design-mission-rewatch.md 14): after a crash the wreck hold's expiry exits the watch
+        /// and the far watch holds the drone with no target through the "Next: &lt;ship&gt;"
+        /// countdown until the jump enters the watch on the next ship, which is designed.
+        /// </summary>
+        internal static bool IsLostTargetPartOfRewatchLeave(bool rewatch, RewatchState state, bool nextShipHandOver)
+        {
+            return IsLostTargetPartOfRewatchLeave(rewatch, state)
+                || (rewatch && nextShipHandOver && state == RewatchState.Watching);
+        }
+
+        /// <summary>
         /// Stock's flight-ended screen after a ship loss with the drone active (7.6, V2): once,
         /// while the watch is still aborted, a few frames after the loss so the ship is gone from
         /// the vessel list when the screen's save runs.

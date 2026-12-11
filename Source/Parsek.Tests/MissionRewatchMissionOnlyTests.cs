@@ -59,6 +59,19 @@ namespace Parsek.Tests
             Assert.Equal(expected, RewatchMissionOnly.IsCycleCandidate(member, debris, live, retired));
         }
 
+        // catches (owner item 5, design 14): [ ] stepping onto a loop repeat after the member's
+        // original pass, or refusing a member whose line end is unknown.
+        [Theory]
+        [InlineData(1000.0, 900.0, true)]
+        [InlineData(1000.0, 1000.0, false)]
+        [InlineData(1000.0, 1500.0, false)]
+        [InlineData(double.NaN, 1500.0, true)]
+        public void IsCycleCandidate_OnlyBeforeTheOriginalPassEnds(double passEnd, double now, bool expected)
+        {
+            Assert.Equal(expected, RewatchMissionOnly.IsCycleCandidate(true, false, true, false, passEnd, now));
+            Assert.False(RewatchMissionOnly.IsCycleCandidate(true, true, true, false, passEnd, now));
+        }
+
         [Fact]
         public void CycleResolution_InARewatch_StepsOnlyBetweenMissionVessels()
         {
@@ -344,7 +357,8 @@ namespace Parsek.Tests
             Assert.EndsWith("otherVesselPid=2774188063", status);
             Assert.Contains("probe", TestCommandRewatch.OpValues);
             Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu",
-                "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm" }, TestCommandRewatch.CheckValues);
+                "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked" },
+                TestCommandRewatch.CheckValues);
         }
 
         // ------------------------------------------------------------------ wiring
