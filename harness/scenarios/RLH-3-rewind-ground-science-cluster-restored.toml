@@ -57,8 +57,8 @@ id = "RLH-3-rewind-ground-science-cluster-restored"
 #     leftAlone=0`.
 #   - `[GroundScienceRestore] Ground-science restore check: controllers>=1 clusterParts>=1
 #     linked>=1 experimentsInRange>=1 problems=0` and `BATCH_COMPLETE v1 total=1 passed=1
-#     failed=0 skipped=0 category=GroundScienceRestore scene=FLIGHT` (interim: the split is
-#     regexed until the first flight measures it).
+#     failed=0 skipped=0 category=GroundScienceRestore scene=FLIGHT` (pinned whole since the
+#     first flight measured it).
 #   - A regression (the pre-fix build) reads: no restore line, and the cell either fails
 #     (`controller part ... has no stock cluster under its id`) or, if stock re-formed a
 #     cluster on the Fly, `experiment part ... names controller <old>`.
@@ -73,17 +73,23 @@ id = "RLH-3-rewind-ground-science-cluster-restored"
 # the first flight if the tree differs. (8) nightly on stock-minimal until measured.
 # (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-11, NEVER FLOWN (branch `rewind-lost-history-phase3`). The
-# `GroundScienceRestore` cell was single-run when the category opened; it is read-only and
-# self-skips with no loaded controller, so the same commit made it batch-runnable for this
-# lane's ordinary `RunTests` step.
+# STATUS: LIVE-PROVEN 2026-12-11, green on its first flight `2026-12-11_1119` PASS attempt 1
+# (190 s; copy lease stock-minimal, branch `rewind-lost-history-phase3`). Measured: the
+# capture `clusters=1 crew=5`, three spawn link resets (controllers=1 on the Central
+# Station), `cluster restored: controller=1944740768 oldController=1591014658 parts=3/3
+# linked=3 source=prewind mode=registered`, the pass `controllers=1 registered=1 merged=0
+# controllerMissing=0 noStoredCopy=0 leftAlone=0`, the check `controllers=1 clusterParts=3
+# linked=3 experimentsInRange=2 problems=0`, the batch 1 / 0 / 0, recordings 14 as
+# predicted. The `GroundScienceRestore` cell was single-run when the category opened; it
+# is read-only and self-skips with no loaded controller, so the authoring commit made it
+# batch-runnable for this lane's ordinary `RunTests` step.
 # =====================================================================================
 tier = "nightly"
 description = "Ground-science cluster restore after a rewind replay (REWIND-RESTORED-WORLD-PHASE-3 part A item 1): on kerbin-splashdown-recorded Jeb places a three-part Breaking Ground station (Central Station, RTG, seismometer, EVA-9's recipe) in a recorded EVA, the scene exit commits it; a Timeline Warp to time from the Space Center rewinds onto Jeb's launch save and jumps past every member's end, so the Space Center end-spawns the station with regenerated part ids. The restore must register the stock cluster under the controller's NEW id and link the parts, and after a Tracking Station Fly onto Jeb the GroundScienceRestore cell must find every loaded controller with its cluster and every experiment in range linked."
 instanceProfile = "stock-minimal"
 tags = ["RLH-3", "rewind", "rewind-to-launch", "warp-to-time", "timeline",
         "restored-world-reconcile", "ground-science", "breaking-ground", "cluster",
-        "eva", "inventory", "spawn", "ts-fly", "ui-action", "pending-flight"]
+        "eva", "inventory", "spawn", "ts-fly", "ui-action"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
@@ -184,7 +190,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The fixture's nine, Jeb, three placed members, the capsule's transfer member; see
-# FAST-LANE CHECKLIST (7).
+# FAST-LANE CHECKLIST (7). Measured 14 on the first flight.
 count = { min = 14, max = 14 }
 
 [expectations.logContracts]
@@ -217,7 +223,7 @@ required = [
 
   # ---- the check in FLIGHT beside the spawned station ----
   "MISSIONMARK label=rlh3-flying ut=[\\s\\S]*\\[GroundScienceRestore\\] Ground-science restore check: controllers=[1-9][0-9]* clusterParts=[1-9][0-9]* linked=[1-9][0-9]* experimentsInRange=[1-9][0-9]* problems=0",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GroundScienceRestore scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GroundScienceRestore scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

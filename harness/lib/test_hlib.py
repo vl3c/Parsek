@@ -5160,10 +5160,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # RLH-3-rewind-ground-science-cluster-restored ENTERED on 2026-12-11 (todo
     # REWIND-RESTORED-WORLD-PHASE-3: the GroundScienceRestore category made batch-runnable,
     # `total=1` literal with the split regexed, 1 / 0 predicted beside the spawned station).
-    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`.
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
+    # its first green flight, 2026-12-11 `_1119` 1 / 0.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "RLH-3-rewind-ground-science-cluster-restored",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
