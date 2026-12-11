@@ -90,7 +90,7 @@ namespace Parsek.Tests
             "rewind-point-reap", "file-collection", "cold-start", "quarantine-restore",
             "durable-committed-id-hint", "stale-pending-discard", "clear-committed",
             "chain-validation", "vessel-names", "recording-trees", "sanitize-nonloopable-loop",
-            "missions", "cold-active-tree-restore", "cold-attempt-events", "milestones",
+            "missions", "cold-active-tree-restore", "cold-attempt-events", "milestones", "unrecorded-departures-load",
             "ledger-load", "routes", "route-loop-reconcile", "deferred-seed", "load-summary",
             "optimization", "crew-auto-unreserve", "quit-without-saving-reap",
             "chain-head-duplicate-repair", "vessel-names-load-apply",

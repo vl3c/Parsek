@@ -885,6 +885,32 @@ namespace Parsek
         // Docking race condition guard (Task 5 sets, Task 6 checks)
         internal HashSet<uint> dockingInProgress = new HashSet<uint>();
 
+        // The vessels a dock absorbed, noted at every onPartCouple whatever the recorder
+        // state (dockingInProgress is set only while a tree records): their destroy that
+        // follows is no departure of an unrecorded vessel (todo REWIND-RESTORED-WORLD-PHASE-3
+        // part B); the departure of whatever vessel then holds their root part notes them
+        // instead (UnrecordedDepartures.Absorption). Consumed by that destroy. Made at the
+        // first couple (a test host built without initializers reaches the clears with none).
+        private HashSet<uint> coupleAbsorbedPids;
+
+        internal void NoteCoupleAbsorbedVessel(GameEvents.FromToAction<Part, Part> data)
+        {
+            Vessel from = data.from != null ? data.from.vessel : null;
+            Vessel to = data.to != null ? data.to.vessel : null;
+            if (from == null || to == null || from == to || from.persistentId == 0u)
+                return;
+            if (coupleAbsorbedPids == null)
+                coupleAbsorbedPids = new HashSet<uint>();
+            coupleAbsorbedPids.Add(from.persistentId);
+            ParsekLog.Verbose("Flight", "Dock couple: vessel pid=" + from.persistentId
+                + " absorbed; its destroy is no unrecorded departure");
+            // It now leaves the world with whatever vessel holds its root part.
+            ParsekScenario.NoteUnrecordedDockAbsorption(from, to);
+        }
+
+        private bool IsDockAbsorption(uint pid)
+            => dockingInProgress.Contains(pid) | (coupleAbsorbedPids != null && coupleAbsorbedPids.Remove(pid));
+
         // Phantom terrain crash detection: tracks pre-pack vessel state.
         // Key: vessel PID, Value: (packUT, pre-pack situation).
         const double PhantomCrashWindowSeconds = 5.0;
@@ -2251,6 +2277,12 @@ namespace Parsek
 
             RecorderStateLog.RecState("OnVesselWillDestroy:entry", CaptureRecorderState());
 
+            // A vessel no recording covers that is lost here leaves a departure, so a later
+            // rewind removes or holds it (todo REWIND-RESTORED-WORLD-PHASE-3 part B). A docking
+            // absorption is no departure.
+            if (v != null && !IsDockAbsorption(v.persistentId))
+                ParsekScenario.NoteUnrecordedVesselDestroyed(v, "destroyed-in-flight");
+
             // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
             // part was picked up into an inventory is a deliberate disassembly, not a loss.
             // Stamped HERE, before the background recorder's "background_destroy"
@@ -2689,6 +2721,7 @@ namespace Parsek
             pendingTreeDockMerge = false;
             pendingBoardingTargetInTree = false;
             dockingInProgress.Clear();
+            coupleAbsorbedPids?.Clear();
             treeDestructionDialogPending = false;
 
             // Clear split event detection state
@@ -2759,6 +2792,7 @@ namespace Parsek
             pendingTreeDockMerge = false;
             pendingBoardingTargetInTree = false;
             dockingInProgress.Clear();
+            coupleAbsorbedPids?.Clear();
             treeDestructionDialogPending = false;
         }
 

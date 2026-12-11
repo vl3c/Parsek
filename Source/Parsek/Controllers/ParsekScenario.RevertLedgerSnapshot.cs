@@ -90,6 +90,9 @@ namespace Parsek
             flightEntryLedgerActionIds = CollectLedgerActionIds(Ledger.Actions);
             if (freshLaunch)
                 prelaunchEntryLedgerActionIds = new HashSet<string>(flightEntryLedgerActionIds, StringComparer.Ordinal);
+            // The unrecorded departures follow the same targets (todo REWIND-RESTORED-WORLD-PHASE-3
+            // part B): a revert drops only the ones the reverted flight noted.
+            UnrecordedDepartures.RememberFlightEntry(freshLaunch, reason);
             ParsekLog.Verbose("Scenario",
                 "Flight entry: remembered " +
                 flightEntryLedgerActionIds.Count.ToString(CultureInfo.InvariantCulture) +

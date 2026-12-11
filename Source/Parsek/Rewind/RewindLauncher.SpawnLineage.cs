@@ -17,6 +17,45 @@ namespace Parsek
     /// </summary>
     internal static partial class RewindLauncher
     {
+        /// <summary>
+        /// The persistent ids of the vessels Parsek's end spawns made, read before a restored-world
+        /// load (todo REWIND-RESTORED-WORLD-PHASE-3 part B): every path that lands in a restored
+        /// world zeroes the recordings' <c>SpawnedVesselPersistentId</c> before the copy pass
+        /// runs, so the pre-rewind capture marks those vessels here. Only a GENUINE spawn pid
+        /// counts (<see cref="VesselLaunchIdentity.IsGenuineSpawnPidMatch"/>: KSP made it unique,
+        /// so a pid alone names that vessel). An adoption stamp is the craft-baked pid that every
+        /// relaunch of the craft carries, so it is left out: a relaunch the player never recorded
+        /// must not read as a Parsek spawn, and the adopted vessel itself still classifies as
+        /// recorded through its pid and launch guid.
+        /// </summary>
+        internal static Func<uint, bool> ReadPreRewindParsekSpawnPids()
+        {
+            return BuildParsekSpawnPidPredicate(EffectiveState.ComputeERS());
+        }
+
+        /// <summary>Pure half of <see cref="ReadPreRewindParsekSpawnPids"/>.</summary>
+        internal static Func<uint, bool> BuildParsekSpawnPidPredicate(IReadOnlyList<Recording> recordings)
+        {
+            var pids = new HashSet<uint>();
+            int adoptionStamps = 0;
+            for (int i = 0; recordings != null && i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                uint pid = rec?.SpawnedVesselPersistentId ?? 0u;
+                if (pid == 0u)
+                    continue;
+                if (VesselLaunchIdentity.IsGenuineSpawnPidMatch(rec, pid))
+                    pids.Add(pid);
+                else
+                    adoptionStamps++;
+            }
+            ParsekLog.Verbose("Rewind",
+                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Pre-rewind Parsek spawn pids: genuine={0} adoptionStampsSkipped={1}",
+                    pids.Count, adoptionStamps));
+            return pid => pid != 0u && pids.Contains(pid);
+        }
+
         /// <summary>Live: the lineage of every Parsek-spawned vessel in the current world.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static GroundScienceSpawnLineage ReadPreRewindSpawnLineage()

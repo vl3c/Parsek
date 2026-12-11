@@ -45,6 +45,9 @@ namespace Parsek
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
                 ClearRoboticSegments(state);
+            // And the chutes: a canopy an earlier walk opened is stowed again before the replay.
+            if (ShouldRestoreParachuteSpawnLookOnWalkRestart(evtIdx, state.parachuteEventsApplied))
+                RestoreParachuteSpawnLookForWalkRestart(state);
 
             // An end-marked deploy event reads its floor (the part's previous event) from the
             // trajectory's schedule while the walk consumes it.
@@ -71,6 +74,8 @@ namespace Parsek
                     ref audioPowerTouched,
                     ref placedTargetPartIds);
                 ApplyNozzleGlowEvent(state, evt);
+                if (IsParachutePartEvent(evt.eventType))
+                    state.parachuteEventsApplied = true;
                 if (evt.eventType == PartEventType.RoboticMotionStarted
                     || evt.eventType == PartEventType.RoboticPositionSample)
                     ArmRoboticInterpolation(state, rec.PartEvents, evtIdx);
@@ -1085,6 +1090,8 @@ namespace Parsek
             else
                 WriteCanopyStageEndPose(semiInfo, CanopyPoseStage.SemiDeployed);
             BeginCanopyAim(state, semiInfo, CanopyPoseStage.SemiDeployed);
+            if (TryResolveParachuteCanopyActive(PartEventType.ParachuteSemiDeployed, out bool semiCanopyActive))
+                SetGhostCanopyActive(semiInfo, semiCanopyActive, "semi-deployed");
             if (semiInfo.capTransform != null)
                 semiInfo.capTransform.gameObject.SetActive(false);
             return GhostPartEventOutcome.Applied;
@@ -1122,6 +1129,140 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The canopy GameObject's active state on a stowed chute: stock
+        /// <c>ModuleParachute.OnStart</c> (and <c>ModuleEvaChute.OnStart</c>) call
+        /// <c>canopy.gameObject.SetActive(false)</c>, so a stowed or armed chute's canopy
+        /// renderers are inactive, not merely scaled away.
+        /// </summary>
+        internal const bool StowedCanopyActive = false;
+
+        /// <summary>
+        /// The canopy-visibility half of every parachute event's ghost pose, the canopy twin of
+        /// <see cref="TryResolveParachuteCapActive"/> (pure). Stock (decompiled
+        /// <c>ModuleParachute</c>, KSP 1.12.5): the semi-deploy in <c>FixedUpdate</c> and the load
+        /// path <c>SetUIEVents</c> for SEMIDEPLOYED / DEPLOYED call
+        /// <c>canopy.gameObject.SetActive(true)</c>; <c>CutParachute</c> and <c>Repack</c> call
+        /// <c>SetActive(false)</c>. A destroyed part is hidden whole, and its canopy goes back to
+        /// the stowed state with it. Returns false for event types that say nothing about a canopy.
+        /// </summary>
+        internal static bool TryResolveParachuteCanopyActive(PartEventType type, out bool canopyActive)
+        {
+            switch (type)
+            {
+                case PartEventType.ParachuteSemiDeployed:
+                case PartEventType.ParachuteDeployed:
+                    canopyActive = true;
+                    return true;
+                case PartEventType.ParachuteCut:
+                case PartEventType.ParachuteRepacked:
+                case PartEventType.ParachuteDestroyed:
+                    canopyActive = StowedCanopyActive;
+                    return true;
+                default:
+                    canopyActive = false;
+                    return false;
+            }
+        }
+
+        /// <summary>The parachute event types, the ones that move a ghost canopy (pure).</summary>
+        internal static bool IsParachutePartEvent(PartEventType type)
+            => TryResolveParachuteCanopyActive(type, out _);
+
+        /// <summary>
+        /// Whether a part-event walk that starts over (cursor 0) must first put every chute back
+        /// to its spawn look (pure): only when an earlier walk applied a parachute event to this
+        /// ghost, so a fresh ghost (already at its spawn look) and a recording with no chute
+        /// events pay nothing. Without it a canopy a deploy event opened stays open when
+        /// playback goes back before the deploy (watch sync, the watch loop reset).
+        /// </summary>
+        internal static bool ShouldRestoreParachuteSpawnLookOnWalkRestart(
+            int eventCursor, bool parachuteEventsApplied)
+            => eventCursor == 0 && parachuteEventsApplied;
+
+        /// <summary>
+        /// Sets a ghost canopy's GameObject active state the way stock sets the real canopy's.
+        /// Returns true when the state changed. Unity-touching, so kept out of the pure paths.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool SetGhostCanopyActive(ParachuteGhostInfo info, bool active, string reason)
+        {
+            Transform canopy = info?.canopyTransform;
+            if (canopy == null) return false;
+            // A canopy that resolved to the part root would hide the whole part.
+            if (info.partTransform != null && canopy == info.partTransform) return false;
+            GameObject go = canopy.gameObject;
+            if (go.activeSelf == active) return false;
+            go.SetActive(active);
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                "canopy-active-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture) + "-" +
+                (active ? "on" : "off") + "-" + reason,
+                $"Canopy {(active ? "shown" : "hidden")}: pid={info.partPersistentId.ToString(CultureInfo.InvariantCulture)} " +
+                $"canopy='{canopy.name}' reason={reason}", 5.0);
+            return true;
+        }
+
+        /// <summary>
+        /// Puts one chute back to its build-time (stowed) look: canopy at the captured stowed
+        /// pose and inactive, bones stowed, cap on, growth and aim stopped. Shared by the loop
+        /// cycle baseline and the walk restart.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void RestowParachuteCanopy(ParachuteGhostInfo info, string reason)
+        {
+            if (info == null) return;
+            StopCanopyAim(info);
+            StopCanopyGrowth(info);
+            if (info.canopyTransform != null)
+            {
+                info.canopyTransform.localScale = info.stowedCanopyScale;
+                info.canopyTransform.localPosition = info.stowedCanopyPos;
+                info.canopyTransform.localRotation = info.stowedCanopyRot;
+                ApplyCanopyBonePoses(info, CanopyPoseStage.Stowed);
+                SetGhostCanopyActive(info, StowedCanopyActive, reason);
+            }
+            if (info.capTransform != null)
+                info.capTransform.gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// A part-event walk starting over on a ghost an earlier walk posed: every chute back to
+        /// its stowed look, fake canopies gone, then the snapshot's parachute baseline re-applied
+        /// (a chute recorded open at the start is open again), so the walk replays the chute
+        /// events from the spawn look exactly as on a fresh ghost.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void RestoreParachuteSpawnLookForWalkRestart(GhostPlaybackState state)
+        {
+            int restowed = 0;
+            if (state.parachuteInfos != null)
+            {
+                foreach (var kvp in state.parachuteInfos)
+                {
+                    if (kvp.Value == null) continue;
+                    RestowParachuteCanopy(kvp.Value, "walk-restart");
+                    restowed++;
+                }
+            }
+            DestroyAllFakeCanopies(state);
+            int baselines = 0;
+            if (state.snapshotBaselines != null)
+            {
+                foreach (var kvp in state.snapshotBaselines)
+                {
+                    if (kvp.Value == null) continue;
+                    if (ApplySnapshotParachuteBaseline(state, kvp.Key,
+                            ResolveSnapshotBaselineActions(kvp.Value).parachuteAction))
+                        baselines++;
+                }
+            }
+            state.parachuteEventsApplied = false;
+            ParsekLog.VerboseRateLimited("GhostVisual", "parachute-walk-restart-" + (state.vesselName ?? "unknown"),
+                $"Part-event walk restart: restowed {restowed.ToString(CultureInfo.InvariantCulture)} chute(s), " +
+                $"re-applied {baselines.ToString(CultureInfo.InvariantCulture)} snapshot chute baseline(s) " +
+                $"(vessel='{state.vesselName ?? "unknown"}')", 5.0);
+        }
+
         private static GhostPartEventOutcome ApplyParachuteCutEvent(
             GhostPlaybackState state,
             uint partPersistentId)
@@ -1142,6 +1283,8 @@ namespace Parsek
                     if (cutInfo.canopyTransform != null)
                     {
                         cutInfo.canopyTransform.localScale = Vector3.zero;
+                        if (TryResolveParachuteCanopyActive(PartEventType.ParachuteCut, out bool cutCanopyActive))
+                            SetGhostCanopyActive(cutInfo, cutCanopyActive, "cut");
                         touched = true;
                     }
                     if (cutInfo.capTransform != null &&
@@ -1197,6 +1340,8 @@ namespace Parsek
                         repackInfo.canopyTransform.localPosition = repackInfo.stowedCanopyPos;
                         repackInfo.canopyTransform.localRotation = repackInfo.stowedCanopyRot;
                         ApplyCanopyBonePoses(repackInfo, CanopyPoseStage.Stowed);
+                        if (TryResolveParachuteCanopyActive(PartEventType.ParachuteRepacked, out bool repackCanopyActive))
+                            SetGhostCanopyActive(repackInfo, repackCanopyActive, "repacked");
                         touched = true;
                     }
                     if (repackInfo.capTransform != null &&
@@ -1236,7 +1381,11 @@ namespace Parsek
                     StopCanopyAim(destroyedInfo);
                     StopCanopyGrowth(destroyedInfo);
                     if (destroyedInfo.canopyTransform != null)
+                    {
                         destroyedInfo.canopyTransform.localScale = Vector3.zero;
+                        if (TryResolveParachuteCanopyActive(PartEventType.ParachuteDestroyed, out bool destroyedCanopyActive))
+                            SetGhostCanopyActive(destroyedInfo, destroyedCanopyActive, "destroyed");
+                    }
                 }
             }
             DestroyFakeCanopy(state, partPersistentId);
@@ -1924,6 +2073,8 @@ namespace Parsek
                     else
                         WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
                     BeginCanopyAim(state, info, CanopyPoseStage.Deployed);
+                    if (TryResolveParachuteCanopyActive(PartEventType.ParachuteDeployed, out bool deployedCanopyActive))
+                        SetGhostCanopyActive(info, deployedCanopyActive, "deployed");
                     if (info.capTransform != null)
                         info.capTransform.gameObject.SetActive(false);
                     usedRealCanopy = true;

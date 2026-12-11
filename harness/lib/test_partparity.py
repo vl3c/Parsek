@@ -2450,6 +2450,202 @@ class StateCaseJudgeTests(unittest.TestCase):
                           "maxColorBlobPx", "setupStatus"}, set(cv.to_dict()))
 
 
+class NoiseCapTests(unittest.TestCase):
+    """The instrument-noise rules of design D.6 (owner decision 2026-12-11): the sun tracker
+    cap, the spin cap and the light stock does not show. Each one quiets only the noise it
+    names; the negative cells keep a ghost defect beside it red."""
+
+    # -- sun trackers (PARTPARITY-SUN-TRACKER-RESIDUAL) --
+
+    def _sun(self, target=60.0, event=60.8, rots=(0.8, 0.8), pos=0.0, scl=0.0, tags=(),
+             keys=None, ghost=None, **extra):
+        keys = keys or ["panel/pivot/panel%d" % i for i in range(len(rots))]
+        entries = [{"key": k, "positionDeltaM": pos, "rotationDeltaDeg": r, "scaleDeltaPct": scl}
+                   for k, r in zip(keys, rots)]
+        structure = {"missingOnGhost": [], "extraOnGhost": [], "meshDiffers": [],
+                     "renderedDiffers": [], "materialDiffers": [], "transformDiffers": entries}
+        structure.update(extra)
+        doc, _ = _state_case("solarpanels3--default--deployed--1", part="solarPanels3",
+                             ghost=ghost or _shifted(), start=_shifted(), structure=structure,
+                             structure_start=copy.deepcopy(structure), tags=tags,
+                             proof={"sunTracker": {"targetDeg": target, "eventDeg": event,
+                                                   "startFirstFrameDeg": None}})
+        return doc
+
+    def test_a_residual_tracker_turn_is_not_judged(self):
+        doc = self._sun()
+        cap = pp.sun_tracker_cap_for(doc)
+        self.assertAlmostEqual(0.8, cap.residual_deg, places=9)
+        self.assertAlmostEqual(0.8 + pp.STRUCTURE_ROTATION_TOLERANCE_DEG, cap.bound_deg, places=9)
+        cv = pp.judge_case(doc)
+        self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+        self.assertIn("event:" + pp.REASON_SUN_TRACKER_RESIDUAL, cv.reasons)
+        self.assertIn("start:" + pp.REASON_SUN_TRACKER_RESIDUAL, cv.reasons)
+        self.assertEqual([], pp.fail_reasons(cv))
+        # A panel far from the pivot moves by the chord of its turn; a clean structure with a
+        # measured residual explains the picture alone.
+        allowance = pp.sun_tracker_position_allowance_m(0.8, cap.bound_deg)
+        self.assertAlmostEqual(0.001 + 20.0 * math.sin(math.radians(1.3) / 2.0), allowance, places=9)
+        self.assertEqual(pp.VERDICT_PASS, pp.judge_case(self._sun(pos=allowance - 1e-6)).verdict)
+        self.assertEqual(pp.VERDICT_PASS, pp.judge_case(self._sun(rots=())).verdict)
+
+    def test_the_sun_tracker_cap_refuses_everything_but_the_residual(self):
+        allowance = pp.sun_tracker_position_allowance_m(0.8, 1.3)
+        for label, kw in (
+                ("still slewing at the cap", {"tags": (pp.TAG_STILL_TRACKING,)}),
+                ("a residual over the still rule", {"event": 61.0, "rots": (1.0, 1.0)}),
+                ("no measured angles", {"event": None}),
+                ("a rotation over the bound", {"rots": (1.4, 1.4)}),
+                ("not one rigid turn", {"rots": (0.1, 0.8)}),
+                ("a scale delta", {"scl": 5.0}),
+                ("a move past the arc", {"pos": allowance + 1e-3}),
+                ("a mesh difference", {"meshDiffers": [{"key": "panel/pivot/panel0"}]}),
+                ("a material difference", {"materialDiffers": [{"key": "panel/base"}]}),
+                ("clean structure, a residual too small to explain it",
+                 {"event": 60.05, "rots": ()})):
+            with self.subTest(label):
+                cv = pp.judge_case(self._sun(**kw))
+                self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+                self.assertNotIn("event:" + pp.REASON_SUN_TRACKER_RESIDUAL, cv.reasons)
+        # A missing rendered mesh still raises the route after the cap.
+        missing = [{"key": "panel/pivot/panel0", "mesh": "p", "rendered": True, "nonVisual": None}]
+        cv = pp.judge_case(self._sun(missingOnGhost=missing))
+        self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+        self.assertIn("event:missing-rendered:panel/pivot/panel0", cv.reasons)
+        # A stowed case and a case with no tracker have no cap.
+        self.assertIsNone(pp.sun_tracker_cap_for(_load("decoupler.2--basic--6fabf1e2.part.json")))
+        self.assertIsNone(pp.sun_tracker_cap_for(_state_case("ant--default--deployed--1")[0]))
+
+    def test_the_sun_tracker_window_is_the_csharp_still_rule(self):
+        path = os.path.join(CS_DIR, "PartParityStateRules.cs")
+        with open(path, encoding="utf-8") as fh:
+            text = _strip_cs_comments(fh.read())
+        m = re.search(r"const double SunTrackerRemainingDeg\s*=\s*([0-9.]+)\s*;", text)
+        self.assertIsNotNone(m, "SunTrackerRemainingDeg not found in %s" % path)
+        self.assertEqual(float(m.group(1)), pp.SUN_TRACKER_REMAINING_DEG)
+
+    # -- spinning loops (PARTPARITY-SPIN-PHASE) --
+
+    def _scanner(self, part="OrbitalScanner", entries=None, proof=None, **extra):
+        if entries is None:
+            entries = [{"key": "model/Scanner_Body", "positionDeltaM": 0.0,
+                        "rotationDeltaDeg": 125.0, "scaleDeltaPct": 0.0},
+                       {"key": "model/Scanner_Body/dish#2", "positionDeltaM": 0.12,
+                        "rotationDeltaDeg": 125.0, "scaleDeltaPct": 0.0}]
+        structure = {"missingOnGhost": [], "extraOnGhost": [], "meshDiffers": [],
+                     "renderedDiffers": [], "materialDiffers": [], "transformDiffers": entries}
+        structure.update(extra)
+        doc, _ = _state_case("orbitalscanner--size0--deployed--1", part=part,
+                             family="animation-group", ghost=_shifted(), start=_shifted(),
+                             structure=structure, structure_start=copy.deepcopy(structure),
+                             proof=proof)
+        return doc
+
+    def test_a_spinning_subtree_is_not_judged_on_a_still(self):
+        cv = pp.judge_case(self._scanner())
+        self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+        self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+        self.assertIn("start:" + pp.REASON_SPIN_PHASE, cv.reasons)
+        self.assertEqual([], pp.fail_reasons(cv))
+        # The Goliath's fan, on an FX case's body routes.
+        fan = [{"key": "turbofan/FanBlades/blade#3", "positionDeltaM": 0.4,
+                "rotationDeltaDeg": 70.0, "scaleDeltaPct": 0.0},
+               {"key": "turbofan/FanCone", "positionDeltaM": 0.0, "rotationDeltaDeg": 70.0,
+                "scaleDeltaPct": 0.0}]
+        structure = {"missingOnGhost": [], "extraOnGhost": [], "meshDiffers": [],
+                     "renderedDiffers": [], "materialDiffers": [], "transformDiffers": fan}
+        doc, _, _ = _fx_case("turbofansize2--default--burn-full--air--1", part="turboFanSize2",
+                             context="air", ghost=_shifted(),
+                             structure_start=copy.deepcopy(structure))
+        doc["structure"] = structure
+        cv = pp.judge_case(doc)
+        self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+        self.assertEqual(pp.VERDICT_PASS, cv.routes[0].verdict)
+
+    def test_the_rest_of_a_spinning_part_is_still_judged(self):
+        spin = {"key": "model/Scanner_Body", "positionDeltaM": 0.0, "rotationDeltaDeg": 90.0,
+                "scaleDeltaPct": 0.0}
+        for label, kw in (
+                ("not a spinning part", {"part": "longAntenna"}),
+                ("a renderer outside the spin moved",
+                 {"entries": [spin, {"key": "model/base", "positionDeltaM": 0.05,
+                                     "rotationDeltaDeg": 0.0, "scaleDeltaPct": 0.0}]}),
+                ("a name that only starts like the spin transform",
+                 {"entries": [{"key": "model/Scanner_Body2", "positionDeltaM": 0.0,
+                               "rotationDeltaDeg": 90.0, "scaleDeltaPct": 0.0}]}),
+                ("a spin renderer moved without turning",
+                 {"entries": [{"key": "model/Scanner_Body/dish", "positionDeltaM": 0.3,
+                               "rotationDeltaDeg": 0.0, "scaleDeltaPct": 0.0}]}),
+                ("a scale delta", {"entries": [dict(spin, scaleDeltaPct=5.0)]}),
+                ("no transform difference to explain the picture", {"entries": []}),
+                ("a mesh difference", {"meshDiffers": [{"key": "model/Scanner_Body"}]}),
+                ("the ghost runs no loop",
+                 {"proof": {"ghostEvent": "no-info", "ghostStart": "no-info"}})):
+            with self.subTest(label):
+                cv = pp.judge_case(self._scanner(**kw))
+                self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+                self.assertNotIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+        missing = [{"key": "model/Scanner_Body/dish", "mesh": "d", "rendered": True,
+                    "nonVisual": None}]
+        cv = pp.judge_case(self._scanner(missingOnGhost=missing))
+        self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+        self.assertIn("event:missing-rendered:model/Scanner_Body/dish", cv.reasons)
+        # Only the route whose ghost runs the loop is capped.
+        cv = pp.judge_case(self._scanner(proof={"ghostStart": "not-reached"}))
+        self.assertEqual((pp.VERDICT_PASS, pp.VERDICT_FAIL),
+                         (cv.routes[0].verdict, cv.routes[1].verdict))
+
+    # -- lights stock does not show (PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK) --
+
+    def _lit(self, family="cabin-light", event="no-info", start="no-info", ghost=None,
+             stowed=None, fx_block=False):
+        doc, _ = _state_case("kv1pod--default--lit--1", part="kv1Pod", family=family,
+                             state="lit", ghost=ghost, stowed=stowed or _deployed(),
+                             proof={"ghostEvent": event, "ghostStart": start,
+                                    "startFirstFrame": {"atTarget": start == "applied",
+                                                        "trackerDeg": None}})
+        if fx_block:
+            doc["fx"] = {"family": "light"}
+        return doc
+
+    def test_a_light_stock_does_not_show_is_not_applicable(self):
+        doc = self._lit()
+        self.assertEqual(("event", "start"), pp.light_not_shown_routes(doc))
+        cv = pp.judge_case(doc)
+        self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+        self.assertEqual(("light-not-shown:event", "light-not-shown:start", "state-invisible"),
+                         cv.state_flags)
+        self.assertFalse(any(r.startswith("flag:") for r in cv.reasons))
+        self.assertEqual([], pp.qualitative_differences(doc))
+        self.assertEqual([], pp.fail_reasons(cv))
+        self.assertIsNone(pp.state_flag_floor("light-not-shown:event"))
+        # The family "light" too, and one route alone.
+        self.assertEqual(("event", "start"), pp.light_not_shown_routes(self._lit(family="light")))
+        cv = pp.judge_case(self._lit(start="applied"))
+        self.assertEqual(("light-not-shown:event", "state-invisible"), cv.state_flags)
+
+    def test_a_light_flag_stands_wherever_the_light_could_show(self):
+        # The lit real part differs from the event ghost: that route's flag stands.
+        doc = self._lit(ghost=_shifted())
+        self.assertEqual(("start",), pp.light_not_shown_routes(doc))
+        self.assertIn("state-not-modelled:event:no-info", pp.state_flags(doc))
+        self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
+        for label, kw in (
+                ("the light shows on the real part", {"stowed": _stowed()}),
+                ("not a light family", {"family": "deployable"}),
+                ("an FX light case", {"fx_block": True})):
+            with self.subTest(label):
+                doc = self._lit(**kw)
+                self.assertEqual((), pp.light_not_shown_routes(doc))
+                self.assertIn("state-not-modelled:event:no-info", pp.state_flags(doc))
+                self.assertTrue(any(f.group.startswith(pp.GROUP_FLAG_PREFIX + "state-not-modelled")
+                                    for f in pp.qualitative_differences(doc)))
+        # Another outcome than no-info is never this rule's.
+        doc = self._lit(event="not-reached", start="not-reached")
+        self.assertEqual((), pp.light_not_shown_routes(doc))
+        self.assertIn("start-pose-not-first-frame", pp.state_flags(doc))
+
+
 class StateRecomputeTests(unittest.TestCase):
     """The four-row recompute and the stowedRef key subset (design D.6)."""
 
@@ -3887,10 +4083,11 @@ class FxJudgeTests(unittest.TestCase):
         self.assertNotIn(pp.REASON_FX_UNSETTLED, c.reasons)
 
     def test_smoke_unsettled_in_one_view_is_unsettled_in_all(self):
-        # PP-9 `2026-11-23_1050`, solidbooster1-1: real smoke core 0 in every view (stray puffs,
-        # one view's halves 18 and 12 px long), the ghost's smoke there: noise, not smoke-extra.
+        # The shape of PP-9 `2026-11-23_1050`, solidbooster1-1 (real smoke core 0 in every view,
+        # stray puffs, one view's halves 18 and 12 px long), in the air, where smoke is judged.
+        # In orbit the orbit smoke rule leaves it unjudged (FxNoiseRuleTests).
         smear = _fx_tile({(x, 0): (1, GREY) for x in range(FTILE)})
-        doc = _fx_case(real=dict(REAL_FX, smoke=(smear, smear)),
+        doc = _fx_case(real=dict(REAL_FX, smoke=(smear, smear)), context="air",
                        event={"smoke": REAL_FX["smoke"]}, start={"smoke": REAL_FX["smoke"]})[0]
         self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
         for route in ("event", "start"):
@@ -3910,7 +4107,9 @@ class FxJudgeTests(unittest.TestCase):
         # In every case, settled or not: whether the halves of another entry agree says nothing
         # about this one.
         def judged(name, spoil, loose):
-            doc = _fx_case(event=_broken(name))[0]
+            # An air case: its smoke is judged (orbit smoke is not, FxNoiseRuleTests), so a
+            # loosened smoke entry is the case's unsettled entry.
+            doc = _fx_case(event=_broken(name), context="air")[0]
             if loose:
                 self._loosen(doc, layer="smoke")  # the case has an unsettled entry
             for e in doc["fx"]["views"]:
@@ -4363,27 +4562,90 @@ class FxNoiseRuleTests(unittest.TestCase):
         e[pp.FX_ENTRY_ORBIT], e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] = orbit, both
         return pp.judge_fx_entry(e, False)
 
-    def test_orbit_smoke_in_another_view_only_warns(self):
-        # Both sides draw smoke in some view of the route: which view says nothing in vacuum.
-        for real, ghost in ((388, 0), (0, 337)):
-            self.assertEqual(pp.VERDICT_WARN, self._smoke(real, ghost).verdict)
-        # A side with smoke in no view of the route still reads missing / extra, in orbit too
-        # (the smoke-dropped control), and so does any air case.
-        self.assertEqual(pp.VERDICT_FAIL, self._smoke(388, 0, both=False).verdict)
-        self.assertEqual(pp.VERDICT_FAIL, self._smoke(388, 0, orbit=False).verdict)
+    def test_orbit_smoke_both_sides_draw_is_reported_and_never_judged(self):
+        # Both sides draw smoke in some view of the route: in vacuum the puffs land in whichever
+        # view the samples catch (PP-9 Thumper bottom 2279 px real, 0 ghost), so the entry keeps
+        # its would-be verdict and findings, uncapped, and moves nothing.
+        for real, ghost in ((388, 0), (0, 337), (2279, 0)):
+            j = self._smoke(real, ghost)
+            self.assertTrue(j.unjudged)
+            self.assertEqual(pp.VERDICT_FAIL, j.verdict)
+            self.assertFalse(any(f.capped for f in j.findings))
+            self.assertTrue(j.to_dict()["unjudged"])
+        # A side with smoke in no view of the route is judged: missing / extra, in orbit too (the
+        # smoke-dropped control), and so is any air case.
+        for kw in ({"both": False}, {"orbit": False}):
+            j = self._smoke(388, 0, **kw)
+            self.assertFalse(j.unjudged)
+            self.assertNotIn("unjudged", j.to_dict())
+            self.assertEqual(pp.VERDICT_FAIL, j.verdict)
+        # A flame is never left unjudged by the rule.
+        e = self._entry({"corePx": 388}, {"corePx": 0})
+        e[pp.FX_ENTRY_ORBIT] = e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] = True
+        self.assertFalse(pp.fx_orbit_smoke_unjudged(e))
 
-    def test_the_shape_of_a_few_orbit_puffs_only_warns(self):
-        def judged(real_core, ghost_core):
+    def test_a_side_draws_smoke_when_any_smoke_pixel_is_covered_in_some_view(self):
+        sc = {"context": "alone", "fx": {"family": "plume", "views": []}}
+        def entries(ghost_envelopes):
+            return [self._entry({"corePx": 2279, "envelopePx": 3000},
+                                {"corePx": 0, "envelopePx": env}, view=v, layer="smoke")
+                    for v, env in zip(pp.FX_VIEWS, ghost_envelopes)]
+        # Stray ghost puffs in one view only: both sides draw smoke on the route.
+        got = pp.fx_annotate_entries(sc, entries((0, 0, 0, 12)))
+        self.assertTrue(all(e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] for e in got))
+        # A ghost that draws no smoke pixel anywhere (smoke dropped): judged.
+        got = pp.fx_annotate_entries(sc, entries((0, 0, 0, 0)))
+        self.assertFalse(any(e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] for e in got))
+        self.assertFalse(any(pp.fx_orbit_smoke_unjudged(e) for e in got))
+
+    def test_the_orbit_smoke_rule_on_whole_cases(self):
+        smear = _fx_tile({(x, 0): (1, GREY) for x in range(FTILE)})
+        stray = dict(REAL_FX, smoke=(smear, smear))
+        # PP-9 solidBooster.sm.v2 / Thumper shape: real smoke strays, the ghost's trail, or the
+        # other way round, in orbit: smoke measured, never judged; the case passes.
+        for real, ghost in ((stray, REAL_FX["smoke"]), (REAL_FX, (smear, smear))):
+            doc = _fx_case(real=real, event={"smoke": ghost}, start={"smoke": ghost})[0]
+            c = pp.judge_case(doc)
+            self.assertEqual(pp.VERDICT_PASS, c.verdict, c.reasons)
+            smoke = [e for e in c.fx.entries if e.layer == "smoke"]
+            self.assertTrue(smoke and all(e.unjudged for e in smoke))
+            self.assertFalse(any(":smoke:" in r for r in c.reasons))
+            self.assertEqual((), pp.fx_unmeasured(c))
+            # The same pictures in the air are judged and fail.
+            doc["context"] = "air"
+            c = pp.judge_case(doc)
+            self.assertEqual(pp.VERDICT_FAIL, c.verdict)
+            self.assertTrue(any(":smoke:smoke-" in r for r in c.reasons))
+        # Negative controls in orbit. A ghost that draws no smoke at all where the real part
+        # draws a trail (the smoke-dropped control's shape), and a ghost that draws a trail
+        # where the real part draws none, still fail.
+        for real, ghost, reason in ((REAL_FX, FX_DARK, "smoke-missing"),
+                                    (dict(REAL_FX, smoke=FX_DARK), REAL_FX["smoke"], "smoke-extra")):
+            c = pp.judge_case(_fx_case(real=real, event={"smoke": ghost}, start={"smoke": ghost})[0])
+            self.assertEqual(pp.VERDICT_FAIL, c.verdict)
+            self.assertTrue(any(r.endswith(":smoke:" + reason) for r in c.reasons))
+            self.assertFalse(any(e.unjudged for e in c.fx.entries))
+            self.assertTrue(any(fr.group == pp.GROUP_FX_PREFIX + "smoke" for fr in pp.fail_reasons(c)))
+        # The rule never touches the flame: a broken flame beside unjudged smoke still fails.
+        c = pp.judge_case(_fx_case(real=stray, event=dict(_broken("off"), smoke=REAL_FX["smoke"]))[0])
+        self.assertEqual(pp.VERDICT_FAIL, c.verdict)
+        self.assertTrue(any(":flame:fx-missing" in r for r in c.reasons))
+
+    def test_the_shape_of_orbit_puffs_is_not_judged_and_air_smoke_is(self):
+        def judged(real_core, ghost_core, orbit=True):
             e = self._entry({"corePx": real_core}, {"corePx": ghost_core}, {"directionDeg": 34.6},
                             layer="smoke")
             half = {"real": dict(e["real"]), "ghost": dict(e["ghost"]), "compare": dict(e["compare"])}
             e["splitHalf"] = {"even": half, "odd": copy.deepcopy(half)}
-            e[pp.FX_ENTRY_ORBIT] = e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] = True
-            return pp.judge_fx_entry(e, False).verdict
-        # PP-9 LV-909 at 30 %: a 42 px puff against a 411 px one, turned 34.6 deg.
-        self.assertEqual(pp.VERDICT_WARN, judged(42, 411))
-        # Two full trails are judged on every measure.
-        self.assertEqual(pp.VERDICT_FAIL, judged(4000, 4100))
+            e[pp.FX_ENTRY_ORBIT], e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] = orbit, True
+            return pp.judge_fx_entry(e, False)
+        # PP-9 LV-909 at 30 %: a 42 px puff against a 411 px one, turned 34.6 deg; and two full
+        # orbit trails: reported, not judged.
+        for cores in ((42, 411), (4000, 4100)):
+            self.assertTrue(judged(*cores).unjudged)
+        # Two full trails in the air are judged on every measure.
+        j = judged(4000, 4100, orbit=False)
+        self.assertEqual((False, pp.VERDICT_FAIL), (j.unjudged, j.verdict))
 
     def test_the_smoke_dropped_control_still_fails_in_orbit(self):
         doc = _fx_case(case_id="ctl-fx-smoke-dropped", event={"smoke": FX_DARK}, context="alone")[0]
@@ -4821,8 +5083,10 @@ class LegacySweepByteIdentityTests(unittest.TestCase):
         ("state-press", "2f7e385e74aac0c8850b8efd4d74ba0b4c533875715493e9d2a10a7cc3889c94"),
         ("state-air", "2a8c78631d7b87561cbcbdd32b9830d7a6fec94d7b0248e9f7de417b83fa4387"),
         # fx-clean / fx-air re-pinned by the 2026-11-28 warn-line change: the verdicts document
-        # echoes the FX warn lines; no verdict, summary or detail line moved.
-        ("fx-clean", "f4b60bba14eb8a95c36e48e09b8cd17d4331ae019892335c395e000f19ec03f5"),
+        # echoes the FX warn lines; no verdict, summary or detail line moved. fx-clean re-pinned
+        # again by the orbit smoke rule: its orbit smoke entries carry "unjudged": true; no
+        # verdict, reason, summary or detail line moved.
+        ("fx-clean", "5bbba9f21e2e2c4fd26a1ce302660d35f42e61d74ce5eff885b153ae3313b8fe"),
         ("fx-air", "f95e79753c8822876ca905c1550529787cab1dfc46109bb4c21564641b49bafd"),
         # Re-pinned by P9 X5 on purpose: the burst judge now judges a burst run, so these
         # legacy burst cases (state-case shape, no burst block) read INVALID(parity-controls)

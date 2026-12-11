@@ -712,7 +712,12 @@ namespace Parsek
             int removed = ApplyRestoredWorldStaleVessels(
                 plan?.Inventory, cutoffUT, plan?.ExemptTreeId, null,
                 liveWorld: false, context: RewindSpawnScope.RestoredWorldContextDiscardReFly);
-            if ((held > 0 || removed > 0) && flightState != null && flightState.protoVessels != null)
+            // The vessels no recording covers: the session world's ones the rewind point lacks
+            // come back, the ones that left the world leave it again (todo
+            // REWIND-RESTORED-WORLD-PHASE-3 part B).
+            int unrecorded = ApplyUnrecordedWorldVessels(
+                cutoffUT, null, liveWorld: false, context: RewindSpawnScope.RestoredWorldContextDiscardReFly);
+            if ((held > 0 || removed > 0 || unrecorded > 0) && flightState != null && flightState.protoVessels != null)
             {
                 ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(flightState.protoVessels), recordings);
                 CrewReservationManager.RescueOrphanedCrew(flightState.protoVessels);
