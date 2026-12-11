@@ -160,6 +160,30 @@ namespace Parsek.TestCommands
         internal static ulong ControlLockBit(TsRouteDirection direction)
             => direction == TsRouteDirection.Enter ? KscFacilitiesLockBit : TrackingStationUiLockBit;
 
+        /// <summary>
+        /// Whether this Enter poll presses the new-game Space Center intro's own button. On a
+        /// save whose <c>ScenarioNewGameIntro</c> carries <c>kscComplete = False</c> stock opens
+        /// the intro's welcome window on every Space Center entry (decompiled KSP 1.12.5:
+        /// <c>KSCtutorialSetup</c>), and its <c>DialogMouseEnterControlLock</c>
+        /// (<c>TutorialScenarioWindow</c>, <c>ControlTypes.TUTORIALWINDOW</c>, which covers
+        /// <c>KSC_FACILITIES</c>) holds while the OS cursor rests over the window, so the
+        /// building click is ignored for as long as the cursor stays there (RLH-5,
+        /// 2026-12-11_2214: <c>lockHolders=TutorialScenarioWindow</c> after the full wait). A
+        /// player moves the cursor first; the seam presses the intro's button instead (its
+        /// callback sets <c>kscComplete</c>, closes the window, which drops the lock, and saves
+        /// <c>persistent</c>), once, only while waiting on a locked control whose ONLY holder
+        /// is that window lock. Any other holder runs the wait out exactly as before.
+        /// </summary>
+        internal static bool ShouldPressKscIntro(
+            TsRouteDirection direction, TsRoutePhase phase, TestCommandScene scene,
+            bool controlUsable, bool lockHeldOnlyByTutorialWindow, bool alreadyPressed)
+            => direction == TsRouteDirection.Enter
+                && phase == TsRoutePhase.AwaitingControl
+                && scene == TestCommandScene.SpaceCenter
+                && !controlUsable
+                && lockHeldOnlyByTutorialWindow
+                && !alreadyPressed;
+
         /// <summary>The control lock stock's new-game intro (<c>ScenarioNewGameIntro</c>) sets
         /// over the Tracking Station on a save's first visit (TrackingStationRecover's
         /// <c>IntroLockId</c>, the same lock).</summary>
