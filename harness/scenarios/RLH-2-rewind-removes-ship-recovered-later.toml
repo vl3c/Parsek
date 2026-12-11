@@ -18,8 +18,13 @@ id = "RLH-2-rewind-removes-ship-recovered-later"
 # HOW THE LANE MAKES THE SHAPE. On `fresh-sandbox` (UT 0, no Parsek footprint), three
 # recorded launches and two Timeline "Warp to time" presses (`UiAction op=warp
 # window=timeline`, which rewinds onto the nearest prior launch by DATE):
-#   V   ~60    the stock Kerbal X from the SPH onto the Runway, recorded, committed; it stays
-#              on the Runway (the original craft).
+#   V   ~60    the stock Kerbal X from the SPH onto the Runway, recorded for ~10 s at 1x,
+#              committed; it stays on the Runway (the original craft). The 10 s matter: a
+#              recording committed within the 2 s replay-scope activation tolerance of its
+#              start is latched into replay scope, so after a rewind it "replays" and the
+#              rewind strip removes V from the launch save (strip scope `holder-replays`;
+#              a 1-point recording then never spawns, so V is simply gone: flight 1). A
+#              longer recording stays historical and V stays in both saves.
 #   L   ~600   the stock Jumping Flea from the VAB onto the pad, recorded, committed (its
 #              launch save holds V); then recovered from its Space Center marker so the pad
 #              is clear for A (stock refuses a launch onto an obstructed site).
@@ -65,7 +70,10 @@ id = "RLH-2-rewind-removes-ship-recovered-later"
 # nightly on stock-minimal until measured (expected ~6 min wall). (9) flight_efficiency.py
 # after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-11, NEVER FLOWN (tag `pending-flight`).
+# STATUS: AUTHORED 2026-12-11, flown once, not yet green (tag `pending-flight`). Flight 1
+# `2026-12-11_0955` / `_0958_a2` INVALID: KscMarkerRecover of V refused
+# `kscrecover-vessel-not-found` after press 1, because V's 1-point recording was in replay
+# scope and the rewind strip removed V (`via holder-replays`); V now records 10 s at 1x.
 # =====================================================================================
 tier = "nightly"
 description = "Restored-world stale-world pass on a plain rewind: on fresh-sandbox a Kerbal X left on the Runway at UT ~60, a Flea launch at ~600 (recovered to clear the pad) and a Flea launch at ~1800 whose launch save holds the Kerbal X; a Timeline warp back onto the ~600 launch, a KSC marker recovery of the Kerbal X at ~960 (after the 1800 save was written), a warp past 1800 and a second Timeline warp onto the 1800 launch: the rewind must remove the stale Kerbal X with no ledger row and no second payout."
@@ -96,6 +104,9 @@ steps = [
   { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Kerbal X" },               expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                     label = "v",             expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  # V's recording must outlast the 2 s replay-scope activation tolerance, so it stays
+  # historical after both rewinds and the rewind strip keeps V in every launch save.
+  { cmd = "WarpToUT",       args = { ut = "70", maxRate = "1" },                           expect = "OK", budget = 60 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
