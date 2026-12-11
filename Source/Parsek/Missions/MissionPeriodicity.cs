@@ -2378,6 +2378,12 @@ namespace Parsek
             /// resolves the pid through the committed anchor recording.</summary>
             public uint SectionPid;
 
+            /// <summary>The launch guid of a foreign-anchored section's pid (the live vessel
+            /// outside the tree the active recorder anchored to), read from the carrying
+            /// recording's FOREIGN_ANCHOR entry; null for every other shape. Makes the recorded
+            /// pid an identity for the same-launch gates.</summary>
+            public string SectionGuid;
+
             /// <summary>The earliest UT any Relative section to this anchor overlaps the
             /// included window - the FIRST rendezvous, the one the constraint aligns.</summary>
             public double EarliestUT;
@@ -2454,6 +2460,9 @@ namespace Parsek
                     anchors[key] = new VesselAnchorInfo
                     {
                         SectionPid = sec.anchorVesselId,
+                        SectionGuid = ForeignAnchorSection.IsForeignAnchored(sec, rec.LoopAnchorVesselId)
+                            ? ForeignAnchorList.FindGuid(rec.ForeignAnchors, sec.anchorVesselId, sec.startUT)
+                            : null,
                         EarliestUT = segStart,
                         AnchorRecordingId = sec.anchorRecordingId,
                         OwnerPid = rec.VesselPersistentId,
@@ -2678,7 +2687,7 @@ namespace Parsek
             rejectReason = null;
 
             uint anchorPid = raw.SectionPid;
-            string anchorGuid = null;
+            string anchorGuid = raw.SectionGuid;
             if (anchorPid == 0)
             {
                 Recording anchorRec = FindCommittedRecordingById(committed, raw.AnchorRecordingId);

@@ -2151,7 +2151,12 @@ namespace Parsek
                     if (sec.anchorVesselId != 0)
                     {
                         ownsVesselAnchoredSection = true;
-                        AddAnchorIdentity(anchorGuids, sec.anchorVesselId, null);
+                        // A foreign-anchored section's guid lives on the recording's
+                        // FOREIGN_ANCHOR entry (null for the loop-anchor pid shape).
+                        AddAnchorIdentity(anchorGuids, sec.anchorVesselId,
+                            ForeignAnchorSection.IsForeignAnchored(sec, rec.LoopAnchorVesselId)
+                                ? ForeignAnchorList.FindGuid(rec.ForeignAnchors, sec.anchorVesselId, sec.startUT)
+                                : null);
                     }
                     else if (!string.IsNullOrEmpty(sec.anchorRecordingId))
                     {

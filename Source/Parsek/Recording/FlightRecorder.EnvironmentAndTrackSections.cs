@@ -517,6 +517,7 @@ namespace Parsek
             if (disposition == TrackSectionCloseDisposition.DiscardPayloadFree)
             {
                 trackSectionActive = false;
+                NoteForeignAnchorIfSectionPersisted(persisted: false);
                 ParsekLog.Verbose("Recorder",
                     "TrackSection discarded (payload-free: no frames, bodyFixedFrames or checkpoints): " +
                     $"env={currentTrackSection.environment} ref={currentTrackSection.referenceFrame} " +
@@ -574,6 +575,7 @@ namespace Parsek
             if (disposition == TrackSectionCloseDisposition.DiscardSeedOnlyRelativeTransient)
             {
                 trackSectionActive = false;
+                NoteForeignAnchorIfSectionPersisted(persisted: false);
                 ParsekLog.Verbose("Recorder",
                     $"TrackSection discarded (seed-only Relative transient, frames={frameCount} " +
                     $"duration={sectionDuration.ToString("F4", CultureInfo.InvariantCulture)}s): " +
@@ -584,6 +586,7 @@ namespace Parsek
 
             TrackSections.Add(currentTrackSection);
             trackSectionActive = false;
+            NoteForeignAnchorIfSectionPersisted(persisted: true);
             ParsekLog.Info("Recorder",
                 $"TrackSection closed: env={currentTrackSection.environment} ref={currentTrackSection.referenceFrame} " +
                 $"frames={frameCount} checkpoints={checkpointCount} " +

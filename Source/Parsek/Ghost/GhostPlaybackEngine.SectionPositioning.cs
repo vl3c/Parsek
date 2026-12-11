@@ -280,6 +280,21 @@ namespace Parsek
                 usedBodyFixedPrimary = true;
                 return true;
             }
+            // A section the recorder anchored to a live vessel outside the tree (another
+            // mission's station) names no recording to resolve against, so its body-fixed
+            // frames are the playback surface: the same samples an Absolute approach holds.
+            if (!parentAnchored
+                && IsForeignAnchoredRelativeDraw(traj, target.Section)
+                && TryPositionBodyFixedPrimary(
+                    index,
+                    traj,
+                    state,
+                    playbackUT,
+                    "foreign-anchor-body-fixed"))
+            {
+                usedBodyFixedPrimary = true;
+                return true;
+            }
             if (parentAnchored && !loopAnchoredDebrisChain)
             {
                 diagnostic.Reason = "body-fixed-primary-position-failed";
@@ -312,6 +327,18 @@ namespace Parsek
                 usedBodyFixedPrimary = true;
             }
             return true;
+        }
+
+        /// <summary>
+        /// True when the non-loop engine draws this Relative section from its body-fixed frames
+        /// because it is foreign-anchored (<see cref="ForeignAnchorSection.IsForeignAnchored"/>):
+        /// pid only, no anchor recording, and the trajectory carries no whole-recording live loop
+        /// anchor (whose pid-only sections keep the loop contract).
+        /// </summary>
+        internal static bool IsForeignAnchoredRelativeDraw(IPlaybackTrajectory traj, TrackSection section)
+        {
+            return traj != null
+                && ForeignAnchorSection.IsForeignAnchored(section, traj.LoopAnchorVesselId);
         }
 
         private bool TryPositionBodyFixedPrimary(

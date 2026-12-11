@@ -1979,6 +1979,12 @@ namespace Parsek
             // a SplitAtSection split. The `original` half retains its field by virtue of
             // in-place mutation; the `second` (newly-allocated) half needs the explicit copy.
             second.ParentAnchorRecordingId = original.ParentAnchorRecordingId;
+            // Each half keeps the foreign anchors its own sections name.
+            List<ForeignAnchorRecord> foreignAnchors = original.ForeignAnchors;
+            second.ForeignAnchors = ForeignAnchorList.RetainReferencedBy(
+                foreignAnchors, second.TrackSections, original.LoopAnchorVesselId);
+            original.ForeignAnchors = ForeignAnchorList.RetainReferencedBy(
+                foreignAnchors, original.TrackSections, original.LoopAnchorVesselId);
             second.RecordingFormatVersion = original.RecordingFormatVersion;
             // Both halves are judged by the rules the recording was committed under (Q5); the
             // role is the original's until the optimizer pass names the new row.

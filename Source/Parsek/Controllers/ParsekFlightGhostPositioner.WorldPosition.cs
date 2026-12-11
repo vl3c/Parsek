@@ -103,7 +103,10 @@ namespace Parsek
                             sectionIdx,
                             section);
                         LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT);
+                        // A foreign-anchored section names no recording to compose against:
+                        // its body-fixed frames below are its world position.
                         if (!skipRecordedRelativeResolverForAuthoredFrameGap
+                            && !GhostPlaybackEngine.IsForeignAnchoredRelativeDraw(traj, section)
                             && TryResolveRelativeWorldPosition(
                                 section.frames ?? traj.Points,
                                 playbackUT,

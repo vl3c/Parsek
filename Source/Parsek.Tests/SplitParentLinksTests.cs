@@ -594,6 +594,13 @@ namespace Parsek.Tests
                 "log 2570542384.1110182 Staged: 1 piece (Decoupler.2)|Kerbin|Kerbal X",
                 "log 2570542384.1110182 Staged: 1 piece (Decoupler.2)|Duna|Kerbal X",
             },
+            // bdock-relative-recorded: the probe decoupled 0.5 s after the orbit row began, so
+            // the real parent gives that row's start context; the stale launch head only the body.
+            new[]
+            {
+                "log 691.34713867165362 Decoupled (Kerbal X Probe)|Kerbin|Kerbal X",
+                "log 691.34713867165362 Decoupled (Kerbal X Probe)|Kerbin, Water|Kerbal X",
+            },
         };
 
         // The other visible change: a Fly / Switch-To continuation's branch point names its
@@ -728,7 +735,9 @@ namespace Parsek.Tests
             foreach (string c in corrections) output.WriteLine("  corrected: " + c);
             // duna-park: the staging Location; interbody-route: the End row the switch
             // continuation carries on (disk-repair and stale stages, one each).
-            int expectedCorrections = fixture == "duna-park-recorded" || fixture == "interbody-route-recorded" ? 2 : 0;
+            // bdock-relative-recorded: the decouple Location, stale stage only (no stale link on disk).
+            int expectedCorrections = fixture == "duna-park-recorded" || fixture == "interbody-route-recorded" ? 2
+                : fixture == "bdock-relative-recorded" ? 1 : 0;
             Assert.Equal(expectedCorrections, corrections.Count);
         }
     }

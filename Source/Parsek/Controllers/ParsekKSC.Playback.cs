@@ -603,13 +603,22 @@ namespace Parsek
             return rec?.Points;
         }
 
-        private static bool ShouldUseKscBodyFixedPrimary(
+        /// <summary>
+        /// True when the Space Center draws a Relative section from its body-fixed frames:
+        /// parent-anchored debris outside a loop-anchored chain, and a foreign-anchored section
+        /// (<see cref="ForeignAnchorSection.IsForeignAnchored"/>), which names no recording to
+        /// resolve its anchor-local offsets against.
+        /// </summary>
+        internal static bool ShouldUseKscBodyFixedPrimary(
             Recording rec,
             TrackSection section,
             double targetUT)
         {
-            return section.referenceFrame == ReferenceFrame.Relative
-                && DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(rec)
+            if (section.referenceFrame != ReferenceFrame.Relative)
+                return false;
+            if (rec != null && ForeignAnchorSection.IsForeignAnchored(section, rec.LoopAnchorVesselId))
+                return true;
+            return DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(rec)
                 && !GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(rec, targetUT);
         }
 
