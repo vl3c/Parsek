@@ -151,79 +151,14 @@ namespace Parsek
             if (pid == 0u || inventory == null || double.IsNaN(landingUT) || double.IsInfinity(landingUT))
                 return d;
 
-            var active = new List<Recording>();
-            if (legs != null)
-                for (int i = 0; i < legs.Count; i++)
-                {
-                    Recording leg = legs[i];
-                    if (leg == null || string.IsNullOrEmpty(leg.RecordingId)) continue;
-                    if (IsInSet(timelineInactiveIds, leg.RecordingId)) continue;
-                    if (!string.IsNullOrEmpty(exemptTreeId)
-                        && string.Equals(leg.TreeId, exemptTreeId, StringComparison.Ordinal))
-                        continue;
-                    active.Add(leg);
-                }
+            List<Recording> active = SelectActiveStaleWorldLegs(legs, timelineInactiveIds, exemptTreeId);
 
-            // 1. The vessel holds own what happens after the landing.
-            for (int i = 0; i < active.Count; i++)
-            {
-                if (!IsHistoricalAtLanding(active[i], landingUT))
-                {
-                    d.Verdict = StaleWorldVerdict.LeftToHolds;
-                    d.Recording = active[i];
-                    d.Reason = "a flight of it starts at or after the landing";
-                    return d;
-                }
-            }
-            GameAction rowBefore = null;
-            Recording rowLeg = null;
-            bool rowIsTermination = false;
-            for (int i = 0; i < active.Count && ledgerActions != null; i++)
-            {
-                for (int a = 0; a < ledgerActions.Count; a++)
-                {
-                    GameAction action = ledgerActions[a];
-                    if (!IsVesselLeavingRow(action, active[i], out bool termination)) continue;
-                    if (action.UT > landingUT)
-                    {
-                        d.Verdict = StaleWorldVerdict.LeftToHolds;
-                        d.Recording = active[i];
-                        d.EventUT = action.UT;
-                        d.Reason = (termination ? "terminated" : "recovered") + " after the landing (ledger row)";
-                        return d;
-                    }
-                    if (rowBefore == null || action.UT > rowBefore.UT)
-                    {
-                        rowBefore = action;
-                        rowLeg = active[i];
-                        rowIsTermination = termination;
-                    }
-                }
-            }
-
-            // 2. Recovered or terminated at or before the landing.
-            if (rowBefore != null && !AnyLegStartsAfter(active, rowBefore.UT))
-            {
-                d.Verdict = StaleWorldVerdict.Left;
-                d.Recording = rowLeg;
-                d.EventUT = rowBefore.UT;
-                d.Reason = rowIsTermination
-                    ? "terminated in the Tracking Station (ledger row)"
-                    : "recovered (ledger row)";
+            // 1 and 2. The vessel holds own what happens after the landing; a recovery or
+            // termination at or before it took the vessel out of the world.
+            if (TryDecideStaleWorldByLegsAndRows(d, active, landingUT, ledgerActions))
                 return d;
-            }
 
-            Recording latest = null;
-            for (int i = 0; i < active.Count; i++)
-            {
-                Recording leg = active[i];
-                if (latest == null || leg.EndUT > latest.EndUT + StaleWorldEpsilonSeconds)
-                    latest = leg;
-                else if (Math.Abs(leg.EndUT - latest.EndUT) <= StaleWorldEpsilonSeconds
-                    && IsEndSpawnRefusedRegardless(latest, recordings, out _)
-                    && !IsEndSpawnRefusedRegardless(leg, recordings, out _))
-                    latest = leg;
-            }
+            Recording latest = PickLatestStaleWorldLeg(active, recordings);
 
             // 3. Docked into by a flight the save does not know.
             ReFlyInvokeHold.ChangeClaim dock = FindStaleWorldDockInto(
@@ -242,20 +177,155 @@ namespace Parsek
             // 4. The vessel's own latest leg, flown after the save was written.
             if (latest == null || inventory.KnowsRecording(latest.RecordingId) || inventory.KnowsChainOf(latest))
                 return d;
+            DecideStaleWorldOwnLatestLeg(d, latest, recordings, landingUT, endSpawnRefusal);
+            return d;
+        }
+
+        /// <summary>
+        /// Pure: the identity legs that count for the stale-world pass: named, timeline-active
+        /// and outside the Re-Fly session's tree (<paramref name="exemptTreeId"/>).
+        /// </summary>
+        private static List<Recording> SelectActiveStaleWorldLegs(
+            IReadOnlyList<Recording> legs, ICollection<string> timelineInactiveIds, string exemptTreeId)
+        {
+            var active = new List<Recording>();
+            if (legs == null)
+                return active;
+            for (int i = 0; i < legs.Count; i++)
+            {
+                Recording leg = legs[i];
+                if (leg == null || string.IsNullOrEmpty(leg.RecordingId)) continue;
+                if (IsInSet(timelineInactiveIds, leg.RecordingId)) continue;
+                if (!string.IsNullOrEmpty(exemptTreeId)
+                    && string.Equals(leg.TreeId, exemptTreeId, StringComparison.Ordinal))
+                    continue;
+                active.Add(leg);
+            }
+            return active;
+        }
+
+        /// <summary>
+        /// Pure: steps 1 and 2 of <see cref="ClassifyStaleWorldVessel"/>. A leg that starts at
+        /// or after the landing, or a leaving row after it, is
+        /// <see cref="StaleWorldVerdict.LeftToHolds"/>; the latest leaving row at or before the
+        /// landing with no leg flown after it is <see cref="StaleWorldVerdict.Left"/>. Fills
+        /// <paramref name="d"/> and returns true when one of them decides.
+        /// </summary>
+        private static bool TryDecideStaleWorldByLegsAndRows(
+            StaleWorldDecision d, List<Recording> active, double landingUT,
+            IReadOnlyList<GameAction> ledgerActions)
+        {
+            for (int i = 0; i < active.Count; i++)
+            {
+                if (!IsHistoricalAtLanding(active[i], landingUT))
+                {
+                    d.Verdict = StaleWorldVerdict.LeftToHolds;
+                    d.Recording = active[i];
+                    d.Reason = "a flight of it starts at or after the landing";
+                    return true;
+                }
+            }
+            if (TryFindStaleWorldLeavingRow(d, active, landingUT, ledgerActions,
+                    out GameAction rowBefore, out Recording rowLeg, out bool rowIsTermination))
+                return true;
+
+            if (rowBefore != null && !AnyLegStartsAfter(active, rowBefore.UT))
+            {
+                d.Verdict = StaleWorldVerdict.Left;
+                d.Recording = rowLeg;
+                d.EventUT = rowBefore.UT;
+                d.Reason = rowIsTermination
+                    ? "terminated in the Tracking Station (ledger row)"
+                    : "recovered (ledger row)";
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: scans the ledger for the active legs' leaving rows
+        /// (<see cref="IsVesselLeavingRow"/>). A row after the landing decides
+        /// <see cref="StaleWorldVerdict.LeftToHolds"/> into <paramref name="d"/> and returns
+        /// true; otherwise the latest row at or before the landing comes back in
+        /// <paramref name="rowBefore"/> (null when none).
+        /// </summary>
+        private static bool TryFindStaleWorldLeavingRow(
+            StaleWorldDecision d, List<Recording> active, double landingUT,
+            IReadOnlyList<GameAction> ledgerActions,
+            out GameAction rowBefore, out Recording rowLeg, out bool rowIsTermination)
+        {
+            rowBefore = null;
+            rowLeg = null;
+            rowIsTermination = false;
+            for (int i = 0; i < active.Count && ledgerActions != null; i++)
+            {
+                for (int a = 0; a < ledgerActions.Count; a++)
+                {
+                    GameAction action = ledgerActions[a];
+                    if (!IsVesselLeavingRow(action, active[i], out bool termination)) continue;
+                    if (action.UT > landingUT)
+                    {
+                        d.Verdict = StaleWorldVerdict.LeftToHolds;
+                        d.Recording = active[i];
+                        d.EventUT = action.UT;
+                        d.Reason = (termination ? "terminated" : "recovered") + " after the landing (ledger row)";
+                        return true;
+                    }
+                    if (rowBefore == null || action.UT > rowBefore.UT)
+                    {
+                        rowBefore = action;
+                        rowLeg = active[i];
+                        rowIsTermination = termination;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: the active leg that ends last; on an end-UT tie a leg whose end spawn is not
+        /// refused regardless wins over one whose is. Null when there is no active leg.
+        /// </summary>
+        private static Recording PickLatestStaleWorldLeg(List<Recording> active, IReadOnlyList<Recording> recordings)
+        {
+            Recording latest = null;
+            for (int i = 0; i < active.Count; i++)
+            {
+                Recording leg = active[i];
+                if (latest == null || leg.EndUT > latest.EndUT + StaleWorldEpsilonSeconds)
+                    latest = leg;
+                else if (Math.Abs(leg.EndUT - latest.EndUT) <= StaleWorldEpsilonSeconds
+                    && IsEndSpawnRefusedRegardless(latest, recordings, out _)
+                    && !IsEndSpawnRefusedRegardless(leg, recordings, out _))
+                    latest = leg;
+            }
+            return latest;
+        }
+
+        /// <summary>
+        /// Pure: step 4 of <see cref="ClassifyStaleWorldVessel"/>, the vessel's own latest leg
+        /// the save does not know: under way at the landing, Replace; a predicted crash,
+        /// LeavePredicted; recovered, destroyed, docked away or boarded, Left; otherwise
+        /// <see cref="DecideStaleWorldEndSpawn"/>.
+        /// </summary>
+        private static void DecideStaleWorldOwnLatestLeg(
+            StaleWorldDecision d, Recording latest, IReadOnlyList<Recording> recordings,
+            double landingUT, Func<Recording, string> endSpawnRefusal)
+        {
             d.Recording = latest;
             if (latest.EndUT > landingUT)
             {
                 d.Verdict = StaleWorldVerdict.Replace;
                 d.EventUT = landingUT;
                 d.Reason = "under-way at the landing";
-                return d;
+                return;
             }
             d.EventUT = latest.EndUT;
             if (latest.TerminalStateValue == TerminalState.Destroyed && latest.TerminalPredicted)
             {
                 d.Verdict = StaleWorldVerdict.LeavePredicted;
                 d.Reason = "ended in a predicted crash";
-                return d;
+                return;
             }
             string ended = DescribeEnding(latest, null, null);
             if (ended == null && latest.TerminalStateValue == TerminalState.Docked)
@@ -266,8 +336,20 @@ namespace Parsek
             {
                 d.Verdict = StaleWorldVerdict.Left;
                 d.Reason = "ended " + ended;
-                return d;
+                return;
             }
+            DecideStaleWorldEndSpawn(d, latest, recordings, endSpawnRefusal);
+        }
+
+        /// <summary>
+        /// Pure: an ended leg is replaced only when every end-spawn gate would let it spawn
+        /// (the pure ones, then <paramref name="endSpawnRefusal"/>); otherwise it is kept,
+        /// <see cref="StaleWorldVerdict.KeepRefused"/>.
+        /// </summary>
+        private static void DecideStaleWorldEndSpawn(
+            StaleWorldDecision d, Recording latest, IReadOnlyList<Recording> recordings,
+            Func<Recording, string> endSpawnRefusal)
+        {
             bool refused = IsEndSpawnRefusedRegardless(latest, recordings, out string refusal);
             if (!refused && EndsInSpawnableVessel(latest) && endSpawnRefusal != null)
             {
@@ -278,11 +360,10 @@ namespace Parsek
             {
                 d.Verdict = StaleWorldVerdict.Replace;
                 d.Reason = "ended " + latest.TerminalStateValue.Value.ToString();
-                return d;
+                return;
             }
             d.Verdict = StaleWorldVerdict.KeepRefused;
             d.Reason = refused ? "its end spawn is refused: " + refusal : "no recorded ending";
-            return d;
         }
 
         /// <summary>
