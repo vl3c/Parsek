@@ -238,6 +238,48 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void NotCountedLedgerTechRow_HidesItsLegacyTwin()
+        {
+            // Owner's career 2026-12-11: heavyRocketry researched at Y4, then again earlier at
+            // Y1 after a rewind; the Y4 ledger row is not charged (Effective = false). Its
+            // TechResearched event must not come back as a second, charged-looking row.
+            var notCounted = new GameAction
+            {
+                UT = 27738079.290350258, Type = GameActionType.ScienceSpending, Effective = false,
+                NodeId = "heavyRocketry", Cost = 90f
+            };
+            var counted = new GameAction
+            {
+                UT = 3168727.61039548, Type = GameActionType.ScienceSpending, Effective = true,
+                NodeId = "heavyRocketry", Cost = 90f
+            };
+            var milestone = new Milestone
+            {
+                Committed = true,
+                Events = new List<GameStateEvent>
+                {
+                    new GameStateEvent
+                    {
+                        ut = 27738079.290350258, eventType = GameStateEventType.TechResearched,
+                        key = "heavyRocketry", detail = "cost=90;parts=Pollux"
+                    }
+                }
+            };
+
+            List<TimelineEntry> entries = TimelineBuilder.Build(new List<Recording>(),
+                new List<GameAction> { counted, notCounted }, new List<Milestone> { milestone }, _ => true);
+
+            Assert.DoesNotContain(entries, e => e.Source == TimelineSource.Legacy);
+            TimelineEntry late = entries.Single(e => e.UT == 27738079.290350258);
+            Assert.Equal(TimelineSource.GameAction, late.Source);
+            Assert.False(late.IsEffective);
+            Assert.Equal(SignificanceTier.T2, late.Tier);
+            Assert.False(InOverview(late));
+            Assert.Contains(logLines, l => l.Contains("[Timeline]")
+                && l.Contains("Filtered 1 duplicate legacy event(s)"));
+        }
+
+        [Fact]
         public void LegacyTechText_FreeAndUnknownCost()
         {
             Assert.Equal("Tech: Survivability (free)", TimelineBuilder.BuildLegacyDisplayText(new GameStateEvent

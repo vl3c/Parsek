@@ -870,8 +870,13 @@ namespace Parsek
             var keys = new HashSet<string>();
             for (int i = 0; i < ledgerActions.Count; i++)
             {
-                // Only effective actions replace the legacy audit row in the Details UI.
-                if (!ledgerActions[i].Effective)
+                // Only effective actions replace the legacy audit row in the Details UI,
+                // except a tech unlock: its ledger row is always drawn (a not-counted one
+                // struck through in Details), so its legacy twin would be a second row for
+                // one unlock, drawn in Overview as if it had been charged (owner report
+                // 2026-12-11: a research the timeline already holds earlier).
+                if (!ledgerActions[i].Effective
+                    && ledgerActions[i].Type != GameActionType.ScienceSpending)
                     continue;
 
                 string duplicateKey = GetLegacyDuplicateKey(ledgerActions[i]);

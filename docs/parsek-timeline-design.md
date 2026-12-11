@@ -228,7 +228,7 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 | ScienceInitial | Career start |
 | ReputationInitial | Career start |
 | Cheat | A cheat changed the career's funds, science or reputation (V 2026-12-09, section 4.4); a not-counted one is T2 like any ineffective row |
-| ScienceSpending (tech node unlock only) | A tech tree unlock is a headline career step (V 2026-12-05). The strategy science debit shares the entry type and stays T2; part purchases (`FundsSpending`) stay T2. A legacy `TechResearched` row with no ledger twin is T1 too, and reads and looks exactly like the ledger row (V 2026-12-11): `Tech: Heavy Rocketry -90 sci` (`Tech: <node> (free)` for a free unlock, `Tech: <node>` when the event has no cost), light blue as a player action, filtered by the Actions toggle and listed under Career / Tech. |
+| ScienceSpending (tech node unlock only) | A tech tree unlock is a headline career step (V 2026-12-05). The strategy science debit shares the entry type and stays T2; part purchases (`FundsSpending`) stay T2. A legacy `TechResearched` row with no ledger twin is T1 too, and reads and looks exactly like the ledger row (V 2026-12-11): `Tech: Heavy Rocketry -90 sci` (`Tech: <node> (free)` for a free unlock, `Tech: <node>` when the event has no cost), light blue as a player action, filtered by the Actions toggle and listed under Career / Tech. A tech ledger row hides its legacy twin even when it is not counted (researched again after the timeline already holds it earlier): the struck-through ledger row in Details is the only row for that unlock. |
 
 ### 4.2 T2 - Detail
 
