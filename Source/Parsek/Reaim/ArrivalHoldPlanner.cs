@@ -105,6 +105,27 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// The recorded instant a station hold aligns to (todo LOOPED-DOCK-LIVE-STATION, step 3):
+        /// the recorded arrival, moved back by the destination station's live phase bias when the
+        /// station is locked to the live vessel (the live station passes the meeting point bias
+        /// seconds before the recorded instant, so the hold lands the arrival bias seconds
+        /// earlier on the station's period). Bias 0 (an unlocked station) returns
+        /// <paramref name="recordedArrivalUT"/> itself. Still a hold on the station's own period:
+        /// no per-leg Lambert. Pure.
+        /// </summary>
+        internal static double StationHoldReferenceUT(
+            DestinationConstraintExtractor.DestinationConstraintSet destSet, double recordedArrivalUT)
+        {
+            PhaseConstraint? station = destSet.StationConstraint;
+            if (station == null || !station.Value.StationLocked)
+                return recordedArrivalUT;
+            double bias = station.Value.LivePhaseBiasSeconds;
+            if (double.IsNaN(bias) || double.IsInfinity(bias) || bias == 0.0)
+                return recordedArrivalUT;
+            return recordedArrivalUT - bias;
+        }
+
+        /// <summary>
         /// The loop-clock arrival hold for a re-aim arrival, or None. GATED (fail closed to faithful,
         /// leaving the span clock byte-identical): an unsupported destination (the still-deferred D8
         /// station-bearing duals station+moon / moon-orbiting-station, incl. station-bearing
@@ -219,7 +240,9 @@ namespace Parsek.Reaim
 
             double liveEntryUT = phaseAnchorUT
                 + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT);
-            double w = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(recordedArrivalUT, liveEntryUT, tAlign);
+            double w = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
+                isStationHold ? StationHoldReferenceUT(destSet, recordedArrivalUT) : recordedArrivalUT,
+                liveEntryUT, tAlign);
             if (!(w > 0.0) || double.IsInfinity(w))
                 return ArrivalHoldResult.None;  // already aligned (w == 0) or degenerate: no hold
 
@@ -350,7 +373,7 @@ namespace Parsek.Reaim
             if (rotationDropped || tidal)
             {
                 double wSta = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
-                    recordedArrivalUT,
+                    StationHoldReferenceUT(destSet, recordedArrivalUT),
                     phaseAnchorUT + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT),
                     tSta);
                 if (!(wSta > 0.0) || double.IsInfinity(wSta))
@@ -443,7 +466,8 @@ namespace Parsek.Reaim
             // whole-period extension search runs on top of it.
             double liveEntryUT = phaseAnchorUT
                 + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT);
-            double w0 = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(recordedArrivalUT, liveEntryUT, tSta);
+            double w0 = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
+                StationHoldReferenceUT(destSet, recordedArrivalUT), liveEntryUT, tSta);
             if (!(w0 > 0.0) || double.IsInfinity(w0))
                 w0 = tSta;
 

@@ -72,12 +72,35 @@ namespace Parsek
         /// same-parent check).</summary>
         public uint AnchorVesselPid;
 
+        /// <summary>For a station-locked VesselOrbital constraint (todo LOOPED-DOCK-LIVE-STATION,
+        /// step 3): how far the LIVE station is ahead of the recording at the recorded meeting
+        /// instant, in seconds of station travel (<see cref="StationOrbitMatchResult.BiasSeconds"/>,
+        /// in (-T/2, T/2]). The schedule scores this constraint at
+        /// <c>k * anchorPeriod + shift + bias</c>. 0 for every other kind and for an unlocked
+        /// station (the period-only rule: the station assumed back where the recording left it).</summary>
+        public double LivePhaseBiasSeconds;
+
+        /// <summary>True when the live station was read and still passes the recorded meeting
+        /// point (<see cref="StationOrbitClass.Match"/>): the bias above is set, the tolerance is
+        /// <see cref="StationToleranceSeconds"/>, and the schedule takes no launch that misses
+        /// this constraint's tolerance (the other constraints keep their bounded-best). False for
+        /// every other kind and for a station that does not match (today's rule).</summary>
+        public bool StationLocked;
+
+        /// <summary>The admissible station phase tolerance (seconds) of a locked station:
+        /// <see cref="MissionPeriodicity.ComputeStationToleranceSeconds"/>. Read only when
+        /// <see cref="StationLocked"/>.</summary>
+        public double StationToleranceSeconds;
+
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
             if (Kind == ConstraintKind.VesselOrbital)
                 return $"VesselOrbital({AnchorVesselPid.ToString(ic)}@{BodyName ?? "?"}) " +
-                       $"P={PeriodSeconds.ToString("R", ic)} off={PhaseOffsetSeconds.ToString("R", ic)}";
+                       $"P={PeriodSeconds.ToString("R", ic)} off={PhaseOffsetSeconds.ToString("R", ic)}" +
+                       (StationLocked
+                           ? $" bias={LivePhaseBiasSeconds.ToString("R", ic)} tol={StationToleranceSeconds.ToString("R", ic)}"
+                           : "");
             string rel = Kind == ConstraintKind.Orbital
                 ? (RelativeToParent ? " cross-parent" : " same-parent")
                 : "";
@@ -738,6 +761,16 @@ namespace Parsek
         // (typical accepted windows land far tighter); the dock loop-clock marker is unaffected.
         private const double StationPhaseToleranceDegrees = 3.0;
 
+        // Looped station dock (todo LOOPED-DOCK-LIVE-STATION, step 3, owner decision Q1): the most
+        // a ghost may be drawn off its recorded clock over its lead stretch to absorb a launch's
+        // leftover station phase, as a fraction of loop time (5 percent). The admissible tolerance
+        // of a locked station is min(T * 3 / 360, MaxApproachSkewRate * leadSeconds), floored at
+        // MinStationToleranceSeconds.
+        internal const double MaxApproachSkewRate = 0.05;
+
+        // The floor of a locked station's admissible tolerance (seconds).
+        internal const double MinStationToleranceSeconds = 1.0;
+
         // Phase 2 joint best-fit (the FIXED-cadence FALLBACK, used now only when a drifting config's
         // schedule is rejected for overlap or cannot build - the common drifting case takes the
         // zero-drift per-window schedule instead, NOT this m): the relaunch period is a whole multiple
@@ -931,7 +964,13 @@ namespace Parsek
             }
 
             double effectiveP = multiple * p;
-            double nextWindow = NextWindow(ut0, effectiveP, nowUT);
+            // A station-locked dominant constraint (step 3) recurs at UT0 - bias + n*P: the live
+            // station passes the meeting point bias seconds before the recorded instant. Bias 0
+            // (every other constraint) leaves the window exactly as before.
+            double windowOrigin = dominant.StationLocked && dominant.LivePhaseBiasSeconds != 0.0
+                ? ut0 - dominant.LivePhaseBiasSeconds
+                : ut0;
+            double nextWindow = NextWindow(windowOrigin, effectiveP, nowUT);
             string dominantMissed =
                 DescribeWorstDroppedConstraint(constraints, dominantIdx, effectiveP);
 
@@ -1110,6 +1149,24 @@ namespace Parsek
             return Math.Min(m, period - m);
         }
 
+        /// <summary>
+        /// <paramref name="deltaSeconds"/> wrapped into (-period/2, period/2]: the signed
+        /// counterpart of <see cref="CircularPhaseError"/> (its absolute value). NaN for a
+        /// degenerate period or a non-finite delta. Pure.
+        /// </summary>
+        internal static double SignedPhaseWrap(double deltaSeconds, double period)
+        {
+            if (double.IsNaN(period) || double.IsInfinity(period) || period <= 0.0
+                || double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds))
+                return double.NaN;
+            double m = deltaSeconds % period;
+            if (m < 0.0)
+                m += period;
+            if (m > 0.5 * period)
+                m -= period;
+            return m;
+        }
+
         // === Zero-drift per-window reschedule solver (plan section 2) ===========================
 
         /// <summary>
@@ -1187,6 +1244,18 @@ namespace Parsek
         /// <c>max(worstUnshift, min_d worstShift)</c> with ties to the earlier k then the smaller
         /// |d|. An empty/degenerate shiftable group reduces EXACTLY to the base scan
         /// (<paramref name="foundShiftRevs"/> = 0). Pure.
+        /// <para>Looped station dock (step 3): <paramref name="otherBiases"/> /
+        /// <paramref name="shiftBiases"/>, when non-null, are index-aligned per-constraint phase
+        /// biases (seconds) added to the scored phase: <c>CircularPhaseError(k * anchorPeriod
+        /// [+ d * shiftStep] + bias_j, P_j)</c>. A null list scores exactly the expression above,
+        /// so a bias-free caller is byte-identical. <paramref name="stationOtherIndex"/> /
+        /// <paramref name="stationShiftIndex"/> (a station-locked schedule) name the locked
+        /// station in the kept / shiftable group (-1 = not there): a launch is then admissible
+        /// only when the station is within ITS tolerance. The first k where every constraint
+        /// passes still wins; else the bounded-best runs over the station-admissible (k, d)
+        /// only (the other constraints keep today's bounded-best), and when no k in the window
+        /// is station-admissible the scan returns false with <paramref name="foundK"/> = -1.
+        /// With both indices -1 the scan is today's.</para>
         /// </summary>
         internal static bool TryFindNextScheduleK(
             double anchorPeriod,
@@ -1195,7 +1264,11 @@ namespace Parsek
             double shiftStepSeconds, long shiftMin, long shiftMax,
             long kStart, int lookaheadMultiples,
             out long foundK, out long foundShiftRevs,
-            out double residualSeconds, out bool withinTolerance)
+            out double residualSeconds, out bool withinTolerance,
+            IReadOnlyList<double> otherBiases = null,
+            IReadOnlyList<double> shiftBiases = null,
+            int stationOtherIndex = -1,
+            int stationShiftIndex = -1)
         {
             foundK = 0;
             foundShiftRevs = 0;
@@ -1212,6 +1285,7 @@ namespace Parsek
                 && !double.IsNaN(shiftStepSeconds) && !double.IsInfinity(shiftStepSeconds)
                 && shiftStepSeconds > 0.0
                 && shiftMax >= shiftMin;
+            bool stationRequired = stationOtherIndex >= 0 || (knob && stationShiftIndex >= 0);
             long bestK = -1;
             long bestShift = 0;
             double bestResidual = double.PositiveInfinity;
@@ -1222,15 +1296,21 @@ namespace Parsek
                 double delta = k * anchorPeriod;
                 double worst = 0.0;
                 bool allWithin = true;
+                bool stationWithin = true;
                 for (int j = 0; j < count; j++)
                 {
-                    double err = CircularPhaseError(delta, otherPeriods[j]);
+                    double err = CircularPhaseError(
+                        otherBiases == null ? delta : delta + otherBiases[j], otherPeriods[j]);
                     if (err > worst)
                         worst = err;
                     double tol = (otherTolerances != null && j < otherTolerances.Count)
                         ? otherTolerances[j] : 0.0;
                     if (err > tol)
+                    {
                         allWithin = false;
+                        if (j == stationOtherIndex)
+                            stationWithin = false;
+                    }
                 }
 
                 long chosenShift = 0;
@@ -1242,7 +1322,10 @@ namespace Parsek
                         delta,
                         shiftPeriods, shiftTolerances,
                         shiftStepSeconds, shiftMin, shiftMax, shiftCount,
-                        out chosenShift, out shiftWithin, out worstShiftAtChosen);
+                        out chosenShift, out shiftWithin, out worstShiftAtChosen,
+                        shiftBiases, stationShiftIndex, out bool shiftStationWithin);
+                    if (!shiftStationWithin)
+                        stationWithin = false;
                 }
 
                 double worstCombined = Math.Max(worst, knob ? worstShiftAtChosen : 0.0);
@@ -1254,12 +1337,25 @@ namespace Parsek
                     withinTolerance = true;
                     return true;
                 }
-                if (worstCombined < bestResidual)
+                // A station-locked scan keeps a bounded-best candidate only where the station
+                // itself is within its tolerance (stationWithin is always true otherwise).
+                if (stationWithin && worstCombined < bestResidual)
                 {
                     bestResidual = worstCombined;
                     bestK = k;
                     bestShift = chosenShift;
                 }
+            }
+
+            if (stationRequired && bestK < 0)
+            {
+                // Station-locked: no k in the window has the station within its tolerance, so
+                // no launch is scheduled from this window.
+                foundK = -1;
+                foundShiftRevs = 0;
+                residualSeconds = double.NaN;
+                withinTolerance = false;
+                return false;
             }
 
             // No within-tolerance k in the window: the bounded-best (min absolute residual) launch.
@@ -1275,16 +1371,23 @@ namespace Parsek
         /// of <see cref="TryFindNextScheduleK"/>). Extracted verbatim: preserves the
         /// <c>!shiftWithin</c> outer-loop guard, the short-circuit on the first
         /// in-tolerance d, and the strict-<c>&lt;</c> bounded-best update / tie order.
+        /// <paramref name="stationShiftIndex"/> &gt;= 0 (a locked station in the shiftable group)
+        /// keeps the bounded-best d among the d whose station error is within its tolerance;
+        /// <paramref name="stationWithin"/> is false when no d qualifies (always true at -1).
         /// </summary>
         private static void TryResolveBestShift(
             double delta,
             IReadOnlyList<double> shiftPeriods, IReadOnlyList<double> shiftTolerances,
             double shiftStepSeconds, long shiftMin, long shiftMax, int shiftCount,
-            out long chosenShift, out bool shiftWithin, out double worstShiftAtChosen)
+            out long chosenShift, out bool shiftWithin, out double worstShiftAtChosen,
+            IReadOnlyList<double> shiftBiases,
+            int stationShiftIndex, out bool stationWithin)
         {
             chosenShift = 0;
             shiftWithin = false;
             worstShiftAtChosen = double.PositiveInfinity;
+            bool stationRequired = stationShiftIndex >= 0;
+            stationWithin = !stationRequired;
             // |d| ascending, d < 0 before d > 0 at equal magnitude: the smallest timeline
             // change wins, and on a magnitude tie the CUT (shorter cycle, less dead time)
             // beats the extension. Short-circuits on the first in-tolerance d; the strict <
@@ -1302,27 +1405,36 @@ namespace Parsek
                     double shifted = delta + d * shiftStepSeconds;
                     double worstShift = 0.0;
                     bool allShiftWithin = true;
+                    bool stationOk = true;
                     for (int j = 0; j < shiftCount; j++)
                     {
-                        double err = CircularPhaseError(shifted, shiftPeriods[j]);
+                        double err = CircularPhaseError(
+                            shiftBiases == null ? shifted : shifted + shiftBiases[j], shiftPeriods[j]);
                         if (err > worstShift)
                             worstShift = err;
                         double tol = (shiftTolerances != null && j < shiftTolerances.Count)
                             ? shiftTolerances[j] : 0.0;
                         if (err > tol)
+                        {
                             allShiftWithin = false;
+                            if (j == stationShiftIndex)
+                                stationOk = false;
+                        }
                     }
                     if (allShiftWithin)
                     {
                         chosenShift = d;
                         worstShiftAtChosen = worstShift;
                         shiftWithin = true;
+                        stationWithin = true;
                         break;
                     }
-                    if (worstShift < worstShiftAtChosen)
+                    if (stationOk && worstShift < worstShiftAtChosen)
                     {
                         worstShiftAtChosen = worstShift;
                         chosenShift = d;
+                        if (stationRequired)
+                            stationWithin = true;
                     }
                 }
             }
@@ -1529,10 +1641,17 @@ namespace Parsek
             if (periods.Count == 0 && knobConfig == null)
                 return false; // shiftable-only without an engaged knob is the old empty-others case
 
+            // Looped station dock (step 3): a station-locked constraint scores with its live
+            // phase bias and every launch must have it within its own tolerance (no bounded-best
+            // for the station). Null for every other mission, which builds exactly as before.
+            StationLockScheduleInput stationLock = BuildStationLockScheduleInput(
+                effective, anchorIdx, partition, knobConfig != null);
+            double scheduleUT0 = stationLock != null ? ut0 - stationLock.AnchorBiasSeconds : ut0;
+
             var candidate = new MissionRelaunchSchedule(
-                ut0, anchorPeriod, periods.ToArray(), tolerances.ToArray(), floorUT,
-                ScheduleLookaheadMultiples, minSpacingSeconds, knobConfig);
-            if (double.IsNaN(candidate.FirstLaunchUT))
+                scheduleUT0, anchorPeriod, periods.ToArray(), tolerances.ToArray(), floorUT,
+                ScheduleLookaheadMultiples, minSpacingSeconds, knobConfig, stationLock);
+            if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
                 return false; // could not resolve a first launch (degenerate)
 
             schedule = candidate;
@@ -1560,6 +1679,10 @@ namespace Parsek
             var tolerances = new List<double>(effective.Count - 1);
             var shiftPeriods = new List<double>();
             var shiftTolerances = new List<double>();
+            var biases = new List<double>(effective.Count - 1);
+            var shiftBiases = new List<double>();
+            int stationOtherIndex = -1;
+            int stationShiftIndex = -1;
             int filtered = 0;
             bool anyDistinct = false;
             for (int i = 0; i < effective.Count; i++)
@@ -1576,15 +1699,22 @@ namespace Parsek
                 // Shiftable (plan 3.2): the constraint's reference event is at or after the phasing
                 // run end, so the per-launch rev shift moves it by d*T_park. Everything earlier
                 // (the pad, a pre-loiter event) is evaluated at the launch exactly as today.
+                double bias = effective[i].StationLocked ? effective[i].LivePhaseBiasSeconds : 0.0;
                 if (knobEligible && ut0 + effective[i].PhaseOffsetSeconds >= knobInput.RunEndUT - 1e-6)
                 {
+                    if (effective[i].StationLocked)
+                        stationShiftIndex = shiftPeriods.Count;
                     shiftPeriods.Add(p);
                     shiftTolerances.Add(tol);
+                    shiftBiases.Add(bias);
                 }
                 else
                 {
+                    if (effective[i].StationLocked)
+                        stationOtherIndex = periods.Count;
                     periods.Add(p);
                     tolerances.Add(tol);
+                    biases.Add(bias);
                 }
                 if (Math.Abs(p - anchorPeriod) > PeriodEqualityRelTolerance * Math.Max(1.0, anchorPeriod))
                     anyDistinct = true;
@@ -1596,6 +1726,10 @@ namespace Parsek
                 Tolerances = tolerances,
                 ShiftPeriods = shiftPeriods,
                 ShiftTolerances = shiftTolerances,
+                Biases = biases,
+                ShiftBiases = shiftBiases,
+                StationOtherIndex = stationOtherIndex,
+                StationShiftIndex = stationShiftIndex,
                 Filtered = filtered,
                 AnyDistinct = anyDistinct,
             };
@@ -1646,6 +1780,84 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The station lock input of a schedule (todo LOOPED-DOCK-LIVE-STATION, step 3), or null
+        /// when no effective constraint is a locked station (the schedule then builds exactly as
+        /// before). Biases are taken relative to the anchor's own bias (the anchor is pinned at
+        /// <c>UT0 - anchorBias + k * anchorPeriod</c>, so constraint j scores
+        /// <c>k * anchorPeriod + (bias_j - anchorBias)</c>); the bias lists are null when every
+        /// relative bias is 0, so the scan's scoring expression is untouched. Pure.
+        /// </summary>
+        private static StationLockScheduleInput BuildStationLockScheduleInput(
+            List<PhaseConstraint> effective, int anchorIdx, RelaunchSchedulePartition partition,
+            bool knobEngaged)
+        {
+            int lockedIdx = -1;
+            for (int i = 0; i < effective.Count; i++)
+            {
+                if (effective[i].StationLocked)
+                {
+                    lockedIdx = i;
+                    break;
+                }
+            }
+            if (lockedIdx < 0)
+                return null;
+
+            double anchorBias = effective[anchorIdx].StationLocked
+                ? effective[anchorIdx].LivePhaseBiasSeconds
+                : 0.0;
+            double[] otherBiases = RelativeBiasesOrNull(partition.Biases, anchorBias);
+            double[] shiftBiases = knobEngaged
+                ? RelativeBiasesOrNull(partition.ShiftBiases, anchorBias)
+                : null;
+
+            var input = new StationLockScheduleInput
+            {
+                AnchorBiasSeconds = anchorBias,
+                OtherBiases = otherBiases,
+                ShiftBiases = shiftBiases,
+                StationPeriodSeconds = effective[lockedIdx].PeriodSeconds,
+                StationRelativeBiasSeconds = effective[lockedIdx].LivePhaseBiasSeconds - anchorBias,
+                StationGroup = StationScheduleGroup.Anchor,
+                StationIndex = -1,
+            };
+            if (lockedIdx != anchorIdx)
+            {
+                if (knobEngaged && partition.StationShiftIndex >= 0)
+                {
+                    input.StationGroup = StationScheduleGroup.Shift;
+                    input.StationIndex = partition.StationShiftIndex;
+                }
+                else if (partition.StationOtherIndex >= 0)
+                {
+                    input.StationGroup = StationScheduleGroup.Other;
+                    input.StationIndex = partition.StationOtherIndex;
+                }
+                else
+                {
+                    // Filtered (degenerate period): no leftover to report, the lock still holds.
+                    input.StationGroup = StationScheduleGroup.None;
+                }
+            }
+            return input;
+        }
+
+        private static double[] RelativeBiasesOrNull(List<double> raw, double anchorBias)
+        {
+            if (raw == null || raw.Count == 0)
+                return null;
+            bool any = false;
+            var rel = new double[raw.Count];
+            for (int i = 0; i < raw.Count; i++)
+            {
+                rel[i] = raw[i] - anchorBias;
+                if (rel[i] != 0.0)
+                    any = true;
+            }
+            return any ? rel : null;
+        }
+
+        /// <summary>
         /// Kept / shiftable constraint partition handed from
         /// <see cref="PartitionScheduleConstraints"/> back to TryBuildRelaunchSchedule.
         /// </summary>
@@ -1655,6 +1867,13 @@ namespace Parsek
             public List<double> Tolerances;
             public List<double> ShiftPeriods;
             public List<double> ShiftTolerances;
+            // Step 3: the raw live phase bias of each kept / shiftable constraint (0 unless a
+            // locked station), index-aligned with Periods / ShiftPeriods, and where the locked
+            // station landed (-1 = not in that group).
+            public List<double> Biases;
+            public List<double> ShiftBiases;
+            public int StationOtherIndex;
+            public int StationShiftIndex;
             public int Filtered;
             public bool AnyDistinct;
         }
@@ -1678,6 +1897,26 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The admissible phase tolerance (seconds) of a locked station (owner decision Q1,
+        /// todo LOOPED-DOCK-LIVE-STATION step 3): the 3-degree bound
+        /// (<c>T * 3 / 360</c>) or, when the recorded approach cannot absorb that much,
+        /// <c>MaxApproachSkewRate * leadSeconds</c>, whichever is smaller, floored at
+        /// <see cref="MinStationToleranceSeconds"/>. A NaN or non-positive
+        /// <paramref name="leadSeconds"/> (no lead stretch found) leaves the 3-degree bound.
+        /// <paramref name="leadSeconds"/> is capped at one station period by the caller. NaN on
+        /// a degenerate period. Pure.
+        /// </summary>
+        internal static double ComputeStationToleranceSeconds(double periodSeconds, double leadSeconds)
+        {
+            if (double.IsNaN(periodSeconds) || double.IsInfinity(periodSeconds) || periodSeconds <= 0.0)
+                return double.NaN;
+            double bound = periodSeconds * (StationPhaseToleranceDegrees / 360.0);
+            if (!double.IsNaN(leadSeconds) && !double.IsInfinity(leadSeconds) && leadSeconds > 0.0)
+                bound = Math.Min(bound, MaxApproachSkewRate * leadSeconds);
+            return Math.Max(bound, MinStationToleranceSeconds);
+        }
+
         internal static double ToleranceSecondsFor(PhaseConstraint c, IBodyInfo bodyInfo)
         {
             // VesselOrbital FIRST: a station has no SOI, so falling through to the Orbital
@@ -1687,7 +1926,14 @@ namespace Parsek
             // along-track for a 100 km LKO orbit, inside what the recorded final approach absorbs
             // since the Relative section follows the live station anyway).
             if (c.Kind == ConstraintKind.VesselOrbital)
+            {
+                // A station-locked constraint (step 3) carries its own admissible tolerance, the
+                // tighter of the 3-degree bound and what the recorded approach can absorb.
+                if (c.StationLocked && !double.IsNaN(c.StationToleranceSeconds)
+                    && c.StationToleranceSeconds > 0.0)
+                    return c.StationToleranceSeconds;
                 return c.PeriodSeconds * (StationPhaseToleranceDegrees / 360.0);
+            }
 
             if (c.Kind == ConstraintKind.Rotation)
                 return c.PeriodSeconds * RotationToleranceFraction;
@@ -2725,6 +2971,36 @@ namespace Parsek
         public double EffectiveSpanSeconds;    // span - totalCut + extension (per-launch spacing)
     }
 
+    /// <summary>Where a locked station sits in a schedule's constraint groups.</summary>
+    internal enum StationScheduleGroup
+    {
+        /// <summary>Filtered out (degenerate period): no leftover is reported.</summary>
+        None,
+        /// <summary>The anchor itself: pinned exactly, leftover 0.</summary>
+        Anchor,
+        /// <summary>The kept (unshiftable) group: scored at <c>k * anchorPeriod</c>.</summary>
+        Other,
+        /// <summary>The knob's shiftable group: scored at <c>k * anchorPeriod + d * T_park</c>.</summary>
+        Shift
+    }
+
+    /// <summary>
+    /// The station lock a <see cref="MissionRelaunchSchedule"/> solves with (todo
+    /// LOOPED-DOCK-LIVE-STATION, step 3): built by <see cref="MissionPeriodicity.TryBuildRelaunchSchedule"/>
+    /// only when a constraint is a locked station. Biases are relative to the anchor's own bias;
+    /// a null bias list means every relative bias is 0.
+    /// </summary>
+    internal sealed class StationLockScheduleInput
+    {
+        public double AnchorBiasSeconds;
+        public double[] OtherBiases;
+        public double[] ShiftBiases;
+        public double StationPeriodSeconds;
+        public double StationRelativeBiasSeconds;
+        public StationScheduleGroup StationGroup;
+        public int StationIndex;
+    }
+
     internal sealed class MissionRelaunchSchedule
     {
         // Eagerly probe this many launches at construction to determine MinIntervalSeconds (the
@@ -2765,9 +3041,37 @@ namespace Parsek
         private bool allLaunchesWithinTolerance = true;  // true unless some resolved launch was bounded-best
         private double worstResidualSeconds;             // max worst-other residual over the cached prefix
 
+        // Looped station dock (step 3). Null for every schedule without a locked station, which
+        // resolves through the unchanged ResolveLaunch path. When set: every launch must have the
+        // station within its tolerance (no bounded-best for the station; the other constraints
+        // keep today's bounded-best), the station's signed leftover is stored per launch
+        // (index-aligned with `launches`), and a search that finds no station-admissible launch
+        // in its look-ahead window leaves the tail pending, scanning on from the window end as
+        // the queried UT moves (the rolling horizon).
+        private readonly StationLockScheduleInput stationLock;
+        private readonly List<double> stationLeftovers = new List<double>();
+        private long kFloorFirst;             // the first launch's search start (pending first launch)
+        private long tailStartK = -1;         // kStart of the strict search in progress (-1 = none)
+        private long tailScanK = -1;          // next k that search scans
+        private bool tailPending;             // the last strict scan found no admissible launch
+        private double noLaunchScannedUntilUT = double.NaN;
+
         /// <summary>The first scheduled relaunch UT (= the unit's phase anchor). NaN if none could
-        /// be resolved (degenerate inputs).</summary>
-        internal double FirstLaunchUT { get; }
+        /// be resolved (degenerate inputs), or, for a station-locked schedule, while no admissible
+        /// launch has been found yet (<see cref="IsPendingNoLaunch"/>).</summary>
+        internal double FirstLaunchUT { get; private set; }
+
+        /// <summary>True when the schedule carries a locked station (step 3).</summary>
+        internal bool IsStationLocked => stationLock != null;
+
+        /// <summary>True while a station-locked schedule has found no admissible first launch:
+        /// "no launch scheduled yet". The scan resumes from <see cref="NoLaunchScannedUntilUT"/>
+        /// as the queried UT moves.</summary>
+        internal bool IsPendingNoLaunch => stationLock != null && double.IsNaN(FirstLaunchUT) && tailPending;
+
+        /// <summary>The UT up to which the pending strict search has found no admissible launch
+        /// (NaN when nothing is pending).</summary>
+        internal double NoLaunchScannedUntilUT => tailPending ? noLaunchScannedUntilUT : double.NaN;
 
         /// <summary>The minimum relaunch interval over the eager prefix. Defensive: the span-floored
         /// throttle guarantees every interval is &gt;= span, so this is &gt;= span by construction (the
@@ -2818,8 +3122,10 @@ namespace Parsek
             double ut0, double anchorPeriod,
             double[] otherPeriods, double[] otherTolerances,
             double floorUT, int lookaheadMultiples, double minSpacingSeconds = 0.0,
-            PhasingKnobConfig knobConfig = null)
+            PhasingKnobConfig knobConfig = null,
+            StationLockScheduleInput stationLock = null)
         {
+            this.stationLock = stationLock;
             this.ut0 = ut0;
             this.anchorPeriod = anchorPeriod;
             this.otherPeriods = otherPeriods ?? System.Array.Empty<double>();
@@ -2842,12 +3148,26 @@ namespace Parsek
             long kFloor = (long)Math.Ceiling((floorUT - ut0) / anchorPeriod - 1e-6);
             if (kFloor < 1)
                 kFloor = 1;
-            if (!ResolveLaunch(kFloor, out long k0, out double r0, out bool w0))
-                return;
-            launches.Add(ut0 + k0 * anchorPeriod);
-            lastK = k0;
-            FirstLaunchUT = launches[0];
-            FoldLaunchTolerance(r0, w0);  // R3: account L_0's tolerance
+            kFloorFirst = kFloor;
+            if (stationLock != null)
+            {
+                // Station-locked: no admissible launch in the first window leaves the first
+                // launch pending ("no launch scheduled yet"); the probe below then measures nothing.
+                if (!TryResolveFirstLaunchStrict(double.NaN))
+                {
+                    AverageIntervalSeconds = double.NaN;
+                    return;
+                }
+            }
+            else
+            {
+                if (!ResolveLaunch(kFloor, out long k0, out double r0, out bool w0))
+                    return;
+                launches.Add(ut0 + k0 * anchorPeriod);
+                lastK = k0;
+                FirstLaunchUT = launches[0];
+                FoldLaunchTolerance(r0, w0);  // R3: account L_0's tolerance
+            }
 
             // Eager prefix to determine BOTH the min interval (defensive gate, see MinIntervalSeconds)
             // and the MEAN interval (the user-facing display cadence). Min often coincides across
@@ -2880,7 +3200,7 @@ namespace Parsek
         // launch is the first faithful window whose anchor-multiple is at least the throttle skip
         // (minSpacing) past the last launch. False on the safety cap or a degenerate generation
         // (which cannot happen post-construction for a valid anchor period).
-        private bool ExtendOnce()
+        private bool ExtendOnce(double horizonUT = double.NaN)
         {
             if (double.IsNaN(FirstLaunchUT))
                 return false;
@@ -2913,11 +3233,170 @@ namespace Parsek
             long throttleK = (long)Math.Ceiling(
                 (launches[launches.Count - 1] + spacing - ut0) / anchorPeriod - 1e-9);
             long kStart = Math.Max(lastK + 1, throttleK);
-            if (!ResolveLaunch(kStart, out long k, out double resid, out bool within))
+            long k;
+            double resid;
+            bool within;
+            if (stationLock != null)
+            {
+                if (!ResolveLaunchStrict(kStart, horizonUT, out k, out resid, out within))
+                    return false;
+            }
+            else if (!ResolveLaunch(kStart, out k, out resid, out within))
                 return false;
             launches.Add(ut0 + k * anchorPeriod);
             lastK = k;
             FoldLaunchTolerance(resid, within);  // R3: account this launch's tolerance
+            return true;
+        }
+
+        // Station-locked first launch: the strict search from the first-play floor. True once a
+        // launch is cached (FirstLaunchUT set).
+        private bool TryResolveFirstLaunchStrict(double horizonUT)
+        {
+            if (!double.IsNaN(FirstLaunchUT))
+                return true;
+            if (!ResolveLaunchStrict(kFloorFirst, horizonUT, out long k0, out double r0, out bool w0))
+                return false;
+            launches.Add(ut0 + k0 * anchorPeriod);
+            lastK = k0;
+            FirstLaunchUT = launches[0];
+            FoldLaunchTolerance(r0, w0);
+            return true;
+        }
+
+        // The strict (station-locked) search for the launch after the cached tail, started at
+        // kStart. A launch is admissible only when the locked station is within its tolerance;
+        // inside a window the scan is today's (the first k where every constraint passes, else
+        // the bounded-best over the station-admissible k). The first attempt for a tail scans one
+        // look-ahead window, like the base scan; a search whose window held no station-admissible
+        // k is pending and later calls scan on, one whole window per call, while the scan start
+        // is below one window past the queried UT (the rolling horizon). Windows are always whole
+        // and aligned to kStart, so the result never depends on how the search was chunked: the
+        // pick inside the first window from kStart that holds a station-admissible k.
+        // Materializes the knob timing entry and the station leftover for a found launch
+        // (index-aligned with `launches`; the caller appends it).
+        private bool ResolveLaunchStrict(
+            long kStart, double horizonUT, out long k, out double resid, out bool within)
+        {
+            k = -1;
+            resid = double.NaN;
+            within = false;
+            if (tailStartK != kStart)
+            {
+                tailStartK = kStart;
+                tailScanK = kStart;
+                tailPending = false;
+            }
+            long limit = kStart + lookaheadMultiples;
+            if (!double.IsNaN(horizonUT) && !double.IsInfinity(horizonUT))
+            {
+                double kNowReal = Math.Floor((horizonUT - ut0) / anchorPeriod);
+                if (kNowReal + lookaheadMultiples > limit && kNowReal < long.MaxValue / 2)
+                    limit = (long)kNowReal + lookaheadMultiples;
+            }
+            if (tailScanK >= limit)
+            {
+                tailPending = true;
+                return false;
+            }
+            // Always a whole window: a bounded-best pick depends on the window it ran over.
+            int count = lookaheadMultiples;
+            int stationOtherIndex = stationLock.StationGroup == StationScheduleGroup.Other
+                ? stationLock.StationIndex : -1;
+            int stationShiftIndex = stationLock.StationGroup == StationScheduleGroup.Shift
+                ? stationLock.StationIndex : -1;
+
+            long d = 0;
+            bool found;
+            if (knob == null)
+            {
+                found = MissionPeriodicity.TryFindNextScheduleK(
+                    anchorPeriod, otherPeriods, otherTolerances,
+                    null, null, 0.0, 0, 0,
+                    tailScanK, count,
+                    out k, out d, out resid, out within,
+                    stationLock.OtherBiases, null, stationOtherIndex, -1);
+            }
+            else
+            {
+                found = MissionPeriodicity.TryFindNextScheduleK(
+                    anchorPeriod, otherPeriods, otherTolerances,
+                    knob.ShiftPeriods, knob.ShiftTolerances,
+                    knob.PeriodSeconds, knob.ShiftMin, knob.ShiftMax,
+                    tailScanK, count,
+                    out k, out d, out resid, out within,
+                    stationLock.OtherBiases, stationLock.ShiftBiases, stationOtherIndex, stationShiftIndex);
+            }
+
+            if (!found)
+            {
+                tailScanK += count;
+                tailPending = true;
+                noLaunchScannedUntilUT = ut0 + tailScanK * anchorPeriod;
+                if (!MissionPeriodicity.SuppressLogging)
+                {
+                    var ic = CultureInfo.InvariantCulture;
+                    ParsekLog.VerboseRateLimited(
+                        "MissionPeriodicity",
+                        $"station-lock-pending.{ut0.ToString("R", ic)}.{anchorPeriod.ToString("R", ic)}",
+                        $"station lock: no admissible launch in k=[{tailStartK.ToString(ic)}," +
+                        $"{tailScanK.ToString(ic)}) (launch#{launches.Count.ToString(ic)}); " +
+                        $"no launch scheduled yet, scanned to UT {noLaunchScannedUntilUT.ToString("F0", ic)}");
+                }
+                return false;
+            }
+
+            tailStartK = -1;
+            tailScanK = -1;
+            tailPending = false;
+            noLaunchScannedUntilUT = double.NaN;
+            if (knob != null)
+                timings.Add(BuildTimingEntry(d, resid, within));
+            stationLeftovers.Add(ComputeStationLeftoverSeconds(k, d));
+            if (!MissionPeriodicity.SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.VerboseRateLimited(
+                    "MissionPeriodicity",
+                    $"station-lock-window.{ut0.ToString("R", ic)}.{anchorPeriod.ToString("R", ic)}",
+                    $"station lock window: launch#{launches.Count.ToString(ic)} k={k.ToString(ic)} " +
+                    $"d={d.ToString(ic)} residual={resid.ToString("F1", ic)}s " +
+                    $"leftover={stationLeftovers[stationLeftovers.Count - 1].ToString("F2", ic)}s");
+            }
+            return true;
+        }
+
+        // The locked station's signed leftover at a chosen (k, d), in (-T/2, T/2] seconds: the
+        // ghost reaches the meeting point this much after the live station passes it (positive =
+        // the ghost is late, the station is ahead). 0 when the station is the anchor (pinned),
+        // NaN when it was filtered.
+        private double ComputeStationLeftoverSeconds(long k, long d)
+        {
+            if (stationLock.StationGroup == StationScheduleGroup.Anchor)
+                return 0.0;
+            if (stationLock.StationGroup == StationScheduleGroup.None)
+                return double.NaN;
+            double period = stationLock.StationPeriodSeconds;
+            if (double.IsNaN(period) || double.IsInfinity(period) || period <= 0.0)
+                return double.NaN;
+            double arg = k * anchorPeriod + stationLock.StationRelativeBiasSeconds;
+            if (stationLock.StationGroup == StationScheduleGroup.Shift && knob != null)
+                arg += d * knob.PeriodSeconds;
+            return MissionPeriodicity.SignedPhaseWrap(arg, period);
+        }
+
+        /// <summary>
+        /// The locked station's signed leftover (seconds, in (-T/2, T/2], positive = the ghost
+        /// reaches the meeting point after the live station passed it) at schedule entry
+        /// <paramref name="cycleIndex"/>: what step 5's approach skew must absorb. False for a
+        /// schedule without a locked station or an unresolved index.
+        /// </summary>
+        internal bool TryGetStationLeftoverSeconds(long cycleIndex, out double leftoverSeconds)
+        {
+            leftoverSeconds = double.NaN;
+            if (stationLock == null || cycleIndex < 0 || cycleIndex >= stationLeftovers.Count)
+                return false;
+            leftoverSeconds = stationLeftovers[(int)cycleIndex];
             return true;
         }
 
@@ -3074,10 +3553,12 @@ namespace Parsek
         {
             launchUT = double.NaN;
             cycleIndex = 0;
+            if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))
+                TryResolveFirstLaunchStrict(currentUT);
             if (double.IsNaN(FirstLaunchUT) || double.IsNaN(currentUT) || currentUT < FirstLaunchUT)
                 return false;
             while (launches[launches.Count - 1] <= currentUT)
-                if (!ExtendOnce())
+                if (!ExtendOnce(currentUT))
                     break;
             // Largest launch <= currentUT (binary search; the list is increasing).
             int lo = 0, hi = launches.Count - 1, idx = 0;
@@ -3116,12 +3597,14 @@ namespace Parsek
         /// </summary>
         internal double NextLaunchAfter(double currentUT)
         {
+            if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))
+                TryResolveFirstLaunchStrict(currentUT);
             if (double.IsNaN(FirstLaunchUT))
                 return double.NaN;
             if (double.IsNaN(currentUT) || currentUT < FirstLaunchUT)
                 return FirstLaunchUT;
             while (launches[launches.Count - 1] <= currentUT)
-                if (!ExtendOnce())
+                if (!ExtendOnce(currentUT))
                     break;
             // Smallest launch strictly > currentUT (binary search; the list is increasing). The UI
             // calls this every frame, so this must not be an O(cacheSize) scan as the cache grows

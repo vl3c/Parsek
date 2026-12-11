@@ -148,8 +148,34 @@ namespace Parsek
             out StationMeetingCandidate earliest)
         {
             earliest = default;
-            if (tree.BranchPoints == null || tree.BranchPoints.Count == 0)
+            List<StationMeetingCandidate> docks = FindForeignDocks(tree, memberWindows, committed);
+            if (docks.Count == 0)
                 return 0;
+            earliest = docks[0];
+            return docks.Count;
+        }
+
+        /// <summary>
+        /// Every Dock branch point inside the included member windows whose partner is outside
+        /// the mission, earliest first (ties by branch point id). A dock qualifies when its single
+        /// parent is a member, its target pid is set, the target is not the docking vessel
+        /// itself, no recording of the tree claims it (<see cref="MissionCrossTreeDock.FindSameTreeDockClaims"/>:
+        /// the mission's own launch line and every other own vessel that existed before the dock),
+        /// and no DEBRIS recording of the tree that existed before the dock carries the target pid
+        /// with a launch guid that does not conclusively differ (debris never claims a dock, so a
+        /// pid-only dock whose pid collides with the mission's own debris is ambiguous and fails
+        /// closed). Shared by the step-1 measurement and the step-3 dock constraint source. Pure
+        /// (the claim walk may write its own SameTreeDock summary line).
+        /// </summary>
+        internal static List<StationMeetingCandidate> FindForeignDocks(
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed)
+        {
+            var result = new List<StationMeetingCandidate>();
+            if (tree?.BranchPoints == null || tree.BranchPoints.Count == 0
+                || memberWindows == null || committed == null)
+                return result;
 
             // A tree with no Dock branch point never reaches the claim walk. A tree that has one may
             // repeat the walk's own SameTreeDock summary line when it finds claims: silencing it
@@ -158,14 +184,13 @@ namespace Parsek
             for (int b = 0; b < tree.BranchPoints.Count && !anyDock; b++)
                 anyDock = tree.BranchPoints[b] != null && tree.BranchPoints[b].Type == BranchPointType.Dock;
             if (!anyDock)
-                return 0;
+                return result;
 
             var claimedBranchPoints = new HashSet<string>(StringComparer.Ordinal);
             List<SameTreeDockClaim> claims = MissionCrossTreeDock.FindSameTreeDockClaims(tree);
             for (int i = 0; i < claims.Count; i++)
                 claimedBranchPoints.Add(claims[i].BranchPointId);
 
-            int count = 0;
             for (int b = 0; b < tree.BranchPoints.Count; b++)
             {
                 BranchPoint bp = tree.BranchPoints[b];
@@ -185,20 +210,48 @@ namespace Parsek
                         parent.RecordedVesselGuid, bp.TargetVesselGuid))
                     continue; // the docking vessel itself, never a partner
 
-                count++;
-                if (count > 1 && bp.UT >= earliest.UT)
+                string partnerGuid = ResolveDockPartnerGuid(tree, bp);
+                if (IsOwnDebrisTarget(tree, bp, partnerGuid))
                     continue;
-                earliest = new StationMeetingCandidate
+
+                result.Add(new StationMeetingCandidate
                 {
                     Origin = StationMeetingOrigin.DockBranchPoint,
                     StationPid = bp.TargetVesselPersistentId,
-                    StationGuid = ResolveDockPartnerGuid(tree, bp),
+                    StationGuid = partnerGuid,
                     Carrier = parent,
                     UT = bp.UT,
                     BranchPointId = bp.Id,
-                };
+                });
             }
-            return count;
+            result.Sort((a, c) =>
+            {
+                int cmp = a.UT.CompareTo(c.UT);
+                return cmp != 0 ? cmp : string.CompareOrdinal(a.BranchPointId, c.BranchPointId);
+            });
+            return result;
+        }
+
+        // A debris recording of the tree, existing before the dock, that carries the dock's
+        // target pid with a launch guid not conclusively differing from the partner's: the dock
+        // may be with the mission's own debris (or the pid collides with it), so it never names
+        // a foreign station.
+        private static bool IsOwnDebrisTarget(RecordingTree tree, BranchPoint bp, string partnerGuid)
+        {
+            if (tree.Recordings == null)
+                return false;
+            foreach (var rec in tree.Recordings.Values)
+            {
+                if (rec == null || !rec.IsDebris
+                    || rec.VesselPersistentId != bp.TargetVesselPersistentId)
+                    continue;
+                if (!(rec.StartUT < bp.UT - WindowEpsilonSeconds))
+                    continue;
+                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, partnerGuid))
+                    continue;
+                return true;
+            }
+            return false;
         }
 
         // The partner's launch guid: the branch point's stamped guid, else the merged child's when
@@ -324,6 +377,59 @@ namespace Parsek
             return FormatLine(
                 missionName, tree.Id, candidate, haveMeeting, meeting, match, constraintState,
                 phaseLocked, firstLaunchUT, offset, shift, residualAccepted, residualLive);
+        }
+
+        /// <summary>
+        /// The measurement line of a build whose station lock (step 3) already read the live
+        /// station: the same tokens as <see cref="Measure"/>, then the lock's own (state, source,
+        /// lead, tolerance, the accepted first launch's signed leftover, and whether no launch is
+        /// scheduled yet). <c>residualAccepted</c> is the residual the schedule accepted: with the
+        /// live bias when the lock holds, else the period-only one. Null when the mission meets no
+        /// foreign station. Writes and reads nothing live.
+        /// </summary>
+        internal static string MeasureFromLock(
+            string missionName,
+            RecordingTree tree,
+            in StationLockResult stationLock,
+            string constraintState,
+            bool phaseLocked,
+            double firstLaunchUT,
+            double spanStartUT,
+            MissionRelaunchSchedule schedule)
+        {
+            if (!stationLock.HaveCandidate || tree == null)
+                return null;
+            bool haveMeeting = stationLock.HaveMeeting && stationLock.LiveRead;
+            StationMeetingPoint meeting = stationLock.Meeting;
+            StationOrbitMatchResult match = stationLock.Match;
+            bool locked = stationLock.State == StationLockState.Locked;
+
+            double offset = firstLaunchUT - spanStartUT;
+            double shift = 0.0;
+            if (haveMeeting && schedule != null)
+                schedule.TryGetLaunchEventShiftSeconds(0, meeting.UT, out shift);
+            double residualAccepted = haveMeeting
+                ? FirstLaunchResidualSeconds(offset, shift, locked ? match.BiasSeconds : 0.0, match.PeriodSeconds)
+                : double.NaN;
+            double residualLive = haveMeeting
+                ? FirstLaunchResidualSeconds(offset, shift, match.BiasSeconds, match.PeriodSeconds)
+                : double.NaN;
+
+            double leftover = double.NaN;
+            if (schedule != null)
+                schedule.TryGetStationLeftoverSeconds(0, out leftover);
+            bool pending = schedule != null && schedule.IsPendingNoLaunch;
+
+            string line = FormatLine(
+                missionName, tree.Id, stationLock.Candidate, haveMeeting, meeting, match, constraintState,
+                phaseLocked, firstLaunchUT, offset, shift, residualAccepted, residualLive);
+            return line + StationPhaseLock.FormatLockTokens(stationLock) +
+                " leftover=" + Num(leftover, "F2") + "s" +
+                " noLaunchYet=" + (pending ? "True" : "False") +
+                (stationLock.State != StationLockState.Locked && !string.IsNullOrEmpty(stationLock.Reason)
+                    && stationLock.State != StationLockState.NotMatched
+                    ? " lockReason='" + stationLock.Reason + "'"
+                    : "");
         }
 
         internal static string FormatLine(
