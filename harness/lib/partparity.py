@@ -382,7 +382,8 @@ STATE_EXCLUSION_REASONS: Tuple[str, ...] = (
 # stateProof.actionResult and the two ghost routes' outcomes (design D.2, D.5).
 ACTION_RESULTS: Tuple[str, ...] = ("invoked", "missing", "threw", "refused")
 GHOST_OUTCOME_APPLIED = "applied"
-GHOST_OUTCOMES: Tuple[str, ...] = (GHOST_OUTCOME_APPLIED, "no-info", "pose-not-sampled", "not-reached")
+GHOST_OUTCOME_NO_INFO = "no-info"
+GHOST_OUTCOMES: Tuple[str, ...] = (GHOST_OUTCOME_APPLIED, GHOST_OUTCOME_NO_INFO, "pose-not-sampled", "not-reached")
 ROUTE_EVENT = "event"
 ROUTE_START = "start"
 # The flags and tags a state case writes (design D.3 to D.6).
@@ -391,6 +392,9 @@ FLAG_STATE_NOT_RECORDED = "state-not-recorded"
 FLAG_START_POSE_NOT_FIRST_FRAME = "start-pose-not-first-frame"
 FLAG_STATE_INVISIBLE = "state-invisible"
 FLAG_SUN_TRACKER_FIRST_FRAME_PREFIX = "sun-tracker-first-frame:"
+# Python only (design D.6, todo PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK): a lit case whose
+# route reads no-info where stock itself shows no light; report-only.
+FLAG_LIGHT_NOT_SHOWN_PREFIX = "light-not-shown:"
 TAG_STILL_TRACKING = "still-tracking"
 TAG_CANOPY_WOBBLE_PREFIX = "canopy-wobble:"
 TAG_CONTEXT_HIDDEN_PREFIX = "context-hidden:"
@@ -2443,12 +2447,20 @@ def fx_severity(key: str, value: float, real_length: float,
 
 # Keys the case judge writes into an entry it judges (never into a sidecar): the plume length
 # in nozzle diameters, whether the case is an orbit case, whether its rcs block fires more than
-# one nozzle, and whether both sides of the entry's route draw smoke in some view.
+# one nozzle, and whether both sides of the entry's route draw smoke (any envelope or core
+# pixel) in some view.
 FX_ENTRY_PLUME_DIAMETERS = "_plumeDiameters"
 FX_ENTRY_ORBIT = "_orbit"
 FX_ENTRY_MULTI_PUFF = "_multiPuff"
 FX_ENTRY_SMOKE_BOTH_SIDES = "_smokeBothSides"
 FX_ENTRY_SPARSE_EMITTER = "_sparseEmitter"
+# The orbit smoke rule (todos PARTPARITY-ORBIT-SMOKE-PUFF-NOISE, PARTPARITY-ORBIT-SRB-SMOKE-NOISE):
+# in vacuum a smoke trail is world-space puffs that the Krakensbane shear carries 130 to 160 m
+# off and that land in whichever view a sample catches, on the real side against itself too, so
+# no view of it says anything about the ghost. Where both sides of an orbit route draw smoke in
+# some view, that route's smoke entries are measured and reported (``FxEntryVerdict.unjudged``,
+# their would-be verdict shown), never judged; a side that draws no smoke in any view of the
+# route is still judged (missing or extra), as in the smoke-dropped control.
 # The sparse emitter phase rule (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE). A stock emitter below
 # one particle a frame emits on a fixed frame cycle, so which frame each nozzle's newest
 # particle belongs to is chance on both sides: the flame starts up to one frame of particle
@@ -2762,30 +2774,21 @@ def fx_cap_findings(entry: Dict, findings: Sequence[FxFinding], rcs_case: bool,
         if f.level == VERDICT_FAIL and not stands(f) else f for f in findings))
 
 
-def fx_orbit_smoke_placement(entry: Dict, f: FxFinding) -> bool:
-    """A finding of an orbit case's smoke entry where both sides draw smoke in some view of the
-    entry's route (``FX_ENTRY_SMOKE_BOTH_SIDES``) and this view shows less than FX_SMOKE_MIN_PX
-    on one side: in vacuum the trail's puffs land in whichever view the samples catch them
-    (PARTPARITY-ORBIT-SMOKE-PUFF-NOISE), so which view shows smoke, and the shape of the few puffs
-    a view caught, say nothing about the ghost. A side with no smoke in any view of the route
-    still reads missing or extra, and two full trails are judged on every measure."""
-    if entry.get("layer") != FX_LAYER_SMOKE or entry.get(FX_ENTRY_ORBIT) is not True             or entry.get(FX_ENTRY_SMOKE_BOTH_SIDES) is not True:
-        return False
-    cores = [_fx_count(entry.get(side), "corePx") for side in ("real", "ghost")]
-    return f.measure == "smoke" or min(cores) < FX_SMOKE_MIN_PX
+def fx_orbit_smoke_unjudged(entry: Dict) -> bool:
+    """An orbit case's smoke entry whose route draws smoke on both sides in some view
+    (``FX_ENTRY_SMOKE_BOTH_SIDES``): measured and reported, never judged (the orbit smoke
+    rule above)."""
+    return entry.get("layer") == FX_LAYER_SMOKE and entry.get(FX_ENTRY_ORBIT) is True \
+        and entry.get(FX_ENTRY_SMOKE_BOTH_SIDES) is True
 
 
 def fx_hold_noise_findings(entry: Dict, findings: Sequence[FxFinding],
                            rcs_case: bool) -> Tuple[FxFinding, ...]:
-    """The findings the picture's own noise explains, before the split-half rule: an orbit
-    smoke placement (``fx_orbit_smoke_placement``) is held at ``warn``; a warn on an extent
-    key a side gives against itself (``fx_self_noisy_extents``) is dropped."""
+    """The findings the picture's own noise explains, before the split-half rule: a warn on an
+    extent key a side gives against itself (``fx_self_noisy_extents``) is dropped."""
     out: List[FxFinding] = []
     noisy: Optional[FrozenSet[str]] = None
     for f in findings:
-        if fx_orbit_smoke_placement(entry, f):
-            out.append(replace(f, level=VERDICT_WARN, capped=True) if f.level == VERDICT_FAIL else f)
-            continue
         if f.level == VERDICT_WARN and f.key in FX_EXTENT_KEYS:
             if noisy is None:
                 noisy = fx_self_noisy_extents(entry, rcs_case)
@@ -2839,20 +2842,28 @@ class FxEntryVerdict:
     findings: Tuple[FxFinding, ...]
     reference: bool
     nulls: Tuple[str, ...] = ()
+    # Measured and reported, never judged (``fx_orbit_smoke_unjudged``): ``verdict`` is the
+    # would-be one, its findings uncapped, and the entry moves nothing.
+    unjudged: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"route": self.route, "view": self.view, "layer": self.layer,
-                "verdict": self.verdict, "reference": self.reference,
-                "reasons": [{"measure": f.measure, "level": f.level, "reason": f.reason,
-                             "capped": f.capped} for f in self.findings]}
+        out = {"route": self.route, "view": self.view, "layer": self.layer,
+               "verdict": self.verdict, "reference": self.reference,
+               "reasons": [{"measure": f.measure, "level": f.level, "reason": f.reason,
+                            "capped": f.capped} for f in self.findings]}
+        if self.unjudged:
+            out["unjudged"] = True
+        return out
 
 
 def judge_fx_entry(entry: Dict, rcs_case: bool, reference: bool = False,
                    unsettled: Collection[FxEntryKey] = ()) -> FxEntryVerdict:
     """One entry. The split-half rule (``fx_cap_findings``) decides which fails stand;
-    ``unsettled``: the unsettled entries of its case, if any."""
+    ``unsettled``: the unsettled entries of its case, if any. An orbit smoke entry the orbit
+    smoke rule leaves unjudged keeps its raw findings and reads its would-be verdict."""
     findings = tuple(fx_entry_findings(entry, rcs_case))
-    if not reference:  # a heat or light case's entries judge nothing
+    unjudged = not reference and fx_orbit_smoke_unjudged(entry)
+    if not reference and not unjudged:  # a heat or light case's entries judge nothing
         findings = fx_cap_findings(entry, findings, rcs_case,
                                    fx_entry_capped(fx_entry_key(entry), unsettled))
     verdict = VERDICT_PASS
@@ -2865,7 +2876,7 @@ def judge_fx_entry(entry: Dict, rcs_case: bool, reference: bool = False,
             verdict = f.level
     return FxEntryVerdict(str(entry.get("route")), str(entry.get("view")),
                           str(entry.get("layer")), verdict, findings, reference,
-                          fx_entry_nulls(entry, rcs_case))
+                          fx_entry_nulls(entry, rcs_case), unjudged)
 
 
 @dataclass(frozen=True)
@@ -2968,8 +2979,10 @@ def fx_flags(sidecar: Dict, unsettled: bool) -> Tuple[str, ...]:
         if not fx_real_effect(sidecar) and not fx_quiet_at_reached_state(sidecar):
             out.append(FLAG_FX_NO_REAL_EFFECT)
         orbit = fx_is_orbit_case(sidecar)
-        for e in fx_entries(sidecar):
-            weak = fx_weak_core_flag(e, orbit) if str(e.get("route")) in FX_JUDGED_ROUTES else None
+        for e in fx_annotate_entries(sidecar, fx_entries(sidecar)):
+            if str(e.get("route")) not in FX_JUDGED_ROUTES or fx_orbit_smoke_unjudged(e):
+                continue
+            weak = fx_weak_core_flag(e, orbit)
             if weak is not None and weak not in out:
                 out.append(weak)
     return tuple(out)
@@ -3050,7 +3063,7 @@ def fx_annotate_entries(sidecar: Dict, entries: Sequence[Dict]) -> List[Dict]:
     """Copies of a case's entries with what the judge reads from the case around them
     (``FX_ENTRY_*``): the orbit context, an rcs fan, the route's plume length in nozzle
     diameters on its axis view (the longest real side view of that route and layer), and
-    whether both sides of the route draw smoke (a core of FX_SMOKE_MIN_PX in some view)."""
+    whether both sides of the route draw smoke (any smoke pixel in some view)."""
     orbit = fx_is_orbit_case(sidecar)
     multi = fx_rcs_multi_puff(sidecar)
     longest: Dict[Tuple[str, str], float] = {}
@@ -3065,8 +3078,8 @@ def fx_annotate_entries(sidecar: Dict, entries: Sequence[Dict]) -> List[Dict]:
                 longest[(route, layer)] = length
         if layer == FX_LAYER_SMOKE:
             seen = smoke.setdefault(route, [False, False])
-            seen[0] = seen[0] or _fx_count(real, "corePx") >= FX_SMOKE_MIN_PX
-            seen[1] = seen[1] or _fx_count(ghost, "corePx") >= FX_SMOKE_MIN_PX
+            seen[0] = seen[0] or _fx_count(real, "envelopePx") > 0 or _fx_count(real, "corePx") > 0
+            seen[1] = seen[1] or _fx_count(ghost, "envelopePx") > 0 or _fx_count(ghost, "corePx") > 0
     out: List[Dict] = []
     for e in entries:
         route, layer = str(e.get("route")), str(e.get("layer"))
@@ -3118,7 +3131,8 @@ def judge_fx(sidecar: Dict) -> Optional[FxJudgement]:
     reported: List[Dict[str, Any]] = []
     judged = fx_annotate_entries(sidecar, [e for e in fx_entries(sidecar)
                                            if str(e.get("route")) in FX_JUDGED_ROUTES])
-    loose = fx_unsettled_entries(judged) if stochastic else {}
+    loose = fx_unsettled_entries([e for e in judged if not fx_orbit_smoke_unjudged(e)]) \
+        if stochastic else {}
     unsettled = [fx_reason(*key, why) for key, why in loose.items()]
     for e in judged:
         route = str(e.get("route"))
@@ -3139,7 +3153,7 @@ def judge_fx(sidecar: Dict) -> Optional[FxJudgement]:
         for route in FX_JUDGED_ROUTES:
             worst = VERDICT_PASS
             for j in entries:
-                if j.route != route:
+                if j.route != route or j.unjudged:
                     continue
                 reasons.extend(fx_reason(route, j.view, j.layer, f.reason) for f in j.findings)
                 if _RANK[j.verdict] > _RANK[worst]:
@@ -3161,7 +3175,7 @@ def judge_fx(sidecar: Dict) -> Optional[FxJudgement]:
             verdict = VERDICT_ERROR
     flags = fx_flags(sidecar, bool(unsettled))
     if stochastic and reference is None:
-        seen = {f.reason for j in entries for f in j.findings}
+        seen = {f.reason for j in entries if not j.unjudged for f in j.findings}
         flags += tuple(FLAG_OWNER_FLAGGED_PREFIX + r for r in OWNER_FLAGGED_REASONS if r in seen)
     if any(f.held_by == FLAG_FX_SPARSE_EMITTER_PHASE for j in entries for f in j.findings):
         flags += (FLAG_FX_SPARSE_EMITTER_PHASE,)
@@ -3712,13 +3726,186 @@ def _canopy_cap_applies(structure: Dict, cap: Optional[CanopyCap]) -> bool:
     return True
 
 
+# The noise a still cannot judge (design D.6, "Noise rules"; todos
+# PARTPARITY-SUN-TRACKER-RESIDUAL and PARTPARITY-SPIN-PHASE). Each one, with the canopy cap's
+# structural proof, leaves a route's PICTURE warn or fail unjudged (pass, the reason kept) only
+# when the route's structural diff is explained by the noise alone: no material, mesh,
+# rendered, missing or extra difference, and every transform difference of the kind the noise
+# makes. The owner's ruling (2026-12-11) is that instrument noise reads green, where the
+# canopy's airflow, a real pose the ghost only approximates, stays a warn. A missing or extra
+# rendered mesh still raises the route to fail after the cap.
+
+# PartParityStateRules.SunTrackerRemainingDeg: the still rule captures a sun tracker with at
+# most this much of its slew left, while the ghost's primes reach the aim.
+SUN_TRACKER_REMAINING_DEG = 0.85
+# The margin over the measured residual: the structure's own rotation tolerance, which an
+# entry must pass to be listed at all.
+SUN_TRACKER_ROTATION_MARGIN_DEG = STRUCTURE_ROTATION_TOLERANCE_DEG
+# The sidecar names no tracker pivot and no lever arm, so a turned renderer may move by the
+# chord of its own turn at this arm: the reach of the largest tracking panel or radiator from
+# its pivot, with margin (an assumption, not a measure).
+SUN_TRACKER_MAX_ARM_M = 10.0
+# A clean structure (no transform listed) explains a picture fail only when the measured
+# residual is at least this (CANOPY_MIN_TURN_DEG's reasoning).
+SUN_TRACKER_MIN_TURN_DEG = CANOPY_MIN_TURN_DEG
+REASON_SUN_TRACKER_RESIDUAL = "sun-tracker-residual:picture differences not judged"
+# The parts whose running loop spins while the state holds, and the transforms that spin, by
+# the part name the sidecar carries (lower case). A replayed spin is not phase-locked to the
+# live one by design, so a still catches the two at different angles. Names from the flights'
+# structure diffs (todos GHOST-SCANNER-STATE-NO-INFO, GHOST-GOLIATH-FAN-STATIC).
+SPIN_TRANSFORMS: Dict[str, Tuple[str, ...]] = {
+    "orbitalscanner": ("Scanner_Body",),
+    "turbofansize2": ("FanCone", "FanBlades"),
+}
+REASON_SPIN_PHASE = "spin-phase:picture differences not judged"
+
+
+@dataclass(frozen=True)
+class SunTrackerCap:
+    """What the sun tracker cap allows: renderer rotations up to ``bound_deg``, all turned as
+    one subtree; ``residual_deg`` is the measured |targetDeg - eventDeg|."""
+    bound_deg: float
+    residual_deg: float
+
+
+@dataclass(frozen=True)
+class SpinCap:
+    """What the spin cap allows: any turn of the renderers under ``transforms``, on the routes
+    in ``routes`` (those whose ghost runs the loop)."""
+    transforms: Tuple[str, ...]
+    routes: Tuple[str, ...]
+
+
+def _markers(sidecar: Dict) -> List[str]:
+    return [m for key in ("tags", "flags")
+            for m in (sidecar.get(key) if isinstance(sidecar.get(key), list) else [])
+            if isinstance(m, str)]
+
+
+def sun_tracker_cap_for(sidecar: Dict) -> Optional[SunTrackerCap]:
+    """The sun tracker cap of a state case, or None. It needs numeric
+    ``stateProof.sunTracker.targetDeg`` (the real pivot's angle from its neutral pose) and
+    ``eventDeg`` (the event ghost's) whose difference is at most SUN_TRACKER_REMAINING_DEG (the
+    still rule's capture), and no ``still-tracking`` marker (a capture at the cap, still
+    slewing). The bound is the residual plus SUN_TRACKER_ROTATION_MARGIN_DEG. The start ghost's
+    last angle is not recorded; its primes reach the same aim as the event ghost's (D.5), and
+    a start route that did not is refused by its own larger rotations."""
+    if not isinstance(sidecar, dict) or not is_state_case(sidecar.get("state")):
+        return None
+    if TAG_STILL_TRACKING in _markers(sidecar):
+        return None
+    proof = sidecar.get("stateProof") if isinstance(sidecar.get("stateProof"), dict) else {}
+    sun = proof.get("sunTracker") if isinstance(proof.get("sunTracker"), dict) else {}
+    target, event = _num(sun.get("targetDeg")), _num(sun.get("eventDeg"))
+    if target is None or event is None:
+        return None
+    residual = abs(target - event)
+    if residual > SUN_TRACKER_REMAINING_DEG:
+        return None
+    return SunTrackerCap(residual + SUN_TRACKER_ROTATION_MARGIN_DEG, residual)
+
+
+def spin_cap_for(sidecar: Dict) -> Optional[SpinCap]:
+    """The spin cap of a state or FX case of a SPIN_TRANSFORMS part, or None: the routes whose
+    ghost outcome is ``applied`` (the ghost runs the loop; a ghost that does not is the
+    ``state-not-modelled`` flag's finding, never this cap's)."""
+    if not isinstance(sidecar, dict) or not is_state_case(sidecar.get("state")):
+        return None
+    transforms = SPIN_TRANSFORMS.get(str(sidecar.get("part") or "").lower())
+    if not transforms:
+        return None
+    proof = sidecar.get("stateProof") if isinstance(sidecar.get("stateProof"), dict) else {}
+    routes = tuple(route for route, key in ((ROUTE_EVENT, "ghostEvent"), (ROUTE_START, "ghostStart"))
+                   if proof.get(key) == GHOST_OUTCOME_APPLIED)
+    return SpinCap(transforms, routes) if routes else None
+
+
+def _structure_transforms_only(structure: Any) -> Optional[List[Dict]]:
+    """The transform differences of a measured route structure that differs in nothing else
+    (no material, mesh, rendered, missing or extra rendered difference), else None. A route
+    whose structure was not measured (null ``transformDiffers``) is None too."""
+    if not isinstance(structure, dict):
+        return None
+    if _rendered_entries(structure.get("missingOnGhost")) or \
+            _rendered_entries(structure.get("extraOnGhost")):
+        return None
+    if structure.get("materialDiffers") or structure.get("meshDiffers") \
+            or structure.get("renderedDiffers"):
+        return None
+    raw = structure.get("transformDiffers")
+    if not isinstance(raw, list):
+        return None
+    return [t for t in raw if isinstance(t, dict)]
+
+
+def sun_tracker_position_allowance_m(rotation_deg: float, bound_deg: float) -> float:
+    """How far a renderer of a turned tracker may sit from its ghost: the position tolerance
+    plus the chord its own turn (plus the rotation tolerance, never over the bound) sweeps at
+    SUN_TRACKER_MAX_ARM_M."""
+    turn = min(abs(rotation_deg) + STRUCTURE_ROTATION_TOLERANCE_DEG, bound_deg)
+    return STRUCTURE_POSITION_TOLERANCE_M + 2.0 * SUN_TRACKER_MAX_ARM_M * math.sin(math.radians(turn) / 2.0)
+
+
+def _sun_tracker_cap_applies(structure: Any, cap: Optional[SunTrackerCap]) -> bool:
+    """True when the route's structural diff is the tracker's residual turn: nothing but
+    transform differences, each turned no further than the cap's bound, all by the same turn
+    within the rotation tolerance (one pivot subtree, a rigid turn), its scale inside the
+    tolerance and its position inside ``sun_tracker_position_allowance_m``; or no transform
+    differs and the measured residual is at least SUN_TRACKER_MIN_TURN_DEG."""
+    if cap is None:
+        return False
+    transforms = _structure_transforms_only(structure)
+    if transforms is None:
+        return False
+    if not transforms:
+        return cap.residual_deg >= SUN_TRACKER_MIN_TURN_DEG
+    rots = []
+    for t in transforms:
+        rot, pos, scl = (_num(t.get("rotationDeltaDeg")), _num(t.get("positionDeltaM")),
+                         _num(t.get("scaleDeltaPct")))
+        if rot is None or abs(rot) > cap.bound_deg:
+            return False
+        if pos is None or pos > sun_tracker_position_allowance_m(rot, cap.bound_deg):
+            return False
+        if scl is None or scl > STRUCTURE_SCALE_TOLERANCE_PCT:
+            return False
+        rots.append(abs(rot))
+    return max(rots) - min(rots) <= STRUCTURE_ROTATION_TOLERANCE_DEG
+
+
+def _spin_cap_applies(structure: Any, cap: Optional[SpinCap], route: Optional[str]) -> bool:
+    """True when the route's ghost runs the loop and its structural diff is the spin alone:
+    nothing but transform differences, at least one, each on a renderer under a spinning
+    transform (a segment of its key, as the canopy's), its scale inside the tolerance, and a
+    renderer that moved also turned (the spin carries a renderer anywhere on its circle, so the
+    turn and the move are not bounded; a move without a turn is no spin)."""
+    if cap is None or route not in cap.routes:
+        return False
+    transforms = _structure_transforms_only(structure)
+    if not transforms:
+        return False
+    for t in transforms:
+        if not any(is_canopy_renderer_key(t.get("key"), name) for name in cap.transforms):
+            return False
+        rot, pos, scl = (_num(t.get("rotationDeltaDeg")), _num(t.get("positionDeltaM")),
+                         _num(t.get("scaleDeltaPct")))
+        if rot is None or pos is None or scl is None or scl > STRUCTURE_SCALE_TOLERANCE_PCT:
+            return False
+        if pos > STRUCTURE_POSITION_TOLERANCE_M and abs(rot) <= STRUCTURE_ROTATION_TOLERANCE_DEG:
+            return False
+    return True
+
+
 def judge_route(views: Sequence[Dict], structure: Optional[Dict], tags: Sequence[str],
                 route: Optional[str] = None,
-                canopy: Optional[CanopyCap] = None) -> RouteJudgement:
-    """One route of a case: the worst view, the context-dependent / depth-mask caps (and,
-    on an air case, the canopy cap), raised to ``fail`` by a missing / extra RENDERED mesh
-    in ``structure``. ``route`` None is a stowed case (reasons carry no prefix); else every
-    reason is ``<route>:<reason>``."""
+                canopy: Optional[CanopyCap] = None,
+                sun: Optional[SunTrackerCap] = None,
+                spin: Optional[SpinCap] = None) -> RouteJudgement:
+    """One route of a case: the worst view, the context-dependent cap (and, on an air case,
+    the canopy cap), or the sun tracker residual or spin phase rule (a picture warn or fail
+    the noise explains reads ``pass``, its reason kept), raised to ``fail`` by a missing /
+    extra RENDERED mesh in ``structure``. ``route`` None is a stowed
+    case (reasons carry no prefix); else every reason is ``<route>:<reason>``."""
     judged = [judge_view(v) for v in views]
     max_px = max([j.shape_blob_px for j in judged], default=0)
     pcts = [j.shape_blob_pct for j in judged if j.shape_blob_pct is not None]
@@ -3738,6 +3925,12 @@ def judge_route(views: Sequence[Dict], structure: Optional[Dict], tags: Sequence
     elif verdict == VERDICT_FAIL and _canopy_cap_applies(structure, canopy):
         verdict = VERDICT_WARN
         reasons.append(REASON_CANOPY_AIRFLOW)
+    elif verdict in (VERDICT_WARN, VERDICT_FAIL) and _sun_tracker_cap_applies(structure, sun):
+        verdict = VERDICT_PASS
+        reasons.append(REASON_SUN_TRACKER_RESIDUAL)
+    elif verdict in (VERDICT_WARN, VERDICT_FAIL) and _spin_cap_applies(structure, spin, route):
+        verdict = VERDICT_PASS
+        reasons.append(REASON_SPIN_PHASE)
     missing = _rendered_entries(structure.get("missingOnGhost"))
     extra = _rendered_entries(structure.get("extraOnGhost"))
     if missing or extra:
@@ -3816,11 +4009,56 @@ def state_invisible(sidecar: Dict) -> bool:
     return True
 
 
+# The light families whose lit case can be one stock does not show (design D.6).
+LIGHT_FAMILIES: Tuple[str, ...] = ("light", "cabin-light")
+
+
+def light_not_shown_routes(sidecar: Dict) -> Tuple[str, ...]:
+    """The routes of a lit light case whose ghost reads ``no-info`` where stock itself shows no
+    light (todo PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK: the KV pods' ablator char owns the
+    window, a NoTunnel variant hides every emissive material, a ladder bay has no ``Light``):
+    a P6 light or cabin-light case (no ``fx`` block) that is ``state-invisible``, whose route
+    reads ``no-info``, and whose real part, lit, matches that light-less ghost in every view of
+    the route (no view at the fail line: a light stock draws shows as a colour fail against a
+    ghost without one). The ghost is right to carry no light info there, so the route's flags
+    are not applicable."""
+    if not isinstance(sidecar, dict) or not is_state_case(sidecar.get("state")) \
+            or fx_block(sidecar) is not None:
+        return ()
+    proof = sidecar.get("stateProof") if isinstance(sidecar.get("stateProof"), dict) else {}
+    if proof.get("family") not in LIGHT_FAMILIES or not state_invisible(sidecar):
+        return ()
+    views = [v for v in sidecar.get("views") or [] if isinstance(v, dict)]
+    out = []
+    for route, key, route_views in ((ROUTE_EVENT, "ghostEvent", views),
+                                    (ROUTE_START, "ghostStart", start_views(sidecar))):
+        if proof.get(key) != GHOST_OUTCOME_NO_INFO or not route_views:
+            continue
+        if all(judge_view(v).verdict != VERDICT_FAIL for v in route_views):
+            out.append(route)
+    return tuple(out)
+
+
+def not_applicable_state_flags(sidecar: Dict) -> FrozenSet[str]:
+    """The state flags a light stock does not show makes not applicable
+    (``light_not_shown_routes``): each such route's ``state-not-modelled:<route>:no-info``, and
+    on the start route ``start-pose-not-first-frame``, the same no-info read on its first
+    frame."""
+    out = set()
+    for route in light_not_shown_routes(sidecar):
+        out.add("%s%s:%s" % (FLAG_STATE_NOT_MODELLED_PREFIX, route, GHOST_OUTCOME_NO_INFO))
+        if route == ROUTE_START:
+            out.add(FLAG_START_POSE_NOT_FIRST_FRAME)
+    return frozenset(out)
+
+
 def state_flags(sidecar: Dict) -> Tuple[str, ...]:
     """Every state flag of a case, in a fixed order: the state flags among the C# side's
-    ``flags`` (written order), then the derived ones not already written, then
-    ``state-invisible`` when it holds. Tags (``still-tracking``, ``canopy-wobble:<deg>``,
-    ``context-hidden:<n>``, ``jettison-debris-hidden:<n>``) are not flags and stay out."""
+    ``flags`` (written order), then the derived ones not already written, less the ones
+    ``not_applicable_state_flags`` names, then ``light-not-shown:<route>`` per route that names
+    them, then ``state-invisible`` when it holds. Tags (``still-tracking``,
+    ``canopy-wobble:<deg>``, ``context-hidden:<n>``, ``jettison-debris-hidden:<n>``) are not
+    flags and stay out."""
     known = (FLAG_STATE_NOT_RECORDED, FLAG_START_POSE_NOT_FIRST_FRAME, FLAG_STATE_INVISIBLE)
     out: List[str] = []
     for f in sidecar.get("flags") or []:
@@ -3832,6 +4070,11 @@ def state_flags(sidecar: Dict) -> Tuple[str, ...]:
     for f in derived_state_flags(sidecar):
         if f not in out:
             out.append(f)
+    routes = light_not_shown_routes(sidecar)
+    if routes:
+        dropped = not_applicable_state_flags(sidecar)
+        out = [f for f in out if f not in dropped]
+        out.extend(FLAG_LIGHT_NOT_SHOWN_PREFIX + r for r in routes)
     if FLAG_STATE_INVISIBLE not in out and state_invisible(sidecar):
         out.append(FLAG_STATE_INVISIBLE)
     return tuple(out)
@@ -4390,10 +4633,11 @@ def judge_case(sidecar: Dict) -> CaseVerdict:
         verdict, reasons, worst = r.verdict, list(r.reasons), r.worst_view
         max_px, max_pct, max_color = r.max_shape_blob_px, r.max_shape_blob_pct, r.max_color_blob_px
     else:
-        cap = canopy_cap_for(sidecar)
-        ev = judge_route(views, sidecar.get("structure"), tags, ROUTE_EVENT, cap)
+        cap, sun, spin = canopy_cap_for(sidecar), sun_tracker_cap_for(sidecar), spin_cap_for(sidecar)
+        ev = judge_route(views, sidecar.get("structure"), tags, ROUTE_EVENT, cap, sun, spin)
         sv_views = start_views(sidecar)
-        st = judge_route(sv_views or [], sidecar.get("structureStart"), tags, ROUTE_START, cap)
+        st = judge_route(sv_views or [], sidecar.get("structureStart"), tags, ROUTE_START, cap,
+                         sun, spin)
         routes = (ev, st)
         worse = st if _RANK[st.verdict] > _RANK[ev.verdict] else ev
         verdict = worse.verdict
@@ -6169,7 +6413,8 @@ def parse_accepted(doc: Any) -> Tuple[List[AcceptedEntry], List[str]]:
 _ROUTE_PREFIX_RE = re.compile(r"^(event|start):(.*)$")
 _NUMERIC_REASON_RE = re.compile(r"^(shape-blob-px|shape-blob-pct|color-blob-px):([^=]+)=(-?[0-9.]+)$")
 _STRUCTURE_REASON_RE = re.compile(r"^(missing-rendered|extra-rendered):")
-_CAP_REASONS: Tuple[str, ...] = (REASON_CONTEXT_POSE, REASON_CANOPY_AIRFLOW)
+_CAP_REASONS: Tuple[str, ...] = (REASON_CONTEXT_POSE, REASON_CANOPY_AIRFLOW,
+                                 REASON_SUN_TRACKER_RESIDUAL, REASON_SPIN_PHASE)
 _FX_REASON_RE = re.compile(r"^((event|start):)?fx-[a-z]+(-[a-z]+)?:|^(missing|extra)-fx:")
 
 
@@ -6217,7 +6462,7 @@ def fx_fail_reasons(verdict: CaseVerdict) -> List[FailReason]:
         return []
     out: List[FailReason] = []
     for j in fx.entries:
-        if j.reference:
+        if j.reference or j.unjudged:
             continue
         for f in j.findings:
             if f.level == VERDICT_FAIL:
@@ -6236,7 +6481,8 @@ def fx_fail_reasons(verdict: CaseVerdict) -> List[FailReason]:
 def fail_reasons(verdict: CaseVerdict) -> List[FailReason]:
     """The reasons that hold a ``fail`` case at fail (empty for any other verdict): a
     numeric view reason over its fail line on a route no cap lowered (the context-pose
-    and canopy caps lower a whole route to warn), a missing / extra rendered mesh, a skin
+    and canopy caps lower a whole route to warn, the noise rules to pass), a missing / extra
+    rendered mesh, a skin
     mismatch, a state flag that raises to fail, and every fail-level FX finding beside
     them. A fail none of these explains yields one ``unexplained`` reason, so the gate
     fails closed."""
@@ -6410,7 +6656,10 @@ def fx_unmeasured(verdict: CaseVerdict) -> Tuple[str, ...]:
     entry with nothing drawn on either side (``fx_entry_empty``), ``null:...:<key>`` per value of
     a judged entry that was not measured (``fx_entry_nulls``), ``capped:...:<reason>`` per
     missing or extra effect the split-half rule holds at ``warn``, and each flag of a check that
-    did not run. One the baseline runs also show is the part's own effect."""
+    did not run. One the baseline runs also show is the part's own effect. An orbit smoke entry
+    the orbit smoke rule leaves unjudged says the same skipped / empty / null tokens it said
+    when it was judged (its findings are never capped), so the rule adds no token a committed
+    baseline lacks."""
     fx = verdict.fx
     if fx is None or verdict.verdict in (VERDICT_ERROR, VERDICT_REFERENCE):
         return ()
@@ -6532,7 +6781,8 @@ _CAPTURE_FAULT_PREFIXES: Tuple[str, ...] = ("exception-", "capture-error:")
 def qualitative_differences(sidecar: Dict) -> List[FailReason]:
     """Differences that red whatever the verdict (the rules above): hidden / drawn
     renderers of both routes and the ghost-not-built / state-not-* flags, written or
-    derived. Non-visual renderers are left out, as in the judge."""
+    derived, less the ones a light stock does not show makes not applicable
+    (``not_applicable_state_flags``). Non-visual renderers are left out, as in the judge."""
     out: List[FailReason] = []
     for key in ("structure", "structureStart"):
         structure = sidecar.get(key)
@@ -6547,8 +6797,9 @@ def qualitative_differences(sidecar: Dict) -> List[FailReason]:
                                   % (key, e.get("key"), real, ghost), group, None, False))
     flags = list(sidecar.get("flags") or [])
     flags += [f for f in derived_state_flags(sidecar) if f not in flags]
+    dropped = not_applicable_state_flags(sidecar)
     for f in flags:
-        if isinstance(f, str) and f.startswith(_GATED_FLAG_PREFIXES):
+        if isinstance(f, str) and f.startswith(_GATED_FLAG_PREFIXES) and f not in dropped:
             out.append(FailReason("flag:%s" % f, GROUP_FLAG_PREFIX + f, None, False))
     return out
 
@@ -6617,7 +6868,7 @@ def fx_capped_far(verdict: CaseVerdict, base: Dict, entries: Sequence[AcceptedEn
     out = []
     for j in verdict.fx.entries if verdict.fx is not None else ():
         for f in j.findings:
-            if not f.capped or j.reference:
+            if not f.capped or j.reference or j.unjudged:
                 continue
             noisy = any(e.noisy and e.covers(verdict.case_id, profile, view_key(j.view, j.route),
                                              GROUP_FX_PREFIX + f.measure) for e in entries)
