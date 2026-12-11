@@ -1544,6 +1544,21 @@ namespace Parsek
         {
             pose = default;
             failure = default;
+            if (UsesForeignAnchorBodyFixedFrames(recording, section))
+            {
+                // A foreign-anchored section (another mission's station, pid only) has no
+                // recording to compose against; its body-fixed frames are the recorded pose.
+                return TryResolveAbsoluteFramesPose(
+                    context,
+                    section.bodyFixedFrames,
+                    ut,
+                    sectionIndex,
+                    recording.RecordingId,
+                    section.startUT,
+                    section.endUT,
+                    out pose,
+                    out failure);
+            }
             if (!TryResolveRelativeSectionAnchorPose(
                     context,
                     recording,
@@ -1608,6 +1623,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a Relative section is resolved from its body-fixed frames because it is
+        /// foreign-anchored (<see cref="ForeignAnchorSection.IsForeignAnchored"/>) and carries
+        /// them. A foreign section without body-fixed frames keeps the anchor-id-missing failure.
+        /// </summary>
+        internal static bool UsesForeignAnchorBodyFixedFrames(Recording recording, TrackSection section)
+        {
+            return recording != null
+                && ForeignAnchorSection.IsForeignAnchored(section, recording.LoopAnchorVesselId)
+                && section.bodyFixedFrames != null
+                && section.bodyFixedFrames.Count > 0;
+        }
+
+        /// <summary>
         /// Resolves the parent anchor pose for a Relative section: handles the
         /// loop-anchor-mismatch / live-PID fall-through branch and the recorded
         /// anchor-trajectory branch. Returns the resolved <paramref name="parentPose"/>
@@ -1644,9 +1672,11 @@ namespace Parsek
                 // resolution in ProductionAnchorWorldFrameResolver) don't run
                 // through the engine dispatch. Fall through to the rejection
                 // path here so we don't compose against a non-loop live PID
-                // across loop iterations. Under the current invariants non-loop
-                // recordings never write section.anchorVesselId != 0u, so
-                // this guard only fires on the explicit mismatch.
+                // across loop iterations. A non-loop recording writes
+                // section.anchorVesselId != 0u only for a foreign-anchored section,
+                // which TryResolveRelativeSectionPose resolves from its body-fixed
+                // frames before reaching here, so this guard only fires on the
+                // explicit mismatch.
                 bool loopAnchorMismatch = recording.LoopAnchorVesselId != 0u
                     && section.anchorVesselId != 0u
                     && section.anchorVesselId != recording.LoopAnchorVesselId;

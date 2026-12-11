@@ -702,13 +702,22 @@ namespace Parsek
             return true;
         }
 
-        private static bool ShouldUseBodyFixedPrimaryForParentAnchoredDebris(
+        /// <summary>
+        /// True when a map state vector inside a Relative section is read from the section's
+        /// body-fixed frames: parent-anchored debris outside a loop-anchored chain, and a
+        /// foreign-anchored section (<see cref="ForeignAnchorSection.IsForeignAnchored"/>), whose
+        /// anchor is a live vessel outside the tree with no recording to resolve against.
+        /// </summary>
+        internal static bool ShouldUseBodyFixedPrimaryForParentAnchoredDebris(
             IPlaybackTrajectory traj,
             TrackSection section,
             double playbackUT)
         {
-            return section.referenceFrame == ReferenceFrame.Relative
-                && DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(traj)
+            if (section.referenceFrame != ReferenceFrame.Relative)
+                return false;
+            if (traj != null && ForeignAnchorSection.IsForeignAnchored(section, traj.LoopAnchorVesselId))
+                return true;
+            return DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(traj)
                 && !GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, playbackUT);
         }
 
@@ -719,6 +728,8 @@ namespace Parsek
             string anchorRecordingId = !string.IsNullOrWhiteSpace(section.anchorRecordingId)
                 ? section.anchorRecordingId.Trim()
                 : traj?.ParentAnchorRecordingId;
+            // A foreign-anchored section has no anchor recording, so it reports no anchor pid:
+            // non-loop map playback never names a live pid (grep-audit-non-loop-live-pid).
             if (string.IsNullOrWhiteSpace(anchorRecordingId))
                 return 0u;
 

@@ -161,6 +161,7 @@ class PerturbationKillTests(unittest.TestCase):
                       "recordings.structure.trees", "recordings.structure.committedTrees",
                       "recordings.structure.recordings", "recordings.structure.ghostChainNodes",
                       "recordings.structure.spawnedVessels",
+                      "recordings.structure.foreignAnchors",
                       "recordings.structure.terminalStates.Destroyed",
                       "recordings.structure.branchPoints.Undock",
                       "recordings.structure.vesselNames.Spawned One",
