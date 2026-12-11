@@ -1803,8 +1803,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MRW-5-rewatch-jump | operator | b2-lko-craft | b4_reentry | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-02 |
 | MRW-6-rewatch-jump-minmus | operator | minmus3-c1 | seam | Minmus | save, warp | - | LIVE-PROVEN 2026-12-02 |
 | MRW-7-rewatch-eva-past-placed-part | operator | gloops-airshow | seam | Kerbin | save, warp, physics-warp, scene-change | - | LIVE-PROVEN 2026-12-10 |
-| MRW-8-rewatch-next-ship | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-10, NEVER FLOWN |
-| MRW-9-rewatch-crash-next-ship | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, physics-warp, scene-change | - | AUTHORED 2026-12-10, NEVER FLOWN |
+| MRW-8-rewatch-next-ship | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, scene-change | - | FLOWN ONCE 2026-12-10 (2026-12-10_2344, I... |
+| MRW-9-rewatch-crash-next-ship | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, physics-warp, scene-change | - | FLOWN ONCE 2026-12-10 (2026-12-10_2349, P... |
 
 ### MS (1)
 

@@ -6,59 +6,76 @@ id = "MRW-8-rewatch-next-ship"
 # THE OLD SHIP THEN TURNS REAL BEHIND THE CAMERA AND CANNOT BE TOUCHED; THE REWATCH ENDS
 # ONLY WHEN NO MISSION SHIP IS LEFT FLYING.
 #
-# AUTHORED 2026-12-10 (branch `rewatch-lane`), NOT YET FLOWN. Todos REWATCH-WHOLE-MISSION-END
-# (design `docs/dev/design-mission-rewatch.md` 14, build step 5) and REWATCH-REAL-SHIPS-UNTOUCHABLE
+# AUTHORED 2026-12-10 (branch `rewatch-lane`). Todos REWATCH-WHOLE-MISSION-END (design
+# `docs/dev/design-mission-rewatch.md` 14, build step 5) and REWATCH-REAL-SHIPS-UNTOUCHABLE
 # (design 15, item 6: the `Rewatch op=probe check=part-menu-blocked` seam probe). The handoff
 # (`handoff/2026-12-10/rewatch-auto-switch`, build plan step 5) named this lane.
 #
-# HOST AND FLIGHT: ASR-2's (RF-1's act 1) verbatim on `gs1-two-stage-pad`, the GS1
-# Auto-Chute Booster hop: the crewed pod (`GS1 Auto-Chute Booster`, mk1pod + Mk16, Valentina)
-# and the probe-cored booster (`GS1 Auto-Chute Booster Probe`, probeCoreOcto2 + six Mk2-R: a
-# CONTROLLED, non-debris child of the decoupler split) separate at a ~700 m apoapsis; the pod
+# FLOWN ONCE, NOT GREEN: run `2026-12-10_2344` (build a9b123aa2, DLL verified) read INVALID
+# (driver-verdict-mismatch), mission OK. The next-ship half worked: `End approach` decided at
+# UT 116.8 (the pod's line ends at 122.8), `NextShip pick source=approach
+# step=CountdownThenJump why=same-body ... name="GS1 Auto-Chute Booster Probe"
+# targetEndUT=237.6`, the countdown 5 to 1 at 1x, `Step from=#0 to=#1 via=next-ship`,
+# `NextShip jump ... leadS=0.96 countedS=5.0 warpDrops=0`, the rekey. Then the probe replied
+# REJECTED `no-real-vessel ... loadedRealVessel=False` and steps 13 to 16 were skipped: the
+# pod never turned real, because ASR-2's hop is vertical and the pod came down ~3 m from the
+# pad, inside Parsek's 50 m pad exclusion circle, where a landed end is retired by design
+# (operator ruling 2026-09-23: `Spawn RETIRED for #0 (GS1 Auto-Chute Booster): flight ended
+# within KSC exclusion zone (pad) - no vessel lat=-0.0969 lon=-74.5574 terminal=Landed`).
+# RE-PINNED 2026-12-11, not yet re-flown: the hop now pitches over (below) so the pod lands
+# outside that circle, and the legs and windows follow the flight's own UTs.
+#
+# HOST AND FLIGHT: ASR-2's (RF-1's act 1) on `gs1-two-stage-pad`, the GS1 Auto-Chute Booster
+# hop, with ONE added mission param pair: `ascentPitchDeg = 80`, `ascentHeadingDeg = 90` (the
+# mission's opt-in pitch-over, `mlib.Gs1Params.ascent_pitch_deg`, pinned to "ASR-2's params
+# plus these two" by `Gs1PitchOverTests` in missions/lib/test_gs1_auto_chute_booster.py).
+# The first decision engages kRPC's native autopilot at 80 degrees east for the ~3.5 s burn
+# and the throttle cut releases it, so the stack coasts with ~20 m/s of horizontal speed:
+# both stages come down roughly 200 to 300 m east of the pad (outside the 50 m circle, well
+# inside the ~2.25 km physics bubble and the drone's load range) on the vertical hop's own
+# altitude profile. The crewed pod (`GS1 Auto-Chute Booster`, mk1pod + Mk16, Valentina) and
+# the probe-cored booster (`GS1 Auto-Chute Booster Probe`, probeCoreOcto2 + six Mk2-R: a
+# CONTROLLED, non-debris child of the decoupler split) separate near a ~700 m apoapsis; the pod
 # lands first and `siblingAirborneAtExit = true` ends the mission as soon as the booster is
-# OBSERVED still under canopy; ExitToSpaceCenter auto-merges the tree. The booster's line
-# then ends Destroyed with the quiet-end flag at its predicted touchdown (owner ruling Q14:
-# no explosion, no spawn), well after the pod's Landed end. No committed fixture carries a
+# OBSERVED still under canopy; ExitToSpaceCenter auto-merges the tree. The booster's line then
+# ends Destroyed with the quiet-end flag at its predicted touchdown (owner ruling Q14: no
+# explosion, no spawn), well after the pod's Landed end. No committed fixture carries a
 # launch save (design 11 item 11), so the mission is recorded in-run (autoRecordOnLaunch
 # writes the `parsek_rw_*` launch save), as on every MRW lane.
 #
-# WHY THIS FLIGHT AND NOT CA-1's. The handoff offered two flights on this host. CA-1's (the
-# pod destroyed on impact while the booster is still under canopy) gives the crash case S2
-# (`NextShip wait ... why=explosion-first`, then the pick from `source=far-watch-end`), but no
-# real vessel is ever loaded in its visit: the pod never spawns (Destroyed) and the booster
-# is watched to its tip, where the Ending already blocks its spawn; the part-menu probe would
-# read REJECTED `no-real-vessel`. ASR-2's flight gives S1 AND a guaranteed real vessel: the
-# camera leaves the pod 1 s before the pod's Landed end, so the pod's end spawn is an
-# unwatched member's and turns real beside the booster ghost the drone now rides (inside the
-# drone's load range: the hop stays within a few hundred metres of the pad). S2 needs its own
-# lane on CA-1's flight (a later MRW-9); S1 and S2 cannot share one flight on this host.
+# WHY THIS FLIGHT AND NOT CA-1's. CA-1's (the pod destroyed on impact while the booster is
+# still under canopy) gives the crash case S2, MRW-9, but no real vessel is ever loaded in
+# its visit. This flight gives S1 AND a real vessel: the camera leaves the pod 1 s before the
+# pod's Landed end, so the pod's end spawn is an unwatched member's and turns real near the
+# booster ghost the drone now rides. A committed fixture with a real ship parked by the pad
+# was the other way to give the probe a target (none exists for this host; it would have to
+# be built), and it would not prove the design's own case, the real ship the jump leaves
+# behind. S1 and S2 cannot share one flight on this host.
 #
-# THE TIMING (read off the host's flights, not measured on this lane yet). The root (the pod)
-# starts at the launch, about UT 26 (`rw.startUT`, the Rewatch start's own payload); the
-# separation at UT 30.9; the pod's touchdown at UT 119.0 on RF-1's reading run, so about
-# startUT + 93; the scene exit, and with it the pod line's end, a few game seconds later. The
-# legs below assume the pod's line ends between startUT + 90 and + 105. The booster at the
-# exit is a few hundred metres up under six Mk2-R canopies, so its predicted touchdown, its
-# line's end, is assumed between startUT + 145 and + 220.
-#
-#   Leg 1 (`${rw.startUT+70}`, warp allowed): the flight under warp, landing at 1x at least
-#     11 game s before the approach's decision point (podEnd - 6) and 8 s before its 3 s
-#     settle, so the seam's ladder is always below the approach's (MRW-2's margin argument:
-#     a WarpToUT target before the approach's own start is never clamped).
-#   Leg 2 (`${rw.startUT+115}`, maxRate 1): the approach's decision 6 s before the pod's end
-#     (`End approach: ... another ship may take the camera`: the booster's line outlives
-#     podEnd + 5, the pick's floor, so the approach aims at podEnd - 1), the pick, the 5 s
-#     count at 1x, the jump 1 s before podEnd, the rekey, the pod's end spawn behind the camera at podEnd, and at
-#     least 10 s of the booster under watch. It ends at least 20 s before the booster's own
-#     approach could start (boosterEnd - 8).
-#   The probe at about startUT + 115: the pod is real and loaded, the visit is Watching.
-#   Leg 3 (`${rw.startUT+300}`, maxRate 1): through the booster's end at 1x (a seam WarpToUT
-#     above 1x would fight the approach's step-down and the countdown's warp drop, MRW-2),
-#     the end countdown, the leave, the restore and the cold return; it completes in the
-#     Space Center, whose restored clock (the return point's, about the pod's end) runs at 1x
-#     to the target. The KSC half of the leg is the price of not knowing the booster's end
-#     before the first flight: tighten the target from that flight's `End approach:
-#     watched=<booster> ... endUT=` (flight_efficiency.py).
+# THE TIMING (the first flight's, vertical; the pitch-over keeps the altitude profile, so the
+# windows below allow a few seconds either way). The root (the pod) starts at the launch,
+# about UT 26 (`rw.startUT`, the Rewatch start's own payload); the pod's line ends Landed at
+# UT 122.8 (about startUT + 97), so the approach's decision is at 116.8 (end - 6, another
+# line outlives it) and its 3 s settle at 113.8; the jump at ~121.8; the booster's line ends
+# Destroyed quietly at UT 237.6, so its end countdown starts at 232.6 and that settle at 229.6.
+#   Leg 1 (`${rw.startUT+70}`, warp allowed): the flight under warp to ~UT 96, about 18 game s
+#     before the pod's settle, so the seam's ladder is always below the approach's (MRW-2's
+#     margin argument: a WarpToUT target before the approach's settle is never clamped).
+#   Leg 2 (`${rw.startUT+120}`, maxRate 1): the approach's decision, the pick, the 5 s count
+#     at 1x, the jump 1 s before the pod's end, the rekey, the pod's end spawn behind the
+#     camera, and ~20 s of the booster under watch (the spawned pod loads).
+#   The probe at about UT 146: the pod is real and loaded, the visit is Watching.
+#   Leg 3a (`${rw.startUT+175}`, warp allowed): the booster under canopy under warp to ~UT
+#     201, about 28 game s before its approach's settle (11 s for a booster end as early as
+#     the 220.0 the pins allow).
+#   Leg 3b (`${rw.startUT+240}`, maxRate 1): through the booster's end at 1x (a seam WarpToUT
+#     above 1x there would fight the approach's step-down and the countdown's warp drop:
+#     MRW-9's first flight), the end countdown, the leave, the restore and the cold return; it
+#     completes in the Space Center. The target (~UT 266) must stay past the flight's leave
+#     (~238, up to ~261 for the latest booster end the pins allow), or the step would complete
+#     inside the visit and the SaveGame after it would be refused; the Space Center's restored
+#     clock is the return point's (~UT 128, just after the exit), so its half of the leg (~135
+#     real s at 1x) is the price of the clock going back at the return.
 #
 # WHAT IT PROVES (design 14.1 rules 2 to 4, 14.2; design 15):
 #   1. S1. The pod's approach knows another line outlives it (`memberLines=` 2 or more,
@@ -71,8 +88,8 @@ id = "MRW-8-rewatch-next-ship"
 #      rekeyed ... to=<booster> via=jump`. No Ending starts at the pod's end, the far watch
 #      does not end there, and no `Next ship` countdown is dropped or retargeted.
 #   2. The unwatched ship turns real (design 15, owner D1): after the jump the pod's end spawn
-#      runs as in regular play (`Spawning vessel: "GS1 Auto-Chute Booster"`), and never before
-#      the jump.
+#      runs as in regular play (`Spawning vessel: "GS1 Auto-Chute Booster"`), never before the
+#      jump, and is not retired.
 #   3. The interaction lock on that real ship: `Rewatch op=probe check=part-menu-blocked` runs
 #      stock's own `SpawnPartActionWindow` on its root part; the `SelectPart` prefix refuses it
 #      (`Interaction refused surface=part-menu ... real vessels cannot be touched in a
@@ -80,47 +97,53 @@ id = "MRW-8-rewatch-next-ship"
 #      `lock=on listedBefore=false listedAfter=false blocked=true`.
 #   4. The whole mission's end: the booster's line ends Destroyed quietly (S12: a quiet
 #      Destroyed keeps the early countdown, no explosion wait), nothing else flies (the pod
-#      is real, no ghost: `NextShip none source=approach step=EndRewatch why=none-flying`),
-#      so the end countdown starts 5 s before the booster's end at 1x (`End approach: the
-#      watched line ends ... (ends-destroyed) ... Ending starts`), counts 5 to 1, and the
-#      visit leaves `reason=MissionEnded` with the restore verified and the cold return.
-#      `NextShip visit summary countdowns=1 jumps=1`.
-#   5. The save after the return equals the save before the entry (careerCompare mrw8-ref vs
+#      is real, no ghost: `NextShip none source=approach step=EndRewatch why=none-flying` on
+#      the booster's line), so the end countdown starts 5 s before the booster's end at 1x
+#      (`End approach: the watched line ends ... (ends-destroyed) ... Ending starts`), counts
+#      5 to 1, and the visit leaves `reason=MissionEnded` with the restore verified and the
+#      cold return. `NextShip visit summary countdowns=1 jumps=1`.
+#   5. No seam warp fights an approach: no `End approach: warp step-down begins` line at all.
+#   6. The save after the return equals the save before the entry (careerCompare mrw8-ref vs
 #      mrw8-after, gating; the pod the visit spawned is undone by the restore).
 #
 # NOT COVERED HERE (xUnit `MissionRewatchNextShipTests` only until a lane flies them): S2 /
-# S5 / S6 the crash path (CA-1's flight), the other-planet pick, the player's [ ] or pause
-# menu during the count, a Profile jump during the count, warp during the count, a target
-# gone at the jump. The crew hatch half of the lock (no seam op clicks a hatch) is xUnit and
-# the in-game `MissionRewatch` category, which no lane runs: an isolated test batch is greyed
-# in a rewatch (`isolatedTests=rewatch`), so it cannot run inside the visit.
+# S5 / S6 the crash path (MRW-9), the other-planet pick, the player's [ ] or pause menu
+# during the count, a Profile jump during the count, warp during the count, a target gone at
+# the jump. The crew hatch half of the lock (no seam op clicks a hatch) is xUnit and the
+# in-game `MissionRewatch` category, which no lane runs: an isolated test batch is greyed in
+# a rewatch (`isolatedTests=rewatch`), so it cannot run inside the visit.
 #
-# FIRST-FLIGHT RISKS: the pod's line end and the booster's end UT are estimates (see THE
-# TIMING); the booster must be a drawn ghost with a Profile line at the pick (a
-# CommittedProvisional recording with an open crash slot, as ASR-2 leaves it); the pod must
-# spawn loaded within the drone's range. A red on any of these is a reading, not a defect,
+# RE-FLIGHT RISKS: the pitch-over is new (no lane has flown it): where the pod comes down
+# (east of the pad on land is expected; a splashdown reads `ends-splashed` / `sit=SPLASHED`,
+# which the pins allow) and whether the separation and both chutes behave as on the vertical
+# hop (the mission's own rows say); the windows the pitch-over may shift (the pod's end 115.0
+# to 134.9, the booster's 220.0 to 259.9). A red on any of these is a reading, not a defect,
 # until the KSP.log says which.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
-#   1 reuse: ASR-2's flight and mission shell (gs1_auto_chute_booster) verbatim. Not folded
-#     into ASR-2 (nightly, a commit-shape lane whose run ends at the exit); a rewatch adds
-#     ~5 min of visit, which every MRW lane carries in its own operator spec.
-#   2 no idle waits: three explicit-UT WarpToUT legs keyed on the captured root start.
-#   3 minimal dwells: leg 1 warps the flight up to 11+ s before the decision; the 1x
-#     stretches are the decision, the count and ~10-20 s after the pod's end (leg 2), and
-#     the booster's end through the leave (leg 3); leg 3's Space Center half is the one
-#     known slack (see THE TIMING).
+#   1 reuse: ASR-2's flight and mission shell (gs1_auto_chute_booster), with the pitch-over
+#     the probe needs. Not folded into ASR-2 (nightly, a commit-shape lane whose run ends at
+#     the exit, and whose pad landing it pins); a rewatch adds ~6 min of visit, which every
+#     MRW lane carries in its own operator spec.
+#   2 no idle waits: four explicit-UT WarpToUT legs keyed on the captured root start, two of
+#     them at speed.
+#   3 minimal dwells: leg 1 warps the flight up to ~18 s before the pod's settle, leg 3a the
+#     booster's canopy descent up to ~28 s before its settle; the 1x stretches are the
+#     decision, the count and ~20 s after the pod's end (leg 2), and the booster's end
+#     through the leave (leg 3b); leg 3b's Space Center half (~135 s) is the one known slack
+#     (the clock goes back at the return; see THE TIMING).
 #   4/5 not applicable (no burn beyond the hop, no coast).
-#   6 fail fast: retry "none" (the hop is ASR-2's own, flown green; a red here is the
-#     rewatch's or a timing estimate's, and the log says which).
-#   7 tight windows: the pick, the five numbers, the jump lead, the rekey, the spawn, the
-#     probe pairing, the final none / Ending and the summary counts pinned; ids by
-#     backreference; recordings structure report-only.
+#   6 fail fast: retry "none" (a red here is the rewatch's, the pitch-over's or a timing
+#     estimate's, and the log says which).
+#   7 tight windows: the pod's end, the pick, the five numbers, the jump lead, the rekey, the
+#     spawn, the probe pairing, the booster's end, the final none / Ending and the summary
+#     counts pinned; ids by backreference (the booster's line by `line=`); recordings
+#     structure report-only.
 #   8 tier: operator by the calibration discipline until a p50 exists.
-#   9 flight_efficiency.py owed after the first green flight (leg 3's target first).
+#   9 flight_efficiency.py owed after the first green flight (leg 3b's target first).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch next ship (todos REWATCH-WHOLE-MISSION-END, REWATCH-REAL-SHIPS-UNTOUCHABLE; design-mission-rewatch.md 14 and 15) on ASR-2's GS1 hop (gs1-two-stage-pad): the pod lands first while the probe-cored booster is still under canopy, the exit auto-merges; at the Space Center Rewatch op=start follows the pod; 6 s before the pod's end at 1x the pick names the booster, 'Next: <ship>' counts 5 to 1, the camera jumps 1 s before the pod's end, the pod turns real behind it, op=probe check=part-menu-blocked finds that real pod's part menu blocked by the lock; the booster's quiet Destroyed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10, NOT YET FLOWN."
+description = "Mission Rewatch next ship (todos REWATCH-WHOLE-MISSION-END, REWATCH-REAL-SHIPS-UNTOUCHABLE; design-mission-rewatch.md 14 and 15) on ASR-2's GS1 hop (gs1-two-stage-pad) with the mission's pitch-over so the pod lands outside the 50 m pad circle: the pod lands first while the probe-cored booster is still under canopy, the exit auto-merges; at the Space Center Rewatch op=start follows the pod; 6 s before the pod's end at 1x the pick names the booster, 'Next: <ship>' counts 5 to 1, the camera jumps 1 s before the pod's end, the pod turns real behind it, op=probe check=part-menu-blocked finds that real pod's part menu blocked by the lock; the booster's quiet Destroyed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2344, INVALID: the next-ship jump worked, but the vertical hop's pod landed on the pad and was retired, so the probe found no real vessel), RE-PINNED 2026-12-11 with the pitch-over, not yet re-flown."
 instanceProfile = "stock-minimal"
 tags = ["MRW-8", "rewatch", "far-watch", "watch-mode", "next-ship", "interaction-lock",
         "staging", "controlled-child", "kerbin", "save-compare", "pending-flight"]
@@ -136,8 +159,8 @@ mission = "gs1_auto_chute_booster"
 
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: LoadGame 300 + mission 900 + ExitToSpaceCenter 120 + two SaveGame 240 +
-# Rewatch start 300 + WarpToUT 300 + 180 + probe 60 + WarpToUT 480 + the inert and default
-# steps (SetSetting x3, three status steps, FlushAndQuit) = about 3300; runtime 3600.
+# Rewatch start 300 + WarpToUT 300 + 180 + probe 60 + WarpToUT 120 + 420 + the inert and
+# default steps (SetSetting x3, three status steps, FlushAndQuit) = about 3300; runtime 3600.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -151,23 +174,30 @@ steps = [
   { cmd = "SaveGame",          args = { name = "mrw8-ref" },                               expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
-  # Leg 1: the flight under warp to at least 11 game s before the pod's decision point.
+  # Leg 1: the flight under warp to ~18 game s before the pod's approach settle (UT 113.8).
   { cmd = "WarpToUT",          args = { ut = "${rw.startUT+70}" },                         expect = "OK", budget = 300 },
-  # Leg 2: 1x through the pick, the count, the jump, the rekey and the pod's end spawn.
-  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+115}", maxRate = "1" },         expect = "OK", budget = 180 },
+  # Leg 2: 1x through the pick, the count, the jump, the rekey, the pod's end spawn and ~20 s
+  # of the booster under watch.
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+120}", maxRate = "1" },         expect = "OK", budget = 180 },
   # The lock on the pod that turned real behind the camera.
   { cmd = "Rewatch",           args = { op = "probe", check = "part-menu-blocked" }, label = "pm", expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
-  # Leg 3: 1x through the booster's end, the end countdown, the leave, the restore and the
-  # cold return; it completes in the Space Center.
-  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+300}", maxRate = "1" },         expect = "OK", budget = 480 },
+  # Leg 3a: the booster's canopy descent under warp to ~28 game s before its approach settle
+  # (UT 229.6 on the first flight): never inside the approach's step-down.
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+175}" },                        expect = "OK", budget = 120 },
+  # Leg 3b: 1x through the booster's end, the end countdown, the leave, the restore and the
+  # cold return; it completes in the Space Center (its restored clock is ~UT 128, the target
+  # ~266 stays past the flight's leave).
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+240}", maxRate = "1" },         expect = "OK", budget = 420 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   # Saving works again after the return, and this save is the comparison's candidate.
   { cmd = "SaveGame",          args = { name = "mrw8-after" },                             expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
 
-# ASR-2's (RF-1's) params verbatim.
+# ASR-2's (RF-1's) params verbatim plus the pitch-over (the last two keys): the pod lands
+# ~200-300 m east of the pad, outside the 50 m pad exclusion circle, so its end turns real in
+# the visit (flight 1's vertical pod landed ~3 m from the pad and was retired).
 [driver.missionParams]
 throttle = 1.0
 stagingApoapsisMeters = 700
@@ -184,6 +214,8 @@ descentTimeoutSeconds = 300
 siblingVesselName = "GS1 Auto-Chute Booster Probe"
 siblingAirborneAtExit = true
 siblingDownTimeoutSeconds = 240
+ascentPitchDeg = 80.0
+ascentHeadingDeg = 90.0
 
 [dimensionsCovered]
 
@@ -213,11 +245,13 @@ required = [
   "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[Rewatch\\] Interaction lock: part menus closed at rewatch-adopt open=[0-9]+ left=0",
-  # 1. The pod's line ends Landed, and another line outlives it: the approach aims 1 s before
-  #    the pod's end, so its decision comes 6 s before it.
-  "\\[Rewatch\\] End approach: watched=[0-9a-z_]+ line=[0-9a-z_]+ endUT=[0-9]+\\.[0-9] \\(ends-landed\\) tree=[0-9a-z_]+ stateVersion=[0-9]+ build=[0-9]+ memberLines=[2-9][0-9]*; another ship may take the camera: the next-ship decision at [0-9]+\\.[0-9]",
-  # The pick at the approach: the booster, on the same planet, not ending inside the count.
-  "\\[Rewatch\\] NextShip pick source=approach step=CountdownThenJump why=same-body from=([0-9a-z_]+) line=[0-9a-z_]+ lineEndUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] candidates=[2-9][0-9]* watched=[1-9][0-9]* debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=0 target=(?!\\1\\b)[0-9a-z_]+ name=\"GS1 Auto-Chute Booster Probe\" body=Kerbin distM=[0-9]+ targetEndUT=[0-9]+\\.[0-9] sameBody=true",
+  # 1. The pod's line ends Landed (122.8 on the first flight; Splashed allowed after the
+  #    pitch-over), and another line outlives it: the approach aims 1 s before the pod's end,
+  #    so its decision comes 6 s before it.
+  "\\[Rewatch\\] End approach: watched=[0-9a-z_]+ line=[0-9a-z_]+ endUT=(?:11[5-9]|12[0-9]|13[0-4])\\.[0-9] \\(ends-(?:landed|splashed)\\) tree=[0-9a-z_]+ stateVersion=[0-9]+ build=[0-9]+ memberLines=[2-9][0-9]*; another ship may take the camera: the next-ship decision at [0-9]+\\.[0-9]",
+  # The pick at the approach: the booster, on the same planet, not ending inside the count,
+  # its line ending ~115 s later (237.6 on the first flight).
+  "\\[Rewatch\\] NextShip pick source=approach step=CountdownThenJump why=same-body from=([0-9a-z_]+) line=[0-9a-z_]+ lineEndUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] candidates=[2-9][0-9]* watched=[1-9][0-9]* debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=0 target=(?!\\1\\b)[0-9a-z_]+ name=\"GS1 Auto-Chute Booster Probe\" body=Kerbin distM=[0-9]+ targetEndUT=2[2-5][0-9]\\.[0-9] sameBody=true",
   "\\[Rewatch\\] NextShip countdown start target=[0-9a-z_]+ from=[0-9a-z_]+ source=approach initialCountedS=0\\.[0-9] secondsToOldEnd=[5-6]\\.[0-9]",
   # Five numbers, one a second at 1x, then the hand-over through the far-watch step and the jump.
   "(?s)\\[Rewatch\\] NextShip countdown 5 target=[0-9a-z_]+ name=\"GS1 Auto-Chute Booster Probe\" \\([0-9.]+ s counted at 1x\\).*?\\[Rewatch\\] NextShip countdown 4 target=.*?\\[Rewatch\\] NextShip countdown 3 target=.*?\\[Rewatch\\] NextShip countdown 2 target=.*?\\[Rewatch\\] NextShip countdown 1 target=.*?\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=next-ship rec=[0-9a-z_]+.*?\\[Rewatch\\] NextShip jump target=",
@@ -232,9 +266,16 @@ required = [
   "(?s)\\[Rewatch\\] Interaction refused surface=part-menu part=[^\\n]+? pid=([0-9]+) vessel=\"[^\"\\n]+\" vesselPid=([0-9]+): real vessels cannot be touched in a rewatch.*?\\[TestCommands\\] rewatch probe check=PartMenuBlocked vesselPid=\\2 partPid=\\1 part=[^ \\n]+ lock=on listedBefore=false listedAfter=false blocked=true",
   # Still watching the booster after the jump.
   "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true",
-  # 4. The booster's end: nothing else flies, so the end countdown runs 5 s before its quiet
-  #    Destroyed end, at 1x.
-  "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] NextShip none source=approach step=EndRewatch why=none-flying from=\\1 line=[0-9a-z_]+ lineEndUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] candidates=[0-9]+ watched=[1-9][0-9]* debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=[0-9]+ body=Kerbin: the end countdown runs",
+  # 4. The booster's end: its line, read once the jump target is watched, ends Destroyed
+  #    quietly (237.6 on the first flight); the tail reads either wording (a drawn debris
+  #    line outliving it makes it the next-ship decision, which the pick then declines);
+  #    nothing else flies, so the end countdown runs at end - 5, at 1x. The final decision
+  #    is matched on the booster's LINE (`line=`), not on `from=`: a chain piece of the
+  #    booster may be the one watched then (MRW-9's booster was cut into a head and a
+  #    surface tail). Its why may be any of the three "no ship" words (whether the real pod
+  #    still has a row and what the debris rows are decide which; none of them is a jump).
+  "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] End approach: watched=\\1 line=[0-9a-z_]+ endUT=2[2-5][0-9]\\.[0-9] \\(ends-destroyed\\) tree=[0-9a-z_]+ stateVersion=[0-9]+ build=[0-9]+ memberLines=[2-9][0-9]*; (?:the countdown starts at|another ship may take the camera: the next-ship decision at) [0-9]+\\.[0-9]",
+  "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] End approach: watched=\\1 line=([0-9a-z_]+) .*?\\[Rewatch\\] NextShip none source=approach step=EndRewatch why=(?:none-flying|only-debris|no-other-vessel) from=[0-9a-z_]+ line=\\2 lineEndUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] candidates=[0-9]+ watched=[1-9][0-9]* debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=[0-9]+ body=Kerbin: the end countdown runs",
   "\\[Rewatch\\] End approach: the watched line ends at endUT=[0-9]+\\.[0-9] line=[0-9a-z_]+ watched=[0-9a-z_]+ \\(ends-destroyed\\); now=[0-9]+\\.[0-9], at 1x: Ending starts [45]\\.[0-9] s before the end",
   "\\[Rewatch\\] Ending reason=MissionEnded: time warp to 1x, then a 5 s countdown at 1x, then back to the Space Center",
   "(?s)\\[Rewatch\\] Ending countdown 5 \\([0-9.]+ s counted at 1x\\).*?\\[Rewatch\\] Ending countdown 4 \\(.*?\\[Rewatch\\] Ending countdown 3 \\(.*?\\[Rewatch\\] Ending countdown 2 \\(.*?\\[Rewatch\\] Ending countdown 1 \\(.*?\\[Rewatch\\] Ending countdown done: [5-9]\\.[0-9] s counted at 1x warpDrops=0; leaving reason=MissionEnded",
@@ -272,13 +313,17 @@ forbidden = [
   "\\[Rewatch\\] NextShip countdown: time warp to 1x from",
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Ending reason=.*?\\[Rewatch\\] NextShip rekeyed ",
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[FarWatch\\] rewatch far watch end reason=.*?\\[Rewatch\\] NextShip jump target=",
-  # The pod does not turn real before the camera has left it, and is never refused its spawn.
+  # The pod does not turn real before the camera has left it, and is never refused or
+  # retired (flight 1's vertical hop: retired inside the pad's 50 m circle).
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Spawner\\] Spawning vessel: \"GS1 Auto-Chute Booster\" .*?\\[Rewatch\\] NextShip jump target=",
   "Spawn refused for #[0-9]+ \\(GS1 Auto-Chute Booster\\) ",
+  "Spawn RETIRED for #[0-9]+ \\(GS1 Auto-Chute Booster\\)",
   # The booster's quiet Destroyed end spawns nothing.
   "\\[Spawner\\] Spawning vessel: \"GS1 Auto-Chute Booster Probe\"",
-  # The end countdown starts before the booster's end, at 1x: not overshot under warp, no
-  # warp dropped in Ending, and the far watch's end does not come before the last number.
+  # The end countdown starts before the booster's end, at 1x: no seam warp reaches into an
+  # approach (no step-down at all), not overshot under warp, no warp dropped in Ending, and
+  # the far watch's end does not come before the last number.
+  "\\[Rewatch\\] End approach: warp step-down begins ",
   "\\[Rewatch\\] End approach: the watched line ends [^\\n]*overshot",
   "\\[Rewatch\\] Ending: time warp to 1x from",
   "(?s)\\[Rewatch\\] NextShip rekeyed .*?\\[FarWatch\\] rewatch far watch end reason=.*?\\[Rewatch\\] Ending countdown 1 \\(",

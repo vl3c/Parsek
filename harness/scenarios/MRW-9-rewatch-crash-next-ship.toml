@@ -5,7 +5,22 @@ id = "MRW-9-rewatch-crash-next-ship"
 # WATCH LOOKS AT THE WRECK FOR 5 S, THEN A 5 S "NEXT: <SHIP>" COUNTDOWN RUNS AND THE
 # CAMERA JUMPS TO THE SHIP STILL FLYING; THE REWATCH ENDS ONLY AT THAT SHIP'S END.
 #
-# AUTHORED 2026-12-10 (branch `rewatch-lane`), NOT YET FLOWN. Todo REWATCH-WHOLE-MISSION-END
+# AUTHORED 2026-12-10 (branch `rewatch-lane`). FLOWN ONCE, NOT GREEN: run `2026-12-10_2349`
+# (build a9b123aa2, DLL verified) read PARSEK-FAIL on the expectations manifest alone (9
+# entries; every other verifier row green). The crash path itself behaved as designed:
+# `NextShip wait ... explosionUT=52.0`, the 5 s Destroyed hold, `NextShip pick
+# source=far-watch-end ... candidates=3 noGhost=1 ... targetEndUT=242.8 sameBody=true`, the jump
+# at UT 62.1 with `warpDrops=0`, the rekey, `NextShip none ... why=none-flying` at 237.8, the
+# leave `reason=MissionEnded` and the return. The nine reds were the lane's: (1) the booster's
+# line ends at UT 242.8 (ends-landed), not 395 to 449 as pinned, so leg 2's warp to UT 380 ran
+# straight into the booster's end approach (`warp step-down begins remainingS=150.4 ...
+# countdownAt=237.8`, `overshot at rateIndex=3 ... (warp held 3227 times on the way)`, then
+# `Ending: time warp to 1x from ...` and `warpDrops=8291`), the far watch's end came before the
+# last number, and the pick / end-approach UT windows missed; (2) the Destroyed hold line logs
+# one line BEFORE the approach's wait line, in the same frame; (3) the optimizer cut the
+# booster at UT 233.8 into a head and a surface tail, so `NextShip none ... from=` names the
+# tail piece, not the jump target. RE-PINNED 2026-12-11 from those facts (see THE TIMING and
+# the pins), not yet re-flown. Todo REWATCH-WHOLE-MISSION-END
 # (design `docs/dev/design-mission-rewatch.md` 14, rule 1 "A crash plays first" and rule 2;
 # scenario S2 of the handoff `handoff/2026-12-10/rewatch-auto-switch`, build plan step 5).
 # MRW-8 (the S1 lane on the same host) covers the approach's pick before a landed end; this
@@ -38,31 +53,40 @@ id = "MRW-9-rewatch-crash-next-ship"
 # (`NextShip wait ... why=explosion-first`); the watched completion fires the explosion and
 # the 5 s Destroyed hold (`Watch hold started for #<root>: 5s terminal=Destroyed`); the far
 # watch's end after the hold asks `DecideLineEnd` (`source=far-watch-end`), and the booster,
-# a drawn non-debris ghost whose line ends about 350 game s later, is the pick. No step steers
+# a drawn non-debris ghost whose line ends about 190 game s later, is the pick. No step steers
 # the camera: the root IS the ship that crashes. THE BOOSTER'S END IS NOT WITHIN THE COUNT:
-# the impact lands near UT 50 to 53 (CA-1: separation ~UT 31, handoff ~UT 52.9), the
-# booster's line ends at the Space Center exit right after `WarpToUT ut=401` (CA-1 committed
-# at UT 399.9 to 400.1 on that target's flights), so the booster outlives the wreck hold and
-# the count by more than 300 s and is never skipped as ending soon (`endsSoon=0` pinned).
+# the impact lands at UT 52.0 (the first flight's `explosionUT=52.0`; CA-1: separation ~UT 31,
+# handoff ~UT 52.9), and the booster's line ends Landed at UT 242.8 (the first flight; its
+# recording runs on to the exit after `WarpToUT ut=401`, but the line ends at the touchdown
+# plus the landed settle the optimizer keeps, cut into a head and a surface tail at UT 233.8),
+# so the booster outlives the wreck hold and the count by about 180 s and is never skipped as
+# ending soon (`endsSoon=0` pinned).
 #
-# THE TIMING (read off CA-1's flights, not measured on this lane yet). The root starts at the
-# launch, about UT 26 (`rw.startUT`, the Rewatch start's own payload); the impact, and with it
-# the root line's end, at about startUT + 24 to 27.
-#   Leg 1 (`${rw.startUT+60}`, maxRate 1): the flight at 1x (24 game s, not worth a warp that
+# THE TIMING (the first flight's, `2026-12-10_2349`). The root starts at the launch, about UT
+# 26 (`rw.startUT`, the Rewatch start's own payload); the impact, and with it the root line's
+# end, at UT 52.0; the jump at UT 62.1; the booster's line ends Landed at UT 242.8, so its end
+# countdown starts at 237.8 and the approach's 3 s settle at 234.8.
+#   Leg 1 (`${rw.startUT+60}`, maxRate 1): the flight at 1x (26 game s, not worth a warp that
 #     the approach would only step down again), the approach's wait at the explosion, the 5 s
 #     hold on the wreck, the far watch's end, the pick, the 5 s count at 1x (no warp to drop:
-#     `warpDrops=0`), the jump and the rekey: the impact + about 11 s; the leg ends at least
-#     20 s after it.
-#   Leg 2 (`ut=380` absolute, warp allowed): the booster's landed ghost under warp to at least
-#     15 game s before its end countdown's start (end - 5 >= 395) and 12 s before the
-#     approach's 3 s settle, so the seam's ladder is always below the approach's (MRW-2's
-#     margin argument: a WarpToUT target before the approach's own start is never clamped).
-#     The target is absolute because the booster's end is CA-1's absolute warp target, not a
-#     time after the launch.
-#   Leg 3 (`ut=440` absolute, maxRate 1): through the booster's end at 1x, the end countdown
-#     (no next ship: the root is gone), the leave, the restore and the cold return; it
-#     completes in the Space Center, whose restored clock (the return point's, a few seconds
-#     after the exit) runs at 1x to the target (about 30 s).
+#     `warpDrops=0`), the jump and the rekey: the impact + about 10 s; the leg ends about 24 s
+#     after the jump.
+#   Leg 2 (`ut=180` absolute, warp allowed): the booster under canopy under warp, ending at
+#     least 50 game s before the approach's settle (54.8 s on the first flight; still 22 s for
+#     a booster end as early as the 230.0 the pins allow). The approach steps a warp down one
+#     rung at a time from far ahead (from 100x it needs ~183 game s), so a seam WarpToUT that
+#     runs on into that span fights it: flight 1's leg 2 to UT 380 was held 3227 times and
+#     overshot the countdown's start. A target before the settle is never clamped (MRW-2's
+#     margin argument: the verb's rung at a remaining R is at most the approach's rung at R +
+#     the margin). Absolute, because the booster's end is an absolute time after CA-1's fixed
+#     launch, not a time after the root's start.
+#   Leg 3 (`ut=425` absolute, maxRate 1): from UT 180 through the booster's end at 1x (about
+#     63 real s), the end countdown (no next ship: the root is gone), the leave, the restore
+#     and the cold return; it completes in the Space Center, whose restored clock is the
+#     return point's (the Rewatch start, a few seconds after the exit at ~UT 400), at 1x to the
+#     target (about 20 s). The target stays past that clock so the step completes in a settled
+#     Space Center rather than on the return's first frame, and a 1x wait in flight never
+#     fights the approach or the Ending.
 #
 # WHAT IT PROVES (design 14.1 rules 1 to 4, 14.2):
 #   1. A crash plays first. The root's line reads no early end (`End approach: watched=<root>
@@ -81,9 +105,11 @@ id = "MRW-9-rewatch-crash-next-ship"
 #      source=far-watch-end` with `warpDrops=0`, `NextShip rekeyed ... to=<booster> via=jump`;
 #      the status after it follows the booster with a ghost watched.
 #   3. No ship left: the rewatch ends at the booster's Landed end with today's countdown:
-#      `End approach: watched=<booster> ... (ends-landed) ...; the countdown starts at`, the
-#      approach's decision finds nothing flying (`NextShip none source=approach
-#      step=EndRewatch why=none-flying from=<booster>`), Ending starts 5 s before the end at
+#      `End approach: watched=<booster> line=<L> ... (ends-landed) ...; the countdown starts
+#      at`, the approach's decision finds nothing flying (`NextShip none source=approach
+#      step=EndRewatch why=none-flying from=<the piece watched then> line=<L>`: the line, not
+#      the piece, because the booster's recording is cut into a head and a surface tail before
+#      its end and `from=` names the tail), Ending starts 5 s before the end at
 #      1x, counts 5 to 1, and the visit leaves `reason=MissionEnded` with the restore
 #      verified and the cold return. `NextShip visit summary countdowns=1 jumps=1`.
 #   4. No mission ship turns real in the visit (the upper stage is destroyed, the booster's
@@ -97,7 +123,10 @@ id = "MRW-9-rewatch-crash-next-ship"
 # hand-over asks for the visit's rewatch far watch, not a watched ghost, and enters the watch
 # afresh on the booster (`Step from=#-1 ...`). This lane forbids both refusal lines and keys
 # its pins on the design 14.2 tokens; the pick's `from=` and `line=`, the jump's
-# `oldLineEndUT=` / `leadS=` and the rekey's `from=` are read loosely. It is the live proof
+# `oldLineEndUT=` / `leadS=`, the rekey's `from=` and the final none's `from=` are read
+# loosely (a chain piece of the booster's line may stand in any of them); the booster's
+# identity after the jump is its Profile line (`line=`), captured from the first End approach
+# that watches the jump target. It is the live proof
 # that the far watch re-keys to the new ghost after that fresh entry (xUnit drives the
 # hand-over itself, not the far watch's follow).
 #
@@ -107,15 +136,12 @@ id = "MRW-9-rewatch-crash-next-ship"
 # a crash with no other ship (S7). No real vessel is loaded in this visit, so the part-menu
 # probe (MRW-8) has nothing to probe here.
 #
-# FIRST-FLIGHT RISKS: the impact's UT relative to the launch (leg 1 assumes it by startUT +
-# 30; a later impact would still be counting at the leg's end and leg 2's warp would be
-# dropped, `NextShip countdown: time warp to 1x from`, forbidden); the booster's line end (the
-# exit right after CA-1's warp, assumed 395.0 to 449.9 in the pins); the far watch's hold
-# expiry choosing a crash-debris child as the root's continuation instead of ending (then no
-# `source=far-watch-end` pick: the log says which); the pick's body read after the watch
-# exited (`why=same-body` pinned: the drone stays on Kerbin, `WatchedBodyName` reads the
-# drone's body). A red on any of these is a reading, not a defect, until the KSP.log says
-# which.
+# RE-FLIGHT RISKS (the first flight settled the impact UT, the far-watch-end pick and the
+# body read): the booster's line end moving outside 230.0 to 259.9 on another flight (the
+# pins; an end before ~200 would bring its approach into leg 2's warp again, which the
+# forbidden `overshot` / `Ending: time warp to 1x from` lines would name); the optimizer's cut
+# of the booster moving inside the settle window. A red on any of these is a reading, not a
+# defect, until the KSP.log says which.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: CA-1's flight and mission shell verbatim (params pinned to GS-1's by
@@ -126,23 +152,25 @@ id = "MRW-9-rewatch-crash-next-ship"
 #     other ends (ASR-2's flight), S2 a ship that crashes (CA-1's), so the two cannot share a
 #     flight on this host.
 #   2 no idle waits: three explicit-UT WarpToUT legs (the first keyed on the captured root
-#     start, the other two on CA-1's absolute warp target).
-#   3 minimal dwells: the 1x stretches are the 24 s flight to the impact, the hold, the count
-#     and ~10 s after the jump (leg 1), and the booster's end through the leave (leg 3); leg
-#     3's Space Center half (~30 s) is the known slack. CA-1's `ut=401` keeps its flown
-#     timing although the booster is down well before it; flight_efficiency.py may trim it
+#     start, the other two absolute: the booster's end after CA-1's fixed launch).
+#   3 minimal dwells: the 1x stretches are the 26 s flight to the impact, the hold, the count
+#     and ~24 s after the jump (leg 1), and the last ~63 game s of the booster through the
+#     leave (leg 3, from 54.8 s before the settle: the margin a later or earlier booster end
+#     needs); leg 3's Space Center half (~20 s) is the known slack. CA-1's `ut=401` keeps its
+#     flown timing although the booster is down by ~UT 243; flight_efficiency.py may trim it
 #     with legs 2 and 3 after the first green flight.
 #   4/5 not applicable (no burn beyond the hop, no coast).
 #   6 fail fast: retry "none" (the hop is CA-1's own, flown green; a red here is the
 #     rewatch's or a timing estimate's, and the log says which).
-#   7 tight windows: the wait, the hold, the pick (endsSoon=0, the booster's end window),
-#     the five numbers, the jump's source, the rekey, the final none / Ending and the
-#     summary counts pinned; ids by backreference; recordings structure report-only.
+#   7 tight windows: the wait, the hold, the pick (endsSoon=0, the booster's end window
+#     230.0 to 259.9 around the flown 242.8), the five numbers, the jump's source, the rekey,
+#     the final none / Ending and the summary counts pinned; ids by backreference (the
+#     booster's line by `line=`); recordings structure report-only.
 #   8 tier: operator by the calibration discipline until a p50 exists.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch after a crash with another ship flying (todo REWATCH-WHOLE-MISSION-END; design-mission-rewatch.md 14, S2) on CA-1's GS1 hop (gs1-two-stage-pad): the active upper stage is destroyed on impact while the probe-cored booster is still under canopy, the tree keeps recording the booster to the ground and the Space Center exit auto-merges it; Rewatch op=start follows the upper stage; the approach waits for the explosion (NextShip wait why=explosion-first), the 5 s Destroyed hold plays, the far watch's end picks the booster (NextShip pick source=far-watch-end), 'Next: <ship>' counts 5 to 1 at 1x and the camera jumps (source=far-watch-end) and rekeys; the booster's Landed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10, NOT YET FLOWN."
+description = "Mission Rewatch after a crash with another ship flying (todo REWATCH-WHOLE-MISSION-END; design-mission-rewatch.md 14, S2) on CA-1's GS1 hop (gs1-two-stage-pad): the active upper stage is destroyed on impact while the probe-cored booster is still under canopy, the tree keeps recording the booster to the ground and the Space Center exit auto-merges it; Rewatch op=start follows the upper stage; the approach waits for the explosion (NextShip wait why=explosion-first), the 5 s Destroyed hold plays, the far watch's end picks the booster (NextShip pick source=far-watch-end), 'Next: <ship>' counts 5 to 1 at 1x and the camera jumps (source=far-watch-end) and rekeys; the booster's Landed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2349, PARSEK-FAIL on the lane's own pins: the booster ends at UT 242.8, not ~400, so leg 2's warp fought its end approach), RE-PINNED 2026-12-11, not yet re-flown."
 instanceProfile = "stock-minimal"
 tags = ["MRW-9", "rewatch", "far-watch", "watch-mode", "next-ship", "crash", "destruction",
         "staging", "controlled-child", "kerbin", "save-compare", "pending-flight"]
@@ -158,8 +186,8 @@ mission = "gs1_auto_chute_booster"
 
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: LoadGame 300 + mission 900 + WarpToUT 540 + ExitToSpaceCenter 120 + two
-# SaveGame 240 + Rewatch start 300 + WarpToUT 180 + 300 + 300 + the inert and default steps
-# (SetSetting x3, three status steps, FlushAndQuit) = about 3400; runtime 3600.
+# SaveGame 240 + Rewatch start 300 + WarpToUT 180 + 180 + 300 + the inert and default steps
+# (SetSetting x3, three status steps, FlushAndQuit) = about 3300; runtime 3600.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -180,11 +208,12 @@ steps = [
   # Leg 1: 1x through the flight, the explosion, the wreck hold, the count, the jump, the rekey.
   { cmd = "WarpToUT",          args = { ut = "${rw.startUT+60}", maxRate = "1" },          expect = "OK", budget = 180 },
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
-  # Leg 2: the booster's landed ghost under warp to 15+ game s before its end countdown.
-  { cmd = "WarpToUT",          args = { ut = "380" },                                      expect = "OK", budget = 300 },
+  # Leg 2: the booster under canopy under warp, ending 50+ game s before its end approach's
+  # settle (the countdown at 237.8 on the first flight): never inside the approach's step-down.
+  { cmd = "WarpToUT",          args = { ut = "180" },                                      expect = "OK", budget = 180 },
   # Leg 3: 1x through the booster's end, the end countdown, the leave, the restore and the
-  # cold return; it completes in the Space Center.
-  { cmd = "WarpToUT",          args = { ut = "440", maxRate = "1" },                       expect = "OK", budget = 300 },
+  # cold return; it completes in the Space Center (restored clock ~UT 401-405).
+  { cmd = "WarpToUT",          args = { ut = "425", maxRate = "1" },                       expect = "OK", budget = 300 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   # Saving works again after the return, and this save is the comparison's candidate.
   { cmd = "SaveGame",          args = { name = "mrw9-after" },                             expect = "OK", budget = 120 },
@@ -246,12 +275,14 @@ required = [
   #    another line outlives it.
   "\\[Rewatch\\] End approach: watched=[0-9a-z_]+ line=[0-9a-z_]+ endUT=none \\(ends-destroyed-after-explosion\\) tree=[0-9a-z_]+ stateVersion=[0-9]+ build=[0-9]+ memberLines=[2-9][0-9]*; explosionUT=[0-9]+\\.[0-9]: the explosion plays first, the far watch's end after the wreck hold decides",
   "\\[Rewatch\\] NextShip wait source=approach step=WaitForExplosion why=explosion-first from=[0-9a-z_]+ line=[0-9a-z_]+ explosionUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9]: the explosion plays, the far watch's end after the wreck hold decides",
-  # The wait, then the watched completion's explosion and its 5 s Destroyed hold, then the
-  # far watch's end decides.
-  "(?s)\\[Rewatch\\] NextShip wait source=approach .*?Watch hold started for #[0-9]+: 5s terminal=Destroyed.*?\\[Rewatch\\] NextShip pick source=far-watch-end ",
-  # 2. The pick after the wreck: the booster, on the same planet, its line ending about 350 s
-  #    later (never skipped as ending inside the count).
-  "\\[Rewatch\\] NextShip pick source=far-watch-end step=CountdownThenJump why=same-body from=[^ \\n]+ line=[^ \\n]+ lineEndUT=(?:[0-9]+\\.[0-9]|none) now=[0-9]+\\.[0-9] candidates=[2-9][0-9]* watched=[0-9]+ debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=0 target=[0-9a-z_]+ name=\"GS1 Auto-Chute Booster Probe\" body=Kerbin distM=[0-9]+ targetEndUT=(?:39[5-9]|4[0-4][0-9])\\.[0-9] sameBody=true",
+  # The wait and the watched completion's explosion with its 5 s Destroyed hold, both in the
+  # visit and both before the far watch's end decides. The two are logged in the same frame,
+  # the hold line first (the first flight), so neither is ordered against the other.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] NextShip wait source=approach .*?\\[Rewatch\\] NextShip pick source=far-watch-end ",
+  "(?s)\\[Rewatch\\] Adopted drone=.*?Watch hold started for #[0-9]+: 5s terminal=Destroyed.*?\\[Rewatch\\] NextShip pick source=far-watch-end ",
+  # 2. The pick after the wreck: the booster, on the same planet, its line ending about 180 s
+  #    later (never skipped as ending inside the count; 242.8 on the first flight).
+  "\\[Rewatch\\] NextShip pick source=far-watch-end step=CountdownThenJump why=same-body from=[^ \\n]+ line=[^ \\n]+ lineEndUT=(?:[0-9]+\\.[0-9]|none) now=[0-9]+\\.[0-9] candidates=[2-9][0-9]* watched=[0-9]+ debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=0 target=[0-9a-z_]+ name=\"GS1 Auto-Chute Booster Probe\" body=Kerbin distM=[0-9]+ targetEndUT=2[3-5][0-9]\\.[0-9] sameBody=true",
   "\\[Rewatch\\] NextShip countdown start target=[0-9a-z_]+ from=[^ \\n]+ source=far-watch-end initialCountedS=0\\.0 secondsToOldEnd=none",
   # Five numbers, one a second at 1x, then the hand-over through the far-watch step and the jump.
   "(?s)\\[Rewatch\\] NextShip countdown 5 target=[0-9a-z_]+ name=\"GS1 Auto-Chute Booster Probe\" \\([0-9.]+ s counted at 1x\\).*?\\[Rewatch\\] NextShip countdown 4 target=.*?\\[Rewatch\\] NextShip countdown 3 target=.*?\\[Rewatch\\] NextShip countdown 2 target=.*?\\[Rewatch\\] NextShip countdown 1 target=.*?\\[Rewatch\\] Step from=#-?[0-9]+ to=#[0-9]+ via=next-ship rec=[0-9a-z_]+.*?\\[Rewatch\\] NextShip jump target=",
@@ -259,10 +290,15 @@ required = [
   # The far watch follows the booster.
   "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] NextShip rekeyed from=[^ \\n]+ to=\\1 via=jump realS=[0-9]+\\.[0-9]{2}",
   "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true",
-  # 3. The booster's Landed end: no later line, so today's countdown at end - 5; nothing else
-  #    flies (the upper stage has no ghost), so the end countdown runs at 1x.
-  "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] End approach: watched=\\1 line=[0-9a-z_]+ endUT=(?:39[5-9]|4[0-4][0-9])\\.[0-9] \\(ends-landed\\) tree=[0-9a-z_]+ stateVersion=[0-9]+ build=[0-9]+ memberLines=[2-9][0-9]*; the countdown starts at [0-9]+\\.[0-9]",
-  "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] NextShip none source=approach step=EndRewatch why=none-flying from=\\1 line=[0-9a-z_]+ lineEndUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] candidates=[0-9]+ watched=[1-9][0-9]* debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=[0-9]+ body=Kerbin: the end countdown runs",
+  # 3. The booster's Landed end (242.8 on the first flight). The tail reads either wording:
+  #    a drawn debris line that outlives it (the member lines count debris; the pick skips
+  #    it) makes it the next-ship decision at end - 6, else today's countdown at end - 5;
+  #    either way nothing else flies (the upper stage has no ghost), so the end countdown
+  #    runs at end - 5 at 1x.
+  "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] End approach: watched=\\1 line=[0-9a-z_]+ endUT=2[3-5][0-9]\\.[0-9] \\(ends-landed\\) tree=[0-9a-z_]+ stateVersion=[0-9]+ build=[0-9]+ memberLines=[2-9][0-9]*; (?:the countdown starts at|another ship may take the camera: the next-ship decision at) [0-9]+\\.[0-9]",
+  # The decision at the countdown's start is on the booster's line (its `from=` is whichever
+  # chain piece is watched then: the surface tail on the first flight).
+  "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[Rewatch\\] End approach: watched=\\1 line=([0-9a-z_]+) .*?\\[Rewatch\\] NextShip none source=approach step=EndRewatch why=none-flying from=[0-9a-z_]+ line=\\2 lineEndUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] candidates=[0-9]+ watched=[1-9][0-9]* debris=[0-9]+ noGhost=[0-9]+ noLineEnd=[0-9]+ endsSoon=[0-9]+ body=Kerbin: the end countdown runs",
   "\\[Rewatch\\] End approach: the watched line ends at endUT=[0-9]+\\.[0-9] line=[0-9a-z_]+ watched=[0-9a-z_]+ \\(ends-landed\\); now=[0-9]+\\.[0-9], at 1x: Ending starts [45]\\.[0-9] s before the end",
   "\\[Rewatch\\] Ending reason=MissionEnded: time warp to 1x, then a 5 s countdown at 1x, then back to the Space Center",
   "(?s)\\[Rewatch\\] Ending countdown 5 \\([0-9.]+ s counted at 1x\\).*?\\[Rewatch\\] Ending countdown 4 \\(.*?\\[Rewatch\\] Ending countdown 3 \\(.*?\\[Rewatch\\] Ending countdown 2 \\(.*?\\[Rewatch\\] Ending countdown 1 \\(.*?\\[Rewatch\\] Ending countdown done: [5-9]\\.[0-9] s counted at 1x warpDrops=0; leaving reason=MissionEnded",
@@ -315,8 +351,11 @@ forbidden = [
   # No mission ship turns real in this visit (the upper stage is destroyed; the booster's end
   # spawn falls inside the Ending, 11.16).
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Spawner\\] (?:Spawning vessel: |Vessel respawned).*?\\[Rewatch\\] Returned scene=",
-  # The end countdown starts before the booster's end, at 1x: not overshot under warp, no
-  # warp dropped in Ending, and the far watch's end does not come before the last number.
+  # The end countdown starts before the booster's end, at 1x: no seam warp reaches into an
+  # approach (no step-down at all: flight 1's leg 2 was held 3227 times), not overshot under
+  # warp, no warp dropped in Ending, and the far watch's end does not come before the last
+  # number.
+  "\\[Rewatch\\] End approach: warp step-down begins ",
   "\\[Rewatch\\] End approach: the watched line ends [^\\n]*overshot",
   "\\[Rewatch\\] Ending: time warp to 1x from",
   "(?s)\\[Rewatch\\] NextShip rekeyed .*?\\[FarWatch\\] rewatch far watch end reason=.*?\\[Rewatch\\] Ending countdown 1 \\(",

@@ -108,3 +108,24 @@ required = false
 type = "number"
 min = 0.0
 max = 1.0
+
+# THE OPT-IN PITCH-OVER (MRW-8). Absent = the vertical hop every other GS-1 lane flies
+# (no autopilot action at all). Set, the first decision engages kRPC's native
+# autopilot at this SURFACE pitch (degrees above the horizon) and ascentHeadingDeg for
+# the burn, and the throttle cut releases it, so the stack coasts with a horizontal
+# speed and both stages land a few hundred metres downrange: outside Parsek's 50 m KSC
+# pad exclusion circle (a landed end there is retired, never spawned), inside the
+# ~2.25 km physics bubble. The floor keeps it a hop: below ~70 deg the horizontal leg
+# would start to carry the booster toward the bubble's edge.
+[params.ascentPitchDeg]
+required = false
+type = "float"
+min = 70.0
+max = 90.0
+
+# The pitch-over's compass heading (degrees; 90 = east). Read only with ascentPitchDeg.
+[params.ascentHeadingDeg]
+required = false
+type = "float"
+min = 0.0
+max = 360.0
