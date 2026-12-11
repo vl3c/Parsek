@@ -126,6 +126,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost's parachute no longer stays open when watching jumps back before the deploy;**
+  it folds away like the real chute. (PARTPARITY-STOWED-CANOPY-RENDERED)
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**
   later at earlier dates; they come back as recorded. (REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE)
 - **After going back in time, a replayed ground-science station works again** with its progress,

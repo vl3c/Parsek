@@ -743,17 +743,41 @@ namespace Parsek.TestCommands
             PartParityStateRun run = wc.State;
             uint pid = wc.Real.rootPart.persistentId;
             float now = Time.realtimeSinceStartup;
-            if (wc.Ghost != null) { PrimeVisible(wc, wc.Ghost); run.GhostEvent = GhostOutcome(wc, wc.Ghost.State, pid); }
+            if (wc.Ghost != null)
+            {
+                PrimeVisible(wc, wc.Ghost);
+                run.GhostEvent = GhostOutcome(wc, wc.Ghost.State, pid);
+                LogRcsGhostNozzles(wc, "event", wc.Ghost.State, pid);
+            }
             if (run.StartGhost != null)
             {
                 PrimeVisible(wc, run.StartGhost);
                 run.GhostStart = GhostOutcome(wc, run.StartGhost.State, pid);
+                LogRcsGhostNozzles(wc, "start", run.StartGhost.State, pid);
                 // P6 read it under the hidden prime, which stops every FX system: the frame a
                 // player sees first is this one.
                 run.StartFirstFrameAtTarget = run.GhostStart == PartParityStateRules.GhostApplied;
             }
             if (fx.BrokenGhost != null) { PrimeVisible(wc, fx.BrokenGhost); ParsekLog.Verbose(Tag, $"case {wc.CaseId}: broken ghost primed"); }
             fx.LastPrimeRealtime = now;
+        }
+
+        /// <summary>An rcs case's ghost nozzles on one route after its prime, beside the nozzles stock
+        /// fired (todo GHOST-RCS-ANGLED-PUFF-DIRECTION): the mask the route replayed, the nozzles it
+        /// draws and the one power they share.</summary>
+        private static void LogRcsGhostNozzles(WaveCase wc, string route, GhostPlaybackState state, uint pid)
+        {
+            PartParityFxRun fx = wc.Fx;
+            if (fx?.Option == null || fx.Option.Family != PartParityFxRules.FamilyRcs || state?.rcsInfos == null) return;
+            ulong key = FlightRecorder.EncodeEngineKey(pid, fx.Option.RecorderKeyIndex);
+            if (!state.rcsInfos.TryGetValue(key, out RcsGhostInfo info) || info == null) return;
+            int drawn = GhostPlaybackLogic.ResolveRcsDrawnNozzleMask(info);
+            float nozzlePower = drawn < 0
+                ? GhostEngineFxPower.RcsNozzlePower(info.currentPower, info.recordedNozzles, info.activeNozzles)
+                : GhostEngineFxPower.RcsLitNozzlePower(info.currentPower, info.recordedNozzles, info.activeNozzles,
+                    GhostEngineFxPower.CountRcsNozzles(drawn));
+            ParsekLog.Info(Tag, $"case {wc.CaseId}: " + PartParityFxRules.FormatRcsGhostNozzles(route, info.nozzleMask,
+                info.maskUsable, info.mappedNozzleMask, drawn, info.currentPower, nozzlePower, fx.RcsFired));
         }
 
         /// <summary>One ghost: the body name, altitude and ground speed (the smoke fade's and the

@@ -573,6 +573,28 @@ namespace Parsek.Tests
                 PartParityFxRules.FormatRcsKnownDifference(0, 4, double.NaN));
         }
 
+        [Fact]
+        public void TheRcsGhostNozzleLine_NamesWhatTheRouteDrawsAgainstWhatStockFired()
+        {
+            // A usable mask that draws exactly the fired nozzles.
+            Assert.Equal(
+                "RCS ghost route=event mask=0x3 usable=true mapped=0xF drawn=0x3 lit=2 recorded=0.222 " +
+                "nozzlePower=1.000 fired=[0,1] firedNotDrawn=[] drawnNotFired=[]",
+                PartParityFxRules.FormatRcsGhostNozzles("event", 0x3, true, 0xF, 0x3, 0.2222, 1.0, new[] { 0, 1 }));
+            // A fired nozzle past the built puffs, and a transient bit still lit in the mask.
+            Assert.Equal(
+                "RCS ghost route=start mask=0x26 usable=true mapped=0xF drawn=0x6 lit=2 recorded=0.300 " +
+                "nozzlePower=0.750 fired=[1,5] firedNotDrawn=[5] drawnNotFired=[2]",
+                PartParityFxRules.FormatRcsGhostNozzles("start", 0x26, true, 0xF, 0x6, 0.3, 0.75, new[] { 1, 5 }));
+            // No mask: every built puff draws.
+            Assert.Equal(
+                "RCS ghost route=event mask=none usable=false mapped=0x7 drawn=all lit=3 recorded=0.500 " +
+                "nozzlePower=0.500 fired=[0] firedNotDrawn=[] drawnNotFired=[1,2]",
+                PartParityFxRules.FormatRcsGhostNozzles("event", -1, false, 0x7, -1, 0.5, 0.5, new[] { 0 }));
+            Assert.Contains("fired=[] firedNotDrawn=[] drawnNotFired=[]",
+                PartParityFxRules.FormatRcsGhostNozzles(null, -1, false, 0, -1, 0.0, 0.0, null));
+        }
+
         // ----- plateau and layers -----
 
         [Fact]
