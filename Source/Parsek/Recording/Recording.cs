@@ -61,6 +61,10 @@ namespace Parsek
         public double LoopStartUT = double.NaN;  // NaN = use StartUT (loop entire recording)
         public double LoopEndUT = double.NaN;    // NaN = use EndUT (loop entire recording)
         public uint LoopAnchorVesselId;  // Anchor vessel for relative loop playback (0 = no anchor, use absolute positioning)
+        // Live vessels outside this recording's tree that the active recorder anchored a
+        // Relative section to (pid + launch guid + name + first use); null = none. Saved as the
+        // optional FOREIGN_ANCHOR child nodes (ForeignAnchors), written only when present.
+        internal List<ForeignAnchorRecord> ForeignAnchors;
         public string LoopAnchorBodyName;  // Body the anchor was on when loop was configured (null = not set)
 
         // UI grouping tags (e.g. "Synthetic", "Part Showcase") — multi-group membership
@@ -1426,6 +1430,11 @@ namespace Parsek
                 ? new List<DeltaVSnapshot>(source.DeltaVSnapshots)
                 : null;
             ScienceDataMoves = ScienceDataMoveList.Copy(source.ScienceDataMoves);
+            // The foreign anchors name the pids the copied track sections carry.
+            // Value-type entries: a new list is an independent copy (empty -> null, as the codec reads it).
+            ForeignAnchors = source.ForeignAnchors != null && source.ForeignAnchors.Count > 0
+                ? new List<ForeignAnchorRecord>(source.ForeignAnchors)
+                : null;
             // WARNING: this copies the resolved FLAG but NOT the CrewEndStates dictionary
             // (only DeepClone carries both). Today's callers copy from sources whose end
             // states are still unresolved, so nothing is transferred; a future consumer

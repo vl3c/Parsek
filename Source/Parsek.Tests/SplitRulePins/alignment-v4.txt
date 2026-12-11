@@ -1,4 +1,19 @@
 ## organized version-4 fixtures
+# harness/fixtures/saves/bdock-relative-recorded edges=9 on-row=5
+line 55111233ca554938af70def7a82db7a5/0f8785cf88b243c19926960b837600e3 rows=5 span=[390.1,8855.6]
+  edge 391.0 Prelaunch > Ascent miss
+  edge 567.2 Ascent > Circularization row
+  edge 690.8 Circularization > Orbit row
+  edge 7708.7 Orbit > Rendezvous miss
+  edge 8851.5 Rendezvous > Docked row
+  edge 8854.7 Docked > Orbit row
+line 55111233ca554938af70def7a82db7a5/58843aab1d2840c8be688ad14fa88e58 rows=1 span=[691.3,8855.6]
+line 55111233ca554938af70def7a82db7a5/de0a6f3aae1f4aefbb14d60fa6be0c1b rows=1 span=[8854.7,8855.6]
+line f8090c31dc494aea98986fbf195f9078/824f7497dd4e4f20b65de63c211f1fd7 rows=2 span=[27.3,386.6]
+  edge 28.2 Prelaunch > Ascent miss
+  edge 196.1 Ascent > Circularization row
+  edge 380.3 Circularization > Orbit miss
+line f8090c31dc494aea98986fbf195f9078/bad23dd253c74990965188498a2bd633 rows=1 span=[381.2,386.0]
 # harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
 line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
   edge 36.8 Prelaunch > Ascent miss

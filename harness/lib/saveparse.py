@@ -457,6 +457,12 @@ class RecordingRow:
     terminal_predicted: bool = False
     quiet_end: bool = False
     terminal_orbit_body: str = ""
+    # The recording's FOREIGN_ANCHOR children (RecordingTreeRecordCodec via
+    # ForeignAnchorList.Serialize, looped station dock step 4): one per live vessel
+    # outside the tree the active recorder anchored a Relative section to, by its
+    # non-zero `pid` (a node with no readable non-zero pid is skipped, as the C#
+    # reader skips it). Empty on every recording made before step 4.
+    foreign_anchor_pids: Tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -863,7 +869,21 @@ def _parse_recording(node: SfsNode) -> RecordingRow:
         terminal_predicted=_parse_bool(node.value("terminalPredicted"), default=False),
         quiet_end=_parse_bool(node.value("quietEnd"), default=False),
         terminal_orbit_body=node.value("tOrbBody") or "",
+        foreign_anchor_pids=_parse_foreign_anchor_pids(node),
     )
+
+
+# The child node a recording writes per foreign anchor (ForeignAnchorList.NodeName).
+FOREIGN_ANCHOR_NODE = "FOREIGN_ANCHOR"
+
+
+def _parse_foreign_anchor_pids(node: SfsNode) -> Tuple[int, ...]:
+    pids: List[int] = []
+    for child in node.nodes_named(FOREIGN_ANCHOR_NODE):
+        pid = _parse_int(child.value("pid"))
+        if pid:
+            pids.append(pid)
+    return tuple(pids)
 
 
 # FLIGHTSTATE vessel types the `vesselNames` census leaves out: the host save's
@@ -1721,6 +1741,10 @@ def observed_structure_facets(snapshot: Optional[ParsekSaveSnapshot]) -> Dict[st
                 "spaceObjectParts": space_object_part_counts(snapshot),
                 # Vessels per seated kerbal (crew_aboard_counts).
                 "crewAboard": crew_aboard_counts(snapshot),
+                # FOREIGN_ANCHOR entries over the census rows: the live vessels
+                # outside a tree its active recorder anchored a Relative section to
+                # (another mission's station, looped station dock step 4).
+                "foreignAnchors": sum(len(r.foreign_anchor_pids) for r in census_recs),
             },
             # Gate 12: the recorded-POINTS distribution, sibling of `structure`
             # and independently armable. Recorded UNCONDITIONALLY, which is how
@@ -1762,10 +1786,12 @@ STRUCTURE_BLOCK = "structure"  # nested under [expectations.recordings]
 STRUCTURE_BLOCK_KEYS: Tuple[str, ...] = (
     GATING_KEY, "trees", "committedTrees", "recordings",
     "terminalStates", "branchPoints", "ghostChainNodes", "spawnedVessels",
-    "vesselNames", "recordingNames", "spaceObjectParts", "crewAboard")
+    "vesselNames", "recordingNames", "spaceObjectParts", "crewAboard",
+    "foreignAnchors")
 # The structure block's scalar (single-window) facets.
 STRUCTURE_SCALAR_KEYS: Tuple[str, ...] = (
-    "trees", "committedTrees", "recordings", "ghostChainNodes", "spawnedVessels")
+    "trees", "committedTrees", "recordings", "ghostChainNodes", "spawnedVessels",
+    "foreignAnchors")
 # The structure block's free-form name censuses ({ "<name>" = <window> }).
 STRUCTURE_NAME_CENSUS_KEYS: Tuple[str, ...] = (
     "vesselNames", "recordingNames", "spaceObjectParts", "crewAboard")

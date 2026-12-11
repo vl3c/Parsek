@@ -237,6 +237,9 @@ namespace Parsek
             // Science data moves (additive; no node when the list is empty)
             ScienceDataMoveCodec.Serialize(recNode, rec.ScienceDataMoves);
 
+            // Foreign anchors (additive; no node when the list is empty)
+            ForeignAnchorList.Serialize(recNode, rec.ForeignAnchors);
+
             SaveRewindToStagingMergeState(recNode, rec);
 
             // Pre-Re-Fly anchor trajectory snapshot (#688 follow-up). Captured
@@ -1110,6 +1113,7 @@ namespace Parsek
 
             // Science data moves (additive; missing node = none)
             rec.ScienceDataMoves = ScienceDataMoveCodec.Deserialize(recNode, rec.RecordingId);
+            rec.ForeignAnchors = ForeignAnchorList.Deserialize(recNode, rec.RecordingId);
 
             // Rewind-to-Staging (design section 5.5 + 9). Recordings without `mergeState`
             // default to Immutable. Stray transient SupersedeTargetId on committed

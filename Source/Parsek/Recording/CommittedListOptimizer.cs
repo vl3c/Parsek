@@ -204,6 +204,7 @@ namespace Parsek
         {
             int mergeCount = 0;
             HashSet<string> heldForRoutes = null;
+            HashSet<string> heldForForeignAnchors = null;
             Dictionary<string, string> heldByLiveReFlyMerge = CollectLiveReFlyMergeHeldIds();
             // Every merge removes a recording, so the list size bounds the merges; the bound
             // only guards against a pair offered again without being merged.
@@ -219,7 +220,7 @@ namespace Parsek
                 // Process one candidate per pass (indices shift after removal): the first one
                 // that touches no route source recording.
                 int chosenMerge = ChooseMergeCandidateIndex(
-                    candidates, recordings, routeSourceIds, ref heldForRoutes);
+                    candidates, recordings, routeSourceIds, ref heldForRoutes, ref heldForForeignAnchors);
                 if (chosenMerge < 0) break;
                 var (idxA, idxB) = candidates[chosenMerge];
                 var target = recordings[idxA];
@@ -237,6 +238,7 @@ namespace Parsek
                         "refused - nothing removed; stopping the merge pass");
                     break;
                 }
+                UnionForeignAnchorsAfterOptimizationMerge(target, absorbed);
                 target.FilesDirty = true;
                 string chainId = target.ChainId;
                 RetagLedgerActionsAfterOptimizationMerge(target, absorbed);
@@ -277,6 +279,10 @@ namespace Parsek
                 ParsekLog.Verbose("RecordingStore",
                     $"Optimization pass: merge held for {heldForRoutes.Count} route source recording(s) " +
                     $"[{FormatSortedIds(heldForRoutes)}] - a supply route's source recordings stay whole");
+            if (heldForForeignAnchors != null)
+                ParsekLog.Verbose("RecordingStore",
+                    $"Optimization pass: merge held for {heldForForeignAnchors.Count} pair(s) whose foreign anchors " +
+                    $"differ [{FormatSortedIds(heldForForeignAnchors)}] - rows recorded against different stations stay apart");
 
             return mergeCount;
         }
@@ -409,16 +415,19 @@ namespace Parsek
 
         /// <summary>
         /// Picks the merge candidate to apply this iteration: the first pair whose two
-        /// recordings no supply route sources from (<paramref name="routeSourceIds"/>). The
-        /// recording ids of every pair passed over for that reason are added to
-        /// <paramref name="heldForRoutes"/> (allocated on first use) for the pass summary.
-        /// Returns -1 when every candidate touches a route source. Pure read over the inputs.
+        /// recordings no supply route sources from (<paramref name="routeSourceIds"/>) and
+        /// whose foreign-anchor sets agree (<see cref="ForeignAnchorsRefuseMerge"/>). The
+        /// recording ids of every pair passed over for a route are added to
+        /// <paramref name="heldForRoutes"/>, those passed over for their foreign anchors to
+        /// <paramref name="heldForForeignAnchors"/> (each allocated on first use) for the pass
+        /// summary. Returns -1 when every candidate is held. Pure read over the inputs.
         /// </summary>
         internal static int ChooseMergeCandidateIndex(
             IReadOnlyList<(int, int)> candidates,
             IReadOnlyList<Recording> recordings,
             HashSet<string> routeSourceIds,
-            ref HashSet<string> heldForRoutes)
+            ref HashSet<string> heldForRoutes,
+            ref HashSet<string> heldForForeignAnchors)
         {
             if (candidates == null) return -1;
             for (int c = 0; c < candidates.Count; c++)
@@ -427,14 +436,63 @@ namespace Parsek
                 Recording b = ResolveCandidate(recordings, candidates[c].Item2);
                 bool aHeld = IsRouteSource(a, routeSourceIds);
                 bool bHeld = IsRouteSource(b, routeSourceIds);
-                if (!aHeld && !bHeld)
-                    return c;
-                if (heldForRoutes == null)
-                    heldForRoutes = new HashSet<string>(StringComparer.Ordinal);
-                if (aHeld) heldForRoutes.Add(a.RecordingId);
-                if (bHeld) heldForRoutes.Add(b.RecordingId);
+                if (aHeld || bHeld)
+                {
+                    if (heldForRoutes == null)
+                        heldForRoutes = new HashSet<string>(StringComparer.Ordinal);
+                    if (aHeld) heldForRoutes.Add(a.RecordingId);
+                    if (bHeld) heldForRoutes.Add(b.RecordingId);
+                    continue;
+                }
+                if (ForeignAnchorsRefuseMerge(a, b))
+                {
+                    if (heldForForeignAnchors == null)
+                        heldForForeignAnchors = new HashSet<string>(StringComparer.Ordinal);
+                    heldForForeignAnchors.Add(
+                        (a?.RecordingId ?? "(null)") + " " + ForeignAnchorList.FormatPids(a?.ForeignAnchors)
+                        + " / " + (b?.RecordingId ?? "(null)") + " " + ForeignAnchorList.FormatPids(b?.ForeignAnchors));
+                    continue;
+                }
+                return c;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// True when two merge candidates recorded approaches to different foreign vessels
+        /// (FOREIGN_ANCHOR, todo LOOPED-DOCK-LIVE-STATION): rows whose foreign-anchor sets
+        /// differ stay apart, so a merge never joins one station's row to another's or to a
+        /// row with none. It sits in the merge pass, outside the frozen merge conditions
+        /// (<see cref="RecordingOptimizer.CanAutoMerge"/>, pinned in
+        /// SplitRulePins/unversioned-members.txt), and refuses nothing for a pair where
+        /// neither row carries an entry, which is every row recorded before foreign anchors
+        /// existed, so no committed row of split rules 1 to 4 is re-organized by it.
+        /// </summary>
+        internal static bool ForeignAnchorsRefuseMerge(Recording a, Recording b)
+        {
+            if (a == null || b == null)
+                return false;
+            return !ForeignAnchorList.SetsEqual(a.ForeignAnchors, b.ForeignAnchors);
+        }
+
+        /// <summary>
+        /// After a merge or a fold the surviving row holds the absorbed row's sections, so it
+        /// takes the absorbed row's FOREIGN_ANCHOR entries too (the union, first use kept).
+        /// Lives outside the frozen <see cref="RecordingOptimizer.MergeInto"/>; a no-op when
+        /// the absorbed row carries none. One Verbose line when entries were added.
+        /// </summary>
+        internal static void UnionForeignAnchorsAfterOptimizationMerge(Recording target, Recording absorbed)
+        {
+            if (target == null || absorbed == null
+                || absorbed.ForeignAnchors == null || absorbed.ForeignAnchors.Count == 0)
+                return;
+            int before = target.ForeignAnchors?.Count ?? 0;
+            target.ForeignAnchors = ForeignAnchorList.Union(target.ForeignAnchors, absorbed.ForeignAnchors);
+            int after = target.ForeignAnchors?.Count ?? 0;
+            ParsekLog.Verbose("RecordingStore",
+                $"Optimization: foreign anchors of '{absorbed.RecordingId}' joined '{target.RecordingId}' " +
+                $"(before={before.ToString(CultureInfo.InvariantCulture)} after={after.ToString(CultureInfo.InvariantCulture)} " +
+                $"pids={ForeignAnchorList.FormatPids(target.ForeignAnchors)})");
         }
 
         private static Recording ResolveCandidate(IReadOnlyList<Recording> recordings, int index)
@@ -1206,6 +1264,7 @@ namespace Parsek
             string carried = TreeCommitService.CarryTipOwnedStateOnFold(absorbed, mergeTarget);
 
             RetagLedgerActionsAfterOptimizationMerge(survivor, absorbed);
+            UnionForeignAnchorsAfterOptimizationMerge(survivor, absorbed);
             InFlightRecoveryRequest.MoveAwaitingStockPayout(
                 absorbed.RecordingId, survivor.RecordingId, context);
             RepointAnchorsAfterOptimizationMerge(recordings, survivor, absorbed);

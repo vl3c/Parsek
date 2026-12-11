@@ -26,9 +26,10 @@ namespace Parsek.Tests.Generators
     /// vessel is loaded later by <c>Vessel.Update</c>'s distance check (gated on
     /// <c>FlightGlobals.ready</c>), after the subscription.</para>
     ///
-    /// <para><b>Production shape: a recorded anchor as well as a live one.</b> The recorder never
-    /// writes a RELATIVE section without <c>anchorRecordingId</c> (it forces the section back to
-    /// Absolute on <c>anchor-recording-id-missing</c>), and the flight engine's zone distance
+    /// <para><b>Production shape: a recorded anchor as well as a live one.</b> The recorder writes
+    /// a RELATIVE section without <c>anchorRecordingId</c> only against a foreign live vessel
+    /// (another mission's station, pid only, drawn from its body-fixed frames; never a loop
+    /// anchor), and the flight engine's zone distance
     /// (<c>ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition</c>) resolves a RELATIVE section through
     /// that RECORDED anchor. A loop section without one reads as unresolved distance, is hidden
     /// by the zone LOD before any positioning, and the live-PID loop positioner never runs

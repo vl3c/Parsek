@@ -19,6 +19,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -167,6 +169,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -315,6 +319,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -463,6 +469,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -611,6 +619,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -759,6 +769,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -907,6 +919,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1056,6 +1070,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1206,6 +1222,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1359,6 +1377,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1512,6 +1532,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1665,6 +1687,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1816,6 +1840,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1967,6 +1993,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2118,6 +2146,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2269,6 +2299,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2422,6 +2454,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2574,6 +2608,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2724,6 +2760,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False

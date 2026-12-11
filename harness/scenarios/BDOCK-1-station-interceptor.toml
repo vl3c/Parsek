@@ -299,6 +299,18 @@ allowedAnomalies = []
 # plus one, the same slack the old 20 carried over 19.
 count = { min = 19, max = 22 }
 
+# LOOPED STATION DOCK STEP 4 (PRE-REGISTERED 2026-12-11, NOT FLOWN; REPORT-ONLY, no
+# `gating`): the Interceptor's active recorder anchors its final approach to the live
+# Station, a vessel outside the Interceptor's tree (the Station tree committed
+# mid-mission), as a station-relative section, and the recording notes the Station in a
+# FOREIGN_ANCHOR node. Before step 4 the approach recorded Absolute and no recording
+# carried the node (todo WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE; xUnit
+# `ForeignAnchorReaderTests.BdockRecorded_*` pins that over `bdock-recorded`). Arm only
+# after a reading flight measures the count (one anchor, the Station, is expected; an
+# undock-time re-anchor could add a second entry only for a different pid or launch).
+[expectations.recordings.structure]
+foreignAnchors = { min = 1 }
+
 [expectations.logContracts]
 # Required: the recording lifecycle, the cross-tree Dock branch + the authoritative
 # onVesselsUndocking split + the Undock branch (section 6 invariants 2 / 4), and the
@@ -346,6 +358,12 @@ required = [
   # against the version-4 pass over this lane's last produced save, `bdock-recorded`, whose
   # 22 version-4 rows the count window above holds (22 under version 3 too: no cut moves).
   "Split rules v4: judged lines=[1-9]",
+  # LOOPED STATION DOCK STEP 4 (PRE-REGISTERED 2026-12-11, NOT FLOWN): the Interceptor's
+  # recorder enters RELATIVE on the live Station as a FOREIGN anchor (no anchor
+  # recording; the Station is outside the Interceptor's tree) and notes it on the
+  # recording. Absent from every flight before step 4 (the approach recorded Absolute).
+  "RELATIVE mode entered: anchorRecordingId=\\(none\\) source=ForeignLive diagnosticPid=[1-9][0-9]*",
+  "Foreign anchor noted: recordingId=[0-9a-f]+ pid=[1-9][0-9]*",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

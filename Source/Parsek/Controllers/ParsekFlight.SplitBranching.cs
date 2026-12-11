@@ -266,6 +266,9 @@ namespace Parsek
                 target.FlagEvents.AddRange(source.FlagEvents);
                 target.SegmentEvents.AddRange(source.SegmentEvents);
                 target.TrackSections.AddRange(source.TrackSections);
+                if (source.ForeignAnchors != null && source.ForeignAnchors.Count > 0)
+                    target.ForeignAnchors = ForeignAnchorList.Union(
+                        target.ForeignAnchors, source.ForeignAnchors);
                 // STABLE sort: same-UT events preserve insertion order (#287).
                 var sortedAppend = FlightRecorder.StableSortPartEventsByUT(target.PartEvents);
                 target.PartEvents.Clear();

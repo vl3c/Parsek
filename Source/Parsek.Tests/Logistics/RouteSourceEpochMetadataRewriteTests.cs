@@ -806,11 +806,12 @@ namespace Parsek.Tests.Logistics
                 Committed("src-dock"), Committed("after-run"), Committed("after-run-2")
             };
             HashSet<string> held = null;
+            HashSet<string> foreignHeld = null;
             Assert.Equal(0, CommittedListOptimizer.ChooseMergeCandidateIndex(
-                new List<(int, int)> { (1, 2) }, recs, sourceIds, ref held));
+                new List<(int, int)> { (1, 2) }, recs, sourceIds, ref held, ref foreignHeld));
             Assert.Null(held);
             Assert.Equal(1, CommittedListOptimizer.ChooseMergeCandidateIndex(
-                new List<(int, int)> { (0, 1), (1, 2) }, recs, sourceIds, ref held));
+                new List<(int, int)> { (0, 1), (1, 2) }, recs, sourceIds, ref held, ref foreignHeld));
             Assert.Equal(new[] { "src-dock" }, held.ToArray());
             held = null;
             Assert.Equal(1, CommittedListOptimizer.ChooseSplitCandidateIndex(
