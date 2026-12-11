@@ -124,6 +124,10 @@ Not released yet.
 - **The Timeline no longer lists stock's automatic crew removals,** such as tourists leaving.
 - **The Timeline lists a crew assignment once per flight,** not again for each part of it.
 - **The Timeline's time column is narrower,** so event text sits closer to its time.
+- **Deployed surface science and other ships you cannot control spawn in Timeline Details,** not
+  Overview. (TIMELINE-UNCONTROLLABLE-SPAWNS-AND-TECH-ROWS)
+- **Every Timeline tech unlock row reads alike,** such as "Tech: Heavy Rocketry -90 sci", in blue.
+  (TIMELINE-UNCONTROLLABLE-SPAWNS-AND-TECH-ROWS)
 - **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
 - **Debris appears without an on-screen message,** and merge messages and Real Spawn Control
   list only controllable vessels. (DEBRIS-APPEAR-NO-TOAST)

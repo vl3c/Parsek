@@ -216,7 +216,7 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 | Entry Type | Why T1 |
 |---|---|
 | RecordingStart (Launch only) | Mission launch - fundamental timeline anchor. An `EVA:` row is T2 (section 4.2) |
-| VesselSpawn (not a Board) | Vessel materialization with terminal state - the outcome. A `Board:` row (an EVA kerbal that boarded a vessel) is T2; an EVA kerbal left standing somewhere keeps its T1 `Spawn:` row |
+| VesselSpawn (not a Board, a controllable vessel) | Vessel materialization with terminal state - the outcome. A `Board:` row (an EVA kerbal that boarded a vessel) is T2; an EVA kerbal left standing somewhere keeps its T1 `Spawn:` row. The `Spawn:` row of a vessel the player cannot control directly is T2 (V 2026-12-11, section 4.2) |
 | CrewDeath | Crew fatality (bug #229) - roster loss; permanent, or until the stock crew respawn stamped at the death ("respawns after ...", owner ruling S8) |
 | UnfinishedFlightSeparation | Re-flyable staging split - carries Fly/Seal buttons |
 | MilestoneAchievement | One-time progression gate, often with large rewards |
@@ -228,11 +228,11 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 | ScienceInitial | Career start |
 | ReputationInitial | Career start |
 | Cheat | A cheat changed the career's funds, science or reputation (V 2026-12-09, section 4.4); a not-counted one is T2 like any ineffective row |
-| ScienceSpending (tech node unlock only) | A tech tree unlock is a headline career step (V 2026-12-05). The strategy science debit shares the entry type and stays T2; part purchases (`FundsSpending`) stay T2. A legacy `TechResearched` row with no ledger twin is T1 too. |
+| ScienceSpending (tech node unlock only) | A tech tree unlock is a headline career step (V 2026-12-05). The strategy science debit shares the entry type and stays T2; part purchases (`FundsSpending`) stay T2. A legacy `TechResearched` row with no ledger twin is T1 too, and reads and looks exactly like the ledger row (V 2026-12-11): `Tech: Heavy Rocketry -90 sci` (`Tech: <node> (free)` for a free unlock, `Tech: <node>` when the event has no cost), light blue as a player action, filtered by the Actions toggle and listed under Career / Tech. |
 
 ### 4.2 T2 - Detail
 
-The `EVA:` start row and the `Board:` end row of an EVA kerbal (V 2026-12-09): a kerbal stepping out and back in is a common event that changes neither the world nor the career. A planted flag (`FlagPlant`, V 2026-12-09): one row per plant, the same plant carried by two recordings drawn once; a flag of an archived or debris recording draws no row. Then all remaining entry types: resource transactions (science/funds/rep earning and spending other than tech unlocks), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
+The `EVA:` start row and the `Board:` end row of an EVA kerbal (V 2026-12-09): a kerbal stepping out and back in is a common event that changes neither the world nor the career. A planted flag (`FlagPlant`, V 2026-12-09): one row per plant, the same plant carried by two recordings drawn once; a flag of an archived or debris recording draws no row. The `Spawn:` row of a vessel the player cannot control directly (V 2026-12-11): deployed ground science (the Experiment Control Station, the experiments, their solar panels), another placed or dropped part, any vessel whose end snapshot has no part with a command module (`ModuleCommand`, `KerbalEVA`) and no kerbal aboard (`VesselSnapshotOps.IsUncontrollableSnapshot`). Such a vessel is a by-product of an EVA, not a ship the player flies next; a vessel with a probe core or a kerbal in a seat stays T1, and so does a recording with no snapshot. Then all remaining entry types: resource transactions (science/funds/rep earning and spending other than tech unlocks), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
 
 ### 4.3 Visibility rules
 

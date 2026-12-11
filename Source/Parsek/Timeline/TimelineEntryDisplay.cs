@@ -67,13 +67,20 @@ namespace Parsek
         /// The tier of a recording's end row. A vessel that materializes is T1; an EVA
         /// kerbal that boarded a vessel is T2 (owner request 2026-12-09, as for the EVA row):
         /// the boarding puts no new vessel into the world. An EVA kerbal left standing
-        /// somewhere keeps its T1 Spawn row.
+        /// somewhere keeps its T1 Spawn row. A vessel the player cannot control directly
+        /// (<paramref name="uncontrollable"/>, <see cref="VesselSnapshotOps.IsUncontrollableSnapshot"/>:
+        /// deployed ground science, a placed or dropped part, no command part and no kerbal
+        /// aboard) is T2 too (owner request 2026-12-11): it is a by-product of an EVA, not a
+        /// ship the player flies next.
         /// </summary>
-        internal static SignificanceTier GetVesselSpawnTier(bool isEva, TerminalState? state)
+        internal static SignificanceTier GetVesselSpawnTier(bool isEva, TerminalState? state,
+            bool uncontrollable = false)
         {
-            return isEva && state == TerminalState.Boarded
-                ? SignificanceTier.T2
-                : GetTier(TimelineEntryType.VesselSpawn);
+            if (isEva && state == TerminalState.Boarded)
+                return SignificanceTier.T2;
+            if (!isEva && uncontrollable)
+                return SignificanceTier.T2;
+            return GetTier(TimelineEntryType.VesselSpawn);
         }
 
         /// <summary>The colour of a cheat row: pink, unlike any other row colour.</summary>
@@ -476,6 +483,31 @@ namespace Parsek
         internal static string HumanizeStrategyId(string strategyId)
             => StrategyDisplayNames.Resolve(strategyId);
 
+        /// <summary>
+        /// The text of a tech node unlock row, the same for the ledger row and for a legacy
+        /// <c>TechResearched</c> event with no ledger twin (owner request 2026-12-11):
+        /// <c>Tech: Heavy Rocketry -90 sci</c>, or <c>Tech: Heavy Rocketry (free)</c> for a
+        /// node stock unlocked without charging science, or <c>Tech: Heavy Rocketry</c> when
+        /// the cost is unknown (<paramref name="cost"/> null: a legacy event with no cost).
+        /// </summary>
+        internal static string GetTechUnlockText(string nodeId, float? cost)
+        {
+            string node = HumanizeTechNodeId(nodeId);
+            if (!cost.HasValue)
+                return "Tech: " + node;
+            return cost.Value > 0f
+                ? string.Format(IC, "Tech: {0} -{1:0.#} sci", node, cost.Value)
+                : string.Format(IC, "Tech: {0} (free)", node);
+        }
+
+        /// <summary>A tech node id as a title: <c>heavyRocketry</c> -> <c>Heavy Rocketry</c>.</summary>
+        internal static string HumanizeTechNodeId(string nodeId)
+        {
+            string node = InsertSpacesBeforeUppercase(string.IsNullOrEmpty(nodeId) ? "unknown" : nodeId);
+            if (node.Length > 0) node = char.ToUpper(node[0], CultureInfo.InvariantCulture) + node.Substring(1);
+            return node;
+        }
+
         private static string InsertSpacesBeforeUppercase(string s)
         {
             if (string.IsNullOrEmpty(s)) return s;
@@ -574,11 +606,7 @@ namespace Parsek
                 }
 
                 case GameActionType.ScienceSpending:
-                {
-                    string node = InsertSpacesBeforeUppercase(action.NodeId ?? "unknown");
-                    if (node.Length > 0) node = char.ToUpper(node[0]) + node.Substring(1);
-                    return string.Format(IC, "Tech: {0} -{1:0.#} sci", node, action.Cost);
-                }
+                    return GetTechUnlockText(action.NodeId, action.Cost);
 
                 case GameActionType.ScienceEarning:
                     return string.Format(IC, "{0} +{1:0.#} sci",

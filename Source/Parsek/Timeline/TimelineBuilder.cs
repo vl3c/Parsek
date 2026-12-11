@@ -302,6 +302,7 @@ namespace Parsek
             int midChainSkipped = 0;
             int flagRows = 0;
             int flagTwins = 0;
+            int uncontrollableSpawns = 0;
             var seenFlags = new HashSet<string>(StringComparer.Ordinal);
 
             for (int i = 0; i < recordings.Count; i++)
@@ -411,7 +412,8 @@ namespace Parsek
                     isDestroyedTerminal,
                     suppressTreeSpawn,
                     suppressSupersededSpawn,
-                    entries))
+                    entries,
+                    ref uncontrollableSpawns))
                     count++;
 
                 // CrewDeath — one entry per dead kerbal (bug #229).
@@ -434,7 +436,8 @@ namespace Parsek
                 $"(hidden={hiddenSkipped} debris={debrisSkipped} " +
                 $"treeChild={treeChildSkipped} chainChild={chainChildSkipped} " +
                 $"destroyed={destroyedSkipped} midChain={midChainSkipped} " +
-                $"crewDeath={crewDeathCount} flags={flagRows} flagTwins={flagTwins})");
+                $"crewDeath={crewDeathCount} uncontrollableSpawnDetails={uncontrollableSpawns} " +
+                $"flags={flagRows} flagTwins={flagTwins})");
 
             return count;
         }
@@ -553,10 +556,18 @@ namespace Parsek
             bool isDestroyedTerminal,
             bool suppressTreeSpawn,
             bool suppressSupersededSpawn,
-            List<TimelineEntry> entries)
+            List<TimelineEntry> entries,
+            ref int uncontrollableSpawns)
         {
             if (isMidChain || isDestroyedTerminal || suppressTreeSpawn || suppressSupersededSpawn)
                 return false;
+
+            // A vessel the player cannot control (deployed ground science, a placed or
+            // dropped part) keeps its Spawn row in Details only (owner request 2026-12-11).
+            string controlWhy = "eva-recording";
+            bool uncontrollable = !isEva
+                && VesselSnapshotOps.IsUncontrollableSnapshot(rec.VesselSnapshot, out controlWhy);
+            if (uncontrollable) uncontrollableSpawns++;
 
             var spawnType = TimelineEntryType.VesselSpawn;
             string displayText = TimelineEntryDisplay.GetVesselSpawnText(
@@ -574,7 +585,7 @@ namespace Parsek
                 Type = spawnType,
                 DisplayText = displayText,
                 Source = TimelineSource.Recording,
-                Tier = TimelineEntryDisplay.GetVesselSpawnTier(isEva, rec.TerminalStateValue),
+                Tier = TimelineEntryDisplay.GetVesselSpawnTier(isEva, rec.TerminalStateValue, uncontrollable),
                 DisplayColor = Color.white,
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName
@@ -583,6 +594,7 @@ namespace Parsek
             ParsekLog.Verbose("Timeline",
                 $"  +Spawn #{recordingIndex} '{rec.VesselName}' UT={rec.EndUT:F1} " +
                 $"terminal={rec.TerminalStateValue} sit=\"{rec.VesselSituation}\" " +
+                $"uncontrollable={uncontrollable} control={controlWhy} " +
                 $"text=\"{displayText}\"");
 
             return true;
@@ -1536,6 +1548,7 @@ namespace Parsek
             int duplicateSkipped = 0;
             int freePartSkipped = 0;
             int rosterCleanupSkipped = 0;
+            int legacyTechRows = 0;
 
             for (int i = 0; i < milestones.Count; i++)
             {
@@ -1575,21 +1588,29 @@ namespace Parsek
                         continue;
                     }
 
-                    string category = GameStateEventDisplay.GetDisplayCategory(e.eventType);
-                    string description = GameStateEventDisplay.GetDisplayDescription(e);
-                    string displayText = $"{category}: {description}";
-
-                    entries.Add(new TimelineEntry
+                    var entry = new TimelineEntry
                     {
                         UT = e.ut,
                         Type = TimelineEntryType.LegacyEvent,
-                        DisplayText = displayText,
+                        DisplayText = BuildLegacyDisplayText(e),
                         Source = TimelineSource.Legacy,
                         Tier = TimelineEntryDisplay.GetLegacyEventTier(e.eventType),
                         DisplayColor = Color.white,
                         LegacyEventType = e.eventType,
                         LegacyKey = legacyKey
-                    });
+                    };
+                    if (e.eventType == GameStateEventType.TechResearched)
+                    {
+                        // A tech unlock with no ledger twin looks and filters like the ledger
+                        // row it stands for: same text, a player action (blue, Actions toggle),
+                        // the Tech career category (owner request 2026-12-11).
+                        entry.DisplayColor = GameActionDisplay.GetColor(GameActionType.ScienceSpending);
+                        entry.IsPlayerAction = true;
+                        entry.CareerCategory = TimelineCareerCategory.Tech;
+                        entry.CareerSubjectId = e.key;
+                        legacyTechRows++;
+                    }
+                    entries.Add(entry);
                     count++;
                 }
             }
@@ -1606,7 +1627,37 @@ namespace Parsek
                 ParsekLog.Verbose("Timeline",
                     $"Filtered {rosterCleanupSkipped} automatic roster removal (CrewRemoved) event(s)");
 
+            if (legacyTechRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Legacy tech unlock row(s) with no ledger twin drawn in the ledger form: {legacyTechRows}");
+
             return count;
+        }
+
+        /// <summary>
+        /// The text of a legacy row: <c>Category: description</c>, except a
+        /// <c>TechResearched</c> event, which reads exactly like its ledger row
+        /// (<see cref="TimelineEntryDisplay.GetTechUnlockText"/>).
+        /// </summary>
+        internal static string BuildLegacyDisplayText(GameStateEvent e)
+        {
+            if (e.eventType == GameStateEventType.TechResearched)
+            {
+                bool free = GameStateEventDisplay.ExtractDetailField(
+                    e.detail ?? "", GameStateRecorder.FreeTechUnlockDetailKey) == "1";
+                float? cost = null;
+                float parsed;
+                string costStr = GameStateEventDisplay.ExtractDetailField(e.detail ?? "", "cost");
+                if (free)
+                    cost = 0f;
+                else if (costStr != null
+                    && float.TryParse(costStr, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                    cost = parsed;
+                return TimelineEntryDisplay.GetTechUnlockText(e.key, cost);
+            }
+            string category = GameStateEventDisplay.GetDisplayCategory(e.eventType);
+            string description = GameStateEventDisplay.GetDisplayDescription(e);
+            return $"{category}: {description}";
         }
     }
 }
