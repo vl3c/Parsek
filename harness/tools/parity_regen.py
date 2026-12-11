@@ -104,6 +104,14 @@ def results_roots(umbrella: str, extra: Sequence[str], all_worktrees: bool) -> L
     return out
 
 
+def read_json(path: str) -> Optional[dict]:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
 def read_manifest(path: str) -> Optional[dict]:
     try:
         with open(os.path.join(path, pr.MANIFEST_FILE), encoding="utf-8") as fh:
@@ -170,22 +178,33 @@ def _run_capture(argv: List[str]) -> Tuple[int, str]:
 
 
 def build_site(profile: str, lanes: List[pr.ParityLane], umbrella: str,
-               roots: Sequence[str], pinned: bool, dry_run: bool) -> List[str]:
+               roots: Sequence[str], pinned: bool, dry_run: bool,
+               rebuild: bool = False) -> List[str]:
     """Build one profile's site and check its armed labels; returns the summary lines."""
     group = [l for l in lanes if l.profile == profile and l.kind == pr.KIND_SWEEP]
     picked = pr.pick_newest_sweeps(group, sweep_candidates(roots))
     sweeps = [c for c in picked.values() if c is not None]
     site = None
     site_rc = None
+    kept: List[str] = []
     if sweeps:
         site = os.path.join(umbrella, *pr.site_dir_parts(profile))
+        record_path = os.path.join(site, pr.SITE_LABELS_FILE)
+        dropped = [] if rebuild else pr.labels_a_rebuild_drops(read_json(record_path), picked)
         argv = pr.viewer_argv(sys.executable, profile, sweeps, site, pinned)
-        if dry_run:
+        if dropped:
+            kept.append("  site %s kept as it is: a rebuild would drop %s (their sweeps were "
+                        "pruned from results/); re-fly them or pass --rebuild"
+                        % (site, ", ".join(dropped)))
+        elif dry_run:
             print("would run: %s" % " ".join(argv))
         else:
             site_rc, out = _run_capture(argv)
             if site_rc != 0:
                 print(out.rstrip())
+            else:
+                with open(record_path, "w", encoding="utf-8") as fh:
+                    json.dump(pr.site_labels_record(picked), fh, indent=1, sort_keys=True)
     checks: Dict[str, Tuple[int, str]] = {}
     for label in pr.armed_labels(group):
         c = picked.get(label)
@@ -202,7 +221,7 @@ def build_site(profile: str, lanes: List[pr.ParityLane], umbrella: str,
         if rc != 0:
             for l in lines[1:6]:
                 print("    " + l)
-    summary = pr.view_summary_lines(profile, group, picked, site, site_rc, checks)
+    summary = pr.view_summary_lines(profile, group, picked, site, site_rc, checks) + kept
     for l in lanes:
         if l.profile == profile and l.kind == pr.KIND_PICTURES:
             newest = None
@@ -223,7 +242,7 @@ def cmd_view(args) -> int:
     print("parity_regen: reading %s" % ", ".join(roots))
     for profile in pr.profiles_of(lanes):
         for line in build_site(profile, lanes, args.umbrella_root, roots, args.pinned,
-                               args.dry_run):
+                               args.dry_run, args.rebuild):
             print(line)
     return 0
 
@@ -235,9 +254,10 @@ def cmd_run(args) -> int:
     summary: List[str] = []
     for profile in pr.profiles_of(lanes):
         group = [l for l in lanes if l.profile == profile]
+        slots = pr.profile_slots(args.slots, len(group))
         provisioned = True
         if args.provision:
-            for copy in range(1, args.slots + 1):
+            for copy in range(1, slots + 1):
                 argv = pr.provision_argv(sys.executable, profile, copy)
                 print("parity_regen: %s" % " ".join(argv), flush=True)
                 if args.dry_run:
@@ -252,7 +272,7 @@ def cmd_run(args) -> int:
                     break
         if not provisioned:
             continue
-        argv = pr.runner_argv(sys.executable, group, pr.run_name(profile, stamp), args.slots,
+        argv = pr.runner_argv(sys.executable, group, pr.run_name(profile, stamp), slots,
                               args.window, args.dry_run)
         print("parity_regen: %s" % " ".join(argv), flush=True)
         rc = subprocess.call(argv, cwd=HARNESS_ROOT)
@@ -357,7 +377,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     selection(p)
     p = sub.add_parser("run", help="fly the lanes per profile, then build the sites")
     selection(p)
-    p.add_argument("--slots", type=int, default=1, help="KSP copies per profile (default 1)")
+    p.add_argument("--slots", type=int, default=1, help="KSP copies per profile, capped at its lane count (default 1)")
     p.add_argument("--provision", action="store_true",
                    help="provision each profile (copies 1..slots) with this worktree's DLL first")
     p.add_argument("--window", choices=("desktop", "minimize", "normal"))
@@ -371,6 +391,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                    help="also read every <umbrella>/*/harness/results")
     p.add_argument("--pinned", action="store_true",
                    help="mark cases against the committed baseline (the armed gate's view)")
+    p.add_argument("--rebuild", action="store_true",
+                   help="rebuild a site even when that drops a label whose sweep was pruned")
     p.add_argument("--dry-run", action="store_true", help="print the commands only")
     p = sub.add_parser("media", help="read-only inventory of parity media and what is safe to delete")
     p.add_argument("--results", action="append", metavar="DIR",

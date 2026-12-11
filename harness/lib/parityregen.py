@@ -315,6 +315,12 @@ def runner_argv(python: str, profile_lanes: Sequence[ParityLane], name: str, slo
     return argv
 
 
+def profile_slots(slots: int, lane_count: int) -> int:
+    """KSP copies one profile flies on: ``--slots`` capped at the profile's own lane count
+    (at least 1), so ``--slots 3`` never provisions copies no lane of that profile uses."""
+    return max(1, min(int(slots), int(lane_count)))
+
+
 def provision_argv(python: str, profile: str, copy: int = 1) -> List[str]:
     """``provision/provision.py`` for one copy of one profile (cwd = harness/). Copy 1 is
     ``automation/<profile>``; copy k is provisioned with ``--copy k``."""
@@ -426,6 +432,27 @@ def viewer_argv(python: str, profile: str, sweeps: Sequence[SweepCandidate],
     if pinned:
         argv.append("--pinned")
     return argv
+
+
+SITE_LABELS_FILE = "parity-labels.json"
+
+
+def site_labels_record(picked: Dict[str, Optional[SweepCandidate]]) -> Dict[str, str]:
+    """What a site was built from, label -> run id, written beside the site so the next
+    ``view`` can tell whether a rebuild would drop a label the site shows today."""
+    return {label: c.run.run_id for label, c in sorted(picked.items()) if c is not None}
+
+
+def labels_a_rebuild_drops(previous: Any, picked: Dict[str, Optional[SweepCandidate]]
+                           ) -> List[str]:
+    """Labels the site's last build showed that no harvested sweep backs any more (the
+    run.py retention pass removed it): rebuilding now would drop their pictures from the
+    site's data, so ``view`` leaves the site as it is unless asked to rebuild anyway. An
+    unreadable or missing record drops nothing (an old site has no record)."""
+    if not isinstance(previous, dict):
+        return []
+    return sorted(label for label in previous
+                  if isinstance(label, str) and picked.get(label) is None)
 
 
 def baseline_check_argv(python: str, sweep: SweepCandidate) -> List[str]:

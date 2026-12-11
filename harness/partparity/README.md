@@ -52,11 +52,15 @@ Why some lanes stay report-only (2026-12-11):
   the lanes, their labels and the estimated wall time; flies nothing.
 - `python tools/parity_regen.py run [--slots 2] [--provision] [--window] [--dry-run]` -
   provisions (with `--provision`) and flies the selected lanes through
-  `tools/parallel_runner.py`, one install profile after another, then does `view`.
-  Needs the PC turn (the machine lock, no live copy lease).
+  `tools/parallel_runner.py`, one install profile after another, building that profile's
+  site right after its flights. `--slots` is capped at each profile's own lane count, so
+  no unused copy is provisioned. Needs the PC turn (the machine lock, no live copy lease).
 - `python tools/parity_regen.py view [--all-worktrees] [--pinned]` - rebuilds one viewer
   site per profile from the newest complete harvested sweep of each label and runs
-  `tools/part_parity_baseline.py check` on each armed label.
+  `tools/part_parity_baseline.py check` on each armed label. run.py keeps only the newest
+  few `_partparity` dirs (6, at most 8 GiB), so a long regen can prune an earlier
+  profile's sweep; a site records its labels in `parity-labels.json`, and `view` leaves a
+  site as it is when a rebuild would drop one of them (`--rebuild` forces it).
 - `python tools/parity_regen.py media [--verbose]` - read-only inventory: bytes per
   location, which lane regenerates each, what is NOT regenerable. It deletes nothing;
   no command of this module does.

@@ -1866,7 +1866,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-1-part-parity-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-10-part-parity-fx-air-restock | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-11-part-parity-mod-parts | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-27 |
-| PP-12-part-parity-burst-dust-stock | operator | b1-pad-craft | seam | Kerbin | - | - | AUTHORED 2026-12-11, NEVER FLOWN as this... |
+| PP-12-part-parity-burst-dust-stock | operator | b1-pad-craft | seam | Kerbin | - | - | FLOWN ONCE 2026-12-11, INVALID |
 | PP-14-part-parity-motion-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-27 |
 | PP-15-part-parity-motion-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | PP-2-part-parity-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |

@@ -279,6 +279,22 @@ class NewestSweepTests(unittest.TestCase):
             lanes, [self.cand("2026-12-06_1000_PP-1-a", "pp1", complete=False)])
         self.assertFalse(picked["pp1"].complete)
 
+    def test_a_rebuild_that_would_drop_a_pruned_label_is_named(self):
+        lanes = [lane("PP-1-a", ("pp1",)), lane("PP-3-b", ("pp3",))]
+        picked = pr.pick_newest_sweeps(lanes, [self.cand("2026-12-05_1000_PP-1-a", "pp1")])
+        self.assertEqual({"pp1": "2026-12-05_1000_PP-1-a"}, pr.site_labels_record(picked))
+        previous = {"pp1": "2026-12-01_1000_PP-1-a", "pp3": "2026-12-01_1100_PP-3-b"}
+        self.assertEqual(["pp3"], pr.labels_a_rebuild_drops(previous, picked))
+        self.assertEqual([], pr.labels_a_rebuild_drops({"pp1": "x"}, picked))
+        self.assertEqual([], pr.labels_a_rebuild_drops(None, picked))
+        self.assertEqual([], pr.labels_a_rebuild_drops(["pp3"], picked))
+
+    def test_slots_are_capped_at_the_profiles_lane_count(self):
+        self.assertEqual(2, pr.profile_slots(3, 2))
+        self.assertEqual(1, pr.profile_slots(3, 1))
+        self.assertEqual(3, pr.profile_slots(3, 4))
+        self.assertEqual(1, pr.profile_slots(0, 4))
+
     def test_manifest_complete(self):
         self.assertTrue(pr.manifest_complete({"progress": {"complete": True}}))
         self.assertFalse(pr.manifest_complete({"progress": {"complete": False}}))
