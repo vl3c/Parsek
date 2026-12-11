@@ -1725,7 +1725,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | AUTHORED 2026-12-10, NEVER FLOWN |
+| LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | FLOWN 2026-12-10_2330, RED ON THE SPEC ONLY |
 
 ### LT (5)
 

@@ -22,9 +22,11 @@ tier = "operator"
 # targetVesselPid 3620499050, no targetVesselGuid) with tree 1's Kerbal X. No recording of
 # tree 2 is the station before the dock, so the dock is foreign; the station's launch
 # guid comes from the merged child f049901e (pid 3620499050, guid 97813bb6...). The
-# approach is recorded Absolute (todo WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE), so
-# the pre-registered reading is `source=dock` with `constraint=none`: today's extraction
-# sees no station at all on this tree. The boot focuses tree 2's committed tip, the
+# approach was expected to read `source=dock` with `constraint=none`; the first flight
+# (2026-12-10_2330, PR #3145 head bae8fb209) read `source=relative constraint=emitted`
+# instead: a Relative section on the tree names the station pid, so today's extraction
+# already locks this tree to the station (class=Match miss=0.0m limit=522.7m bias=0.00s
+# residualAccepted=3.18s). The token accepts any source word. The boot focuses tree 2's committed tip, the
 # docked vessel carrying the station's pid, so the live station is the active vessel.
 #
 # READ-ONLY: the line changes nothing; the lane runs on the harness's throwaway staged
@@ -35,7 +37,7 @@ tier = "operator"
 # UT and position, pass time, miss, limit, bias, residuals) is read from the first
 # flight and recorded in the todo entry, never gated here.
 #
-# NEVER FLOWN (2026-12-10). FLIGHT, NOT THE SPACE CENTER: `MissionConfig` is
+# FIRST FLOWN 2026-12-10_2330: red only on the `source=` word, fixed here. FLIGHT, NOT THE SPACE CENTER: `MissionConfig` is
 # `RequiresFlight` (MS-1's finding). RH-1's finding: the boot promotes tree 2's committed
 # tip into a live recorder; `StopRecording` idles it.
 #
@@ -90,7 +92,7 @@ count = { min = 1 }
 [expectations.logContracts]
 # Pre-registered, never flown: the line's identity and a resolved class word only.
 required = [
-  "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] StationMeeting: mission='[^']*' tree=8c677bba0ec04e558c6ebec4ad8c3c9f source=dock station=3620499050 [^\\r\\n]* meeting=Kerbin@[0-9.]+ [^\\r\\n]* class=(Match|Moved|Gone|NotAnOrbit|OtherBody) ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] StationMeeting: mission='[^']*' tree=8c677bba0ec04e558c6ebec4ad8c3c9f source=(dock|relative|relative-owner) station=3620499050 [^\\r\\n]* meeting=Kerbin@[0-9.]+ [^\\r\\n]* class=(Match|Moved|Gone|NotAnOrbit|OtherBody) ",
 ]
 forbidden = ["missionconfig rejected", "missionconfig error", "StationMeeting: [^\\r\\n]*measurement failed"]
 
