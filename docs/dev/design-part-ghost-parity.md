@@ -2068,6 +2068,13 @@ Owner rulings, 2026-11-22:
   it is called: RCSBlock.v2's `RCSjet` puffs over its `RCSthruster` nozzles). Older recordings, and a module whose FX do not map, keep
   the all-nozzle look. The rig's reported-only RCS measures can become judged; that switch is left
   to the part parity work.
+  Update 2026-12-11 (owner ruling, todo RCS-PER-NOZZLE-RECORDING closed): the per-nozzle glow of a
+  multi-nozzle block is ignored (won't build); its body colour stays a known difference. Lit
+  nozzles still share one power, where stock fires each at its own force; the angled blocks'
+  direction gap is todo GHOST-RCS-ANGLED-PUFF-DIRECTION, and every rcs case now logs, per ghost
+  route, `case <id>: RCS ghost route=<event|start> mask= usable= mapped= drawn= lit= recorded=
+  nozzlePower= fired= firedNotDrawn= drawnNotFired=` (`PartParityFxRules.FormatRcsGhostNozzles`)
+  after the visible prime, beside the real side's `RCS fired=[..] forces=[..]`.
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
   camera, AFTER the P8 core (E.9 piece R1).
 - R6 (Waterfall-free profile). Yes to a modded profile without Waterfall and its config packs,

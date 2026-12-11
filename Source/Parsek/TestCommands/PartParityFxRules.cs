@@ -1168,6 +1168,50 @@ namespace Parsek.TestCommands
             return mean > 0.0 ? recordedPower / mean : double.NaN;
         }
 
+        /// <summary>
+        /// One route's ghost RCS nozzles beside the nozzles stock fired (todo
+        /// GHOST-RCS-ANGLED-PUFF-DIRECTION): the recorded mask (<c>none</c> for -1), whether the
+        /// module can use it, the nozzles the ghost built a puff for, the nozzles it draws
+        /// (<paramref name="drawnMask"/> -1 = every built one) and the one power each drawn
+        /// nozzle runs at. <c>firedNotDrawn</c> names a fired nozzle with no drawn puff (stock
+        /// lights emitter i for nozzle i, and every emitter for an index past its list:
+        /// decompiled <c>ModelMultiParticleFX.OnEvent</c>); <c>drawnNotFired</c> a drawn nozzle
+        /// stock did not fire, which lowers the shared power of the others.
+        /// </summary>
+        internal static string FormatRcsGhostNozzles(string route, int nozzleMask, bool maskUsable,
+            int mappedMask, int drawnMask, double recordedPower, double nozzlePower, IList<int> fired)
+        {
+            int effective = drawnMask < 0 ? mappedMask : drawnMask;
+            var firedSet = new HashSet<int>();
+            var firedNotDrawn = new List<int>();
+            if (fired != null)
+                foreach (int i in fired)
+                {
+                    firedSet.Add(i);
+                    if (i < 0 || i >= 31 || (effective & (1 << i)) == 0) firedNotDrawn.Add(i);
+                }
+            var drawnNotFired = new List<int>();
+            for (int i = 0; i < 31; i++)
+                if ((effective & (1 << i)) != 0 && !firedSet.Contains(i)) drawnNotFired.Add(i);
+            int lit = 0;
+            for (int i = 0; i < 31; i++) if ((effective & (1 << i)) != 0) lit++;
+            var sb = new StringBuilder();
+            sb.Append("RCS ghost route=").Append(route ?? "-")
+              .Append(" mask=").Append(nozzleMask < 0 ? "none" : FormatHexMask(nozzleMask))
+              .Append(" usable=").Append(maskUsable ? "true" : "false")
+              .Append(" mapped=").Append(FormatHexMask(mappedMask))
+              .Append(" drawn=").Append(drawnMask < 0 ? "all" : FormatHexMask(drawnMask))
+              .Append(" lit=").Append(lit.ToString(Ic))
+              .Append(" recorded=").Append(recordedPower.ToString("0.000", Ic))
+              .Append(" nozzlePower=").Append(nozzlePower.ToString("0.000", Ic))
+              .Append(" fired=").Append(Join(fired != null ? new List<int>(fired) : new List<int>()))
+              .Append(" firedNotDrawn=").Append(Join(firedNotDrawn))
+              .Append(" drawnNotFired=").Append(Join(drawnNotFired));
+            return sb.ToString();
+        }
+
+        private static string FormatHexMask(int mask) => "0x" + mask.ToString("X", Ic);
+
         /// <summary>The R4 known-difference flag: <c>rcs-known-difference:nozzles=&lt;fired&gt;/&lt;total&gt;,power=&lt;ratio&gt;</c>.</summary>
         internal static string FormatRcsKnownDifference(int fired, int total, double powerRatio)
             => FlagRcsKnownDifferencePrefix + "nozzles=" + fired.ToString(Ic) + "/" + total.ToString(Ic)
