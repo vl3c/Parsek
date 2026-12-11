@@ -1783,7 +1783,7 @@ namespace Parsek
             // The same load forgets the player's flag removals after the loaded UT.
             ReconcileRemovedReplayFlagsAtLoad(refinedLoadKind, loadedWorldUT);
             // A stock revert forgets the unrecorded departures of the reverted flight.
-            ReconcileUnrecordedDeparturesAtLoad(refinedLoadKind, loadedWorldUT);
+            ReconcileUnrecordedDeparturesAtLoad(refinedLoadKind, loadedWorldUT, revertKind);
             // And it forgets every vessel stock held after the loaded UT (a predicted
             // touchdown's craft is then not in this timeline yet; its replay spawns it).
             ForgetStockHeldVesselsAfterTimeTravel(refinedLoadKind, loadedWorldUT);

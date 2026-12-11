@@ -967,10 +967,12 @@ namespace Parsek.Tests
             foreach (LoadKind kind in new[] { LoadKind.PlainRewind, LoadKind.ReFlyStart, LoadKind.QuickloadFlight, LoadKind.InSessionOther })
                 Assert.Equal(LoadReconcileAction.Memory, LoadReconcilePolicy.Decide(kind, LoadStateCategory.VesselNames).Action);
             Assert.Contains("RetryHandler", LoadReconcilePolicy.Decide(LoadKind.ReFlyStart, LoadStateCategory.VesselNames).Reason);
-            // The undo action belongs to this category alone.
+            // The undo action belongs to this category, and to the unrecorded departures on a
+            // stock revert alone (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
             foreach (LoadKind kind in Enum.GetValues(typeof(LoadKind)).Cast<LoadKind>())
                 foreach (LoadStateCategory cat in Enum.GetValues(typeof(LoadStateCategory)).Cast<LoadStateCategory>())
-                    if (cat != LoadStateCategory.VesselNames)
+                    if (cat != LoadStateCategory.VesselNames
+                        && !(cat == LoadStateCategory.UnrecordedDepartures && kind == LoadKind.StockRevert))
                         Assert.NotEqual(LoadReconcileAction.MemoryUndoRevertedFlight, LoadReconcilePolicy.Decide(kind, cat).Action);
         }
 

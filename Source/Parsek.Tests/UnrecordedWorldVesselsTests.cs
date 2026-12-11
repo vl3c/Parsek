@@ -556,11 +556,11 @@ namespace Parsek.Tests
         // ---- load policy ----
 
         [Fact]
-        public void LoadPolicy_ColdLoadsTheSave_StockRevertDropsLater_OthersKeepMemory()
+        public void LoadPolicy_ColdLoadsTheSave_StockRevertUndoesTheFlight_OthersKeepMemory()
         {
             Assert.Equal(LoadReconcileAction.Save,
                 LoadReconcilePolicy.Decide(LoadKind.Cold, LoadStateCategory.UnrecordedDepartures).Action);
-            Assert.Equal(LoadReconcileAction.ReconcileAtCutoff,
+            Assert.Equal(LoadReconcileAction.MemoryUndoRevertedFlight,
                 LoadReconcilePolicy.Decide(LoadKind.StockRevert, LoadStateCategory.UnrecordedDepartures).Action);
             foreach (LoadKind kind in new[] { LoadKind.PlainRewind, LoadKind.ReFlyStart, LoadKind.DiscardReFly,
                          LoadKind.QuickloadFlight, LoadKind.InSessionOther })

@@ -25,6 +25,8 @@ namespace Parsek
         internal int DiscoveryLevel = NoDiscoveryLevel;
         /// <summary>True when the live capture saw a Parsek ghost map vessel or the camera drone.</summary>
         internal bool IsGhost;
+        /// <summary>True when the capture saw a vessel a recording's end spawn made (its spawned pid).</summary>
+        internal bool IsParsekSpawn;
         internal readonly List<string> Crew = new List<string>();
         internal ConfigNode Node;
 
@@ -33,12 +35,12 @@ namespace Parsek
         /// layout: <c>persistentId</c>, <c>pid</c> = launch guid, <c>name</c>, <c>type</c>,
         /// <c>lct</c>, <c>DISCOVERY/state</c>, <c>PART/crew</c>). Null for a null node.
         /// </summary>
-        internal static CapturedWorldVessel FromVesselNode(ConfigNode node, bool isGhost)
+        internal static CapturedWorldVessel FromVesselNode(ConfigNode node, bool isGhost, bool isParsekSpawn = false)
         {
             if (node == null)
                 return null;
             CultureInfo ic = CultureInfo.InvariantCulture;
-            var c = new CapturedWorldVessel { Node = node, IsGhost = isGhost };
+            var c = new CapturedWorldVessel { Node = node, IsGhost = isGhost, IsParsekSpawn = isParsekSpawn };
             uint pid;
             if (uint.TryParse(node.GetValue("persistentId"), NumberStyles.Integer, ic, out pid))
                 c.Pid = pid;

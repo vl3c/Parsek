@@ -763,7 +763,8 @@ namespace Parsek
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("DiscardReFly");
                 // The session world's vessels, for the unrecorded ones the rewind point's world
                 // lacks (todo REWIND-RESTORED-WORLD-PHASE-3 part B); vessels only.
-                PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel);
+                PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,
+                    RewindLauncher.ReadPreRewindParsekSpawnPids());
                 Game game = GamePersistence.LoadGame(
                     tempLoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)

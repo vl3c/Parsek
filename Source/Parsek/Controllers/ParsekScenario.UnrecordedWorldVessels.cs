@@ -25,16 +25,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Drops the departures after the loaded world's UT when the policy cell reconciles at
-        /// the cutoff (a stock revert: the reverted flight's departures, like its untagged
-        /// ledger rows, never happened).
+        /// A stock revert (the policy cell's <see cref="LoadReconcileAction.MemoryUndoRevertedFlight"/>)
+        /// puts the departures back to the set its target held at the flight entry: the reverted
+        /// flight's departures, like its untagged ledger rows, never happened, and every older
+        /// one stays whatever its UT, as the ledger keeps the rows its target held (owner ruling
+        /// O2, <see cref="PruneRevertedFlightLedgerRows"/>).
         /// </summary>
-        private static void ReconcileUnrecordedDeparturesAtLoad(LoadKind kind, double loadedWorldUT)
+        internal static void ReconcileUnrecordedDeparturesAtLoad(
+            LoadKind kind, double loadedWorldUT, RevertKind revertKind)
         {
             LoadReconcileDecision decision = LoadReconcilePolicy.Decide(kind, LoadStateCategory.UnrecordedDepartures);
-            if (decision.Action != LoadReconcileAction.ReconcileAtCutoff)
+            if (decision.Action != LoadReconcileAction.MemoryUndoRevertedFlight)
                 return;
-            UnrecordedDepartures.DropAfter(loadedWorldUT, "load " + kind);
+            UnrecordedDepartures.RevertToFlightEntry(
+                revertKind == RevertKind.Prelaunch, loadedWorldUT, "load " + kind + " " + revertKind);
         }
 
         // ---- departure writers ----
@@ -82,10 +86,19 @@ namespace Parsek
             bool parsekRemoving = RemovedReplayFlags.ParsekRemovalInProgress
                 || GameStateRecorder.SuppressCrewEvents
                 || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
-            if (!UnrecordedDepartures.ShouldRecord(pid, guid, typeName,
-                    GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
-                    recorded: false))
+            string skip = UnrecordedDepartures.SkipReason(pid, guid, typeName,
+                GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
+                recorded: false);
+            if (skip != null)
+            {
+                // A crash cascade reports many vessels in one frame: one line per vessel and reason.
+                ParsekLog.VerboseRateLimited(UnrecordedDepartures.Tag,
+                    "departure-skip-" + skip + "-" + pid.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Departure of pid={0} ('{1}') {2} ({3}) not noted: {4}",
+                        pid, name ?? "", kind, source ?? "?", skip));
                 return;
+            }
             if (BuildLiveRecordedPredicate()(pid, guid))
             {
                 ParsekLog.Verbose(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
@@ -109,7 +122,7 @@ namespace Parsek
         /// Every recording Parsek holds, committed, pending or live, with its tree's loose
         /// recordings, for the "a recording covers it" predicate.
         /// </summary>
-        private static Func<uint, string, bool> BuildLiveRecordedPredicate()
+        internal static Func<uint, string, bool> BuildLiveRecordedPredicate()
         {
             List<RecordingTree> trees = VesselNameStore.GatherTrees();
             List<Recording> recordings = RecordingStore.CollectAllCommittedRecordings();
@@ -122,8 +135,13 @@ namespace Parsek
                     if (r != null && seen.Add(r))
                         recordings.Add(r);
             }
-            Func<uint, string, List<Recording>> legsOf = RewindSpawnScope.BuildIdentityLegLookup(
-                VesselNameStore.ResolveUniverse(trees, VesselNameStore.GatherLoose(trees)), recordings);
+            VesselIdentity.Resolution resolution =
+                VesselNameStore.ResolveUniverse(trees, VesselNameStore.GatherLoose(trees));
+            Func<uint, string, List<Recording>> legsOf = RewindSpawnScope.BuildIdentityLegLookup(resolution, recordings);
+            // A guid the resolver reaches (a recording's own, or one its Spawn / Resume / undock
+            // link rows reach) needs no pid: a vessel a recording's end spawn made keeps its
+            // link row after the load's spawn-state resets zero the spawned pid.
+            Func<string, bool> guidResolves = guid => resolution?.ResolveLiveVessel(guid, 0u, null) != null;
             List<ReFlyInvokeHold.ChangeClaim> claims = ReFlyInvokeHold.CollectChangeClaimsInWindow(
                 RecordingStore.CommittedTrees, double.NegativeInfinity, double.PositiveInfinity, null, out int _);
             var claimIds = new List<(uint pid, string guid)>(claims != null ? claims.Count : 0);
@@ -139,7 +157,7 @@ namespace Parsek
                     inertNodes.Add(recs[k]);
             }
             return UnrecordedWorldVessels.BuildRecordedPredicate(
-                legsOf, UnrecordedWorldVessels.CollectRecordedIdentities(recordings, claimIds, inertNodes));
+                legsOf, UnrecordedWorldVessels.CollectRecordedIdentities(recordings, claimIds, inertNodes), guidResolves);
         }
 
         /// <summary>
@@ -318,7 +336,8 @@ namespace Parsek
             return string.Format(CultureInfo.InvariantCulture,
                 "Restored-world unrecorded vessels ({0}): captured={1} copied={2} copyFailed={3} inSave={4} " +
                 "recorded={5} afterLanding={6} unknownCreation={7} untrackedSpaceObject={8} debris={9} flag={10} " +
-                "ghost={11} noIdentity={12} excluded={13} pidInUse={14} evaKerbalElsewhere={15} landingUT={16}",
+                "ghost={11} noIdentity={12} excluded={13} pidInUse={14} evaKerbalElsewhere={15} landingUT={16} " +
+                "parsekSpawn={17}",
                 context, plan.Captured, copied, failed,
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.InSave),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.Recorded),
@@ -332,7 +351,8 @@ namespace Parsek
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.Excluded),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.PidInUse),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.EvaKerbalElsewhere),
-                landingUT.ToString("F1", CultureInfo.InvariantCulture));
+                landingUT.ToString("F1", CultureInfo.InvariantCulture),
+                plan.Count(UnrecordedWorldVessels.CopyVerdict.ParsekSpawn));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -356,50 +376,81 @@ namespace Parsek
             bool liveWorld, string context)
         {
             CapturedWorldVessel v = d.Vessel;
-            try
-            {
-                for (int i = 0; i < d.CreatedCrew.Count; i++)
-                    CreateKerbalFromCapture(roster, d.CreatedCrew[i], context);
-                ConfigNode node = v.Node.CreateCopy();
-                var strip = new HashSet<string>(StringComparer.Ordinal);
-                for (int i = 0; i < d.StrippedCrew.Count; i++)
-                    strip.Add(d.StrippedCrew[i].Key);
-                if (strip.Count > 0)
-                    VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(node, strip);
-                SeatCopiedCrew(roster, v.Crew, strip);
-                if (liveWorld)
-                    return VesselSpawner.RespawnVessel(node, strip, preserveIdentity: true) != 0u;
-                var pv = new ProtoVessel(node, HighLogic.CurrentGame);
-                flightState.protoVessels.Add(pv);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn(UnrecordedWorldVessels.Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Restored-world unrecorded vessel ({0}): copying pid={1} ('{2}') threw {3}: {4}; not copied",
-                    context, v.Pid, v.Name ?? "", ex.GetType().Name, ex.Message));
-                return false;
-            }
+            var strip = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < d.StrippedCrew.Count; i++)
+                strip.Add(d.StrippedCrew[i].Key);
+            var seatCrew = new List<string>();
+            for (int i = 0; i < v.Crew.Count; i++)
+                if (!strip.Contains(v.Crew[i]))
+                    seatCrew.Add(v.Crew[i]);
+            // Both branches (the live world of a Re-Fly start and the loaded game of a plain
+            // rewind or Discard Re-fly) run inside the rollback: a failed copy leaves no kerbal
+            // Assigned to nothing.
+            return UnrecordedWorldVessels.CopyWithCrewRollback<ProtoCrewMember.RosterStatus>(
+                d.CreatedCrew, seatCrew,
+                name => CreateKerbalFromCapture(roster, name, context),
+                name => RemoveCreatedKerbal(roster, name),
+                name => SeatCopiedKerbal(roster, name),
+                (name, prior) => RestoreSeatedKerbal(roster, name, prior),
+                () =>
+                {
+                    ConfigNode node = v.Node.CreateCopy();
+                    if (strip.Count > 0)
+                        VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(node, strip);
+                    uint copiedPid;
+                    if (liveWorld)
+                    {
+                        copiedPid = VesselSpawner.RespawnVessel(node, strip, preserveIdentity: true);
+                        if (copiedPid == 0u)
+                            return false;
+                    }
+                    else
+                    {
+                        var pv = new ProtoVessel(node, HighLogic.CurrentGame);
+                        flightState.protoVessels.Add(pv);
+                        copiedPid = pv.persistentId;
+                    }
+                    string line = UnrecordedWorldVessels.FormatCopiedPidCheck(context, v.Pid, copiedPid, v.Name, out bool kept);
+                    if (kept)
+                        ParsekLog.Info(UnrecordedWorldVessels.Tag, line);
+                    else
+                        ParsekLog.Warn(UnrecordedWorldVessels.Tag, line);
+                    return true;
+                },
+                context, v.Pid, v.Name);
         }
 
-        private static void SeatCopiedCrew(KerbalRoster roster, List<string> crew, HashSet<string> stripped)
+        private static (bool changed, ProtoCrewMember.RosterStatus prior) SeatCopiedKerbal(KerbalRoster roster, string name)
         {
-            if (roster == null)
-                return;
-            for (int i = 0; i < crew.Count; i++)
-            {
-                if (stripped.Contains(crew[i]))
-                    continue;
-                ProtoCrewMember pcm = roster[crew[i]];
-                if (pcm != null && pcm.rosterStatus != ProtoCrewMember.RosterStatus.Assigned)
-                    pcm.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
-            }
+            ProtoCrewMember pcm = roster != null ? roster[name] : null;
+            if (pcm == null || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Assigned)
+                return (false, ProtoCrewMember.RosterStatus.Assigned);
+            ProtoCrewMember.RosterStatus prior = pcm.rosterStatus;
+            pcm.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
+            return (true, prior);
         }
 
-        private static void CreateKerbalFromCapture(KerbalRoster roster, string name, string context)
+        private static void RestoreSeatedKerbal(KerbalRoster roster, string name, ProtoCrewMember.RosterStatus prior)
+        {
+            ProtoCrewMember pcm = roster != null ? roster[name] : null;
+            if (pcm != null)
+                pcm.rosterStatus = prior;
+        }
+
+        private static void RemoveCreatedKerbal(KerbalRoster roster, string name)
+        {
+            ProtoCrewMember pcm = roster != null ? roster[name] : null;
+            if (pcm == null)
+                return;
+            roster.Remove(pcm);
+            ParsekLog.Info(UnrecordedWorldVessels.Tag,
+                "Restored-world unrecorded vessel: kerbal '" + name + "' removed again (the copy failed)");
+        }
+
+        private static bool CreateKerbalFromCapture(KerbalRoster roster, string name, string context)
         {
             if (roster == null || !PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode captured))
-                return;
+                return false;
             ProtoCrewMember.KerbalType type = ProtoCrewMember.KerbalType.Crew;
             string rawType = captured.GetValue("type");
             if (!string.IsNullOrEmpty(rawType))
@@ -416,6 +467,7 @@ namespace Parsek
             ParsekLog.Info(UnrecordedWorldVessels.Tag, string.Format(CultureInfo.InvariantCulture,
                 "Restored-world unrecorded vessel ({0}): kerbal '{1}' ({2}) added from the pre-rewind roster: {3}",
                 context, name, type, added ? "added" : "refused by the roster"));
+            return added;
         }
     }
 }

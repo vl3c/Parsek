@@ -136,15 +136,19 @@ namespace Parsek
         /// <summary>
         /// Live: captures the current world's vessels (every one but those
         /// <paramref name="isGhostOrDrone"/> names: the Parsek ghost map vessels and the camera
-        /// drone) and the roster entries of their crew. Never throws.
+        /// drone) and the roster entries of their crew. <paramref name="isParsekSpawn"/> marks a
+        /// vessel a recording's end spawn made: the load's spawn-state resets zero every
+        /// recording's spawned pid before the copy pass runs, so the capture is the last moment
+        /// that pid still names it. Never throws.
         /// </summary>
-        internal static void CaptureLiveVessels(string context, Func<uint, bool> isGhostOrDrone)
+        internal static void CaptureLiveVessels(
+            string context, Func<uint, bool> isGhostOrDrone, Func<uint, bool> isParsekSpawn = null)
         {
             List<CapturedWorldVessel> captured = null;
             Dictionary<string, ConfigNode> crewNodes = null;
             try
             {
-                captured = ReadLiveVesselsCore(isGhostOrDrone);
+                captured = ReadLiveVesselsCore(isGhostOrDrone, isParsekSpawn);
                 crewNodes = ReadLiveVesselCrewNodesCore(captured);
             }
             catch (Exception ex)
@@ -158,7 +162,8 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static List<CapturedWorldVessel> ReadLiveVesselsCore(Func<uint, bool> isGhostOrDrone)
+        private static List<CapturedWorldVessel> ReadLiveVesselsCore(
+            Func<uint, bool> isGhostOrDrone, Func<uint, bool> isParsekSpawn)
         {
             var result = new List<CapturedWorldVessel>();
             List<Vessel> live = FlightGlobals.Vessels;
@@ -170,7 +175,7 @@ namespace Parsek
                     if (v == null || (isGhostOrDrone != null && isGhostOrDrone(v.persistentId)))
                         continue;
                     ProtoVessel pv = v.loaded ? v.BackupVessel() : v.protoVessel;
-                    AddCapturedProtoVessel(pv, result);
+                    AddCapturedProtoVessel(pv, isParsekSpawn, result);
                 }
                 return result;
             }
@@ -180,18 +185,20 @@ namespace Parsek
                 ProtoVessel pv = protos[i];
                 if (pv == null || (isGhostOrDrone != null && isGhostOrDrone(pv.persistentId)))
                     continue;
-                AddCapturedProtoVessel(pv, result);
+                AddCapturedProtoVessel(pv, isParsekSpawn, result);
             }
             return result;
         }
 
-        private static void AddCapturedProtoVessel(ProtoVessel pv, List<CapturedWorldVessel> into)
+        private static void AddCapturedProtoVessel(
+            ProtoVessel pv, Func<uint, bool> isParsekSpawn, List<CapturedWorldVessel> into)
         {
             if (pv == null)
                 return;
             var node = new ConfigNode("VESSEL");
             pv.Save(node);
-            CapturedWorldVessel c = CapturedWorldVessel.FromVesselNode(node, isGhost: false);
+            CapturedWorldVessel c = CapturedWorldVessel.FromVesselNode(node, isGhost: false,
+                isParsekSpawn: isParsekSpawn != null && pv.persistentId != 0u && isParsekSpawn(pv.persistentId));
             if (c != null)
                 into.Add(c);
         }
@@ -227,7 +234,7 @@ namespace Parsek
         /// restored-world <c>LoadGame</c>. Never throws: a failed read captures less.
         /// </summary>
         internal static void CaptureLive(string context, Func<GroundScienceSpawnLineage> readSpawnLineage = null,
-            Func<uint, bool> isGhostOrDrone = null)
+            Func<uint, bool> isGhostOrDrone = null, Func<uint, bool> isParsekSpawn = null)
         {
             Dictionary<uint, ConfigNode> clusterNodes = null;
             Dictionary<string, ConfigNode> kerbalNodes = null;
@@ -263,7 +270,7 @@ namespace Parsek
                 }
             }
             Install(clusterNodes, kerbalNodes, context, lineage);
-            CaptureLiveVessels(context, isGhostOrDrone);
+            CaptureLiveVessels(context, isGhostOrDrone, isParsekSpawn);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

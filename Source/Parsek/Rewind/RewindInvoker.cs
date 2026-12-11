@@ -253,7 +253,7 @@ namespace Parsek
                 // The pre-rewind world's ground-science clusters and crew, for the restored
                 // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
                 PreRewindWorldCapture.CaptureLive("Re-Fly", RewindLauncher.ReadPreRewindSpawnLineage,
-                    GhostMapPresence.IsGhostOrDroneVessel);
+                    GhostMapPresence.IsGhostOrDroneVessel, RewindLauncher.ReadPreRewindParsekSpawnPids());
                 Game game = GamePersistence.LoadGame(
                     tempLoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)

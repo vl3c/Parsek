@@ -47,9 +47,73 @@ namespace Parsek
 
         internal static int Count => entries.Count;
 
+        // The set at the last flight entry (Revert-to-Launch target) and at the last fresh
+        // launch (Revert-to-editor target), as ParsekScenario remembers the ledger's rows: a
+        // stock revert goes back to exactly the departures its target held (owner ruling O2).
+        private static List<Entry> flightEntrySnapshot;
+        private static List<Entry> prelaunchSnapshot;
+
         internal static void ResetForTesting()
         {
             entries.Clear();
+            flightEntrySnapshot = null;
+            prelaunchSnapshot = null;
+        }
+
+        internal static bool HasFlightEntrySnapshotForTesting => flightEntrySnapshot != null;
+
+        private static List<Entry> CopyOf(IList<Entry> list)
+        {
+            var copy = new List<Entry>(list != null ? list.Count : 0);
+            for (int i = 0; list != null && i < list.Count; i++)
+            {
+                Entry e = list[i];
+                if (e != null)
+                    copy.Add(new Entry { Pid = e.Pid, Guid = e.Guid, Name = e.Name, UT = e.UT, Kind = e.Kind });
+            }
+            return copy;
+        }
+
+        /// <summary>
+        /// Remembers the set at a flight entry (called with the ledger's flight entry): the
+        /// Revert-to-Launch target, and at a fresh launch the Revert-to-editor target too.
+        /// </summary>
+        internal static void RememberFlightEntry(bool freshLaunch, string reason)
+        {
+            flightEntrySnapshot = CopyOf(entries);
+            if (freshLaunch)
+                prelaunchSnapshot = CopyOf(entries);
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Unrecorded departures at the flight entry remembered ({0}): departures={1} freshLaunch={2}",
+                reason ?? "unspecified", entries.Count, freshLaunch));
+        }
+
+        /// <summary>
+        /// A stock revert: the set goes back to what its target held (the departures the
+        /// reverted flight noted are dropped, one it upgraded reads as before, every older one
+        /// stays whatever its UT). With no remembered target (never in normal play) it falls back
+        /// to <see cref="DropAfter"/> at <paramref name="loadedWorldUT"/>, with a Warn. Returns
+        /// how many departures were dropped.
+        /// </summary>
+        internal static int RevertToFlightEntry(bool prelaunch, double loadedWorldUT, string reason)
+        {
+            List<Entry> target = prelaunch ? prelaunchSnapshot : flightEntrySnapshot;
+            if (target == null)
+            {
+                if (entries.Count > 0)
+                    ParsekLog.Warn(Tag, string.Format(ic,
+                        "Unrecorded departures ({0}): no revert-target set remembered ({1}); dropping the ones "
+                        + "after the loaded UT instead", reason ?? "unspecified", prelaunch ? "prelaunch" : "launch"));
+                return DropAfter(loadedWorldUT, reason);
+            }
+            int before = entries.Count;
+            entries.Clear();
+            entries.AddRange(CopyOf(target));
+            int dropped = Math.Max(0, before - entries.Count);
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Unrecorded departures reverted to the {0} target ({1}): before={2} after={3} dropped={4}",
+                prelaunch ? "prelaunch" : "launch", reason ?? "unspecified", before, entries.Count, dropped));
+            return dropped;
         }
 
         /// <summary>
@@ -63,17 +127,34 @@ namespace Parsek
         internal static bool ShouldRecord(
             uint pid, string guid, string vesselTypeName, bool isGhostOrDrone, bool rewinding,
             bool parsekRemoving, bool recorded)
+            => SkipReason(pid, guid, vesselTypeName, isGhostOrDrone, rewinding, parsekRemoving, recorded) == null;
+
+        /// <summary>
+        /// Pure: why <see cref="ShouldRecord"/> refuses a departure (a short log reason), or null
+        /// when it counts.
+        /// </summary>
+        internal static string SkipReason(
+            uint pid, string guid, string vesselTypeName, bool isGhostOrDrone, bool rewinding,
+            bool parsekRemoving, bool recorded)
         {
-            if (pid == 0u || VesselLaunchIdentity.NormalizeGuid(guid) == null)
-                return false;
-            if (isGhostOrDrone || rewinding || parsekRemoving || recorded)
-                return false;
+            if (pid == 0u)
+                return "no-persistent-id";
+            if (VesselLaunchIdentity.NormalizeGuid(guid) == null)
+                return "no-launch-guid";
+            if (isGhostOrDrone)
+                return "ghost-or-drone";
+            if (rewinding)
+                return "rewinding";
+            if (parsekRemoving)
+                return "parsek-removal";
+            if (recorded)
+                return "recorded";
             if (string.Equals(vesselTypeName, "Debris", StringComparison.Ordinal)
                 || string.Equals(vesselTypeName, "Flag", StringComparison.Ordinal)
                 || string.Equals(vesselTypeName, "EVA", StringComparison.Ordinal)
                 || string.Equals(vesselTypeName, "DroppedPart", StringComparison.Ordinal))
-                return false;
-            return true;
+                return "type-" + vesselTypeName;
+            return null;
         }
 
         /// <summary>
@@ -164,6 +245,10 @@ namespace Parsek
         {
             int before = entries.Count;
             entries.Clear();
+            // The Revert-to-Launch target belongs to the flight the load leaves; the load's
+            // flight entry remembers the new one. The prelaunch target survives, as stock's
+            // PreLaunchState survives an F9.
+            flightEntrySnapshot = null;
             if (next != null)
                 entries.AddRange(next);
             ParsekLog.Verbose(Tag, string.Format(ic,

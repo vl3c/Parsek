@@ -43,6 +43,8 @@ namespace Parsek
             InSave,
             /// <summary>A Parsek recording covers it, or a committed flight docks, boards or rescues from it.</summary>
             Recorded,
+            /// <summary>A vessel a recording's end spawn made: its recording spawns it again.</summary>
+            ParsekSpawn,
             /// <summary>A flag: a recorded flag comes back through its replay.</summary>
             Flag,
             /// <summary>Debris follows its recorded parent; never copied on its own.</summary>
@@ -62,8 +64,9 @@ namespace Parsek
         /// <summary>
         /// Pure: decides one pre-rewind vessel, in order: ghost; no positive identity
         /// (pid 0 or no launch guid); excluded; in the restored world or save (pid equal, guid
-        /// not conclusively another launch); recorded or claimed
-        /// (<paramref name="isRecorded"/>); flag; debris; an untracked asteroid or comet
+        /// not conclusively another launch); a vessel a recording spawned (marked at the capture,
+        /// before the load's spawn-state resets zero the recordings' spawned pids); recorded or
+        /// claimed (<paramref name="isRecorded"/>); flag; debris; an untracked asteroid or comet
         /// (stock <c>DiscoveryLevels.StateVectors</c> unset); unknown creation time; created
         /// after <paramref name="landingUT"/>; its pid used by another restored vessel; else
         /// <see cref="CopyVerdict.BringBack"/>.
@@ -79,10 +82,14 @@ namespace Parsek
                 return CopyVerdict.Ghost;
             if (v.Pid == 0u || VesselLaunchIdentity.NormalizeGuid(v.Guid) == null)
                 return CopyVerdict.NoIdentity;
+            // A bare pid match on purpose: the Re-Fly start's strip and hold sets are pid sets,
+            // and a false match only keeps a vessel out of the copy (never a second copy).
             if (excludedPids != null && excludedPids.Contains(v.Pid))
                 return CopyVerdict.Excluded;
             if (FindInWorld(restoredWorld, v.Pid, v.Guid, sameLaunch: true))
                 return CopyVerdict.InSave;
+            if (v.IsParsekSpawn)
+                return CopyVerdict.ParsekSpawn;
             if (isRecorded != null && isRecorded(v.Pid, v.Guid))
                 return CopyVerdict.Recorded;
             CopyVerdict? byType = ClassifyByType(v);
@@ -156,6 +163,7 @@ namespace Parsek
                 case CopyVerdict.Excluded: return "stripped or re-flown by the Re-Fly start";
                 case CopyVerdict.InSave: return "the restored world holds it";
                 case CopyVerdict.Recorded: return "a Parsek recording covers or claims it";
+                case CopyVerdict.ParsekSpawn: return "a recording's end spawn made it (its recording spawns it again)";
                 case CopyVerdict.Flag: return "a flag (recorded flags come back through replay)";
                 case CopyVerdict.Debris: return "debris (follows its recorded parent, never copied alone)";
                 case CopyVerdict.UntrackedSpaceObject: return "an asteroid or comet nobody tracked";
@@ -296,16 +304,24 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the "a recording covers it" predicate the copy and departure passes read: the
-        /// identity resolver's legs (<paramref name="legsOf"/>, the one same-vessel resolver)
-        /// or any of <paramref name="recordedIdentities"/> (pid equal, guid not conclusively
-        /// another launch; an unknown guid on either side matches on pid, the safe direction).
+        /// identity resolver's legs (<paramref name="legsOf"/>, the one same-vessel resolver),
+        /// a launch guid the resolver reaches (<paramref name="guidResolves"/>: a recording's own
+        /// launch guid, or one its link rows reach, such as the fresh guid of a vessel a
+        /// recording's end spawn made, which the spawn-state resets of every restored-world load
+        /// leave with no spawned pid to match; a launch guid is launch-unique, so a guid alone
+        /// is a positive identity), or any of <paramref name="recordedIdentities"/> (pid equal,
+        /// guid not conclusively another launch; an unknown guid on either side matches on pid,
+        /// the safe direction).
         /// </summary>
         internal static Func<uint, string, bool> BuildRecordedPredicate(
             Func<uint, string, List<Recording>> legsOf,
-            IReadOnlyList<(uint pid, string guid)> recordedIdentities)
+            IReadOnlyList<(uint pid, string guid)> recordedIdentities,
+            Func<string, bool> guidResolves = null)
         {
             return (pid, guid) =>
             {
+                if (guidResolves != null && VesselLaunchIdentity.NormalizeGuid(guid) != null && guidResolves(guid))
+                    return true;
                 if (legsOf != null)
                 {
                     List<Recording> legs = legsOf(pid, guid);
@@ -341,6 +357,95 @@ namespace Parsek
                 int n;
                 return Counts.TryGetValue(verdict, out n) ? n : 0;
             }
+        }
+
+        /// <summary>
+        /// Pure apart from logging: runs one copy as a unit with its crew. Creates
+        /// <paramref name="createdCrew"/> (<paramref name="create"/> returns false for a kerbal it
+        /// did not add), seats <paramref name="seatedCrew"/> (<paramref name="seat"/> reports
+        /// whether it changed the kerbal and his prior state), then runs <paramref name="copy"/>.
+        /// When the copy fails or anything throws, every kerbal it seated gets his prior state
+        /// back (last first) and every kerbal it created is removed, so no kerbal is left
+        /// Assigned to a vessel that is not there. Returns true when the copy succeeded.
+        /// </summary>
+        internal static bool CopyWithCrewRollback<TPrior>(
+            IList<string> createdCrew,
+            IList<string> seatedCrew,
+            Func<string, bool> create,
+            Action<string> remove,
+            Func<string, (bool changed, TPrior prior)> seat,
+            Action<string, TPrior> restore,
+            Func<bool> copy,
+            string context, uint pid, string name)
+        {
+            var created = new List<string>();
+            var seated = new List<KeyValuePair<string, TPrior>>();
+            bool ok = false;
+            string failure = "the copy returned no vessel";
+            try
+            {
+                for (int i = 0; createdCrew != null && i < createdCrew.Count; i++)
+                    if (create(createdCrew[i]))
+                        created.Add(createdCrew[i]);
+                for (int i = 0; seatedCrew != null && i < seatedCrew.Count; i++)
+                {
+                    (bool changed, TPrior prior) r = seat(seatedCrew[i]);
+                    if (r.changed)
+                        seated.Add(new KeyValuePair<string, TPrior>(seatedCrew[i], r.prior));
+                }
+                ok = copy();
+            }
+            catch (Exception ex)
+            {
+                ok = false;
+                failure = ex.GetType().Name + ": " + ex.Message;
+            }
+            if (ok)
+                return true;
+            int restored = 0, removed = 0;
+            for (int i = seated.Count - 1; i >= 0; i--)
+            {
+                try { restore(seated[i].Key, seated[i].Value); restored++; }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(Tag, string.Format(ic,
+                        "Restored-world unrecorded vessel ({0}): kerbal '{1}' not restored after a failed copy: {2}: {3}",
+                        context, seated[i].Key, ex.GetType().Name, ex.Message));
+                }
+            }
+            for (int i = created.Count - 1; i >= 0; i--)
+            {
+                try { remove(created[i]); removed++; }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(Tag, string.Format(ic,
+                        "Restored-world unrecorded vessel ({0}): kerbal '{1}' not removed after a failed copy: {2}: {3}",
+                        context, created[i], ex.GetType().Name, ex.Message));
+                }
+            }
+            ParsekLog.Warn(Tag, string.Format(ic,
+                "Restored-world unrecorded vessel ({0}): copying pid={1} ('{2}') failed ({3}); not copied, "
+                + "crew rolled back: seatedRestored={4} createdRemoved={5}",
+                context, pid, name ?? "", failure, restored, removed));
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: the line that checks a copy kept its persistent id (stock's
+        /// <c>FlightGlobals.CheckVesselpersistentId</c> regenerates one it sees in use). A changed
+        /// pid is a Warn: the departure and hold rules key on the captured pid.
+        /// </summary>
+        internal static string FormatCopiedPidCheck(string context, uint capturedPid, uint copiedPid, string name, out bool kept)
+        {
+            kept = capturedPid != 0u && capturedPid == copiedPid;
+            return kept
+                ? string.Format(ic,
+                    "Restored-world unrecorded vessel ({0}): copied pid={1} ('{2}') kept its persistent id",
+                    context, capturedPid, name ?? "")
+                : string.Format(ic,
+                    "Restored-world unrecorded vessel ({0}): copied pid={1} ('{2}') came back as pid={3}: "
+                    + "stock gave it a new persistent id",
+                    context, capturedPid, name ?? "", copiedPid);
         }
 
         /// <summary>

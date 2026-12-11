@@ -2647,6 +2647,7 @@ namespace Parsek
             // merge, with data.from on the vessel being absorbed (ModuleDockingNode.DockToVessel
             // couples its own part to the dominant's). Recorded whatever the recorder state.
             VesselNameLiveSync.OnDockCouple(data.from?.vessel, data.to?.vessel);
+            host.NoteCoupleAbsorbedVessel(data);
 
             // #267: skip if restore coroutine is mid-yield — it owns activeTree/recorder.
             // OnPartCouple's own null checks (L3784, L3845) already prevent most interference,

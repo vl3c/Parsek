@@ -141,7 +141,9 @@ namespace Parsek
         /// vessel name decisions a stock rename made inside the reverted flight (or the
         /// discarded Re-Fly attempt) are undone, newest first, after the revert detector ran
         /// (<c>VesselNameStore.UndoCurrentFlightEpoch</c>; design-vessel-and-mission-names.md
-        /// 7.6, ruling 5).</summary>
+        /// 7.6, ruling 5); and, on a stock revert, the unrecorded departures the reverted flight
+        /// noted (<c>UnrecordedDepartures.RevertToFlightEntry</c>: back to the set the revert
+        /// target held at its flight entry, owner ruling O2).</summary>
         MemoryUndoRevertedFlight,
     }
 
@@ -1358,9 +1360,12 @@ namespace Parsek
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Memory, UnrecordedDeparturesMemory);
                 case LoadKind.StockRevert:
-                    return Today(LoadReconcileAction.ReconcileAtCutoff,
-                        "ParsekScenario.ReconcileUnrecordedDeparturesAtLoad drops every departure after the loaded "
-                        + "world's UT, as the revert prunes the reverted flight's untagged ledger rows (its payout)");
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight,
+                        "ParsekScenario.ReconcileUnrecordedDeparturesAtLoad puts the departures back to the set the "
+                        + "revert target held at its flight entry (UnrecordedDepartures.RememberFlightEntry, taken with "
+                        + "the ledger's flight entry rows): the reverted flight's departures go, as its untagged ledger "
+                        + "rows do, and an older one stays whatever its UT, as the ledger keeps the rows its target "
+                        + "held (owner ruling O2)");
                 case LoadKind.QuickloadFlight:
                     return QuickloadOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
                 case LoadKind.InSessionOther:

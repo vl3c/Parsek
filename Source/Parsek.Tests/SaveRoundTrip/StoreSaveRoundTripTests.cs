@@ -213,7 +213,9 @@ namespace Parsek.Tests.SaveRoundTrip
                 Name = "UnrecordedDepartures", Store = typeof(UnrecordedDepartures),
                 Save = n => UnrecordedDepartures.SaveInto(n), Reset = UnrecordedDepartures.ResetForTesting,
                 Load = n => UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(n), "round-trip test"),
-                Spec = () => new FieldSpec(typeof(UnrecordedDepartures)),
+                Spec = () => new FieldSpec(typeof(UnrecordedDepartures))
+                    .NotPersisted("a stock revert's targets: the departures at the flight entry and at the fresh launch, "
+                        + "memory only like the ledger's flight entry rows", "flightEntrySnapshot", "prelaunchSnapshot"),
                 // The codec keeps only launch guids, in their normalized "N" form.
                 NestedSpecs = () => new[]
                 {

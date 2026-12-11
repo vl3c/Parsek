@@ -17,6 +17,26 @@ namespace Parsek
     /// </summary>
     internal static partial class RewindLauncher
     {
+        /// <summary>
+        /// The persistent ids of the vessels Parsek's end spawns made, read before a restored-world
+        /// load (todo REWIND-RESTORED-WORLD-PHASE-3 part B): every path that lands in a restored
+        /// world zeroes the recordings' <c>SpawnedVesselPersistentId</c> before the copy pass
+        /// runs, so the pre-rewind capture marks those vessels here. A Parsek spawn gets a pid
+        /// KSP made unique, so a pid alone names it.
+        /// </summary>
+        internal static Func<uint, bool> ReadPreRewindParsekSpawnPids()
+        {
+            var pids = new HashSet<uint>();
+            IReadOnlyList<Recording> recordings = EffectiveState.ComputeERS();
+            for (int i = 0; recordings != null && i < recordings.Count; i++)
+            {
+                uint pid = recordings[i]?.SpawnedVesselPersistentId ?? 0u;
+                if (pid != 0u)
+                    pids.Add(pid);
+            }
+            return pid => pid != 0u && pids.Contains(pid);
+        }
+
         /// <summary>Live: the lineage of every Parsek-spawned vessel in the current world.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static GroundScienceSpawnLineage ReadPreRewindSpawnLineage()
