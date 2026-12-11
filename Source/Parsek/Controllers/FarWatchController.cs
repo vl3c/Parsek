@@ -504,6 +504,10 @@ namespace Parsek
         {
             if (rewatch)
             {
+                // During a warp the first press only drops time to 1x (owner card 2026-12-11,
+                // design-mission-rewatch.md 13.9); the next press steps.
+                if (RewatchSession.TryDropToRealTimeForCycleKey(prev ? "[" : "]"))
+                    return;
                 // A rewatch is left only through the pause menu (owner ruling 2026-12-09 22:50Z):
                 // ] steps to the next vessel of the mission, [ to the previous one.
                 bool stepped = host != null && host.StepRewatchMemberByKey(prev);

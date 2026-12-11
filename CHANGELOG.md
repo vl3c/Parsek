@@ -26,6 +26,10 @@ Not released yet.
   action group keys. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
 - **Edits in Parsek windows are greyed during a rewatch** instead of being lost when it ends.
   (MISSION-REWATCH)
+- **A Profile warp in a rewatch follows the row's vessel** through each separation, keeping the
+  warp. (REWATCH-JUMP-FOLLOWS-ROW-VESSEL)
+- **In a rewatch, [ or ] during a time warp first brings time back to 1x;** the next press steps.
+  (REWATCH-JUMP-FOLLOWS-ROW-VESSEL)
 
 ### Changed
 

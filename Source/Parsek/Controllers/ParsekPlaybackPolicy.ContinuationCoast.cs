@@ -136,6 +136,11 @@ namespace Parsek
             var committed = RecordingStore.CommittedRecordings;
             if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null)
                 return false;
+            // A Profile jump's follow hands the watch to the row's side at each separation
+            // (design-mission-rewatch.md 13.9): that ghost is built at any warp too.
+            if (index >= 0 && index < committed.Count && committed[index] != null
+                && RewatchHooks.CallIsJumpFollowWarpExempt(committed[index].RecordingId))
+                return true;
             return GhostPlaybackLogic.IsWatchSuccessorWarpExempt(index, watchedIndex,
                 ResolveWatchSuccessorIndex(watchedIndex), currentUT, committed[watchedIndex].EndUT);
         }

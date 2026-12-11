@@ -2844,8 +2844,10 @@ namespace Parsek
         /// False, logged, when the visit, the recording or its drawn ghost is not there, or the
         /// watch did not take the entry (<see cref="RewatchDecisions.NextShipTransferRefusal"/>).
         /// </summary>
-        internal bool TransferRewatchToRecording(string recordingId)
+        internal bool TransferRewatchToRecording(string recordingId, string via = "next-ship")
         {
+            if (string.IsNullOrEmpty(via))
+                via = "next-ship";
             // A reference test (not Unity's destroyed-object ==): the host owns this controller.
             bool rewatchFarWatch = !ReferenceEquals(host, null) && host.IsRewatchForWatch;
             string rewatchTreeId = rewatchFarWatch ? RewatchHooks.CallVisitMissionTreeId() : null;
@@ -2865,13 +2867,13 @@ namespace Parsek
             if (refusal != null)
             {
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Step to rec={0} via=next-ship refused: {1}", recordingId ?? "(none)", refusal));
+                    "Step to rec={0} via={1} refused: {2}", recordingId ?? "(none)", via, refusal));
                 return false;
             }
             int from = watchedRecordingIndex;
             watchCycleCursorRecordingId = recordingId;
             ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
-                "Step from=#{0} to=#{1} via=next-ship rec={2}", from, idx, recordingId));
+                "Step from=#{0} to=#{1} via={2} rec={3}", from, idx, via, recordingId));
             if (NextShipEnterForTesting != null)
                 NextShipEnterForTesting(idx);
             else
@@ -2879,8 +2881,8 @@ namespace Parsek
             if (IsWatchingGhost && watchedRecordingIndex == idx)
                 return true;
             ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
-                "Step to rec={0} via=next-ship refused: {1} (from=#{2} watching={3} watched=#{4} farWatch={5})",
-                recordingId, RewatchDecisions.NextShipRefusalEntryNotTaken, from, IsWatchingGhost,
+                "Step to rec={0} via={1} refused: {2} (from=#{3} watching={4} watched=#{5} farWatch={6})",
+                recordingId, via, RewatchDecisions.NextShipRefusalEntryNotTaken, from, IsWatchingGhost,
                 watchedRecordingIndex, host.FarWatchStateNameForWatch));
             return false;
         }

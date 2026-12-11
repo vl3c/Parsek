@@ -16,6 +16,10 @@ namespace Parsek
         internal double EndUT = double.NaN;
         internal bool IsPerson;
         internal readonly List<string> RecordingIds = new List<string>();
+        /// <summary>The drawn line this one separated from (the separation lineage), or null.</summary>
+        internal string ParentLineId;
+        /// <summary>The line's recordings with their spans (a bridged line's included), for the jump's follow.</summary>
+        internal readonly List<RewatchMemberPiece> Pieces = new List<RewatchMemberPiece>();
     }
 
     /// <summary>What one Profile row's jump cell shows during a rewatch of its mission.</summary>
@@ -44,6 +48,8 @@ namespace Parsek
         internal string Label;
         /// <summary>The body the moment is at (the row's location), or null.</summary>
         internal string Body;
+        /// <summary>The row's vessel line (the jump's follow watches its ghost), or null for a plain UT.</summary>
+        internal string LineId;
         /// <summary>The moment's own UT.</summary>
         internal double RowUT;
         /// <summary>Where the warp stops: <see cref="RowUT"/> minus the lead.</summary>
@@ -306,7 +312,38 @@ namespace Parsek
                     continue;
                 AddPieceIds(into, l);
             }
+            var allById = new Dictionary<string, MissionProfileLine>(StringComparer.Ordinal);
+            foreach (MissionProfileLine l in all)
+                if (l != null && !string.IsNullOrEmpty(l.LineId) && !allById.ContainsKey(l.LineId))
+                    allById[l.LineId] = l;
+            foreach (RewatchMemberLine m in result)
+            {
+                MissionProfileLine own;
+                if (allById.TryGetValue(m.LineId, out own))
+                    m.ParentLineId = ResolveDrawnParent(own.ParentLineId, allById, byId);
+            }
             return result;
+        }
+
+        // The drawn member line a parent id stands for: the parent itself when drawn, the line a
+        // Re-Fly bridge carried it into, else its own parent, walked up (a partner, collapsed or
+        // hidden line is skipped, so the separation lineage stays unbroken).
+        private static string ResolveDrawnParent(string parentId, Dictionary<string, MissionProfileLine> allById,
+            Dictionary<string, RewatchMemberLine> byId)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            while (!string.IsNullOrEmpty(parentId) && seen.Add(parentId))
+            {
+                if (byId.ContainsKey(parentId))
+                    return parentId;
+                MissionProfileLine p;
+                if (!allById.TryGetValue(parentId, out p) || p == null)
+                    return null;
+                if (p.MergedIntoLineId != null && byId.ContainsKey(p.MergedIntoLineId))
+                    return p.MergedIntoLineId;
+                parentId = p.ParentLineId;
+            }
+            return null;
         }
 
         // Every line depth first, the Profile builder's own order (kept here so this pure
@@ -322,13 +359,16 @@ namespace Parsek
             }
         }
 
-                private static void AddPieceIds(RewatchMemberLine m, MissionProfileLine l)
+        private static void AddPieceIds(RewatchMemberLine m, MissionProfileLine l)
         {
             for (int p = 0; p < l.Pieces.Count; p++)
             {
-                string id = l.Pieces[p] != null ? l.Pieces[p].RecordingId : null;
-                if (!string.IsNullOrEmpty(id) && !m.RecordingIds.Contains(id))
-                    m.RecordingIds.Add(id);
+                Recording r = l.Pieces[p];
+                string id = r != null ? r.RecordingId : null;
+                if (string.IsNullOrEmpty(id) || m.RecordingIds.Contains(id))
+                    continue;
+                m.RecordingIds.Add(id);
+                m.Pieces.Add(new RewatchMemberPiece { RecordingId = id, StartUT = r.StartUT, EndUT = r.EndUT });
             }
         }
 
@@ -515,6 +555,7 @@ namespace Parsek
             return new RewatchJumpRequest
             {
                 RowKey = row != null ? row.Key : null,
+                LineId = row != null && !row.IsOtherMission ? row.LineId : null,
                 Label = row != null ? (row.Element ?? "").Trim() : "",
                 Body = BodyFor(rows, row),
                 RowUT = row != null ? row.UT : double.NaN,
