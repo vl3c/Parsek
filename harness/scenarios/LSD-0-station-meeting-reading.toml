@@ -1,0 +1,105 @@
+schema = 1
+id = "LSD-0-station-meeting-reading"
+tier = "operator"
+# =====================================================================================
+# LSD-0: THE LOOPED STATION DOCK MEASUREMENT (todo LOOPED-DOCK-LIVE-STATION, step 1).
+#
+# WHY. A mission loop replays its recorded approach to a station launched by another
+# mission at a later UT, and nothing ties that launch to where the live station is now.
+# Before the timing fix changes any schedule, this lane reads what the present build
+# would decide: one Verbose `[MissionPeriodicity] StationMeeting:` line per loop unit
+# build of a mission that docks with a vessel outside it (MissionLoopUnitBuilder ->
+# StationMeetingDiagnostic.Measure). It carries the recorded meeting point (the docking
+# ship's recorded position at the dock UT, in the stored element frame), the live
+# station's pass time over it, the miss distance and the orbit-scaled move limit (Q5:
+# a 0.4 m/s worst-direction impulse, about 500 m in low Kerbin orbit), the class
+# (Gone / NotAnOrbit / OtherBody / Moved / Match), the bias, whether today's extraction
+# emitted a station constraint, and the first launch's station phase residual with the
+# present schedule (`residualAccepted`) and with the live bias (`residualLive`).
+#
+# THE HOST is `bdock-recorded`, tree 2 (8c677bba0ec04e558c6ebec4ad8c3c9f, Kerbal X #2):
+# its root recording 5157d655 docks at UT 8949.268 (branch point 4fe5e39e, type Dock,
+# targetVesselPid 3620499050, no targetVesselGuid) with tree 1's Kerbal X. No recording of
+# tree 2 is the station before the dock, so the dock is foreign; the station's launch
+# guid comes from the merged child f049901e (pid 3620499050, guid 97813bb6...). The
+# approach is recorded Absolute (todo WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE), so
+# the pre-registered reading is `source=dock` with `constraint=none`: today's extraction
+# sees no station at all on this tree. The boot focuses tree 2's committed tip, the
+# docked vessel carrying the station's pid, so the live station is the active vessel.
+#
+# READ-ONLY: the line changes nothing; the lane runs on the harness's throwaway staged
+# copy (MissionConfig persists the loop flag) and no fixture is harvested from it.
+#
+# REPORT-ONLY: the one required token pins the line's identity (tree, source, station
+# pid) and that the meeting point resolved to a class word; every number on it (meeting
+# UT and position, pass time, miss, limit, bias, residuals) is read from the first
+# flight and recorded in the todo entry, never gated here.
+#
+# NEVER FLOWN (2026-12-10). FLIGHT, NOT THE SPACE CENTER: `MissionConfig` is
+# `RequiresFlight` (MS-1's finding). RH-1's finding: the boot promotes tree 2's committed
+# tip into a live recorder; `StopRecording` idles it.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: MS-1 flies the same fixture in flight but loops tree 1 and is an armed
+#     gating lane; this read loops tree 2 and is report-only, so it stays its own spec
+#     (folding it into MS-1 would add a second loop unit to MS-1's pinned reading).
+#   2 waits: none (no warp; MissionConfig builds the unit synchronously).
+#   3 dwells: none. 4 burns: none. 5 b5 coasts: none.
+#   6 fail fast: every seam verb refuses in one frame; `[retry] policy = "none"`, the
+#     reading is deterministic over committed bytes.
+#   7 count: a floor only (the lane records nothing of its own).
+#   8 tier: operator by the calibration discipline until the first green flight; then
+#     nightly by its measured p50.
+#   9 run tools/flight_efficiency.py on the first green flight.
+# =====================================================================================
+description = "Looped station dock step 1 (todo LOOPED-DOCK-LIVE-STATION), report-only: on bdock-recorded in flight, loop tree 2 (the ship that docks with tree 1's station) through MissionConfig and read the StationMeeting line the loop unit build writes: the recorded meeting point, the live station's pass time and miss, the orbit-scaled move limit, the class and bias, and the phase residual the present schedule accepts."
+instanceProfile = "stock-minimal"
+tags = ["LSD0", "missions", "loop", "docking", "station", "report-only", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # RH-1's finding: the boot promotes tree 2's committed tip into a live recorder.
+  { cmd = "StopRecording", expect = "OK" },
+
+  # Loop tree 2's mission: MissionConfig's own unit build writes the StationMeeting line.
+  { cmd = "MissionConfig", args = { tree = "8c677bba0ec04e558c6ebec4ad8c3c9f", loop = "true" }, expect = "OK" },
+
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# CLAIM-IS-NOT-GATE: rides the boot and the MissionConfig step (FLIGHT, sandbox fixture).
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's committed trees plus the boot's promoted recorder; nothing of its own.
+count = { min = 1 }
+
+[expectations.logContracts]
+# Pre-registered, never flown: the line's identity and a resolved class word only.
+required = [
+  "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] StationMeeting: mission='[^']*' tree=8c677bba0ec04e558c6ebec4ad8c3c9f source=dock station=3620499050 [^\\r\\n]* meeting=Kerbin@[0-9.]+ [^\\r\\n]* class=(Match|Moved|Gone|NotAnOrbit|OtherBody) ",
+]
+forbidden = ["missionconfig rejected", "missionconfig error", "StationMeeting: [^\\r\\n]*measurement failed"]
+
+[runtime]
+# A 300 s cold-load allowance and five single-frame seam ops; MS-1's host costs about the same.
+budgetSeconds = 600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

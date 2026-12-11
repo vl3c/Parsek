@@ -610,6 +610,55 @@ namespace Parsek.Tests
             Assert.Equal("True", node.GetValue("quietEnd"));
         }
 
+        // Todo ABANDONED-STAGE-CONFIRM-DESTRUCTION-QUIETEND: the commit's destruction
+        // confirmation re-stamps only a PREDICTED Destroyed. A quiet end comes from a stock
+        // deletion (refresh reason background_destroy), which the applier stamps unpredicted
+        // even when the consumer does not pass DestructionConfirmed (the commit fallback
+        // path), so the confirmation never reaches it; and if a predicted quiet end ever
+        // does, the confirmation keeps it quiet.
+        // catches: a quietly deleted chuted stage's ghost exploding after the commit
+        [Fact]
+        public void StockDeletionQuietEnd_IsNeverPredicted_SoTheCommitConfirmationLeavesItQuiet()
+        {
+            OverrideFinalizerWithDescent();
+            var recording = new Recording { RecordingId = "rec-booster", VesselPersistentId = BoosterPid };
+            Assert.True(RecordingFinalizationCacheProducer.TryBuildFromLiveVessel(
+                recording, PackedFlyingView(), 1000.0, FinalizationCacheOwner.BackgroundOnRails,
+                "background_destroy", hasMeaningfulThrust: false, out RecordingFinalizationCache cache));
+            Assert.True(cache.QuietEnd);
+
+            Recording rec = MakeRecordedBooster();
+            cache.RecordingId = rec.RecordingId;
+            // The commit fallback's options: stale allowed, destruction NOT pre-confirmed.
+            Assert.True(RecordingFinalizationCacheApplier.TryApply(rec, cache,
+                new RecordingFinalizationCacheApplyOptions
+                {
+                    ConsumerPath = "FinalizeIndividualRecording",
+                    AllowStale = true,
+                },
+                out _));
+            Assert.Equal(TerminalState.Destroyed, rec.TerminalStateValue);
+            Assert.False(rec.TerminalPredicted);
+            Assert.True(rec.QuietDestroyedEnd);
+
+            // An in-flight commit that finds the vessel gone: nothing to confirm.
+            Assert.False(ParsekFlight.ConfirmObservedDestruction(
+                rec, destroyedDuringRecording: false, vesselMissingOnInFlightCommit: true, "test"));
+            Assert.True(rec.QuietDestroyedEnd);
+            Assert.True(GhostPlaybackLogic.IsQuietDestroyedEnd(rec));
+
+            // Defensive: a predicted quiet end, confirmed, stays quiet.
+            rec.StampTerminalState(TerminalState.Destroyed, "test", predicted: true, quietEnd: true);
+            Assert.True(rec.TerminalPredicted);
+            Assert.True(ParsekFlight.ConfirmObservedDestruction(
+                rec, destroyedDuringRecording: false, vesselMissingOnInFlightCommit: true, "test"));
+            Assert.False(rec.TerminalPredicted);
+            Assert.True(rec.QuietDestroyedEnd);
+            Assert.Contains(logLines, l => l.Contains("[Flight]")
+                && l.Contains("predicted crash of 'rec-booster' confirmed")
+                && l.Contains("quietEnd=True"));
+        }
+
         [Fact]
         public void QuietEnd_IsOnlyADestroyedEnding_AndAnyRestampClearsIt()
         {
