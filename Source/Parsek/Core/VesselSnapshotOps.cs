@@ -1104,6 +1104,71 @@ namespace Parsek
             return names;
         }
 
+        /// <summary>
+        /// True when the vessel a snapshot describes cannot be controlled directly by the
+        /// player: it is not an EVA kerbal, no part carries a command module
+        /// (<c>ModuleCommand</c>, crewed pod or probe core; <c>KerbalEVA</c>), and no
+        /// kerbal sits anywhere aboard (a kerbal in an external seat, or in a modded pod
+        /// whose command module is a subclass). Deployed ground science (the Experiment
+        /// Control Station, the experiments and their solar panels), other placed ground
+        /// parts, dropped parts and flags all answer true. A missing snapshot or one with
+        /// no PART node answers false: nothing proves the vessel uncontrollable.
+        /// <paramref name="why"/> names the matched rule or the miss (<c>no-snapshot</c>,
+        /// <c>eva</c>, <c>no-parts</c>, <c>command-part</c>, <c>crewed</c>,
+        /// <c>no-command-part type=X</c>).
+        /// </summary>
+        internal static bool IsUncontrollableSnapshot(ConfigNode vesselSnapshot, out string why)
+        {
+            if (vesselSnapshot == null)
+            {
+                why = "no-snapshot";
+                return false;
+            }
+            string type = vesselSnapshot.GetValue("type");
+            string trimmedType = string.IsNullOrEmpty(type) ? "" : type.Trim();
+            if (string.Equals(trimmedType, "EVA", StringComparison.OrdinalIgnoreCase))
+            {
+                why = "eva";
+                return false;
+            }
+            ConfigNode[] parts = vesselSnapshot.GetNodes("PART");
+            if (parts == null || parts.Length == 0)
+            {
+                why = "no-parts";
+                return false;
+            }
+            bool crewed = false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                ConfigNode[] modules = parts[i].GetNodes("MODULE");
+                for (int m = 0; m < modules.Length; m++)
+                {
+                    string name = modules[m].GetValue("name");
+                    if (string.Equals(name, "ModuleCommand", StringComparison.Ordinal)
+                        || string.Equals(name, "KerbalEVA", StringComparison.Ordinal))
+                    {
+                        why = "command-part";
+                        return false;
+                    }
+                }
+                if (!crewed)
+                {
+                    string[] crew = parts[i].GetValues("crew");
+                    for (int c = 0; c < crew.Length; c++)
+                    {
+                        if (!string.IsNullOrEmpty(crew[c])) { crewed = true; break; }
+                    }
+                }
+            }
+            if (crewed)
+            {
+                why = "crewed";
+                return false;
+            }
+            why = "no-command-part type=" + (trimmedType.Length > 0 ? trimmedType : "(none)");
+            return true;
+        }
+
         /// <summary>One crew name a spawn snapshot needs that the roster lacks.</summary>
         internal struct MissingCrewEntry
         {

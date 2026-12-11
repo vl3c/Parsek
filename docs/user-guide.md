@@ -130,7 +130,7 @@ Top of the window, two or three rows of buttons:
 
 What the rows show:
 
-- **Overview** has the headline rows: launches, vessels appearing at the end of their flights, crew deaths, Unfinished Flights, milestones, contract completions and failures, facility upgrades and destructions, tech node unlocks, and cheats. Part purchases and a strategy's science exchange stay in Details.
+- **Overview** has the headline rows: launches, vessels you can control appearing at the end of their flights (deployed surface science, placed or dropped parts and anything else with no command part and no kerbal aboard appear in Details only), crew deaths, Unfinished Flights, milestones, contract completions and failures, facility upgrades and destructions, tech node unlocks, and cheats. Part purchases and a strategy's science exchange stay in Details.
 - **Details** adds the rest, including a kerbal stepping out on EVA (`EVA: ...`) and boarding again (`Board: ...`), and each flag a kerbal planted (`Flag: Mun Base planted by Jebediah Kerman on Mun`).
 - A launch row names the mission and then the ship when the two names differ: `Launch: Mun Landing (Kerbal X) from Launch Pad on Kerbin`. EVA, separation and spawn rows name the ship.
 - **Cheats** (the Alt+F12 cheat menu or debug console changing your funds, science or reputation) show as one pink row per run of cheats, with the net change: `Cheat: +100000 funds +100 sci +10 rep`. Other rows a cheat made (a contract the debug menu completed) keep their own wording but are drawn pink too.
