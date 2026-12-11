@@ -100,6 +100,19 @@ namespace Parsek
         private readonly HashSet<uint> highFidelityProximityVesselPids = new HashSet<uint>();
         private readonly List<RecordingAnchorCandidate> recordingAnchorCandidateBuffer =
             new List<RecordingAnchorCandidate>();
+        // Loaded real vessels outside the tree seen by the last anchor scan (ForeignLive);
+        // picked only when no in-tree anchor is in range (ForeignAnchorSelection.Pick).
+        private readonly List<RecordingAnchorCandidate> foreignAnchorCandidateBuffer =
+            new List<RecordingAnchorCandidate>();
+        // What this recorder knows about its own splits (part lineage, pending split, decouple
+        // origins), so a piece that just came off the recorded vessel is never a foreign anchor.
+        private readonly OwnSplitEvidence ownSplitEvidence = new OwnSplitEvidence();
+        private bool ownSplitEvidencePreparedThisScan;
+        // Reused part-pid buffer for the lineage refresh and the foreign candidate check.
+        private readonly List<uint> anchorPartPidBuffer = new List<uint>();
+        // The foreign anchor last stamped onto a Relative section; its identity is noted on the
+        // recording (FOREIGN_ANCHOR) only when a section naming its pid persists.
+        private RecordingAnchorCandidate lastStampedForeignAnchor;
         private readonly HashSet<string> recordedAnchorResolverVisited =
             new HashSet<string>(StringComparer.Ordinal);
 

@@ -38,6 +38,7 @@
 "bdock-recorded" = ["Kerbal X"]
 # The career copy (tools/build_route_career.py) stages exactly what its source stages.
 "bdock-recorded-career" = ["Kerbal X"]
+"bdock-relative-recorded" = ["Kerbal X"]
 "bdock-second-dock-recorded" = ["Kerbal X"]
 "bdock-station-craft" = ["Kerbal X"]
 "bdock-station-pad" = ["Kerbal X"]

@@ -61,6 +61,7 @@ namespace Parsek.Tests.Generators
         private RouteOriginProof routeOriginProof;
         private List<DeltaVSnapshot> deltaVSnapshots;
         private List<ScienceDataMove> scienceDataMoves;
+        private List<ForeignAnchorRecord> foreignAnchors;
 
         // Default rotation for points that don't specify one explicitly
         private float defaultRotX, defaultRotY, defaultRotZ;
@@ -776,6 +777,19 @@ namespace Parsek.Tests.Generators
         /// <summary>Returns the science data moves (may be null).</summary>
         internal List<ScienceDataMove> GetScienceDataMoves() => scienceDataMoves;
 
+        /// <summary>
+        /// Adds a FOREIGN_ANCHOR entry (a live vessel outside the tree the recorder anchored a
+        /// pid-only Relative section to), written through the production codec.
+        /// </summary>
+        internal RecordingBuilder WithForeignAnchor(uint pid, string guid, string name, double firstUT)
+        {
+            ForeignAnchorList.AddOrKeep(ref foreignAnchors, pid, guid, name, firstUT);
+            return this;
+        }
+
+        /// <summary>Returns the foreign anchors (may be null).</summary>
+        internal List<ForeignAnchorRecord> GetForeignAnchors() => foreignAnchors;
+
         /// <summary>Returns the connection window list (may be null).</summary>
         internal List<RouteConnectionWindow> GetRouteConnectionWindows() => routeConnectionWindows;
 
@@ -1156,6 +1170,9 @@ namespace Parsek.Tests.Generators
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
 
+            // Foreign anchors (sparse, through the production codec)
+            ForeignAnchorList.Serialize(node, foreignAnchors);
+
             return node;
         }
 
@@ -1351,6 +1368,9 @@ namespace Parsek.Tests.Generators
 
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
+
+            // Foreign anchors (sparse, through the production codec)
+            ForeignAnchorList.Serialize(node, foreignAnchors);
 
             return node;
         }

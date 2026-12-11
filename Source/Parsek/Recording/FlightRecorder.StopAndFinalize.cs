@@ -800,7 +800,24 @@ namespace Parsek
                     ? resumeSection.Value.anchorVesselId
                     : currentAnchorPid;
 
-                if (string.IsNullOrWhiteSpace(resumeAnchorRecordingId))
+                bool foreignResume = string.IsNullOrWhiteSpace(resumeAnchorRecordingId)
+                    && resumeAnchorDiagnosticPid != 0u
+                    && (resumeSection.HasValue || CurrentAnchorIsForeign);
+                if (foreignResume)
+                {
+                    // A foreign anchor is a live vessel with no recording to validate against;
+                    // the resume reopens Absolute and the next anchor scan re-enters Relative
+                    // against it when it is still in range.
+                    ParsekLog.Info("Anchor",
+                        $"RELATIVE resume: foreign anchor pid={resumeAnchorDiagnosticPid} " +
+                        $"vesselPid={RecordingVesselId} - starting ABSOLUTE section; " +
+                        $"the next anchor scan re-enters RELATIVE");
+                    resumeAnchorRecordingId = null;
+                    resumeRef = ReferenceFrame.Absolute;
+                    isRelativeMode = false;
+                    ClearCurrentRecordingAnchor();
+                }
+                else if (string.IsNullOrWhiteSpace(resumeAnchorRecordingId))
                 {
                     ParsekLog.Warn("Anchor",
                         $"RELATIVE resume rejected: missing anchorRecordingId " +

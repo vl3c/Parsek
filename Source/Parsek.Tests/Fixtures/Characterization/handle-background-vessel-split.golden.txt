@@ -16,6 +16,8 @@
     cachedRoboticModules=null
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -158,6 +160,8 @@
     cachedRoboticModules=null
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -280,6 +284,8 @@
     cachedRoboticModules=null
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -401,6 +407,8 @@
     cachedRoboticModules=null
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -523,6 +531,8 @@
     cachedRoboticModules=null
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -665,6 +675,8 @@
     cachedRoboticModules=null
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False

@@ -405,6 +405,9 @@ namespace Parsek.Tests
             }, 210.0, null, "124AE3BAB1F23657", 4);
         }
 
+        // A Relative section with a pid and no anchorRecordingId is the foreign-anchor shape:
+        // the resume logs the Info foreign line (not the missing-id Warn) and downgrades to
+        // Absolute exactly as before, so only the log line moved the two digests below.
         [Fact]
         public void Golden_RelativeResume_MissingAnchorId_DowngradeWithShadow()
         {
@@ -417,7 +420,7 @@ namespace Parsek.Tests
                     200.0, 210.0, new List<TrajectoryPoint> { Pt(209.5, 12.5, 76.8, -3.4) },
                     bodyFixed: new List<TrajectoryPoint> { Pt(209.5, -0.097, -74.557, 76140.0) },
                     anchorVesselId: 2450432355u));
-            }, 210.0, null, "4B14038AB1220101", 6);
+            }, 210.0, null, "7A9871CACF9C227E", 6);
         }
 
         [Fact]
@@ -429,7 +432,7 @@ namespace Parsek.Tests
                 Add(r, Section(SegmentEnvironment.ExoBallistic, ReferenceFrame.Relative, TrackSectionSource.Active,
                     200.0, 210.0, new List<TrajectoryPoint> { Pt(209.5, 12.5, 76.8, -3.4) },
                     anchorVesselId: 2450432355u));
-            }, 210.0, null, "EB209043D721F6A3", 3);
+            }, 210.0, null, "C1765CC6EBFD34BE", 3);
         }
 
         [Fact]

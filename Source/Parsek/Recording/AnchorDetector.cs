@@ -10,7 +10,10 @@ namespace Parsek
     internal enum AnchorCandidateSource
     {
         Live,
-        Ghost
+        Ghost,
+        // A loaded real vessel outside the recording's tree (another mission's station):
+        // no recording id, named by pid + launch guid (ForeignAnchorSelection).
+        ForeignLive
     }
 
     internal readonly struct RecordingAnchorCandidate
@@ -24,6 +27,11 @@ namespace Parsek
         public readonly bool IsSealed;
         public readonly bool IsSameReplayPoint;
         public readonly bool IsSameVesselLineage;
+        // ForeignLive only: the live vessel's launch guid ("N" form, null when unknown) and name.
+        public readonly string ForeignGuid;
+        public readonly string ForeignName;
+
+        public bool IsForeign => Source == AnchorCandidateSource.ForeignLive;
 
         public RecordingAnchorCandidate(
             string recordingId,
@@ -34,7 +42,9 @@ namespace Parsek
             int ghostIndex = -1,
             bool isSealed = false,
             bool isSameReplayPoint = false,
-            bool isSameVesselLineage = false)
+            bool isSameVesselLineage = false,
+            string foreignGuid = null,
+            string foreignName = null)
         {
             RecordingId = recordingId;
             WorldPos = worldPos;
@@ -45,6 +55,8 @@ namespace Parsek
             IsSealed = isSealed;
             IsSameReplayPoint = isSameReplayPoint;
             IsSameVesselLineage = isSameVesselLineage;
+            ForeignGuid = foreignGuid;
+            ForeignName = foreignName;
         }
     }
 
