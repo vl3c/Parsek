@@ -433,8 +433,9 @@ namespace Parsek
         /// away (the Alt+F12 menu's minus buttons, the debug console's <c>/funds</c> setting a
         /// lower value). <see cref="GameAction.IncomeReason"/> names the stock reason;
         /// <see cref="GameAction.FundsSpent"/> is the positive amount stock removed. Filed
-        /// untagged at its own UT by <see cref="LiveOnlyIncome"/>; a time-travel load to before
-        /// it drops it. Not a purchase: no part, no key, nothing reserved for it.
+        /// untagged at its own UT by <see cref="LiveOnlyIncome"/>; Parsek's own time travel to
+        /// before it keeps it (owner ruling 2026-12-11), a quickload or revert drops it. Not a
+        /// purchase: no part, no key, nothing reserved for it, stopped at 0 (owner ruling Q3).
         /// </summary>
         LiveOnly = 9
     }
@@ -527,7 +528,8 @@ namespace Parsek
         /// A live-only reputation loss (design 3.15 step 9, owner ruling 2026-12-07): a cheat's
         /// reputation drop as stock APPLIED it (post-curve, positive magnitude in
         /// <see cref="GameAction.NominalPenalty"/>). Pre-curved like <see cref="Strategy"/>:
-        /// <c>ReputationModule</c> never re-curves it. A time-travel load to before it drops it.
+        /// <c>ReputationModule</c> never re-curves it. Parsek's own time travel to before it keeps
+        /// it (owner ruling 2026-12-11), a quickload or revert drops it.
         /// </summary>
         LiveOnly = 6
     }
@@ -657,8 +659,10 @@ namespace Parsek
         /// every cheat change of funds, science or reputation, up or down (owner ruling
         /// 2026-12-07: <c>Cheating</c>, from the Alt+F12 menu or the debug console), and of the
         /// rows a contract completed from the debug menu files (<see cref="CheatLedgerScope"/>).
-        /// Set only on the untagged rows filed at the change's own UT; a time-travel load to
-        /// before that UT drops the row. Null on every other row. Additive key
+        /// Set only on the untagged rows filed at the change's own UT. A time-travel load to
+        /// before that UT drops the row, except that Parsek's own time travel keeps a cheat row
+        /// (<c>Cheating</c>, owner ruling 2026-12-11; <see cref="LiveOnlyIncome.ShouldDropOnLoad"/>).
+        /// Null on every other row. Additive key
         /// <see cref="IncomeReasonKey"/>, written only when set; no schema bump.
         /// </summary>
         public string IncomeReason;

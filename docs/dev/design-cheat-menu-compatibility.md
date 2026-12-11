@@ -4,28 +4,38 @@ Status: built 2026-12-07 (1.0.5), branch `claude/project-thread-edq3ug`. Owner r
 ("check exhaustively the compatibility of debug / cheat menu actions with Parsek, and block anything
 that could break the Parsek systems, ledger, recording consistency, saves"), owner rulings
 2026-12-07 (decision cards: a rewind undoes every cheat change; Hack Gravity is refused; "every
-cheat gain and loss gets its own ledger row, so everything is consistent"). Audit write-up with the
+cheat gain and loss gets its own ledger row, so everything is consistent"). Amended by owner
+ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL): a cheat is re-applied from the timeline
+after Parsek's own time travel instead of undone by it (rules 1, 2 and 4). Audit write-up with the
 full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)".
 
 ## 1. Game rules for the player
 
 1. **A cheat belongs to the moment you used it.** Every change the cheat menu or the debug console
    makes to funds, science or reputation, up or down, is one ledger row at that moment, shown as
-   `Income (Cheating)` or its loss counterpart in the Actions window. A rewind, Re-Fly, revert or
-   quickload to before that moment undoes it; it is never replayed as committed future. The
+   `Income (Cheating)` or its loss counterpart in the Actions window. A Rewind to Launch, Warp to
+   game start or Warp back, a Re-Fly start or a Discard Re-fly to before that moment keeps it on
+   your timeline: it is applied again when the clock reaches it (owner ruling 2026-12-11). A
+   quickload, the Load Game menu or a stock revert to before it undoes it. A cheat that took money
+   or science away stops at 0 when it is applied again, and nothing is held back for it in
+   advance (owner ruling Q3). The
    Timeline shows a run of them as one pink Overview row, `Cheat: +100000 funds +100 sci +10 rep`
    (owner request 2026-12-09, `docs/parsek-timeline-design.md` 4.4).
-2. **A contract completed from the debug menu is a cheat too.** Its rewards follow rule 1. A
-   contract whose result your timeline already holds (completed, failed or cancelled by a
-   committed flight later) cannot be completed from the debug menu.
+2. **A contract completed from the debug menu is a cheat too.** Its rewards follow rule 1: after
+   a rewind to before it the contract stays Active until the clock reaches the click and is then
+   completed, once. A contract whose result your timeline already holds (completed, failed or
+   cancelled by a committed flight later, or by a debug completion a rewind kept) cannot be
+   completed from the debug menu.
 3. **Regenerate contracts does nothing while an Active contract has a result your timeline
    already holds.** The same blocked dialog and reason as the stock Cancel button say why. Its
    cancels are not judged against the money held for later costs (owner ruling 2026-12-09, as for
    the Cancel button): a penalty that takes money a later cost needs is carried as a debt.
-4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind to before it
-   removes that kerbal, unless a committed flight carried them; then they come back exactly as made
-   (trait, level, courage, stupidity, veteran, badass), also when stock's applicant pool has since
-   offered someone with the same name: that applicant becomes the made kerbal.
+4. **A kerbal made with Create kerbal is a free hire at that moment.** A rewind (the rule 1 load
+   kinds) to before it keeps that kerbal on your timeline: he comes back when the clock reaches his
+   creation (owner ruling Q2 2026-12-11), exactly as made (trait, level, courage, stupidity,
+   veteran, badass), also when stock's applicant pool has since offered someone with the same
+   name: that applicant becomes the made kerbal. A quickload or a stock revert to before it removes
+   him, unless a committed flight carried him.
 5. **Hack Gravity is not available in a Parsek game.** The toggle and slider do nothing and a
    screen message says so; gravity that was already hacked when the game loads is put back.
 6. **`/switch <name>` follows the same rules as every other way to change vessel:** it never
@@ -53,8 +63,12 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
 
 - **Cheat gain then rewind.** Day 10: +100,000 funds from the menu. Ledger row `FundsEarning`,
   `incomeReason = Cheating`, live-only. Rewind to day 5: the loaded save has the old funds and the
-  row is dropped (`LiveOnlyIncome.DropAfterTimeTravelLoad`); the pool reference forgets it, so no
-  update re-adopts it as an adjustment.
+  row is kept (`LiveOnlyIncome.ShouldDropOnLoad`, one `kept N cheat row(s) after it` Info line);
+  the loaded save's pool reference never counted it, so when the clock reaches day 10 the patch
+  writes it into the pool once, and a committed day-12 purchase it paid for is still paid for.
+  A quickload or a stock revert to day 5 drops the row instead and the pool reference forgets it,
+  so no update re-adopts it as an adjustment. A cheat loss applied again where the pool is lower
+  than when it was made stops at 0 (`FundsModule.IsLiveOnlyFundsLoss`, stock's zero clamp).
 - **Console `/funds 0` with 12,345.67 funds.** One live-only `FundsSpending` row of 12,345.67
   (source `LiveOnly`). It is always affordable (a float rounding above the walk balance is not a
   debt and logs no WRN) and it never becomes a `StockPoolAdjustment`. Before 1.0.5 a loss or a set
@@ -126,7 +140,7 @@ by design), `/rendezvous` (rule 7), `/time` `/info` `/vessels` `/help` `/comment
 
 | Rule | Code |
 |---|---|
-| 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
+| 1 | `GameActions/CheatLedgerScope.cs`, `GameActions/LiveOnlyIncome.cs` (`FileCheatCurrencyChange`, filed from the three Changed events; the currency-query door skips `Cheating`; `ShouldDropOnLoad` / `IsTimelineTravelLoad` keep a cheat on Parsek's own time travel), `Controllers/LoadReconcilePolicy.cs` (category `LiveOnlyLedgerRows`), `FundsModule.ProcessFundsSpending` (live-only loss always affordable), `FundsModule.IsLiveOnlyFundsLoss` / `ScienceModule.IsLiveOnlyScienceLoss` (no cost row: floor-limited, zero-clamped, not projected), `KscActionExpectationClassifier` (live-only rows carry no purchase expectation) |
 | 2 | `Patches/ContractDebugCompletePatch.cs` |
 | Max tech | `Patches/FreeTechUnlockCapturePatch.cs` (`BuildPrefixState`, `RestorePurchasedParts`) |
 | 3 | `Patches/ContractCancelPatch.cs` (`ContractSystemRebuildContractsScopePatch`, `FindRebuildBlockers`) |
@@ -144,6 +158,9 @@ switch refusal. Every new patch is behind `ParsekGameModeGate`.
 ## 5. Proof
 
 xUnit: `CheatCurrencyLedgerTests`, `LiveOnlyIncomeTests`, `CheatKerbalCreationTests`,
+`CheatReapplyOnTimelineTravelTests` (every load kind x every live-only row kind, the walk funding a
+later committed upgrade, the pool reference applying a kept row once, the kept debug completion as
+committed future, the zero floor), `LoadReconcilePolicyTests.LiveOnlyLedgerRowsCells_*`,
 `DebugCheatMenuPatchesTests`, `GravityHackDetectorTests`, `CheatTeleportRecorderTests` (with the
 cross-body marker cells), `SplitRuleV4JudgmentTests.Teleport.cs` (the teleport fence),
 `OptimizerBurnCutsTests.CrossBodyTeleportMarker_DoesNotChangeVersion3`, `MissionControlCancelBlockTests`, `ClickReservationTests` (the Regenerate reserve),
@@ -151,6 +168,10 @@ cross-body marker cells), `SplitRuleV4JudgmentTests.Teleport.cs` (the teleport f
 (every patch bound on real KSP, funds / science / reputation cheats each file one live-only row
 and no adjustment, the Hack Gravity widget leaves gravity alone, the Regenerate decision over the
 live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-cheat-menu-blocks`.
+The re-apply after a Rewind to Launch (owner ruling 2026-12-11): lane
+`RW-28-cheat-rows-kept-on-rewind` (authored 2026-12-12, never flown; `KscAction cheat-currency` and
+`debug-complete-contract` drive the menu's own calls) gates the kept line, the pool after the
+rewind, a VAB upgrade only both cheats fund, and the warp past them re-applying both once.
 In game, category `CheatMenuFollowUps` (SPACECENTER): a home-body `GeeASL` changed outside Hack
 Gravity is reported by the recording-start check, and stock's Database reload run step for step
 with a KSC ghost alive raises no Parsek exception, error or warning, keeps every ghost renderer's

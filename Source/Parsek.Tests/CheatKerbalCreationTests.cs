@@ -9,9 +9,11 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// A kerbal the Alt+F12 debug menu makes (Gameplay > Kerbals > Create) is filed as a free,
-    /// live-only KerbalHire row carrying his stats: a rewind to before the creation drops it,
-    /// unless a committed recording flew him, in which case the row stays and the reached row
-    /// or the end spawn makes him again as made.
+    /// live-only KerbalHire row carrying his stats. A Rewind, Re-Fly start or Discard Re-fly to
+    /// before the creation keeps the row and the clock reaching it makes him again as made
+    /// (owner ruling Q2 2026-12-11); a stock revert or quickload drops it, unless a committed
+    /// recording flew him, in which case the row stays and the reached row or the end spawn
+    /// makes him again as made.
     /// </summary>
     [Collection("Sequential")]
     public class CheatKerbalCreationTests : IDisposable
@@ -149,21 +151,25 @@ namespace Parsek.Tests
         // ---------------------------------------------------------------- the time-travel drop
 
         [Fact]
-        public void ShouldDrop_KeepsAMadeKerbalsRow_OnlyWhenACommittedFlightFlewHim()
+        public void ShouldDropOnLoad_StockRevertKeepsAMadeKerbalsRow_OnlyWhenACommittedFlightFlewHim()
         {
             GameAction made = Made(ut: 150);
-            var income = new GameAction { Type = GameActionType.FundsEarning, UT = 150, IncomeReason = "Cheating", KerbalName = "Bobbles Kerman" };
+            var income = new GameAction { Type = GameActionType.FundsEarning, UT = 150, IncomeReason = "Mission", KerbalName = "Bobbles Kerman" };
             Func<string, bool> flown = name => name == "Bobbles Kerman";
 
-            Assert.True(LiveOnlyIncome.ShouldDrop(made, 100));
-            Assert.True(LiveOnlyIncome.ShouldDrop(made, 100, name => false));
-            Assert.False(LiveOnlyIncome.ShouldDrop(made, 100, flown));
-            Assert.False(LiveOnlyIncome.ShouldDrop(made, 200, null));
-            Assert.True(LiveOnlyIncome.ShouldDrop(income, 100, flown));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(made, LoadKind.StockRevert, 100, null));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(made, LoadKind.QuickloadFlight, 100, name => false));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(made, LoadKind.StockRevert, 100, flown));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(made, LoadKind.StockRevert, 200, null));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.StockRevert, 100, flown));
+            // Owner ruling Q2 2026-12-11: Parsek's own time travel keeps him, flown or not.
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(made, LoadKind.PlainRewind, 100, name => false));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(made, LoadKind.ReFlyStart, 100, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(made, LoadKind.DiscardReFly, 100, null));
         }
 
         [Fact]
-        public void TimeTravelLoad_DropsTheMadeKerbal_UnlessACommittedRecordingFlewHim()
+        public void StockRevert_DropsTheMadeKerbal_UnlessACommittedRecordingFlewHim()
         {
             LedgerOrchestrator.OnLiveOnlyIncome(150, new List<GameAction> { Made("Lone Kerman", 150) }, "Cheating");
             LedgerOrchestrator.OnLiveOnlyIncome(160, new List<GameAction> { Made("Flown Kerman", 160) }, "Cheating");
@@ -181,7 +187,7 @@ namespace Parsek.Tests
             Assert.True(LedgerOrchestrator.Kerbals.IsKerbalInAnyRecording("Flown Kerman"));
             logLines.Clear();
 
-            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 100));
 
             Assert.DoesNotContain(Ledger.Actions, a => a.KerbalName == "Lone Kerman");
             GameAction kept = Ledger.Actions.Single(a => a.Type == GameActionType.KerbalHire);
@@ -189,8 +195,56 @@ namespace Parsek.Tests
             Assert.True(kept.CarriesCreatedKerbalStats);
             Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]")
                 && l.Contains("Kept live-only KerbalHire for 'Flown Kerman'") && l.Contains("a committed recording flew him"));
-            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=PlainRewind")
+            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=StockRevert")
                 && l.Contains("dropped 1 live-only income row(s)") && l.Contains("keptMadeKerbals=1"));
+        }
+
+        // catches: owner ruling Q2 2026-12-11 - a debug-menu kerbal no committed flight carried
+        // comes back when the clock reaches his creation after a Rewind, not only a flown one.
+        [Theory]
+        [InlineData("PlainRewind")]
+        [InlineData("ReFlyStart")]
+        [InlineData("DiscardReFly")]
+        public void TimelineTravel_KeepsTheMadeKerbal_AndTheClockReachingHisRowMakesHimAgain(string kindName)
+        {
+            var kind = (LoadKind)Enum.Parse(typeof(LoadKind), kindName);
+            LedgerOrchestrator.OnLiveOnlyIncome(150, new List<GameAction> { Made("Lone Kerman", 150) }, "Cheating");
+            GameAction row = Ledger.Actions.Single(a => a.KerbalName == "Lone Kerman");
+            logLines.Clear();
+
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(kind, 100));
+            Assert.Contains(row, Ledger.Actions);
+            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=" + kind)
+                && l.Contains("kept 1 cheat row(s) after it, re-applied when the clock reaches them: KerbalHire@150"));
+            Assert.DoesNotContain(logLines, l => l.Contains("dropped") && l.Contains("live-only income row"));
+
+            // The walk at the loaded clock (100) saw the row ahead; the clock now reaches 200.
+            var actions = Ledger.Actions.ToList();
+            List<GameAction> crossed;
+            LedgerOrchestrator.SplitCrossedCommittedFutureRows(actions,
+                new HashSet<string> { row.ActionId }, 200, out crossed);
+            int owned;
+            var crossing = new KspStatePatcher.ClockCrossing { CrossedRows = crossed.Count, FundsApplied = true };
+            crossing.CrossedHireRows.AddRange(LedgerOrchestrator.CollectChargedHireRows(crossed, actions, out owned));
+            List<GameAction> reached = LedgerOrchestrator.ResolveCommittedHiresToMake(crossing, null, null);
+            Assert.Equal(new[] { row }, reached);
+            Assert.Same(row, KerbalsModule.ReachedCreationRow(reached, "Lone Kerman"));
+
+            var made = new List<string>();
+            int count = KerbalsModule.PromoteReachedCommittedHires(
+                KerbalsModule.ReachedHireNames(reached),
+                n => null,
+                n => true,
+                n =>
+                {
+                    if (KerbalsModule.ReachedCreationRow(reached, n) == null) return null;
+                    made.Add(n);
+                    return true;
+                });
+            Assert.Equal(1, count);
+            Assert.Equal(new[] { "Lone Kerman" }, made.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[INFO][KerbalsModule]")
+                && l.Contains("'Lone Kerman' was made by the debug menu") && l.Contains("made again as made"));
         }
 
         // ---------------------------------------------------------------- the reached row

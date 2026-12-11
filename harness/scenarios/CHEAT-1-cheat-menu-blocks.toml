@@ -3,8 +3,9 @@ id = "CHEAT-1-cheat-menu-blocks"
 tier = "nightly"
 # =====================================================================================
 # CHEAT-1: THE ALT+F12 CHEAT MENU AND THE DEBUG CONSOLE AGAINST PARSEK, LIVE (owner rulings
-# 2026-12-07: a rewind undoes every cheat change to money, science and reputation; Hack
-# Gravity is refused; a ghost is never a Rendezvous or /switch target). AUTHORED 2026-12-07 in
+# 2026-12-07: every cheat change to money, science and reputation is its own ledger row (a
+# rewind to before it re-applies it, owner ruling 2026-12-11, lane RW-28); Hack Gravity is
+# refused; a ghost is never a Rendezvous or /switch target). AUTHORED 2026-12-07 in
 # a cloud session, NEVER FLOWN.
 #
 # WHAT IT COVERS: the in-game `CheatMenuBlocks` category

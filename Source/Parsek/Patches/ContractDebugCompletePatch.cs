@@ -35,7 +35,7 @@ namespace Parsek.Patches
                 ParsekLog.Warn(Tag,
                     "Debug-menu contract handlers resolved " + targets.Count.ToString(CultureInfo.InvariantCulture) +
                     "/2 - a contract the debug menu completes from a missing handler is booked as an ordinary " +
-                    "completion, which a rewind does not undo.");
+                    "completion, not a cheat row.");
             return targets;
         }
 
@@ -77,8 +77,9 @@ namespace Parsek.Patches
 
     /// <summary>
     /// Prefix / finalizer on <c>Contracts.Contract.Complete()</c> for a completion the debug
-    /// menu makes (<see cref="ContractDebugCompleteCallerScopePatch"/>). Owner ruling
-    /// 2026-12-07: a rewind undoes every cheat change to money, science and reputation. So:
+    /// menu makes (<see cref="ContractDebugCompleteCallerScopePatch"/>). Owner rulings
+    /// 2026-12-07 and 2026-12-11: a cheat is filed as its own live-only rows, re-applied after
+    /// Parsek's own time travel and undone by a quickload or a stock revert. So:
     /// <list type="bullet">
     /// <item>A contract the committed timeline completes, fails or cancels later is not
     /// completed (the same predicate and wording as the Cancel backstop,
@@ -88,9 +89,11 @@ namespace Parsek.Patches
     /// contract's <c>ContractComplete</c> row (with its funds, science and reputation) and
     /// any strategy leg its reward drives are filed untagged and live-only under
     /// <c>Cheating</c>, and filed under no flight (the recorder's clock-cause scope opens with
-    /// it, as for a contract a ground station completes). They count on this timeline; a rewind, Re-Fly, revert or quickload to
-    /// before the click drops them, so the loaded save's Active contract stays Active and no
-    /// committed future completes it again.</item>
+    /// it, as for a contract a ground station completes). A Rewind, Warp back, Re-Fly start or
+    /// Discard Re-fly to before the click keeps them as committed future: the loaded save's
+    /// Active contract stays Active until the clock reaches the click and is then filed
+    /// Completed, once, and a second debug completion before that moment is refused by the
+    /// first item. A quickload or a stock revert to before the click drops them.</item>
     /// </list>
     /// Stock order (KSP 1.12.5, decompiled): <c>Complete()</c> checks Active, stamps
     /// <c>dateFinished</c> and calls <c>SetState(Completed)</c>, which pays
@@ -183,7 +186,8 @@ namespace Parsek.Patches
                 ParsekLog.Info(Tag,
                     "allowing debug-menu completion of guid=" + keyString + " '" + title + "' - no committed " +
                     "resolution after now (nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) + "); " +
-                    "its rewards are a cheat, filed live-only so a rewind to before it undoes them");
+                    "its rewards are a cheat, filed live-only: re-applied after a rewind to before it, " +
+                    "undone by a quickload or a revert");
                 return true;
             }
 

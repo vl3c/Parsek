@@ -113,6 +113,11 @@ namespace Parsek
         /// the captured station clusters a committed recording carries, kept past a restored-world
         /// load's own scene (owner ruling 2026-12-11), saved in the PARSEK node.</summary>
         RestoredWorldCarry,
+        /// <summary>Live-only ledger rows (<c>GameAction.IncomeReason</c> set: debug-menu cheats,
+        /// mission and mod income) after the load's cutoff: <c>LiveOnlyIncome.ShouldDropOnLoad</c>
+        /// keeps the cheats on Parsek's own time travel (owner ruling 2026-12-11) and drops the
+        /// rest on a time-travel load.</summary>
+        LiveOnlyLedgerRows,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -577,6 +582,7 @@ namespace Parsek
                 case LoadStateCategory.VesselNames:
                 case LoadStateCategory.UnrecordedDepartures:
                 case LoadStateCategory.RestoredWorldCarry:
+                case LoadStateCategory.LiveOnlyLedgerRows:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -640,6 +646,7 @@ namespace Parsek
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
+                case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -861,12 +868,13 @@ namespace Parsek
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Keep,
                         "ParsekScenario.HandleRewindOnLoad retires nothing here (route events live in the route event log, "
-                        + "Routes); the recalculation walks to the cutoff");
+                        + "Routes); the recalculation walks to the cutoff (live-only rows: LiveOnlyLedgerRows)");
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Bundle, BundleRestores);
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Keep,
-                        "the revert prune runs only when the in-session branch reads isRevert");
+                        "the revert prune runs only when the in-session branch reads isRevert (live-only rows: "
+                        + "LiveOnlyLedgerRows)");
                 case LoadKind.StockRevert:
                     return Today(LoadReconcileAction.Prune,
                         "ParsekScenario.OnLoad revert branch -> PruneRevertedFlightLedgerRows at ResolveRevertPruneCutoff "
@@ -882,10 +890,59 @@ namespace Parsek
         }
 
         private const string UntaggedRowsKept =
-                        "nothing retires them: the in-memory ledger keeps every untagged row and the recalculation walks "
-                        + "to the cutoff. A player's load back in time is a Cold save-file load whose ledger is the save's "
-                        + "own (design-load-restores-the-save.md), so Phase 3 deleted the in-session retire of the "
-                        + "untagged rows made after the save";
+                        "no cutoff reconcile retires them: the in-memory ledger keeps every untagged row and the "
+                        + "recalculation walks to the cutoff. A player's load back in time is a Cold save-file load whose "
+                        + "ledger is the save's own (design-load-restores-the-save.md), so Phase 3 deleted the in-session "
+                        + "retire of the untagged rows made after the save. Live-only rows (cheats, mission and mod "
+                        + "income) have their own cell: LiveOnlyLedgerRows";
+
+        // Owner ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL): a debug-menu cheat
+        // row is kept on Parsek's own time travel and re-applied when the clock reaches it;
+        // mission and mod income keep the 2026-10-26 drop (design 3.15 item 9).
+        private const string LiveOnlyCheatsKept =
+            "LiveOnlyIncome.DropAfterTimeTravelLoad -> ShouldDropOnLoad keeps every cheat row (reason Cheating: a "
+            + "currency change, a debug-menu contract completion with its strategy legs, a Create kerbal hire) "
+            + "after the loaded UT, re-applied by the recalculation when the clock reaches it (owner ruling "
+            + "2026-12-11), and drops mission and mod income after it (StockPoolReference.ForgetCounted)";
+
+        private const string LiveOnlyAllDropped =
+            "ParsekScenario.OnLoad in-session branch -> LiveOnlyIncome.DropAfterTimeTravelLoad at the loaded world "
+            + "UT drops every live-only row after it, cheats included, except a debug-menu Create kerbal a committed "
+            + "recording flew";
+
+        private static LoadReconcileDecision DecideLiveOnlyLedgerRows(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad): a "
+                        + "live-only row made after that save is not in it, one made before it is its own history; "
+                        + "StockShadowTakeBack.IsTimeTravelLoad(Cold) is false, so no live-only pass runs");
+                case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.Prune,
+                        "ParsekScenario plain-rewind branch at ResolvePlainRewindWorldUT -> " + LiveOnlyCheatsKept);
+                case LoadKind.ReFlyStart:
+                    return Today(LoadReconcileAction.Prune,
+                        "ParsekScenario.OnLoad in-session branch, then again on the restored bundle "
+                        + "(RewindInvoker.PostLoad -> LiveOnlyIncome.DropAfterReFlyBundleRestore): " + LiveOnlyCheatsKept);
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Prune,
+                        "ParsekScenario.OnLoad in-session branch at the loaded world UT -> " + LiveOnlyCheatsKept
+                        + "; a cheat made before the Re-Fly start stays, as the difficulty settings carry (owner "
+                        + "ruling Q1)");
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Prune,
+                        LiveOnlyAllDropped + "; the revert prune (PruneRevertedFlightLedgerRows) also removes the "
+                        + "reverted flight's untagged rows");
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Prune, LiveOnlyAllDropped);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Keep,
+                        "not a time-travel load (StockShadowTakeBack.IsTimeTravelLoad is false): nothing is dropped");
+            }
+            throw UnknownKind(kind);
+        }
 
         private static LoadReconcileDecision DecidePendingScience(LoadKind kind)
         {

@@ -9,7 +9,8 @@ namespace Parsek.Tests
     /// <summary>
     /// Design 3.15 step 9 (owner ruling 2026-10-26): an earning stock applied under a reason no
     /// ledger channel converts is filed as an untagged row at its own UT naming the reason; it
-    /// counts on its timeline and a time-travel load to before it drops it. The reason
+    /// counts on its timeline and a time-travel load to before it drops it (a cheat row is kept
+    /// on Parsek's own time travel, owner ruling 2026-12-11, CheatReapplyOnTimelineTravelTests). The reason
     /// <c>None</c> (Parsek's own pool writes) and every reason with a channel stay on the
     /// adjustment path, and an older save's pool difference stays an adjustment row.
     /// </summary>
@@ -215,14 +216,14 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldDrop_OnlyIncomeRowsAfterTheLoadedUT()
+        public void ShouldDropOnLoad_OnlyIncomeRowsAfterTheLoadedUT()
         {
-            var income = new GameAction { Type = GameActionType.FundsEarning, UT = 10, IncomeReason = "Cheating" };
+            var income = new GameAction { Type = GameActionType.FundsEarning, UT = 10, IncomeReason = "Mission" };
             var plain = new GameAction { Type = GameActionType.FundsEarning, UT = 10 };
-            Assert.True(LiveOnlyIncome.ShouldDrop(income, 9.9));
-            Assert.False(LiveOnlyIncome.ShouldDrop(income, 10));
-            Assert.False(LiveOnlyIncome.ShouldDrop(plain, 0));
-            Assert.False(LiveOnlyIncome.ShouldDrop(null, 0));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.PlainRewind, 9.9, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.PlainRewind, 10, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(plain, LoadKind.PlainRewind, 0, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(null, LoadKind.PlainRewind, 0, null));
         }
 
         // ------------------------------------------------------------------

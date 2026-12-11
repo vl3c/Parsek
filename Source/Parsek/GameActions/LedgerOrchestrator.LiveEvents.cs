@@ -173,7 +173,8 @@ namespace Parsek
             LedgerHeldWindow.StampKscOriginRow(action, "OnKscSpending");
 
             // A contract the debug menu completes files its completion live-only under
-            // Cheating (owner ruling 2026-12-07): a time-travel load to before it drops it.
+            // Cheating (owner ruling 2026-12-07), kept and re-applied after Parsek's own time
+            // travel to before it (owner ruling 2026-12-11, LiveOnlyIncome.ShouldDropOnLoad).
             CheatLedgerScope.StampIfActive(action, "OnKscSpending");
 
             // THE DOOR STAMPS, IT DOES NOT SEED. Reviewed 2026-09-15 and corrected: an
@@ -554,7 +555,8 @@ namespace Parsek
         /// built for a cheat change (gain or loss, owner ruling 2026-12-07) and a made kerbal's
         /// hire, at the change's own UT, untagged, as stock-applied rows, so the next update
         /// steps them instead of filing a pool adjustment at its own time. A time-travel load to
-        /// before a row drops it (<see cref="LiveOnlyIncome.DropAfterTimeTravelLoad"/>).
+        /// before a row drops it, except that Parsek's own time travel keeps a cheat row
+        /// (<see cref="LiveOnlyIncome.DropAfterTimeTravelLoad"/>, owner ruling 2026-12-11).
         /// Recalculates one frame later, as the conversion door does: a query is still applying
         /// when the income door runs.
         /// </summary>
@@ -578,7 +580,9 @@ namespace Parsek
                     $"Live-only {(LiveOnlyIncome.IsLoss(action) ? "loss" : "income")} filed: " +
                     $"type={action.Type} {LiveOnlyIncome.FormatAmount(action)} " +
                     $"reason={reason ?? "(none)"} ut={ut.ToString("R", CultureInfo.InvariantCulture)} " +
-                    $"id={action.ActionId} (kept on this timeline; a rewind to before it drops it)");
+                    $"id={action.ActionId} (" + (LiveOnlyIncome.IsCheatRow(action)
+                        ? "a cheat: re-applied after a rewind to before it, undone by a quickload or a revert)"
+                        : "kept on this timeline; a rewind to before it drops it)"));
             }
 
             var dispatch = StrategyConversionCapture.DecideRecalcDispatch(

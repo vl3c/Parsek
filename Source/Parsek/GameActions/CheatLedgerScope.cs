@@ -7,13 +7,14 @@ namespace Parsek
     /// completes (Alt+F12 Contracts, <c>Contracts.Contract.Complete()</c> called from
     /// <c>ScreenContractExistingItem.OnLeftButtonClicked</c> or the legacy
     /// <c>DebugToolbar.ContractsActive</c>; <c>ContractDebugCompletePatch</c>).
-    /// Owner ruling 2026-12-07: a rewind undoes every cheat change to money, science and
-    /// reputation. Every untagged ledger row filed while the scope is open (the contract's
+    /// Every untagged ledger row filed while the scope is open (the contract's
     /// <c>ContractComplete</c> row with its rewards, any strategy leg its payment drives) is
-    /// stamped live-only under <c>Cheating</c> (<see cref="GameAction.IncomeReason"/>): it counts
-    /// on this timeline, and a time-travel load (rewind, Re-Fly, revert, quickload) to before it
-    /// drops it, the contract's own completion included, so the loaded save's Active contract
-    /// stays Active and no committed future completes it again. The patch opens the
+    /// stamped live-only under <c>Cheating</c> (<see cref="GameAction.IncomeReason"/>). Owner
+    /// ruling 2026-12-11: a Rewind, Warp back, Re-Fly start or Discard Re-fly to before it keeps
+    /// the rows, completion and legs together (<c>LiveOnlyIncome.ShouldDropOnLoad</c> reads the
+    /// reason only), and the walk re-applies them when the clock reaches them: the loaded save's
+    /// Active contract stays Active until then and is filed Completed at that moment, once. A
+    /// quickload, the Load Game menu or a stock revert to before it undoes it. The patch opens the
     /// recorder's clock-cause scope with it, so a completion made in flight is filed untagged
     /// at once and never joins the live recording's committed rows. This type names no ledger
     /// or recorder type, so the ledger doors can read it without a cycle.
@@ -73,7 +74,7 @@ namespace Parsek
             ParsekLog.Info(Tag,
                 $"Stamped {action.Type} live-only (reason={action.IncomeReason}) at {door ?? "(door)"} " +
                 $"inside '{what ?? "(cheat)"}' ut={action.UT.ToString("R", CultureInfo.InvariantCulture)}: " +
-                "a time-travel load to before it drops it");
+                "re-applied after a rewind to before it, undone by a quickload or a revert");
             return true;
         }
 

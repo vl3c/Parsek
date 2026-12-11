@@ -1342,9 +1342,10 @@ namespace Parsek
         /// Owner ruling 2026-12-07: every such change, up or down, Add or Set, is filed at the
         /// moment it happens as a live-only row of the matching gain or loss kind
         /// (<see cref="LiveOnlyIncome.BuildCheatChangeRow"/>, at the amount stock applied: a Set
-        /// files the difference between the old and the new value). It counts on this timeline
-        /// and a time-travel load (rewind, Re-Fly, revert, quickload) to before it drops it, so a
-        /// rewind undoes every cheat change to money, science and reputation.
+        /// files the difference between the old and the new value). Owner ruling 2026-12-11: a
+        /// Rewind, Warp back, Re-Fly start or Discard Re-fly to before it keeps the row and the
+        /// walk re-applies it when the clock reaches it; a quickload, the Load Game menu or a
+        /// stock revert to before it undoes it.
         /// </summary>
         internal static bool IsCheatCurrencyReason(TransactionReasons reason)
         {
@@ -1372,8 +1373,8 @@ namespace Parsek
                 return false;
             }
             ParsekLog.Info("GameStateRecorder",
-                change + " is filed as a live-only " + (delta > 0 ? "gain" : "loss") + ": it counts on this " +
-                "timeline, and a rewind, Re-Fly, revert or quickload to before it undoes it");
+                change + " is filed as a live-only " + (delta > 0 ? "gain" : "loss") + ": re-applied after a " +
+                "rewind or Re-Fly to before it, undone by a quickload or a revert");
             return LiveOnlyIncome.CaptureCheatChange(pool, delta, ut);
         }
 

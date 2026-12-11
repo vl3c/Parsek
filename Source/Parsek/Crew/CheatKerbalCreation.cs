@@ -13,14 +13,16 @@ namespace Parsek
     /// badass flags, charges nothing and fires no <c>OnCrewmemberHired</c>, so no hire row
     /// would exist. The patch files him, through the live-only income door, as a free
     /// (cost 0) KerbalHire row at the creation UT (<see cref="BuildRow"/>) that is live-only
-    /// like cheat income (<c>LiveOnlyIncome</c>, reason <c>Cheating</c>): a
-    /// time-travel load to before the creation drops the row, and the loaded save, which
-    /// predates him, has no such kerbal, so the rewind undoes the cheat. The exception is a
-    /// kerbal a committed recording flew (a KerbalAssignment row tagged to a committed
-    /// recording names him): his row is kept, and the kerbal is made again with his own stats
-    /// when the clock reaches the row (<c>KerbalsModule.PromoteReachedCommittedHires</c>)
-    /// or when that recording's end spawn needs him (<c>VesselSpawner.EnsureCrewExistInRoster</c>),
-    /// instead of as a random kerbal that only carries his name.
+    /// like cheat income (<c>LiveOnlyIncome</c>, reason <c>Cheating</c>). Owner ruling Q2
+    /// 2026-12-11: a Rewind, Warp back, Re-Fly start or Discard Re-fly to before the creation
+    /// keeps the row (the loaded save, which predates him, has no such kerbal), and he is made
+    /// again with his own stats when the clock reaches it
+    /// (<c>KerbalsModule.PromoteReachedCommittedHires</c>), or earlier when a committed
+    /// recording's end spawn needs him (<c>VesselSpawner.EnsureCrewExistInRoster</c>), never
+    /// as a random kerbal that only carries his name. A stock revert or an unannounced
+    /// backwards load drops the row, unless a committed recording flew him (a KerbalAssignment
+    /// row tagged to a committed recording names him): then it stays, as the record of how he
+    /// was made.
     /// </summary>
     internal static class CheatKerbalCreation
     {

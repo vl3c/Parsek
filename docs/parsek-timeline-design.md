@@ -249,7 +249,9 @@ The rule behind both (V 2026-12-05): hide what automation did, keep what the pla
 Every cheat change of funds, science or reputation is already its own live-only ledger row
 (owner ruling 2026-12-07, `docs/dev/design-cheat-menu-compatibility.md`): an Alt+F12 menu
 button press or a debug console `/funds`, `/science`, `/reputation` or `/b4d455` set, a gain or
-a loss, at the amount stock applied, undone by a rewind to before it. The Timeline shows them so
+a loss, at the amount stock applied. A rewind or Re-Fly to before it keeps it and applies it again
+when the clock reaches it (owner ruling 2026-12-11); a quickload or a revert to before it undoes it.
+The Timeline shows them so
 the player sees where the extra money or science came from.
 
 Game rule, as the player sees it:
@@ -273,7 +275,7 @@ Game rule, as the player sees it:
   and keep their own rows and colours.
 
 The rows are built from the effective ledger like every other ledger row, so a rewind to before a
-cheat removes its row with it. The Actions window keeps one row per ledger row
+cheat keeps its row as a future row, and a quickload or revert to before it removes the row with it. The Actions window keeps one row per ledger row
 (`Income (Cheating) +500`).
 
 ---
