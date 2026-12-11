@@ -353,11 +353,14 @@ namespace Parsek
         /// Live: world position of the slide around <paramref name="body"/>, for the markers
         /// (flight map, Tracking Station). <paramref name="bodyFixedShiftSeconds"/> is the
         /// marker's phasing derotation of the recorded points (identity at 0).
+        /// <paramref name="tailTurn"/> turns the slide's end, the tail's start, with the planet
+        /// (owner ruling R4b; inactive by default, which leaves the end as before).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool TryGetTailSlideWorldPosition(
             IPlaybackTrajectory traj, OrbitSegment segment, CelestialBody body,
-            double lastPointUT, double ut, double bodyFixedShiftSeconds, out Vector3d worldPos)
+            double lastPointUT, double ut, double bodyFixedShiftSeconds, out Vector3d worldPos,
+            TailPlanetTurn tailTurn = default(TailPlanetTurn))
         {
             worldPos = Vector3d.zero;
             if (body == null)
@@ -368,6 +371,9 @@ namespace Parsek
             if (!TryComputeTailWorldOffset(segment, body.gravParameter, segment.startUT,
                     out Vector3d startOffset, out Vector3d startVelocity))
                 return false;
+            // The slide ends where the tail is drawn: turned with the planet for a looped
+            // ground-ending predicted tail (owner ruling R4b), as the flight and KSC slides end.
+            TurnTailSlideEnd(tailTurn, ref startOffset, ref startVelocity);
             Vector3d lastWorld = body.GetWorldSurfacePosition(
                 last.latitude,
                 TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(last.longitude, bodyFixedShiftSeconds, body),
@@ -382,6 +388,19 @@ namespace Parsek
                 body.position, lastWorld, prevWorld, hasPrev, last.ut - prev.ut,
                 startOffset, startVelocity, lastPointUT, segment.startUT, ut,
                 out worldPos, out _);
+        }
+
+        /// <summary>
+        /// Turns a slide's end (the tail's start offset from the body centre and its velocity)
+        /// by <paramref name="tailTurn"/>; leaves both untouched when the turn is inactive. Pure.
+        /// </summary>
+        internal static void TurnTailSlideEnd(
+            TailPlanetTurn tailTurn, ref Vector3d startOffset, ref Vector3d startVelocity)
+        {
+            if (!tailTurn.Active)
+                return;
+            startOffset = RotateAboutAxis(startOffset, tailTurn.Axis, tailTurn.AngleRad);
+            startVelocity = RotateAboutAxis(startVelocity, tailTurn.Axis, tailTurn.AngleRad);
         }
 
         // ---- Owner ruling R4b: a looped predicted crash turns with the planet ----

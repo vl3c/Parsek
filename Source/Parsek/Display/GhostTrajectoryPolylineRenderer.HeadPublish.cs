@@ -95,7 +95,7 @@ namespace Parsek.Display
 
             Vector3d bodyPos = body.position;
             if (TryComputeAnchoredHead(rec, leg, body, bodyPos, idx, frac,
-                    ref conicBefore, ref conicAfter, out Vector3d anchored))
+                    ref conicBefore, ref conicAfter, out Vector3d anchored, turnBack))
             {
                 head.Anchored = true;
                 head.BodyRelative = anchored;
@@ -120,7 +120,8 @@ namespace Parsek.Display
         /// </summary>
         private static bool TryComputeAnchoredHead(
             Recording rec, LegPolyline leg, CelestialBody body, Vector3d bodyPos, int idx, double frac,
-            ref Orbit conicBefore, ref Orbit conicAfter, out Vector3d head)
+            ref Orbit conicBefore, ref Orbit conicAfter, out Vector3d head,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             head = Vector3d.zero;
             int m = leg.PointCount;
@@ -130,10 +131,10 @@ namespace Parsek.Display
                 rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT, out int beforeIdx, out int afterIdx);
             if (beforeIdx < 0 || afterIdx < 0)
                 return false;
-            if (!TryConicBodyRelativeAtUT(rec.OrbitSegments[beforeIdx], body, bodyPos, leg.startUT,
-                    ref conicBefore, out Vector3d seamStart)
-                || !TryConicBodyRelativeAtUT(rec.OrbitSegments[afterIdx], body, bodyPos, leg.endUT,
-                    ref conicAfter, out Vector3d seamEnd))
+            if (!TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, beforeIdx, body, turnBack, "head-publish"),
+                    body, bodyPos, leg.startUT, ref conicBefore, out Vector3d seamStart)
+                || !TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, afterIdx, body, turnBack, "head-publish"),
+                    body, bodyPos, leg.endUT, ref conicAfter, out Vector3d seamEnd))
                 return false;
 
             double liveUT = Planetarium.GetUniversalTime();

@@ -1590,6 +1590,10 @@ namespace Parsek
             if (seedBody == null)
                 return;
             double shift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
+            // The drive seeds a looped ground-ending predicted tail turned with the planet (R4b), so
+            // the reference is the same turned copy.
+            seed = GhostMapPresence.TurnDisplayedSegmentForGhost(
+                pid, seed, shift, seedBody, "probe-undriven-lift");
             Orbit reference = BuildPhaseMatchedReferenceOrbit(seed, seedBody, shift);
             if (reference == null)
                 return;
@@ -1922,7 +1926,12 @@ namespace Parsek
             // throw on degenerate reconstructed elements skips this parity sample (no measurement) rather
             // than aborting the rest of the tracing-on probe pass. (BuildSampleUTs includes the exact centre
             // sample, so no separate currentUT anchor point is appended - it was a duplicate.)
-            Orbit recordedOrbit = BuildPhaseMatchedReferenceOrbit(covering, recordedBody, loopShift);
+            // The seed-vs-covering gate above compares the RAW segments; the reference the rendered
+            // conic is measured against is the copy the map draws: turned with the planet for a looped
+            // ground-ending predicted tail (R4b), the covering segment itself otherwise.
+            OrbitSegment drawnCovering = GhostPlaybackLogic.TurnMapTailSegment(
+                rec, covering, loopShift, recordedBody, "probe-faithful");
+            Orbit recordedOrbit = BuildPhaseMatchedReferenceOrbit(drawnCovering, recordedBody, loopShift);
             if (recordedOrbit == null)
                 return FaithfulParitySample.Skip("reference-orbit-build-failed");
             var referencePts = new Vector3d[referenceUTs.Length];
@@ -2032,6 +2041,12 @@ namespace Parsek
             // reference the classifier above uses to name a reseed transient.
             lastBakedSynthEpochByPid[pid] = renderedOrbit.epoch;
 
+            // The intended arc is the seed as the drive drew it: turned with the planet for a looped
+            // ground-ending predicted tail (R4b, the same copy the Director drive seeds with).
+            CelestialBody intendedBody = ResolveBodyByName(seedBody);
+            if (intendedBody != null)
+                intendedSeg = GhostMapPresence.TurnDisplayedSegmentForGhost(
+                    pid, intendedSeg, loopShift, intendedBody, "probe-synthesized");
             SynthesizedConicParitySample sample = ComputeSynthesizedConicParity(
                 renderedOrbit, renderedBody, intendedSeg, seedBody, loopShift, currentUT, effUT);
             if (!sample.Sampled)

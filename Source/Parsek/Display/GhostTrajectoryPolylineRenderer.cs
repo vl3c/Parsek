@@ -1438,7 +1438,7 @@ namespace Parsek.Display
             {
                 LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
-                double seconds = turnBack.TurnBackOnlyFor(bodyName);
+                double seconds = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
                 if (seconds != 0.0)
                     GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
                         bodyName, seconds,
@@ -1606,6 +1606,9 @@ namespace Parsek.Display
             private readonly List<List<OrbitSegment>> chainRunMemberSegsScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<long> chainRunMemberReaimScratch = new List<long>();
+            // Per-member loop turn-back at the run's head, parallel to chainRunMemberSegsScratch:
+            // the R4b map conic turn of a looped ground-ending predicted tail reads its offset.
+            private readonly List<LoopTurnBack> chainRunMemberTurnBackScratch = new List<LoopTurnBack>();
             // Per-member EFFECTIVE (pre-coalesce) segments, parallel to chainRunMemberSegsScratch: the
             // re-aimed list by reference for a re-aimed window, the recorded list otherwise.
             private readonly List<List<OrbitSegment>> chainRunMemberEffectiveScratch =
@@ -3498,6 +3501,7 @@ namespace Parsek.Display
                 // first (plan: gaps-between-same-body-segments must not split the forward chain).
                 chainRunMemberSegsScratch.Clear();
                 chainRunMemberReaimScratch.Clear();
+                chainRunMemberTurnBackScratch.Clear();
                 chainRunMemberEffectiveScratch.Clear();
                 chainRunConcatScratch.Clear();
                 // The chain's recorded data end (max member EndUT): lets the window keep the run
@@ -3520,6 +3524,8 @@ namespace Parsek.Display
                         TrajectoryMath.CoalesceSameOrbitFragments(memberEffective);
                     chainRunMemberSegsScratch.Add(memberCoalesced);
                     chainRunMemberReaimScratch.Add(memberReaimWindow);
+                    chainRunMemberTurnBackScratch.Add(
+                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
                     chainRunMemberEffectiveScratch.Add(memberEffective);
                     if (memberCoalesced != null)
                         chainRunConcatScratch.AddRange(memberCoalesced);
@@ -3832,7 +3838,8 @@ namespace Parsek.Display
                         // PendingForwardArcDraw stores the dictKey so the draw pass reads the right arc set.
                         string dictKey = ForwardArcDictKey(member.rec.RecordingId, boundaryOverlapSecondary);
                         RefreshForwardArcs(
-                            scene, member.rec.RecordingId, memberCoalesced, arcIndices, cacheKey, dictKey);
+                            scene, member.rec.RecordingId, memberCoalesced, arcIndices, cacheKey, dictKey,
+                            member.rec, chainRunMemberTurnBackScratch[mi]);
 
                         if (forwardArcCache.TryGetValue(dictKey, out var fset)
                             && fset.arcs != null)
@@ -4586,6 +4593,7 @@ namespace Parsek.Display
                         // 1. Adjacent ABOVE-SURFACE conic across the chain members (closest seam wins).
                         OrbitSegment seg = default(OrbitSegment);
                         string segRecordingId = null;
+                        int segMember = -1;
                         double bestSeamDist = double.PositiveInfinity;
                         for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                         {
@@ -4620,6 +4628,7 @@ namespace Parsek.Display
                                     bestSeamDist = dist;
                                     seg = s;
                                     segRecordingId = chainRunMemberScratch[mi].rec.RecordingId;
+                                    segMember = mi;
                                 }
                             }
                         }
@@ -4708,6 +4717,18 @@ namespace Parsek.Display
                             cachedArcIdx = -1;
                             clipIdx = -1;
                         }
+                        // The on-demand conic samples are taken as the map draws the conic: turned
+                        // with the planet for a looped ground-ending predicted tail (R4b).
+                        OrbitSegment sampleSeg = seg;
+                        CelestialBody sampleSegBody = ResolveBodyByName(scene, seg.bodyName);
+                        if (sampleSegBody != null && segMember >= 0
+                            && segMember < chainRunMemberTurnBackScratch.Count)
+                        {
+                            LoopTurnBack segTurnBack = chainRunMemberTurnBackScratch[segMember];
+                            sampleSeg = GhostPlaybackLogic.TurnMapTailSegment(
+                                chainRunMemberScratch[segMember].rec, seg,
+                                segTurnBack.ReplayOffsetSeconds, sampleSegBody, "bridge-conic", segTurnBack);
+                        }
                         pendingBridges.Add(new PendingBridgeDraw
                         {
                             legRecordingId = cand.recordingId,
@@ -4716,7 +4737,7 @@ namespace Parsek.Display
                             arcRecordingId = cachedArcRec,
                             arcIndex = cachedArcIdx,
                             sampleKeyRecordingId = segRecordingId,
-                            sampleSegment = seg,
+                            sampleSegment = sampleSeg,
                             clipArcPendingIndex = clipIdx,
                             seamTimeGapSeconds = System.Math.Max(0.0, atLegStart
                                 ? seamUT - conicSeamUT : conicSeamUT - seamUT),
@@ -4741,10 +4762,29 @@ namespace Parsek.Display
             /// </summary>
             private void RefreshForwardArcs(
                 GameScenes scene, string recordingId, List<OrbitSegment> segments,
-                List<int> arcIndices, string cacheKey, string dictKey)
+                List<int> arcIndices, string cacheKey, string dictKey,
+                IPlaybackTrajectory traj = null, LoopTurnBack turnBack = default(LoopTurnBack))
             {
                 if (string.IsNullOrEmpty(recordingId) || segments == null || arcIndices == null)
                     return;
+
+                // R4b: a looped ground-ending predicted tail is sampled turned with the planet, so
+                // the key carries the turn (every selected segment of one recording shares it).
+                double replayOffset = turnBack.ReplayOffsetSeconds;
+                for (int k = 0; k < arcIndices.Count; k++)
+                {
+                    int segIdx = arcIndices[k];
+                    if (segIdx < 0 || segIdx >= segments.Count) continue;
+                    double turnSeconds = GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(
+                        traj, segments[segIdx], replayOffset, turnBack);
+                    if (turnSeconds == 0.0) continue;
+                    CelestialBody turnBody = ResolveBodyByName(scene, segments[segIdx].bodyName);
+                    if (turnBody == null) continue;
+                    cacheKey = AppendForwardArcTurnToken(cacheKey,
+                        GhostPlaybackLogic.LoopTurnBackDegrees(
+                            turnSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(turnBody)));
+                    break;
+                }
 
                 // dictKey is the forwardArcCache dictionary key (== recordingId for the primary pass; a
                 // namespaced key for the boundary-overlap secondary, review H1). recordingId stays the
@@ -4797,6 +4837,10 @@ namespace Parsek.Display
                     OrbitSegment seg = segments[segIdx];
                     CelestialBody body = ResolveBodyByName(scene, seg.bodyName);
                     if (body == null) { bodyMissing++; continue; }
+                    // Sampled (and kept as the arc's source for the in-place resample) as the map
+                    // draws it: turned with the planet for a looped ground-ending predicted tail.
+                    seg = GhostPlaybackLogic.TurnMapTailSegment(
+                        traj, seg, replayOffset, body, "forward-arc", turnBack);
 
                     Orbit orbit;
                     try

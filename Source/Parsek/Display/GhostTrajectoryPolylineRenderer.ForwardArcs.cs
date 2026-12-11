@@ -904,6 +904,21 @@ namespace Parsek.Display
         }
 
         /// <summary>
+        /// <paramref name="key"/> with the R4b planet turn of a looped ground-ending predicted tail
+        /// appended (<c>|turn=</c> the turn in hundredths of a degree), so a set of arcs sampled
+        /// turned is rebuilt when the loop's turn moves by a hundredth of a degree (a loop cycle
+        /// rollover, or a loop clock that runs at another rate than the live one) and never served
+        /// to an unturned draw. The key itself for no turn, so an unturned set keeps its key. Pure.
+        /// </summary>
+        internal static string AppendForwardArcTurnToken(string key, double turnDegrees)
+        {
+            if (turnDegrees == 0.0 || double.IsNaN(turnDegrees) || double.IsInfinity(turnDegrees))
+                return key;
+            return key + "|turn=" + Math.Round(turnDegrees * 100.0).ToString(
+                "R", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
         /// PURE forward-arc segment selector (Step 3 C). Given the EFFECTIVE (re-aim-resolved) orbit
         /// segments, the computed forward window <c>(<paramref name="forwardWindowStartUT"/>,
         /// <paramref name="forwardStopUT"/>]</c>, and the ghost's current <paramref name="headUT"/>, returns
