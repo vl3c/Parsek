@@ -2121,6 +2121,8 @@ Owner rulings, 2026-11-22:
   route, `case <id>: RCS ghost route=<event|start> mask= usable= mapped= drawn= lit= recorded=
   nozzlePower= fired= firedNotDrawn= drawnNotFired=` (`PartParityFxRules.FormatRcsGhostNozzles`)
   after the visible prime, beside the real side's `RCS fired=[..] forces=[..]`.
+  Owner ruling 2026-12-11 (decision card): accept the angled direction gap; no per-nozzle
+  strength is recorded, and the RCS accepted entries are `ruled`.
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
   camera, AFTER the P8 core (E.9 piece R1).
 - R6 (Waterfall-free profile). Yes to a modded profile without Waterfall and its config packs,
