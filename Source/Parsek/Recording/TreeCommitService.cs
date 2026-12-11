@@ -93,9 +93,14 @@ namespace Parsek
             // A predicted chute touchdown committed while stock still holds its craft records
             // that fact, so a later disappearance reads as stock's deletion, not as a timeline
             // that has not reached the craft yet (PredictedTouchdownStockFate).
+            // A ground-science controller's recording keeps a copy of stock's cluster, so a later
+            // end spawn can register it again with its progress (GroundScienceClusterCopy).
             if (tree.Recordings != null)
                 foreach (Recording rec in tree.Recordings.Values)
+                {
                     PredictedTouchdownStockFate.StampIfStockHoldsVesselNow(rec, "CommitTree");
+                    GroundScienceClusterCopy.StampAtCommit(rec, "CommitTree");
+                }
             bool committed = CommitTreeCore(tree, kind);
             // Rewind design section 1.8 rule 3: a tree that uses the vessel of another flight's
             // Re-Fly slot seals that slot for good; write it into the slot tip's MergeState.

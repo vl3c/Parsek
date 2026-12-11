@@ -459,6 +459,20 @@ namespace Parsek
 
             ReleaseDueRescuePods(currentUT);
 
+            // Restored-world reconcile (todo REWIND-RESTORED-WORLD-PHASE-3): register the stock
+            // ground-science clusters of stations Parsek spawned, and the crew audit.
+            try
+            {
+                float realtimeNow = ReadUnityRealtimeSinceStartupCore();
+                GroundScienceClusterRestore.Tick(currentUT, realtimeNow);
+                KerbalOccupancyAudit.TickAfterRestoredWorldLoad(realtimeNow, ReadLiveVesselCrewForOccupancyAuditCore);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("RestoredWorld", "tick-threw",
+                    "Restored-world tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
+
             // One static read per frame; the fallback runs only when an OnLoad commit left its
             // KSP patch to a load walk that did not run (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
             if (LedgerOrchestrator.IsLoadCommitPatchOwed)
@@ -1119,6 +1133,16 @@ namespace Parsek
             }
             inertGameModePassthroughNode = null;
             timelineAtLoad = TimelineAtLoad.OnTimeline;
+            // The pre-rewind world capture lives for the restored-world load it was armed for
+            // only; the ground-science spawn maps and the removal guard name the last scene's
+            // vessels (todo REWIND-RESTORED-WORLD-PHASE-3).
+            bool restoredWorldLoad = RewindContext.IsRewinding || RewindInvokeContext.Pending;
+            PreRewindWorldCapture.OnScenarioLoad(restoredWorldLoad, "OnLoad");
+            GroundScienceClusterRestore.ResetForLoad();
+            ParsekRemovalContractGuard.ResetForLoad();
+            KerbalOccupancyAudit.ResetForLoad();
+            if (restoredWorldLoad)
+                KerbalOccupancyAudit.Arm();
             // An in-flight recovery request is consumed by the scene-exit finalize that
             // precedes this load; any leftover belongs to no live flight.
             InFlightRecoveryRequest.Clear("OnLoad");
@@ -1205,6 +1229,35 @@ namespace Parsek
         // Release JIT from folding the read back into the caller.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static float ReadUnityRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
+
+        /// <summary>Live: every vessel's crew for the restored-world occupancy audit
+        /// (<see cref="KerbalOccupancyAudit"/>); a ghost map vessel is left out.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<KerbalOccupancyAudit.VesselCrew> ReadLiveVesselCrewForOccupancyAuditCore()
+        {
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            if (vessels == null)
+                return null;
+            var result = new List<KerbalOccupancyAudit.VesselCrew>();
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                Vessel v = vessels[i];
+                if (v == null || GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                    continue;
+                List<ProtoCrewMember> crew = v.loaded ? v.GetVesselCrew() : v.protoVessel?.GetVesselCrew();
+                if (crew == null || crew.Count == 0)
+                    continue;
+                var names = new List<string>(crew.Count);
+                for (int c = 0; c < crew.Count; c++)
+                    if (crew[c] != null) names.Add(crew[c].name);
+                result.Add(new KerbalOccupancyAudit.VesselCrew
+                {
+                    VesselLabel = string.Format(CultureInfo.InvariantCulture, "'{0}' pid={1}", v.vesselName, v.persistentId),
+                    CrewNames = names,
+                });
+            }
+            return result;
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int ReadUnityFrameCountCore() => UnityEngine.Time.frameCount;

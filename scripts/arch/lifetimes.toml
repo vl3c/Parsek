@@ -1112,3 +1112,25 @@ reason = "opened by a stock player entry point's Prefix and closed by its Finali
 name = "Parsek.EvaConstructionPickupScope"
 default = "scoped"
 reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"
+
+# --- Restored-world reconcile (todo REWIND-RESTORED-WORLD-PHASE-3) -----------
+
+[[type]]
+name = "Parsek.PreRewindWorldCapture"
+default = "load-transition"
+reason = "captured just before a plain rewind's or a Re-Fly start's LoadGame and kept by that load's OnLoad only; every other OnLoad drops it (OnScenarioLoad -> Drop), as does a failed LoadGame"
+
+[[type]]
+name = "Parsek.GroundScienceClusterRestore"
+default = "scene"
+reason = "the old -> new part pid and vessel guid maps of this scene's Parsek spawns and the clusters queued from them; every OnLoad clears them (ResetForLoad)"
+
+[[type]]
+name = "Parsek.ParsekRemovalContractGuard"
+default = "scene"
+reason = "the launch guids of vessels Parsek removed in this scene, for the stock contract triggers their removal fires; every OnLoad clears them (ResetForLoad)"
+
+[[type]]
+name = "Parsek.KerbalOccupancyAudit"
+default = "scene"
+reason = "the armed flag a restored-world OnLoad sets and the real-time stamp of the first tick after it, for the one audit pass; every OnLoad resets both (ResetForLoad)"

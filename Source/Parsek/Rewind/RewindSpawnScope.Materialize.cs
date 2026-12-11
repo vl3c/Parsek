@@ -181,6 +181,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a vessel of <paramref name="inventory"/> is positively the vessel the
+        /// recording flew: pid equal and both launch guids known and equal
+        /// (<see cref="VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch"/>). A pid
+        /// alone, or an unknown guid on either side, is never enough.
+        /// </summary>
+        internal static bool SaveHoldsPositivelyRecordedLaunchOf(RewindSaveInventory inventory, Recording rec)
+        {
+            if (inventory == null || rec == null)
+                return false;
+            for (int i = 0; i < inventory.Vessels.Count; i++)
+                if (VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(
+                        rec, inventory.Vessels[i].pid, inventory.Vessels[i].guid))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
         /// Pure: true when <paramref name="rec"/> is historical at the landing UT: its activation
         /// start lies behind <paramref name="landingUT"/> (outside the replay-scope tolerance),
         /// so the replay-scope gate refuses it unless something latches it. Reads no latch: the
@@ -291,7 +308,10 @@ namespace Parsek
         /// (it was flown after the save was written, at a game time before the landing), that is
         /// timeline-active and historical at <paramref name="landingUT"/>
         /// (<see cref="IsHistoricalAtLanding"/>) is a candidate. Then, in order: a vessel of the
-        /// same launch in the save means nothing comes back (no duplicate); a chain the save
+        /// same launch in the save means nothing comes back (no duplicate), except a recording
+        /// still under way at the landing whose save copy is positively its launch
+        /// (<see cref="SaveHoldsPositivelyRecordedLaunchOf"/>): it replays from the landing point
+        /// and the vessel holds take the stale copy; a chain the save
         /// knew means a later cut of held history; a recording still under way replays from the
         /// landing point; an ended one whose end spawn would run and that no recovery,
         /// termination or destruction ended spawns its end vessel; anything else comes back
@@ -322,6 +342,19 @@ namespace Parsek
             bool flags = ReplayedFlagCatchUp.HasFlagHistory(rec);
             if (SaveHoldsVesselOf(inventory, rec))
             {
+                // Still flying at the landing UT and the save's copy is positively this launch
+                // (pid and a known equal guid): the copy is a stale state of a vessel committed
+                // history has under way, so the recording replays from the landing point (its
+                // ghost, then its end spawn) and the vessel holds take the stale copy out of the
+                // world. Left as present, the hold of a Re-Fly start removed the copy while
+                // nothing replayed the flight, and the vessel was lost (gap b).
+                if (rec.EndUT > landingUT && !inventory.KnowsChainOf(rec)
+                    && SaveHoldsPositivelyRecordedLaunchOf(inventory, rec))
+                {
+                    reason = "under-way" + (flags ? "+flags" : "") +
+                        "; the restored save's copy of its vessel is stale (the vessel holds take it)";
+                    return UnknownHistoryVerdict.LatchSpanning;
+                }
                 reason = "the restored save holds a vessel of the same launch";
                 return UnknownHistoryVerdict.SkippedPresent;
             }
@@ -496,7 +529,12 @@ namespace Parsek
             internal int SkippedKnownChain;
             internal int SkippedRecoveredOrTerminated;
             internal int NothingToRestore;
-            internal int MirrorLogged;
+
+            /// <summary>The inventory the reconcile read (null when it skipped), for the stale-world pass after the holds.</summary>
+            internal RewindSaveInventory Inventory;
+
+            /// <summary>The Re-Fly session's tree the reconcile left alone (null when none).</summary>
+            internal string ExemptTreeId;
         }
 
         /// <summary>
@@ -511,8 +549,9 @@ namespace Parsek
         /// load: the remaining ghost plays and the chain tip spawns at its end. Every other
         /// committed recording with no spawn claim is decided by <see cref="ClassifyUnknownHistory"/>
         /// (the original craft that never was a Parsek spawn, recordings still under way at the
-        /// landing UT, flag planters), and a vessel of the save that committed history says
-        /// left before the landing is logged (<see cref="LogRestoredWorldMirror"/>). Mutates
+        /// landing UT, flag planters). A vessel of the save that committed history says left
+        /// before the landing is decided after the load, by the stale-world pass
+        /// (<see cref="ResolveStaleWorldPlan"/>), once the vessel holds have run. Mutates
         /// <paramref name="scope"/> (KeptHolderRecordingIds, KeptPids). No inventory (or one
         /// with no Parsek scenario) keeps the old behaviour and plans nothing.
         /// </summary>
@@ -559,14 +598,6 @@ namespace Parsek
                     isRecoveredByLedger, isTerminatedByLedger, plan);
             }
 
-            var mirrorVessels = new List<(uint pid, string guid)>();
-            for (int i = 0; i < inventory.Vessels.Count; i++)
-                if (!scope.StripPids.Contains(inventory.Vessels[i].pid))
-                    mirrorVessels.Add(inventory.Vessels[i]);
-            plan.MirrorLogged = LogRestoredWorldMirror(
-                mirrorVessels, recordings, adjustedUT, inventory, timelineInactiveIds,
-                isRecoveredByLedger, isTerminatedByLedger);
-
             LogRestoredWorldSummary(context, adjustedUT, inventory, plan);
             return plan;
         }
@@ -587,23 +618,22 @@ namespace Parsek
         /// from it, exactly as after a plain rewind. There is no strip scope here: every
         /// committed recording (with or without a spawn claim) is decided by
         /// <see cref="ClassifyUnknownHistory"/>, except the Re-Fly session's own tree
-        /// (<paramref name="exemptTreeId"/>), which the replay gate exempts anyway. A vessel of
-        /// <paramref name="worldVessels"/> committed history says left before the landing is
-        /// logged. Pure over its arguments; the caller resets the spawn state of the brought
-        /// back holders and latches the plan.
+        /// (<paramref name="exemptTreeId"/>), which the replay gate exempts anyway. Pure over its
+        /// arguments; the caller resets the spawn state of the brought back holders and latches
+        /// the plan, and decides the world's stale vessels after the holds
+        /// (<see cref="ResolveStaleWorldPlan"/>).
         /// </summary>
         internal static RewindMaterializePlan ResolveRestoredWorldPlan(
             IReadOnlyList<Recording> recordings,
             double landingUT,
             RewindSaveInventory inventory,
-            IReadOnlyList<(uint pid, string guid)> worldVessels,
             ICollection<string> timelineInactiveIds,
             Func<Recording, bool> isRecoveredByLedger,
             Func<Recording, bool> isTerminatedByLedger,
             string exemptTreeId,
             string context)
         {
-            var plan = new RewindMaterializePlan();
+            var plan = new RewindMaterializePlan { Inventory = inventory, ExemptTreeId = exemptTreeId };
             if (recordings == null || !CanReconcile(inventory, landingUT, context))
                 return plan;
 
@@ -623,10 +653,6 @@ namespace Parsek
                 DecideUnknownHistory(rec, recordings, landingUT, inventory, timelineInactiveIds,
                     isRecoveredByLedger, isTerminatedByLedger, plan);
             }
-
-            plan.MirrorLogged = LogRestoredWorldMirror(
-                worldVessels ?? inventory.Vessels, recordings, landingUT, inventory, timelineInactiveIds,
-                isRecoveredByLedger, isTerminatedByLedger);
 
             if (exempt > 0 && !RecordingStore.SuppressLogging)
                 ParsekLog.Verbose("Rewind",
@@ -666,13 +692,13 @@ namespace Parsek
                     "materializeSpawnedHolder={3} latchSpanning={4} latchFlags={5} withFlags={6} " +
                     "chainMembersLatched={7} skippedPresent={8} skippedKnownChain={9} " +
                     "skippedRecoveredOrTerminated={10} keptPresent={11} keptAbsentKnownToSave={12} " +
-                    "keptAbsentExcluded={13} nothingToRestore={14} mirrorLogged={15} latchTotal={16} save=[{17}]",
+                    "keptAbsentExcluded={13} nothingToRestore={14} latchTotal={15} save=[{16}]",
                     context, landingUT.ToString("F1", CultureInfo.InvariantCulture),
                     plan.MaterializedOriginalIds.Count, plan.MaterializedHolderIds.Count,
                     plan.SpanningIds.Count, plan.LatchFlags, plan.WithFlags, plan.ChainMembersLatched,
                     plan.SkippedPresent, plan.SkippedKnownChain, plan.SkippedRecoveredOrTerminated,
                     plan.KeptPresent, plan.KeptAbsentKnownToSave, plan.KeptAbsentExcluded,
-                    plan.NothingToRestore, plan.MirrorLogged, plan.LatchRecordingIds.Count,
+                    plan.NothingToRestore, plan.LatchRecordingIds.Count,
                     inventory.Describe()));
         }
 
@@ -836,90 +862,6 @@ namespace Parsek
                     holder.EndUT.ToString("F1", CultureInfo.InvariantCulture),
                     holder.EndUT > landingUT ? "under-way" : "ended",
                     landingUT.ToString("F1", CultureInfo.InvariantCulture), chainLatched));
-        }
-
-        /// <summary>
-        /// Pure: how committed history says the vessel <paramref name="rec"/> flew left the world
-        /// before <paramref name="landingUT"/>, or null when it does not. Candidates are
-        /// recordings the restored save does not know, timeline-active, ended at or before the
-        /// landing UT, the last segment of their vessel (no later chain segment, no same-vessel
-        /// continuation, no parallel branch), ending recovered, destroyed, docked away or
-        /// boarded, or carrying a recovery or termination row.
-        /// </summary>
-        internal static string ClassifyMirrorEnding(
-            Recording rec,
-            IReadOnlyList<Recording> recordings,
-            double landingUT,
-            RewindSaveInventory inventory,
-            ICollection<string> timelineInactiveIds,
-            Func<Recording, bool> isRecoveredByLedger,
-            Func<Recording, bool> isTerminatedByLedger)
-        {
-            if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || inventory == null)
-                return null;
-            if (inventory.KnowsRecording(rec.RecordingId) || IsInSet(timelineInactiveIds, rec.RecordingId))
-                return null;
-            if (double.IsNaN(landingUT) || rec.EndUT > landingUT)
-                return null;
-            if (rec.ChainBranch > 0 || IsChainMidSegmentIn(rec, recordings) || HasSamePidContinuationIn(rec, recordings))
-                return null;
-            string ended = DescribeEnding(rec, isRecoveredByLedger, isTerminatedByLedger);
-            if (ended != null)
-                return ended;
-            if (rec.TerminalStateValue == TerminalState.Docked)
-                return "docked away";
-            if (rec.TerminalStateValue == TerminalState.Boarded)
-                return "boarded";
-            return null;
-        }
-
-        /// <summary>
-        /// The mirror of the reconcile, LOG ONLY (Phase 1; nothing is removed): for each vessel
-        /// of <paramref name="worldVessels"/>, the first committed recording that positively
-        /// flew it (pid AND a known equal launch guid,
-        /// <see cref="VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch"/>) and says it
-        /// left before the landing (<see cref="ClassifyMirrorEnding"/>) is named in one Info line.
-        /// Returns how many vessels were logged.
-        /// </summary>
-        internal static int LogRestoredWorldMirror(
-            IReadOnlyList<(uint pid, string guid)> worldVessels,
-            IReadOnlyList<Recording> recordings,
-            double landingUT,
-            RewindSaveInventory inventory,
-            ICollection<string> timelineInactiveIds,
-            Func<Recording, bool> isRecoveredByLedger,
-            Func<Recording, bool> isTerminatedByLedger)
-        {
-            if (worldVessels == null || recordings == null || inventory == null)
-                return 0;
-            int logged = 0;
-            var ic = CultureInfo.InvariantCulture;
-            for (int v = 0; v < worldVessels.Count; v++)
-            {
-                uint pid = worldVessels[v].pid;
-                string guid = worldVessels[v].guid;
-                for (int i = 0; i < recordings.Count; i++)
-                {
-                    Recording rec = recordings[i];
-                    if (!VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, pid, guid))
-                        continue;
-                    string how = ClassifyMirrorEnding(rec, recordings, landingUT, inventory,
-                        timelineInactiveIds, isRecoveredByLedger, isTerminatedByLedger);
-                    if (how == null)
-                        continue;
-                    logged++;
-                    if (!RecordingStore.SuppressLogging)
-                        ParsekLog.Info("Rewind",
-                            string.Format(ic,
-                                "Rewind materialize mirror: vessel pid={0} guid={1} ('{2}') is in the restored save, " +
-                                "but committed history the save does not know says it left before landingUT={3}: " +
-                                "'{2}' (id={4}) ended {5} at endUT={6}; kept (log only)",
-                                pid, guid, rec.VesselName ?? "<unnamed>", landingUT.ToString("F1", ic),
-                                rec.RecordingId, how, rec.EndUT.ToString("F1", ic)));
-                    break;
-                }
-            }
-            return logged;
         }
 
         /// <summary>
