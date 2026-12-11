@@ -168,6 +168,14 @@ namespace Parsek
                 jumpPending = false;
                 if (jumpRunning)
                     EndJumpCancelled(why);
+                else
+                {
+                    // A press still queued is dropped before it starts; a follow an earlier jump
+                    // left running stops with it.
+                    lastJumpCancelReason = why;
+                    ParsekLog.Info(Tag, "Jump cancelled before it started reason=" + why);
+                    DropJumpFollow("jump-cancelled-" + why);
+                }
                 return;
             }
             if (jumpPending)

@@ -408,6 +408,26 @@ namespace Parsek.Tests
             Assert.False(RewatchSession.TryDropToRealTimeForCycleKey("]"));
         }
 
+        // catches: a [ ] press on a still-queued jump dropped silently, a follow an earlier
+        // jump left active running on.
+        [Fact]
+        public void CycleKey_OnAQueuedJump_CancelsBeforeStart_AndDropsTheFollow()
+        {
+            Watching();
+            ut = 1000.0;
+            watched = "rec-r1";
+            Assert.Null(RewatchSession.RequestJump(BoosterRow()));
+            // The key before the next Update: the press is still queued, not running.
+            Assert.True(RewatchSession.TryDropToRealTimeForCycleKey("["));
+            for (int f = 0; f < 50; f++)
+                Frame();
+            Assert.True(Logged("Jump cancelled before it started reason=cycle-key"));
+            Assert.Equal("cycle-key", RewatchSession.LastJumpCancelReason);
+            Assert.False(RewatchSession.followActive);
+            Assert.Equal(0, warpIndex);
+            Assert.Equal("rec-r1", watched);
+        }
+
         // catches: the player's own warp kept through a [ ] step.
         [Fact]
         public void CycleKey_PlayerWarp_DropsTo1x_NotWatching_Ignored()

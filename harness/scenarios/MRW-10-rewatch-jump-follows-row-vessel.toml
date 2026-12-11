@@ -171,7 +171,7 @@ required = [
   "\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) path=[0-9a-z_]+@[0-9.]+>\\1@[0-9.]+ targetStartUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] watched=([0-9a-z_]+) watchedLine=([0-9a-z_]+) pick=\\2 pickLine=\\3 why=ancestor-before-split settle=none",
   # 2. At the separation, the switch to the booster with the warp running, the far watch's
   #    step and the rekey.
-  "(?s)\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) .*?\\[Rewatch\\] Jump follow switch to=([0-9a-z_]+) line=\\1 from=[0-9a-z_]+ fromLine=[0-9a-z_]+ why=target-line path=2/2 now=[0-9]+\\.[0-9] rate=[0-9.]+ jump=running row=.*?\\[Rewatch\\] Step from=#-?[0-9]+ to=#[0-9]+ via=jump-follow rec=\\2.*?\\[Rewatch\\] Jump follow rekeyed to=\\2 line=\\1 ",
+  "(?s)\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) .*?\\[Rewatch\\] Step from=#-?[0-9]+ to=#[0-9]+ via=jump-follow rec=([0-9a-z_]+)(?![0-9a-z_]).*?\\[Rewatch\\] Jump follow switch to=\\2 line=\\1 from=[0-9a-z_]+ fromLine=[0-9a-z_]+ why=target-line path=2/2 now=[0-9]+\\.[0-9] rate=[0-9.]+ jump=running row=.*?\\[Rewatch\\] Jump follow rekeyed to=\\2 line=\\1 ",
   # 3. The arrival on the booster's line, the follow done, the status on a ghost.
   "(?s)\\[Rewatch\\] Jump follow switch to=[0-9a-z_]+ line=([0-9a-z_]+) .*?\\[Rewatch\\] Jump arrived row=[^\\n]* errS=-?0\\.[0-9]+ .*?\\[Rewatch\\] Jump follow done row=[^ \\n]+ line=\\1 watched=[0-9a-z_]+ now=[0-9]+\\.[0-9] transfers=1",
   "(?s)\\[Rewatch\\] Jump follow done .*?\\[TestCommands\\] rewatch status state=Watching [^\\n]*watching=true",
@@ -191,11 +191,14 @@ forbidden = [
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",
   "\\[Rewatch\\] Jump cancelled",
   "\\[Rewatch\\] Jump refused",
-  # The follow never fails, drops, waits on a settle or holds the end here.
-  "\\[Rewatch\\] Jump follow (?:none|gave up|dropped|switch refused|rekey timed out|settle)",
+  # The follow never gives up, drops, times out, waits on a settle or holds the end here. A
+  # refused hand-over is allowed (the booster's ghost may spawn a frame after its line starts;
+  # the follow retries 0.5 s later), at most twice.
+  "\\[Rewatch\\] Jump follow (?:none|gave up|dropped|rekey timed out|settle)",
+  "(?s)(?:\\[Rewatch\\] Jump follow switch refused .*?){3}",
   "\\[Rewatch\\] End request reason=MissionEnded (?:held|released)",
   # Exactly one switch: the follow moves the watch once.
-  "(?s)\\[Rewatch\\] Jump follow switch .*?\\[Rewatch\\] Jump follow switch ",
+  "(?s)\\[Rewatch\\] Jump follow switch to=.*?\\[Rewatch\\] Jump follow switch to=",
   # The upper stage's crash happens off camera: no next-ship hand-over runs in this visit.
   "\\[Rewatch\\] NextShip (?:pick|countdown start|jump target)",
   "\\[Rewatch\\] Leave reason=(?!MissionEnded\\b)",
