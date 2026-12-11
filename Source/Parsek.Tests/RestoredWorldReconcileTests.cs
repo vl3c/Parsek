@@ -308,8 +308,8 @@ namespace Parsek.Tests
             PreRewindWorldCapture.OnScenarioLoad(true, "OnLoad");
             Assert.True(PreRewindWorldCapture.TryGetKerbal("Hired Kerman", out ConfigNode got));
             Assert.Equal("Hired Kerman", got.GetValue("name"));
-            Assert.True(PreRewindWorldCapture.TryGetCluster(100, out _));
-            Assert.False(PreRewindWorldCapture.TryGetCluster(200, out _));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(100, Guid.Empty, out _));
+            Assert.False(PreRewindWorldCapture.TryGetCluster(200, Guid.Empty, out _));
 
             // The next load (a scene change, an F9, a Cold load) drops it.
             PreRewindWorldCapture.OnScenarioLoad(false, "OnLoad");
@@ -374,8 +374,8 @@ namespace Parsek.Tests
             PreRewindWorldCapture.Install(new Dictionary<uint, ConfigNode> { { 510, live } }, null, "test", lineage);
             PreRewindWorldCapture.OnScenarioLoad(true, "OnLoad");
 
-            Assert.False(PreRewindWorldCapture.TryGetCluster(510, out _));
-            Assert.True(PreRewindWorldCapture.TryGetCluster(10, out ConfigNode got));
+            Assert.False(PreRewindWorldCapture.TryGetCluster(510, Guid.Empty, out _));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(10, Guid.Empty, out ConfigNode got));
             Assert.Equal("10", got.GetValue("ControlModulePartId"));
             ConfigNode part = got.GetNode("MANNEDSCIENCEPARTS").GetNode("MANNEDSCIENCEPART");
             Assert.Equal("11", part.GetValue("PartId"));
@@ -448,7 +448,7 @@ namespace Parsek.Tests
             GroundScienceClusterRestore.NoteSpawn(spawn, new Dictionary<uint, uint> { { 10, 910 } },
                 RecordedControllerGuid.ToString("N"), respawnedControllerGuid.ToString("N"), null, 0f);
 
-            Assert.True(PreRewindWorldCapture.TryGetCluster(10, out ConfigNode stored));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(10, Guid.Empty, out ConfigNode stored));
             var world = new HashSet<uint> { 910, 511 };
             ConfigNode remapped = GroundScienceClusterRestore.RemapStored(stored, 5000.0, world.Contains,
                 out int kept, out int dropped);

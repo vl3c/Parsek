@@ -20,6 +20,11 @@ namespace Parsek.Tests
     {
         private const string GuidA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         private const string GuidB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        private static readonly Guid StationA = new Guid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1");
+        private static readonly Guid StationB = new Guid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2");
+
+        private static ClusterStationKey Station(uint pid, Guid vessel) => new ClusterStationKey(pid, vessel);
+        private static ClusterStationKey Station(uint pid) => new ClusterStationKey(pid, Guid.Empty);
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
         private readonly List<string> logLines = new List<string>();
 
@@ -101,23 +106,132 @@ namespace Parsek.Tests
         [Fact]
         public void SelectClusters_KeepsOnlyCommittedStations_CaptureWins()
         {
-            var captured = new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 40) };
-            var carried = new Dictionary<uint, ConfigNode>
+            var captured = new Dictionary<ClusterStationKey, ConfigNode> { [Station(100, StationA)] = Cluster(100, 101, 40) };
+            var carried = new Dictionary<ClusterStationKey, ConfigNode>
             {
-                [100] = Cluster(100, 101, 25),
-                [200] = Cluster(200, 201, 12),
-                [300] = Cluster(300, 301, 7),
+                [Station(100, StationA)] = Cluster(100, 101, 25),
+                [Station(200, StationB)] = Cluster(200, 201, 12),
+                [Station(300)] = Cluster(300, 301, 7),
             };
 
-            Dictionary<uint, ConfigNode> kept = RestoredWorldCarry.SelectClusters(
-                captured, carried, new uint[] { 100, 200, 0 }, out RestoredWorldCarry.SelectCounts counts);
+            Dictionary<ClusterStationKey, ConfigNode> kept = RestoredWorldCarry.SelectClusters(
+                captured, carried, new[] { Station(100, StationA), Station(200, StationB), Station(0) },
+                out RestoredWorldCarry.SelectCounts counts);
 
-            Assert.Equal(new uint[] { 100, 200 }, kept.Keys.OrderBy(k => k).ToArray());
-            Assert.Equal(40.0, GeneratedOf(kept[100]));
-            Assert.Equal(12.0, GeneratedOf(kept[200]));
+            Assert.Equal(new uint[] { 100, 200 }, kept.Keys.Select(k => k.ControllerPid).OrderBy(k => k).ToArray());
+            Assert.Equal(40.0, GeneratedOf(kept[Station(100, StationA)]));
+            Assert.Equal(12.0, GeneratedOf(kept[Station(200, StationB)]));
             Assert.Equal(1, counts.FromCapture);
             Assert.Equal(1, counts.Carried);
             Assert.Equal(1, counts.Dropped);
+        }
+
+        /// <summary>
+        /// A controller persistentId is baked into the craft: a second station of the same craft
+        /// carries the same controller pid. Each station keeps its own counters, and a lookup
+        /// that names one never gets the other's.
+        /// </summary>
+        [Fact]
+        public void SelectClusters_SameCraftSecondStation_EachKeepsItsOwnCounters()
+        {
+            var captured = new Dictionary<ClusterStationKey, ConfigNode>
+            {
+                [Station(100, StationA)] = Cluster(100, 101, 40),
+                [Station(100, StationB)] = Cluster(100, 101, 7),
+            };
+
+            RestoredWorldCarry.Update(new Dictionary<string, ConfigNode>(), captured, new string[0], name => false,
+                new[] { Station(100, StationA), Station(100, StationB) }, "plain-rewind");
+            PreRewindWorldCapture.ResetForTesting();
+
+            Assert.Equal(2, RestoredWorldCarry.ClusterCount);
+            Assert.True(RestoredWorldCarry.TryGetCluster(100, StationA, out ConfigNode a));
+            Assert.Equal(40.0, GeneratedOf(a));
+            Assert.True(RestoredWorldCarry.TryGetCluster(100, StationB, out ConfigNode b));
+            Assert.Equal(7.0, GeneratedOf(b));
+            // An unknown vessel over a shared pid is ambiguous: no carried copy, never a guess.
+            Assert.False(RestoredWorldCarry.TryGetCluster(100, Guid.Empty, out _));
+
+            // The restore asks for the station it spawns.
+            string source = GroundScienceClusterRestore.ResolveStoredCluster(100, StationB,
+                PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster,
+                new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 1) }, out ConfigNode stored);
+            Assert.Equal("carried", source);
+            Assert.Equal(7.0, GeneratedOf(stored));
+        }
+
+        /// <summary>
+        /// A Re-Fly that deploys the station again gives the controller the same baked pid on a
+        /// new vessel. Once the new attempt is the committed one, the superseded attempt's
+        /// carried counters are dropped and never reach the redeployed station.
+        /// </summary>
+        [Fact]
+        public void SelectClusters_ReFlyRedeploy_SupersededAttemptsProgressIsNotCarried()
+        {
+            var carried = new Dictionary<ClusterStationKey, ConfigNode> { [Station(100, StationA)] = Cluster(100, 101, 40) };
+
+            Dictionary<ClusterStationKey, ConfigNode> kept = RestoredWorldCarry.SelectClusters(
+                new Dictionary<ClusterStationKey, ConfigNode>(), carried, new[] { Station(100, StationB) },
+                out RestoredWorldCarry.SelectCounts counts);
+            Assert.Empty(kept);
+            Assert.Equal(1, counts.Dropped);
+
+            // Before the merge the old attempt is still committed and its entry stays, but the
+            // redeployed station (new vessel) does not read it: it falls back to its own copy.
+            RestoredWorldCarry.Replace(null, carried, "test");
+            string source = GroundScienceClusterRestore.ResolveStoredCluster(100, StationB,
+                PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster,
+                new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 3) }, out ConfigNode stored);
+            Assert.Equal("recording", source);
+            Assert.Equal(3.0, GeneratedOf(stored));
+        }
+
+        /// <summary>
+        /// The capture keys each live cluster by station: two Parsek-spawned stations of one craft
+        /// share the recorded controller pid, and the live vessel of each controller, carried
+        /// through the spawn lineage to its recorded guid, keeps them apart.
+        /// </summary>
+        [Fact]
+        public void Capture_KeysEachLiveStationByItsRecordedVessel()
+        {
+            Guid liveA = new Guid("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3");
+            Guid liveB = new Guid("d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4");
+            var lineage = new GroundScienceSpawnLineage();
+            lineage.LivePartToRecorded[510] = 100;
+            lineage.LivePartToRecorded[610] = 100;
+            lineage.LiveGuidToRecorded[liveA] = StationA;
+            lineage.LiveGuidToRecorded[liveB] = StationB;
+
+            PreRewindWorldCapture.Install(
+                new Dictionary<uint, ConfigNode> { [510] = Cluster(510, 511, 40), [610] = Cluster(610, 611, 7) },
+                null, "Rewind", lineage, new Dictionary<uint, Guid> { [510] = liveA, [610] = liveB });
+            PreRewindWorldCapture.OnScenarioLoad(true, "rewind load");
+
+            Assert.Equal(new[] { Station(100, StationA), Station(100, StationB) },
+                PreRewindWorldCapture.HeldClusters().Keys.OrderBy(k => k.VesselGuid.ToString("N")).ToArray());
+            Assert.True(PreRewindWorldCapture.TryGetCluster(100, StationA, out ConfigNode a));
+            Assert.Equal(40.0, GeneratedOf(a));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(100, StationB, out ConfigNode b));
+            Assert.Equal(7.0, GeneratedOf(b));
+            Assert.False(PreRewindWorldCapture.TryGetCluster(100, Guid.Empty, out _));
+            Assert.Contains(logLines, l => l.Contains("Pre-rewind world captured (Rewind): clusters=2 ")
+                && l.Contains("clustersWithVessel=2"));
+        }
+
+        [Fact]
+        public void ClusterStationKey_UnknownGuidMatchesOnlyAnUnambiguousPid()
+        {
+            var map = new Dictionary<ClusterStationKey, int> { [Station(100, StationA)] = 1, [Station(200)] = 2 };
+            Assert.True(ClusterStationKey.TryFind(map, Station(100), out int v1));
+            Assert.Equal(1, v1);
+            Assert.True(ClusterStationKey.TryFind(map, Station(200, StationB), out int v2));
+            Assert.Equal(2, v2);
+            Assert.False(ClusterStationKey.TryFind(map, Station(100, StationB), out int _));
+            map[Station(100, StationB)] = 3;
+            Assert.False(ClusterStationKey.TryFind(map, Station(100), out int _));
+            Assert.True(ClusterStationKey.TryFind(map, Station(100, StationB), out int v3));
+            Assert.Equal(3, v3);
+            Assert.False(ClusterStationKey.TryFind(map, Station(0), out int _));
         }
 
         [Fact]
@@ -125,28 +239,38 @@ namespace Parsek.Tests
         {
             RestoredWorldCarry.Update(
                 new Dictionary<string, ConfigNode> { ["Later Kerman"] = Kerbal("Later Kerman") },
-                new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 40) },
-                new[] { "Later Kerman" }, name => false, new uint[] { 100 }, "plain-rewind");
+                new Dictionary<ClusterStationKey, ConfigNode>
+                {
+                    [Station(100, StationA)] = Cluster(100, 101, 40),
+                    [Station(300)] = Cluster(300, 301, 5),
+                },
+                new[] { "Later Kerman" }, name => false, new[] { Station(100, StationA), Station(300) }, "plain-rewind");
 
             Assert.Contains(logLines, l => l.Contains("[RestoredWorld]")
                 && l.Contains("Restored-world carry (plain-rewind): kerbals=1 (capture=1 carried=0 dropped=0) "
-                    + "clusters=1 (capture=1 carried=0 dropped=0)"));
+                    + "clusters=2 (capture=2 carried=0 dropped=0)"));
 
             var parsek = new ConfigNode("SCENARIO");
-            Assert.Equal(2, RestoredWorldCarry.SaveInto(parsek));
+            Assert.Equal(3, RestoredWorldCarry.SaveInto(parsek));
             ConfigNode saved = parsek.GetNode(RestoredWorldCarry.NodeName);
             Assert.NotNull(saved);
+            ConfigNode[] entries = saved.GetNodes(RestoredWorldCarry.ClusterEntryNodeName);
+            Assert.Equal(StationA.ToString("N"), entries[0].GetValue(RestoredWorldCarry.VesselKey));
+            Assert.Null(entries[1].GetValue(RestoredWorldCarry.VesselKey));
 
             RestoredWorldCarry.ResetForTesting();
             RestoredWorldCarry.LoadFrom(parsek, out Dictionary<string, ConfigNode> kerbals,
-                out Dictionary<uint, ConfigNode> clusters, out int skipped);
+                out Dictionary<ClusterStationKey, ConfigNode> clusters, out int skipped);
             RestoredWorldCarry.Replace(kerbals, clusters, "load Cold");
 
             Assert.Equal(0, skipped);
             Assert.True(RestoredWorldCarry.TryGetKerbal("Later Kerman", out ConfigNode k));
             Assert.Equal("Later Kerman", k.GetValue("name"));
-            Assert.True(RestoredWorldCarry.TryGetCluster(100, out ConfigNode c));
+            Assert.True(RestoredWorldCarry.TryGetCluster(100, StationA, out ConfigNode c));
             Assert.Equal(40.0, GeneratedOf(c));
+            Assert.False(RestoredWorldCarry.TryGetCluster(100, StationB, out _));
+            Assert.True(RestoredWorldCarry.TryGetCluster(300, StationB, out ConfigNode unknown));
+            Assert.Equal(5.0, GeneratedOf(unknown));
         }
 
         [Fact]
@@ -163,7 +287,7 @@ namespace Parsek.Tests
             badCluster.AddNode(Cluster(0, 1, 1));
 
             RestoredWorldCarry.LoadFrom(parsek, out Dictionary<string, ConfigNode> kerbals,
-                out Dictionary<uint, ConfigNode> clusters, out int skipped);
+                out Dictionary<ClusterStationKey, ConfigNode> clusters, out int skipped);
             Assert.Empty(kerbals);
             Assert.Empty(clusters);
             Assert.Equal(2, skipped);
@@ -179,15 +303,15 @@ namespace Parsek.Tests
             PreRewindWorldCapture.Install(
                 new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 40) },
                 new Dictionary<string, ConfigNode> { ["Later Kerman"] = Kerbal("Later Kerman") },
-                "Rewind");
+                "Rewind", null, new Dictionary<uint, Guid> { [100] = StationA });
             PreRewindWorldCapture.OnScenarioLoad(true, "rewind load");
             RestoredWorldCarry.Update(PreRewindWorldCapture.HeldKerbals(), PreRewindWorldCapture.HeldClusters(),
-                new[] { "Later Kerman" }, name => false, new uint[] { 100 }, "plain-rewind");
+                new[] { "Later Kerman" }, name => false, new[] { Station(100, StationA) }, "plain-rewind");
 
             // The next scene change drops the capture.
             PreRewindWorldCapture.OnScenarioLoad(false, "scene change");
             Assert.False(PreRewindWorldCapture.TryGetKerbal("Later Kerman", out _));
-            Assert.False(PreRewindWorldCapture.TryGetCluster(100, out _));
+            Assert.False(PreRewindWorldCapture.TryGetCluster(100, Guid.Empty, out _));
 
             string kerbalSource = KerbalsModule.ResolvePreRewindKerbalSource(
                 (string n, out ConfigNode c) => PreRewindWorldCapture.TryGetKerbal(n, out c),
@@ -198,7 +322,7 @@ namespace Parsek.Tests
 
             // Owner ruling 2026-12-11: the real progress (40) wins over the commit-time copy (10).
             var recordingCopies = new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 10) };
-            string clusterSource = GroundScienceClusterRestore.ResolveStoredCluster(100,
+            string clusterSource = GroundScienceClusterRestore.ResolveStoredCluster(100, StationA,
                 PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster, recordingCopies,
                 out ConfigNode stored);
             Assert.Equal("carried", clusterSource);
@@ -222,21 +346,24 @@ namespace Parsek.Tests
         public void ResolveStoredCluster_RealProgressWins_NeverTheCommitTimeCopy()
         {
             var commit = new Dictionary<uint, ConfigNode> { [100] = Cluster(100, 101, 10) };
+            Guid askedFor = Guid.Empty;
             GroundScienceClusterRestore.TryGetClusterNode live =
-                (uint k, out ConfigNode c) => { c = Cluster(k, 101, 40); return true; };
+                (uint k, Guid g, out ConfigNode c) => { askedFor = g; c = Cluster(k, 101, 40); return true; };
             GroundScienceClusterRestore.TryGetClusterNode carried =
-                (uint k, out ConfigNode c) => { c = Cluster(k, 101, 33); return true; };
+                (uint k, Guid g, out ConfigNode c) => { askedFor = g; c = Cluster(k, 101, 33); return true; };
             GroundScienceClusterRestore.TryGetClusterNode none =
-                (uint k, out ConfigNode c) => { c = null; return false; };
+                (uint k, Guid g, out ConfigNode c) => { c = null; return false; };
 
-            Assert.Equal("prewind", GroundScienceClusterRestore.ResolveStoredCluster(100, live, carried, commit, out ConfigNode a));
+            Assert.Equal("prewind", GroundScienceClusterRestore.ResolveStoredCluster(100, StationA, live, carried, commit, out ConfigNode a));
             Assert.Equal(40.0, GeneratedOf(a));
-            Assert.Equal("carried", GroundScienceClusterRestore.ResolveStoredCluster(100, none, carried, commit, out ConfigNode b));
+            Assert.Equal(StationA, askedFor);
+            Assert.Equal("carried", GroundScienceClusterRestore.ResolveStoredCluster(100, StationB, none, carried, commit, out ConfigNode b));
             Assert.Equal(33.0, GeneratedOf(b));
+            Assert.Equal(StationB, askedFor);
             // A station the pre-rewind world never held: only the commit-time copy exists.
-            Assert.Equal("recording", GroundScienceClusterRestore.ResolveStoredCluster(100, none, none, commit, out ConfigNode c2));
+            Assert.Equal("recording", GroundScienceClusterRestore.ResolveStoredCluster(100, StationA, none, none, commit, out ConfigNode c2));
             Assert.Equal(10.0, GeneratedOf(c2));
-            Assert.Null(GroundScienceClusterRestore.ResolveStoredCluster(200, none, none, commit, out _));
+            Assert.Null(GroundScienceClusterRestore.ResolveStoredCluster(200, StationA, none, none, commit, out _));
         }
 
         [Fact]
@@ -252,15 +379,24 @@ namespace Parsek.Tests
             };
             Assert.Equal(new[] { "Later Kerman" }, ParsekScenario.CollectCommittedHireNames(actions).ToArray());
 
+            var snapshotB = new ConfigNode("VESSEL");
+            snapshotB.AddValue("pid", StationB.ToString("N"));
             var recs = new List<Recording>
             {
-                new Recording { RecordingId = "a", GroundScienceClusterNode = Cluster(100, 101, 1) },
+                new Recording { RecordingId = "a", GroundScienceClusterNode = Cluster(100, 101, 1),
+                    RecordedVesselGuid = StationA.ToString("N") },
                 new Recording { RecordingId = "b" },
-                new Recording { RecordingId = "c", GroundScienceClusterNode = Cluster(100, 101, 2) },
+                new Recording { RecordingId = "c", GroundScienceClusterNode = Cluster(100, 101, 2),
+                    RecordedVesselGuid = StationA.ToString("N") },
                 new Recording { RecordingId = "d", GroundScienceClusterNode = Cluster(0, 1, 1) },
+                // Same craft, second station: same controller pid, its own vessel (snapshot guid wins).
+                new Recording { RecordingId = "e", GroundScienceClusterNode = Cluster(100, 101, 3),
+                    RecordedVesselGuid = StationA.ToString("N"), VesselSnapshot = snapshotB },
+                new Recording { RecordingId = "f", GroundScienceClusterNode = Cluster(300, 301, 3) },
                 null,
             };
-            Assert.Equal(new uint[] { 100 }, ParsekScenario.CollectCommittedClusterControllers(recs).ToArray());
+            Assert.Equal(new[] { Station(100, StationA), Station(100, StationB), Station(300) },
+                ParsekScenario.CollectCommittedClusterControllers(recs).ToArray());
         }
 
         [Fact]
@@ -319,6 +455,57 @@ namespace Parsek.Tests
                 && l.Contains("Kerbal Assigned with no seat after a restored-world load (discard-refly): 'Lost Kerman'"));
             Assert.Contains(logLines, l => l.Contains("[INFO][RestoredWorld]")
                 && l.Contains("Kerbal occupancy audit (discard-refly): vessels=1 crewSeats=1 onSeveralVessels=0 assignedNoSeat=1"));
+        }
+
+        [Theory]
+        [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Assigned, true)]
+        [InlineData(ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.RosterStatus.Assigned, false)]
+        [InlineData(ProtoCrewMember.KerbalType.Tourist, ProtoCrewMember.RosterStatus.Assigned, false)]
+        [InlineData(ProtoCrewMember.KerbalType.Applicant, ProtoCrewMember.RosterStatus.Assigned, false)]
+        [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Available, false)]
+        [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Dead, false)]
+        public void IsAuditedForNoSeat_OnlyAssignedCrew(
+            ProtoCrewMember.KerbalType type, ProtoCrewMember.RosterStatus status, bool expected)
+        {
+            Assert.Equal(expected, KerbalOccupancyAudit.IsAuditedForNoSeat("Some Kerman", type, status));
+            Assert.False(KerbalOccupancyAudit.IsAuditedForNoSeat("", type, status));
+        }
+
+        [Fact]
+        public void Audit_ContractKerbalsAssignedWithNoSeat_AreNoFindings()
+        {
+            // cs-career-mun4's shape: stock's rescue / tourism contract kerbals sit Unowned or
+            // Tourist and Assigned with no vessel; only the crew kerbal with no seat is a finding.
+            var roster = new List<(string name, ProtoCrewMember.KerbalType type, ProtoCrewMember.RosterStatus status)>
+            {
+                ("Barfurt Kerman", ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.RosterStatus.Assigned),
+                ("Stelney Kerman", ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.RosterStatus.Assigned),
+                ("Tourist Kerman", ProtoCrewMember.KerbalType.Tourist, ProtoCrewMember.RosterStatus.Assigned),
+                ("Jeb Kerman", ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Assigned),
+            };
+            Func<List<string>> readAssigned = () => roster
+                .Where(k => KerbalOccupancyAudit.IsAuditedForNoSeat(k.name, k.type, k.status))
+                .Select(k => k.name).ToList();
+
+            KerbalOccupancyAudit.OnScenarioLoad(RewindSpawnScope.RestoredWorldContextReFlyStart, coldLoad: false);
+            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f,
+                () => new List<KerbalOccupancyAudit.VesselCrew> { Crew("'Pod' pid=1", "Jeb Kerman") }, readAssigned);
+            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f + KerbalOccupancyAudit.DelaySeconds + 1f,
+                () => new List<KerbalOccupancyAudit.VesselCrew> { Crew("'Pod' pid=1", "Jeb Kerman") }, readAssigned);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Kerbal Assigned with no seat"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][RestoredWorld]")
+                && l.Contains("Kerbal occupancy audit (" + RewindSpawnScope.RestoredWorldContextReFlyStart
+                    + "): vessels=1 crewSeats=1 onSeveralVessels=0 assignedNoSeat=0"));
+        }
+
+        [Fact]
+        public void Wiring_TheLiveAssignedReader_FiltersThroughIsAuditedForNoSeat()
+        {
+            string body = StripLineComments(MethodBodyOf(ReadParsekSource("Controllers", "ParsekScenario.cs"),
+                "private static List<string> ReadAssignedKerbalNamesForOccupancyAuditCore()"));
+            Assert.Contains("KerbalOccupancyAudit.IsAuditedForNoSeat(pcm.name, pcm.type, pcm.rosterStatus)", body);
+            Assert.DoesNotContain("RosterStatus.Assigned", body);
         }
 
         [Theory]
@@ -426,11 +613,64 @@ namespace Parsek.Tests
         [Fact]
         public void UnrecordedHalves_CopiesThrow_DeparturesCount()
         {
+            int departuresRuns = 0, copiesRuns = 0;
             int changed = ParsekScenario.RunUnrecordedWorldHalves(
-                () => 3, () => throw new ArgumentException("bad"), "refly-start");
+                () => { departuresRuns++; return 3; },
+                () => { copiesRuns++; throw new ArgumentException("bad"); }, "refly-start");
             Assert.Equal(3, changed);
+            Assert.Equal(1, departuresRuns);
+            Assert.Equal(1, copiesRuns);
             Assert.Contains(logLines, l => l.Contains("[WARN]")
                 && l.Contains("Restored-world unrecorded copies (refly-start) threw (non-fatal): ArgumentException: bad"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Restored-world unrecorded departures (refly-start) threw"));
+        }
+
+        [Fact]
+        public void UnrecordedHalves_NoThrow_EachHalfRunsOnce_DeparturesFirst()
+        {
+            var order = new List<string>();
+            int changed = ParsekScenario.RunUnrecordedWorldHalves(
+                () => { order.Add("departures"); return 1; },
+                () => { order.Add("copies"); return 2; }, "discard-refly");
+            Assert.Equal(3, changed);
+            Assert.Equal(new[] { "departures", "copies" }, order.ToArray());
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("Restored-world unrecorded"));
+        }
+
+        /// <summary>
+        /// The real entry runs both applies through the guarded wrapper, each as its own half,
+        /// departures first; nothing else calls them, so neither can run outside its guard.
+        /// </summary>
+        [Fact]
+        public void Wiring_ApplyUnrecordedWorldVessels_RunsEachApplyAsItsOwnGuardedHalf()
+        {
+            string source = StripLineComments(ReadParsekSource("Controllers", "ParsekScenario.UnrecordedWorldVessels.cs")
+                .Replace("\r\n", "\n"));
+            string entry = MethodBodyOf(source, "internal static int ApplyUnrecordedWorldVessels(");
+            int call = entry.IndexOf("RunUnrecordedWorldHalves(", StringComparison.Ordinal);
+            Assert.True(call >= 0, "the entry must run the halves through RunUnrecordedWorldHalves");
+            string args = entry.Substring(call);
+            args = args.Substring(0, args.IndexOf(");\n", StringComparison.Ordinal) + 1);
+            string[] lambdas = args.Split(new[] { "() =>" }, StringSplitOptions.None);
+            Assert.Equal(3, lambdas.Length);
+            Assert.StartsWith("ApplyUnrecordedDepartures(", lambdas[1].Trim());
+            Assert.DoesNotContain("ApplyUnrecordedCopies(", lambdas[1]);
+            Assert.StartsWith("ApplyUnrecordedCopies(", lambdas[2].Trim());
+            Assert.DoesNotContain("ApplyUnrecordedDepartures(", lambdas[2]);
+            // One call site each in the whole file (its declaration aside): the wrapper's.
+            Assert.Equal(2, CountOf(source, "ApplyUnrecordedDepartures("));
+            Assert.Equal(2, CountOf(source, "ApplyUnrecordedCopies("));
+            Assert.Equal(1, CountOf(entry, "ApplyUnrecordedDepartures("));
+            Assert.Equal(1, CountOf(entry, "ApplyUnrecordedCopies("));
+        }
+
+        private static int CountOf(string text, string token)
+        {
+            int n = 0;
+            for (int at = text.IndexOf(token, StringComparison.Ordinal); at >= 0;
+                 at = text.IndexOf(token, at + token.Length, StringComparison.Ordinal))
+                n++;
+            return n;
         }
 
         // ================================================================== fix 6: failed load drops the capture
@@ -581,6 +821,18 @@ namespace Parsek.Tests
                     return source.Substring(brace, i - brace + 1);
             }
             throw new InvalidOperationException("unbalanced body: " + signature);
+        }
+
+        private static string StripLineComments(string source)
+        {
+            var lines = source.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int at = lines[i].IndexOf("//", StringComparison.Ordinal);
+                if (at >= 0)
+                    lines[i] = lines[i].Substring(0, at);
+            }
+            return string.Join("\n", lines);
         }
 
         private static void AssertInOrder(string body, params string[] tokens)

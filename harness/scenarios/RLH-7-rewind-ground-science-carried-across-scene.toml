@@ -203,7 +203,7 @@ required = [
 
   # ---- THE CLAIM: the spawn comes in the later scene and the cluster is the carried copy ----
   "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"[^\"\\r\\n]*\" pid=[0-9]+ [\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
-  "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[GroundScience\\] DeployedScience cluster restored: controller=([0-9]+) oldController=(?!\\1 )[0-9]+ parts=[1-9][0-9]*/[1-9][0-9]* linked=[1-9][0-9]* source=carried mode=(?:registered|merged|replaced) clock=[0-9.]+ \\(progress kept\\) generated=(?!0(?:\\.0*)? )[0-9.]+ atCommit=[^ \\r\\n]+[\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
+  "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[GroundScience\\] DeployedScience cluster restored: controller=([0-9]+) oldController=(?!\\1 )[0-9]+ parts=[1-9][0-9]*/[1-9][0-9]* linked=[1-9][0-9]* source=carried mode=(?:registered|merged|replaced) clock=[0-9.]+ \\(progress kept\\) generated=(?!0(?:\\.0*)? )[0-9.eE+-]+ atCommit=[^ \\r\\n]+[\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
   "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[GroundScience\\] Ground-science cluster pass: controllers=[1-9][0-9]* registered=[0-9]+ merged=[0-9]+ controllerMissing=[0-9]+ noStoredCopy=0 leftAlone=0 replaced=[0-9]+[\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
 ]
 forbidden = [

@@ -8,7 +8,7 @@ namespace Parsek
     /// One audit pass after a restored-world load (a plain rewind, a Re-Fly start or a Discard
     /// Re-fly, todo REWIND-RESTORED-WORLD-PHASE-3 item 2): a kerbal named in the crew of two or
     /// more vessels in the world is a defect (the restored save's copy and a Parsek spawn both
-    /// carry him), and so is a kerbal the roster calls Assigned whom no vessel carries (a
+    /// carry him), and so is a crew kerbal the roster calls Assigned whom no vessel carries (a
     /// removal or copy that moved crew without freeing him). The audit only reports: one Warn
     /// per such kerbal and one summary line. A scene change inside its delay carries it to the
     /// next scene; a cold load (another world) skips it with an Info.
@@ -71,7 +71,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: every name in <paramref name="assignedNames"/> (the roster's Assigned kerbals)
+        /// Pure: whether the no-seat check reads a roster kerbal: an Assigned kerbal of type
+        /// Crew. Stock makes the kerbal of a rescue or tourism contract Unowned or Tourist and
+        /// Assigned with no seat when it generates the contract (KSP 1.12.5
+        /// <c>Contracts.Templates.RecoverAsset</c>), and Parsek defers a rescue kerbal's vessel
+        /// to the next Space Center or Tracking Station visit, so only Crew is a finding.
+        /// </summary>
+        internal static bool IsAuditedForNoSeat(
+            string name, ProtoCrewMember.KerbalType type, ProtoCrewMember.RosterStatus status)
+        {
+            return !string.IsNullOrEmpty(name)
+                && type == ProtoCrewMember.KerbalType.Crew
+                && status == ProtoCrewMember.RosterStatus.Assigned;
+        }
+
+        /// <summary>
+        /// Pure: every name in <paramref name="assignedNames"/> (the roster's Assigned crew)
         /// that no vessel's crew names, in the given order, without repeats.
         /// </summary>
         internal static List<string> FindAssignedWithoutSeat(IList<string> assignedNames, IList<VesselCrew> vessels)

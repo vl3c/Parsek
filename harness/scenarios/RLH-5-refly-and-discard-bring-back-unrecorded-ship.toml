@@ -74,7 +74,9 @@ id = "RLH-5-refly-and-discard-bring-back-unrecorded-ship"
 #     then the same three copy lines and the carry line under `(discard-refly)`, again
 #     `copied=1`, and again one vessel for U with no uid collision.
 #   - `[RestoredWorld] Kerbal occupancy audit (discard-refly): vessels=N crewSeats=N
-#     onSeveralVessels=0 assignedNoSeat=0` (the audit is new on this load).
+#     onSeveralVessels=0 assignedNoSeat=0` (the audit is new on this load). Only Crew kerbals
+#     count: the host's ten Unowned contract kerbals, which stock keeps Assigned with no
+#     seat, are never findings (its Crew kerbals are all Available before the flight).
 #   - A regression reads: no `copy` line (U lost), `copyFailed=1`, `vessels=1 missing=1`
 #     (U not in the world), `uidCollisions=[1-9]` (U twice), or a Warn `Kerbal on several
 #     vessels after a restored-world load (discard-refly)`.

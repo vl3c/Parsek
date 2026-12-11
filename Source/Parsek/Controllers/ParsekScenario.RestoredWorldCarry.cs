@@ -17,7 +17,7 @@ namespace Parsek
             if (decision.Action == LoadReconcileAction.Save)
             {
                 RestoredWorldCarry.LoadFrom(node, out Dictionary<string, ConfigNode> kerbals,
-                    out Dictionary<uint, ConfigNode> clusters, out int skipped);
+                    out Dictionary<ClusterStationKey, ConfigNode> clusters, out int skipped);
                 if (skipped > 0)
                     ParsekLog.Warn(RestoredWorldCarry.Tag, string.Format(CultureInfo.InvariantCulture,
                         "Restored-world carry load ({0}): skipped {1} malformed entr{2}",
@@ -74,11 +74,16 @@ namespace Parsek
             return names;
         }
 
-        /// <summary>The recorded controller part id of every committed recording's station copy (pure).</summary>
-        internal static List<uint> CollectCommittedClusterControllers(IReadOnlyList<Recording> recordings)
+        /// <summary>
+        /// The station of every committed recording's cluster copy (pure): its recorded controller
+        /// part id and the recorded guid of the vessel holding it (the end snapshot's, else the
+        /// recording's launch guid; unknown when neither reads). The guid tells apart two stations
+        /// of one craft and a Re-Fly's redeploy, which share the baked controller pid.
+        /// </summary>
+        internal static List<ClusterStationKey> CollectCommittedClusterControllers(IReadOnlyList<Recording> recordings)
         {
-            var keys = new List<uint>();
-            var seen = new HashSet<uint>();
+            var keys = new List<ClusterStationKey>();
+            var seen = new HashSet<ClusterStationKey>();
             if (recordings == null)
                 return keys;
             for (int i = 0; i < recordings.Count; i++)
@@ -88,8 +93,16 @@ namespace Parsek
                     continue;
                 if (uint.TryParse(cluster.GetValue(GroundScienceClusterCopy.ControlModulePartIdKey),
                         NumberStyles.Integer, CultureInfo.InvariantCulture, out uint key)
-                    && key != 0 && seen.Add(key))
-                    keys.Add(key);
+                    && key != 0)
+                {
+                    Guid vessel = ClusterStationKey.ParseGuid(
+                        VesselLaunchIdentity.TryReadVesselGuid(recordings[i].VesselSnapshot));
+                    if (vessel == Guid.Empty)
+                        vessel = ClusterStationKey.ParseGuid(recordings[i].RecordedVesselGuid);
+                    var station = new ClusterStationKey(key, vessel);
+                    if (seen.Add(station))
+                        keys.Add(station);
+                }
             }
             return keys;
         }

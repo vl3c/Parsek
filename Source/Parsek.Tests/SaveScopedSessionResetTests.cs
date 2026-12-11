@@ -543,7 +543,7 @@ namespace Parsek.Tests
             [typeof(RestoredWorldCarry)] = () =>
             {
                 RestoredWorldCarry.LoadFrom(EmptyScenarioNode(), out Dictionary<string, ConfigNode> kerbals,
-                    out Dictionary<uint, ConfigNode> clusters, out int _);
+                    out Dictionary<ClusterStationKey, ConfigNode> clusters, out int _);
                 RestoredWorldCarry.Replace(kerbals, clusters, "load Cold");
             },
             // ParsekScenario.OnLoad (every load): a cold load drops a pending occupancy audit.

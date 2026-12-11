@@ -1264,8 +1264,8 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>Live: the roster's Assigned kerbals of every type, for the occupancy audit's
-        /// Assigned-with-no-seat check.</summary>
+        /// <summary>Live: the roster's Assigned crew (type Crew only, never a contract's Unowned or
+        /// Tourist kerbal), for the occupancy audit's Assigned-with-no-seat check.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static List<string> ReadAssignedKerbalNamesForOccupancyAuditCore()
         {
@@ -1274,8 +1274,7 @@ namespace Parsek
                 return null;
             var result = new List<string>();
             foreach (ProtoCrewMember pcm in roster.Kerbals())
-                if (pcm != null && pcm.rosterStatus == ProtoCrewMember.RosterStatus.Assigned
-                    && !string.IsNullOrEmpty(pcm.name))
+                if (pcm != null && KerbalOccupancyAudit.IsAuditedForNoSeat(pcm.name, pcm.type, pcm.rosterStatus))
                     result.Add(pcm.name);
             return result;
         }

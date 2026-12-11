@@ -30,6 +30,9 @@ namespace Parsek
         private static readonly Dictionary<Guid, Guid> vesselGuidMap = new Dictionary<Guid, Guid>();
         private static readonly Dictionary<uint, ConfigNode> recordingCopies = new Dictionary<uint, ConfigNode>();
         private static readonly HashSet<uint> pendingControllers = new HashSet<uint>();
+        // Old controller part id -> the recorded guid of the vessel that spawned it, so a stored
+        // cluster is looked up by station (pid + vessel), never by the craft-baked pid alone.
+        private static readonly Dictionary<uint, Guid> controllerVesselGuids = new Dictionary<uint, Guid>();
         private static readonly Dictionary<uint, uint> registeredByParsek = new Dictionary<uint, uint>();
         // New controller part ids the Parsek spawns of this load made (a live cluster under one
         // that Parsek did not register is stock's own fresh one, registered first).
@@ -74,6 +77,7 @@ namespace Parsek
                         controllersSpawnedThisLoad.Add(p.NewPartPid);
                     if (source?.GroundScienceClusterNode != null)
                         recordingCopies[p.OldPartPid] = source.GroundScienceClusterNode;
+                    controllerVesselGuids[p.OldPartPid] = ClusterStationKey.ParseGuid(oldVesselGuid);
                 }
                 else if (p.OldControlUnitId != 0)
                 {
@@ -185,24 +189,30 @@ namespace Parsek
             return controllerSpawnedThisLoad ? LiveClusterAction.Replace : LiveClusterAction.LeaveAlone;
         }
 
-        internal delegate bool TryGetClusterNode(uint controllerPid, out ConfigNode node);
+        internal delegate bool TryGetClusterNode(uint controllerPid, Guid vesselGuid, out ConfigNode node);
 
         /// <summary>
         /// Pure: the stored cluster a restored station gets, and where it comes from. The real
         /// progress wins (owner ruling 2026-12-11: no stretch is ever generated twice): "prewind"
         /// (the capture of the restored-world load in force), then "carried" (that world's carry,
         /// in a later scene), and only then "recording" (the commit-time copy, for a station the
-        /// pre-rewind world never held). Null when none holds it.
+        /// pre-rewind world never held). Null when none holds it. The capture and the carry are
+        /// asked for the station (<paramref name="oldController"/> on the vessel recorded as
+        /// <paramref name="oldVesselGuid"/>), so a station of another vessel with the same baked
+        /// controller pid never lends its counters. The carry holds no spawn lineage, so in a
+        /// later scene a carried cluster's ids resolve through this load's spawns only
+        /// (<see cref="ResolvePartPid"/>): a part an earlier scene spawned is dropped, and a
+        /// controller an earlier scene spawned gives ControllerMissing; never a wrong restore.
         /// </summary>
         internal static string ResolveStoredCluster(
-            uint oldController, TryGetClusterNode capture, TryGetClusterNode carried,
+            uint oldController, Guid oldVesselGuid, TryGetClusterNode capture, TryGetClusterNode carried,
             IDictionary<uint, ConfigNode> recordingCopyByController, out ConfigNode stored)
         {
             stored = null;
-            if (capture != null && capture(oldController, out stored) && stored != null)
+            if (capture != null && capture(oldController, oldVesselGuid, out stored) && stored != null)
                 return "prewind";
             stored = null;
-            if (carried != null && carried(oldController, out stored) && stored != null)
+            if (carried != null && carried(oldController, oldVesselGuid, out stored) && stored != null)
                 return "carried";
             stored = null;
             if (recordingCopyByController != null
@@ -214,7 +224,8 @@ namespace Parsek
 
         private static ClusterRestoreOutcome ProcessController(uint oldController, double nowUT)
         {
-            string source = ResolveStoredCluster(oldController,
+            controllerVesselGuids.TryGetValue(oldController, out Guid oldVesselGuid);
+            string source = ResolveStoredCluster(oldController, oldVesselGuid,
                 PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster, recordingCopies,
                 out ConfigNode stored);
             if (source == null)
@@ -453,6 +464,7 @@ namespace Parsek
             vesselGuidMap.Clear();
             recordingCopies.Clear();
             pendingControllers.Clear();
+            controllerVesselGuids.Clear();
             registeredByParsek.Clear();
             controllersSpawnedThisLoad.Clear();
             lastSpawnRealtime = -1f;

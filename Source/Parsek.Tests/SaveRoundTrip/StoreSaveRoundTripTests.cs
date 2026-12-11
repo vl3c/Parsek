@@ -244,10 +244,13 @@ namespace Parsek.Tests.SaveRoundTrip
                         { "Valentina Kerman", CarryNode(RestoredWorldCarry.KerbalNodeName, "Valentina Kerman") },
                         { "Bill Kerman", CarryNode(RestoredWorldCarry.KerbalNodeName, "Bill Kerman") },
                     })
-                    .Fill("clusters", () => new Dictionary<uint, ConfigNode>
+                    .Fill("clusters", () => new Dictionary<ClusterStationKey, ConfigNode>
                     {
-                        { 2708531065u, CarryNode(GroundScienceClusterCopy.ClusterNodeName, "2708531065") },
-                        { 41u, CarryNode(GroundScienceClusterCopy.ClusterNodeName, "41") },
+                        { new ClusterStationKey(2708531065u, new Guid("6f1c2d3e4a5b4c6d8e7f901234567890")),
+                            CarryNode(GroundScienceClusterCopy.ClusterNodeName, "2708531065") },
+                        { new ClusterStationKey(2708531065u, new Guid("0a1b2c3d4e5f40718293a4b5c6d7e8f9")),
+                            CarryNode(GroundScienceClusterCopy.ClusterNodeName, "2708531065b") },
+                        { new ClusterStationKey(41u, Guid.Empty), CarryNode(GroundScienceClusterCopy.ClusterNodeName, "41") },
                     }),
             },
             new StoreCase
