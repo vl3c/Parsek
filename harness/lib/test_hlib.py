@@ -11509,6 +11509,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
         "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
+        "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
+        "MRW-9-rewatch-crash-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11, tag `flown`), NOT debt; design-mission-rewatch.md 14 (S2, a crash plays first) on CA-1's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose watched upper stage crashes while the booster still flies, the explosion and the 5 s wreck hold first, then the far watch's end picks the booster, counts 5 to 1 and jumps, and the booster's Landed end with no ship left starts the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0031`, second flight, 449 s; `2026-12-10_2349` PARSEK-FAIL on the lane's own pins); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
@@ -15172,6 +15174,10 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-6-rewatch-jump-minmus",
         # The same after a rewatch that watches an EVA kerbal past the part he placed.
         "MRW-7-rewatch-eva-past-placed-part",
+        # The next-ship jump, then the part-menu lock on the real ship it leaves behind.
+        "MRW-8-rewatch-next-ship",
+        # The crash path: the explosion and the wreck hold first, then the jump to the ship still flying.
+        "MRW-9-rewatch-crash-next-ship",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -20514,6 +20520,7 @@ class RewatchSourceSyncTests(unittest.TestCase):
                 ("NotActiveReason", hlib.REWATCH_NOT_ACTIVE_REASON),
                 ("NoMissionReason", hlib.REWATCH_NO_MISSION_REASON),
                 ("NoFlightReason", hlib.REWATCH_NO_FLIGHT_REASON),
+                ("NoRealVesselReason", hlib.REWATCH_NO_REAL_VESSEL_REASON),
                 ("NoRunningJumpReason", hlib.REWATCH_NO_RUNNING_JUMP_REASON),
                 ("JumpStopFailedReasonPrefix", hlib.REWATCH_JUMP_STOP_FAILED_PREFIX)):
             self.assertIn('%s = "%s";' % (name, value), text)
@@ -20549,7 +20556,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
         named = {"mapfocus": "MapFocus", "mapmenu": "MapMenu", "switch": "Switch", "cycle": "Cycle",
                  "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
                  "ghostmenu": "GhostMenu",
-                 "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm"}
+                 "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm",
+                 "part-menu-blocked": "PartMenuBlocked"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)

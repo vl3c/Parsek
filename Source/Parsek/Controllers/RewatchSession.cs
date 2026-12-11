@@ -153,7 +153,9 @@ namespace Parsek
                 GhostRecordingIndexForPid, RecordingTreeIdAt, WatchedBodyName);
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
+            RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
+            RewatchHooks.InstallNextShip(MemberLineEndUT);
         }
 
         // The mission-only rule's reads (design 12), for the map patches through RewatchHooks.
@@ -169,6 +171,13 @@ namespace Parsek
             var committed = RecordingStore.CommittedRecordings;
             Recording rec = index >= 0 && index < committed.Count ? committed[index] : null;
             return rec != null ? rec.TreeId : null;
+        }
+
+        // The crash rule's linked-old-tip read (design 14) over the raw committed list, the
+        // index space the explosion's own read (GhostPlaybackEngine) keys on.
+        private static bool IsLinkedOldTipInCommitted(Recording rec)
+        {
+            return LinkedOldTip.Is(rec, RecordingStore.CommittedRecordings);
         }
 
         private static string WatchedBodyName()
@@ -229,6 +238,23 @@ namespace Parsek
                     "End request reason=" + reason + " state=" + state + ": a leave is already under way", 2.0);
                 return;
             }
+            // The end of the whole mission (design 14): while a next-ship countdown or its
+            // hand-over runs, the old ship's end is not the mission's; any other request (the
+            // pause menu's exits) wins over the countdown.
+            if (state == RewatchState.Watching && NextShipPhase != RewatchNextShipPhase.None)
+            {
+                if (reason == RewatchLeaveReason.MissionEnded)
+                {
+                    ParsekLog.VerboseRateLimited(Tag, "end-request-next-ship",
+                        "End request reason=MissionEnded ignored: the next-ship " + NextShipPhase
+                        + " runs (target=" + (NextShipTargetId ?? "(none)") + ")", 2.0);
+                    return;
+                }
+                DropNextShip("end-request-" + reason, true);
+            }
+            else if (state == RewatchState.Watching && reason == RewatchLeaveReason.MissionEnded
+                && TryNextShipOnFarWatchEnd())
+                return;
             RewatchEndRequestStep step = RewatchDecisions.DecideEndRequest(state, reason);
             switch (step)
             {
@@ -653,6 +679,8 @@ namespace Parsek
         /// </summary>
         private static void BeginEnding(RewatchLeaveReason reason)
         {
+            // The Ending's own warp lock follows from the state change below.
+            DropNextShip("ending", false);
             SetState(RewatchState.Ending, "end:" + reason);
             endingReason = reason;
             endingCountedSeconds = 0.0;
@@ -1668,6 +1696,7 @@ namespace Parsek
             missionDisplayName = null;
             ClearJump();
             ClearEndApproach();
+            ClearNextShip();
         }
 
         /// <summary>
@@ -1732,7 +1761,15 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static double ReadUniversalTimeCore()
         {
-            return Planetarium.GetUniversalTime();
+            try
+            {
+                return Planetarium.GetUniversalTime();
+            }
+            catch (Exception)
+            {
+                // Headless (no Planetarium): an unknown clock, which no decision reads as a time.
+                return double.NaN;
+            }
         }
 
         /// <summary>
@@ -1788,6 +1825,7 @@ namespace Parsek
             PhysicsWarpRatesForTesting = null;
             FrameBoundRealSForTesting = null;
             EndingWarpLockForTesting = null;
+            ResetNextShipTestSeams();
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>

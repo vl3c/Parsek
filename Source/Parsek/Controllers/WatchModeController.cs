@@ -2741,6 +2741,9 @@ namespace Parsek
         private bool CycleToNextRewatchMember(IReadOnlyList<Recording> committed, string rewatchTreeId,
             bool backward, string key)
         {
+            // A loop repeat past the line's original pass is not the mission flying (owner item
+            // 5, design-mission-rewatch.md 14).
+            double nowUT = Planetarium.GetUniversalTime();
             Func<int, bool> isEligible = idx =>
             {
                 if (idx < 0 || idx >= committed.Count) return false;
@@ -2748,7 +2751,8 @@ namespace Parsek
                 if (r == null) return false;
                 bool member = RewatchMissionOnly.IsMember(rewatchTreeId, r.TreeId);
                 return RewatchMissionOnly.IsCycleCandidate(member, r.IsDebris,
-                    member && HasActiveGhost(idx), member && IsGhostCoverageRetired(idx));
+                    member && HasActiveGhost(idx), member && IsGhostCoverageRetired(idx),
+                    member ? RewatchHooks.CallMemberLineEndUT(r.RecordingId) : double.NaN, nowUT);
             };
             // The step is from the watched vessel (the far watch can move on along a chain by
             // itself), so ] and [ are each other's undo.
@@ -2769,6 +2773,116 @@ namespace Parsek
                 key, resolution.Position, resolution.TotalEligible, resolution.IsWrap));
             host.EnterWatchMode(resolution.NextIndex);
             return true;
+        }
+
+        /// <summary>
+        /// The rewatched mission's ghost rows for the next-ship pick (design-mission-rewatch.md 14):
+        /// every recording of the mission's tree, debris included (the pick drops it), with its
+        /// live ghost facts: drawn (a playback state whose coverage is not retired), the body
+        /// (the watched ship's when the ghost is on the drone's body), and the straight-line
+        /// distance from the camera (the drone stands at the watched ship). The line ends come
+        /// from the session's Profile lines.
+        /// </summary>
+        internal List<RewatchNextShipCandidate> CollectRewatchShipRows(string rewatchTreeId, string watchedBody)
+        {
+            var rows = new List<RewatchNextShipCandidate>();
+            if (string.IsNullOrEmpty(rewatchTreeId) || host == null || host.Engine == null)
+                return rows;
+            var committed = RecordingStore.CommittedRecordings;
+            var ghostStates = host.Engine.ghostStates;
+            int ghosts = 0;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording r = committed[i];
+                if (r == null || !RewatchMissionOnly.IsMember(rewatchTreeId, r.TreeId))
+                    continue;
+                GhostPlaybackState s;
+                bool has = ghostStates.TryGetValue(i, out s) && s != null;
+                bool drawn = has && !s.anchorRetiredThisFrame;
+                string body = null;
+                if (drawn && !r.IsDebris)
+                {
+                    ghosts++;
+                    if (IsGhostOnSameBody(i))
+                        body = watchedBody;
+                    else
+                    {
+                        body = s.lastInterpolatedBodyName;
+                        // A stale cached name that reads as the watched body is not evidence.
+                        if (string.Equals(body, watchedBody, StringComparison.Ordinal))
+                            body = "(other)";
+                    }
+                }
+                rows.Add(new RewatchNextShipCandidate
+                {
+                    RecordingId = r.RecordingId,
+                    Name = r.VesselName,
+                    Body = body,
+                    Distance = drawn && s.lastDistance > 0.0 ? s.lastDistance : double.NaN,
+                    LineEndUT = double.NaN,
+                    LineStartUT = double.NaN,
+                    Debris = r.IsDebris,
+                    HasGhost = drawn,
+                });
+            }
+            ParsekLog.Verbose(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                "NextShip rows tree={0} rows={1} drawnShips={2} watchedBody={3}",
+                rewatchTreeId, rows.Count, ghosts, watchedBody ?? "(none)"));
+            return rows;
+        }
+
+        /// <summary>Test seam: the next-ship jump's watch entry (null = the host's far-watch-routed entry).</summary>
+        internal Action<int> NextShipEnterForTesting;
+
+        /// <summary>
+        /// The next-ship jump (design 14): the camera moves to the rewatched mission's recording
+        /// <paramref name="recordingId"/> through the far watch's own W decision, as [ ] moves
+        /// it (the far watch follows it). It does not need a ghost watched: after a crash the
+        /// wreck hold's expiry has exited the watch while the visit's far watch stays in
+        /// Following and holds the drone (<c>HoldRewatchDroneWithoutTarget</c>), and the jump
+        /// then enters the watch afresh on the new ship, the way the visit's first entry does.
+        /// False, logged, when the visit, the recording or its drawn ghost is not there, or the
+        /// watch did not take the entry (<see cref="RewatchDecisions.NextShipTransferRefusal"/>).
+        /// </summary>
+        internal bool TransferRewatchToRecording(string recordingId)
+        {
+            // A reference test (not Unity's destroyed-object ==): the host owns this controller.
+            bool rewatchFarWatch = !ReferenceEquals(host, null) && host.IsRewatchForWatch;
+            string rewatchTreeId = rewatchFarWatch ? RewatchHooks.CallVisitMissionTreeId() : null;
+            var committed = RecordingStore.CommittedRecordings;
+            int idx = -1;
+            for (int i = 0; recordingId != null && i < committed.Count; i++)
+                if (committed[i] != null && string.Equals(committed[i].RecordingId, recordingId, StringComparison.Ordinal))
+                {
+                    idx = i;
+                    break;
+                }
+            bool found = idx >= 0;
+            bool member = found && RewatchMissionOnly.IsMember(rewatchTreeId, committed[idx].TreeId);
+            string refusal = RewatchDecisions.NextShipTransferRefusal(rewatchFarWatch, rewatchTreeId, found,
+                found ? committed[idx].TreeId : null,
+                member && HasActiveGhost(idx), member && IsGhostCoverageRetired(idx));
+            if (refusal != null)
+            {
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Step to rec={0} via=next-ship refused: {1}", recordingId ?? "(none)", refusal));
+                return false;
+            }
+            int from = watchedRecordingIndex;
+            watchCycleCursorRecordingId = recordingId;
+            ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Step from=#{0} to=#{1} via=next-ship rec={2}", from, idx, recordingId));
+            if (NextShipEnterForTesting != null)
+                NextShipEnterForTesting(idx);
+            else
+                host.EnterWatchMode(idx);
+            if (IsWatchingGhost && watchedRecordingIndex == idx)
+                return true;
+            ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Step to rec={0} via=next-ship refused: {1} (from=#{2} watching={3} watched=#{4} farWatch={5})",
+                recordingId, RewatchDecisions.NextShipRefusalEntryNotTaken, from, IsWatchingGhost,
+                watchedRecordingIndex, host.FarWatchStateNameForWatch));
+            return false;
         }
 
         /// <summary>

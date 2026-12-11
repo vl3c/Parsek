@@ -1839,5 +1839,97 @@ class Gs1FocusImpactSpecTests(unittest.TestCase):
         self.assertEqual(GS1_PARAMS, rest)
 
 
+
+# ---------------------------------------------------------------------------
+# The opt-in pitch-over (ascentPitchDeg / ascentHeadingDeg, MRW-8).
+# ---------------------------------------------------------------------------
+
+MRW8_SPEC_PATH = os.path.join(_HARNESS, "scenarios", "MRW-8-rewatch-next-ship.toml")
+ASR2_SPEC_PATH = os.path.join(_HARNESS, "scenarios", "ASR-2-chute-stage-ends-landed.toml")
+
+
+class Gs1PitchOverTests(unittest.TestCase):
+    """The pitch-over adds an autopilot engage on the first decision and its release
+    on the throttle-cut frame, and nothing else: with the key absent every frame's
+    actions are exactly what they were, and with it set the phase on every frame is
+    the vertical hop's (the attitude is commanded, never read)."""
+
+    def _replay(self, **over):
+        state = machine(**over)
+        trace = []
+        for frame in Gs1AirborneExitInertnessTests.FRAMES:
+            kw = dict(frame)
+            kw.setdefault("sibling_present", 1)
+            kw.setdefault("sibling_situation", "FLYING")
+            state, actions = step(state, **kw)
+            trace.append((state.phase,
+                          tuple((a.kind, a.value, a.text, a.pitch_heading) for a in actions)))
+            if state.done:
+                break
+        return state, tuple(trace)
+
+    def test_absent_emits_no_autopilot_action_on_any_frame(self):
+        self.assertNotIn("ascentPitchDeg", GS1_PARAMS)
+        _state, trace = self._replay()
+        kinds = [a[0] for _phase, actions in trace for a in actions]
+        self.assertNotIn(mlib.ACTION_AP_SET_PITCH_HEADING, kinds)
+        self.assertNotIn(mlib.ACTION_AP_DISENGAGE, kinds)
+        self.assertIsNone(mlib.gs1_params_from_dict(GS1_PARAMS).ascent_pitch_deg)
+
+    def test_set_engages_on_the_first_frame_and_releases_on_the_cut(self):
+        off_state, off_trace = self._replay()
+        on_state, on_trace = self._replay(ascentPitchDeg=80.0, ascentHeadingDeg=90.0)
+        self.assertEqual([p for p, _a in off_trace], [p for p, _a in on_trace])
+        self.assertEqual(off_state.verdict, on_state.verdict)
+        first = [a[0] for a in on_trace[0][1]]
+        self.assertEqual([mlib.ACTION_SET_SIBLING_WATCH, mlib.ACTION_AP_SET_PITCH_HEADING,
+                          mlib.ACTION_SET_THROTTLE, mlib.ACTION_ACTIVATE_STAGE], first)
+        self.assertEqual((80.0, 90.0), on_trace[0][1][1][3])
+        cut = next(i for i, (_p, actions) in enumerate(on_trace)
+                   if any(a[0] == mlib.ACTION_CUT_THROTTLE for a in actions))
+        self.assertEqual([mlib.ACTION_CUT_THROTTLE, mlib.ACTION_AP_DISENGAGE],
+                         [a[0] for a in on_trace[cut][1]])
+        # Every other frame carries exactly the vertical hop's actions.
+        for i, ((_p0, off_a), (_p1, on_a)) in enumerate(zip(off_trace, on_trace)):
+            if i in (0, cut):
+                continue
+            self.assertEqual(off_a, on_a, i)
+
+    def test_the_heading_defaults_to_east(self):
+        p = mlib.gs1_params_from_dict(params(ascentPitchDeg=80.0))
+        self.assertEqual(80.0, p.ascent_pitch_deg)
+        self.assertEqual(90.0, p.ascent_heading_deg)
+
+    def test_the_schema_declares_both_keys_optional_floats(self):
+        with open(SCHEMA_PATH, "rb") as fh:
+            schema = tomllib.load(fh)
+        for key in ("ascentPitchDeg", "ascentHeadingDeg"):
+            row = schema["params"][key]
+            self.assertFalse(row["required"], key)
+            self.assertEqual("float", row["type"], key)
+
+    def test_the_committed_gs1_spec_does_not_set_it(self):
+        with open(SPEC_PATH, "rb") as fh:
+            spec = tomllib.load(fh)
+        self.assertNotIn("ascentPitchDeg", spec["driver"]["missionParams"])
+
+    def test_mrw8_flies_asr2s_params_with_only_the_pitch_over_added(self):
+        """MRW-8 needs the pod to land outside the 50 m pad circle so its end spawn
+        turns real (flight 2026-12-10_2344: the vertical hop's pod landed ~3 m from
+        the pad and was retired); every other param stays ASR-2's live-proven ones."""
+        import hlib
+        with open(MRW8_SPEC_PATH, "rb") as fh:
+            mrw8 = tomllib.load(fh)["driver"]["missionParams"]
+        with open(ASR2_SPEC_PATH, "rb") as fh:
+            asr2 = tomllib.load(fh)["driver"]["missionParams"]
+        with open(SCHEMA_PATH, "rb") as fh:
+            schema = tomllib.load(fh)
+        self.assertEqual([], hlib._validate_mission_params(mrw8, schema))
+        self.assertIsNotNone(mrw8.get("ascentPitchDeg"))
+        self.assertLess(mrw8["ascentPitchDeg"], 90.0)
+        rest = {k: v for k, v in mrw8.items() if k not in ("ascentPitchDeg", "ascentHeadingDeg")}
+        self.assertEqual(asr2, rest)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,10 @@ Not released yet.
   you leave through the Esc menu, which asks first. (REWATCH-KEYS-STEP-ESC-LEAVES)
 - **The Profile's stop button for a running rewatch warp reads 1x,** centred, so it says the press
   drops the warp back to 1x.
+- **A rewatch moves on to the next mission vessel still flying** after a countdown, and ends only
+  when none is left; a crash plays its explosion first. (REWATCH-WHOLE-MISSION-END)
+- **In a rewatch, real ships cannot be touched:** no part menus, no crew hatch EVA or transfer, no
+  action group keys. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
 - **Edits in Parsek windows are greyed during a rewatch** instead of being lost when it ends.
   (MISSION-REWATCH)
 

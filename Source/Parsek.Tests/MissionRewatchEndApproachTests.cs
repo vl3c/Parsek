@@ -314,6 +314,37 @@ namespace Parsek.Tests
             Assert.Equal(RewatchEndApproachStep.Hold, RewatchEndApproach.Decide(Inputs(EndUT - 8000, 6)).Step);
         }
 
+        // catches (design 14, owner item 1): a crash's end countdown starting before its explosion,
+        // or the explosion watched at warp.
+        [Fact]
+        public void Session_LineEndingInAnExplosion_NoEarlyEnding_At1xForTheExplosion()
+        {
+            RewatchSession.WatchedLineEndForTesting = (tree, rec) => new RewatchLineEnd
+            {
+                EndUT = double.NaN, EndsInExplosion = true, ExplosionUT = EndUT, LineId = "L-" + rec,
+                Why = RewatchJumpRows.WhyEndsDestroyedAfterExplosion,
+            };
+            RewatchSession.NextShipRowsForTesting = () => new List<RewatchNextShipCandidate>();
+            Watching();
+            ut = EndUT - 5000.0;
+            warpIndex = 5;
+            double rateAtExplosion = double.NaN;
+            for (int f = 0; f < 400000 && ut < EndUT + 3.0; f++)
+            {
+                RewatchSession.Tick();
+                Assert.Equal(RewatchState.Watching, RewatchSession.State);
+                if (double.IsNaN(rateAtExplosion) && ut >= EndUT)
+                    rateAtExplosion = LiveRate();
+                ut += LiveRate() * 0.02;
+                realNow += 0.02f;
+            }
+            Assert.True(rateAtExplosion <= RewatchDecisions.OneXRate);
+            Assert.False(RewatchSession.EndingStartedByApproach);
+            Assert.Equal(1, logLines.Count(l => l.Contains("[Rewatch]") && l.Contains("NextShip wait source=approach step=WaitForExplosion")));
+            Assert.Contains(logLines, l => l.Contains("End approach: watched=rec-capsule") && l.Contains("explosionUT=67101.8"));
+            Assert.DoesNotContain(screenMessages, m => m.StartsWith("Rewatch ending:", StringComparison.Ordinal));
+        }
+
         // ------------------------------------------------------------------ the watched line's end
 
         private static MissionProfile Profile(TerminalState? capsuleEnd, bool lineDrawn = true)
@@ -335,23 +366,28 @@ namespace Parsek.Tests
         public void LineEnd_IsTheHoldingLinesEnd_OnlyForAFinalEnding()
         {
             string line, why;
-            Assert.Equal(EndUT, RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Recovered), "rec-capsule", out line, out why));
+            Assert.Equal(EndUT, RewatchLineEndReads.WatchedLineEndUT(Profile(TerminalState.Recovered), "rec-capsule", out line, out why));
             Assert.Equal("L-capsule", line);
             Assert.Equal("ends-recovered", why);
             // An earlier piece of the same line: the same line's end.
-            Assert.Equal(EndUT, RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Landed), "rec-capsule-1", out line, out why));
-            Assert.Equal(66500.0, RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Landed), "rec-root", out line, out why));
-            Assert.True(double.IsNaN(RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Landed), "debris", out line, out why)));
+            Assert.Equal(EndUT, RewatchLineEndReads.WatchedLineEndUT(Profile(TerminalState.Landed), "rec-capsule-1", out line, out why));
+            // The root line ends Destroyed with an explosion: no early countdown (design 14, owner item 1).
+            double explosionUT;
+            Assert.True(double.IsNaN(RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Landed), "rec-root",
+                null, out line, out why, out explosionUT)));
+            Assert.Equal(RewatchJumpRows.WhyEndsDestroyedAfterExplosion, why);
+            Assert.Equal(66500.0, explosionUT);
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(Profile(TerminalState.Landed), "debris", out line, out why)));
             Assert.Equal("watched-not-on-a-line", why);
-            Assert.True(double.IsNaN(RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Docked), "rec-capsule", out line, out why)));
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(Profile(TerminalState.Docked), "rec-capsule", out line, out why)));
             Assert.Equal("line-ends-docked", why);
-            Assert.True(double.IsNaN(RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Boarded), "rec-capsule", out line, out why)));
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(Profile(TerminalState.Boarded), "rec-capsule", out line, out why)));
             Assert.Equal("line-ends-boarded", why);
-            Assert.True(double.IsNaN(RewatchJumpRows.WatchedLineEndUT(Profile(null), "rec-capsule", out line, out why)));
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(Profile(null), "rec-capsule", out line, out why)));
             Assert.Equal("line-end-open", why);
-            Assert.True(double.IsNaN(RewatchJumpRows.WatchedLineEndUT(Profile(TerminalState.Landed, lineDrawn: false), "rec-capsule", out line, out why)));
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(Profile(TerminalState.Landed, lineDrawn: false), "rec-capsule", out line, out why)));
             Assert.Equal("line-not-drawn", why);
-            Assert.True(double.IsNaN(RewatchJumpRows.WatchedLineEndUT(null, "rec-capsule", out line, out why)));
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(null, "rec-capsule", out line, out why)));
             Assert.Equal("no-profile", why);
         }
 

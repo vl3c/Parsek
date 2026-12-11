@@ -82,6 +82,12 @@ namespace Parsek.Tests
                     || s == RewatchState.Returning;
                 Assert.Equal(leaving, FarWatchTransitions.IsLostTargetPartOfRewatchLeave(true, s));
                 Assert.False(FarWatchTransitions.IsLostTargetPartOfRewatchLeave(false, s));
+                Assert.Equal(leaving, FarWatchTransitions.IsLostTargetPartOfRewatchLeave(true, s, false));
+                // A next-ship hand-over in Watching (after a crash the watch has exited while the
+                // far watch holds the drone through the countdown) is designed too.
+                Assert.Equal(leaving || s == RewatchState.Watching,
+                    FarWatchTransitions.IsLostTargetPartOfRewatchLeave(true, s, true));
+                Assert.False(FarWatchTransitions.IsLostTargetPartOfRewatchLeave(false, s, true));
             }
         }
 
@@ -94,7 +100,7 @@ namespace Parsek.Tests
             int lost = src.IndexOf("follow watch lost its watch-mode target", StringComparison.Ordinal);
             Assert.True(lost > 0);
             int pred = src.IndexOf(
-                "FarWatchTransitions.IsLostTargetPartOfRewatchLeave(rewatch, RewatchSession.State)",
+                "FarWatchTransitions.IsLostTargetPartOfRewatchLeave(rewatch, RewatchSession.State,",
                 lost, StringComparison.Ordinal);
             int info = src.IndexOf("ParsekLog.InfoRateLimited(Tag, lostKey,", lost, StringComparison.Ordinal);
             int warn = src.IndexOf("ParsekLog.WarnRateLimited(Tag, lostKey, lostLine);", lost, StringComparison.Ordinal);

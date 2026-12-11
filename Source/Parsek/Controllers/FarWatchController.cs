@@ -507,6 +507,9 @@ namespace Parsek
                 // A rewatch is left only through the pause menu (owner ruling 2026-12-09 22:50Z):
                 // ] steps to the next vessel of the mission, [ to the previous one.
                 bool stepped = host != null && host.StepRewatchMemberByKey(prev);
+                // The player's step wins over a next-ship countdown (design-mission-rewatch.md 14, S8).
+                if (stepped)
+                    RewatchSession.NotePlayerMemberStep();
                 ParsekLog.Verbose(Tag, string.Format(ic,
                     "cycle key {0} pressed in a rewatch state={1}: {2}", prev ? "[" : "]", state,
                     stepped ? "stepped to another vessel of the mission" : "no step, the watch goes on"));
@@ -1763,12 +1766,14 @@ namespace Parsek
                 default:
                     // A rewatch's end countdown keeps the far watch in place for seconds after its
                     // target is gone and this branch then repeats every frame: one line per target.
-                    // Once the rewatch's leave has started the loss is its designed end: Info.
+                    // Once the rewatch's leave has started, or while its next-ship hand-over holds
+                    // the drone after a crash, the loss is designed: Info.
                     string lostKey = "follow-lost-target-" + (ghostRecordingId ?? "null");
                     string lostLine = string.Format(ic,
                         "follow watch lost its watch-mode target rec=#{0} id={1}; ending the watch",
                         ghostIndex, ghostRecordingId ?? "(null)");
-                    if (FarWatchTransitions.IsLostTargetPartOfRewatchLeave(rewatch, RewatchSession.State))
+                    if (FarWatchTransitions.IsLostTargetPartOfRewatchLeave(rewatch, RewatchSession.State,
+                            RewatchSession.NextShipPhase != RewatchNextShipPhase.None))
                         ParsekLog.InfoRateLimited(Tag, lostKey, lostLine + " (rewatch leave under way)");
                     else
                         ParsekLog.WarnRateLimited(Tag, lostKey, lostLine);
@@ -2500,10 +2505,16 @@ namespace Parsek
         /// <summary>
         /// The lock mask: in a rewatch also stock's SAS hold, because F there toggles the
         /// rewatched mission's Profile window (design-mission-rewatch.md 13) and the drone has no
-        /// controls to hold.
+        /// controls to hold; and the action group keys and RCS, because no real vessel may be
+        /// acted on in a visit (design-mission-rewatch.md 15; they reach only the drone, so this is
+        /// the belt to the interaction patches' braces).
         /// </summary>
         internal static ControlTypes InputLockMaskFor(bool rewatchDrone)
-            => rewatchDrone ? InputLockMask | ControlTypes.SAS : InputLockMask;
+            => rewatchDrone ? InputLockMask | RewatchExtraLockMask : InputLockMask;
+
+        /// <summary>The keys a rewatch locks on top of a far watch's mask.</summary>
+        internal const ControlTypes RewatchExtraLockMask =
+            ControlTypes.SAS | ControlTypes.GROUPS_ALL | ControlTypes.CUSTOM_ACTION_GROUPS | ControlTypes.RCS;
 
         private void SetInputLock()
         {

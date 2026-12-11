@@ -73,6 +73,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// As the four-term candidate, plus the original-pass term (owner item 5, 2026-12-10:
+        /// "rewatch should only work for the original recording, not the loops"; design 14): the
+        /// clock is before the end of the member's line's original pass
+        /// (<paramref name="originalPassEndUT"/>, the Profile line's end). A looping member keeps
+        /// a cycling ghost after that end, which is a loop repeat, never the mission flying. An
+        /// unknown end (NaN, no Profile line holds the recording) adds no term. `[` `]` and the
+        /// next-ship pick read it.
+        /// </summary>
+        internal static bool IsCycleCandidate(bool member, bool debris, bool hasActiveGhost, bool coverageRetired,
+            double originalPassEndUT, double nowUT)
+        {
+            return IsCycleCandidate(member, debris, hasActiveGhost, coverageRetired)
+                && IsBeforeOriginalPassEnd(originalPassEndUT, nowUT);
+        }
+
+        /// <summary>The clock is before the original pass's end; an unknown end or clock passes.</summary>
+        internal static bool IsBeforeOriginalPassEnd(double originalPassEndUT, double nowUT)
+        {
+            if (double.IsNaN(originalPassEndUT) || double.IsInfinity(originalPassEndUT) || double.IsNaN(nowUT))
+                return true;
+            return nowUT < originalPassEndUT;
+        }
+
+        /// <summary>
         /// A player's watch exit in the visit (the Stop Watching entries, a W* toggle, a watch
         /// press on the watched ghost) is refused: only the pause menu leaves a rewatch (owner
         /// rulings 2026-12-01 15:34Z, 2026-12-09 22:50Z). The far watch's own exits carry other
