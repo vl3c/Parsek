@@ -1362,6 +1362,8 @@ namespace Parsek.TestCommands
                         pc.canopyTransform.localPosition = full ? pc.deployedCanopyPos : pc.semiDeployedCanopyPos;
                         pc.canopyTransform.localRotation = full ? pc.deployedCanopyRot : pc.semiDeployedCanopyRot;
                         GhostPlaybackLogic.ApplyCanopyBonePoses(pc, full ? CanopyPoseStage.Deployed : CanopyPoseStage.SemiDeployed);
+                        // An open canopy is active, as stock's deploy makes it; the build left it inactive.
+                        GhostPlaybackLogic.SetGhostCanopyActive(pc, true, "parity-motion-end");
                     }
                     break;
             }

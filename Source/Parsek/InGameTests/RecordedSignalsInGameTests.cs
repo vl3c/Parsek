@@ -199,12 +199,22 @@ namespace Parsek.InGameTests
                 // Baseline: a freshly built ghost is stowed - cap on, canopy at zero scale.
                 InGameAssert.IsTrue(info.capTransform.gameObject.activeSelf,
                     "a freshly built (stowed) ghost chute must start with its cap ON");
+                InGameAssert.IsFalse(info.canopyTransform.gameObject.activeSelf,
+                    "a freshly built (stowed) ghost chute's canopy GameObject must be inactive, as " +
+                    "stock ModuleParachute.OnStart leaves it (todo PARTPARITY-STOWED-CANOPY-RENDERED)");
+
+                // Deploy: the canopy GameObject comes on, as stock's deploy activates it.
+                GhostPlaybackLogic.ApplyPartEvents(-1, rec, t0 + 1.5, state);
+                InGameAssert.IsTrue(info.canopyTransform.gameObject.activeSelf,
+                    "after ParachuteDeployed the canopy GameObject must be active");
 
                 // Cut: cap OFF. This is the contrast - without it, a no-op repack handler passes.
                 GhostPlaybackLogic.ApplyPartEvents(-1, rec, t0 + 2.5, state);
                 InGameAssert.IsFalse(info.capTransform.gameObject.activeSelf,
                     "after ParachuteCut the cap must be hidden (this is the state a repack " +
                     "recorded as a cut used to leave behind permanently)");
+                InGameAssert.IsFalse(info.canopyTransform.gameObject.activeSelf,
+                    "after ParachuteCut the canopy GameObject must be inactive (stock CutParachute)");
 
                 // Repack: cap BACK ON, canopy returned to the captured stowed pose.
                 GhostPlaybackLogic.ApplyPartEvents(-1, rec, t0 + 3.5, state);
@@ -219,6 +229,21 @@ namespace Parsek.InGameTests
                 InGameAssert.IsLessThan(
                     Quaternion.Angle(info.stowedCanopyRot, info.canopyTransform.localRotation), 0.5,
                     "the canopy must be back at its captured stowed rotation");
+                InGameAssert.IsFalse(info.canopyTransform.gameObject.activeSelf,
+                    "after ParachuteRepacked the canopy GameObject must be inactive (stock Repack)");
+
+                // A walk that starts over before the deploy (watch sync, watch loop reset) must
+                // show the stowed look again, not the look the last walk left.
+                state.partEventIndex = 0;
+                GhostPlaybackLogic.ApplyPartEvents(-1, rec, t0 + 1.5, state);
+                InGameAssert.IsTrue(info.canopyTransform.gameObject.activeSelf,
+                    "a walk restarted past the deploy must show the canopy again");
+                state.partEventIndex = 0;
+                GhostPlaybackLogic.ApplyPartEvents(-1, rec, t0 + 0.5, state);
+                InGameAssert.IsFalse(info.canopyTransform.gameObject.activeSelf,
+                    "a walk restarted before the deploy must leave the canopy GameObject inactive");
+                InGameAssert.IsTrue(info.capTransform.gameObject.activeSelf,
+                    "a walk restarted before the deploy must leave the cap on");
 
                 ParsekLog.Info("TestRunner",
                     "RecordedSignals chute repack: part='" + partName + "' capActive=" +

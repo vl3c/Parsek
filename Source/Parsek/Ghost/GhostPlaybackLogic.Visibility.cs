@@ -465,7 +465,8 @@ namespace Parsek
             }
 
             // 3b. Parachutes: re-stow canopies to the spawn-time pose captured by
-            //     TryBuildParachuteInfo and re-activate caps, so packs that cut /
+            //     TryBuildParachuteInfo, deactivate them as stock does for a stowed
+            //     chute, and re-activate caps, so packs that cut /
             //     repacked / destroyed / deployed in the prior cycle are back to
             //     their pre-launch pose. Destroy any fake canopy left over from a
             //     prior ParachuteDeployed event so the new cycle's event can
@@ -481,23 +482,12 @@ namespace Parsek
             if (state.parachuteInfos != null)
             {
                 foreach (var kvp in state.parachuteInfos)
-                {
-                    ParachuteGhostInfo info = kvp.Value;
-                    if (info == null) continue;
-                    StopCanopyAim(info);
-                    StopCanopyGrowth(info);
-                    if (info.canopyTransform != null)
-                    {
-                        info.canopyTransform.localScale = info.stowedCanopyScale;
-                        info.canopyTransform.localPosition = info.stowedCanopyPos;
-                        info.canopyTransform.localRotation = info.stowedCanopyRot;
-                        ApplyCanopyBonePoses(info, CanopyPoseStage.Stowed);
-                    }
-                    if (info.capTransform != null)
-                        info.capTransform.gameObject.SetActive(true);
-                }
+                    RestowParachuteCanopy(kvp.Value, "loop-cycle");
             }
             DestroyAllFakeCanopies(state);
+            // The snapshot baselines are re-applied below, so the next walk starts from the
+            // spawn look and needs no restore of its own.
+            state.parachuteEventsApplied = false;
 
             // 3c. Fairings: re-activate fairing mesh so a FairingJettisoned
             //     event from the prior cycle is undone. Events during the
