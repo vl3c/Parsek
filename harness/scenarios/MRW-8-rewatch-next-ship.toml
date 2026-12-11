@@ -74,8 +74,9 @@ id = "MRW-8-rewatch-next-ship"
 #     completes in the Space Center. The target (~UT 266) must stay past the flight's leave
 #     (~238, up to ~261 for the latest booster end the pins allow), or the step would complete
 #     inside the visit and the SaveGame after it would be refused; the Space Center's restored
-#     clock is the return point's (~UT 128, just after the exit), so its half of the leg (~135
-#     real s at 1x) is the price of the clock going back at the return.
+#     clock is the return point's (~UT 200, after the Space Center warp that lets stock finish
+#     the real booster's descent before the reference save), so its half of the leg is ~66
+#     real s at 1x.
 #
 # WHAT IT PROVES (design 14.1 rules 2 to 4, 14.2; design 15):
 #   1. S1. The pod's approach knows another line outlives it (`memberLines=` 2 or more,
@@ -170,6 +171,13 @@ steps = [
   # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save,
   # the pod Landed, the booster Destroyed quietly at its predicted touchdown (ASR-2's shape).
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # The real booster is still under canopy at the exit; stock destroys it on its descent
+  # ("crashed through terrain", about UT 128 on the second flight). Let the Space Center clock
+  # run past that first, so the reference save is taken after it and the clock running on
+  # after the return changes nothing (second flight: careerCompare red, the probe in the
+  # reference and gone from the candidate). Absolute UT: rw.startUT is not captured yet; the
+  # return's restored clock (~UT 200) stays before leg 3b's target (~UT 266).
+  { cmd = "WarpToUT",          args = { ut = "200" },                                      expect = "OK", budget = 120 },
   # The reference save: the save as it stands before the entry.
   { cmd = "SaveGame",          args = { name = "mrw8-ref" },                               expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
@@ -186,8 +194,8 @@ steps = [
   # (UT 229.6 on the first flight): never inside the approach's step-down.
   { cmd = "WarpToUT",          args = { ut = "${rw.startUT+175}" },                        expect = "OK", budget = 120 },
   # Leg 3b: 1x through the booster's end, the end countdown, the leave, the restore and the
-  # cold return; it completes in the Space Center (its restored clock is ~UT 128, the target
-  # ~266 stays past the flight's leave).
+  # cold return; it completes in the Space Center (its restored clock is ~UT 200, the
+  # reference's, and the target ~266 stays past the flight's leave).
   { cmd = "WarpToUT",          args = { ut = "${rw.startUT+240}", maxRate = "1" },         expect = "OK", budget = 420 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   # Saving works again after the return, and this save is the comparison's candidate.
