@@ -1060,6 +1060,21 @@ reason = "the ghost orbit line Postfix"
 passDecisions = "scene: the placement pass's line-branch decision of this frame per ghost, read back by the Postfix of the same frame; cleared by the pass on a scene change"
 
 [[type]]
+name = "Parsek.Patches.GhostMapStockCost"
+reason = "the ghost-only stock skips of MAP-ICON-FRAME-COST (precalculation fast path, hidden orbit nodes)"
+[type.fields]
+precalcFastTicks = "process: cumulative log-summary counter, never reset by a load"
+precalcStockTicks = "process: cumulative log-summary counter, never reset by a load"
+posVelRuns = "process: cumulative log-summary counter, never reset by a load"
+posVelSkips = "process: cumulative log-summary counter, never reset by a load"
+orbitNodesSkipped = "process: cumulative log-summary counter, never reset by a load"
+orbitNodesRun = "process: cumulative log-summary counter, never reset by a load"
+targetRefreshes = "process: cumulative log-summary counter, never reset by a load"
+lastStockPath = "process: the last stock path for the log summary, log-only"
+targetsFrame = "scene: the frame the targeted-vessel list was read on; a frame compare, so a stale value only forces a re-read"
+targetedVessels = "scene: the vessels targeted this frame, rebuilt on the first read of every frame and cleared on every target change"
+
+[[type]]
 name = "Parsek.OffTimelineMode"
 default = "process"
 reason = "the teleport test mode's off-timeline state (design-teleport-test-mode.md 5): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
