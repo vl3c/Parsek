@@ -262,7 +262,7 @@ namespace Parsek.Tests
                 && l.Contains("Restored-world reconcile (plain-rewind): landingUT=")
                 && l.Contains("keptPresent=1") && l.Contains("materializeSpawnedHolder=2")
                 && l.Contains("materializeOriginal=0") && l.Contains("latchFlags=1")
-                && l.Contains("chainMembersLatched=1") && l.Contains("mirrorLogged=0")
+                && l.Contains("chainMembersLatched=1") && !l.Contains("mirrorLogged")
                 && l.Contains("latchTotal=4"));
             Assert.Contains(logLines, l => l.Contains("[Rewind]")
                 && l.Contains("OnLoad: rewind materialize latched 4 of 4 recording(s)"));
@@ -637,42 +637,6 @@ namespace Parsek.Tests
             Assert.False(RewindSpawnScope.IsHistoricalAtLanding(r, double.NaN));
         }
 
-        // ---- Item 5: the mirror, log only ----
-
-        [Fact]
-        public void Mirror_LogsAVesselCommittedHistorySaysLeft_RemovesNothing()
-        {
-            var inv = Inventory(true, "known");
-            const string g = "cccccccc00000000cccccccc00000094";
-            var recovered = Ended("left", TerminalState.Recovered, 94u, g);
-            var docked = Ended("dockedAway", TerminalState.Docked, 95u, "cccccccc00000000cccccccc00000095");
-            var unknownGuid = Ended("noGuid", TerminalState.Recovered, 96u);
-            var known = Ended("known", TerminalState.Recovered, 97u, "cccccccc00000000cccccccc00000097");
-            var later = Ended("later", TerminalState.Recovered, 98u, "cccccccc00000000cccccccc00000098", endUT: 5000);
-            var all = new List<Recording> { recovered, docked, unknownGuid, known, later };
-            var world = new List<(uint pid, string guid)>
-            {
-                (94u, g), (95u, "cccccccc00000000cccccccc00000095"), (96u, "cccccccc00000000cccccccc00000096"),
-                (97u, "cccccccc00000000cccccccc00000097"), (98u, "cccccccc00000000cccccccc00000098"),
-            };
-
-            int logged = RewindSpawnScope.LogRestoredWorldMirror(world, all, 1000, inv, null, null, null);
-
-            Assert.Equal(2, logged);
-            Assert.Equal(5, world.Count);
-            Assert.Contains(logLines, l => l.Contains("[Rewind]") && l.Contains("Rewind materialize mirror: vessel pid=94")
-                && l.Contains("ended recovered") && l.Contains("kept (log only)"));
-            Assert.Contains(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=95") && l.Contains("ended docked away"));
-            Assert.DoesNotContain(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=96"));
-            Assert.DoesNotContain(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=97"));
-            Assert.DoesNotContain(logLines, l => l.Contains("Rewind materialize mirror: vessel pid=98"));
-
-            Assert.Equal("terminated (ledger row)", RewindSpawnScope.ClassifyMirrorEnding(
-                Ended("t", TerminalState.Orbiting), new List<Recording>(), 1000, inv, null, null, r => true));
-            Assert.Null(RewindSpawnScope.ClassifyMirrorEnding(
-                Ended("o", TerminalState.Orbiting), new List<Recording>(), 1000, inv, null, null, null));
-        }
-
         // ---- Item 3: the rewind-point flavour (Re-Fly start, Discard Re-fly) ----
 
         [Fact]
@@ -687,7 +651,7 @@ namespace Parsek.Tests
             var all = new List<Recording> { holder, orig, session };
 
             var plan = RewindSpawnScope.ResolveRestoredWorldPlan(
-                all, 1000, inv, inv.Vessels, null, null, null, "sessionTree",
+                all, 1000, inv, null, null, null, "sessionTree",
                 RewindSpawnScope.RestoredWorldContextReFlyStart);
 
             Assert.Contains("holder", plan.MaterializedHolderIds);
@@ -965,11 +929,28 @@ namespace Parsek.Tests
                     "private static void RunStripActivateMarker("),
                 "AtomicMarkerWrite(rp, selected, stripResult, sessionId)",
                 "ParsekScenario.ReconcileRestoredWorldAtReFlyStart(",
-                "HoldResurrectedVesselsWithCommittedFuture(stripResult, retireCutoffUT, sessionId)");
+                "HoldResurrectedVesselsWithCommittedFuture(stripResult, retireCutoffUT, sessionId)",
+                "ParsekScenario.ApplyRestoredWorldStaleVessels(",
+                "BuildInvokeHoldExcludedPids(stripResult)",
+                "liveWorld: true",
+                "LedgerOrchestrator.RecalculateAndPatch(");
         }
 
         [Fact]
-        public void Wiring_DiscardReFly_ParksAfterTheLoad_BeforeTheSplice_ReconcilesAfterTheHold()
+        public void Wiring_PlainRewind_StaleWorldAfterTheHold_BeforeTheCrewRescueAndRecalc()
+        {
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Controllers", "ParsekScenario.RewindLoad.cs"),
+                    "private void HandleRewindOnLoad("),
+                "HandleRewindOnLoadPhaseStripFutureVessels();",
+                "ApplyRewindVesselHolds(RewindContext.RewindAdjustedUT);",
+                "ApplyRestoredWorldStaleVessels(",
+                "ReconcileSpawnStateAfterStrip(",
+                "CrewReservationManager.RescueOrphanedCrew(");
+        }
+
+        [Fact]
+        public void Wiring_DiscardReFly_ParksAfterTheLoad_BeforeTheSplice_ReconcilesBeforeTheHold_StaleAfter()
         {
             AssertInOrder(
                 MethodBodyOf(ReadParsekSource("Rewind", "RevertInterceptor.cs"),
@@ -980,11 +961,16 @@ namespace Parsek.Tests
                 "WriteRewindPointGameAsPersistent(");
             string hold = MethodBodyOf(ReadParsekSource("Controllers", "ParsekScenario.RewindVesselHold.cs"),
                 "private void ApplyDiscardReFlyVesselHolds(");
+            // The reconcile latches a recording still under way at the landing before the hold
+            // (which only takes a vessel whose use replays); the stale-world pass runs after the
+            // hold, and the crew rescue after both.
             AssertInOrder(hold,
                 "List<(uint pid, string guid)> landedVessels",
+                "ReconcileRestoredWorldAfterDiscardReFly(landedVessels, cutoffUT)",
                 "ApplyRewindVesselHolds(cutoffUT, RewindHoldSourceDiscardReFly)",
-                "ReconcileRestoredWorldAfterDiscardReFly(landedVessels, cutoffUT)");
-            // The reconcile runs whether or not anything was held: no early return after the hold.
+                "ApplyRestoredWorldStaleVessels(",
+                "CrewReservationManager.RescueOrphanedCrew(");
+            // The stale-world pass runs whether or not anything was held: no early return after the hold.
             int afterHold = hold.IndexOf("ApplyRewindVesselHolds(cutoffUT", StringComparison.Ordinal);
             Assert.Equal(-1, hold.IndexOf("return;", afterHold, StringComparison.Ordinal));
         }

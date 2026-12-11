@@ -699,16 +699,24 @@ namespace Parsek
             List<(uint pid, string guid)> landedVessels = flightState?.protoVessels != null
                 ? CollectSurvivingVesselIdentities(flightState.protoVessels)
                 : null;
+            // Committed history the rewind point's quicksave does not hold (flown after it was
+            // written, at an earlier game time) comes back, as after a plain rewind
+            // (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE). Before the hold: a recording still
+            // under way at the landing is latched here, and the hold only takes a vessel whose
+            // use replays.
+            RewindSpawnScope.RewindMaterializePlan plan =
+                ReconcileRestoredWorldAfterDiscardReFly(landedVessels, cutoffUT);
             int held = ApplyRewindVesselHolds(cutoffUT, RewindHoldSourceDiscardReFly);
-            if (held > 0 && flightState != null && flightState.protoVessels != null)
+            // A vessel committed history says left at or before the landing, or flew on to another
+            // place, leaves the world (todo REWIND-MIRROR-VESSELS-NOT-REMOVED).
+            int removed = ApplyRestoredWorldStaleVessels(
+                plan?.Inventory, cutoffUT, plan?.ExemptTreeId, null,
+                liveWorld: false, context: RewindSpawnScope.RestoredWorldContextDiscardReFly);
+            if ((held > 0 || removed > 0) && flightState != null && flightState.protoVessels != null)
             {
                 ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(flightState.protoVessels), recordings);
                 CrewReservationManager.RescueOrphanedCrew(flightState.protoVessels);
             }
-            // Committed history the rewind point's quicksave does not hold (flown after it was
-            // written, at an earlier game time) comes back, as after a plain rewind
-            // (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE).
-            ReconcileRestoredWorldAfterDiscardReFly(landedVessels, cutoffUT);
         }
 
         /// <summary>
@@ -744,6 +752,166 @@ namespace Parsek
                     return committed[i];
             }
             return null;
+        }
+
+        /// <summary>
+        /// The restored-world stale-vessel pass (todo REWIND-MIRROR-VESSELS-NOT-REMOVED), run
+        /// after the vessel holds of a plain rewind, a Discard Re-fly load and a Re-Fly start:
+        /// every vessel of the loaded world that committed history the restored save does not
+        /// hold says left at or before <paramref name="landingUT"/> (recovered, terminated,
+        /// destroyed, docked away or docked into) is removed with no ledger row and no payout,
+        /// and one a later flight the save does not hold left elsewhere (or still flies at the
+        /// landing) is removed and that flight latched, so the vessel comes back through its
+        /// own replay and end spawn: never two copies of one ship
+        /// (<see cref="RewindSpawnScope.ResolveStaleWorldPlan"/>). <paramref name="inventory"/>
+        /// is what the restored save knew; <paramref name="excludedPids"/> are never touched (a
+        /// Re-Fly's re-flown and stripped vessels). <paramref name="liveWorld"/> removes a loaded
+        /// vessel too (the Re-Fly start runs in a loaded flight); otherwise only the flight
+        /// state entry, which is what a Space Center or editor landing reads. The kerbals of a
+        /// removed vessel go back to the roster as Available (<see cref="ClaimedVesselRemoval"/>);
+        /// callers run the orphaned-crew rescue and the ledger recalc after this. Returns the
+        /// number of vessels removed. Never throws.
+        /// </summary>
+        internal static int ApplyRestoredWorldStaleVessels(
+            RewindSpawnScope.RewindSaveInventory inventory,
+            double landingUT,
+            string exemptTreeId,
+            ICollection<uint> excludedPids,
+            bool liveWorld,
+            string context)
+        {
+            try
+            {
+                var flightState = HighLogic.CurrentGame?.flightState;
+                if (flightState == null || flightState.protoVessels == null)
+                {
+                    ParsekLog.Verbose("Rewind",
+                        "Restored-world stale vessels (" + context + "): skipped (no flight state)");
+                    return 0;
+                }
+                List<ProtoVessel> protoVessels = flightState.protoVessels;
+                List<Recording> recordings = RecordingStore.CollectAllCommittedRecordings();
+                List<RecordingTree> trees = VesselNameStore.GatherTrees();
+                Func<uint, string, List<Recording>> legsOf = RewindSpawnScope.BuildIdentityLegLookup(
+                    VesselNameStore.ResolveUniverse(trees, VesselNameStore.GatherLoose(trees)), recordings);
+                var scenario = Instance;
+                var supersededClaimants = GhostChainWalker.BuildSupersededClaimantMap(
+                    object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes);
+                List<ReFlyInvokeHold.ChangeClaim> dockClaims = ReFlyInvokeHold.CollectChangeClaimsInWindow(
+                    RecordingStore.CommittedTrees, double.NegativeInfinity, landingUT,
+                    id => supersededClaimants.ContainsKey(id), out _);
+                ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(
+                    dockClaims, CollectRootPartWitnesses(protoVessels), out _);
+
+                RewindSpawnScope.StaleWorldPlan plan = RewindSpawnScope.ResolveStaleWorldPlan(
+                    CollectSurvivingVesselIdentities(protoVessels), excludedPids, legsOf, recordings,
+                    landingUT, inventory,
+                    EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys,
+                    exemptTreeId, EffectiveState.ComputeELS(), dockClaims, context);
+                return ApplyStaleWorldPlan(plan, protoVessels, recordings, landingUT, liveWorld, context);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Rewind", "Restored-world stale vessels (" + context + ") threw (non-fatal): " +
+                    ex.GetType().Name + ": " + ex.Message);
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// Applies <paramref name="plan"/> to the loaded world: removes each Left / Replace
+        /// vessel (<see cref="ClaimedVesselRemoval"/>, crew back to the roster, no ledger row),
+        /// and, only after its vessel is gone, latches each Replace decision's recordings into
+        /// replay scope with their spawn state cleared, so the end spawn runs at its end. A
+        /// vessel not found or not removed keeps its recording unlatched (never two copies).
+        /// Logs one summary line. Returns the number removed.
+        /// </summary>
+        private static int ApplyStaleWorldPlan(
+            RewindSpawnScope.StaleWorldPlan plan,
+            List<ProtoVessel> protoVessels,
+            IReadOnlyList<Recording> recordings,
+            double landingUT,
+            bool liveWorld,
+            string context)
+        {
+            int removed = 0, notInWorld = 0, removeFailed = 0, crewReleased = 0;
+            var latch = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < plan.Decisions.Count; i++)
+            {
+                RewindSpawnScope.StaleWorldDecision d = plan.Decisions[i];
+                if (d.Verdict != RewindSpawnScope.StaleWorldVerdict.Left
+                    && d.Verdict != RewindSpawnScope.StaleWorldVerdict.Replace)
+                    continue;
+                int index = FindHeldProtoVesselIndex(protoVessels, d.Pid, d.Guid);
+                if (index < 0)
+                {
+                    notInWorld++;
+                    ParsekLog.Info("Rewind", string.Format(CultureInfo.InvariantCulture,
+                        "Restored-world stale vessel ({0}): pid={1} guid={2} not in the flight state; nothing removed",
+                        context, d.Pid, d.Guid ?? "<none>"));
+                    continue;
+                }
+                ProtoVessel proto = protoVessels[index];
+                Vessel live = liveWorld ? FindLiveStaleWorldVessel(d.Pid, d.Guid) : null;
+                try
+                {
+                    ClaimedVesselRemovalResult result = ClaimedVesselRemoval.Remove(
+                        new LiveClaimedVesselRemovalTarget(live, proto, protoVessels),
+                        "restored-world-stale " + context);
+                    removed++;
+                    crewReleased += result.ReleasedCrew;
+                }
+                catch (Exception ex)
+                {
+                    removeFailed++;
+                    ParsekLog.Warn("Rewind", string.Format(CultureInfo.InvariantCulture,
+                        "Restored-world stale vessel ({0}): removing pid={1} threw {2}: {3}; kept, " +
+                        "its later recording is not latched", context, d.Pid, ex.GetType().Name, ex.Message));
+                    continue;
+                }
+                if (d.Verdict != RewindSpawnScope.StaleWorldVerdict.Replace)
+                    continue;
+                foreach (string id in d.LatchIds)
+                    latch.Add(id);
+            }
+
+            int reset = 0;
+            if (latch.Count > 0 && recordings != null)
+            {
+                for (int i = 0; i < recordings.Count; i++)
+                {
+                    Recording rec = recordings[i];
+                    if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || !latch.Contains(rec.RecordingId)
+                        || !HasTransientSpawnState(rec))
+                        continue;
+                    rec.ClearTransientSpawnState();
+                    TerminalOrbitSpawnSafety.Clear(rec);
+                    reset++;
+                }
+                LatchRewindMaterializedHistory(latch, context);
+            }
+
+            ParsekLog.Info("Rewind", string.Format(CultureInfo.InvariantCulture,
+                "Restored-world stale vessels ({0}): landingUT={1} examined={2} unmatched={3} leftToHolds={4} " +
+                "left={5} replaced={6} leftPredicted={7} keptRefused={8} removed={9} notInWorld={10} " +
+                "removeFailed={11} crewReleased={12} latched={13} spawnStateReset={14}",
+                context, landingUT.ToString("F1", CultureInfo.InvariantCulture), plan.Examined, plan.Unmatched,
+                plan.LeftToHolds, plan.Left, plan.Replaced, plan.LeftPredicted, plan.KeptRefused,
+                removed, notInWorld, removeFailed, crewReleased, latch.Count, reset));
+            return removed;
+        }
+
+        /// <summary>The loaded vessel of a stale-world decision, only when its launch guid does not conclusively differ.</summary>
+        private static Vessel FindLiveStaleWorldVessel(uint pid, string guid)
+        {
+            Vessel v = FlightRecorder.FindVesselByPid(pid);
+            if (v == null)
+                return null;
+            string normalized = VesselLaunchIdentity.NormalizeGuid(guid);
+            if (normalized != null && v.id != Guid.Empty
+                && !string.Equals(v.id.ToString("N"), normalized, StringComparison.OrdinalIgnoreCase))
+                return null;
+            return v;
         }
     }
 }

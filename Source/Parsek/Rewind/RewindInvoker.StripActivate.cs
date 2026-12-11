@@ -173,10 +173,11 @@ namespace Parsek
                 // latch it into replay scope so its ghost, end vessel and flags come back. After
                 // the marker write (the session's own tree is left to the session), before the
                 // resurrected-vessel hold changes the loaded vessel list.
+                RewindSpawnScope.RewindMaterializePlan restoredWorldPlan = null;
                 try
                 {
                     var fsWorld = HighLogic.CurrentGame?.flightState;
-                    ParsekScenario.ReconcileRestoredWorldAtReFlyStart(
+                    restoredWorldPlan = ParsekScenario.ReconcileRestoredWorldAtReFlyStart(
                         fsWorld != null
                             ? ParsekScenario.CollectSurvivingVesselIdentities(fsWorld.protoVessels)
                             : null,
@@ -210,6 +211,20 @@ namespace Parsek
                     ParsekLog.Warn(InvokeTag,
                         $"Resurrected vessel hold threw (non-fatal): {ex.Message}");
                 }
+
+                // Step 4c (todo REWIND-MIRROR-VESSELS-NOT-REMOVED): the time-axis complement of
+                // the hold. A survivor that committed history the rewind point does not hold says
+                // left at or before the rewind UT (recovered, terminated, destroyed, docked away
+                // or docked into) is removed with no ledger row and no payout; one a later flight
+                // flew on to another place is removed and that flight latched, so the vessel comes
+                // back through its replay and end spawn. The re-flown and stripped vessels and the
+                // session's own tree are left alone. Before the step 5 recalc, so the kerbals the
+                // removal sets Available are what the recalc reserves from.
+                ParsekScenario.ApplyRestoredWorldStaleVessels(
+                    restoredWorldPlan?.Inventory, retireCutoffUT,
+                    restoredWorldPlan?.ExemptTreeId ?? ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId,
+                    BuildInvokeHoldExcludedPids(stripResult),
+                    liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
 
                 // Phase 2 (ghost rendering pipeline, design doc §6.3 / §17.2 /
                 // §18 Phase 2): rebuild the in-memory anchor ε map from the

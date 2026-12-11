@@ -738,9 +738,31 @@ chain the save knew, stays as it is; one still under way replays from the landin
 ended in a vessel that spawns, with or without a spawn claim, and that no recovery, termination or
 destruction ended, is latched into replay scope (with its chain's historical segments) so its end
 spawn runs through the ordinary gates; one that ended otherwise comes back only for its flags. A
-kept holder the save lacks and did not know leaves the keep set. A vessel of the save that committed
-history says left before the landing UT is logged and kept (removal is todo
-REWIND-MIRROR-VESSELS-NOT-REMOVED).
+kept holder the save lacks and did not know leaves the keep set. A recording still under way at the
+landing whose save copy is positively its own launch (pid and an equal known launch guid) replays
+from the landing point too, and the vessel holds take the stale copy.
+
+The other direction is the stale-world pass (`Rewind/RewindSpawnScope.StaleWorld.cs`, todo
+REWIND-MIRROR-VESSELS-NOT-REMOVED), the time-axis complement of the vessel holds. The holds take a
+vessel the committed future uses after the landing UT; this pass, run right after them in all three
+loads and before the spawn-state reconcile, the orphaned-crew rescue and the career recalc, decides
+each vessel of the loaded world through its vessel identity (`VesselIdentity`, a positive launch
+guid match plus a leg carrying the vessel's pid; a pid alone decides nothing). A leg that starts at
+or after the landing, or a recovery or Tracking Station termination row after it, is the holds'
+(the vessel exists until that UT and then leaves, exactly like a later recovery: owner ruling Q2).
+A recovery or termination row at or before the landing, with nothing flown after it, or a committed
+dock into the vessel at or before the landing by a flight the save does not hold, removes the
+vessel. Otherwise the vessel's latest leg decides when the save does not hold it: ended recovered,
+destroyed, docked away or boarded removes the vessel; ended in a vessel whose end spawn runs, or
+still under way at the landing, removes the stale copy and latches that leg (and its chain's
+historical segments), so the ship comes back where the later flight left it (owner ruling Q1,
+never two copies); a predicted crash is left to the crash reconciler; a refused end spawn keeps
+the ship. Removal writes no ledger row and pays nothing (`ClaimedVesselRemoval`, the kerbals aboard
+go back to the roster as Available); a merged, continuing or boarding vessel comes back only
+through its own recording's end spawn. The Re-Fly start never touches the re-flown and stripped
+vessels or the session's own tree. The Discard Re-fly load runs the restored-world reconcile
+before its hold, so a recording under way at the landing is latched before the hold asks whether
+its use replays.
 
 ### 4.13 Flag Plants
 
