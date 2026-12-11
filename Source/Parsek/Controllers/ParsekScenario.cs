@@ -465,7 +465,8 @@ namespace Parsek
             {
                 float realtimeNow = ReadUnityRealtimeSinceStartupCore();
                 GroundScienceClusterRestore.Tick(currentUT, realtimeNow);
-                KerbalOccupancyAudit.TickAfterRestoredWorldLoad(realtimeNow, ReadLiveVesselCrewForOccupancyAuditCore);
+                KerbalOccupancyAudit.TickAfterRestoredWorldLoad(realtimeNow, ReadLiveVesselCrewForOccupancyAuditCore,
+                    ReadAssignedKerbalNamesForOccupancyAuditCore);
             }
             catch (Exception ex)
             {
@@ -649,6 +650,10 @@ namespace Parsek
                 // (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
                 savePhase = "unrecorded-departures";
                 UnrecordedDepartures.SaveInto(node);
+
+                // The kerbals and station progress a restored world still needs in a later scene.
+                savePhase = "restored-world-carry";
+                RestoredWorldCarry.SaveInto(node);
 
                 // The rescues whose stranded vessel waits for the next Space Center or Tracking
                 // Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS).
@@ -1147,9 +1152,12 @@ namespace Parsek
                 restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed, "OnLoad");
             GroundScienceClusterRestore.ResetForLoad();
             ParsekRemovalContractGuard.ResetForLoad();
-            KerbalOccupancyAudit.ResetForLoad();
-            if (restoredWorldLoad)
-                KerbalOccupancyAudit.Arm();
+            // The crew audit runs after every restored-world load, the Discard Re-fly's included;
+            // one still waiting from the last load runs in this scene unless this load is cold.
+            KerbalOccupancyAudit.OnScenarioLoad(
+                ResolveRestoredWorldAuditContext(
+                    RewindContext.IsRewinding, RewindInvokeContext.Pending, DiscardReFlyLoadIntent.IsArmed),
+                !initialLoadDone || SaveFileLoadIntent.IsArmed);
             // An in-flight recovery request is consumed by the scene-exit finalize that
             // precedes this load; any leftover belongs to no live flight.
             InFlightRecoveryRequest.Clear("OnLoad");
@@ -1236,6 +1244,38 @@ namespace Parsek
         // Release JIT from folding the read back into the caller.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static float ReadUnityRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
+
+        /// <summary>
+        /// Pure: the restored-world context a load's occupancy audit is armed for, or null when
+        /// the load is not a restored-world load. Same order as the load classification.
+        /// </summary>
+        internal static string ResolveRestoredWorldAuditContext(
+            bool isRewinding, bool reFlyInvokePending, bool discardReFlyArmed)
+        {
+            if (isRewinding)
+                return RewindSpawnScope.RestoredWorldContextPlainRewind;
+            if (reFlyInvokePending)
+                return RewindSpawnScope.RestoredWorldContextReFlyStart;
+            if (discardReFlyArmed)
+                return RewindSpawnScope.RestoredWorldContextDiscardReFly;
+            return null;
+        }
+
+        /// <summary>Live: the roster's Assigned kerbals of every type, for the occupancy audit's
+        /// Assigned-with-no-seat check.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<string> ReadAssignedKerbalNamesForOccupancyAuditCore()
+        {
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            if (roster == null)
+                return null;
+            var result = new List<string>();
+            foreach (ProtoCrewMember pcm in roster.Kerbals())
+                if (pcm != null && pcm.rosterStatus == ProtoCrewMember.RosterStatus.Assigned
+                    && !string.IsNullOrEmpty(pcm.name))
+                    result.Add(pcm.name);
+            return result;
+        }
 
         /// <summary>Live: every vessel's crew for the restored-world occupancy audit
         /// (<see cref="KerbalOccupancyAudit"/>); a ghost map vessel is left out.</summary>
@@ -2465,6 +2505,8 @@ namespace Parsek
             // UnrecordedDepartures: a cold load takes the save's copy).
             ctx.Phase = "unrecorded-departures-load";
             LoadUnrecordedDepartures(node, LoadKind.Cold);
+            ctx.Phase = "restored-world-carry-load";
+            LoadRestoredWorldCarry(node, LoadKind.Cold);
 
             // Reconcile ledger against loaded recordings (prunes orphaned actions, recalculates)
             // at the loaded save's own clock (design 4.1): never the clock from before the load.

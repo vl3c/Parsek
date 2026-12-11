@@ -6,7 +6,8 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.ResetForLoad
 call ParsekRemovalContractGuard.ResetForLoad
-call KerbalOccupancyAudit.ResetForLoad
+call ParsekScenario.ResolveRestoredWorldAuditContext
+call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
@@ -123,6 +124,8 @@ phase milestones
 call MilestoneStore.RestoreMutableState
 phase unrecorded-departures-load
 call ParsekScenario.LoadUnrecordedDepartures
+phase restored-world-carry-load
+call ParsekScenario.LoadRestoredWorldCarry
 phase ledger-load
 call ParsekScenario.BuildValidRecordingIdsForKspLoad
 call ParsekScenario.ReadLoadedFlightStateUTRaw
@@ -180,8 +183,8 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.ResetForLoad
 call ParsekRemovalContractGuard.ResetForLoad
-call KerbalOccupancyAudit.ResetForLoad
-call KerbalOccupancyAudit.Arm
+call ParsekScenario.ResolveRestoredWorldAuditContext
+call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
@@ -280,8 +283,8 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.ResetForLoad
 call ParsekRemovalContractGuard.ResetForLoad
-call KerbalOccupancyAudit.ResetForLoad
-call KerbalOccupancyAudit.Arm
+call ParsekScenario.ResolveRestoredWorldAuditContext
+call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
@@ -445,7 +448,8 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.ResetForLoad
 call ParsekRemovalContractGuard.ResetForLoad
-call KerbalOccupancyAudit.ResetForLoad
+call ParsekScenario.ResolveRestoredWorldAuditContext
+call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
@@ -614,7 +618,8 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.ResetForLoad
 call ParsekRemovalContractGuard.ResetForLoad
-call KerbalOccupancyAudit.ResetForLoad
+call ParsekScenario.ResolveRestoredWorldAuditContext
+call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
@@ -795,7 +800,8 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.ResetForLoad
 call ParsekRemovalContractGuard.ResetForLoad
-call KerbalOccupancyAudit.ResetForLoad
+call ParsekScenario.ResolveRestoredWorldAuditContext
+call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
@@ -960,7 +966,8 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.ResetForLoad
 call ParsekRemovalContractGuard.ResetForLoad
-call KerbalOccupancyAudit.ResetForLoad
+call ParsekScenario.ResolveRestoredWorldAuditContext
+call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad

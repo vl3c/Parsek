@@ -31,6 +31,9 @@ namespace Parsek
         private static readonly Dictionary<uint, ConfigNode> recordingCopies = new Dictionary<uint, ConfigNode>();
         private static readonly HashSet<uint> pendingControllers = new HashSet<uint>();
         private static readonly Dictionary<uint, uint> registeredByParsek = new Dictionary<uint, uint>();
+        // New controller part ids the Parsek spawns of this load made (a live cluster under one
+        // that Parsek did not register is stock's own fresh one, registered first).
+        private static readonly HashSet<uint> controllersSpawnedThisLoad = new HashSet<uint>();
         private static float lastSpawnRealtime = -1f;
 
         internal static int PendingCountForTesting => pendingControllers.Count;
@@ -67,6 +70,8 @@ namespace Parsek
                 if (p.IsController)
                 {
                     controllers++;
+                    if (p.NewPartPid != 0)
+                        controllersSpawnedThisLoad.Add(p.NewPartPid);
                     if (source?.GroundScienceClusterNode != null)
                         recordingCopies[p.OldPartPid] = source.GroundScienceClusterNode;
                 }
@@ -112,7 +117,7 @@ namespace Parsek
             }
             var keys = new List<uint>(pendingControllers);
             pendingControllers.Clear();
-            int registered = 0, merged = 0, refused = 0, noCopy = 0, leftAlone = 0;
+            int registered = 0, merged = 0, refused = 0, noCopy = 0, leftAlone = 0, replaced = 0;
             for (int i = 0; i < keys.Count; i++)
             {
                 try
@@ -124,6 +129,7 @@ namespace Parsek
                         case ClusterRestoreOutcome.ControllerMissing: refused++; break;
                         case ClusterRestoreOutcome.NoStoredCopy: noCopy++; break;
                         case ClusterRestoreOutcome.LeftAlone: leftAlone++; break;
+                        case ClusterRestoreOutcome.Replaced: replaced++; break;
                     }
                 }
                 catch (Exception ex)
@@ -135,8 +141,8 @@ namespace Parsek
             }
             ParsekLog.Info(Tag, string.Format(ic,
                 "Ground-science cluster pass: controllers={0} registered={1} merged={2} controllerMissing={3} " +
-                "noStoredCopy={4} leftAlone={5}",
-                keys.Count, registered, merged, refused, noCopy, leftAlone));
+                "noStoredCopy={4} leftAlone={5} replaced={6}",
+                keys.Count, registered, merged, refused, noCopy, leftAlone, replaced));
         }
 
         internal enum ClusterRestoreOutcome
@@ -146,18 +152,72 @@ namespace Parsek
             Merged,
             ControllerMissing,
             NoStoredCopy,
-            LeftAlone
+            LeftAlone,
+            Replaced
+        }
+
+        /// <summary>What the restore does with the stored copy, given the controller's live cluster.</summary>
+        internal enum LiveClusterAction
+        {
+            /// <summary>No live cluster: register the stored copy.</summary>
+            Register,
+            /// <summary>A cluster Parsek registered: add the stored parts it lacks.</summary>
+            Merge,
+            /// <summary>A cluster stock registered for a controller this load's Parsek spawn made:
+            /// stock's controller scan (<c>ModuleGroundExpControl.ScanAndAddControlUnit</c>, 2 s of
+            /// game time after the landed controller starts in FLIGHT) adopted the unlinked parts
+            /// into a fresh cluster with no progress before the restore ran; replaced by the
+            /// stored copy so the station keeps its progress.</summary>
+            Replace,
+            /// <summary>A cluster of a controller no Parsek spawn of this load made: the restored
+            /// save's own, left alone.</summary>
+            LeaveAlone
+        }
+
+        /// <summary>Pure: the action for a controller's live cluster.</summary>
+        internal static LiveClusterAction DecideLiveClusterAction(
+            bool liveClusterExists, bool registeredByParsek, bool controllerSpawnedThisLoad)
+        {
+            if (!liveClusterExists)
+                return LiveClusterAction.Register;
+            if (registeredByParsek)
+                return LiveClusterAction.Merge;
+            return controllerSpawnedThisLoad ? LiveClusterAction.Replace : LiveClusterAction.LeaveAlone;
+        }
+
+        internal delegate bool TryGetClusterNode(uint controllerPid, out ConfigNode node);
+
+        /// <summary>
+        /// Pure: the stored cluster a restored station gets, and where it comes from. The real
+        /// progress wins (owner ruling 2026-12-11: no stretch is ever generated twice): "prewind"
+        /// (the capture of the restored-world load in force), then "carried" (that world's carry,
+        /// in a later scene), and only then "recording" (the commit-time copy, for a station the
+        /// pre-rewind world never held). Null when none holds it.
+        /// </summary>
+        internal static string ResolveStoredCluster(
+            uint oldController, TryGetClusterNode capture, TryGetClusterNode carried,
+            IDictionary<uint, ConfigNode> recordingCopyByController, out ConfigNode stored)
+        {
+            stored = null;
+            if (capture != null && capture(oldController, out stored) && stored != null)
+                return "prewind";
+            stored = null;
+            if (carried != null && carried(oldController, out stored) && stored != null)
+                return "carried";
+            stored = null;
+            if (recordingCopyByController != null
+                && recordingCopyByController.TryGetValue(oldController, out stored) && stored != null)
+                return "recording";
+            stored = null;
+            return null;
         }
 
         private static ClusterRestoreOutcome ProcessController(uint oldController, double nowUT)
         {
-            string source;
-            ConfigNode stored;
-            if (PreRewindWorldCapture.TryGetCluster(oldController, out stored))
-                source = "prewind";
-            else if (recordingCopies.TryGetValue(oldController, out stored) && stored != null)
-                source = "recording";
-            else
+            string source = ResolveStoredCluster(oldController,
+                PreRewindWorldCapture.TryGetCluster, RestoredWorldCarry.TryGetCluster, recordingCopies,
+                out ConfigNode stored);
+            if (source == null)
             {
                 ParsekLog.Info(Tag, string.Format(ic,
                     "DeployedScience cluster not restored: controller={0} (old) has no stored copy; its parts " +
@@ -179,21 +239,34 @@ namespace Parsek
 
             ConfigNode toRegister = remapped;
             bool merge = false;
+            bool replace = false;
             ConfigNode live = GroundScienceClusterCopy.ReadLiveClusterNodeCore(newController);
-            if (live != null)
+            switch (DecideLiveClusterAction(
+                live != null, registeredByParsek.ContainsKey(newController),
+                controllersSpawnedThisLoad.Contains(newController)))
             {
-                if (!registeredByParsek.ContainsKey(newController))
-                {
+                case LiveClusterAction.LeaveAlone:
                     ParsekLog.Verbose(Tag, string.Format(ic,
                         "DeployedScience cluster left alone: controller={0} already holds stock's own cluster",
                         newController));
                     return ClusterRestoreOutcome.LeftAlone;
+                case LiveClusterAction.Merge:
+                {
+                    int added = GroundScienceClusterCopy.MergeMissingClusterParts(live, remapped);
+                    if (added == 0)
+                        return ClusterRestoreOutcome.Unchanged;
+                    toRegister = live;
+                    merge = true;
+                    break;
                 }
-                int added = GroundScienceClusterCopy.MergeMissingClusterParts(live, remapped);
-                if (added == 0)
-                    return ClusterRestoreOutcome.Unchanged;
-                toRegister = live;
-                merge = true;
+                case LiveClusterAction.Replace:
+                    replace = true;
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "DeployedScience cluster of controller={0} (old {1}) was registered by stock with generated={2} " +
+                        "before the restore ran; replaced with the stored copy (source={3})",
+                        newController, oldController,
+                        GroundScienceClusterCopy.SumScienceGenerated(live).ToString("R", ic), source));
+                    break;
             }
 
             ReplaceClusterCore(newController, toRegister);
@@ -203,11 +276,17 @@ namespace Parsek
             for (int i = 0; i < ids.Count; i++)
                 if (LinkPartCore(ids[i], newController))
                     linked++;
+            ConfigNode atCommit = null;
+            recordingCopies.TryGetValue(oldController, out atCommit);
             ParsekLog.Info(Tag, string.Format(ic,
                 "DeployedScience cluster restored: controller={0} oldController={1} parts={2}/{3} linked={4} " +
-                "source={5} mode={6} clock={7} (progress kept)",
+                "source={5} mode={6} clock={7} (progress kept) generated={8} atCommit={9}",
                 newController, oldController, ids.Count, total, linked, source,
-                merge ? "merged" : "registered", nowUT.ToString("F1", ic)));
+                merge ? "merged" : replace ? "replaced" : "registered", nowUT.ToString("F1", ic),
+                GroundScienceClusterCopy.SumScienceGenerated(toRegister).ToString("R", ic),
+                atCommit != null ? GroundScienceClusterCopy.SumScienceGenerated(atCommit).ToString("R", ic) : "none"));
+            if (replace)
+                return ClusterRestoreOutcome.Replaced;
             return merge ? ClusterRestoreOutcome.Merged : ClusterRestoreOutcome.Registered;
         }
 
@@ -375,6 +454,7 @@ namespace Parsek
             recordingCopies.Clear();
             pendingControllers.Clear();
             registeredByParsek.Clear();
+            controllersSpawnedThisLoad.Clear();
             lastSpawnRealtime = -1f;
         }
 

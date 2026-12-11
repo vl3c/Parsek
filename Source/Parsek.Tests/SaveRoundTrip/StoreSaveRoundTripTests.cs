@@ -28,6 +28,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(RemovedReplayFlags))]
     [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
     [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
+    [SaveRoundTripCovers(typeof(RestoredWorldCarry))]
     [SaveRoundTripCovers(typeof(StockShadowTakeBack))]
     [SaveRoundTripCovers(typeof(CareerSettingsLock))]
     [SaveRoundTripCovers(typeof(StockPoolReference))]
@@ -60,6 +61,7 @@ namespace Parsek.Tests.SaveRoundTrip
             RemovedReplayFlags.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
+            RestoredWorldCarry.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
             CareerSettingsLock.ResetForTesting();
             StockPoolReference.ResetForTesting();
@@ -228,6 +230,28 @@ namespace Parsek.Tests.SaveRoundTrip
             },
             new StoreCase
             {
+                Name = "RestoredWorldCarry", Store = typeof(RestoredWorldCarry),
+                Save = n => RestoredWorldCarry.SaveInto(n), Reset = RestoredWorldCarry.ResetForTesting,
+                Load = n =>
+                {
+                    RestoredWorldCarry.LoadFrom(n, out var k, out var c, out int skipped);
+                    RestoredWorldCarry.Replace(k, c, "round-trip test");
+                },
+                // The codec writes each node under its fixed child name (KERBAL / SCIENCECLUSTER).
+                Spec = () => new FieldSpec(typeof(RestoredWorldCarry))
+                    .Fill("kerbals", () => new Dictionary<string, ConfigNode>(StringComparer.Ordinal)
+                    {
+                        { "Valentina Kerman", CarryNode(RestoredWorldCarry.KerbalNodeName, "Valentina Kerman") },
+                        { "Bill Kerman", CarryNode(RestoredWorldCarry.KerbalNodeName, "Bill Kerman") },
+                    })
+                    .Fill("clusters", () => new Dictionary<uint, ConfigNode>
+                    {
+                        { 2708531065u, CarryNode(GroundScienceClusterCopy.ClusterNodeName, "2708531065") },
+                        { 41u, CarryNode(GroundScienceClusterCopy.ClusterNodeName, "41") },
+                    }),
+            },
+            new StoreCase
+            {
                 Name = "StockShadowTakeBack", Store = typeof(StockShadowTakeBack),
                 Save = StockShadowTakeBack.SaveInto, Reset = StockShadowTakeBack.ResetForTesting,
                 Load = n => StockShadowTakeBack.LoadFrom(n, "round-trip test"),
@@ -337,6 +361,15 @@ namespace Parsek.Tests.SaveRoundTrip
             for (int i = 0; i < a.Count; i++)
                 if (a[i] != b2[i]) return "baseline " + i + " saved form differs after load";
             return null;
+        }
+
+        /// <summary>A carried kerbal or cluster node, named as the codec writes it.</summary>
+        private static ConfigNode CarryNode(string nodeName, string id)
+        {
+            var n = new ConfigNode(nodeName);
+            n.AddValue("name", id);
+            n.AddValue("totalScienceGenerated", "12.5");
+            return n;
         }
 
         /// <summary>A held vessel's snapshot is saved as a VESSEL child and read back by that name.</summary>

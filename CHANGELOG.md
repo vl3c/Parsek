@@ -130,8 +130,8 @@ Not released yet.
   it folds away like the real chute. (PARTPARITY-STOWED-CANOPY-RENDERED)
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**
   later at earlier dates; they come back as recorded. (REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE)
-- **After going back in time, a replayed ground-science station works again** with its progress,
-  and a kerbal hired later is hired again. (REWIND-RESTORED-WORLD-PHASE-3)
+- **After going back in time, a replayed ground-science station keeps its progress** and a kerbal
+  hired later is hired again, also in a later scene. (REWIND-RESTORED-WORLD-PHASE-3)
 - **Going back no longer leaves an old copy of a ship you later recovered, terminated or flew on;**
   it is gone, or back where you left it. (REWIND-MIRROR-VESSELS-NOT-REMOVED)
 - **Going back now keeps ships you never recorded:** one that existed by then comes back as it was,

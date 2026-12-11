@@ -85,6 +85,9 @@ namespace Parsek
         internal const string PartIdKey = "PartId";
         internal const string VesselIdKey = "VesselId";
         internal const string LastScienceGeneratedUTKey = "LastScienceGeneratedUT";
+        /// <summary>A stock <c>DeployedScienceExperiment</c>'s running science total (decompiled
+        /// <c>DeployedScienceExperiment.Save</c>, KSP 1.12.5): the progress a restore keeps.</summary>
+        internal const string TotalScienceGeneratedKey = "TotalScienceGenerated";
 
         // Stock's unlinked distance (ModuleGroundSciencePart.OnAwake / RetrievePart /
         // OnGroundScienceDeregisterCluster write float.MaxValue), in the "R" form KSP reads.
@@ -386,6 +389,28 @@ namespace Parsek
                 return 1;
             }
             return 0;
+        }
+
+        /// <summary>
+        /// Pure: the cluster's progress, the sum of every experiment's
+        /// <see cref="TotalScienceGeneratedKey"/> (an unparsable or absent value counts 0). Null is 0.
+        /// </summary>
+        internal static double SumScienceGenerated(ConfigNode cluster)
+        {
+            double sum = 0;
+            ConfigNode partsNode = cluster?.GetNode(PartsNodeName);
+            if (partsNode == null)
+                return 0;
+            ConfigNode[] parts = partsNode.GetNodes(PartNodeName);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                ConfigNode experiment = parts[i].GetNode(ExperimentNodeName);
+                if (experiment != null
+                    && double.TryParse(experiment.GetValue(TotalScienceGeneratedKey), NumberStyles.Float, ic, out double v)
+                    && !double.IsNaN(v) && !double.IsInfinity(v))
+                    sum += v;
+            }
+            return sum;
         }
 
         /// <summary>

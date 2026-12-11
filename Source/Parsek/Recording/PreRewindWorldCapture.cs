@@ -380,6 +380,16 @@ namespace Parsek
                 && vesselKerbals.TryGetValue(name, out node) && node != null;
         }
 
+        /// <summary>The captured kerbals of an armed or kept capture, for the restored-world
+        /// carry (<see cref="RestoredWorldCarry"/>); empty while none is held.</summary>
+        internal static IDictionary<string, ConfigNode> HeldKerbals()
+            => kerbals ?? new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+
+        /// <summary>The captured clusters (keyed by recorded controller part id) of an armed or
+        /// kept capture, for the restored-world carry; empty while none is held.</summary>
+        internal static IDictionary<uint, ConfigNode> HeldClusters()
+            => clusters ?? new Dictionary<uint, ConfigNode>();
+
         internal static void ResetForTesting()
         {
             clusters = null;

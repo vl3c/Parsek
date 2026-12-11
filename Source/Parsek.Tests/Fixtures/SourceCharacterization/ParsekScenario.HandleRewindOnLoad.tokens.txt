@@ -50,6 +50,7 @@ C:RewindContext.SetQuicksaveVesselPids
 C:ApplyRewindVesselHolds
 C:ApplyRestoredWorldStaleVessels
 C:ApplyUnrecordedWorldVessels
+C:ApplyRestoredWorldCarry
 C:LedgerHeldWindow.SetAtRewind
 A:fsReconcile
 C:ReconcileSpawnStateAfterStrip

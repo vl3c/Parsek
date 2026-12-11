@@ -472,8 +472,8 @@ namespace Parsek.Tests
                 other++;
                 Assert.DoesNotContain("an F9 at the Space Center", o);
             }
-            Assert.Equal(7, quickload);
-            Assert.Equal(7, other);
+            Assert.Equal(8, quickload);
+            Assert.Equal(8, other);
             // No other kind carries the notes.
             foreach (LoadKind kind in AllKinds())
             {
