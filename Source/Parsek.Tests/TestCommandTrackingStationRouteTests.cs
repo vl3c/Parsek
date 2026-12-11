@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -319,6 +320,47 @@ namespace Parsek.Tests
                     new[] { new KeyValuePair<string, ulong>("SomeDialog", 0x800000000000UL),
                             new KeyValuePair<string, ulong>("Other", 0x1UL) },
                     TestCommandTrackingStationRoute.KscFacilitiesLockBit, 8));
+        }
+    
+
+        [Fact]
+        public void KscIntro_PressedOnlyWhileTheTutorialWindowAloneLocksTheBuilding()
+        {
+            // RLH-5 2026-12-11_2214: the new-game Space Center intro's pointer lock
+            // (TutorialScenarioWindow, mask 0xB9FEDFFFC013202) was the only KSC_FACILITIES
+            // holder for the whole 120-frame wait.
+            var observed = new[] { new KeyValuePair<string, ulong>("TutorialScenarioWindow", 0xB9FEDFFFC013202UL) };
+            bool only = TestCommandEditorRoute.LockHeldOnlyByTutorialWindow(
+                observed, TestCommandTrackingStationRoute.KscFacilitiesLockBit);
+            Assert.True(only);
+            Assert.True(TestCommandTrackingStationRoute.ShouldPressKscIntro(
+                TsRouteDirection.Enter, TsRoutePhase.AwaitingControl, TestCommandScene.SpaceCenter,
+                controlUsable: false, lockHeldOnlyByTutorialWindow: only, alreadyPressed: false));
+        }
+
+        [Fact]
+        public void KscIntro_NotPressedOutsideItsOneCase()
+        {
+            Func<TsRouteDirection, TsRoutePhase, TestCommandScene, bool, bool, bool, bool> f =
+                TestCommandTrackingStationRoute.ShouldPressKscIntro;
+            // Pressed once only.
+            Assert.False(f(TsRouteDirection.Enter, TsRoutePhase.AwaitingControl, TestCommandScene.SpaceCenter, false, true, true));
+            // The control is usable: the building click goes ahead, nothing else is pressed.
+            Assert.False(f(TsRouteDirection.Enter, TsRoutePhase.AwaitingControl, TestCommandScene.SpaceCenter, true, true, false));
+            // Another lock holds the building too: the wait runs out as before.
+            Assert.False(f(TsRouteDirection.Enter, TsRoutePhase.AwaitingControl, TestCommandScene.SpaceCenter, false, false, false));
+            // Past the click, in another scene, or on the Leave direction.
+            Assert.False(f(TsRouteDirection.Enter, TsRoutePhase.Transitioning, TestCommandScene.SpaceCenter, false, true, false));
+            Assert.False(f(TsRouteDirection.Enter, TsRoutePhase.AwaitingControl, TestCommandScene.TrackingStation, false, true, false));
+            Assert.False(f(TsRouteDirection.Leave, TsRoutePhase.AwaitingControl, TestCommandScene.SpaceCenter, false, true, false));
+
+            var mixed = new[]
+            {
+                new KeyValuePair<string, ulong>("TutorialScenarioWindow", 0xB9FEDFFFC013202UL),
+                new KeyValuePair<string, ulong>("SpaceCenterBuilding_Repairs", 0x800000000000UL),
+            };
+            Assert.False(TestCommandEditorRoute.LockHeldOnlyByTutorialWindow(
+                mixed, TestCommandTrackingStationRoute.KscFacilitiesLockBit));
         }
     }
 }

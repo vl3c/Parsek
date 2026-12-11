@@ -137,6 +137,7 @@ SRC_SCENARIO_OTHER = (
     "ParsekScenario.InSessionHandoff.cs",
     "ParsekScenario.LoadDroppedRecordings.cs",
     "ParsekScenario.RemovedReplayFlags.cs",
+    "ParsekScenario.RestoredWorldCarry.cs",
     "ParsekScenario.RevertLedgerSnapshot.cs",
     "ParsekScenario.RewindVesselHold.cs",
     "ParsekScenario.SessionReset.cs",

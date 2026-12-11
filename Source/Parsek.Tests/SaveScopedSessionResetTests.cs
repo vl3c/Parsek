@@ -542,6 +542,17 @@ namespace Parsek.Tests
             [typeof(UnrecordedDepartures)] = () => UnrecordedDepartures.Replace(
                 UnrecordedDepartures.LoadFrom(EmptyScenarioNode()),
                 UnrecordedDepartures.LoadAbsorptionsFrom(EmptyScenarioNode()), "load Cold"),
+            // The restored-world carry's Save cell, in the Cold flow: Replace(LoadFrom(node)).
+            [typeof(RestoredWorldCarry)] = () =>
+            {
+                RestoredWorldCarry.LoadFrom(EmptyScenarioNode(), out Dictionary<string, ConfigNode> kerbals,
+                    out Dictionary<ClusterStationKey, ConfigNode> clusters, out int _);
+                RestoredWorldCarry.Replace(kerbals, clusters, "load Cold");
+            },
+            // ParsekScenario.OnLoad (every load): a cold load drops a pending occupancy audit.
+            [typeof(KerbalOccupancyAudit)] = () => KerbalOccupancyAudit.OnScenarioLoad(null, true),
+            // ParsekScenario.OnLoad (every load): a cold load drops the ground-science spawn links.
+            [typeof(GroundScienceClusterRestore)] = () => GroundScienceClusterRestore.OnScenarioLoad(true, false),
             // The helper captures the dropped flight; the cold branch reaps it once the lists are final.
             [typeof(NoSaveSceneExit)] = () => NoSaveSceneExit.ReapDroppedFlightSidecars(false, false, false),
             // Every OnLoad consumes the intent while it classifies, before the helper runs.
@@ -598,6 +609,9 @@ namespace Parsek.Tests
             RemovedReplayFlags.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
+            RestoredWorldCarry.ResetForTesting();
+            KerbalOccupancyAudit.ResetForLoad();
+            GroundScienceClusterRestore.ResetForTesting();
             Ledger.ResetForTesting();
             NoSaveSceneExit.ResetForTesting();
             SaveFileLoadIntent.ResetForTesting();

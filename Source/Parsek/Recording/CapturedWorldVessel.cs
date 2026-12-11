@@ -19,8 +19,27 @@ namespace Parsek
         internal string Name;
         /// <summary>The stock <c>VesselType</c> name as saved (<c>type</c>).</summary>
         internal string TypeName;
-        /// <summary>Stock <c>launchTime</c> (<c>lct</c>): when this vessel object came into being. NaN when unknown.</summary>
+        /// <summary>Stock <c>launchTime</c> (<c>lct</c>): when this vessel object came into being, or
+        /// lifted off. Stock rewrites it to the current UT every frame the vessel is PRELAUNCH
+        /// (<c>Vessel.Update</c>), so for a ship still on the pad or runway it is the capture
+        /// time, not its creation. NaN when unknown.</summary>
         internal double LaunchUT = double.NaN;
+        /// <summary>The saved situation (<c>sit</c>), e.g. <c>PRELAUNCH</c>; null when absent.</summary>
+        internal string Situation;
+        /// <summary>Saved surface position (<c>lat</c>, <c>lon</c>), NaN when absent.</summary>
+        internal double Latitude = double.NaN;
+        internal double Longitude = double.NaN;
+        /// <summary>The body index of its orbit (<c>ORBIT/REF</c>), -1 when absent.</summary>
+        internal int BodyIndex = -1;
+        /// <summary>The UT of the vessel's rollout (its <c>VesselRollout</c> ledger row, matched by
+        /// launch guid), set by the copy pass's caller; NaN when no row names it.</summary>
+        internal double RolloutUT = double.NaN;
+
+        internal bool IsPrelaunch => string.Equals(Situation, "PRELAUNCH", System.StringComparison.Ordinal);
+        /// <summary>Standing on a surface: landed, splashed or on its launch site.</summary>
+        internal bool IsOnSurface => IsPrelaunch
+            || string.Equals(Situation, "LANDED", System.StringComparison.Ordinal)
+            || string.Equals(Situation, "SPLASHED", System.StringComparison.Ordinal);
         /// <summary>The <c>DISCOVERY</c> node's <c>state</c>, or <see cref="NoDiscoveryLevel"/>.</summary>
         internal int DiscoveryLevel = NoDiscoveryLevel;
         /// <summary>True when the live capture saw a Parsek ghost map vessel or the camera drone.</summary>
@@ -33,7 +52,8 @@ namespace Parsek
         /// <summary>
         /// Pure: reads a captured vessel from its saved VESSEL node (<c>ProtoVessel.Save</c>
         /// layout: <c>persistentId</c>, <c>pid</c> = launch guid, <c>name</c>, <c>type</c>,
-        /// <c>lct</c>, <c>DISCOVERY/state</c>, <c>PART/crew</c>). Null for a null node.
+        /// <c>lct</c>, <c>sit</c>, <c>lat</c>, <c>lon</c>, <c>ORBIT/REF</c>, <c>DISCOVERY/state</c>,
+        /// <c>PART/crew</c>). Null for a null node.
         /// </summary>
         internal static CapturedWorldVessel FromVesselNode(ConfigNode node, bool isGhost, bool isParsekSpawn = false)
         {
@@ -50,6 +70,16 @@ namespace Parsek
             double lct;
             if (double.TryParse(node.GetValue("lct"), NumberStyles.Float, ic, out lct))
                 c.LaunchUT = lct;
+            c.Situation = node.GetValue("sit");
+            double coord;
+            if (double.TryParse(node.GetValue("lat"), NumberStyles.Float, ic, out coord))
+                c.Latitude = coord;
+            if (double.TryParse(node.GetValue("lon"), NumberStyles.Float, ic, out coord))
+                c.Longitude = coord;
+            int body;
+            ConfigNode orbit = node.GetNode("ORBIT");
+            if (orbit != null && int.TryParse(orbit.GetValue("REF"), NumberStyles.Integer, ic, out body))
+                c.BodyIndex = body;
             ConfigNode discovery = node.GetNode("DISCOVERY");
             int level;
             if (discovery != null && int.TryParse(discovery.GetValue("state"), NumberStyles.Integer, ic, out level))

@@ -451,6 +451,10 @@ namespace Parsek
                 RewindContext.RewindAdjustedUT, null,
                 liveWorld: false, context: RewindSpawnScope.RestoredWorldContextPlainRewind);
 
+            // What a later scene of this world still needs from the capture: a reached hire's
+            // kerbal, a station's real progress (RestoredWorldCarry, owner ruling 2026-12-11).
+            ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextPlainRewind);
+
             // The rewind save's world holds every ledger row up to its own UT, which lies ahead of
             // the wound-back clock by the lead time (todo REWIND-LEAD-WINDOW-KSC-ACTIONS-LAND-IN-THE-FUTURE):
             // until the clock passes it those rows count as reached for the walks below, the

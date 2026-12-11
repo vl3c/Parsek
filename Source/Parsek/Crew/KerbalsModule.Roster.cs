@@ -614,13 +614,19 @@ namespace Parsek
         /// A kerbal a later pass hired that the restored save never offered (the applicant
         /// list is drawn at random per save) is made again from the pre-rewind roster's copy
         /// of him and hired (todo REWIND-RESTORED-WORLD-PHASE-3 item 2): his own name, trait,
-        /// stats and earned experience, Available at the complex. Null when no restored-world
-        /// capture holds him.
+        /// stats and earned experience, Available at the complex. The restored-world load's own
+        /// capture answers first, then the carry (a hire reached in a later scene of that world).
+        /// Null when neither holds him.
         /// </summary>
         private static bool? RecreateFromPreRewindRoster(KerbalRoster roster, string name)
         {
-            if (!PreRewindWorldCapture.TryGetKerbal(name, out ConfigNode captured))
+            string source = ResolvePreRewindKerbalSource(
+                (string n, out ConfigNode c) => PreRewindWorldCapture.TryGetKerbal(n, out c),
+                (string n, out ConfigNode c) => RestoredWorldCarry.TryGetKerbal(n, out c),
+                name, out ConfigNode captured);
+            if (source == null)
                 return null;
+            ParsekLog.Verbose(Tag, $"Recreating '{name}' from the pre-rewind roster (source={source})");
             try
             {
                 Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.CAREER;
@@ -639,6 +645,25 @@ namespace Parsek
                 ParsekLog.Warn(Tag, $"Recreating '{name}' from the pre-rewind roster threw {ex.GetType().Name}: {ex.Message}");
                 return false;
             }
+        }
+
+        internal delegate bool TryGetKerbalNode(string name, out ConfigNode node);
+
+        /// <summary>
+        /// Pure: where the pre-rewind copy of <paramref name="name"/> comes from: "capture" (the
+        /// restored-world load in force), "carried" (a later scene of that world), or null.
+        /// </summary>
+        internal static string ResolvePreRewindKerbalSource(
+            TryGetKerbalNode capture, TryGetKerbalNode carried, string name, out ConfigNode node)
+        {
+            node = null;
+            if (capture != null && capture(name, out node) && node != null)
+                return "capture";
+            node = null;
+            if (carried != null && carried(name, out node) && node != null)
+                return "carried";
+            node = null;
+            return null;
         }
 
         /// <summary>

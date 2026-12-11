@@ -971,6 +971,8 @@ namespace Parsek.Tests
                 "ReconcileRestoredWorldAfterDiscardReFly(landedVessels, cutoffUT)",
                 "ApplyRewindVesselHolds(cutoffUT, RewindHoldSourceDiscardReFly)",
                 "ApplyRestoredWorldStaleVessels(",
+                "ApplyUnrecordedWorldVessels(",
+                "ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextDiscardReFly)",
                 "CrewReservationManager.RescueOrphanedCrew(");
             // The stale-world pass runs whether or not anything was held: no early return after the hold.
             int afterHold = hold.IndexOf("ApplyRewindVesselHolds(cutoffUT", StringComparison.Ordinal);

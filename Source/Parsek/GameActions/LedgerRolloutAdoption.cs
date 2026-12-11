@@ -888,6 +888,38 @@ namespace Parsek
             return key;
         }
 
+        /// <summary>
+        /// Pure: the UT of the <c>VesselRollout</c> ledger row of the vessel with launch guid
+        /// <paramref name="guid"/>: an unadopted <c>FundsSpending(VesselBuild)</c> row whose rollout
+        /// key names that guid (and that pid, when the key names one). The earliest when several
+        /// do; NaN when none (an adopted row belongs to a recording, whose vessel the restored-world copy pass never
+        /// copies; a sandbox game has no rollout rows).
+        /// </summary>
+        internal static double FindRolloutUTForLaunch(
+            System.Collections.Generic.IReadOnlyList<GameAction> rows, uint pid, string guid)
+        {
+            string wanted = VesselLaunchIdentity.NormalizeGuid(guid);
+            double found = double.NaN;
+            if (rows == null || wanted == null)
+                return found;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction a = rows[i];
+                if (a == null || a.Type != GameActionType.FundsSpending
+                    || a.FundsSpendingSource != FundsSpendingSource.VesselBuild
+                    || !string.IsNullOrEmpty(a.RecordingId) || string.IsNullOrEmpty(a.DedupKey))
+                    continue;
+                RolloutAdoptionContext ctx = ParseRolloutAdoptionContext(a.DedupKey);
+                if (!string.Equals(VesselLaunchIdentity.NormalizeGuid(ctx.VesselGuid), wanted, StringComparison.Ordinal))
+                    continue;
+                if (ctx.VesselPersistentId != 0u && pid != 0u && ctx.VesselPersistentId != pid)
+                    continue;
+                if (double.IsNaN(found) || a.UT < found)
+                    found = a.UT;
+            }
+            return found;
+        }
+
         internal static RolloutAdoptionContext ParseRolloutAdoptionContext(string dedupKey)
         {
             if (string.IsNullOrEmpty(dedupKey)
