@@ -421,6 +421,10 @@ namespace Parsek
             // (docs/dev/plans/reaim-s4-arrival-restitch.md). Null keeps the offset 0 (byte-identical)
             // on every non-descent unit.
             string transferMemberRecordingId = null;
+            // Station meeting diagnostic (todo LOOPED-DOCK-LIVE-STATION, step 1): what today's
+            // extraction did with a station, read-only. "skipped" = no extraction ran.
+            string stationConstraintState = "skipped";
+            uint emittedStationPid = 0;
             // M-MIS-8 FAIL CLOSED: with cross-tree partner-journey members aboard, the
             // periodicity extraction and the re-aim classifier only see the mission's OWN tree
             // (two trees = two launches, two pads, two constraint sets), so a phase-locked
@@ -440,6 +444,7 @@ namespace Parsek
             {
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo);
+                stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // Reference time for "the next window at or after the loop was enabled": the
                 // loop-enable UT (LoopAnchorUT), so the snap is stable across frames (it does not
                 // drift with the live clock). NaN anchor -> reference the span start (cycle-0 lands
@@ -599,7 +604,78 @@ namespace Parsek
                 phaseLocked, scheduleRejectedForOverlap, baseAnchorUT, solution, cadence, bodyInfo,
                 foreignMembers, renderSpanEndUT, fallMembers);
 
+            LogStationMeeting(
+                mission, tree, memberWindowByIndex, committed, bodyInfo, stationConstraintState,
+                emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule);
+
             return true;
+        }
+
+        /// <summary>
+        /// What an extraction did with a station (the step-1 diagnostic's <c>constraint=</c>
+        /// token): <c>emitted</c> (a VesselOrbital constraint, its anchor pid out),
+        /// <c>rejected</c> (the rendezvous failed closed, Support UnsupportedRendezvous) or
+        /// <c>none</c>. Pure.
+        /// </summary>
+        internal static string ClassifyStationConstraintState(
+            ConstraintExtraction extraction, out uint stationPid)
+        {
+            stationPid = 0;
+            if (extraction.Constraints != null)
+            {
+                for (int i = 0; i < extraction.Constraints.Count; i++)
+                {
+                    if (extraction.Constraints[i].Kind == ConstraintKind.VesselOrbital)
+                    {
+                        stationPid = extraction.Constraints[i].AnchorVesselPid;
+                        return "emitted";
+                    }
+                }
+            }
+            return extraction.Support == Support.UnsupportedRendezvous ? "rejected" : "none";
+        }
+
+        /// <summary>
+        /// The step-1 station meeting measurement (todo LOOPED-DOCK-LIVE-STATION, lane LSD-0): one
+        /// Verbose line per unit build for a mission that meets a station outside the mission.
+        /// Read-only and silent under <see cref="SuppressLogging"/> (no live read either), and a
+        /// body seam without the station geometry reads (every test fake) skips it, so the unit is
+        /// byte-identical with or without it.
+        /// </summary>
+        private static void LogStationMeeting(
+            Mission mission,
+            RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
+            IReadOnlyList<Recording> committed,
+            IBodyInfo bodyInfo,
+            string stationConstraintState,
+            uint emittedStationPid,
+            bool phaseLocked,
+            double phaseAnchorUT,
+            double spanStartUT,
+            MissionRelaunchSchedule relaunchSchedule)
+        {
+            if (SuppressLogging)
+                return;
+            var source = bodyInfo as IStationGeometrySource;
+            if (source == null)
+                return;
+            try
+            {
+                string line = StationMeetingDiagnostic.Measure(
+                    mission.Name, tree, memberWindowByIndex, committed, stationConstraintState,
+                    emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule,
+                    source);
+                if (line != null)
+                    ParsekLog.Verbose(StationMeetingDiagnostic.Tag, line);
+            }
+            catch (Exception ex)
+            {
+                // A diagnostic must never fail a unit build.
+                ParsekLog.Verbose(StationMeetingDiagnostic.Tag,
+                    $"StationMeeting: mission='{mission.Name}' tree={tree.Id} measurement failed: " +
+                    ex.GetType().Name + ": " + ex.Message);
+            }
         }
 
         /// <summary>
