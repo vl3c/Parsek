@@ -422,6 +422,16 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   branch point, so such a mission phase-locks today on its other constraints; rejecting it
   here would turn it into a free loop whatever the stations do. The relative-section
   multi-rendezvous rule of 5.2 is unchanged.
+- **One station, two identities (LSD-1).** "The same vessel" is decided by identity, not by
+  pid: two anchors (or a relative-section station and a dock target) are one vessel when
+  they share a pid whose guids do not conclusively differ, or when their guids are joined by
+  an identity link row (`MissionPeriodicity.IsSameAnchorIdentity`, read by the extraction's
+  merge and by `StationPhaseLock`'s foreign-dock check). An undock re-keys the station piece
+  it leaves behind (fresh pid and guid, a link row to the station's guid), and the dock merge
+  reattributes the piece's self-anchored section to that new identity, so without the link a
+  tree that docked and undocked read as two rendezvous. The merge keeps the earliest
+  rendezvous's identity (the vessel the mission first met); the live lookup follows the link
+  to the piece. Two vessels with no link stay two (multi-rendezvous, `MultipleStations`).
 - **Scoring.** The schedule pins the anchor at `UT0 - bias_anchor + k * P_anchor` and
   scores constraint j at `CircularPhaseError(k * P_anchor [+ d * T_park] + bias_j -
   bias_anchor, P_j)`. With every relative bias 0 the bias lists are null and the scored
@@ -436,6 +446,28 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   and aligned to the search start, so the launch it finds does not depend on the chunking
   (the rolling horizon). A station that is the schedule's anchor is pinned exactly, so its
   scan is today's. The unit parks at the scanned-to UT while nothing is scheduled.
+- **Commitment (LSD-2).** The unit is re-derived from scratch on every rebuild, and the
+  first-fit search can change its pick on a small re-read of the station (a packed versus a
+  loaded reading): an earlier window that a re-read now admits would move the launch earlier,
+  possibly into the past, a smaller rev shift at the same k changes the cycle's content, and
+  a bounded-best pick can move either way. So each build publishes the launches its schedule
+  resolved (launch UT and rev shift d, `StationLaunchCommitment`, per mission, with the
+  relaunch spacing they were resolved under), and the next build keeps them in order, each
+  while it lies on the new schedule's anchor grid at or after the search start and the
+  locked station is within its tolerance at that (k, d) under the new reading (the strict
+  search's own admissibility rule; the other constraints are scored as the search scores
+  them, so a bounded-best launch stays one). The first one that is not is released with every
+  later one (each was spaced from the one before it), and the search runs from there. A
+  changed relaunch spacing (the player's loop period, a changed span) does not use the
+  commitment at all. One Verbose `station lock window: ... kept (committed by the previous
+  build)` line for a kept launch, `station lock commitment released: launch#i launchUT=...
+  d=...: <why>` for a release, `station lock commitment not used: ... relaunch spacing
+  changed` for a spacing change. Runtime only: every scenario load clears it
+  (`StationLaunchCommitment.ResetForLoad`), since a load starts another timeline. A launch is
+  never kept outside the station tolerance: a station that really moved in phase moves the
+  launch (or, off its orbit, cancels the loop, 5.8). With the first-fit search a launch still
+  admitted by every constraint can only move EARLIER on a re-read (or take another rev shift
+  at the same k), never later; a launch that moves later was released.
 - **Leftover.** Each scheduled launch stores the station's signed leftover in (-T/2, T/2]
   seconds (positive: the ghost reaches the meeting point after the live station passed
   it), what step 5's approach skew must absorb.
@@ -445,6 +477,21 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
 - **Rebuild signature.** `SL:<pid>=<class>@<bias to 0.1 s>` for an on-rails station
   (`StationLockMemo`, cached on its exact elements), `live` for a loaded one (its elements
   move with physics every frame), `G` gone, `nm` no meeting point, `-` no station.
+- **A forward jump keeps the station's phase (LSD-2).** `TimeJumpManager.ExecuteForwardJump`
+  (the loop's fast-forward to a launch, the Missions "Warp to...") puts loaded vessels on
+  rails, moves the clock and takes them off rails in one frame. With no FixedUpdate between,
+  a loaded vessel unpacked at its pre-jump position and velocity (`GoOffRails` and
+  `Part.ResumeVelocity` read `orbit.GetVel()`, decompiled) and re-derived its orbit from them
+  at the new UT, its phase set back by the jumped time modulo the period: the LSD-2 station
+  read `bias=-148.39s` after a jump of about 56071 s, from the loop start at 8953.09 to about
+  15 s before the launch (56071 mod 1997.25 is about 148 s), which moved the launch the jump had targeted (k=3 d=9 at
+  65039.35) to the next window (k=4 d=2 at 86588.77). The jump now runs the on-rails step
+  (`OrbitDriver.UpdateOrbit`, what one on-rails FixedUpdate does) for every loaded vessel in
+  OrbitDriver UPDATE mode whose periapsis clears the atmosphere (an airless body: the
+  surface) before taking it off rails; a landed vessel, and one whose orbit dips into the air
+  or the ground, keeps its place as before (its Keplerian place after the jump could be inside
+  the planet). A loaded station's token carries no bias, so that re-phase showed only at the
+  next pack (the warp), not at the jump.
 - **What it does not change.** Missions with no station, whose station does not match, or
   that meet two or more different vessels outside them, build exactly as before; the
   Missions window's display extraction (basis label, drift amber) has no live source and

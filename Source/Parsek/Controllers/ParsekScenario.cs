@@ -1173,6 +1173,9 @@ namespace Parsek
             // The looped station dock's loop-cancel transition memory is runtime only: a load
             // re-seeds it, so a load never posts a message for a state the save already had.
             StationLoopCancel.ResetForLoad();
+            // The looped station dock's launch commitment belongs to the timeline that resolved
+            // it; a load starts another.
+            StationLaunchCommitment.ResetForLoad();
             var sw = Stopwatch.StartNew();
             var ctx = new OnLoadContext(node, sw);
             ctx.Phase = "entry";

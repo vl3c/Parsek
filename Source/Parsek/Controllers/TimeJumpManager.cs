@@ -455,6 +455,12 @@ namespace Parsek
                 // (loaded and unloaded) by the delta so nothing catches up the jumped span.
                 ConverterJumpPolicy.Apply(t0, targetUT, "forward");
 
+                // Place each orbiting vessel where its orbit is at the new UT before it leaves
+                // the rails: no FixedUpdate runs between the jump and GoOffRails, so without this
+                // a loaded vessel unpacks at its pre-jump position and velocity and re-derives
+                // its orbit from them at the new UT, its phase set back by the jumped time.
+                PlaceOnRailsVesselsFromOrbit(onRailsVessels);
+
                 // Take vessels off rails
                 TakeVesselsOffRails(onRailsVessels);
 
@@ -607,6 +613,98 @@ namespace Parsek
                 string.Format(ic, "PutLoadedVesselsOnRails: {0} vessel(s) put on rails",
                     onRailsVessels.Count));
             return onRailsVessels;
+        }
+
+        /// <summary>
+        /// True when a vessel put on rails for a forward jump must be placed from its orbit at
+        /// the new UT before it goes off rails: an orbiting vessel (OrbitDriver UPDATE mode, the
+        /// mode GoOnRails sets unless the vessel is landed or splashed) whose periapsis clears
+        /// the atmosphere (an airless body: the surface), so its orbit holds across the jumped
+        /// span. A landed vessel (IDLE) keeps its place on the surface, and so does a vessel
+        /// whose orbit dips into the air or the ground: its Keplerian place after the jump could
+        /// be inside the planet, so it stays where it was, as before. Fails closed on a
+        /// non-finite periapsis or atmosphere depth. Pure.
+        /// </summary>
+        internal static bool ShouldPlaceFromOrbitAfterForwardJump(
+            OrbitDriver.UpdateMode mode, double periapsisAltitude,
+            bool bodyHasAtmosphere, double atmosphereDepth)
+        {
+            if (mode != OrbitDriver.UpdateMode.UPDATE)
+                return false;
+            if (double.IsNaN(periapsisAltitude) || double.IsInfinity(periapsisAltitude))
+                return false;
+            double floor = 0.0;
+            if (bodyHasAtmosphere)
+            {
+                if (double.IsNaN(atmosphereDepth) || double.IsInfinity(atmosphereDepth)
+                    || atmosphereDepth < 0.0)
+                    return false;
+                floor = atmosphereDepth;
+            }
+            return periapsisAltitude > floor;
+        }
+
+        /// <summary>
+        /// For every orbiting vessel of <paramref name="onRailsVessels"/>, runs the step one
+        /// on-rails FixedUpdate runs (<c>OrbitDriver.UpdateOrbit</c> in UPDATE mode: the orbit's
+        /// state at the current UT, the vessel moved there, the dominant body checked), so the
+        /// GoOffRails that follows in the same frame unpacks it on its orbit at the jumped-to UT.
+        /// GoOffRails takes the position from the transform and every part's velocity (and the
+        /// active vessel's frame velocity) from <c>orbit.GetVel()</c>, both of which this step
+        /// brings to the new UT; without it a loaded vessel unpacks at its pre-jump position and
+        /// velocity and its orbit is re-derived from them at the new UT, its phase set back by
+        /// the jumped time (todo LOOPED-DOCK-LIVE-STATION, LSD-2).
+        /// </summary>
+        private static void PlaceOnRailsVesselsFromOrbit(List<Vessel> onRailsVessels)
+        {
+            int placed = 0;
+            int kept = 0;
+            foreach (Vessel v in onRailsVessels)
+            {
+                if (v == null || v.orbitDriver == null || v.orbit == null)
+                {
+                    kept++;
+                    continue;
+                }
+                CelestialBody body = v.orbit.referenceBody;
+                bool hasAtmosphere = body != null && body.atmosphere;
+                double atmosphereDepth = body != null ? body.atmosphereDepth : double.NaN;
+                double periapsisAltitude = v.orbit.PeA;
+                if (!ShouldPlaceFromOrbitAfterForwardJump(
+                        v.orbitDriver.updateMode, periapsisAltitude, hasAtmosphere, atmosphereDepth))
+                {
+                    kept++;
+                    ParsekLog.Verbose(Tag,
+                        string.Format(ic,
+                            "Forward jump: kept pid={0} name={1} in place (orbit mode {2}, PeA={3:F0}m, " +
+                            "atmosphere top={4:F0}m)",
+                            v.persistentId, Recording.ResolveLocalizedName(v.vesselName),
+                            v.orbitDriver.updateMode, periapsisAltitude,
+                            hasAtmosphere ? atmosphereDepth : 0.0));
+                    continue;
+                }
+                try
+                {
+                    v.orbitDriver.UpdateOrbit();
+                    placed++;
+                    ParsekLog.Verbose(Tag,
+                        string.Format(ic,
+                            "Forward jump: placed pid={0} name={1} on its orbit at the new UT",
+                            v.persistentId, Recording.ResolveLocalizedName(v.vesselName)));
+                }
+                catch (Exception ex)
+                {
+                    kept++;
+                    ParsekLog.Warn(Tag,
+                        string.Format(ic,
+                            "Forward jump: failed to place pid={0} name={1} on its orbit: {2}",
+                            v.persistentId, Recording.ResolveLocalizedName(v.vesselName), ex.Message));
+                }
+            }
+            ParsekLog.Verbose(Tag,
+                string.Format(ic,
+                    "Forward jump: placed {0} on-rails vessel(s) on their orbits at the new UT, kept {1} in place",
+                    placed, kept));
         }
 
         /// <summary>
