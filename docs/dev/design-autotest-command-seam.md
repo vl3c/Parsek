@@ -5024,7 +5024,7 @@ rule (`label-arg-missing`, `label-arg-invalid`). `frames` is optional, ASCII dig
 (`DeferralBudget.FrameProbeSeconds`: 3000 frames at 10 fps), NOT `DEFERRED_SEAM_VERBS`. The
 applier arms `FrameCostProbe` (`Source/Parsek/Diagnostics/FrameCostProbe.cs`), records the
 `GC.CollectionCount(0)` start and logs `frameprobe armed label= frames= frame=`. Each polled
-frame after that adds one sample: `Time.unscaledDeltaTime` in ms,
+frame after that, the first one discarded (see "Stock-cost timers" below), adds one sample: `Time.unscaledDeltaTime` in ms,
 `GhostMapPresence.RegisteredGhostMapVesselCount`, the engine ghost state count (MemoryProbe's
 `ReadGhostStateCount`: FLIGHT engine, Space Center playback, else `-1`) and the frame's timed
 sections, which `FrameCostProbe.TakeFrame` copies and zeroes. Three sections are timed, each
@@ -5042,7 +5042,7 @@ frameMsP95= frameMsMax= ghostMapVesselsMax= ghostStatesMax= presenceMsAvg= prese
 directorMsAvg= directorMsMax= placementMsAvg= placementMsMax= gcGen0= iconDriveMsAvg=
 iconDriveMsMax= iconDriveCallsAvg= orbitLineMsAvg= orbitLineMsMax= orbitLineCallsAvg=
 orbitArcMsAvg= orbitArcMsMax= orbitArcCallsAvg= vesselPatchesMsAvg= vesselPatchesMsMax=
-vesselPatchesCallsAvg= probedMsAvg=`
+vesselPatchesCallsAvg= probedMsAvg= stk...= stkEntryGhostMsAvg= stkEntryAllMsAvg= stkTimers=`
 (`TestCommandFrameProbe.LineKeys`; the keys after `gcGen0` were appended 2026-12-10, todo
 MAP-ICON-FRAME-COST, so a reader keyed on the old ones still matches). A pass's average and
 maximum are over the frames that entered it; a section never entered prints `n/a`, so a build
@@ -5059,8 +5059,49 @@ over EVERY sampled frame, since a physics-tick patch runs zero, one or two times
 Every section is SELF time: a section timed inside another (an icon drive stock runs while the
 presence drive builds a map vessel) is charged to the inner one only, so the sections of a
 frame add up without counting time twice, and `probedMsAvg` is their sum averaged over every
-sampled frame; `frameMsAvg - probedMsAvg` is the time outside every timed Parsek body. OK
-payload: the same keys and values. ERROR `frameprobe-timeout` when the budget expires before
+sampled frame; `frameMsAvg - probedMsAvg` is the time outside every timed Parsek body.
+
+**Stock-cost timers** (appended 2026-12-10, todo MAP-ICON-FRAME-COST third round). The arm
+also puts Harmony timing patches on fifteen WHOLE stock methods
+(`Source/Parsek/Diagnostics/StockCostTimers.cs`, accumulator `StockCostProbe.cs`), and the
+window's close takes them off, so outside a window stock runs its original methods at zero
+cost. The patching costs the arm frame a hitch, so the first polled frame after the arm is
+discarded (its sample, its timed sections and its stock totals) and the window starts on the
+frame after it. The patches are NOT a `[HarmonyPatch]` class (the startup sweep would apply
+them); they use Parsek's own Harmony id (`ParsekHarmony.HarmonyId`) and come off with
+`Harmony.Unpatch(original, patchMethod)`, which removes exactly the patch whose method is the
+given one, so Parsek's static patches on the same methods (`GhostOrbitLinePatch`,
+`GhostOrbitArcPatch`, `GhostOrbitIconDrivePatch`) stay; never `UnpatchAll`. The shared prefix
+runs first (`Priority.First`) and each postfix last (`Priority.Last`), so a timed call includes
+every other patch on the method. One Info line each when they go on and off:
+`frameprobe stock timers on label=<l> patched=<n>/15 failed=<k> [<method>:<reason>, ...] ms=`
+and `frameprobe stock timers off unpatched=<n> failed=<k> ms=`. The times are INCLUSIVE (the
+whole method, Parsek's patch bodies on it and any timed stock method it calls included), so
+they are never added to `probedMsAvg`. Each call adds to the `All` bucket (every instance,
+body orbit renderers and nodes included) and, when its vessel is a ghost map vessel
+(`GhostMapPresence.IsGhostMapVessel`, through the renderer's, driver's, node's
+`mapObject.vessel` or precalculate's vessel), to the `Ghost` bucket. Per-vessel methods print
+`stk<Name>GhostMsAvg= stk<Name>GhostCallsAvg= stk<Name>AllMsAvg= stk<Name>AllCallsAvg=`, the
+once-a-frame singletons only the two `All` keys, all averaged over every sampled frame (ms 3
+decimals, calls 1); a method whose patch did not go on prints `n/a`. The methods, in line
+order: the seven Unity entry points, never nested in each other, `OrbitRenderer`
+(`OrbitRendererBase.LateUpdate()`), `VesselUpdate` / `VesselLateUpdate` / `VesselFixedUpdate`
+(`Vessel.Update()` / `LateUpdate()` / `FixedUpdate()`), `PrecalcFixed`
+(`VesselPrecalculate.FixedUpdate()`, which is `MainPhysics(true)`), `PrecalcUpdate`
+(`VesselPrecalculate.Update()`), `OrbitDriverFixed` (`OrbitDriver.FixedUpdate()`); four parts
+of them, `DrawOrbit` (`OrbitRenderer.DrawOrbit(DrawMode)`, inside `OrbitRenderer`),
+`UpdateSpline` (`OrbitRendererBase.UpdateSpline()`, inside `DrawOrbit`), `NodeUpdate`
+(`MapNode.NodeUpdate()`, the icon update, inside `OrbitRenderer`'s node draw) and
+`UpdateFromParams` (`OrbitDriver.updateFromParameters(bool)`, inside `PrecalcFixed` or
+`OrbitDriverFixed`, and Parsek's presence drive); and four singletons, `MapUpdate`
+(`MapView.UpdateMap(bool)`), `MapNodeSpread` (`MapNode.MoveAwayFromEachOthers()`),
+`FloatingOrigin` (`FloatingOrigin.FixedUpdate()`) and `CanvasUpdate`
+(`UnityEngine.UI.CanvasUpdateRegistry.PerformUpdate()`, every UI layout and graphic rebuild).
+`stkEntryGhostMsAvg` / `stkEntryAllMsAvg` add the seven entry timers that were on (`n/a` when none
+was on) and `stkTimers` counts the timers that went on. The timers' own cost (two
+timestamp reads, the Harmony wrapper and one set lookup per call; the `stk*AllCallsAvg` keys say
+how many calls) lands in the window's frame time, so compare frame times between windows that
+both ran them. OK payload: the same keys and values. ERROR `frameprobe-timeout` when the budget expires before
 the window fills (a full window on the expiry frame is still OK). The disarm also runs from the
 addon's two-phase clear, so a completion that throws never leaves the timers armed.
 
@@ -5068,7 +5109,9 @@ addon's two-phase clear, so a completion that throws never leaves the timers arm
 `recording`; the frames refusal maps to `driver-arg`. hlib mirrors the verb, the frames key and
 range, the reasons and the line keys (`FrameProbeSourceSyncTests`); the run index reads the line
 as its `frame` fact. Pure half `TestCommandFrameProbe` (with `FrameProbeSamples`); applier
-`ParsekTestCommandAddon.FrameProbe.cs`; xUnit `TestCommandFrameProbeTests`. Lane
+`ParsekTestCommandAddon.FrameProbe.cs`; xUnit `TestCommandFrameProbeTests`,
+`StockCostProbeTests` (the stock timers: accumulator, fold, key table, every target resolved
+against the referenced game DLL, the never-`UnpatchAll` source rule). Lane
 `GUI-9-playback-toggle-map-scope` (`all-on` and `all-off`, required by label and frame count
 only).
 

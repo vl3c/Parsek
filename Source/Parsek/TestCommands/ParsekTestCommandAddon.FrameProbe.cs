@@ -12,9 +12,12 @@ namespace Parsek.TestCommands
     /// time, ghost map vessels, engine ghost states and the frame's timed sections), and logs
     /// the one <c>frameprobe</c> line.
     ///
-    /// <para>The first sample is taken on the frame after the arm, so every sample spans one
-    /// whole frame of the timed passes. A frame the seam does not poll (a scene settle)
-    /// folds its timed sections into the next sample.</para>
+    /// <para>The arm also puts the stock-cost timing patches on (<see cref="StockCostTimers"/>),
+    /// which costs the arm frame a hitch, so the first polled frame after the arm is discarded
+    /// (its sample and its timed sections) and the window's samples start on the frame after
+    /// it; every sample spans one whole frame of the timed passes. A frame the seam does not
+    /// poll (a scene settle) folds its timed sections into the next sample. The close takes
+    /// the timing patches off again.</para>
     ///
     /// <para>NON-MUTATING: it reads frame time, counts and timers; it writes nothing a save
     /// captures.</para>
@@ -30,6 +33,8 @@ namespace Parsek.TestCommands
         private int frameProbeGcStart;
         private readonly double[] frameProbeSectionMs = new double[FrameCostProbe.SectionCount];
         private readonly int[] frameProbeSectionCalls = new int[FrameCostProbe.SectionCount];
+        // The first poll after the arm is discarded: it carries the timing patches' hitch.
+        private bool frameProbeDiscardPending;
 
         private void FrameProbeImpl(ParsedCommand cmd)
         {
@@ -47,6 +52,8 @@ namespace Parsek.TestCommands
             frameProbeLabel = label;
             frameProbeFrames = frames;
             frameProbeSamples = new FrameProbeSamples(frames);
+            InstallStockCostTimers(label);
+            frameProbeDiscardPending = true;
             frameProbeGcStart = GC.CollectionCount(0);
             FrameCostProbe.Arm();
             ParsekLog.Info(Tag, $"frameprobe armed label={label} frames={frames} frame={Time.frameCount}");
@@ -56,7 +63,16 @@ namespace Parsek.TestCommands
         private void TryCompleteFrameProbe(double now)
         {
             FrameProbeSamples samples = frameProbeSamples;
-            if (samples != null && samples.Count < frameProbeFrames)
+            if (samples != null && frameProbeDiscardPending)
+            {
+                // The arm frame's hitch (the timing patches going on) lands in this frame's
+                // delta: drop it and every timed section and stock total up to now.
+                frameProbeDiscardPending = false;
+                FrameCostProbe.TakeFrame(frameProbeSectionMs, frameProbeSectionCalls);
+                StockCostProbe.ClearTotals();
+                frameProbeGcStart = GC.CollectionCount(0);
+            }
+            else if (samples != null && samples.Count < frameProbeFrames)
             {
                 FrameCostProbe.TakeFrame(frameProbeSectionMs, frameProbeSectionCalls);
                 samples.Add(Time.unscaledDeltaTime * 1000.0,
@@ -77,6 +93,7 @@ namespace Parsek.TestCommands
             string label = frameProbeLabel;
             int frames = frameProbeFrames;
             int gcStart = frameProbeGcStart;
+            StockCostTotals stockTotals = StockCostProbe.Snapshot();
             ClearTwoPhase(); // also closes the window (ResetFrameProbeState)
 
             CultureInfo ic = CultureInfo.InvariantCulture;
@@ -90,9 +107,11 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            FrameProbeSummary summary = samples.Summarize();
+            TestCommandFrameProbe.ApplyStockTotals(summary, stockTotals, summary.Frames);
             List<KeyValuePair<string, string>> fields = TestCommandFrameProbe.BuildFields(
                 label, frames, HighLogic.LoadedScene.ToString(), MapView.MapIsEnabled,
-                samples.Summarize(), GC.CollectionCount(0) - gcStart);
+                summary, GC.CollectionCount(0) - gcStart);
             ParsekLog.Info(Tag, TestCommandFrameProbe.FormatLine(fields));
             EmitExecutedTerminal(id, seq, verb, "OK", fields, null, dequeueHead: true);
         }
@@ -102,9 +121,48 @@ namespace Parsek.TestCommands
         private void ResetFrameProbeState()
         {
             FrameCostProbe.Disarm();
+            RemoveStockCostTimers();
             frameProbeSamples = null;
             frameProbeLabel = null;
             frameProbeFrames = 0;
+            frameProbeDiscardPending = false;
+        }
+
+        // Puts the stock-cost timing patches on for the window and logs one Info line.
+        private static void InstallStockCostTimers(string label)
+        {
+            var failed = new List<string>();
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            int on = StockCostTimers.Install(failed);
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0
+                / System.Diagnostics.Stopwatch.Frequency;
+            ParsekLog.Info(Tag, "frameprobe stock timers on label=" + label
+                + " patched=" + on.ToString(CultureInfo.InvariantCulture)
+                + "/" + StockCostProbe.TimerCount.ToString(CultureInfo.InvariantCulture)
+                + " failed=" + failed.Count.ToString(CultureInfo.InvariantCulture)
+                + (failed.Count > 0 ? " [" + string.Join(", ", failed.ToArray()) + "]" : string.Empty)
+                + " ms=" + ms.ToString("F1", CultureInfo.InvariantCulture));
+        }
+
+        // Takes the stock-cost timing patches off (a no-op when none is on) and logs one Info
+        // line when it took any off.
+        private static void RemoveStockCostTimers()
+        {
+            if (!StockCostTimers.Installed)
+            {
+                StockCostProbe.Disarm();
+                return;
+            }
+            var failed = new List<string>();
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            int off = StockCostTimers.Remove(failed);
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0
+                / System.Diagnostics.Stopwatch.Frequency;
+            ParsekLog.Info(Tag, "frameprobe stock timers off unpatched="
+                + off.ToString(CultureInfo.InvariantCulture)
+                + " failed=" + failed.Count.ToString(CultureInfo.InvariantCulture)
+                + (failed.Count > 0 ? " [" + string.Join(", ", failed.ToArray()) + "]" : string.Empty)
+                + " ms=" + ms.ToString("F1", CultureInfo.InvariantCulture));
         }
     }
 }

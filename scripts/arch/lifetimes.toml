@@ -1037,6 +1037,18 @@ name = "Parsek.FrameCostProbe"
 default = "scoped"
 reason = "map icons step 12: armed by one FrameProbe seam step for its window and disarmed with the per-frame accumulators cleared at its completion, its timeout and the addon's two-phase clear (ParsekTestCommandAddon.ResetFrameProbeState); between windows Armed is false and the accumulators are zero"
 
+[[type]]
+name = "Parsek.StockCostProbe"
+default = "scoped"
+reason = "todo MAP-ICON-FRAME-COST third round: armed by one FrameProbe seam step for its window (StockCostTimers.Install) and disarmed with its totals and timer-on flags cleared at the window's close (StockCostTimers.Remove from ParsekTestCommandAddon.ResetFrameProbeState, which the addon's two-phase clear runs); between windows Armed is false and every total is zero"
+
+[[type]]
+name = "Parsek.StockCostTimers"
+default = "scoped"
+reason = "todo MAP-ICON-FRAME-COST third round: the stock timing patches are put on at a FrameProbe window's arm and every one is taken off at its close (Remove, from ParsekTestCommandAddon.ResetFrameProbeState), so between windows the applied list is empty"
+[type.fields]
+harmony = "process: the Harmony handle under Parsek's own id, created once on the first window and reused; it holds no patch between windows"
+
 
 [[type]]
 name = "Parsek.Patches.GhostOrbitLinePatch"

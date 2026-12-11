@@ -202,8 +202,8 @@ namespace Parsek.Tests
                     + "iconDriveMsAvg=n/a iconDriveMsMax=n/a iconDriveCallsAvg=n/a orbitLineMsAvg=n/a "
                     + "orbitLineMsMax=n/a orbitLineCallsAvg=n/a orbitArcMsAvg=n/a orbitArcMsMax=n/a "
                     + "orbitArcCallsAvg=n/a vesselPatchesMsAvg=n/a vesselPatchesMsMax=n/a "
-                    + "vesselPatchesCallsAvg=n/a probedMsAvg=2.500",
-                    line);
+                    + "vesselPatchesCallsAvg=n/a probedMsAvg=2.500 stkOrbitRendererGhostMsAvg=n/a ",
+                    line.Substring(0, line.IndexOf("stkOrbitRendererGhostCallsAvg=", System.StringComparison.Ordinal)));
             }
             finally
             {
@@ -222,7 +222,9 @@ namespace Parsek.Tests
                 + "placementMsMax=n/a gcGen0=0 iconDriveMsAvg=n/a iconDriveMsMax=n/a iconDriveCallsAvg=n/a "
                 + "orbitLineMsAvg=n/a orbitLineMsMax=n/a orbitLineCallsAvg=n/a orbitArcMsAvg=n/a "
                 + "orbitArcMsMax=n/a orbitArcCallsAvg=n/a vesselPatchesMsAvg=n/a vesselPatchesMsMax=n/a "
-                + "vesselPatchesCallsAvg=n/a probedMsAvg=n/a", line);
+                + "vesselPatchesCallsAvg=n/a probedMsAvg=n/a stkOrbitRendererGhostMsAvg=n/a ",
+                line.Substring(0, line.IndexOf("stkOrbitRendererGhostCallsAvg=", System.StringComparison.Ordinal)));
+            Assert.EndsWith(" stkEntryGhostMsAvg=n/a stkEntryAllMsAvg=n/a stkTimers=0", line);
         }
 
         [Fact]
@@ -320,7 +322,7 @@ namespace Parsek.Tests
                 TestCommandFrameProbe.BuildFields("all-on", 4, "FLIGHT", true, s, 1));
             Assert.Contains(" iconDriveMsAvg=1.500 iconDriveMsMax=4.000 iconDriveCallsAvg=243.0 ", line);
             Assert.Contains(" orbitArcMsAvg=n/a orbitArcMsMax=n/a orbitArcCallsAvg=n/a ", line);
-            Assert.EndsWith(" vesselPatchesMsAvg=0.200 vesselPatchesMsMax=0.800 vesselPatchesCallsAvg=1.0 probedMsAvg=3.200", line);
+            Assert.Contains(" vesselPatchesMsAvg=0.200 vesselPatchesMsMax=0.800 vesselPatchesCallsAvg=1.0 probedMsAvg=3.200 ", line);
         }
 
         [Fact]

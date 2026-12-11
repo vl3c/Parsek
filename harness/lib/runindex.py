@@ -262,13 +262,42 @@ HEALTH_FACTS: Tuple[HealthFact, ...] = (
                 "iconDriveMsMax", "iconDriveCallsAvg", "orbitLineMsAvg", "orbitLineMsMax",
                 "orbitLineCallsAvg", "orbitArcMsAvg", "orbitArcMsMax", "orbitArcCallsAvg",
                 "vesselPatchesMsAvg", "vesselPatchesMsMax", "vesselPatchesCallsAvg",
-                "probedMsAvg"),
+                "probedMsAvg",
+                "stkOrbitRendererGhostMsAvg", "stkOrbitRendererGhostCallsAvg", "stkOrbitRendererAllMsAvg",
+                "stkOrbitRendererAllCallsAvg", "stkVesselUpdateGhostMsAvg", "stkVesselUpdateGhostCallsAvg",
+                "stkVesselUpdateAllMsAvg", "stkVesselUpdateAllCallsAvg", "stkVesselLateUpdateGhostMsAvg",
+                "stkVesselLateUpdateGhostCallsAvg", "stkVesselLateUpdateAllMsAvg", "stkVesselLateUpdateAllCallsAvg",
+                "stkVesselFixedUpdateGhostMsAvg", "stkVesselFixedUpdateGhostCallsAvg", "stkVesselFixedUpdateAllMsAvg",
+                "stkVesselFixedUpdateAllCallsAvg", "stkPrecalcFixedGhostMsAvg", "stkPrecalcFixedGhostCallsAvg",
+                "stkPrecalcFixedAllMsAvg", "stkPrecalcFixedAllCallsAvg", "stkPrecalcUpdateGhostMsAvg",
+                "stkPrecalcUpdateGhostCallsAvg", "stkPrecalcUpdateAllMsAvg", "stkPrecalcUpdateAllCallsAvg",
+                "stkOrbitDriverFixedGhostMsAvg", "stkOrbitDriverFixedGhostCallsAvg", "stkOrbitDriverFixedAllMsAvg",
+                "stkOrbitDriverFixedAllCallsAvg", "stkDrawOrbitGhostMsAvg", "stkDrawOrbitGhostCallsAvg",
+                "stkDrawOrbitAllMsAvg", "stkDrawOrbitAllCallsAvg", "stkUpdateSplineGhostMsAvg",
+                "stkUpdateSplineGhostCallsAvg", "stkUpdateSplineAllMsAvg", "stkUpdateSplineAllCallsAvg",
+                "stkNodeUpdateGhostMsAvg", "stkNodeUpdateGhostCallsAvg", "stkNodeUpdateAllMsAvg",
+                "stkNodeUpdateAllCallsAvg", "stkUpdateFromParamsGhostMsAvg", "stkUpdateFromParamsGhostCallsAvg",
+                "stkUpdateFromParamsAllMsAvg", "stkUpdateFromParamsAllCallsAvg", "stkMapUpdateAllMsAvg",
+                "stkMapUpdateAllCallsAvg", "stkMapNodeSpreadAllMsAvg", "stkMapNodeSpreadAllCallsAvg",
+                "stkFloatingOriginAllMsAvg", "stkFloatingOriginAllCallsAvg", "stkCanvasUpdateAllMsAvg",
+                "stkCanvasUpdateAllCallsAvg", "stkEntryGhostMsAvg", "stkEntryAllMsAvg",
+                "stkTimers"),
                {"0": "all-on", "1": "600", "2": "FLIGHT", "3": "True", "4": "24.875",
                 "5": "16.500", "6": "33.250", "7": "40.125", "8": "243", "9": "12",
                 "10": "0.500", "11": "0.750", "12": "2.000", "13": "2.500", "14": "n/a",
                 "15": "n/a", "16": "3", "17": "1.250", "18": "2.000", "19": "486.0",
                 "20": "3.500", "21": "4.250", "22": "250.0", "23": "0.750", "24": "1.000",
-                "25": "120.5", "26": "0.125", "27": "0.250", "28": "980.0", "29": "8.375"},
+                "25": "120.5", "26": "0.125", "27": "0.250", "28": "980.0", "29": "8.375",
+                "30": "0.500", "31": "243.0", "32": "0.500", "33": "243.0", "34": "0.500", "35": "243.0",
+                "36": "0.500", "37": "243.0", "38": "0.500", "39": "243.0", "40": "0.500", "41": "243.0",
+                "42": "0.500", "43": "243.0", "44": "0.500", "45": "243.0", "46": "0.500", "47": "243.0",
+                "48": "0.500", "49": "243.0", "50": "0.500", "51": "243.0", "52": "0.500", "53": "243.0",
+                "54": "0.500", "55": "243.0", "56": "0.500", "57": "243.0", "58": "0.500", "59": "243.0",
+                "60": "0.500", "61": "243.0", "62": "0.500", "63": "243.0", "64": "0.500", "65": "243.0",
+                "66": "0.500", "67": "243.0", "68": "0.500", "69": "243.0", "70": "0.500", "71": "243.0",
+                "72": "0.500", "73": "243.0", "74": "0.500", "75": "243.0", "76": "0.500", "77": "243.0",
+                "78": "0.500", "79": "243.0", "80": "0.500", "81": "243.0", "82": "0.500", "83": "0.500",
+                "84": "15"},
                ("all-on", "600", "16.500", "33.250", "243"),
                ("Source/Parsek/TestCommands/ParsekTestCommandAddon.FrameProbe.cs",
                 r'ParsekLog\.Info\(Tag,\s*TestCommandFrameProbe\.FormatLine\('),
@@ -281,7 +310,36 @@ HEALTH_FACTS: Tuple[HealthFact, ...] = (
                          "iconDriveMsMax={18} iconDriveCallsAvg={19} orbitLineMsAvg={20} "
                          "orbitLineMsMax={21} orbitLineCallsAvg={22} orbitArcMsAvg={23} "
                          "orbitArcMsMax={24} orbitArcCallsAvg={25} vesselPatchesMsAvg={26} "
-                         "vesselPatchesMsMax={27} vesselPatchesCallsAvg={28} probedMsAvg={29}"),
+                         "vesselPatchesMsMax={27} vesselPatchesCallsAvg={28} probedMsAvg={29} "
+                         "stkOrbitRendererGhostMsAvg={30} stkOrbitRendererGhostCallsAvg={31} "
+                         "stkOrbitRendererAllMsAvg={32} stkOrbitRendererAllCallsAvg={33} "
+                         "stkVesselUpdateGhostMsAvg={34} stkVesselUpdateGhostCallsAvg={35} "
+                         "stkVesselUpdateAllMsAvg={36} stkVesselUpdateAllCallsAvg={37} "
+                         "stkVesselLateUpdateGhostMsAvg={38} "
+                         "stkVesselLateUpdateGhostCallsAvg={39} stkVesselLateUpdateAllMsAvg={40} "
+                         "stkVesselLateUpdateAllCallsAvg={41} stkVesselFixedUpdateGhostMsAvg={42} "
+                         "stkVesselFixedUpdateGhostCallsAvg={43} "
+                         "stkVesselFixedUpdateAllMsAvg={44} stkVesselFixedUpdateAllCallsAvg={45} "
+                         "stkPrecalcFixedGhostMsAvg={46} stkPrecalcFixedGhostCallsAvg={47} "
+                         "stkPrecalcFixedAllMsAvg={48} stkPrecalcFixedAllCallsAvg={49} "
+                         "stkPrecalcUpdateGhostMsAvg={50} stkPrecalcUpdateGhostCallsAvg={51} "
+                         "stkPrecalcUpdateAllMsAvg={52} stkPrecalcUpdateAllCallsAvg={53} "
+                         "stkOrbitDriverFixedGhostMsAvg={54} "
+                         "stkOrbitDriverFixedGhostCallsAvg={55} stkOrbitDriverFixedAllMsAvg={56} "
+                         "stkOrbitDriverFixedAllCallsAvg={57} stkDrawOrbitGhostMsAvg={58} "
+                         "stkDrawOrbitGhostCallsAvg={59} stkDrawOrbitAllMsAvg={60} "
+                         "stkDrawOrbitAllCallsAvg={61} stkUpdateSplineGhostMsAvg={62} "
+                         "stkUpdateSplineGhostCallsAvg={63} stkUpdateSplineAllMsAvg={64} "
+                         "stkUpdateSplineAllCallsAvg={65} stkNodeUpdateGhostMsAvg={66} "
+                         "stkNodeUpdateGhostCallsAvg={67} stkNodeUpdateAllMsAvg={68} "
+                         "stkNodeUpdateAllCallsAvg={69} stkUpdateFromParamsGhostMsAvg={70} "
+                         "stkUpdateFromParamsGhostCallsAvg={71} stkUpdateFromParamsAllMsAvg={72} "
+                         "stkUpdateFromParamsAllCallsAvg={73} stkMapUpdateAllMsAvg={74} "
+                         "stkMapUpdateAllCallsAvg={75} stkMapNodeSpreadAllMsAvg={76} "
+                         "stkMapNodeSpreadAllCallsAvg={77} stkFloatingOriginAllMsAvg={78} "
+                         "stkFloatingOriginAllCallsAvg={79} stkCanvasUpdateAllMsAvg={80} "
+                         "stkCanvasUpdateAllCallsAvg={81} stkEntryGhostMsAvg={82} "
+                         "stkEntryAllMsAvg={83} stkTimers={84}"),
                tag_decl=("Source/Parsek/TestCommands/ParsekTestCommandAddon.cs",
                          'private const string Tag = "TestCommands";')),
 )
