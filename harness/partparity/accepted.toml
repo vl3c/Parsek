@@ -395,8 +395,8 @@ profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
 noisy = true
-kind = "defect"
-reason = "the deployed claw ends 3.7 mm short of the real pose; outline colour lines 391 to 968 px run to run"
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): the deployed claw ends 3.7 mm short of the real pose; outline colour lines 391 to 968 px run to run"
 todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
 
 [[accepted]]
@@ -404,8 +404,8 @@ case = "highgainantenna5.v2--default--deployed--7003b5f3"
 profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
-kind = "defect"
-reason = "the deployed dish ends 6.3 mm off the real pose; a stable colour difference of about 775 px"
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): the deployed dish ends 6.3 mm off the real pose; a stable colour difference of about 775 px"
 todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
 
 [[accepted]]
@@ -413,8 +413,8 @@ case = "restock-materialbay-radial-1--truss--deployed--aafcccf5"
 profile = "modded-compat"
 view = "*"
 measure = "color-blob"
-kind = "defect"
-reason = "a stable colour difference of about 1765 px on the open bay"
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): a stable colour difference of about 1765 px on the open bay"
 todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
 
 [[accepted]]
@@ -422,8 +422,8 @@ case = "science.module--default--deployed--34dba38a"
 profile = "modded-compat"
 view = "*"
 measure = "color-blob"
-kind = "defect"
-reason = "a stable colour difference of about 1240 px on the open module"
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): a stable colour difference of about 1240 px on the open module"
 todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
 
 [[accepted]]
