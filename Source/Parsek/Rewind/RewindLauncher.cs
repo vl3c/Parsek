@@ -715,6 +715,8 @@ namespace Parsek
             {
                 // Only a compressed save raises this, before any temp file is written. One
                 // message per click: this method runs once per click and nothing retries it.
+                // No load follows: a capture held now would reach the next restored-world load.
+                PreRewindWorldCapture.Drop("rewind save damaged");
                 ResetRewindFlags();
 
                 DeleteTemporaryRewindSaveCopy(tempCopyName);
@@ -729,6 +731,10 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                // The capture taken before LoadGame belongs to a load that will not happen; left
+                // held, a later Discard Re-fly would add its vessels to it and keep these stale
+                // clusters and crew (PreRewindWorldCapture.InstallVessels keeps an unconsumed one).
+                PreRewindWorldCapture.Drop("rewind load threw");
                 ResetRewindFlags();
 
                 DeleteTemporaryRewindSaveCopy(tempCopyName);

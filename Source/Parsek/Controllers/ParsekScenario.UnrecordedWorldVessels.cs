@@ -316,13 +316,13 @@ namespace Parsek
                         context, flightState != null, landingUT.ToString("R", CultureInfo.InvariantCulture)));
                     return 0;
                 }
-                List<ProtoVessel> protoVessels = flightState.protoVessels;
                 Func<uint, string, bool> isRecorded = BuildLiveRecordedPredicate();
-                int departed = ApplyUnrecordedDepartures(
-                    protoVessels, landingUT, excludedPids, isRecorded, liveWorld, context);
-                int copied = ApplyUnrecordedCopies(
-                    flightState, landingUT, excludedPids, isRecorded, liveWorld, context);
-                return departed + copied;
+                return RunUnrecordedWorldHalves(
+                    () => ApplyUnrecordedDepartures(
+                        flightState.protoVessels, landingUT, excludedPids, isRecorded, liveWorld, context),
+                    () => ApplyUnrecordedCopies(
+                        flightState, landingUT, excludedPids, isRecorded, liveWorld, context),
+                    context);
             }
             catch (Exception ex)
             {
@@ -330,6 +330,35 @@ namespace Parsek
                     + ") threw (non-fatal): " + ex.GetType().Name + ": " + ex.Message);
                 return 0;
             }
+        }
+
+        /// <summary>
+        /// Runs the two halves of the unrecorded-vessel pass, the departures (remove or hold) and
+        /// then the copies, each under its own guard: a throw in one is logged with its own Warn
+        /// and the other still runs. Returns the vessels the two halves changed.
+        /// </summary>
+        internal static int RunUnrecordedWorldHalves(Func<int> departures, Func<int> copies, string context)
+        {
+            int departed = 0, copied = 0;
+            try
+            {
+                departed = departures != null ? departures() : 0;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(UnrecordedWorldVessels.Tag, "Restored-world unrecorded departures (" + context
+                    + ") threw (non-fatal): " + ex.GetType().Name + ": " + ex.Message + "; the copies still run");
+            }
+            try
+            {
+                copied = copies != null ? copies() : 0;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(UnrecordedWorldVessels.Tag, "Restored-world unrecorded copies (" + context
+                    + ") threw (non-fatal): " + ex.GetType().Name + ": " + ex.Message);
+            }
+            return departed + copied;
         }
 
         private static int ApplyUnrecordedDepartures(
