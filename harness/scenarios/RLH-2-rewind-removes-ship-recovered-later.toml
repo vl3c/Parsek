@@ -70,8 +70,8 @@ id = "RLH-2-rewind-removes-ship-recovered-later"
 # nightly on stock-minimal until measured (expected ~6 min wall). (9) flight_efficiency.py
 # after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-11, flown once, not yet green (tag `pending-flight`). Flight 1
-# `2026-12-11_0955` / `_0958_a2` INVALID: KscMarkerRecover of V refused
+# STATUS: LIVE-PROVEN 2026-12-11 on its second flight, `2026-12-11_1004` PASS attempt 1
+# (wall 211 s). Flight 1 `2026-12-11_0955` / `_0958_a2` INVALID: KscMarkerRecover of V refused
 # `kscrecover-vessel-not-found` after press 1, because V's 1-point recording was in replay
 # scope and the rewind strip removed V (`via holder-replays`); V now records 10 s at 1x.
 # =====================================================================================
@@ -80,7 +80,7 @@ description = "Restored-world stale-world pass on a plain rewind: on fresh-sandb
 instanceProfile = "stock-minimal"
 tags = ["RLH-2", "rewind", "rewind-to-launch", "warp-to-time", "timeline", "recover",
         "ksc-marker", "restored-world-reconcile", "stale-world", "sandbox", "editor-route",
-        "ui-action", "timeline-ops", "pending-flight"]
+        "ui-action", "timeline-ops"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
