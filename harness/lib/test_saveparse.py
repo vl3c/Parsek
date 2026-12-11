@@ -2547,6 +2547,45 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "fd29c89536564f31bccec5c8e3f0fbc9"],
             "schemaGeneration": 4,
         },
+        # --- THE RELATIVE-MODE STATION DOCK HARVEST -----------------------
+        # PROVENANCE: `BDOCK-1-station-interceptor` run `2026-12-11_0540` (PASS
+        # attempt 1, MISSION-OK) on a DLL built from claude/project-thread-9scy1x
+        # 480d2ab17, harvested from the run's own snapshot with
+        # tools/harvest_bdock_station.py --keep-parsek. The interceptor docks to
+        # the orbiting Station (pid 3620499050) and undocks, recorded with the
+        # Relative-mode foreign anchor on the Station.
+        "bdock-relative-recorded": {
+            "trees": 2, "committedTrees": 2, "recordings": 22,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 10, "Orbiting": 5, "Landed": 2,
+                               "Docked": 1},
+            "branchPoints": {"JointBreak": 10, "Dock": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 85,
+            "recordingIds": ["0d091ed1c07040aaa3526be49b73a662",
+                             "0f8785cf88b243c19926960b837600e3",
+                             "12117c8ce1cb4604b2f33ee7a7fa6e49",
+                             "3eb7dfd9187f47879a19c973d8601af6",
+                             "405243428fee47979f253a0ec4f881e9",
+                             "4eab87ab857a48c48b9636e122249f4e",
+                             "58843aab1d2840c8be688ad14fa88e58",
+                             "61014d52286c4abc86cb25a4cd01e3b9",
+                             "695d66fd5d5e4c3688f2182f75863df9",
+                             "7f40e4ac52c54d93b332e0fd0db9bc5a",
+                             "824f7497dd4e4f20b65de63c211f1fd7",
+                             "8ad0b206f6814605a51d3f98cdf12802",
+                             "8f68a773d6764c16b423bee10e9410c8",
+                             "913d13133c314280bc877d2252335660",
+                             "96a48691922340efaff9cd33c9d0463a",
+                             "9e845284983e4482b784e16f565cd7a3",
+                             "b6889ce382174c64a5561da977379347",
+                             "bad23dd253c74990965188498a2bd633",
+                             "be48cb1e00854ae99cb77045cd996d56",
+                             "de0a6f3aae1f4aefbb14d60fa6be0c1b",
+                             "e691c607787d4115964decf6afce4695",
+                             "f7250fcdf9c74f1690f83fff0fcf7929"],
+            "schemaGeneration": 4,
+        },
         # --- THE CAREER-LEDGER STRICT SUBJECT ----------------------------
         # PROVENANCE, and it is a two-step one rather than a harvest: harness run
         # `2026-08-19_2130_L3-career-science-recover` (PASS attempt 1, MISSION-OK
