@@ -326,7 +326,7 @@ profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
 noisy = true
-kind = "defect"
+kind = "accepted"
 reason = "the RE-I2's look-at struts settle at another roll each spawn, as the KE-1's do; colour only, 96 px on side-a"
 todo = "PARTPARITY-KE1-STRUT-ROLL"
 
@@ -336,7 +336,7 @@ profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
 noisy = true
-kind = "defect"
+kind = "accepted"
 reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
 todo = "PARTPARITY-KE1-STRUT-ROLL"
 
@@ -346,7 +346,7 @@ profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
 noisy = true
-kind = "defect"
+kind = "accepted"
 reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
 todo = "PARTPARITY-KE1-STRUT-ROLL"
 
@@ -356,7 +356,7 @@ profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
 noisy = true
-kind = "defect"
+kind = "accepted"
 reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
 todo = "PARTPARITY-KE1-STRUT-ROLL"
 
@@ -366,7 +366,7 @@ profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
 noisy = true
-kind = "defect"
+kind = "accepted"
 reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
 todo = "PARTPARITY-KE1-STRUT-ROLL"
 
@@ -376,7 +376,7 @@ profile = "stock-minimal"
 view = "*"
 measure = "color-blob"
 noisy = true
-kind = "defect"
+kind = "accepted"
 reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
 todo = "PARTPARITY-KE1-STRUT-ROLL"
 
@@ -587,14 +587,6 @@ measure = "color-blob"
 kind = "defect"
 reason = "a stable colour difference of about 1240 px on the open module"
 todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
-
-[[accepted]]
-case = "fairingsize2--white--stowed--fgv-3-open-top--9dd2b1aa"
-view = "*"
-measure = "color-blob"
-kind = "defect"
-reason = "the open-top procedural fairing ghost lacks a thin panel seam line the live panels show (a warn near 140 px; its drift still gates)"
-todo = "GHOST-FAIRING-OPEN-TOP-SEAM"
 
 [[accepted]]
 case = "parachutedrogue--default--d8d09dd5"

@@ -34,6 +34,18 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 is the authority when the two disagree. Armed = the spec's `[expectations.partParity]`
 declares `gating = true` (pinned in `lib/test_hlib.py`, `PARTPARITY_ARMED_SPECS`).
 
+Why some lanes stay report-only (2026-12-11):
+
+- The FX labels in the air and on the modded installs (`pp5fx`, `pp6fx`, `pp8`, `pp9`,
+  `pp10`) have no baseline. Two flights of the same build differ by thousands of colour
+  pixels on the sparse flames and smoke, so no band would hold; their verdicts are read,
+  not gated.
+- On a Waterfall install (modded-compat) the real engines draw Waterfall plumes, while a
+  ghost engine keeps the stock or ReStock particle plume (Waterfall is not used for ghost
+  plumes). Those cases read `reference` and are never judged. Ghost lamps are the one
+  exception: since 2026-12-08 a ghost light builds its Waterfall flare and beam.
+- `pp5mo` / `pp6mo` (motion in the air) stay report-only by design; PP-14 / PP-15 gate motion.
+
 ## Commands (from `harness/`)
 
 - `python tools/parity_regen.py plan [--profile P] [--ids PP-1,PP-12] [--armed-only]` -
