@@ -98,6 +98,7 @@ namespace Parsek
         private static void InstallJumpHooks()
         {
             RewatchHooks.InstallJump(ReadJumpFacts, RequestJump, RequestCancelJump);
+            RewatchHooks.InstallJumpFollow(IsJumpFollowWarpExempt);
         }
 
         /// <summary>The Profile window's facts for a tree: only the rewatched mission's window shows the cells.</summary>
@@ -167,6 +168,14 @@ namespace Parsek
                 jumpPending = false;
                 if (jumpRunning)
                     EndJumpCancelled(why);
+                else
+                {
+                    // A press still queued is dropped before it starts; a follow an earlier jump
+                    // left running stops with it.
+                    lastJumpCancelReason = why;
+                    ParsekLog.Info(Tag, "Jump cancelled before it started reason=" + why);
+                    DropJumpFollow("jump-cancelled-" + why);
+                }
                 return;
             }
             if (jumpPending)
@@ -174,9 +183,10 @@ namespace Parsek
                 jumpPending = false;
                 StartJump(jumpPendingRequest);
             }
-            if (!jumpRunning)
-                return;
-            DriveJump();
+            if (jumpRunning && !JumpFollowHoldsDrive())
+                DriveJump();
+            // The follow outlives the drive: after the arrival it waits for the row's line.
+            TickJumpFollow();
         }
 
         private static void StartJump(RewatchJumpRequest request)
@@ -228,6 +238,7 @@ namespace Parsek
                 JumpMessageForTesting(message);
             else
                 ParsekLog.ScreenMessage(message, 5f);
+            BeginJumpFollow(request);
         }
 
         private static void DriveJump()
@@ -335,6 +346,7 @@ namespace Parsek
                 reason ?? "(none)", jumpRequest.RowKey ?? "(ut)", RewatchJumpDrive.FormatUT(NowUT()),
                 RewatchJumpDrive.FormatUT(jumpRequest.TargetUT), rateIndex,
                 keep ? "the rate stays where it is (the player's)" : rateIndex > 0 ? "time warp back to 1x" : "already at 1x"));
+            DropJumpFollow("jump-cancelled-" + (reason ?? "none"));
         }
 
         /// <summary>The jump state leaves with the visit.</summary>
@@ -357,10 +369,12 @@ namespace Parsek
             lastJumpErrorSeconds = double.NaN;
             lastJumpArrivedUT = double.NaN;
             lastJumpCancelReason = null;
+            ClearJumpFollow();
         }
 
         private static void ResetJumpTestSeams()
         {
+            ResetJumpFollowTestSeams();
             WarpKeyPressedForTesting = null;
             WarpRatesForTesting = null;
             SetWarpRateForTesting = null;

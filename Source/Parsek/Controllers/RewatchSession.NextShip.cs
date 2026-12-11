@@ -355,6 +355,8 @@ namespace Parsek
         /// </summary>
         internal static void NotePlayerMemberStep()
         {
+            // The player's step wins over a Profile jump's follow too (13.9).
+            DropJumpFollow("player-step", false);
             if (state != RewatchState.Watching || nextShipPhase != RewatchNextShipPhase.Counting)
                 return;
             ParsekLog.Info(Tag, string.Format(ic,
@@ -458,14 +460,21 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool TransferToRecordingCore(string recordingId)
         {
+            return TransferToRecordingCore(recordingId, "next-ship");
+        }
+
+        /// <summary>The camera hand-over to a mission recording, named by who asks (<c>next-ship</c>, <c>jump-follow</c>).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool TransferToRecordingCore(string recordingId, string via)
+        {
             try
             {
                 ParsekFlight flight = ParsekFlight.Instance;
-                return flight != null && flight.StepRewatchMemberToRecording(recordingId);
+                return flight != null && flight.StepRewatchMemberToRecording(recordingId, via);
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn(Tag, "NextShip hand-over threw " + ex.GetType().Name + ": " + ex.Message);
+                ParsekLog.Warn(Tag, "Hand-over via=" + via + " threw " + ex.GetType().Name + ": " + ex.Message);
                 return false;
             }
         }

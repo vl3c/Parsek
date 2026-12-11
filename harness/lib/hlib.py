@@ -5453,7 +5453,9 @@ REWATCH_ROW_KEY = "row"
 REWATCH_UT_KEY = "ut"
 REWATCH_SHOW_KEY = "show"
 REWATCH_AWAIT_KEY = "await"
-REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut", "show", "await")
+REWATCH_VESSEL_KEY = "vessel"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut", "show", "await",
+                                     "vessel")
 REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop")
 # op=profile (design-mission-rewatch.md 13 item 6) does what the F key does, through the key's
 # own body: show=toggle (the default, absent), open or close (no-ops when the window already is
@@ -5473,6 +5475,12 @@ REWATCH_JUMP_TO_VALUES: Tuple[str, ...] = ("next", "last")
 # OK `row= targetUT= fromUT= ut= rate= seams= started=true outcome=`, so a later op=jumpstop
 # can press the `1x` mid-jump. The press is the same either way; no other op reads await.
 REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
+# op=jump's optional line beside to=<next|last>: vessel=<a drawn Profile line's name> picks the
+# row on that vessel's line, not the watched one (a jump to another branch's moment, design 13
+# item 5's follow); a non-empty name, read only beside to. At run time no such line answers
+# REJECTED vessel-not-found, two lines of that name vessel-ambiguous.
+REWATCH_VESSEL_NOT_FOUND_REASON = "vessel-not-found"
+REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
 # its real code in the visit's flight: check=<one of these>, a target exactly for the three
 # that name one (a body name or a vessel's persistent id).
@@ -5536,7 +5544,8 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
     its closed set (required); op=start needs a non-empty tree (an id, first, latest,
     name:<x> or a ${ref}); every other op reads no tree; op=probe needs a check from its
     closed set and a target exactly when the check names one; no other op reads check or
-    target; op=jump may name await (arrive or start); op=profile reads only show (open, close
+    target; op=jump may name await (arrive or start), and vessel (a non-empty Profile line
+    name) beside to; op=profile reads only show (open, close
     or toggle); op=jumpstop reads no key; no other op reads show or await; no key outside the
     verb's set."""
     errors: List[str] = []
@@ -5550,6 +5559,10 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
             and str(op) not in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
         errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
                       % (where, op, REWATCH_SHOW_KEY, REWATCH_ARG_UNREAD_REASON))
+    if REWATCH_VESSEL_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_VESSEL_KEY, REWATCH_ARG_UNREAD_REASON))
     if REWATCH_AWAIT_KEY in step_args and str(op) in REWATCH_OPS \
             and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
         errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
@@ -5582,6 +5595,14 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
         if check is not None or target is not None or REWATCH_TREE_KEY in step_args:
             errors.append("%s: op=jump reads only %s (the seam would refuse %s)"
                           % (where, ", ".join(jump_keys), REWATCH_ARG_UNREAD_REASON))
+        if REWATCH_VESSEL_KEY in step_args:
+            vessel = step_args.get(REWATCH_VESSEL_KEY)
+            if named != [REWATCH_TO_KEY]:
+                errors.append("%s: op=jump reads %s only beside %s (the seam would refuse %s)"
+                              % (where, REWATCH_VESSEL_KEY, REWATCH_TO_KEY, REWATCH_ARG_UNREAD_REASON))
+            elif vessel is None or isinstance(vessel, bool) or not str(vessel).strip():
+                errors.append("%s.%s: an empty vessel name (the seam would refuse %s)"
+                              % (where, REWATCH_VESSEL_KEY, REWATCH_VESSEL_NOT_FOUND_REASON))
         if not named:
             errors.append("%s: op=jump names its target, one of %s (the seam would refuse %s)"
                           % (where, ", ".join(jump_keys), REWATCH_JUMP_TARGET_MISSING_REASON))

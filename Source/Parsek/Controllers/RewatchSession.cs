@@ -253,7 +253,7 @@ namespace Parsek
                 DropNextShip("end-request-" + reason, true);
             }
             else if (state == RewatchState.Watching && reason == RewatchLeaveReason.MissionEnded
-                && TryNextShipOnFarWatchEnd())
+                && (HoldEndForJumpFollow() || TryNextShipOnFarWatchEnd()))
                 return;
             RewatchEndRequestStep step = RewatchDecisions.DecideEndRequest(state, reason);
             switch (step)

@@ -80,6 +80,9 @@ namespace Parsek
             // A next-ship countdown or its hand-over owns the Update (design 14).
             if (TickNextShip())
                 return;
+            // A Profile jump's follow moving the watch to the row's line owns the camera (13.9).
+            if (JumpFollowOwnsEndApproach())
+                return;
             RewatchLineEnd end = ReadWatchedLineEnd(ReadWatchedRecordingId());
             // A line ending in an explosion: the approach brings the clock to the explosion at
             // 1x, and the far watch's end after the wreck hold decides (owner item 1, D6).
