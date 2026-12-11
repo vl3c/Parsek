@@ -133,7 +133,7 @@ Not released yet.
 ### Fixed
 
 - **Fast-forward keeps nearby ships on their orbits,** and a looped flight meets its station on
-  time, also one that docked and undocked. (LOOPED-DOCK-LIVE-STATION)
+  time, also after docking and undocking or waiting extra orbits. (LOOPED-DOCK-LIVE-STATION)
 - **A ghost's parachute no longer stays open when watching jumps back before the deploy;**
   it folds away like the real chute. (PARTPARITY-STOWED-CANOPY-RENDERED)
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**

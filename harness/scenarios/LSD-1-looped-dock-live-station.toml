@@ -47,15 +47,27 @@ tier = "operator"
 #   - the after-dock hide of a member after the dock;
 #   - no `station lost mid-cycle` (the station is the live, loaded vessel).
 # The seam witness (`seamJump=`, `maxSeamJump=`), the final stretch's step excess and
-# every number are read from the first flight, never gated here.
+# every number are read from the flight, never gated here.
 #
-# TIMING SEEDS (from the bytes, never flown): the loop's relaunch maps the span start (the
-# chaser's launch, about UT 390.05) onto `slp.relaunchUt`, so the meeting lands near
-# relaunchUt + 8258.6, the dock near relaunchUt + 8461.5 and the last after-dock member
-# ends near relaunchUt + 8465.6. The warp runs at 100x (ghosts hidden) to relaunchUt +
-# 8200, inside the lead stretch, then at 10x (ghosts drawn) through the hand-over, the
-# final and the dock to relaunchUt + 8480. Re-derive both from the first flight's
-# `startloopplayback complete` and `dock reached` lines.
+# TIMING (re-pinned 2026-12-11 from the first flight of 874219eba, which stopped one parking
+# rev short, and the headless walk LoopedDockLoiterExtensionTests over this fixture). The
+# station-locked launch keeps extra parking revs: launch#0 is k=4 d=3, so the phasing knob
+# plays the chaser's last parking rev (recorded [5662.38, 7578.25), T_park 1915.87 s) three
+# more times (extension 3 x 1915.87 = 5747.62 s). That wait is intended: the lock's
+# leftover (-5.73 s) counts it, and the ghost meets the live station on time. From the
+# wrapped rev on, the loop clock runs whole revs behind relaunchUt + (recorded UT -
+# 390.05): the flight's stop at +8480 read loopUT 6952.55, one rev into the extension. The
+# lead ramp (rampStart 6649.67) lies inside the wrapped rev and runs once, on the last pass.
+# On the launch's timeline (relaunchUt = the `slp` launch; leftover -5.73 s, the ghost is
+# drawn behind its recorded clock):
+#   None->Lead       rampStart 6649.67                 +12007.24
+#   Lead->HandOver   meeting 8648.61 + 5.73            +14011.91
+#   HandOver->Final  handOverEnd 8668.61 + 5.73        +14031.91
+#   dock reached     dock 8851.55 (window end)         +14209.11
+#   after-dock members (8851.55 .. span end 8855.65)   +14209.11 .. +14213.22
+# Warps: up to 100x (ghosts hidden) to +13980, 32 s before the hand-over, then 10x (ghosts
+# drawn) through the hand-over, the final and the dock to +14220, 6.8 s past the last
+# after-dock member.
 #
 # READ-ONLY on the fixture: the lane runs on the harness's throwaway staged copy and no
 # fixture is harvested from it.
@@ -88,8 +100,11 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "55111233ca554938af70def7a82db7a5", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, label = "slp", expect = "OK", budget = 300 },
 
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8200}", maxRate = "100" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8480}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # The coast through the three extra parking revs at up to 100x (ghosts hidden), then the
+  # hand-over (+14011.91), the final (+14031.91), the dock (+14209.11) and the after-dock
+  # members (to +14213.22) at 10x.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+13980}", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+14220}", maxRate = "10" }, expect = "OK", budget = 120 },
 
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -121,6 +136,8 @@ forbidden = [
 ]
 
 [runtime]
+# A 300 s cold load, the loop fast-forward and two warps (about 14,200 s of game time, up to
+# about 300 s of wall time at 50x).
 budgetSeconds = 1200
 
 [retry]

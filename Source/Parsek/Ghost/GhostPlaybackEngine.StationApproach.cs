@@ -22,6 +22,9 @@ namespace Parsek
             internal string FrameLogKey;
             internal int FrameLogIndex = -1;
             internal long Cycle = long.MinValue;
+            /// <summary>The launch UT of <see cref="Cycle"/>: a rebuild that moves the launch at
+            /// that index starts the cycle's runtime afresh.</summary>
+            internal double LaunchUT = double.NaN;
             internal StationApproachStretch Stretch = StationApproachStretch.None;
             internal bool StationLost;
             internal bool DockLogged;
@@ -41,9 +44,10 @@ namespace Parsek
             internal double MaxFinalStepExcessMeters = double.NaN;
             internal int FinalStepFrames;
 
-            internal void ResetForCycle(long cycle)
+            internal void ResetForCycle(long cycle, double launchUT)
             {
                 Cycle = cycle;
+                LaunchUT = launchUT;
                 Stretch = StationApproachStretch.None;
                 StationLost = false;
                 DockLogged = false;
@@ -59,6 +63,12 @@ namespace Parsek
                 MaxFinalStepExcessMeters = double.NaN;
                 FinalStepFrames = 0;
             }
+
+            /// <summary>True when this runtime belongs to cycle <paramref name="cycle"/> of the
+            /// launch at <paramref name="launchUT"/>.</summary>
+            internal bool IsCycleOf(long cycle, double launchUT)
+                => Cycle == cycle
+                    && (LaunchUT == launchUT || (double.IsNaN(LaunchUT) && double.IsNaN(launchUT)));
         }
 
         // Keyed by the carrier's recording id, never by its committed index, so an insert or a
@@ -92,11 +102,73 @@ namespace Parsek
         private void ResetStationApproachRuntime()
         {
             stationApproachRuntime.Clear();
+            ResetStationApproachDrawState();
+        }
+
+        private void ResetStationApproachDrawState()
+        {
             stationApproachDrawActive = false;
             stationApproachDrawIndex = -1;
             stationApproachDrawMeasured = false;
             stationApproachDrawStationLost = false;
             stationLiveCacheUT = double.NaN;
+        }
+
+        /// <summary>
+        /// A unit rebuild (<see cref="SetLoopUnits"/> with a new set): keeps the runtime of each
+        /// carrier whose approach the new set draws the same way
+        /// (<see cref="LoopStationApproachPlan.IsSameApproach"/> on the plans naming it in both
+        /// sets) and drops the rest. A rebuild mid-approach (a station re-read, a released later
+        /// launch) then keeps its stretch, its dock line, a station lost this cycle and the seam
+        /// witness instead of starting the stretch again; a launch the rebuild moved resets at
+        /// the next frame (<see cref="StationApproachRuntime.IsCycleOf"/>).
+        /// </summary>
+        private void RetainStationApproachRuntime(
+            GhostPlaybackLogic.LoopUnitSet previous, GhostPlaybackLogic.LoopUnitSet current)
+        {
+            ResetStationApproachDrawState();
+            if (stationApproachRuntime.Count == 0)
+                return;
+            int kept = 0;
+            int dropped = 0;
+            List<string> drop = null;
+            foreach (KeyValuePair<string, StationApproachRuntime> kv in stationApproachRuntime)
+            {
+                LoopStationApproachPlan before = FindApproachPlanForCarrier(previous, kv.Key);
+                LoopStationApproachPlan after = FindApproachPlanForCarrier(current, kv.Key);
+                if (before != null && before.IsSameApproach(after))
+                {
+                    kept++;
+                    continue;
+                }
+                if (drop == null)
+                    drop = new List<string>();
+                drop.Add(kv.Key);
+                dropped++;
+            }
+            if (drop != null)
+                for (int i = 0; i < drop.Count; i++)
+                    stationApproachRuntime.Remove(drop[i]);
+            ParsekLog.Verbose(LoopStationAnchor.Tag,
+                "unit set replaced: kept " + kept.ToString(CultureInfo.InvariantCulture)
+                    + " station approach runtime(s) whose approach is unchanged, dropped "
+                    + dropped.ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>The station approach plan whose carrier is <paramref name="carrierId"/> in
+        /// <paramref name="set"/>, or null. Pure.</summary>
+        internal static LoopStationApproachPlan FindApproachPlanForCarrier(
+            GhostPlaybackLogic.LoopUnitSet set, string carrierId)
+        {
+            if (set == null || string.IsNullOrEmpty(carrierId))
+                return null;
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit> kv in set.UnitsByOwner)
+            {
+                LoopStationApproachPlan plan = kv.Value.StationApproach;
+                if (plan != null && string.Equals(plan.CarrierRecordingId, carrierId, StringComparison.Ordinal))
+                    return plan;
+            }
+            return null;
         }
 
         /// <summary>The runtime key of a carrier: its recording id (the plan's when the
@@ -156,7 +228,21 @@ namespace Parsek
         /// </summary>
         internal static LoopStationApproachFrame ResolveStationApproachFrame(
             in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT)
+            => ResolveStationApproachFrame(unit, memberIndex, currentUT, spanLoopUT, out _);
+
+        /// <summary>
+        /// <see cref="ResolveStationApproachFrame(in GhostPlaybackLogic.LoopUnit, int, double, double)"/>,
+        /// plus the active launch's UT (NaN when the frame is None for want of a launch). The
+        /// frame is read on the launch's own timeline
+        /// (<see cref="GhostPlaybackLogic.ResolveLaunchApproachTimeline"/>), so a knob launch whose
+        /// last parking rev plays d more times runs its lead once, on the pass that meets the
+        /// station.
+        /// </summary>
+        internal static LoopStationApproachFrame ResolveStationApproachFrame(
+            in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT,
+            out double launchUT)
         {
+            launchUT = double.NaN;
             LoopStationApproachPlan plan = unit.StationApproach;
             var none = new LoopStationApproachFrame
             {
@@ -171,10 +257,13 @@ namespace Parsek
                 return none;
             MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
             if (schedule == null
-                || !schedule.TryResolveActiveLaunch(currentUT, out _, out long cycleIndex)
+                || !schedule.TryResolveActiveLaunch(currentUT, out double activeLaunchUT, out long cycleIndex)
                 || !schedule.TryGetStationLeftoverSeconds(cycleIndex, out double leftover))
                 return none;
-            return LoopStationAnchor.ComputeFrame(plan, spanLoopUT, leftover);
+            launchUT = activeLaunchUT;
+            GhostPlaybackLogic.LoopApproachTimeline timeline = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
+                schedule, cycleIndex, currentUT, activeLaunchUT, unit.SpanStartUT, unit.SpanEndUT, spanLoopUT);
+            return GhostPlaybackLogic.ComputeStationApproachFrame(plan, spanLoopUT, leftover, timeline);
         }
 
         /// <summary>
@@ -204,9 +293,9 @@ namespace Parsek
                 StationApproachRuntime rt = GetStationApproachRuntime(StationApproachKey(traj, plan));
                 if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
                 {
-                    if (rt.Cycle != unitCycle)
-                        rt.ResetForCycle(unitCycle);
-                    frame = ResolveStationApproachFrame(unit, i, ctx.currentUT, spanLoopUT);
+                    frame = ResolveStationApproachFrame(unit, i, ctx.currentUT, spanLoopUT, out double launchUT);
+                    if (!rt.IsCycleOf(unitCycle, launchUT))
+                        rt.ResetForCycle(unitCycle, launchUT);
                     // Docked early (timing only): hidden while the live station exists; with the
                     // station gone the ship holds at its recorded dock spot (PositionUT = dock)
                     // to its window end, where the members after the dock take over as recorded.

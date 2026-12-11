@@ -571,6 +571,24 @@ section records only how it hangs off the station lock.
   stretch before the approach (the station lock's lead stretch, at most one station
   period, started no earlier than the carrier's window), so the ghost arrives at the live
   station's phase; what the rate cannot absorb is left to the hand-over blend.
+- **The knob's extra parking revs (LSD-1 / LSD-2 flights of 2026-12-11).** A station-locked
+  launch whose rev shift d is positive keeps d more parking revs than the recording: the loop
+  clock plays the recording's last parking rev d more times, so from that rev on it runs
+  d * T_park behind `launch + (recorded UT - span start)` (LSD-2: d=9, 17242.73 s; LSD-1:
+  d=3, 5747.62 s). That is the wait the schedule chose: the leftover is scored at
+  `k * P_anchor + d * T_park + bias`, and over the fixtures the station's phase against the
+  skewed ghost at the dock is 0.00 s (LSD-2) and within 0.06 s at the meeting (LSD-1). The
+  approach reads the launch's own timeline (`GhostPlaybackLogic.LoopApproachTimeline`, rendering
+  design 7.10.1),
+  so it runs once per cycle on the pass that meets the station, not once per wrapped rev.
+  Every lane or tool that predicts a looped dock instant adds `d * T_park` for a plan instant
+  at or after the wrapped rev's start.
+- **Rebuilds keep the approach.** `SetLoopUnits` with a new unit set keeps each carrier's
+  stretch runtime when the new set's plan for that carrier draws the same approach
+  (`LoopStationApproachPlan.IsSameApproach`), and drops the rest; a kept runtime whose cycle
+  launch moved resets at the next frame (`StationApproachRuntime.IsCycleOf`). A rebuild
+  mid-hand-over therefore keeps the stretch, the dock line, a station lost this cycle and the
+  seam witness.
 - **End.** At the dock the looped ship disappears; the members after the dock are hidden
   while the live station exists and drawn as before when it does not (owner decision).
   A timing-only ship that reaches the dock early is hidden there only while the live
@@ -619,16 +637,16 @@ at the recorded phase against a station that was no longer there.
   rounded to whole 100 m (`StationLockMemo.SignatureToken`: `pid=Class[@bias][~miss100]`), so a
   cancel or a resume reaches the scene on the next frame. A Match token leaves the miss out and
   stays the same for as long as the reading stays Match: a loaded station's noise across a 100 m
-  boundary would otherwise rebuild the unit and restart a live approach of 5.7 (`SetLoopUnits`
-  -> `ResetStationApproachRuntime`). An on-rails station is classified once per change of its
+  boundary would otherwise rebuild the unit for nothing (a rebuild keeps a live approach of
+  5.7 only when its plan is unchanged). An on-rails station is classified once per change of its
   elements; a loaded one (its elements carry physics noise every frame) at most once per second
   of its orbit epoch or every 60 calls, and an unchanged token is the same string, so the
   per-frame signature allocates nothing.
 - **A cycle in flight** does not finish on the old schedule: the unit leaves the set at the next
   build, and the engine treats it as a loop turned off (the members fall back to ordinary
   playback, the ghost is torn down, a loop-cycle watch exits through
-  `ShouldExitWatchForLeftLoopUnit`, and `SetLoopUnits` clears the station approach state of
-  5.7). Carrying the old unit to the cycle's end would need the previous unit and the clock in
+  `ShouldExitWatchForLeftLoopUnit`, and `SetLoopUnits` drops the station approach state of
+  5.7, since the new set has no plan for the carrier). Carrying the old unit to the cycle's end would need the previous unit and the clock in
   the pure builder and would let the Missions countdown and the Logistics clock read a unit the
   build refused.
 - **Not cancelled:** a mission that meets two or more vessels outside it, or none (unchanged); a

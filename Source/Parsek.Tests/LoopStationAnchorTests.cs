@@ -622,5 +622,83 @@ namespace Parsek.Tests
                 System.Threading.Thread.CurrentThread.CurrentCulture = prev;
             }
         }
+
+        // ---- The launch's own timeline (the phasing knob's loiter extension) --------------
+
+        // Span start 0, the wrapped rev [100, 200) played twice more (extension 200 s).
+        private static GhostPlaybackLogic.LoopApproachTimeline Extended(double nowUT)
+            => new GhostPlaybackLogic.LoopApproachTimeline(0.0, nowUT, null, 100.0, 200.0, 100.0);
+
+        [Fact]
+        public void Timeline_MapsRecordedInstantsToTheirLastPassAndBack()
+        {
+            GhostPlaybackLogic.LoopApproachTimeline t = Extended(0.0);
+            Assert.Equal(50.0, t.ToTimelineUT(50.0), 9);
+            Assert.Equal(300.0, t.ToTimelineUT(100.0), 9);   // the wrapped rev's start, last pass
+            Assert.Equal(350.0, t.ToTimelineUT(150.0), 9);
+            Assert.Equal(450.0, t.ToTimelineUT(250.0), 9);   // after the run: deferred by the extension
+            Assert.True(double.IsNaN(t.ToTimelineUT(double.NaN)));
+            foreach (double timeline in new[] { 50.0, 150.0, 250.0, 350.0 })
+                Assert.Equal(150.0 - (timeline < 100.0 ? 100.0 : 0.0), t.ToRecordedUT(timeline), 9);
+            Assert.Equal(250.0, t.ToRecordedUT(450.0), 9);
+            // The recorded timeline is the identity.
+            Assert.False(GhostPlaybackLogic.LoopApproachTimeline.Recorded.Active);
+            Assert.Equal(123.0, GhostPlaybackLogic.LoopApproachTimeline.Recorded.ToTimelineUT(123.0));
+            Assert.Equal(123.0, GhostPlaybackLogic.LoopApproachTimeline.Recorded.ToRecordedUT(123.0));
+        }
+
+        [Fact]
+        public void Timeline_RampInsideTheWrappedRev_LeadsOnlyOnTheLastPass()
+        {
+            var plan = new LoopStationApproachPlan
+            {
+                Mode = StationApproachMode.TimingOnly,
+                StationPid = StationPid,
+                CarrierIndex = 0,
+                RampStartUT = 120.0,
+                MeetingUT = 250.0,
+                DockUT = 250.0,
+            };
+            // Recorded 150 on the first pass (timeline 150) and on the last (timeline 350).
+            LoopStationApproachFrame first = GhostPlaybackLogic.ComputeStationApproachFrame(plan, 150.0, 2.0, Extended(150.0));
+            Assert.Equal(StationApproachStretch.None, first.Stretch);
+            Assert.Equal(150.0, first.PositionUT);
+            Assert.Equal(0.0, first.SkewSeconds);
+            LoopStationApproachFrame last = GhostPlaybackLogic.ComputeStationApproachFrame(plan, 150.0, 2.0, Extended(350.0));
+            Assert.Equal(StationApproachStretch.Lead, last.Stretch);
+            Assert.True(last.SkewSeconds > 0.0);
+            Assert.Equal(150.0 + last.SkewSeconds, last.PositionUT, 9);
+            Assert.Equal(0.0, last.WrapSeconds, 9);
+            // The recorded axis (no timeline) leads on every pass: the defect this pins.
+            Assert.Equal(StationApproachStretch.Lead, LoopStationAnchor.ComputeFrame(plan, 150.0, 2.0).Stretch);
+            // Docked when the skewed timeline reaches the dock's last pass (450).
+            LoopStationApproachFrame docked = GhostPlaybackLogic.ComputeStationApproachFrame(plan, 248.5, 2.0, Extended(448.5));
+            Assert.Equal(StationApproachStretch.Docked, docked.Stretch);
+            Assert.Equal(250.0, docked.PositionUT, 9);
+        }
+
+        [Fact]
+        public void Timeline_SkewedInstantAcrossAWrap_DrawsTheWrappedRevAndShiftsByWholeRevs()
+        {
+            var plan = new LoopStationApproachPlan
+            {
+                Mode = StationApproachMode.TimingOnly,
+                StationPid = StationPid,
+                CarrierIndex = 0,
+                RampStartUT = 50.0,
+                MeetingUT = 250.0,
+                DockUT = 250.0,
+            };
+            // Timeline 199.5 (recorded 199.5): the skew puts the drawn instant past the wrap at
+            // timeline 200, which the clock plays as recorded 100 + the overshoot, never 200 + it
+            // (past the run's end).
+            LoopStationApproachFrame f = GhostPlaybackLogic.ComputeStationApproachFrame(plan, 199.5, 2.0, Extended(199.5));
+            Assert.Equal(StationApproachStretch.Lead, f.Stretch);
+            Assert.True(199.5 + f.SkewSeconds > 200.0);
+            Assert.Equal(100.0 + (199.5 + f.SkewSeconds - 200.0), f.PositionUT, 9);
+            Assert.Equal(-100.0, f.WrapSeconds, 9);
+            f.KnobShiftSeconds = 7.0;
+            Assert.Equal(7.0 - f.SkewSeconds + 100.0, f.BodyFixedShiftSeconds, 9);
+        }
     }
 }
