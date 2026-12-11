@@ -193,6 +193,16 @@ namespace Parsek
             if (a.IsDebris != b.IsDebris) return false;
             if (!string.Equals(a.ParentAnchorRecordingId, b.ParentAnchorRecordingId, StringComparison.Ordinal))
                 return false;
+            // Rows that recorded approaches to different foreign vessels (another mission's
+            // station, FOREIGN_ANCHOR) stay apart, so a merge never joins two stations' rows.
+            if (!ForeignAnchorList.SetsEqual(a.ForeignAnchors, b.ForeignAnchors))
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' " +
+                    $"- foreign anchors differ ({ForeignAnchorList.FormatPids(a.ForeignAnchors)} vs " +
+                    $"{ForeignAnchorList.FormatPids(b.ForeignAnchors)})");
+                return false;
+            }
 
             // Different recording groups = user organized them differently
             if (!GroupsEqual(a.RecordingGroups, b.RecordingGroups)) return false;
@@ -1467,6 +1477,11 @@ namespace Parsek
                 target.ScienceDataMoves = ScienceDataMoveList.Concat(
                     target.ScienceDataMoves, absorbed.ScienceDataMoves);
 
+            // 3d. Foreign anchors: the union names every pid the joined sections carry.
+            if (absorbed.ForeignAnchors != null && absorbed.ForeignAnchors.Count > 0)
+                target.ForeignAnchors = ForeignAnchorList.Union(
+                    target.ForeignAnchors, absorbed.ForeignAnchors);
+
             // 4. Concatenate TrackSections
             if (absorbed.TrackSections != null && absorbed.TrackSections.Count > 0)
                 target.TrackSections.AddRange(absorbed.TrackSections);
@@ -1979,6 +1994,12 @@ namespace Parsek
             // a SplitAtSection split. The `original` half retains its field by virtue of
             // in-place mutation; the `second` (newly-allocated) half needs the explicit copy.
             second.ParentAnchorRecordingId = original.ParentAnchorRecordingId;
+            // Each half keeps the foreign anchors its own sections name.
+            List<ForeignAnchorRecord> foreignAnchors = original.ForeignAnchors;
+            second.ForeignAnchors = ForeignAnchorList.RetainReferencedBy(
+                foreignAnchors, second.TrackSections, original.LoopAnchorVesselId);
+            original.ForeignAnchors = ForeignAnchorList.RetainReferencedBy(
+                foreignAnchors, original.TrackSections, original.LoopAnchorVesselId);
             second.RecordingFormatVersion = original.RecordingFormatVersion;
             // Both halves are judged by the rules the recording was committed under (Q5); the
             // role is the original's until the optimizer pass names the new row.

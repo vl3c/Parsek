@@ -13,7 +13,8 @@ namespace Parsek.Analyzer.Rules
     // exists to catch. Therefore INV3:
     //   - NEVER range-checks a RELATIVE section's frame lat/lon (metre offsets),
     //   - requires a RELATIVE section to carry an anchor: anchorRecordingId
-    //     (non-loop) OR anchorVesselId != 0 (loop); neither -> FAIL,
+    //     (non-loop) OR anchorVesselId != 0 (loop, or a foreign live anchor:
+    //     ForeignAnchorSection); neither -> FAIL,
     //   - range-checks only ABSOLUTE section frames, out-of-range -> WARN
     //     (INV3-ABSOLUTE-RANGE, not FAIL until KSP longitude normalization is
     //     cited),

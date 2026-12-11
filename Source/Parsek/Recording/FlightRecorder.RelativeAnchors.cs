@@ -51,6 +51,7 @@ namespace Parsek
             out int ghostAdded)
         {
             recordingAnchorCandidateBuffer.Clear();
+            foreignAnchorCandidateBuffer.Clear();
             liveScanned = liveAdded = ghostScanned = ghostAdded = 0;
 
             if (!TryGetActiveTreeRecording(out Recording focusRecording)
@@ -81,7 +82,7 @@ namespace Parsek
             ParsekLog.VerboseRateLimited("Anchor", "recording-anchor-candidates",
                 $"Recording anchor candidates: focusRecordingId={focusRecording.RecordingId} " +
                 $"live={liveAdded}/{liveScanned} ghost={ghostAdded}/{ghostScanned} " +
-                $"total={recordingAnchorCandidateBuffer.Count}",
+                $"total={recordingAnchorCandidateBuffer.Count} foreign={foreignAnchorCandidateBuffer.Count}",
                 5.0);
 
             return recordingAnchorCandidateBuffer;
@@ -106,12 +107,16 @@ namespace Parsek
                     continue;
 
                 scanned++;
+                string liveGuid = AnchorDetector.TryReadLiveVesselGuid(vessel);
                 if (!TryResolveLivePeerRecordingId(
                         vessel.persistentId,
-                        AnchorDetector.TryReadLiveVesselGuid(vessel),
+                        liveGuid,
                         out string recordingId,
                         skipActiveProvisional: false))
+                {
+                    TryAddForeignAnchorCandidate(vessel, liveGuid);
                     continue;
+                }
                 Vector3d candidateWorldPosition = vessel.GetWorldPos3D();
                 if (TryGetReFlyTreeSamplingCandidateRecording(recordingId, focusRecording, out _))
                     ConsiderReFlyTreeSamplingProximity(
@@ -201,27 +206,70 @@ namespace Parsek
             Vessel vessel,
             Vessel focusedVessel)
         {
-            if (vessel == null || !vessel.loaded)
+            if (vessel == null)
                 return false;
-            if (focusedVessel != null && vessel.persistentId == focusedVessel.persistentId)
-                return false;
-            if (GhostMapPresence.IsGhostOrDroneVessel(vessel.persistentId))
-                return false;
-            if (vessel.vesselType == VesselType.Debris
-                || vessel.vesselType == VesselType.EVA
-                || vessel.vesselType == VesselType.SpaceObject
-                || vessel.vesselType == VesselType.Flag)
+            return ForeignAnchorSelection.IsLiveAnchorVesselShapeEligible(
+                vessel.loaded,
+                focusedVessel != null && vessel.persistentId == focusedVessel.persistentId,
+                GhostMapPresence.IsGhostOrDroneVessel(vessel.persistentId),
+                vessel.vesselType,
+                vessel.situation);
+        }
+
+        /// <summary>
+        /// Adds a shape-eligible live vessel the in-tree scan did not map to a tree recording
+        /// as a <see cref="AnchorCandidateSource.ForeignLive"/> candidate when it is foreign to
+        /// the tree (<see cref="ForeignAnchorSelection.ClassifyLiveVessel"/>).
+        /// </summary>
+        private void TryAddForeignAnchorCandidate(Vessel vessel, string liveGuid)
+        {
+            if (vessel == null || ActiveTree == null)
+                return;
+            string refusal = ForeignAnchorSelection.ClassifyLiveVessel(
+                vessel.persistentId,
+                liveGuid,
+                RecordingVesselId,
+                ActiveTree.BackgroundMap?.Keys,
+                ActiveTree.Recordings?.Values);
+            if (refusal != null)
             {
-                return false;
-            }
-            if (vessel.situation == Vessel.Situations.LANDED
-                || vessel.situation == Vessel.Situations.SPLASHED
-                || vessel.situation == Vessel.Situations.PRELAUNCH)
-            {
-                return false;
+                ParsekLog.VerboseRateLimited("Anchor",
+                    "foreign-anchor-refused|" + vessel.persistentId.ToString(CultureInfo.InvariantCulture) + "|" + refusal,
+                    $"Foreign anchor candidate refused: pid={vessel.persistentId} reason={refusal}",
+                    5.0);
+                return;
             }
 
-            return true;
+            foreignAnchorCandidateBuffer.Add(new RecordingAnchorCandidate(
+                null,
+                vessel.GetWorldPos3D(),
+                TrajectoryMath.SanitizeQuaternion(vessel.transform.rotation),
+                AnchorCandidateSource.ForeignLive,
+                vessel.persistentId,
+                foreignGuid: liveGuid,
+                foreignName: vessel.vesselName));
+        }
+
+        /// <summary>
+        /// The persistentId of the stock target's vessel (a targeted docking port names its
+        /// vessel), or 0 when nothing is targeted.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static uint ReadStockTargetVesselPid()
+        {
+            try
+            {
+                FlightGlobals fg = FlightGlobals.fetch;
+                if (fg == null)
+                    return 0u;
+                ITargetable target = fg.VesselTarget;
+                Vessel targetVessel = target?.GetVessel();
+                return targetVessel != null ? targetVessel.persistentId : 0u;
+            }
+            catch (Exception)
+            {
+                return 0u;
+            }
         }
 
         /// <summary>
@@ -375,13 +423,81 @@ namespace Parsek
             currentAnchorDistanceMeters = distanceMeters;
         }
 
+        private bool CurrentAnchorIsForeign => hasCurrentAnchorCandidate && currentAnchorCandidate.IsForeign;
+
         private void ApplyCurrentRecordingAnchorToCurrentTrackSection()
         {
             if (!trackSectionActive || currentTrackSection.referenceFrame != ReferenceFrame.Relative)
                 return;
 
-            currentTrackSection.anchorRecordingId = currentAnchorRecordingId;
-            currentTrackSection.anchorVesselId = 0u;
+            bool foreign = CurrentAnchorIsForeign;
+            ForeignAnchorSelection.StampSection(
+                ref currentTrackSection, foreign, currentAnchorRecordingId, currentAnchorPid);
+            if (foreign)
+                NoteForeignAnchorOnActiveRecording(currentAnchorCandidate, currentTrackSection.startUT);
+        }
+
+        /// <summary>
+        /// Records the foreign anchor (pid, launch guid, name, first use) on the tree recording
+        /// the recorder's sections are appended to, so the pid-only section has an identity.
+        /// Idempotent; one Info line when the entry is added or gains a guid.
+        /// </summary>
+        private void NoteForeignAnchorOnActiveRecording(RecordingAnchorCandidate candidate, double ut)
+        {
+            if (!TryGetActiveTreeRecording(out Recording activeRecording))
+                return;
+            if (!ForeignAnchorList.AddOrKeep(
+                    ref activeRecording.ForeignAnchors,
+                    candidate.DiagnosticPid,
+                    candidate.ForeignGuid,
+                    candidate.ForeignName,
+                    ut))
+                return;
+            ParsekLog.Info("Anchor",
+                $"Foreign anchor noted: recordingId={activeRecording.RecordingId} " +
+                $"pid={candidate.DiagnosticPid} guid={candidate.ForeignGuid ?? "(none)"} " +
+                $"name=\"{candidate.ForeignName ?? "(unnamed)"}\" " +
+                $"firstUT={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"anchors={activeRecording.ForeignAnchors?.Count ?? 0}");
+        }
+
+        private bool IsCurrentAnchor(RecordingAnchorCandidate candidate)
+        {
+            if (candidate.IsForeign)
+            {
+                return hasCurrentAnchorCandidate
+                    && ForeignAnchorSelection.IsSameAnchor(currentAnchorCandidate, candidate);
+            }
+            return !CurrentAnchorIsForeign
+                && string.Equals(currentAnchorRecordingId, candidate.RecordingId, StringComparison.Ordinal);
+        }
+
+        internal void SetCurrentRecordingAnchorForTesting(RecordingAnchorCandidate candidate, double distanceMeters)
+        {
+            isRelativeMode = true;
+            SetCurrentRecordingAnchor(candidate, distanceMeters);
+        }
+
+        internal void ApplyCurrentRecordingAnchorToCurrentTrackSectionForTesting()
+        {
+            ApplyCurrentRecordingAnchorToCurrentTrackSection();
+        }
+
+        /// <summary>The foreign candidates one live scan finds (in-game test seam).</summary>
+        internal List<RecordingAnchorCandidate> CollectForeignAnchorCandidatesForTesting(Vessel focusedVessel, double ut)
+        {
+            BuildRecordingAnchorCandidateList(focusedVessel, ut, out _, out _, out _, out _);
+            return new List<RecordingAnchorCandidate>(foreignAnchorCandidateBuffer);
+        }
+
+        /// <summary>The recorder's anchor pose resolution for one candidate (in-game test seam).</summary>
+        internal bool TryResolveAnchorPoseForCandidateForTesting(
+            RecordingAnchorCandidate candidate,
+            double ut,
+            out AnchorPose pose,
+            out RelativeAnchorResolveFailure failure)
+        {
+            return TryResolveAnchorPoseForCandidate(candidate, ut, out pose, out failure);
         }
 
         /// <summary>
@@ -495,12 +611,12 @@ namespace Parsek
 
                 // Narrowed-gate filter for re-fly provisionals: drop every
                 // candidate whose recording id is a member of the same
-                // RecordingTree as the provisional. Real persistent vessels
-                // (stations, bases, live vessels from other lineages) are
-                // out-of-tree and pass through, so a re-fly that starts
-                // mid-docking-approach still authors
-                // Relative-against-real-station and a loop-anchored re-fly
-                // fork still authors Relative-against-live-loop-anchor. See
+                // RecordingTree as the provisional (other trees' ghosts and
+                // live peers pass). A real vessel outside every tree is not in
+                // this list: it is a ForeignLive candidate, picked below only
+                // when no recording anchor is in range, so a re-fly that
+                // starts mid-docking-approach still authors a pid-anchored
+                // Relative section against the real station. See
                 // docs/dev/plans/narrow-refly-relative-gate.md.
                 IReadOnlyList<RecordingAnchorCandidate> nearestSearchCandidates =
                     ReFlyAnchorSelection.FilterCandidatesForReFlyProvisional(
@@ -514,6 +630,22 @@ namespace Parsek
                     focusedWorldPosition,
                     nearestSearchCandidates,
                     AnchorDetector.RelativeFrameRangeLimit(isRelativeMode));
+                string foreignRule = null;
+                if (!result.found && foreignAnchorCandidateBuffer.Count > 0)
+                {
+                    var foreignPick = ForeignAnchorSelection.Pick(
+                        inTreeFound: false,
+                        foreignAnchorCandidateBuffer,
+                        c => Vector3d.Distance(focusedWorldPosition, c.WorldPos),
+                        ReadStockTargetVesselPid(),
+                        CurrentAnchorIsForeign ? currentAnchorPid : 0u,
+                        AnchorDetector.RelativeFrameRangeLimit(isRelativeMode));
+                    if (foreignPick.found)
+                    {
+                        result = (foreignPick.candidate, foreignPick.distance, true);
+                        foreignRule = foreignPick.rule;
+                    }
+                }
 
                 bool shouldBeRelative = result.found
                     && AnchorDetector.ShouldUseRelativeFrame(result.distance, isRelativeMode);
@@ -521,10 +653,7 @@ namespace Parsek
                 if (shouldBeRelative)
                 {
                     bool anchorChanged = !isRelativeMode
-                        || !string.Equals(
-                            currentAnchorRecordingId,
-                            result.candidate.RecordingId,
-                            StringComparison.Ordinal);
+                        || !IsCurrentAnchor(result.candidate);
                     if (anchorChanged)
                     {
                         // Entering RELATIVE mode or switching anchors. Sample the
@@ -534,6 +663,7 @@ namespace Parsek
                         var ic = CultureInfo.InvariantCulture;
                         string oldAnchorRecordingId = currentAnchorRecordingId;
                         uint oldAnchorPid = currentAnchorPid;
+                        bool wasRelativeMode = isRelativeMode;
                         isRelativeMode = true;
                         SetCurrentRecordingAnchor(result.candidate, result.distance);
                         double boundaryUT = Planetarium.GetUniversalTime();
@@ -553,11 +683,11 @@ namespace Parsek
                             return;
                         }
 
-                        string transition = oldAnchorRecordingId == null
-                            ? "entered"
-                            : "switched";
+                        string transition = wasRelativeMode
+                            ? "switched"
+                            : "entered";
                         ParsekLog.Info("Anchor",
-                            $"RELATIVE mode {transition}: anchorRecordingId={currentAnchorRecordingId} " +
+                            $"RELATIVE mode {transition}: anchorRecordingId={currentAnchorRecordingId ?? "(none)"} " +
                             $"source={result.candidate.Source} diagnosticPid={currentAnchorPid} " +
                             $"previousAnchorRecordingId={oldAnchorRecordingId ?? "(none)"} " +
                             $"previousDiagnosticPid={oldAnchorPid} " +
@@ -565,7 +695,12 @@ namespace Parsek
                             $"sealed={result.candidate.IsSealed} " +
                             $"affinity={AnchorDetector.RecordingAnchorAffinityRank(result.candidate)} " +
                             $"liveCandidates={liveAdded}/{liveScanned} ghostCandidates={ghostAdded}/{ghostScanned} " +
-                            $"vesselPid={RecordingVesselId}");
+                            $"vesselPid={RecordingVesselId}" +
+                            (result.candidate.IsForeign
+                                ? ForeignAnchorSelection.FormatForeignSuffix(result.candidate)
+                                    + " pick=" + (foreignRule ?? "(none)")
+                                    + " foreignCandidates=" + foreignAnchorCandidateBuffer.Count.ToString(ic)
+                                : ""));
                     }
                     else
                     {
@@ -635,7 +770,8 @@ namespace Parsek
             if (!isRelativeMode)
                 return false;
 
-            if (string.IsNullOrWhiteSpace(currentAnchorRecordingId))
+            bool foreignAnchor = CurrentAnchorIsForeign;
+            if (!foreignAnchor && string.IsNullOrWhiteSpace(currentAnchorRecordingId))
             {
                 ParsekLog.Warn("Anchor",
                     $"RELATIVE sample missing anchorRecordingId — forcing ABSOLUTE " +
@@ -662,10 +798,22 @@ namespace Parsek
                 // ApplyRelativeOffset commits the (now-absolute) `point` immediately
                 // after we return. That commit lands at the same UT as the new section's
                 // startUT, so the section's first sampled point IS the seam.
-                ParsekLog.Warn("Anchor",
-                    $"Anchor recording id={currentAnchorRecordingId} unresolved — " +
-                    $"forcing transition to ABSOLUTE at UT={point.ut.ToString("F2", CultureInfo.InvariantCulture)} " +
-                    $"reason={reason} diagnosticPid={currentAnchorPid}");
+                if (foreignAnchor)
+                {
+                    // A foreign anchor that left the scene (unloaded, docked into, destroyed)
+                    // is an expected end of the approach, not a recorder fault.
+                    ParsekLog.Info("Anchor",
+                        $"Foreign anchor pid={currentAnchorPid} unresolved: " +
+                        $"forcing transition to ABSOLUTE at UT={point.ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                        $"reason={reason}");
+                }
+                else
+                {
+                    ParsekLog.Warn("Anchor",
+                        $"Anchor recording id={currentAnchorRecordingId} unresolved — " +
+                        $"forcing transition to ABSOLUTE at UT={point.ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                        $"reason={reason} diagnosticPid={currentAnchorPid}");
+                }
                 ForceExitRelativeToAbsolute(point.ut, reason);
                 return false;
             }
@@ -703,7 +851,9 @@ namespace Parsek
             uint diagnosticPid,
             bool logSample)
         {
-            if (v == null || string.IsNullOrWhiteSpace(anchorRecordingId))
+            if (v == null
+                || (string.IsNullOrWhiteSpace(anchorRecordingId)
+                    && source != AnchorCandidateSource.ForeignLive))
                 return false;
 
             Vector3d offset;
@@ -772,7 +922,7 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited("Anchor", "relative-offset",
                     $"RELATIVE sample: contract=anchor-local " +
                     $"version={recordingFormatVersion} dx={offset.x:F2} dy={offset.y:F2} dz={offset.z:F2} " +
-                    $"anchorRecordingId={anchorRecordingId} source={source} diagnosticPid={diagnosticPid} " +
+                    $"anchorRecordingId={anchorRecordingId ?? "(none)"} source={source} diagnosticPid={diagnosticPid} " +
                     $"|offset|={offset.magnitude:F2}m",
                     2.0);
             }
@@ -784,7 +934,8 @@ namespace Parsek
             RecordingAnchorCandidate candidate,
             double boundaryUT)
         {
-            if (v == null || string.IsNullOrWhiteSpace(candidate.RecordingId))
+            if (v == null
+                || (string.IsNullOrWhiteSpace(candidate.RecordingId) && !candidate.IsForeign))
                 return false;
             if (ShouldSuppressReFlyPostLoadTrajectoryWrite(boundaryUT, "relative-boundary-seed"))
             {
@@ -802,10 +953,14 @@ namespace Parsek
                 string reason = RelativeAnchorResolveFailure.ReasonOrFallback(
                     failure,
                     "recorded-anchor-unresolved");
-                ParsekLog.Warn("Anchor",
-                    $"RELATIVE boundary seed skipped: anchorRecordingId={candidate.RecordingId} " +
+                string seedSkipped =
+                    $"RELATIVE boundary seed skipped: anchorRecordingId={candidate.RecordingId ?? "(none)"} " +
                     $"source={candidate.Source} diagnosticPid={candidate.DiagnosticPid} " +
-                    $"reason={reason} ut={boundaryUT.ToString("F2", CultureInfo.InvariantCulture)}");
+                    $"reason={reason} ut={boundaryUT.ToString("F2", CultureInfo.InvariantCulture)}";
+                if (candidate.IsForeign)
+                    ParsekLog.Info("Anchor", seedSkipped);
+                else
+                    ParsekLog.Warn("Anchor", seedSkipped);
                 return false;
             }
 
@@ -828,7 +983,7 @@ namespace Parsek
 
             SeedBoundaryPoint(relativePoint, absolutePoint);
             ParsekLog.Verbose("Anchor",
-                $"RELATIVE boundary seeded: anchorRecordingId={candidate.RecordingId} " +
+                $"RELATIVE boundary seeded: anchorRecordingId={candidate.RecordingId ?? "(none)"} " +
                 $"source={candidate.Source} diagnosticPid={candidate.DiagnosticPid} " +
                 $"ut={boundaryUT.ToString("F2", CultureInfo.InvariantCulture)}");
             return true;
@@ -867,6 +1022,8 @@ namespace Parsek
         {
             pose = default;
             failure = default;
+            if (candidate.IsForeign)
+                return TryResolveForeignAnchorPose(candidate, ut, out pose, out failure);
             if (string.IsNullOrWhiteSpace(candidate.RecordingId))
             {
                 failure = RelativeAnchorResolveFailure.Create(
@@ -910,6 +1067,48 @@ namespace Parsek
             }
 
             return TryResolveRecordedAnchorPose(candidate.RecordingId, ut, out pose, out failure);
+        }
+
+        /// <summary>
+        /// The live pose of a foreign anchor: its vessel transform while it is loaded and still
+        /// the launch the candidate named. A foreign vessel has no recording, so there is no
+        /// recorded fallback; a failure ends the Relative section (the caller force-exits).
+        /// </summary>
+        private bool TryResolveForeignAnchorPose(
+            RecordingAnchorCandidate candidate,
+            double ut,
+            out AnchorPose pose,
+            out RelativeAnchorResolveFailure failure)
+        {
+            pose = default;
+            failure = default;
+            Vessel liveAnchor = candidate.DiagnosticPid != 0u
+                ? FindVesselByPid(candidate.DiagnosticPid)
+                : null;
+            string reason = null;
+            if (liveAnchor == null || !liveAnchor.loaded)
+                reason = "foreign-anchor-lost";
+            else if (VesselLaunchIdentity.GuidsConclusivelyDiffer(
+                         candidate.ForeignGuid, AnchorDetector.TryReadLiveVesselGuid(liveAnchor)))
+                reason = "foreign-anchor-different-launch";
+            if (reason != null)
+            {
+                failure = RelativeAnchorResolveFailure.Create(
+                    RelativeAnchorResolveOutcome.PreconditionFailed,
+                    reason,
+                    ActiveTree?.ActiveRecordingId,
+                    null,
+                    ut);
+                return false;
+            }
+
+            // Same vesselTransform contract as the live in-tree anchor above.
+            pose = new AnchorPose(
+                (Vector3d)liveAnchor.transform.position,
+                liveAnchor.transform.rotation,
+                -1,
+                null);
+            return true;
         }
 
         private bool TryResolveRecordedAnchorPose(

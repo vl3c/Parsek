@@ -120,6 +120,8 @@ namespace Parsek
                         anchorPid = anchorRec.VesselPersistentId;
                     if (anchorRec != null && anchorRec.VesselPersistentId == anchorPid)
                         anchorGuid = anchorRec.RecordedVesselGuid;
+                    else if (ForeignAnchorSection.IsForeignAnchored(sec, rec.LoopAnchorVesselId))
+                        anchorGuid = ForeignAnchorList.FindGuid(rec.ForeignAnchors, anchorPid, sec.startUT);
 
                     bool ownerIsStation = rec.VesselPersistentId == stationPid;
                     if (!ownerIsStation && anchorPid != stationPid)

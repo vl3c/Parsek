@@ -4778,7 +4778,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
              # The host save's own untracked asteroid, parked around the Sun.
              "spaceObjectParts": {"Ast. VPA-167": 1},
              # The capsule's pilot.
-             "crewAboard": {"Jebediah Kerman": 1}},
+             "crewAboard": {"Jebediah Kerman": 1},
+             # Recorded long before looped station dock step 4.
+             "foreignAnchors": 0},
             obs["recordings"]["structure"])
 
     def test_no_committed_fixture_persists_ghost_chain_state(self):
@@ -6734,6 +6736,70 @@ class StockLoadabilityTests(unittest.TestCase):
                 for m in base.finditer(text):
                     hits.append("%s: %s" % (fn, m.group(0)))
         self.assertEqual([], hits)
+
+
+
+class ForeignAnchorFacetTests(unittest.TestCase):
+    """Looped station dock step 4: a recording's FOREIGN_ANCHOR children (the live
+    vessels outside the tree its active recorder anchored to) become the
+    ``foreignAnchors`` structure facet, counted the way the C# reader keeps them."""
+
+    _NODES = (
+        "\t\t\t\tFOREIGN_ANCHOR\n\t\t\t\t{\n"
+        "\t\t\t\t\tpid = 2450432355\n"
+        "\t\t\t\t\tguid = 6f1c2d3e4a5b46c7a8b9c0d1e2f30415\n"
+        "\t\t\t\t\tname = Station\n"
+        "\t\t\t\t\tfirstUT = 8900.5\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\tFOREIGN_ANCHOR\n\t\t\t\t{\n"
+        "\t\t\t\t\tname = No Pid\n"
+        "\t\t\t\t}\n")
+
+    def _with_anchor(self):
+        marker = "\t\t\t\trecordingGroup = Rewind-B9\n\t\t\t}\n"
+        self.assertIn(marker, B9_MERGED_SFS)
+        return B9_MERGED_SFS.replace(
+            marker, "\t\t\t\trecordingGroup = Rewind-B9\n" + self._NODES + "\t\t\t}\n", 1)
+
+    def test_the_pid_is_read_and_a_pidless_node_is_skipped(self):
+        snap = saveparse.parse_parsek_scenario(self._with_anchor())
+        rows = [r for t in snap.trees for r in t.recordings if r.foreign_anchor_pids]
+        self.assertEqual(1, len(rows))
+        self.assertEqual("b9-stack-root", rows[0].recording_id)
+        self.assertEqual((2450432355,), rows[0].foreign_anchor_pids)
+        obs = saveparse.observed_structure_facets(snap)
+        self.assertEqual(1, obs["recordings"]["structure"]["foreignAnchors"])
+
+    def test_a_save_without_the_node_reads_zero(self):
+        obs = saveparse.observed_structure_facets(saveparse.parse_parsek_scenario(B9_MERGED_SFS))
+        self.assertEqual(0, obs["recordings"]["structure"]["foreignAnchors"])
+
+    def test_the_window_reports_and_gates_like_every_scalar_facet(self):
+        exp = {"recordings": {"structure": {"foreignAnchors": {"min": 1}}}}
+        self.assertEqual([], saveparse.validate_structure_expectations(
+            exp["recordings"]["structure"]))
+        miss = saveparse.evaluate_save_structure(
+            exp, saveparse.parse_parsek_scenario(B9_MERGED_SFS))
+        self.assertEqual(saveparse.STATUS_REPORT, miss.status)
+        self.assertTrue(any("foreignAnchors" in m for m in miss.mismatches), miss.mismatches)
+        hit = saveparse.evaluate_save_structure(
+            exp, saveparse.parse_parsek_scenario(self._with_anchor()))
+        self.assertEqual((), hit.mismatches)
+        armed = {"recordings": {"structure": {"gating": True, "foreignAnchors": {"min": 1}}}}
+        self.assertEqual(saveparse.STATUS_FAIL, saveparse.evaluate_save_structure(
+            armed, saveparse.parse_parsek_scenario(B9_MERGED_SFS)).status)
+
+    def test_the_node_name_is_the_csharp_writer_literal(self):
+        path = os.path.join(_REPO_ROOT_FOR_FOREIGN_ANCHOR, "Source", "Parsek", "Recording",
+                            "ForeignAnchorList.cs")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('NodeName = "%s"' % saveparse.FOREIGN_ANCHOR_NODE, text)
+        self.assertIn('"pid"', text)
+
+
+_REPO_ROOT_FOR_FOREIGN_ANCHOR = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
 if __name__ == "__main__":  # pragma: no cover

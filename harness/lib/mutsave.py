@@ -422,6 +422,24 @@ def _ghost_chain_op() -> Op:
     return node_count_op("ghost-chain node", select, synth)
 
 
+def _foreign_anchor_op() -> Op:
+    """FOREIGN_ANCHOR children of the census rows (saveparse's foreignAnchors)."""
+    def select(_root: SfsNode, sc: SfsNode) -> List[Tuple[SfsNode, SfsNode]]:
+        return [(r, a) for _t, r in _census_rows(sc, REC_NODE, "recordingId")
+                for a in r.nodes_named(saveparse.FOREIGN_ANCHOR_NODE)
+                if _int(a, "pid")]
+
+    def synth(_root: SfsNode, sc: SfsNode, ctx: _Ctx) -> Tuple[SfsNode, SfsNode]:
+        rows = _census_rows(sc, REC_NODE, "recordingId")
+        rec = rows[0][1] if rows else _synth_recording(sc, ctx)[1]
+        node = SfsNode(name=saveparse.FOREIGN_ANCHOR_NODE,
+                       values=[("pid", ctx.fresh_pid()), ("firstUT", "0")])
+        rec.nodes.append(node)
+        return rec, node
+
+    return node_count_op("FOREIGN_ANCHOR", select, synth)
+
+
 def _committed_spawned_pids(sc: SfsNode) -> List[str]:
     out: List[str] = []
     for t in _trees(sc):
@@ -912,6 +930,7 @@ def operator_for(label: str) -> Optional[Op]:
                 "recordings": _recordings_op(),
                 "ghostChainNodes": _ghost_chain_op(),
                 "spawnedVessels": _spawned_vessels_op(),
+                "foreignAnchors": _foreign_anchor_op(),
             }.get(rest[0])
         if len(rest) >= 2:
             name = ".".join(rest[1:])

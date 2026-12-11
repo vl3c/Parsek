@@ -100,6 +100,10 @@ namespace Parsek
         private readonly HashSet<uint> highFidelityProximityVesselPids = new HashSet<uint>();
         private readonly List<RecordingAnchorCandidate> recordingAnchorCandidateBuffer =
             new List<RecordingAnchorCandidate>();
+        // Loaded real vessels outside the tree seen by the last anchor scan (ForeignLive);
+        // picked only when no in-tree anchor is in range (ForeignAnchorSelection.Pick).
+        private readonly List<RecordingAnchorCandidate> foreignAnchorCandidateBuffer =
+            new List<RecordingAnchorCandidate>();
         private readonly HashSet<string> recordedAnchorResolverVisited =
             new HashSet<string>(StringComparer.Ordinal);
 

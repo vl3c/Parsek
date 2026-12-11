@@ -355,12 +355,18 @@ namespace Parsek
                     retireSignalState.anchorRetiredThisFrame = true;
                 long missingAnchorKey = RelativeAnchorResolution.DedupeKey(recIdx, anchorVesselId);
                 if (host.loggedAnchorNotFound.Add(missingAnchorKey))
-                    ParsekLog.Warn("Anchor",
-                        RelativeAnchorResolution.FormatRetiredMessage(
-                            recIdx,
-                            rec.VesselName,
-                            anchorVesselId,
-                            "PositionLoopGhost"));
+                {
+                    string retiredMessage = RelativeAnchorResolution.FormatRetiredMessage(
+                        recIdx,
+                        rec.VesselName,
+                        anchorVesselId,
+                        "PositionLoopGhost");
+                    if (IsExpectedLoopRelativeRetire(section, rec.LoopAnchorVesselId))
+                        ParsekLog.Verbose("Anchor",
+                            retiredMessage + " (foreign-anchored section: body-fixed frames draw it)");
+                    else
+                        ParsekLog.Warn("Anchor", retiredMessage);
+                }
                 interpResult = InterpolationResult.Zero;
                 return;
             }
@@ -723,6 +729,17 @@ namespace Parsek
                             anchorVesselId,
                             "PositionGhostRelativeAt"));
             }
+        }
+
+        /// <summary>
+        /// A loop ghost's Relative section with no live loop anchor is hidden here and drawn by
+        /// the engine's body-fixed fallback. For a foreign-anchored section (another mission's
+        /// station, <see cref="ForeignAnchorSection.IsForeignAnchored"/>) that is the designed
+        /// route, so the one-shot retire line is Verbose rather than a Warn.
+        /// </summary>
+        internal static bool IsExpectedLoopRelativeRetire(TrackSection section, uint loopAnchorVesselId)
+        {
+            return ForeignAnchorSection.IsForeignAnchored(section, loopAnchorVesselId);
         }
     }
 }
