@@ -1562,6 +1562,8 @@ namespace Parsek
                     recoveredCrew: absorbed.RecoveredCrewNames,
                     groundScanEnd: absorbed.GroundScanEndOrbit);
                 target.StockHeldVesselUT = absorbed.StockHeldVesselUT;
+                if (absorbed.GroundScienceClusterNode != null)
+                    target.GroundScienceClusterNode = absorbed.GroundScienceClusterNode.CreateCopy();
 
                 // Mirror of the split's MergeState carry (see
                 // TransferTerminalFieldsToSecondHalf): open/closed for a Re-Fly slot is
@@ -2260,6 +2262,8 @@ namespace Parsek
             original.GroundScanEndOrbit = false;
             second.RecoveredCrewNames = original.RecoveredCrewNames;
             original.RecoveredCrewNames = null;
+            second.GroundScienceClusterNode = original.GroundScienceClusterNode;
+            original.GroundScienceClusterNode = null;
             second.StockHeldVesselUT = original.StockHeldVesselUT;
 
             // The destroyed flag is part of the terminal verdict and travels with it: left on

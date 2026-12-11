@@ -149,6 +149,8 @@ namespace Parsek.Tests
             // Not a shape the stamp seam writes with a Destroyed ending (it keeps the list
             // only for Recovered); set directly so the split's plain copy is observable.
             rec.RecoveredCrewNames = new List<string> { "Jebediah Kerman" };
+            // The end vessel's ground-science cluster copy travels with the end state.
+            rec.GroundScienceClusterNode = new ConfigNode("SCIENCECLUSTER");
             rec.ExplicitEndUT = TerminalUT;
             return rec;
         }
@@ -166,6 +168,7 @@ namespace Parsek.Tests
             Assert.True(second.QuietDestroyedEnd);
             Assert.Equal(250.0, second.StockHeldVesselUT);
             Assert.Equal(new[] { "Jebediah Kerman" }, second.RecoveredCrewNames);
+            Assert.NotNull(second.GroundScienceClusterNode);
             Assert.False(TrajectoryTextSidecarCodec.ShouldWriteSectionAuthoritativeTrajectory(second));
 
             Assert.DoesNotContain(first.OrbitSegments, s => s.isPredicted);
@@ -173,6 +176,7 @@ namespace Parsek.Tests
             Assert.False(first.TerminalPredicted);
             Assert.False(first.QuietDestroyedEnd);
             Assert.Null(first.RecoveredCrewNames);
+            Assert.Null(first.GroundScienceClusterNode);
             Assert.True(first.EndUT < 174.0);
         }
 
@@ -269,6 +273,26 @@ namespace Parsek.Tests
 
             Assert.Equal(TerminalState.Recovered, rec.TerminalStateValue);
             Assert.Equal(new[] { "Jebediah Kerman" }, rec.RecoveredCrewNames);
+        }
+
+        /// <summary>The merge pass carries the absorbed half's ground-science cluster copy back
+        /// onto the target with the terminal it inherits, as its own copy.</summary>
+        [Fact]
+        public void MergeInto_CarriesTheGroundScienceClusterCopy_AsACopy()
+        {
+            Recording rec = ProbeAsMerged("asr1-merge-gsc");
+            Recording second = RecordingOptimizer.SplitAtSection(rec, 1);
+            second.RecordingId = "asr1-merge-gsc-b";
+            second.StampTerminalState(TerminalState.Landed, "test");
+            var cluster = new ConfigNode("SCIENCECLUSTER");
+            cluster.AddValue("ControlModulePartId", "10");
+            second.GroundScienceClusterNode = cluster;
+
+            RecordingOptimizer.MergeInto(rec, second);
+
+            Assert.NotNull(rec.GroundScienceClusterNode);
+            Assert.NotSame(cluster, rec.GroundScienceClusterNode);
+            Assert.Equal("10", rec.GroundScienceClusterNode.GetValue("ControlModulePartId"));
         }
     }
 }
