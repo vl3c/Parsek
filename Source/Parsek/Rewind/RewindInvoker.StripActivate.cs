@@ -234,6 +234,7 @@ namespace Parsek
                 ParsekScenario.ApplyUnrecordedWorldVessels(
                     retireCutoffUT, invokeExcludedPids, true /* live world */,
                     RewindSpawnScope.RestoredWorldContextReFlyStart);
+                ParsekScenario.ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextReFlyStart);
 
                 // Phase 2 (ghost rendering pipeline, design doc §6.3 / §17.2 /
                 // §18 Phase 2): rebuild the in-memory anchor ε map from the

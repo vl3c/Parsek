@@ -717,6 +717,7 @@ namespace Parsek
             // REWIND-RESTORED-WORLD-PHASE-3 part B).
             int unrecorded = ApplyUnrecordedWorldVessels(
                 cutoffUT, null, liveWorld: false, context: RewindSpawnScope.RestoredWorldContextDiscardReFly);
+            ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextDiscardReFly);
             if ((held > 0 || removed > 0 || unrecorded > 0) && flightState != null && flightState.protoVessels != null)
             {
                 ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(flightState.protoVessels), recordings);
@@ -843,46 +844,21 @@ namespace Parsek
             bool liveWorld,
             string context)
         {
-            int removed = 0, notInWorld = 0, removeFailed = 0, crewReleased = 0;
-            var latch = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < plan.Decisions.Count; i++)
-            {
-                RewindSpawnScope.StaleWorldDecision d = plan.Decisions[i];
-                if (d.Verdict != RewindSpawnScope.StaleWorldVerdict.Left
-                    && d.Verdict != RewindSpawnScope.StaleWorldVerdict.Replace)
-                    continue;
-                int index = FindHeldProtoVesselIndex(protoVessels, d.Pid, d.Guid);
-                if (index < 0)
+            HashSet<string> latch = ApplyStaleWorldDecisions(
+                plan.Decisions,
+                d => FindHeldProtoVesselIndex(protoVessels, d.Pid, d.Guid),
+                (d, index) =>
                 {
-                    notInWorld++;
-                    ParsekLog.Info("Rewind", string.Format(CultureInfo.InvariantCulture,
-                        "Restored-world stale vessel ({0}): pid={1} guid={2} not in the flight state; nothing removed",
-                        context, d.Pid, d.Guid ?? "<none>"));
-                    continue;
-                }
-                ProtoVessel proto = protoVessels[index];
-                Vessel live = liveWorld ? FindLiveStaleWorldVessel(d.Pid, d.Guid) : null;
-                try
-                {
-                    ClaimedVesselRemovalResult result = ClaimedVesselRemoval.Remove(
+                    ProtoVessel proto = protoVessels[index];
+                    Vessel live = liveWorld ? FindLiveStaleWorldVessel(d.Pid, d.Guid) : null;
+                    return ClaimedVesselRemoval.Remove(
                         new LiveClaimedVesselRemovalTarget(live, proto, protoVessels),
-                        "restored-world-stale " + context);
-                    removed++;
-                    crewReleased += result.ReleasedCrew;
-                }
-                catch (Exception ex)
-                {
-                    removeFailed++;
-                    ParsekLog.Warn("Rewind", string.Format(CultureInfo.InvariantCulture,
-                        "Restored-world stale vessel ({0}): removing pid={1} threw {2}: {3}; kept, " +
-                        "its later recording is not latched", context, d.Pid, ex.GetType().Name, ex.Message));
-                    continue;
-                }
-                if (d.Verdict != RewindSpawnScope.StaleWorldVerdict.Replace)
-                    continue;
-                foreach (string id in d.LatchIds)
-                    latch.Add(id);
-            }
+                        "restored-world-stale " + context).ReleasedCrew;
+                },
+                context,
+                out StaleWorldApplyCounts counts);
+            int removed = counts.Removed, notInWorld = counts.NotInWorld;
+            int removeFailed = counts.RemoveFailed, crewReleased = counts.CrewReleased;
 
             int reset = 0;
             if (latch.Count > 0 && recordings != null)
@@ -908,6 +884,71 @@ namespace Parsek
                 plan.LeftToHolds, plan.Left, plan.Replaced, plan.LeftPredicted, plan.KeptRefused,
                 removed, notInWorld, removeFailed, crewReleased, latch.Count, reset));
             return removed;
+        }
+
+        /// <summary>What <see cref="ApplyStaleWorldDecisions"/> did.</summary>
+        internal struct StaleWorldApplyCounts
+        {
+            public int Removed;
+            public int NotInWorld;
+            public int RemoveFailed;
+            public int CrewReleased;
+        }
+
+        /// <summary>
+        /// Pure over its delegates: removes each Left / Replace vessel (<paramref name="findIndex"/>
+        /// answers its flight-state index, -1 when absent; <paramref name="remove"/> removes it and
+        /// answers the crew released, throwing on a failure) and returns the recording ids to latch:
+        /// a Replace decision's <c>LatchIds</c>, only once its vessel is gone. A vessel not in the
+        /// world, or whose removal threw, latches nothing (never two copies).
+        /// </summary>
+        internal static HashSet<string> ApplyStaleWorldDecisions(
+            IList<RewindSpawnScope.StaleWorldDecision> decisions,
+            Func<RewindSpawnScope.StaleWorldDecision, int> findIndex,
+            Func<RewindSpawnScope.StaleWorldDecision, int, int> remove,
+            string context,
+            out StaleWorldApplyCounts counts)
+        {
+            counts = default(StaleWorldApplyCounts);
+            var latch = new HashSet<string>(StringComparer.Ordinal);
+            if (decisions == null)
+                return latch;
+            for (int i = 0; i < decisions.Count; i++)
+            {
+                RewindSpawnScope.StaleWorldDecision d = decisions[i];
+                if (d == null)
+                    continue;
+                if (d.Verdict != RewindSpawnScope.StaleWorldVerdict.Left
+                    && d.Verdict != RewindSpawnScope.StaleWorldVerdict.Replace)
+                    continue;
+                int index = findIndex(d);
+                if (index < 0)
+                {
+                    counts.NotInWorld++;
+                    ParsekLog.Info("Rewind", string.Format(CultureInfo.InvariantCulture,
+                        "Restored-world stale vessel ({0}): pid={1} guid={2} not in the flight state; nothing removed",
+                        context, d.Pid, d.Guid ?? "<none>"));
+                    continue;
+                }
+                try
+                {
+                    counts.CrewReleased += remove(d, index);
+                    counts.Removed++;
+                }
+                catch (Exception ex)
+                {
+                    counts.RemoveFailed++;
+                    ParsekLog.Warn("Rewind", string.Format(CultureInfo.InvariantCulture,
+                        "Restored-world stale vessel ({0}): removing pid={1} threw {2}: {3}; kept, " +
+                        "its later recording is not latched", context, d.Pid, ex.GetType().Name, ex.Message));
+                    continue;
+                }
+                if (d.Verdict != RewindSpawnScope.StaleWorldVerdict.Replace)
+                    continue;
+                foreach (string id in d.LatchIds)
+                    latch.Add(id);
+            }
+            return latch;
         }
 
         /// <summary>

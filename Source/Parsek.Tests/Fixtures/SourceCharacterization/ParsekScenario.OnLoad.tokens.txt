@@ -20,12 +20,14 @@ S:"inert-game-mode"
 A:inertGameModePassthroughNode
 A:timelineAtLoad
 A:restoredWorldLoad
+A:newSaveSession
+C:IsSaveFolderChange
 C:PreRewindWorldCapture.OnScenarioLoad
 S:"OnLoad"
-C:GroundScienceClusterRestore.ResetForLoad
+C:GroundScienceClusterRestore.OnScenarioLoad
 C:ParsekRemovalContractGuard.ResetForLoad
-C:KerbalOccupancyAudit.ResetForLoad
-C:KerbalOccupancyAudit.Arm
+C:KerbalOccupancyAudit.OnScenarioLoad
+C:ResolveRestoredWorldAuditContext
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad
@@ -668,6 +670,9 @@ C:MilestoneStore.RestoreMutableState
 A:ctx.Phase
 S:"unrecorded-departures-load"
 C:LoadUnrecordedDepartures
+A:ctx.Phase
+S:"restored-world-carry-load"
+C:LoadRestoredWorldCarry
 A:ctx.Phase
 S:"ledger-load"
 A:validIds

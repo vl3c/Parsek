@@ -8,7 +8,8 @@ namespace Parsek
     /// <summary>
     /// The pre-rewind world, captured just before a restored-world load replaces it (todo
     /// REWIND-RESTORED-WORLD-PHASE-3, design note section 6): the stock ground-science
-    /// clusters (keyed by controller part pid), the roster's crew KERBAL nodes (keyed by
+    /// clusters (keyed by station: controller part pid and the controller's vessel guid,
+    /// <see cref="ClusterStationKey"/>), the roster's crew KERBAL nodes (keyed by
     /// name) and every vessel of the world with the KERBAL nodes of its crew (part B: the
     /// unrecorded vessels a restored world lacks, <c>UnrecordedWorldVessels</c>).
     /// Memory only: armed by the plain rewind (<c>RewindLauncher.ExecuteRewindSaveLoad</c>)
@@ -22,12 +23,12 @@ namespace Parsek
     {
         internal const string Tag = "RestoredWorld";
 
-        private static Dictionary<uint, ConfigNode> clusters;
+        private static Dictionary<ClusterStationKey, ConfigNode> clusters;
         private static Dictionary<string, ConfigNode> kerbals;
-        // Recorded snapshot id -> the live id a pre-rewind Parsek spawn gave it, for a station
-        // part the restored world does not spawn again (it keeps its live id).
-        private static Dictionary<uint, uint> recordedToLivePart;
-        private static Dictionary<Guid, Guid> recordedToLiveGuid;
+        // Recorded snapshot id -> every live copy a pre-rewind Parsek spawn made of it (with the
+        // recorded and live vessel guids), for a station part the restored world does not spawn
+        // again (it keeps its live id).
+        private static Dictionary<uint, List<GroundSciencePartLink>> recordedToLiveParts;
         private static List<CapturedWorldVessel> vessels;
         private static Dictionary<string, ConfigNode> vesselKerbals;
         private static string captureContext;
@@ -44,27 +45,22 @@ namespace Parsek
         /// station a Parsek spawn made is keyed, and its ids written, in the recorded
         /// snapshot's ids through <paramref name="lineage"/>: the restored world's spawn of the
         /// same recording looks it up by those (<c>GroundScienceClusterRestore</c>), never by
-        /// the ids the earlier spawn gave.
+        /// the ids the earlier spawn gave. <paramref name="controllerVesselGuids"/> names the live
+        /// vessel of each cluster's controller part (by live controller pid); its guid, carried
+        /// through the lineage like the ids, keys the station with the pid. A cluster whose
+        /// controller vessel is not named is keyed with an unknown guid.
         /// </summary>
         internal static void Install(
             IDictionary<uint, ConfigNode> clusterNodes,
             IDictionary<string, ConfigNode> kerbalNodes,
             string context,
-            GroundScienceSpawnLineage lineage = null)
+            GroundScienceSpawnLineage lineage = null,
+            IDictionary<uint, Guid> controllerVesselGuids = null)
         {
-            clusters = new Dictionary<uint, ConfigNode>();
-            recordedToLivePart = new Dictionary<uint, uint>();
-            recordedToLiveGuid = new Dictionary<Guid, Guid>();
-            if (lineage != null)
-            {
-                foreach (KeyValuePair<uint, uint> kv in lineage.LivePartToRecorded)
-                    if (!recordedToLivePart.ContainsKey(kv.Value))
-                        recordedToLivePart[kv.Value] = kv.Key;
-                foreach (KeyValuePair<Guid, Guid> kv in lineage.LiveGuidToRecorded)
-                    if (!recordedToLiveGuid.ContainsKey(kv.Value))
-                        recordedToLiveGuid[kv.Value] = kv.Key;
-            }
+            clusters = new Dictionary<ClusterStationKey, ConfigNode>();
+            recordedToLiveParts = BuildRecordedToLiveParts(lineage);
             int onSpawnedStations = 0;
+            int withVessel = 0;
             if (clusterNodes != null)
                 foreach (KeyValuePair<uint, ConfigNode> kv in clusterNodes)
                 {
@@ -81,7 +77,15 @@ namespace Parsek
                     {
                         onSpawnedStations++;
                     }
-                    clusters[key] = node;
+                    Guid vesselGuid = Guid.Empty;
+                    if (controllerVesselGuids != null && controllerVesselGuids.TryGetValue(kv.Key, out Guid liveGuid)
+                        && liveGuid != Guid.Empty)
+                    {
+                        vesselGuid = lineage != null && lineage.LiveGuidToRecorded.TryGetValue(liveGuid, out Guid recordedGuid)
+                            ? recordedGuid : liveGuid;
+                        withVessel++;
+                    }
+                    clusters[new ClusterStationKey(key, vesselGuid)] = node;
                 }
             kerbals = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
             if (kerbalNodes != null)
@@ -94,9 +98,9 @@ namespace Parsek
             vesselKerbals = null;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Pre-rewind world captured ({0}): clusters={1} crew={2} clustersOnParsekSpawns={3} " +
-                "spawnLineageVessels={4} spawnLineageRefused={5}",
+                "spawnLineageVessels={4} spawnLineageRefused={5} clustersWithVessel={6}",
                 captureContext, clusters.Count, kerbals.Count, onSpawnedStations,
-                lineage != null ? lineage.Vessels : 0, lineage != null ? lineage.Refused : 0));
+                lineage != null ? lineage.Vessels : 0, lineage != null ? lineage.Refused : 0, withVessel));
         }
 
         /// <summary>
@@ -111,10 +115,9 @@ namespace Parsek
         {
             if (!IsHeld || consumedByLoad)
             {
-                clusters = new Dictionary<uint, ConfigNode>();
+                clusters = new Dictionary<ClusterStationKey, ConfigNode>();
                 kerbals = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
-                recordedToLivePart = new Dictionary<uint, uint>();
-                recordedToLiveGuid = new Dictionary<Guid, Guid>();
+                recordedToLiveParts = new Dictionary<uint, List<GroundSciencePartLink>>();
                 captureContext = context ?? "(none)";
                 consumedByLoad = false;
             }
@@ -239,6 +242,7 @@ namespace Parsek
             Dictionary<uint, ConfigNode> clusterNodes = null;
             Dictionary<string, ConfigNode> kerbalNodes = null;
             GroundScienceSpawnLineage lineage = null;
+            Dictionary<uint, Guid> controllerVessels = null;
             try
             {
                 clusterNodes = GroundScienceClusterCopy.ReadAllLiveClusterNodesCore();
@@ -269,8 +273,37 @@ namespace Parsek
                         + ex.GetType().Name + ": " + ex.Message + " - clusters keep their live ids");
                 }
             }
-            Install(clusterNodes, kerbalNodes, context, lineage);
+            if (clusterNodes != null && clusterNodes.Count > 0)
+            {
+                try
+                {
+                    controllerVessels = ReadLiveControllerVesselGuidsCore(clusterNodes.Keys);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(Tag, "Pre-rewind controller vessel read failed (" + (context ?? "(none)") + "): "
+                        + ex.GetType().Name + ": " + ex.Message + " - clusters keyed by controller pid alone");
+                }
+            }
+            Install(clusterNodes, kerbalNodes, context, lineage, controllerVessels);
             CaptureLiveVessels(context, isGhostOrDrone, isParsekSpawn);
+        }
+
+        /// <summary>Live: the guid of the vessel holding each controller part (loaded or not).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Dictionary<uint, Guid> ReadLiveControllerVesselGuidsCore(IEnumerable<uint> controllerPids)
+        {
+            var result = new Dictionary<uint, Guid>();
+            foreach (uint pid in controllerPids)
+            {
+                if (pid == 0)
+                    continue;
+                if (FlightGlobals.FindLoadedPart(pid, out Part part) && part != null && part.vessel != null)
+                    result[pid] = part.vessel.id;
+                else if (FlightGlobals.FindUnloadedPart(pid, out ProtoPartSnapshot pps) && pps?.pVesselRef != null)
+                    result[pid] = pps.pVesselRef.vesselID;
+            }
+            return result;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -317,36 +350,60 @@ namespace Parsek
             kerbals = null;
             vessels = null;
             vesselKerbals = null;
-            recordedToLivePart = null;
-            recordedToLiveGuid = null;
+            recordedToLiveParts = null;
             captureContext = null;
             consumedByLoad = false;
         }
 
-        /// <summary>The captured cluster whose controller part pid is <paramref name="controllerPid"/>.</summary>
-        internal static bool TryGetCluster(uint controllerPid, out ConfigNode node)
+        /// <summary>The captured cluster of the station whose recorded controller part pid is
+        /// <paramref name="controllerPid"/> on the vessel recorded as <paramref name="vesselGuid"/>
+        /// (<see cref="Guid.Empty"/> when unknown: matched only when the pid is unambiguous).</summary>
+        internal static bool TryGetCluster(uint controllerPid, Guid vesselGuid, out ConfigNode node)
         {
             node = null;
-            return IsActive && clusters != null && clusters.TryGetValue(controllerPid, out node) && node != null;
+            return IsActive && clusters != null
+                && ClusterStationKey.TryFind(clusters, new ClusterStationKey(controllerPid, vesselGuid), out node)
+                && node != null;
         }
 
         /// <summary>
-        /// The live part id a pre-rewind Parsek spawn gave the recorded part
+        /// The live copies pre-rewind Parsek spawns made of the recorded part
         /// <paramref name="recordedPid"/>, while the restored-world load is in force. A station
-        /// part the restored world does not spawn again keeps that id, so the cluster restore
-        /// tries it when the recorded id is not in the world.
+        /// part the restored world does not spawn again keeps its live id, so the cluster
+        /// restore tries these when the recorded id is not in the world.
         /// </summary>
-        internal static bool TryGetLivePartForRecorded(uint recordedPid, out uint livePid)
+        internal static bool TryGetLivePartsForRecorded(uint recordedPid, out List<GroundSciencePartLink> links)
         {
-            livePid = 0;
-            return IsActive && recordedToLivePart != null && recordedToLivePart.TryGetValue(recordedPid, out livePid);
+            links = null;
+            return IsActive && recordedToLiveParts != null && recordedToLiveParts.TryGetValue(recordedPid, out links)
+                && links != null && links.Count > 0;
         }
 
-        /// <summary>The live vessel guid a pre-rewind Parsek spawn gave the recorded vessel guid.</summary>
-        internal static bool TryGetLiveGuidForRecorded(Guid recordedGuid, out Guid liveGuid)
+        /// <summary>Pure: the recorded part pid -> live copies map of a spawn lineage, each copy
+        /// with its recorded vessel guid (unknown when the lineage lacks it) and live guid.</summary>
+        internal static Dictionary<uint, List<GroundSciencePartLink>> BuildRecordedToLiveParts(
+            GroundScienceSpawnLineage lineage)
         {
-            liveGuid = Guid.Empty;
-            return IsActive && recordedToLiveGuid != null && recordedToLiveGuid.TryGetValue(recordedGuid, out liveGuid);
+            var result = new Dictionary<uint, List<GroundSciencePartLink>>();
+            if (lineage == null)
+                return result;
+            foreach (KeyValuePair<uint, uint> kv in lineage.LivePartToRecorded)
+            {
+                lineage.LivePartToLiveGuid.TryGetValue(kv.Key, out Guid liveGuid);
+                Guid recordedGuid = Guid.Empty;
+                if (liveGuid != Guid.Empty)
+                    lineage.LiveGuidToRecorded.TryGetValue(liveGuid, out recordedGuid);
+                if (!result.TryGetValue(kv.Value, out List<GroundSciencePartLink> list))
+                {
+                    list = new List<GroundSciencePartLink>();
+                    result[kv.Value] = list;
+                }
+                list.Add(new GroundSciencePartLink
+                {
+                    OldVesselGuid = recordedGuid, NewPid = kv.Key, NewVesselGuid = liveGuid,
+                });
+            }
+            return result;
         }
 
         /// <summary>The captured KERBAL node of <paramref name="name"/>, only while the
@@ -380,14 +437,23 @@ namespace Parsek
                 && vesselKerbals.TryGetValue(name, out node) && node != null;
         }
 
+        /// <summary>The captured kerbals of an armed or kept capture, for the restored-world
+        /// carry (<see cref="RestoredWorldCarry"/>); empty while none is held.</summary>
+        internal static IDictionary<string, ConfigNode> HeldKerbals()
+            => kerbals ?? new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+
+        /// <summary>The captured clusters (keyed by station) of an armed or kept capture, for the
+        /// restored-world carry; empty while none is held.</summary>
+        internal static IDictionary<ClusterStationKey, ConfigNode> HeldClusters()
+            => clusters ?? new Dictionary<ClusterStationKey, ConfigNode>();
+
         internal static void ResetForTesting()
         {
             clusters = null;
             kerbals = null;
             vessels = null;
             vesselKerbals = null;
-            recordedToLivePart = null;
-            recordedToLiveGuid = null;
+            recordedToLiveParts = null;
             captureContext = null;
             consumedByLoad = false;
         }

@@ -776,7 +776,12 @@ spawns are quiet, from the pre-rewind world's copy (`PreRewindWorldCapture`, tak
 plain rewind's and the Re-Fly start's `LoadGame`, its ids put back to the recorded snapshot's when
 a Parsek spawn made the station earlier) or else the copy stored with the controller's
 recording at its commit (`GROUND_SCIENCE_CLUSTER`): ids remapped, parts not in the world dropped,
-progress kept, clocks set to now, never a cluster whose controller is missing. A reached hire row
+progress kept, clocks set to now, never a cluster whose controller is missing. A placed ground
+part keeps the craft-baked persistentId of the inventory part it came from, so two stations of one
+craft share every part id: each spawn link names the recorded vessel as well as the old part id
+(an experiment names its vessel in the cluster; any other part takes the copy nearest its station's
+controller, never a tie), and the links live for the save they were made in (kept by a scene change,
+an F9 or a stock revert, dropped by another save or a restored-world load). A reached hire row
 whose kerbal the restored save never offered recreates him from the pre-rewind roster. A vessel
 Parsek removes for the timeline (a claimed-vessel hold, the Re-Fly strip) is kept away from stock's
 vessel-loss contract handlers (`ParsekRemovalContractGuard`, keyed by the dying Vessel instance, so a
@@ -811,10 +816,15 @@ world still holds is removed when it left at or before the landing UT (`ClaimedV
 ledger row, no payout) and held until its departure when it left after it (a vessel hold with
 recovery or termination evidence and no flying recording: it never comes back). Then the copy: a
 captured vessel the loaded world lacks (pid equal, launch guid not another launch) comes back with
-its pid, guid, part ids and crew when it came into being (`lct`) at or before the landing, it is
+its pid, guid, part ids and crew when it came into being at or before the landing (its rollout row
+in the ledger, else `lct`; stock rewrites a loaded PRELAUNCH ship's `lct` to the current UT every
+frame, so for one with no rollout row `lct` only bounds the creation from above: at or before the
+landing it is copied, past it the creation is unknown), it is
 not debris or a flag, and it is not an asteroid or comet the player stopped tracking (stock's
 `DiscoveryLevels.StateVectors` bit); an unknown creation time, or a pid another vessel of the
-loaded world holds, keeps it out. Crew: a kerbal the loaded roster lacks is made again from his
+loaded world holds, keeps it out, and so does a vessel of the loaded world standing within 50 m of a
+landed, splashed or PRELAUNCH copy on the same body, unless that vessel stood on that same spot in
+the pre-rewind world beside it. Crew: a kerbal the loaded roster lacks is made again from his
 captured entry; one who is free (not crew at the complex, aboard no vessel, not reserved by a
 committed flight at the landing) is seated; any other is taken out of the copy (one kerbal is
 never in two places), and an EVA vessel whose kerbal is taken out is not copied. A load that lands

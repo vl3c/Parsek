@@ -23,6 +23,7 @@ namespace Parsek.TestCommands
         private int tsRoutePhaseStartFrame;
         private int tsRouteTsUpFrame = -1;
         private bool tsRouteIntroPressed;
+        private bool tsRouteKscIntroPressed;
 
         private void GoToTrackingStationImpl(ParsedCommand cmd)
         {
@@ -85,8 +86,28 @@ namespace Parsek.TestCommands
         {
             tsRouteDirection = direction;
             tsRouteIntroPressed = false;
+            tsRouteKscIntroPressed = false;
             tsRouteTsUpFrame = -1;
             SetTsRoutePhase(TsRoutePhase.AwaitingControl);
+        }
+
+        // The new-game Space Center intro (kscComplete = False) holds the tutorial window's
+        // pointer lock over KSC_FACILITIES while the OS cursor rests on it. Its button's own
+        // callback sets kscComplete, closes the window (dropping the lock) and saves
+        // persistent, what the player's click does; a missing button lets the wait run out.
+        private void PressKscIntro(string prefix)
+        {
+            DialogGUIButton introButton = FindNewGameIntroButton(out string introDetail);
+            if (introButton == null || DialogGuiButtonOptionSelectedMethod == null)
+            {
+                ParsekLog.Warn(Tag, $"{prefix} dismiss ksc intro: no intro button ({introDetail}) "
+                    + "- the tutorial window lock will run out the wait");
+                return;
+            }
+            ParsekLog.Info(Tag, $"{prefix} dismiss ksc intro - stock new-game Space Center intro window holds lock "
+                + $"{TestCommandEditorRoute.TutorialWindowLockId} over KSC_FACILITIES (pointer over the window); "
+                + $"pressing its button '{introButton.OptionText}' ({introDetail})");
+            DialogGuiButtonOptionSelectedMethod.Invoke(introButton, null);
         }
 
         private void TryCompleteTrackingStationRoute(double now)
@@ -111,6 +132,17 @@ namespace Parsek.TestCommands
                 : tsUp && ts.LeaveBtn != null && ts.LeaveBtn.interactable;
             bool introLockHeld = tsUp
                 && InputLockManager.lockStack.ContainsKey(TestCommandTrackingStationRoute.IntroLockId);
+
+            if (!expired && TestCommandTrackingStationRoute.ShouldPressKscIntro(
+                    dir, tsRoutePhase, scene, controlUsable,
+                    TestCommandEditorRoute.LockHeldOnlyByTutorialWindow(
+                        InputLockManager.lockStack, TestCommandTrackingStationRoute.KscFacilitiesLockBit),
+                    tsRouteKscIntroPressed))
+            {
+                tsRouteKscIntroPressed = true;
+                PressKscIntro(prefix);
+                return;
+            }
 
             TsRoutePollAction action = TestCommandTrackingStationRoute.DecidePoll(
                 dir, tsRoutePhase, scene, gameLoaded, tsUp, framesInPhase, controlUsable,
@@ -181,7 +213,8 @@ namespace Parsek.TestCommands
                         InputLockManager.lockStack, TestCommandTrackingStationRoute.ControlLockBit(dir),
                         TestCommandEditorRoute.MaxLockHoldersListed);
                     FinishTsRoute("REJECTED", TestCommandTrackingStationRoute.ControlLockedReason(dir),
-                        $"framesWaited={Int(framesInPhase)} {holders} - stock ignores the control under "
+                        $"framesWaited={Int(framesInPhase)} kscIntroPressed={Bool(tsRouteKscIntroPressed)} "
+                        + $"{holders} - stock ignores the control under "
                         + "these locks; nothing was pressed", elapsed);
                     return;
                 }

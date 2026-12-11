@@ -303,6 +303,8 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                // No restored-world load follows: never leave its capture for a later one.
+                PreRewindWorldCapture.Drop("Re-Fly load threw");
                 ParsekLog.Error(InvokeTag,
                     $"Invocation failed: load error: {ex.Message} rp={rp.RewindPointId}");
                 TryDeleteTemp(tempPath);

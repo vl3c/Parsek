@@ -68,6 +68,11 @@ namespace Parsek
                     facts.IntentAgeFrames, facts.IntentNodeUT));
         }
 
+        /// <summary>Pure: whether a load's save folder is not the one the last load read (the
+        /// first load of a session included).</summary>
+        internal static bool IsSaveFolderChange(string currentSaveFolder, string lastLoadedSaveFolder)
+            => !string.Equals(currentSaveFolder, lastLoadedSaveFolder, StringComparison.Ordinal);
+
         /// <summary>
         /// Detects loading a different save game (not a revert) and resets session state
         /// if the save folder changed.
@@ -76,7 +81,7 @@ namespace Parsek
         {
             string currentSave = HighLogic.SaveFolder;
             scenarioSaveFolder = currentSave;
-            if (currentSave != lastSaveFolder)
+            if (IsSaveFolderChange(currentSave, lastSaveFolder))
             {
                 initialLoadDone = false;
                 committedTreeStateLoaded = false;

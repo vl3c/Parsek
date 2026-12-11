@@ -145,6 +145,12 @@ namespace Parsek.Tests
         private static readonly string NewGuidA = new Guid("22222222-2222-2222-2222-222222222222").ToString();
         private static readonly string OldGuidB = new Guid("33333333-3333-3333-3333-333333333333").ToString();
 
+        private static Func<uint, string, GroundPartResolution?> Resolver(
+            Dictionary<uint, uint> map, Func<string, string> guidOf)
+            => (p, g) => map.TryGetValue(p, out uint n)
+                ? new GroundPartResolution { Pid = n, VesselGuid = g == null ? null : guidOf(g) }
+                : (GroundPartResolution?)null;
+
         [Fact]
         public void RemapScienceClusterNode_AllMapped_KeepsCountersAndSetsClocksToNow()
         {
@@ -154,8 +160,7 @@ namespace Parsek.Tests
             var map = new Dictionary<uint, uint> { { 100, 500 }, { 200, 600 } };
 
             ConfigNode result = GroundScienceClusterCopy.RemapScienceClusterNode(
-                stored, p => map.TryGetValue(p, out uint n) ? n : (uint?)null,
-                g => g == OldGuidA ? NewGuidA : null, 5000.0, out int kept, out int dropped);
+                stored, Resolver(map, g => g == OldGuidA ? NewGuidA : null), 5000.0, out int kept, out int dropped);
 
             Assert.NotNull(result);
             Assert.Equal(2, kept);
@@ -186,8 +191,7 @@ namespace Parsek.Tests
             var map = new Dictionary<uint, uint> { { 100, 500 }, { 300, 700 } };
 
             ConfigNode result = GroundScienceClusterCopy.RemapScienceClusterNode(
-                stored, p => map.TryGetValue(p, out uint n) ? n : (uint?)null,
-                g => null, 10.0, out int kept, out int dropped);
+                stored, Resolver(map, g => null), 10.0, out int kept, out int dropped);
 
             Assert.Equal(2, kept);
             Assert.Equal(1, dropped);
@@ -201,11 +205,11 @@ namespace Parsek.Tests
         {
             ConfigNode stored = Cluster(100, ClusterPart(100, null, 0, 900), ClusterPart(200, null, 3, 900));
             ConfigNode result = GroundScienceClusterCopy.RemapScienceClusterNode(
-                stored, p => p == 200 ? 600u : (uint?)null, g => null, 10.0, out int kept, out _);
+                stored, Resolver(new Dictionary<uint, uint> { { 200, 600 } }, g => null), 10.0, out int kept, out _);
             Assert.Null(result);
             Assert.Equal(0, kept);
             Assert.Null(GroundScienceClusterCopy.RemapScienceClusterNode(
-                null, p => p, g => g, 10.0, out _, out _));
+                null, (p, g) => new GroundPartResolution { Pid = p }, 10.0, out _, out _));
         }
 
         [Fact]
@@ -308,8 +312,8 @@ namespace Parsek.Tests
             PreRewindWorldCapture.OnScenarioLoad(true, "OnLoad");
             Assert.True(PreRewindWorldCapture.TryGetKerbal("Hired Kerman", out ConfigNode got));
             Assert.Equal("Hired Kerman", got.GetValue("name"));
-            Assert.True(PreRewindWorldCapture.TryGetCluster(100, out _));
-            Assert.False(PreRewindWorldCapture.TryGetCluster(200, out _));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(100, Guid.Empty, out _));
+            Assert.False(PreRewindWorldCapture.TryGetCluster(200, Guid.Empty, out _));
 
             // The next load (a scene change, an F9, a Cold load) drops it.
             PreRewindWorldCapture.OnScenarioLoad(false, "OnLoad");
@@ -374,8 +378,8 @@ namespace Parsek.Tests
             PreRewindWorldCapture.Install(new Dictionary<uint, ConfigNode> { { 510, live } }, null, "test", lineage);
             PreRewindWorldCapture.OnScenarioLoad(true, "OnLoad");
 
-            Assert.False(PreRewindWorldCapture.TryGetCluster(510, out _));
-            Assert.True(PreRewindWorldCapture.TryGetCluster(10, out ConfigNode got));
+            Assert.False(PreRewindWorldCapture.TryGetCluster(510, Guid.Empty, out _));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(10, Guid.Empty, out ConfigNode got));
             Assert.Equal("10", got.GetValue("ControlModulePartId"));
             ConfigNode part = got.GetNode("MANNEDSCIENCEPARTS").GetNode("MANNEDSCIENCEPART");
             Assert.Equal("11", part.GetValue("PartId"));
@@ -448,10 +452,10 @@ namespace Parsek.Tests
             GroundScienceClusterRestore.NoteSpawn(spawn, new Dictionary<uint, uint> { { 10, 910 } },
                 RecordedControllerGuid.ToString("N"), respawnedControllerGuid.ToString("N"), null, 0f);
 
-            Assert.True(PreRewindWorldCapture.TryGetCluster(10, out ConfigNode stored));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(10, Guid.Empty, out ConfigNode stored));
             var world = new HashSet<uint> { 910, 511 };
-            ConfigNode remapped = GroundScienceClusterRestore.RemapStored(stored, 5000.0, world.Contains,
-                out int kept, out int dropped);
+            ConfigNode remapped = GroundScienceClusterRestore.RemapStored(stored,
+                new ClusterStationKey(10, Guid.Empty), 5000.0, world.Contains, null, out int kept, out int dropped);
 
             Assert.NotNull(remapped);
             Assert.Equal("910", remapped.GetValue("ControlModulePartId"));
@@ -465,10 +469,275 @@ namespace Parsek.Tests
             Assert.Equal(5000.0, double.Parse(exp.GetValue("LastScienceGeneratedUT"), ic));
 
             // A part this load spawned again resolves only to its new id, never to the old live one.
-            Assert.Null(GroundScienceClusterRestore.ResolvePartPid(10, new HashSet<uint> { 510 }.Contains));
+            Assert.Null(GroundScienceClusterRestore.ResolvePart(10, Guid.Empty, new HashSet<uint> { 510 }.Contains));
             // Without the capture (another load), the recorded id is not in the world: dropped.
             PreRewindWorldCapture.OnScenarioLoad(false, "OnLoad");
-            Assert.Null(GroundScienceClusterRestore.ResolvePartPid(11, world.Contains));
+            Assert.Null(GroundScienceClusterRestore.ResolvePart(11, RecordedExperimentGuid, world.Contains));
+        }
+
+        /// <summary>RLH-7's measured shape: the rewind's Space Center spawns controller C, a
+        /// scene change comes before the restore's quiet second, and experiment E spawns in a
+        /// later scene. The capture is gone by then (another load), the carry holds the
+        /// station's cluster; the restore must find C through the spawn that made it in the
+        /// earlier scene and register the carried copy on it, progress kept.</summary>
+        [Fact]
+        public void ClusterRestore_ControllerSpawnedInAnEarlierScene_CarriedClusterRestoresOnIt()
+        {
+            RestoredWorldCarry.ResetForTesting();
+            try
+            {
+                ConfigNode carried = Cluster(10, ClusterPart(11, RecordedExperimentGuid.ToString(), 7.5, 4000));
+                RestoredWorldCarry.Replace(null, new Dictionary<ClusterStationKey, ConfigNode>
+                {
+                    { new ClusterStationKey(10, RecordedControllerGuid), carried },
+                }, "test");
+
+                // Scene 1 (the rewind's Space Center): controller recorded 10 -> new 910.
+                Guid newControllerGuid = Guid.NewGuid();
+                GroundScienceClusterRestore.NoteSpawn(
+                    SnapshotVessel(newControllerGuid.ToString("N"), GroundPart(910, "ModuleGroundExpControl", 10)),
+                    new Dictionary<uint, uint> { { 10, 910 } },
+                    RecordedControllerGuid.ToString("N"), newControllerGuid.ToString("N"), null, 0f);
+                // The scene changes before the quiet second: an in-session load.
+                PreRewindWorldCapture.OnScenarioLoad(false, "OnLoad");
+                GroundScienceClusterRestore.OnScenarioLoad(false, false);
+                Assert.Equal(1, GroundScienceClusterRestore.PendingCountForTesting);
+
+                // Scene 2: experiment recorded 11 -> new 911, still naming the old controller.
+                Guid newExperimentGuid = Guid.NewGuid();
+                GroundScienceClusterRestore.NoteSpawn(
+                    SnapshotVessel(newExperimentGuid.ToString("N"), GroundPart(911, "ModuleGroundExperiment", 10)),
+                    new Dictionary<uint, uint> { { 11, 911 } },
+                    RecordedExperimentGuid.ToString("N"), newExperimentGuid.ToString("N"), null, 5f);
+                Assert.Equal(1, GroundScienceClusterRestore.PendingCountForTesting);
+
+                var world = new HashSet<uint> { 910, 911 };
+                string source = GroundScienceClusterRestore.ResolveQueuedCluster(
+                    new ClusterStationKey(10, RecordedControllerGuid), 5000.0, world.Contains, null,
+                    out ConfigNode stored, out ConfigNode remapped);
+                Assert.Equal("carried", source);
+                Assert.Same(carried, stored);
+                Assert.NotNull(remapped);
+                Assert.Equal("910", remapped.GetValue("ControlModulePartId"));
+                ConfigNode part = remapped.GetNode("MANNEDSCIENCEPARTS").GetNode("MANNEDSCIENCEPART");
+                Assert.Equal("911", part.GetValue("PartId"));
+                ConfigNode exp = part.GetNode("EXPERIMENT");
+                Assert.Equal(newExperimentGuid, new Guid(exp.GetValue("VesselId")));
+                Assert.Equal(7.5, double.Parse(exp.GetValue("TotalScienceGenerated"), ic));
+                Assert.Contains(logLines, l => l.Contains("[GroundScience]")
+                    && l.Contains("Ground-science spawn links kept across the load (same save)"));
+
+                // A load that replaces the world drops the links: cold, or restored-world.
+                GroundScienceClusterRestore.OnScenarioLoad(false, true);
+                Assert.Equal(0, GroundScienceClusterRestore.PendingCountForTesting);
+                Assert.Null(GroundScienceClusterRestore.ResolvePart(10, RecordedControllerGuid, world.Contains));
+            }
+            finally
+            {
+                RestoredWorldCarry.ResetForTesting();
+            }
+        }
+
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(true, true, false)]
+        public void SpawnLinks_KeptByEveryLoadOfTheSameSave_DroppedByANewSessionOrARestoredWorld(
+            bool newSaveSession, bool restoredWorld, bool keep)
+        {
+            // An F9 / pause-menu load and a stock revert are loads of the same save: kept.
+            Assert.Equal(keep, GroundScienceClusterRestore.KeepsSpawnLinksAcrossLoad(newSaveSession, restoredWorld));
+        }
+
+        /// <summary>A recording spawned twice: its old part id resolves to the one copy still in
+        /// the world, and to nothing while both are (never a guess).</summary>
+        [Fact]
+        public void ResolvePart_RecordingSpawnedTwice_OnlyTheCopyInTheWorld()
+        {
+            GroundScienceClusterRestore.NoteSpawn(Vessel(GroundPart(910, "ModuleGroundExpControl", 10)),
+                new Dictionary<uint, uint> { { 10, 910 } }, null, null, null, 0f);
+            GroundScienceClusterRestore.OnScenarioLoad(false, false);
+            GroundScienceClusterRestore.NoteSpawn(Vessel(GroundPart(920, "ModuleGroundExpControl", 10)),
+                new Dictionary<uint, uint> { { 10, 920 } }, null, null, null, 1f);
+            Assert.Equal(920u, GroundScienceClusterRestore.ResolvePart(10, Guid.Empty, new HashSet<uint> { 920 }.Contains)?.Pid);
+            Assert.Equal(910u, GroundScienceClusterRestore.ResolvePart(10, Guid.Empty, new HashSet<uint> { 910, 10 }.Contains)?.Pid);
+            Assert.Null(GroundScienceClusterRestore.ResolvePart(10, Guid.Empty, new HashSet<uint> { 910, 920 }.Contains));
+            Assert.Null(GroundScienceClusterRestore.ResolvePart(10, Guid.Empty, new HashSet<uint> { 10 }.Contains));
+        }
+
+        private static readonly Guid StationA = new Guid("a0000000-0000-0000-0000-00000000000a");
+        private static readonly Guid StationB = new Guid("b0000000-0000-0000-0000-00000000000b");
+        private static readonly Guid ExpA = new Guid("a1000000-0000-0000-0000-00000000000a");
+        private static readonly Guid ExpB = new Guid("b1000000-0000-0000-0000-00000000000b");
+        private static readonly Guid PanelA = new Guid("a2000000-0000-0000-0000-00000000000a");
+        private static readonly Guid PanelB = new Guid("b2000000-0000-0000-0000-00000000000b");
+
+        private static void SpawnOne(uint oldPid, string module, uint controlUnit, uint newPid, Guid oldGuid, Guid newGuid)
+        {
+            GroundScienceClusterRestore.NoteSpawn(
+                SnapshotVessel(newGuid.ToString("N"), GroundPart(newPid, module, controlUnit)),
+                new Dictionary<uint, uint> { { oldPid, newPid } },
+                oldGuid.ToString("N"), newGuid.ToString("N"), null, 0f);
+        }
+
+        /// <summary>Finding 1: one recorded experiment vessel spawned twice gives two new
+        /// vessels; the copy in the world is 910 of the FIRST spawn, so its experiment must name
+        /// the first spawn's vessel, never the last spawn's (a last-wins old -> new guid map).</summary>
+        [Fact]
+        public void ResolvePart_SameOldGuidSpawnedTwice_PartAndVesselGuidComeFromOneCopy()
+        {
+            Guid first = Guid.NewGuid(), second = Guid.NewGuid();
+            SpawnOne(10, "ModuleGroundExpControl", 10, 900, StationA, Guid.NewGuid());
+            SpawnOne(11, "ModuleGroundExperiment", 10, 910, ExpA, first);
+            SpawnOne(11, "ModuleGroundExperiment", 10, 920, ExpA, second);
+            var world = new HashSet<uint> { 900, 910 };
+
+            ConfigNode remapped = GroundScienceClusterRestore.RemapStored(
+                Cluster(10, ClusterPart(11, ExpA.ToString(), 3.0, 100)),
+                new ClusterStationKey(10, StationA), 500.0, world.Contains, null, out int kept, out int dropped);
+
+            Assert.Equal(1, kept);
+            Assert.Equal(0, dropped);
+            ConfigNode part = remapped.GetNode("MANNEDSCIENCEPARTS").GetNode("MANNEDSCIENCEPART");
+            Assert.Equal("910", part.GetValue("PartId"));
+            Assert.Equal(first, new Guid(part.GetNode("EXPERIMENT").GetValue("VesselId")));
+        }
+
+        /// <summary>Finding 2: two stations of one craft (placed ground parts keep the stored
+        /// inventory part's craft-baked persistentId, so both stations' parts share pids 10 /
+        /// 11 / 12). Each restores on its own controller with its own experiment (told apart by
+        /// the experiment's recorded vessel) and its own panel (no vessel id: the copy nearest
+        /// its controller).</summary>
+        [Fact]
+        public void ClusterRestore_TwoStationsOfOneCraft_EachRestoredOnItsOwnParts()
+        {
+            Guid nA = Guid.NewGuid(), nB = Guid.NewGuid(), nEA = Guid.NewGuid(), nEB = Guid.NewGuid();
+            SpawnOne(10, "ModuleGroundExpControl", 10, 910, StationA, nA);
+            SpawnOne(11, "ModuleGroundExperiment", 10, 911, ExpA, nEA);
+            SpawnOne(12, "ModuleGroundSciencePart", 10, 912, PanelA, Guid.NewGuid());
+            SpawnOne(10, "ModuleGroundExpControl", 10, 920, StationB, nB);
+            SpawnOne(11, "ModuleGroundExperiment", 10, 921, ExpB, nEB);
+            SpawnOne(12, "ModuleGroundSciencePart", 10, 922, PanelB, Guid.NewGuid());
+            var world = new HashSet<uint> { 910, 911, 912, 920, 921, 922 };
+            var position = new Dictionary<uint, double> { { 910, 0 }, { 911, 3 }, { 912, 5 }, { 920, 1000 }, { 921, 1004 }, { 922, 1006 } };
+            Func<uint, uint, double?> distance = (a, b) => Math.Abs(position[a] - position[b]);
+
+            ConfigNode StoredOf(Guid exp, double total) => Cluster(10,
+                ClusterPart(11, exp.ToString(), total, 100), ClusterPart(12, null, 0, 100));
+            ConfigNode a = GroundScienceClusterRestore.RemapStored(StoredOf(ExpA, 1.0),
+                new ClusterStationKey(10, StationA), 500.0, world.Contains, distance, out int keptA, out _);
+            ConfigNode b = GroundScienceClusterRestore.RemapStored(StoredOf(ExpB, 2.0),
+                new ClusterStationKey(10, StationB), 500.0, world.Contains, distance, out int keptB, out _);
+
+            Assert.Equal("910", a.GetValue("ControlModulePartId"));
+            Assert.Equal(new List<uint> { 911, 912 }, GroundScienceClusterCopy.ClusterPartIds(a));
+            Assert.Equal(nEA, new Guid(a.GetNode("MANNEDSCIENCEPARTS").GetNodes("MANNEDSCIENCEPART")[0]
+                .GetNode("EXPERIMENT").GetValue("VesselId")));
+            Assert.Equal("920", b.GetValue("ControlModulePartId"));
+            Assert.Equal(new List<uint> { 921, 922 }, GroundScienceClusterCopy.ClusterPartIds(b));
+            Assert.Equal(nEB, new Guid(b.GetNode("MANNEDSCIENCEPARTS").GetNodes("MANNEDSCIENCEPART")[0]
+                .GetNode("EXPERIMENT").GetValue("VesselId")));
+            Assert.Equal(2, keptA);
+            Assert.Equal(2, keptB);
+
+            // With no distance known, the panel shared by both stations is never guessed.
+            ConfigNode blind = GroundScienceClusterRestore.RemapStored(StoredOf(ExpA, 1.0),
+                new ClusterStationKey(10, StationA), 500.0, world.Contains, null, out int keptBlind, out int droppedBlind);
+            Assert.Equal(new List<uint> { 911 }, GroundScienceClusterCopy.ClusterPartIds(blind));
+            Assert.Equal(1, droppedBlind);
+        }
+
+        [Fact]
+        public void PickPartLink_Rules()
+        {
+            var links = new List<GroundSciencePartLink>
+            {
+                new GroundSciencePartLink { OldVesselGuid = StationA, NewPid = 1 },
+                new GroundSciencePartLink { OldVesselGuid = StationB, NewPid = 2 },
+            };
+            Func<uint, bool> both = p => p == 1 || p == 2;
+            // Scoped by the recorded vessel.
+            Assert.Equal(2u, GroundScienceClusterCopy.PickPartLink(links, StationB, both, 0, null, out bool inScope)?.NewPid);
+            Assert.True(inScope);
+            Assert.Null(GroundScienceClusterCopy.PickPartLink(links, PanelA, both, 0, null, out inScope));
+            Assert.False(inScope);
+            // Unknown vessel: nearest to the controller, never on a tie or with no distance.
+            Assert.Equal(1u, GroundScienceClusterCopy.PickPartLink(links, Guid.Empty, both, 9,
+                (p, c) => p == 1 ? 2.0 : 30.0, out _)?.NewPid);
+            Assert.Null(GroundScienceClusterCopy.PickPartLink(links, Guid.Empty, both, 9, (p, c) => 5.0 + p * 0.1, out _));
+            Assert.Null(GroundScienceClusterCopy.PickPartLink(links, Guid.Empty, both, 9, (p, c) => null, out _));
+            Assert.Null(GroundScienceClusterCopy.PickPartLink(links, Guid.Empty, both, 0, (p, c) => 1.0 * p, out _));
+            // Two present copies that could be one recorded vessel spawned twice: never a guess.
+            var twice = new List<GroundSciencePartLink>
+            {
+                new GroundSciencePartLink { OldVesselGuid = StationA, NewPid = 1 },
+                new GroundSciencePartLink { OldVesselGuid = StationA, NewPid = 2 },
+            };
+            Assert.Null(GroundScienceClusterCopy.PickPartLink(twice, Guid.Empty, both, 9,
+                (p, c) => p == 1 ? 2.0 : 30.0, out _));
+            var unknownOld = new List<GroundSciencePartLink>
+            {
+                new GroundSciencePartLink { OldVesselGuid = Guid.Empty, NewPid = 1 },
+                new GroundSciencePartLink { OldVesselGuid = StationB, NewPid = 2 },
+            };
+            Assert.Null(GroundScienceClusterCopy.PickPartLink(unknownOld, Guid.Empty, both, 9,
+                (p, c) => p == 1 ? 2.0 : 30.0, out _));
+        }
+
+        [Fact]
+        public void QueuedStations_APartSpawnNamesTheStationsOfItsController()
+        {
+            SpawnOne(10, "ModuleGroundExpControl", 10, 910, StationA, Guid.NewGuid());
+            SpawnOne(10, "ModuleGroundExpControl", 10, 920, StationB, Guid.NewGuid());
+            Assert.Equal(2, GroundScienceClusterRestore.PendingCountForTesting);
+            // A panel names controller 10 only: it queues the two known stations, nothing new.
+            SpawnOne(12, "ModuleGroundSciencePart", 10, 912, PanelA, Guid.NewGuid());
+            Assert.Equal(2, GroundScienceClusterRestore.PendingCountForTesting);
+
+            // Before any controller spawn, a part queues its controller pid with an unknown vessel.
+            GroundScienceClusterRestore.ResetForTesting();
+            SpawnOne(11, "ModuleGroundExperiment", 10, 911, ExpA, Guid.NewGuid());
+            Assert.Equal(1, GroundScienceClusterRestore.PendingCountForTesting);
+
+            List<ClusterStationKey> expanded = GroundScienceClusterRestore.ExpandQueuedStations(
+                new[] { new ClusterStationKey(10, Guid.Empty), new ClusterStationKey(10, StationA), new ClusterStationKey(7, Guid.Empty) },
+                new List<ClusterStationKey> { new ClusterStationKey(10, StationA), new ClusterStationKey(10, StationB) });
+            Assert.Equal(new List<ClusterStationKey>
+            {
+                new ClusterStationKey(7, Guid.Empty), new ClusterStationKey(10, StationA), new ClusterStationKey(10, StationB),
+            }, expanded);
+        }
+
+        /// <summary>Two stations of one craft spawned from two recordings: each queued station
+        /// finds its own recording's commit-time copy, never the other's (one baked pid).</summary>
+        [Fact]
+        public void ClusterRestore_RecordingCopiesKeptPerStation()
+        {
+            RestoredWorldCarry.ResetForTesting();
+            try
+            {
+                var recA = new Recording { RecordingId = "a", GroundScienceClusterNode = Cluster(10, ClusterPart(11, ExpA.ToString(), 1.0, 1)) };
+                var recB = new Recording { RecordingId = "b", GroundScienceClusterNode = Cluster(10, ClusterPart(11, ExpB.ToString(), 2.0, 1)) };
+                Guid nA = Guid.NewGuid(), nB = Guid.NewGuid();
+                GroundScienceClusterRestore.NoteSpawn(SnapshotVessel(nA.ToString("N"), GroundPart(910, "ModuleGroundExpControl", 10)),
+                    new Dictionary<uint, uint> { { 10, 910 } }, StationA.ToString("N"), nA.ToString("N"), recA, 0f);
+                GroundScienceClusterRestore.NoteSpawn(SnapshotVessel(nB.ToString("N"), GroundPart(920, "ModuleGroundExpControl", 10)),
+                    new Dictionary<uint, uint> { { 10, 920 } }, StationB.ToString("N"), nB.ToString("N"), recB, 0f);
+                var world = new HashSet<uint> { 910, 920 };
+                Assert.Equal("recording", GroundScienceClusterRestore.ResolveQueuedCluster(
+                    new ClusterStationKey(10, StationA), 5.0, world.Contains, null, out ConfigNode a, out ConfigNode ra));
+                Assert.Same(recA.GroundScienceClusterNode, a);
+                Assert.Equal("910", ra.GetValue("ControlModulePartId"));
+                Assert.Equal("recording", GroundScienceClusterRestore.ResolveQueuedCluster(
+                    new ClusterStationKey(10, StationB), 5.0, world.Contains, null, out ConfigNode b, out ConfigNode rb));
+                Assert.Same(recB.GroundScienceClusterNode, b);
+                Assert.Equal("920", rb.GetValue("ControlModulePartId"));
+            }
+            finally
+            {
+                RestoredWorldCarry.ResetForTesting();
+            }
         }
 
         [Fact]

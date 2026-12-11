@@ -109,6 +109,10 @@ namespace Parsek
         /// pays it twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B), saved in the PARSEK
         /// node.</summary>
         UnrecordedDepartures,
+        /// <summary><c>RestoredWorldCarry</c>: the captured kerbals a committed hire still needs and
+        /// the captured station clusters a committed recording carries, kept past a restored-world
+        /// load's own scene (owner ruling 2026-12-11), saved in the PARSEK node.</summary>
+        RestoredWorldCarry,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -572,6 +576,7 @@ namespace Parsek
                 case LoadStateCategory.Milestones:
                 case LoadStateCategory.VesselNames:
                 case LoadStateCategory.UnrecordedDepartures:
+                case LoadStateCategory.RestoredWorldCarry:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -634,6 +639,7 @@ namespace Parsek
                 case LoadStateCategory.RemovedReplayFlags: return DecideRemovedReplayFlags(kind);
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
+                case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1370,6 +1376,37 @@ namespace Parsek
                     return QuickloadOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
                 case LoadKind.InSessionOther:
                     return InSessionOtherOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string RestoredWorldCarryUpdated =
+            "RestoredWorldCarry is static memory, kept across the load and updated at this load's unrecorded "
+            + "pass (ParsekScenario.ApplyRestoredWorldCarry): the fresh pre-rewind capture wins, an older entry "
+            + "a committed hire or station still needs stays, the rest is dropped";
+
+        private const string RestoredWorldCarryKept =
+            "RestoredWorldCarry is static memory, kept across the load (Keep): it only answers the hire pass "
+            + "and the station restore of the world the last restored-world load made";
+
+        private static LoadReconcileDecision DecideRestoredWorldCarry(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.LoadRestoredWorldCarry -> RestoredWorldCarry.LoadFrom installs the loaded "
+                        + "node's RESTORED_WORLD_CARRY in the Cold flow: what the save's restored world still needs");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Memory, RestoredWorldCarryUpdated);
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Memory, RestoredWorldCarryKept);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
             }
             throw UnknownKind(kind);
         }

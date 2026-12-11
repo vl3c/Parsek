@@ -126,6 +126,10 @@ Not released yet.
 - **The Timeline no longer lists stock's automatic crew removals,** such as tourists leaving.
 - **The Timeline lists a crew assignment once per flight,** not again for each part of it.
 - **The Timeline's time column is narrower,** so event text sits closer to its time.
+- **Deployed surface science and other ships you cannot control spawn in Timeline Details,** not
+  Overview. (TIMELINE-UNCONTROLLABLE-SPAWNS-AND-TECH-ROWS)
+- **Every Timeline tech unlock row reads alike,** such as "Tech: Heavy Rocketry -90 sci", in blue.
+  (TIMELINE-UNCONTROLLABLE-SPAWNS-AND-TECH-ROWS)
 - **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
 - **Debris appears without an on-screen message,** and merge messages and Real Spawn Control
   list only controllable vessels. (DEBRIS-APPEAR-NO-TOAST)
@@ -140,8 +144,8 @@ Not released yet.
   it folds away like the real chute. (PARTPARITY-STOWED-CANOPY-RENDERED)
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**
   later at earlier dates; they come back as recorded. (REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE)
-- **After going back in time, a replayed ground-science station works again** with its progress,
-  and a kerbal hired later is hired again. (REWIND-RESTORED-WORLD-PHASE-3)
+- **After going back in time, a replayed ground-science station keeps its progress** and a kerbal
+  hired later is hired again, also in a later scene. (REWIND-RESTORED-WORLD-PHASE-3)
 - **Going back no longer leaves an old copy of a ship you later recovered, terminated or flew on;**
   it is gone, or back where you left it. (REWIND-MIRROR-VESSELS-NOT-REMOVED)
 - **Going back now keeps ships you never recorded:** one that existed by then comes back as it was,
