@@ -1741,7 +1741,8 @@ composition). The stacked stowed context case builds only its event-route ghost 
 
 - Thresholds: the 6 thresholds, unchanged. Each judged route is judged like a stowed case (the
   view rules, the structural raise, the context cap (no depth-mask cap: 4.2 step 0), plus the air case's canopy
-  cap of D.4); the case verdict is the worse of the two routes, each reason naming its route.
+  cap of D.4 and the sun tracker and spin rules below); the case verdict is the worse of the two
+  routes, each reason naming its route.
 - Flags: `state-not-modelled:<route>:<outcome>` and `state-not-recorded` raise the case to at
   least `warn` (the B9 rule; the pictures still fail it when they differ).
   `start-pose-not-first-frame` raises to `fail`. `state-invisible` (real vs `ghost-stowed` has no
@@ -1775,7 +1776,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   sidecar with no `state` reads as stowed). `judge_route` judges one route: the event route is
   the view measures plus `structure`, the start route each view's `start` block (named after its
   view) plus `structureStart`. Caps per route, in this order: `context-dependent` tag, a skipped
-  depth mask in that route's `missingOnGhost`, then the canopy cap. The case takes the worse
+  depth mask in that route's `missingOnGhost`, then the canopy cap, then the sun tracker and spin
+  rules. The case takes the worse
   route, the event route on a tie; `worstView` reads `<route>:<view>`, every reason
   `<route>:<reason>`, and `maxShapeBlobPx` / `maxShapeBlobPct` / `maxColorBlobPx` are the max
   over both routes. A state case with views but a view whose `start` is not an object is
@@ -1812,6 +1814,48 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   entry keyed at or under the canopy transform (a wobble on an ancestor only shows in the
   pictures and is never capped). The C# tolerances, the key table and the key test are
   source-synced (`test_the_structure_tolerances_are_the_csharp_ones`, the JSON key table cell).
+- Noise rules (owner decision 2026-12-11: the page goes green where the difference comes from
+  the instrument). With the canopy cap's structural proof, each leaves a route's PICTURE warn or
+  fail unjudged (the route reads `pass`, the rule's reason kept for the page) only when the
+  route's structure has no material, mesh or rendered difference and no rendered missing or extra
+  renderer, and every `transformDiffers` entry is of the kind the noise makes; a missing or extra
+  rendered mesh still raises the route to fail afterwards, and the regression gate's bands still
+  read the raw measures (a noisy accepted entry keeps waiving their drift). Both reasons are in
+  the gate's capped set. The canopy cap stays a warn: the airflow pose is real, the ghost only
+  approximates it.
+  - Sun tracker rule (`sun-tracker-residual`, todo PARTPARITY-SUN-TRACKER-RESIDUAL). The still
+    rule (D.3) captures a tracker up to `SunTrackerRemainingDeg` (0.85, source-synced) short of
+    its aim, where the event ghost has reached it. A state case with numeric
+    `stateProof.sunTracker.targetDeg` and `eventDeg`, residual `r = |target - event| <= 0.85` and
+    no `still-tracking` marker (tags or flags) gets the bound `b = r + 0.5` (the rotation
+    tolerance). The rule applies to a route when every transform entry has `|rotationDeltaDeg| <= b`, all within
+    0.5 deg of each other (one rigid turn of the pivot subtree), `scaleDeltaPct <= 1.0` and
+    `positionDeltaM <= 0.001 + 2 x 10 m x sin(min(|rot| + 0.5, b) / 2)`, or when no transform
+    differs and `r >= 0.1` (`CANOPY_MIN_TURN_DEG`'s reasoning). The sidecar names no pivot and no
+    lever arm, so the 10 m arm (`SUN_TRACKER_MAX_ARM_M`) is an assumed reach of the largest
+    panel or radiator, not a measure. The start ghost's last angle is not recorded; its primes
+    reach the event ghost's aim (D.5), and a start route that did not is refused by its larger
+    rotations.
+  - Spin rule (`spin-phase`, todo PARTPARITY-SPIN-PHASE). A running loop is not phase-locked to
+    the live one, so a still catches the two at different angles. For a state or FX case of a
+    part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
+    `Scanner_Body`, `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
+    `applied` (the ghost runs the loop; `no-info` is the flag's finding), the rule applies when the route
+    has at least one transform entry and every entry is a renderer under a spinning transform
+    (a `/` segment of its key, as the canopy's), `scaleDeltaPct <= 1.0`, and an entry that moved
+    over 1 mm also turned over 0.5 deg. The turn and the move are not bounded (the spin carries a
+    renderer anywhere on its circle); the rest of the part is judged by its structure, so a
+    renderer outside the spin that moved or turned keeps the fail.
+- Lights stock does not show (`light-not-shown:<route>`, todo
+  PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK). A P6 `light` or `cabin-light` case (no `fx` block)
+  that is `state-invisible`, whose route reads `no-info`, and none of whose route's views is at
+  the fail line (a light stock draws shows as a colour fail against a ghost without one), is not
+  applicable on that route: its `state-not-modelled:<route>:no-info` (and on the start route
+  `start-pose-not-first-frame`, the same no-info read on its first frame) is dropped from the
+  case's flags and from the gate's qualitative differences, and the report-only
+  `light-not-shown:<route>` is added in its place (the viewer's state-flag filter lists it). The
+  KV pods (the ablator char owns the window), the `NoTunnel` service modules (the variant hides
+  every emissive material) and the modded `telescopicLadderBay` (no `Light`) are the cases seen.
 - Press proof (a writer contradiction, design decision of S4): on a case whose setup is not a
   fault (`ok`, `still-animating`), a state case must carry a `stateProof` with a non-null
   `action`, and any proof with a non-null `action` must read `actionResult == "invoked"` and
@@ -2858,14 +2902,21 @@ same kind that is real:
   of short-lived particles holds few (the Swivel at full thrust about 43). Any other failing
   measure in the entry, a larger offset, a ghost that emits a different amount, a sidecar written
   before `fx.emission` existed and a flame whose emitters emit every frame keep every fail.
-- Orbit smoke (`fx_orbit_smoke_placement`, `fx_split_half_core_unsettled`). In an orbit case where
-  both sides draw smoke in some view of a route, a smoke presence finding is held at warn, and so is
-  any finding of a smoke view where one side shows less than the smoke minimum: in vacuum the trail's
-  puffs land in whichever view the samples catch (todo PARTPARITY-ORBIT-SMOKE-PUFF-NOISE);
-  a side with smoke in no view still reads missing or extra (the smoke-dropped control). And a side
-  whose halves' cores differ by more than 4x, or whose whole-set core is under half a half's (the
-  puffs of each half lie in different places), is unsettled, as a length jump is (PP-8 Shrimp: 5521
-  and 566 px).
+- Orbit smoke (`fx_orbit_smoke_unjudged`, owner decision 2026-12-11). In an orbit case (context
+  not `air`) where both sides draw smoke (any envelope or core pixel) in some smoke view of a
+  route, that route's smoke entries are measured and reported but not judged: each keeps its
+  would-be verdict and findings, marked `unjudged` (the viewer draws it dashed, like a reference
+  entry), and neither its route, its case nor the gate's fail reasons read it; no flag and no new
+  unmeasured token is added, so a baseline's `fxUnmeasured` set still matches. In vacuum the
+  world-space trail's puffs land in whichever view the samples catch, on either side (todos
+  PARTPARITY-ORBIT-SMOKE-PUFF-NOISE, PARTPARITY-ORBIT-SRB-SMOKE-NOISE); the sidecar has no
+  simulation-space key, so "both sides draw smoke in orbit" stands for "both sides draw
+  world-space smoke". A side with smoke in no view of the route keeps the route judged, so it
+  still reads `smoke-missing` or `smoke-extra` and fails (the smoke-dropped control, a ghost that
+  drops its trail, a real trail the ghost adds). The air cases judge smoke as before. A side whose
+  halves' cores differ by more than 4x, or whose whole-set core is under half a half's
+  (`fx_split_half_core_unsettled`, the puffs of each half lie in different places), is unsettled,
+  as a length jump is (PP-8 Shrimp: 5521 and 566 px).
 - Extents (`fx_hold_noise_findings`). A warn on origin, length or width that a side gives against
   itself (even samples against odd) is dropped: one stray particle moves the envelope's extremes
   (todo PARTPARITY-SPARK-FLAME-ORIGIN). The split-half rule already held such fails.
@@ -3553,7 +3604,8 @@ What the sweeps of 2026-11-24 read as real ghost differences, and what the next 
 - Variable nozzles (GHOST-JET-THROTTLE-CLIP). `AdvanceNozzleGlows` brings the petals to the capture's
   time too (they are part of `UpdateNozzleGlows`).
 - The Goliath's fan (GHOST-GOLIATH-FAN-STATIC) turns on the ghost at stock's rate; its phase is its
-  own, so `transformDiffers` on `FanCone` / `FanBlades` and the top view stay (PARTPARITY-SPIN-PHASE).
+  own, so `transformDiffers` on `FanCone` / `FanBlades` and the top view stay; the spin rule (D.6)
+  leaves such a body route's picture unjudged (PARTPARITY-SPIN-PHASE).
 - The Caravel's bell (GHOST-NOZZLE-GLOW-EVENT-RAMP) is hot at once, as stock's. The Kickback's 466 px
   was the recorded throttle's 5 % step (ENGINE-THROTTLE-EVENT-STEP).
 - Air density (GHOST-JET-AIR-TEMPERATURE, 2026-11-30). Every ghost reader of the air density (the
