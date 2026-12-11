@@ -26,6 +26,7 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
         }
 
         public void Dispose()
@@ -44,7 +45,7 @@ namespace Parsek.Tests
             bool inTreeFound, List<RecordingAnchorCandidate> candidates, uint target, uint current, double range)
         {
             return ForeignAnchorSelection.Pick(
-                inTreeFound, candidates, c => Vector3d.Distance(Vector3d.zero, c.WorldPos), target, current, range);
+                inTreeFound, candidates, Vector3d.zero, target, current, range);
         }
 
         // --- Selection ---
@@ -131,9 +132,9 @@ namespace Parsek.Tests
         [Fact]
         public void ClassifyLiveVessel_OnlyAVesselOutsideTheTreeIsForeign()
         {
-            var treeRecordings = new List<Recording>
+            var treeRecordings = new Dictionary<string, Recording>
             {
-                new Recording { RecordingId = "own", VesselPersistentId = 500u, RecordedVesselGuid = OtherGuid },
+                ["own"] = new Recording { RecordingId = "own", VesselPersistentId = 500u, RecordedVesselGuid = OtherGuid },
             };
             var background = new HashSet<uint> { 600u };
 
@@ -151,6 +152,172 @@ namespace Parsek.Tests
                 ForeignAnchorSelection.ClassifyLiveVessel(500u, null, 1u, background, treeRecordings));
             // Same baked pid, a different launch: another mission's vessel (persistentId is craft-baked).
             Assert.Null(ForeignAnchorSelection.ClassifyLiveVessel(500u, StationGuid, 1u, background, treeRecordings));
+        }
+
+        // --- Own split products are never foreign (review finding 1) ---
+
+        private const uint ChaserPid = 111u;
+        private const string ChaserGuid = "aaaabbbbccccddddeeeeffff00001111";
+        private const string StageGuid = "22223333444455556666777788889999";
+
+        /// <summary>A recorder-side evidence the way a scan fills it: the chaser's parts
+        /// (pids 1..6) observed, nothing pending.</summary>
+        private static OwnSplitEvidence ChaserEvidence()
+        {
+            var evidence = new OwnSplitEvidence
+            {
+                RecordedVesselPid = ChaserPid,
+                RecordedVesselGuid = ChaserGuid,
+            };
+            evidence.ObserveRecordedVesselParts(ChaserPid, new List<uint> { 1u, 2u, 3u, 4u, 5u, 6u });
+            return evidence;
+        }
+
+        private static Dictionary<string, Recording> ChaserTree()
+        {
+            return new Dictionary<string, Recording>
+            {
+                ["chaser"] = new Recording { RecordingId = "chaser", VesselPersistentId = ChaserPid, RecordedVesselGuid = ChaserGuid },
+            };
+        }
+
+        // catches: a stage with a probe core that just decoupled in orbit (fresh pid, fresh
+        // guid, in neither the background map nor the tree until CreateSplitBranch runs) being
+        // taken as a foreign anchor, in whichever order Update and the physics scan run.
+        [Fact]
+        public void DecoupleInOrbit_TheNewStageIsNeverForeign()
+        {
+            OwnSplitEvidence evidence = ChaserEvidence();
+            // The split already happened: the chaser now has parts 1..3, the stage 4..6.
+            Assert.True(evidence.NeedsPartRefresh(ChaserPid, 3));
+            Assert.Equal(0, evidence.ObserveRecordedVesselParts(ChaserPid, new List<uint> { 1u, 2u, 3u }));
+            var background = new HashSet<uint>();
+            var stageParts = new List<uint> { 4u, 5u, 6u };
+
+            // Part lineage alone (no decouple callback seen, no joint break pending).
+            Assert.Equal(ForeignAnchorSelection.ReasonOwnSplitParts,
+                ForeignAnchorSelection.ClassifyLiveVessel(900u, StageGuid, ChaserPid, background, ChaserTree(),
+                    stageParts, evidence));
+
+            // The decouple callback alone (a lineage that never saw the parts, e.g. a recorder
+            // that started after the split): the origin chain reaches the recorded vessel.
+            var freshEvidence = new OwnSplitEvidence
+            {
+                RecordedVesselPid = ChaserPid,
+                RecordedVesselGuid = ChaserGuid,
+                DecoupleOriginByNewPid = new Dictionary<uint, uint> { [900u] = ChaserPid },
+            };
+            Assert.Equal(ForeignAnchorSelection.ReasonDecoupleCreated,
+                ForeignAnchorSelection.ClassifyLiveVessel(900u, StageGuid, ChaserPid, background, ChaserTree(),
+                    stageParts, freshEvidence));
+
+            // A pending split check alone refuses every newcomer.
+            var pendingOnly = new OwnSplitEvidence { RecordedVesselPid = ChaserPid, SplitCheckPending = true };
+            Assert.Equal(ForeignAnchorSelection.ReasonSplitPending,
+                ForeignAnchorSelection.ClassifyLiveVessel(900u, StageGuid, ChaserPid, background, ChaserTree(),
+                    stageParts, pendingOnly));
+
+            // After CreateSplitBranch the stage is a background member, which wins.
+            background.Add(900u);
+            Assert.Equal(ForeignAnchorSelection.ReasonBackgroundMember,
+                ForeignAnchorSelection.ClassifyLiveVessel(900u, StageGuid, ChaserPid, background, ChaserTree(),
+                    stageParts, evidence));
+        }
+
+        // catches: a piece undocking from the recorded vessel (the tree's own dock earlier in
+        // the flight) read as foreign: KSP gives it a fresh guid, and it may restore a pid a
+        // tree recording carries, so neither the pid rule nor the guid rule alone holds it.
+        [Fact]
+        public void UndockFromOwnTree_TheUndockedPieceIsNeverForeign()
+        {
+            OwnSplitEvidence evidence = ChaserEvidence();
+            // The tree docked the module (parts 7, 8) earlier: the lineage grew.
+            Assert.True(evidence.NeedsPartRefresh(ChaserPid, 8));
+            Assert.Equal(2, evidence.ObserveRecordedVesselParts(ChaserPid, new List<uint> { 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u }));
+            // Undock: the module leaves with its own parts, a restored pid and a fresh guid.
+            evidence.ObserveRecordedVesselParts(ChaserPid, new List<uint> { 1u, 2u, 3u, 4u, 5u, 6u });
+            var tree = ChaserTree();
+            tree["module"] = new Recording { RecordingId = "module", VesselPersistentId = 777u, RecordedVesselGuid = OtherGuid };
+
+            Assert.Equal(ForeignAnchorSelection.ReasonOwnSplitParts,
+                ForeignAnchorSelection.ClassifyLiveVessel(777u, StageGuid, ChaserPid, new HashSet<uint>(), tree,
+                    new List<uint> { 7u, 8u }, evidence));
+
+            // Without the lineage the pid + fresh guid alone would have passed (the old rule).
+            Assert.Null(ForeignAnchorSelection.ClassifyLiveVessel(777u, StageGuid, ChaserPid, new HashSet<uint>(), tree));
+
+            // The same launch identity (an undock re-keys the ship; a link row or an equal
+            // guid) refuses too, even with no part overlap.
+            Assert.Equal(ForeignAnchorSelection.ReasonSameLaunch,
+                ForeignAnchorSelection.ClassifyLiveVessel(778u, OtherGuid, ChaserPid, new HashSet<uint>(), tree,
+                    new List<uint> { 99u }, evidence));
+            Assert.Equal(ForeignAnchorSelection.ReasonSameLaunch,
+                ForeignAnchorSelection.ClassifyLiveVessel(779u, ChaserGuid.ToUpperInvariant(), ChaserPid,
+                    new HashSet<uint>(), new Dictionary<string, Recording>(), new List<uint> { 99u }, evidence));
+        }
+
+        // catches: the split refusals swallowing a real station: no shared part, its own
+        // launch, a decouple of ITS OWN pieces, and the current foreign anchor during a
+        // pending split check all stay foreign.
+        [Fact]
+        public void ForeignStation_StaysForeignThroughOwnSplitEvidence()
+        {
+            OwnSplitEvidence evidence = ChaserEvidence();
+            evidence.DecoupleOriginByNewPid = new Dictionary<uint, uint>
+            {
+                [StationPid] = 4242u,   // the station itself came off another vessel once
+                [4242u] = 4241u,
+            };
+            var stationParts = new List<uint> { 1001u, 1002u, 1003u };
+
+            Assert.Null(ForeignAnchorSelection.ClassifyLiveVessel(StationPid, StationGuid, ChaserPid,
+                new HashSet<uint>(), ChaserTree(), stationParts, evidence));
+
+            evidence.SplitCheckPending = true;
+            evidence.CurrentForeignPid = StationPid;
+            Assert.Null(ForeignAnchorSelection.ClassifyLiveVessel(StationPid, StationGuid, ChaserPid,
+                new HashSet<uint>(), ChaserTree(), stationParts, evidence));
+            evidence.CurrentForeignPid = 0u;
+            Assert.Equal(ForeignAnchorSelection.ReasonSplitPending,
+                ForeignAnchorSelection.ClassifyLiveVessel(StationPid, StationGuid, ChaserPid,
+                    new HashSet<uint>(), ChaserTree(), stationParts, evidence));
+        }
+
+        [Fact]
+        public void CameOffOwnDecouple_WalksTheOriginChain()
+        {
+            var origins = new Dictionary<uint, uint> { [3u] = 2u, [2u] = ChaserPid, [20u] = 30u, [30u] = 20u, [40u] = 600u };
+            var background = new HashSet<uint> { 600u };
+            Assert.True(ForeignAnchorSelection.CameOffOwnDecouple(3u, ChaserPid, background, origins));
+            Assert.True(ForeignAnchorSelection.CameOffOwnDecouple(2u, ChaserPid, background, origins));
+            Assert.True(ForeignAnchorSelection.CameOffOwnDecouple(40u, ChaserPid, background, origins)); // off a background member
+            Assert.False(ForeignAnchorSelection.CameOffOwnDecouple(20u, ChaserPid, background, origins)); // a cycle, never ours
+            Assert.False(ForeignAnchorSelection.CameOffOwnDecouple(5u, ChaserPid, background, origins));  // no origin recorded
+            Assert.False(ForeignAnchorSelection.CameOffOwnDecouple(3u, ChaserPid, background, null));
+        }
+
+        [Fact]
+        public void OwnSplitEvidence_LineageOnlyGrows_RefreshOnCountOrVesselChange()
+        {
+            var evidence = new OwnSplitEvidence();
+            Assert.True(evidence.NeedsPartRefresh(ChaserPid, 0));
+            Assert.Equal(3, evidence.ObserveRecordedVesselParts(ChaserPid, new List<uint> { 1u, 0u, 2u, 3u }));
+            Assert.Equal(3, evidence.RecordedVesselPartCount);
+            Assert.False(evidence.NeedsPartRefresh(ChaserPid, 4));
+            Assert.True(evidence.NeedsPartRefresh(ChaserPid, 2));
+            Assert.True(evidence.NeedsPartRefresh(222u, 4));
+            Assert.Equal(0, evidence.ObserveRecordedVesselParts(ChaserPid, new List<uint> { 1u }));
+            Assert.True(evidence.WasRecordedVesselPart(3u));
+            Assert.False(evidence.WasRecordedVesselPart(0u));
+        }
+
+        [Fact]
+        public void ForeignRefusalKey_IsComposedOncePerReason()
+        {
+            string a = FlightRecorder.ForeignRefusalKey(ForeignAnchorSelection.ReasonOwnSplitParts);
+            Assert.Same(a, FlightRecorder.ForeignRefusalKey(ForeignAnchorSelection.ReasonOwnSplitParts));
+            Assert.Equal("Anchor|foreign-anchor-refused|own-split-parts", a);
+            Assert.NotEqual(a, FlightRecorder.ForeignRefusalKey(ForeignAnchorSelection.ReasonSplitPending));
         }
 
         [Fact]
@@ -181,8 +348,17 @@ namespace Parsek.Tests
             return new FlightRecorder { ActiveTree = tree };
         }
 
+        private static void AddFrames(FlightRecorder r, double ut0, double ut1)
+        {
+            TrackSection open = r.CurrentTrackSectionForTesting;
+            open.frames.Add(new TrajectoryPoint { ut = ut0, latitude = 10, longitude = 0, altitude = 0, bodyName = "Kerbin" });
+            open.frames.Add(new TrajectoryPoint { ut = ut1, latitude = 9, longitude = 0, altitude = 0, bodyName = "Kerbin" });
+            open.bodyFixedFrames.Add(new TrajectoryPoint { ut = ut0, latitude = -0.04, longitude = -74.5, altitude = 80000, bodyName = "Kerbin" });
+            open.bodyFixedFrames.Add(new TrajectoryPoint { ut = ut1, latitude = -0.04, longitude = -74.4, altitude = 80000, bodyName = "Kerbin" });
+        }
+
         [Fact]
-        public void SectionCarriesPidAndBothSurfaces()
+        public void SectionCarriesPidAndBothSurfaces_EntryNotedWhenTheSectionPersists()
         {
             FlightRecorder r = RecorderWithActiveRecording(out Recording active);
             r.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Relative, 8900.0);
@@ -197,7 +373,14 @@ namespace Parsek.Tests
             Assert.NotNull(section.frames);
             Assert.NotNull(section.bodyFixedFrames);
             Assert.True(ForeignAnchorSection.IsForeignAnchored(section, active.LoopAnchorVesselId));
+            // Stamped, not yet persisted: no entry.
+            Assert.Null(active.ForeignAnchors);
 
+            AddFrames(r, 8900.0, 8902.0);
+            r.ApplyCurrentRecordingAnchorToCurrentTrackSectionForTesting();
+            r.CloseCurrentTrackSection(8902.0);
+
+            Assert.Single(r.TrackSections);
             Assert.NotNull(active.ForeignAnchors);
             ForeignAnchorRecord entry = Assert.Single(active.ForeignAnchors);
             Assert.Equal(StationPid, entry.Pid);
@@ -207,11 +390,51 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Anchor]") && l.Contains("Foreign anchor noted: recordingId=chaser")
                 && l.Contains("pid=" + StationPid) && l.Contains("firstUT=8900.00"));
 
-            // Re-applying (every sample does) neither duplicates the entry nor logs again.
+            // An environment split copies the pid onto the next section; when that one
+            // persists the entry is neither duplicated nor logged again.
             int noted = logLines.FindAll(l => l.Contains("Foreign anchor noted")).Count;
+            r.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Relative, 8902.0);
             r.ApplyCurrentRecordingAnchorToCurrentTrackSectionForTesting();
+            AddFrames(r, 8902.0, 8904.0);
+            r.CloseCurrentTrackSection(8904.0);
+            Assert.Equal(2, r.TrackSections.Count);
             Assert.Single(active.ForeignAnchors);
             Assert.Equal(noted, logLines.FindAll(l => l.Contains("Foreign anchor noted")).Count);
+        }
+
+        // catches (review): the FOREIGN_ANCHOR entry was noted when the section was stamped,
+        // before any frame, so a section dropped at close as payload-free left an entry that no
+        // section names.
+        [Fact]
+        public void DroppedForeignSection_LeavesNoEntry()
+        {
+            FlightRecorder r = RecorderWithActiveRecording(out Recording active);
+            r.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Relative, 8900.0);
+            r.SetCurrentRecordingAnchorForTesting(Foreign(StationPid, new Vector3d(80, 0, 0)), 80.0);
+            r.ApplyCurrentRecordingAnchorToCurrentTrackSectionForTesting();
+
+            r.CloseCurrentTrackSection(8900.2);
+
+            Assert.Empty(r.TrackSections);
+            Assert.Null(active.ForeignAnchors);
+            Assert.Contains(logLines, l => l.Contains("[Anchor]") && l.Contains("Foreign anchor not noted: section dropped")
+                && l.Contains("pid=" + StationPid));
+        }
+
+        [Fact]
+        public void ResolveForeignAnchorCandidateForSection_PrefersTheStampedIdentity()
+        {
+            RecordingAnchorCandidate stamped = Foreign(StationPid, Vector3d.zero);
+            RecordingAnchorCandidate current = Foreign(42u, Vector3d.zero, guid: OtherGuid, name: "Other");
+
+            RecordingAnchorCandidate a = FlightRecorder.ResolveForeignAnchorCandidateForSection(StationPid, stamped, current, true);
+            Assert.Equal(StationGuid, a.ForeignGuid);
+            RecordingAnchorCandidate b = FlightRecorder.ResolveForeignAnchorCandidateForSection(42u, stamped, current, true);
+            Assert.Equal(OtherGuid, b.ForeignGuid);
+            RecordingAnchorCandidate c = FlightRecorder.ResolveForeignAnchorCandidateForSection(77u, stamped, current, true);
+            Assert.True(c.IsForeign);
+            Assert.Equal(77u, c.DiagnosticPid);
+            Assert.Null(c.ForeignGuid);
         }
 
         [Fact]
@@ -484,20 +707,36 @@ namespace Parsek.Tests
             };
         }
 
+        // The frozen merge conditions (CanAutoMerge, SplitRulePins/unversioned-members.txt)
+        // know nothing of foreign anchors; the refusal sits in the merge pass.
         [Fact]
-        public void CanAutoMerge_RefusesDifferentForeignAnchors()
+        public void MergePass_RefusesDifferentForeignAnchors_CanAutoMergeUntouched()
         {
             Recording a = MergeableSegment(0, 17000, 17060);
             Recording b = MergeableSegment(1, 17060, 17120);
-            Assert.True(RecordingOptimizer.CanAutoMerge(a, b));
+            Assert.False(CommittedListOptimizer.ForeignAnchorsRefuseMerge(a, b));
 
             ForeignAnchorList.AddOrKeep(ref b.ForeignAnchors, StationPid, StationGuid, "Station", 17070);
-            Assert.False(RecordingOptimizer.CanAutoMerge(a, b));
-            Assert.Contains(logLines, l => l.Contains("[Optimizer]") && l.Contains("foreign anchors differ")
-                && l.Contains("none vs " + StationPid));
+            Assert.True(RecordingOptimizer.CanAutoMerge(a, b));
+            Assert.True(CommittedListOptimizer.ForeignAnchorsRefuseMerge(a, b));
+
+            var recs = new List<Recording> { a, b, MergeableSegment(2, 17120, 17180), MergeableSegment(3, 17180, 17240) };
+            recs[2].RecordingId = "seg-2";
+            recs[3].RecordingId = "seg-3";
+            var candidates = new List<(int, int)> { (0, 1), (2, 3) };
+            HashSet<string> heldForRoutes = null;
+            HashSet<string> heldForForeign = null;
+            Assert.Equal(1, CommittedListOptimizer.ChooseMergeCandidateIndex(
+                candidates, recs, null, ref heldForRoutes, ref heldForForeign));
+            Assert.Null(heldForRoutes);
+            string held = Assert.Single(heldForForeign);
+            Assert.Contains("seg-0", held);
+            Assert.Contains(StationPid.ToString(), held);
 
             ForeignAnchorList.AddOrKeep(ref a.ForeignAnchors, StationPid, StationGuid, "Station", 17010);
-            Assert.True(RecordingOptimizer.CanAutoMerge(a, b));
+            Assert.False(CommittedListOptimizer.ForeignAnchorsRefuseMerge(a, b));
+            Assert.Equal(0, CommittedListOptimizer.ChooseMergeCandidateIndex(
+                candidates, recs, null, ref heldForRoutes, ref heldForForeign));
         }
 
         private static TrackSection Section(double start, double end, ReferenceFrame frame, uint anchorPid = 0u)
@@ -537,7 +776,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void MergeInto_UnionsTheForeignAnchors()
+        public void MergePassUnion_JoinsTheForeignAnchors_MergeIntoUntouched()
         {
             Recording target = MergeableSegment(0, 0, 10);
             Recording absorbed = MergeableSegment(1, 10, 20);
@@ -552,8 +791,18 @@ namespace Parsek.Tests
             Assert.Equal(StationPid, union[1].Pid);
             Assert.Single(target.ForeignAnchors); // inputs untouched
 
+            // The frozen MergeInto leaves the list alone; the pass's own step unions it.
             RecordingOptimizer.MergeInto(target, absorbed);
+            Assert.Single(target.ForeignAnchors);
+            CommittedListOptimizer.UnionForeignAnchorsAfterOptimizationMerge(target, absorbed);
             Assert.True(ForeignAnchorList.SetsEqual(union, target.ForeignAnchors));
+            Assert.Contains(logLines, l => l.Contains("[RecordingStore]") && l.Contains("foreign anchors of 'seg-1' joined 'seg-0'"));
+
+            // No entry on the absorbed row: nothing changes, nothing logged.
+            int lines = logLines.Count;
+            CommittedListOptimizer.UnionForeignAnchorsAfterOptimizationMerge(target, MergeableSegment(2, 20, 30));
+            Assert.Equal(2, target.ForeignAnchors.Count);
+            Assert.Equal(lines, logLines.Count);
         }
     }
 }

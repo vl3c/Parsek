@@ -193,16 +193,6 @@ namespace Parsek
             if (a.IsDebris != b.IsDebris) return false;
             if (!string.Equals(a.ParentAnchorRecordingId, b.ParentAnchorRecordingId, StringComparison.Ordinal))
                 return false;
-            // Rows that recorded approaches to different foreign vessels (another mission's
-            // station, FOREIGN_ANCHOR) stay apart, so a merge never joins two stations' rows.
-            if (!ForeignAnchorList.SetsEqual(a.ForeignAnchors, b.ForeignAnchors))
-            {
-                ParsekLog.Verbose("Optimizer",
-                    $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' " +
-                    $"- foreign anchors differ ({ForeignAnchorList.FormatPids(a.ForeignAnchors)} vs " +
-                    $"{ForeignAnchorList.FormatPids(b.ForeignAnchors)})");
-                return false;
-            }
 
             // Different recording groups = user organized them differently
             if (!GroupsEqual(a.RecordingGroups, b.RecordingGroups)) return false;
@@ -1476,11 +1466,6 @@ namespace Parsek
             if (absorbed.ScienceDataMoves != null && absorbed.ScienceDataMoves.Count > 0)
                 target.ScienceDataMoves = ScienceDataMoveList.Concat(
                     target.ScienceDataMoves, absorbed.ScienceDataMoves);
-
-            // 3d. Foreign anchors: the union names every pid the joined sections carry.
-            if (absorbed.ForeignAnchors != null && absorbed.ForeignAnchors.Count > 0)
-                target.ForeignAnchors = ForeignAnchorList.Union(
-                    target.ForeignAnchors, absorbed.ForeignAnchors);
 
             // 4. Concatenate TrackSections
             if (absorbed.TrackSections != null && absorbed.TrackSections.Count > 0)

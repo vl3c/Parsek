@@ -36,7 +36,7 @@ namespace Parsek.InGameTests
             {
                 InGameAssert.Skip("needs a second loaded vessel (a ship, station, base, probe or lander, not landed) within "
                     + EntryRangeMeters.ToString("F0", CultureInfo.InvariantCulture)
-                    + " m of the active vessel, e.g. after a rendezvous or an undock");
+                    + " m of the active vessel, e.g. after a rendezvous with a vessel of another launch");
                 return;
             }
 
@@ -108,9 +108,33 @@ namespace Parsek.InGameTests
             InGameAssert.IsNotNull(section.bodyFixedFrames, "section has no body-fixed frames list");
             InGameAssert.IsTrue(ForeignAnchorSection.IsForeignAnchored(section, rec.LoopAnchorVesselId),
                 "the stamped section is not the foreign-anchored shape");
+            InGameAssert.IsTrue(rec.ForeignAnchors == null || rec.ForeignAnchors.Count == 0,
+                "the recording noted a FOREIGN_ANCHOR entry before the section persisted");
+
+            // The entry is noted when the section persists with payload: two samples, closed.
+            TrajectoryPoint relSample = new TrajectoryPoint
+            {
+                ut = ut, latitude = offset.x, longitude = offset.y, altitude = offset.z,
+                bodyName = active.mainBody.bodyName, rotation = Quaternion.identity,
+            };
+            TrajectoryPoint relSample2 = relSample;
+            relSample2.ut = ut + 1.0;
+            TrajectoryPoint bfSample = new TrajectoryPoint
+            {
+                ut = ut, latitude = active.latitude, longitude = active.longitude, altitude = active.altitude,
+                bodyName = active.mainBody.bodyName, rotation = Quaternion.identity,
+            };
+            TrajectoryPoint bfSample2 = bfSample;
+            bfSample2.ut = ut + 1.0;
+            section.frames.Add(relSample);
+            section.frames.Add(relSample2);
+            section.bodyFixedFrames.Add(bfSample);
+            section.bodyFixedFrames.Add(bfSample2);
+            recorder.CloseCurrentTrackSection(ut + 1.0);
+            InGameAssert.AreEqual(1, recorder.TrackSections.Count, "the foreign-anchored section did not persist");
             InGameAssert.IsTrue(rec.ForeignAnchors != null && rec.ForeignAnchors.Count == 1
                 && rec.ForeignAnchors[0].Pid == foreign.persistentId,
-                "the recording did not note one FOREIGN_ANCHOR entry for the anchor pid");
+                "the recording did not note one FOREIGN_ANCHOR entry for the anchor pid once the section persisted");
 
             // Body-fixed surface: the vessel's own lat / lon / alt put back on its body.
             CelestialBody body = active.mainBody;

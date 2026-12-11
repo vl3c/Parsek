@@ -493,18 +493,19 @@ namespace Parsek.Tests.Logistics
             var candidates = new List<(int, int)> { (0, 1), (2, 3) };
             var sources = new HashSet<string>(StringComparer.Ordinal) { "r1" };
             HashSet<string> held = null;
+            HashSet<string> foreignHeld = null;
 
-            Assert.Equal(1, CommittedListOptimizer.ChooseMergeCandidateIndex(candidates, recs, sources, ref held));
+            Assert.Equal(1, CommittedListOptimizer.ChooseMergeCandidateIndex(candidates, recs, sources, ref held, ref foreignHeld));
             Assert.Equal(new[] { "r1" }, held.ToArray());
 
             sources.Add("r2");
             held = null;
-            Assert.Equal(-1, CommittedListOptimizer.ChooseMergeCandidateIndex(candidates, recs, sources, ref held));
+            Assert.Equal(-1, CommittedListOptimizer.ChooseMergeCandidateIndex(candidates, recs, sources, ref held, ref foreignHeld));
             Assert.Equal(new[] { "r1", "r2" }, held.OrderBy(x => x, StringComparer.Ordinal).ToArray());
 
             held = null;
             Assert.Equal(0, CommittedListOptimizer.ChooseMergeCandidateIndex(
-                candidates, recs, new HashSet<string>(), ref held));
+                candidates, recs, new HashSet<string>(), ref held, ref foreignHeld));
             Assert.Null(held);
         }
 
