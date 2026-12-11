@@ -82,8 +82,9 @@ namespace Parsek
 
         /// <summary>True when the live station was read and still passes the recorded meeting
         /// point (<see cref="StationOrbitClass.Match"/>): the bias above is set, the tolerance is
-        /// <see cref="StationToleranceSeconds"/>, and the schedule takes no bounded-best launch.
-        /// False for every other kind and for a station that does not match (today's rule).</summary>
+        /// <see cref="StationToleranceSeconds"/>, and the schedule takes no launch that misses
+        /// this constraint's tolerance (the other constraints keep their bounded-best). False for
+        /// every other kind and for a station that does not match (today's rule).</summary>
         public bool StationLocked;
 
         /// <summary>The admissible station phase tolerance (seconds) of a locked station:
@@ -1247,9 +1248,14 @@ namespace Parsek
         /// <paramref name="shiftBiases"/>, when non-null, are index-aligned per-constraint phase
         /// biases (seconds) added to the scored phase: <c>CircularPhaseError(k * anchorPeriod
         /// [+ d * shiftStep] + bias_j, P_j)</c>. A null list scores exactly the expression above,
-        /// so a bias-free caller is byte-identical. <paramref name="requireWithinTolerance"/> (a
-        /// station-locked schedule) switches the bounded-best fallback off: when no k in the
-        /// window passes, the scan returns false with <paramref name="foundK"/> = -1.</para>
+        /// so a bias-free caller is byte-identical. <paramref name="stationOtherIndex"/> /
+        /// <paramref name="stationShiftIndex"/> (a station-locked schedule) name the locked
+        /// station in the kept / shiftable group (-1 = not there): a launch is then admissible
+        /// only when the station is within ITS tolerance. The first k where every constraint
+        /// passes still wins; else the bounded-best runs over the station-admissible (k, d)
+        /// only (the other constraints keep today's bounded-best), and when no k in the window
+        /// is station-admissible the scan returns false with <paramref name="foundK"/> = -1.
+        /// With both indices -1 the scan is today's.</para>
         /// </summary>
         internal static bool TryFindNextScheduleK(
             double anchorPeriod,
@@ -1261,7 +1267,8 @@ namespace Parsek
             out double residualSeconds, out bool withinTolerance,
             IReadOnlyList<double> otherBiases = null,
             IReadOnlyList<double> shiftBiases = null,
-            bool requireWithinTolerance = false)
+            int stationOtherIndex = -1,
+            int stationShiftIndex = -1)
         {
             foundK = 0;
             foundShiftRevs = 0;
@@ -1278,6 +1285,7 @@ namespace Parsek
                 && !double.IsNaN(shiftStepSeconds) && !double.IsInfinity(shiftStepSeconds)
                 && shiftStepSeconds > 0.0
                 && shiftMax >= shiftMin;
+            bool stationRequired = stationOtherIndex >= 0 || (knob && stationShiftIndex >= 0);
             long bestK = -1;
             long bestShift = 0;
             double bestResidual = double.PositiveInfinity;
@@ -1288,6 +1296,7 @@ namespace Parsek
                 double delta = k * anchorPeriod;
                 double worst = 0.0;
                 bool allWithin = true;
+                bool stationWithin = true;
                 for (int j = 0; j < count; j++)
                 {
                     double err = CircularPhaseError(
@@ -1297,7 +1306,11 @@ namespace Parsek
                     double tol = (otherTolerances != null && j < otherTolerances.Count)
                         ? otherTolerances[j] : 0.0;
                     if (err > tol)
+                    {
                         allWithin = false;
+                        if (j == stationOtherIndex)
+                            stationWithin = false;
+                    }
                 }
 
                 long chosenShift = 0;
@@ -1310,7 +1323,9 @@ namespace Parsek
                         shiftPeriods, shiftTolerances,
                         shiftStepSeconds, shiftMin, shiftMax, shiftCount,
                         out chosenShift, out shiftWithin, out worstShiftAtChosen,
-                        shiftBiases);
+                        shiftBiases, stationShiftIndex, out bool shiftStationWithin);
+                    if (!shiftStationWithin)
+                        stationWithin = false;
                 }
 
                 double worstCombined = Math.Max(worst, knob ? worstShiftAtChosen : 0.0);
@@ -1322,7 +1337,9 @@ namespace Parsek
                     withinTolerance = true;
                     return true;
                 }
-                if (worstCombined < bestResidual)
+                // A station-locked scan keeps a bounded-best candidate only where the station
+                // itself is within its tolerance (stationWithin is always true otherwise).
+                if (stationWithin && worstCombined < bestResidual)
                 {
                     bestResidual = worstCombined;
                     bestK = k;
@@ -1330,9 +1347,10 @@ namespace Parsek
                 }
             }
 
-            if (requireWithinTolerance)
+            if (stationRequired && bestK < 0)
             {
-                // Station-locked: a launch that misses tolerance is not scheduled (no bounded-best).
+                // Station-locked: no k in the window has the station within its tolerance, so
+                // no launch is scheduled from this window.
                 foundK = -1;
                 foundShiftRevs = 0;
                 residualSeconds = double.NaN;
@@ -1353,17 +1371,23 @@ namespace Parsek
         /// of <see cref="TryFindNextScheduleK"/>). Extracted verbatim: preserves the
         /// <c>!shiftWithin</c> outer-loop guard, the short-circuit on the first
         /// in-tolerance d, and the strict-<c>&lt;</c> bounded-best update / tie order.
+        /// <paramref name="stationShiftIndex"/> &gt;= 0 (a locked station in the shiftable group)
+        /// keeps the bounded-best d among the d whose station error is within its tolerance;
+        /// <paramref name="stationWithin"/> is false when no d qualifies (always true at -1).
         /// </summary>
         private static void TryResolveBestShift(
             double delta,
             IReadOnlyList<double> shiftPeriods, IReadOnlyList<double> shiftTolerances,
             double shiftStepSeconds, long shiftMin, long shiftMax, int shiftCount,
             out long chosenShift, out bool shiftWithin, out double worstShiftAtChosen,
-            IReadOnlyList<double> shiftBiases = null)
+            IReadOnlyList<double> shiftBiases,
+            int stationShiftIndex, out bool stationWithin)
         {
             chosenShift = 0;
             shiftWithin = false;
             worstShiftAtChosen = double.PositiveInfinity;
+            bool stationRequired = stationShiftIndex >= 0;
+            stationWithin = !stationRequired;
             // |d| ascending, d < 0 before d > 0 at equal magnitude: the smallest timeline
             // change wins, and on a magnitude tie the CUT (shorter cycle, less dead time)
             // beats the extension. Short-circuits on the first in-tolerance d; the strict <
@@ -1381,6 +1405,7 @@ namespace Parsek
                     double shifted = delta + d * shiftStepSeconds;
                     double worstShift = 0.0;
                     bool allShiftWithin = true;
+                    bool stationOk = true;
                     for (int j = 0; j < shiftCount; j++)
                     {
                         double err = CircularPhaseError(
@@ -1390,19 +1415,26 @@ namespace Parsek
                         double tol = (shiftTolerances != null && j < shiftTolerances.Count)
                             ? shiftTolerances[j] : 0.0;
                         if (err > tol)
+                        {
                             allShiftWithin = false;
+                            if (j == stationShiftIndex)
+                                stationOk = false;
+                        }
                     }
                     if (allShiftWithin)
                     {
                         chosenShift = d;
                         worstShiftAtChosen = worstShift;
                         shiftWithin = true;
+                        stationWithin = true;
                         break;
                     }
-                    if (worstShift < worstShiftAtChosen)
+                    if (stationOk && worstShift < worstShiftAtChosen)
                     {
                         worstShiftAtChosen = worstShift;
                         chosenShift = d;
+                        if (stationRequired)
+                            stationWithin = true;
                     }
                 }
             }
@@ -1610,8 +1642,8 @@ namespace Parsek
                 return false; // shiftable-only without an engaged knob is the old empty-others case
 
             // Looped station dock (step 3): a station-locked constraint scores with its live
-            // phase bias and switches the bounded-best fallback off. Null for every other
-            // mission, which builds exactly as before.
+            // phase bias and every launch must have it within its own tolerance (no bounded-best
+            // for the station). Null for every other mission, which builds exactly as before.
             StationLockScheduleInput stationLock = BuildStationLockScheduleInput(
                 effective, anchorIdx, partition, knobConfig != null);
             double scheduleUT0 = stationLock != null ? ut0 - stationLock.AnchorBiasSeconds : ut0;
@@ -3010,11 +3042,12 @@ namespace Parsek
         private double worstResidualSeconds;             // max worst-other residual over the cached prefix
 
         // Looped station dock (step 3). Null for every schedule without a locked station, which
-        // resolves through the unchanged ResolveLaunch path. When set: every launch must pass
-        // tolerance (no bounded-best), the station's signed leftover is stored per launch
-        // (index-aligned with `launches`), and a search that finds no admissible launch in its
-        // look-ahead window leaves the tail pending, scanning on from the window end as the
-        // queried UT moves (the rolling horizon).
+        // resolves through the unchanged ResolveLaunch path. When set: every launch must have the
+        // station within its tolerance (no bounded-best for the station; the other constraints
+        // keep today's bounded-best), the station's signed leftover is stored per launch
+        // (index-aligned with `launches`), and a search that finds no station-admissible launch
+        // in its look-ahead window leaves the tail pending, scanning on from the window end as
+        // the queried UT moves (the rolling horizon).
         private readonly StationLockScheduleInput stationLock;
         private readonly List<double> stationLeftovers = new List<double>();
         private long kFloorFirst;             // the first launch's search start (pending first launch)
@@ -3232,12 +3265,16 @@ namespace Parsek
         }
 
         // The strict (station-locked) search for the launch after the cached tail, started at
-        // kStart. The first attempt for a tail scans one look-ahead window, like the base scan; a
-        // search that found nothing is pending and later calls scan on from the window end, as
-        // far as one window past the queried UT (the rolling horizon), at most one window per
-        // call. The result never depends on how the search was chunked: it is the first
-        // admissible k at or after kStart. Materializes the knob timing entry and the station
-        // leftover for a found launch (index-aligned with `launches`; the caller appends it).
+        // kStart. A launch is admissible only when the locked station is within its tolerance;
+        // inside a window the scan is today's (the first k where every constraint passes, else
+        // the bounded-best over the station-admissible k). The first attempt for a tail scans one
+        // look-ahead window, like the base scan; a search whose window held no station-admissible
+        // k is pending and later calls scan on, one whole window per call, while the scan start
+        // is below one window past the queried UT (the rolling horizon). Windows are always whole
+        // and aligned to kStart, so the result never depends on how the search was chunked: the
+        // pick inside the first window from kStart that holds a station-admissible k.
+        // Materializes the knob timing entry and the station leftover for a found launch
+        // (index-aligned with `launches`; the caller appends it).
         private bool ResolveLaunchStrict(
             long kStart, double horizonUT, out long k, out double resid, out bool within)
         {
@@ -3262,7 +3299,12 @@ namespace Parsek
                 tailPending = true;
                 return false;
             }
-            int count = (int)Math.Min(limit - tailScanK, (long)lookaheadMultiples);
+            // Always a whole window: a bounded-best pick depends on the window it ran over.
+            int count = lookaheadMultiples;
+            int stationOtherIndex = stationLock.StationGroup == StationScheduleGroup.Other
+                ? stationLock.StationIndex : -1;
+            int stationShiftIndex = stationLock.StationGroup == StationScheduleGroup.Shift
+                ? stationLock.StationIndex : -1;
 
             long d = 0;
             bool found;
@@ -3273,7 +3315,7 @@ namespace Parsek
                     null, null, 0.0, 0, 0,
                     tailScanK, count,
                     out k, out d, out resid, out within,
-                    stationLock.OtherBiases, null, requireWithinTolerance: true);
+                    stationLock.OtherBiases, null, stationOtherIndex, -1);
             }
             else
             {
@@ -3283,7 +3325,7 @@ namespace Parsek
                     knob.PeriodSeconds, knob.ShiftMin, knob.ShiftMax,
                     tailScanK, count,
                     out k, out d, out resid, out within,
-                    stationLock.OtherBiases, stationLock.ShiftBiases, requireWithinTolerance: true);
+                    stationLock.OtherBiases, stationLock.ShiftBiases, stationOtherIndex, stationShiftIndex);
             }
 
             if (!found)

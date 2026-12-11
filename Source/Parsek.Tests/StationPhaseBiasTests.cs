@@ -6,7 +6,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     // Step 3 of the looped station dock (todo LOOPED-DOCK-LIVE-STATION): the schedule scores a
-    // locked station with its live phase bias, takes no bounded-best launch for it, scans on past
+    // locked station with its live phase bias, takes no launch that misses the station's
+    // tolerance (the other constraints keep their bounded-best), scans on past
     // its look-ahead window (the rolling horizon), stores the per-launch leftover, and the
     // station arrival hold aligns to the live station. A bias of 0 scores exactly today's
     // expression.
@@ -276,7 +277,7 @@ namespace Parsek.Tests
             Assert.False(MissionPeriodicity.TryFindNextScheduleK(
                 PadPeriod, new[] { StationPeriod }, new[] { StationTol }, null, null, 0.0, 0, 0, 1, 4096,
                 out long kNew, out _, out double rNew, out bool wNew, new[] { 200.0 }, null,
-                requireWithinTolerance: true));
+                stationOtherIndex: 0));
             Assert.Equal(-1L, kNew);
             Assert.True(double.IsNaN(rNew));
             Assert.False(wNew);
@@ -289,6 +290,82 @@ namespace Parsek.Tests
             Assert.False(sched.TryResolveActiveLaunch(1.0e6, out _, out _));
             Assert.True(sched.NoLaunchScannedUntilUT > 0.0);
             Assert.True(sched.AllLaunchesWithinTolerance);
+        }
+
+        // --- Only the station must be within tolerance ---
+
+        [Fact]
+        public void StationWithin_TightSecondConstraint_KeepsBoundedBest()
+        {
+            // Anchor 100 s; the station (1000 s, 1 s tolerance) is within at k = 10, 20, ...; a
+            // second constraint (777 s, 0.001 s) is never within in the window. Today's scan
+            // takes the bounded-best k = 1 (worst 100 s, the station 100 s off); a station-locked
+            // scan keeps the bounded-best but only over the k where the station is within: k = 30
+            // (the second constraint 108 s off, the best of k = 10..60), still a launch.
+            double[] periods = { 1000.0, 777.0 };
+            double[] tols = { 1.0, 0.001 };
+            Assert.True(MissionPeriodicity.TryFindNextScheduleK(
+                100.0, periods, tols, null, null, 0.0, 0, 0, 1, 64,
+                out long kOld, out _, out double rOld, out bool wOld));
+            Assert.Equal(1L, kOld);
+            Assert.Equal(100.0, rOld, 6);
+            Assert.False(wOld);
+
+            Assert.True(MissionPeriodicity.TryFindNextScheduleK(
+                100.0, periods, tols, null, null, 0.0, 0, 0, 1, 64,
+                out long kNew, out long dNew, out double rNew, out bool wNew,
+                null, null, stationOtherIndex: 0));
+            Assert.Equal(30L, kNew);
+            Assert.Equal(0L, dNew);
+            Assert.Equal(108.0, rNew, 6);
+            Assert.False(wNew);
+
+            // The same with both constraints in the knob's shiftable group (step 37 s, d in
+            // [-2, 3]): today's pick is k = 1, d = -2 (worst 26 s, the station off); the station
+            // is within only at d = 0, so the locked scan picks k = 30, d = 0.
+            Assert.True(MissionPeriodicity.TryFindNextScheduleK(
+                100.0, null, null, periods, tols, 37.0, -2, 3, 1, 64,
+                out long kOldS, out long dOldS, out double rOldS, out bool wOldS));
+            Assert.Equal(1L, kOldS);
+            Assert.Equal(-2L, dOldS);
+            Assert.Equal(26.0, rOldS, 6);
+            Assert.False(wOldS);
+            Assert.True(MissionPeriodicity.TryFindNextScheduleK(
+                100.0, null, null, periods, tols, 37.0, -2, 3, 1, 64,
+                out long kNewS, out long dNewS, out double rNewS, out bool wNewS,
+                null, null, -1, stationShiftIndex: 0));
+            Assert.Equal(30L, kNewS);
+            Assert.Equal(0L, dNewS);
+            Assert.Equal(108.0, rNewS, 6);
+            Assert.False(wNewS);
+
+            // The schedule: the launch is scheduled (not pending), the station leftover is 0, and
+            // the second constraint's miss is reported the way today reports a bounded-best.
+            var input = new StationLockScheduleInput
+            {
+                AnchorBiasSeconds = 0.0,
+                StationPeriodSeconds = 1000.0,
+                StationRelativeBiasSeconds = 0.0,
+                StationGroup = StationScheduleGroup.Other,
+                StationIndex = 0,
+            };
+            var sched = new MissionRelaunchSchedule(0.0, 100.0, periods, tols, 0.0, 64, 0.0, null, input);
+            Assert.False(sched.IsPendingNoLaunch);
+            Assert.Equal(3000.0, sched.FirstLaunchUT, 9);
+            Assert.True(sched.TryGetStationLeftoverSeconds(0, out double leftover));
+            Assert.Equal(0.0, leftover, 9);
+            Assert.False(sched.AllLaunchesWithinTolerance);
+            // The next window [31, 95): the station is within at 40..90, the second constraint
+            // best at k = 70 (7 s off).
+            Assert.Equal(7000.0, sched.NextLaunchAfter(3000.0), 9);
+
+            // A station that is the anchor is pinned exactly: the scan is today's, bounded-best
+            // and all, and the schedule is never pending.
+            var anchored = new MissionRelaunchSchedule(0.0, 100.0, new[] { 777.0 }, new[] { 0.001 }, 0.0, 64, 0.0, null,
+                new StationLockScheduleInput { StationGroup = StationScheduleGroup.Anchor, StationIndex = -1 });
+            var plain = new MissionRelaunchSchedule(0.0, 100.0, new[] { 777.0 }, new[] { 0.001 }, 0.0, 64, 0.0);
+            Assert.False(anchored.IsPendingNoLaunch);
+            AssertBitwiseEqual(plain.FirstLaunchUT, anchored.FirstLaunchUT);
         }
 
         // --- The rolling horizon ---

@@ -14,8 +14,8 @@ namespace Parsek.Tests
     // a second source of the station constraint (StationPhaseLock.Apply). A foreign dock inside
     // the included windows adds a locked VesselOrbital constraint when the live station matches;
     // the mission's own vessels and its own debris never count as a station; a relative section
-    // and a dock naming the same vessel give one constraint; two different vessels reject the
-    // mission (the multi-rendezvous rule over both sources).
+    // and a dock naming the same vessel give one constraint; two or more different vessels lock
+    // nothing and leave the extraction as today's.
     [Collection("Sequential")]
     public class DockBranchStationConstraintTests : IDisposable
     {
@@ -311,47 +311,91 @@ namespace Parsek.Tests
             Assert.Equal(" lock=Locked lockSource=relative", StationPhaseLock.FormatLockTokens(r).Substring(0, 32));
         }
 
-        [Fact]
-        public void TwoStations_Rejected()
+        private static void AssertUnchanged(
+            ConstraintExtraction before, List<PhaseConstraint> beforeConstraints, ConstraintExtraction after)
         {
-            // (1) A relative section names one vessel and a dock another.
-            OrbitSegment e = D.StationElements();
-            RecordingTree tree = D.DockTree(e, out List<Recording> committed);
-            AddRelativeApproach(committed[0], e, 150.0);
-            tree.BranchPoints[0].TargetVesselPersistentId = 555;
-            tree.BranchPoints[0].TargetVesselGuid = "5555aaaa5555aaaa5555aaaa5555aaaa";
-            ConstraintExtraction x = RelativeExtraction(D.StationPid, 1958.0);
-            Stations src = StationAt(e);
+            Assert.Equal(before.Support, after.Support);
+            Assert.Equal(before.UnsupportedReason, after.UnsupportedReason);
+            Assert.Equal(beforeConstraints, after.Constraints);
+            Assert.DoesNotContain(after.Constraints, c => c.StationLocked);
+        }
 
-            StationLockResult r = StationPhaseLock.Apply(
-                ref x, tree, D.Windows((0, 100.0, 200.0)), committed, src, src);
-
-            Assert.Equal(StationLockState.Rejected, r.State);
-            Assert.Equal(Support.UnsupportedRendezvous, x.Support);
-            Assert.Contains("multi-rendezvous", x.UnsupportedReason);
-            Assert.Equal(0, CountVesselOrbital(x));
-            Assert.Equal(0, src.Reads);
-
-            // (2) Two docks with two different vessels, no relative section.
-            RecordingTree two = D.DockTree(e, out List<Recording> twoCommitted);
+        private static RecordingTree TwoDockTree(OrbitSegment e, out List<Recording> committed)
+        {
+            // The chaser docks with the station, then a second vessel (pid 555) with another.
+            RecordingTree two = D.DockTree(e, out committed);
             Recording c = D.Leg("c", D.StationPid, 250.0, 300.0, D.StationGuid);
             two.Recordings["c"] = c;
-            twoCommitted.Add(c);
+            committed.Add(c);
             two.Recordings["b"].ExplicitEndUT = 250.0;
             two.BranchPoints.Add(D.Dock("bp2", "b", "c", 250.0, 555, "5555aaaa5555aaaa5555aaaa5555aaaa"));
-            ConstraintExtraction y = PadExtraction();
-            StationLockResult r2 = StationPhaseLock.Apply(
-                ref y, two, D.Windows((0, 100.0, 200.0), (1, 200.0, 250.0)), twoCommitted, src, src);
-            Assert.Equal(StationLockState.Rejected, r2.State);
-            Assert.Equal(Support.UnsupportedRendezvous, y.Support);
-            Assert.Equal(0, CountVesselOrbital(y));
+            return two;
+        }
 
-            // (3) The same two docks with the SAME vessel (undock and redock): one station.
+        [Fact]
+        public void TwoForeignDockStations_NoLock_BuildsAsToday()
+        {
+            // Today's extraction sees no Dock branch point, so a mission docking with two outside
+            // vessels phase-locks (or not) on its other constraints alone. The lock leaves it so:
+            // no rejection, no constraint added, no live read, whatever the live stations do.
+            OrbitSegment e = D.StationElements();
+            var windows = D.Windows((0, 100.0, 200.0), (1, 200.0, 250.0));
+
+            // (1) Both stations live and the first matching.
+            RecordingTree two = TwoDockTree(e, out List<Recording> twoCommitted);
+            Assert.Equal(2, StationMeetingDiagnostic.FindForeignDocks(two, windows, twoCommitted).Count);
+            Stations src = StationAt(e);
+            src.Live[555] = D.LiveStation(e);
+            ConstraintExtraction x = PadExtraction();
+            ConstraintExtraction xBefore = x;
+            var xConstraints = new List<PhaseConstraint>(x.Constraints);
+            StationLockResult r = StationPhaseLock.Apply(ref x, two, windows, twoCommitted, src, src);
+            Assert.Equal(StationLockState.MultipleStations, r.State);
+            Assert.Contains("no lock", r.Reason);
+            Assert.Equal(0, src.Reads);
+            Assert.False(r.LiveRead);
+            AssertUnchanged(xBefore, xConstraints, x);
+            Assert.Equal(Support.Supported, x.Support);
+            Assert.Equal(0, CountVesselOrbital(x));
+
+            // (2) Both stations gone: the same, untouched extraction.
+            var gone = new Stations();
+            ConstraintExtraction y = PadExtraction();
+            ConstraintExtraction yBefore = y;
+            var yConstraints = new List<PhaseConstraint>(y.Constraints);
+            StationLockResult rg = StationPhaseLock.Apply(ref y, two, windows, twoCommitted, gone, gone);
+            Assert.Equal(StationLockState.MultipleStations, rg.State);
+            Assert.Equal(0, gone.Reads);
+            AssertUnchanged(yBefore, yConstraints, y);
+
+            // (3) A relative section names one vessel (today's extraction emitted its
+            // VesselOrbital) and a dock another: the emitted constraint stays as today, unlocked,
+            // matched or gone.
+            RecordingTree mixed = D.DockTree(e, out List<Recording> mixedCommitted);
+            AddRelativeApproach(mixedCommitted[0], e, 150.0);
+            mixed.BranchPoints[0].TargetVesselPersistentId = 555;
+            mixed.BranchPoints[0].TargetVesselGuid = "5555aaaa5555aaaa5555aaaa5555aaaa";
+            foreach (Stations s in new[] { StationAt(e), new Stations() })
+            {
+                ConstraintExtraction z = RelativeExtraction(D.StationPid, 1958.0);
+                ConstraintExtraction zBefore = z;
+                var zConstraints = new List<PhaseConstraint>(z.Constraints);
+                StationLockResult rm = StationPhaseLock.Apply(
+                    ref z, mixed, D.Windows((0, 100.0, 200.0)), mixedCommitted, s, s);
+                Assert.Equal(StationLockState.MultipleStations, rm.State);
+                Assert.Equal(StationMeetingOrigin.RelativeSection, rm.Candidate.Origin);
+                Assert.Equal(0, s.Reads);
+                AssertUnchanged(zBefore, zConstraints, z);
+                Assert.Equal(1, CountVesselOrbital(z));
+            }
+
+            // (4) The same two docks with the SAME vessel (undock and redock): one station, locked.
             two.BranchPoints[1].TargetVesselPersistentId = D.StationPid;
             two.BranchPoints[1].TargetVesselGuid = D.StationGuid;
-            ConstraintExtraction z = PadExtraction();
-            Assert.NotEqual(StationLockState.Rejected, StationPhaseLock.Apply(
-                ref z, two, D.Windows((0, 100.0, 200.0), (1, 200.0, 250.0)), twoCommitted, src, src).State);
+            ConstraintExtraction w = PadExtraction();
+            Assert.Equal(StationLockState.Locked, StationPhaseLock.Apply(
+                ref w, two, windows, twoCommitted, src, src).State);
+            Assert.Equal(1, CountVesselOrbital(w));
         }
 
         // --- The recorded bdock fixture ---

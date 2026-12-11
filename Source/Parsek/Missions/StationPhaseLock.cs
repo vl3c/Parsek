@@ -8,11 +8,13 @@ namespace Parsek
     // TIMING. When a looped mission meets a vessel outside it and the live station still passes
     // the recorded meeting point (StationOrbitClass.Match), the mission's VesselOrbital
     // constraint is locked to the live station: it carries the live phase bias, the admissible
-    // tolerance (owner decision Q1) and switches the schedule's bounded-best fallback off. A
+    // tolerance (owner decision Q1), and the schedule takes no launch that misses the station's
+    // tolerance (the other constraints keep their bounded-best). A
     // mission whose only evidence of the station is a Dock branch point (an Absolute approach, a
     // route whose window ends at the dock, an old recording) gets the same constraint from the
-    // branch point. A station that does not match leaves the unit exactly as before (step 6
-    // decides what to do with it). Pure over its inputs and one live read through
+    // branch point. A station that does not match, and a mission that meets two or more
+    // different vessels outside it, leave the unit exactly as before (step 6 decides what to do
+    // with a station that does not match). Pure over its inputs and one live read through
     // IStationGeometrySource.
 
     /// <summary>What the station lock did with one loop-unit build.</summary>
@@ -31,9 +33,11 @@ namespace Parsek
         /// <summary>The station matches but no constraint can carry it (the mission's extraction
         /// rejected it, no launch body, or it orbits a body the mission does not transit).</summary>
         NoConstraint,
-        /// <summary>Two different stations (relative sections and dock branch points disagree):
-        /// the multi-rendezvous rule rejected the mission.</summary>
-        Rejected,
+        /// <summary>The mission meets two or more different vessels outside it (two foreign
+        /// dock targets, or a dock target other than the relative section's station): nothing
+        /// is locked and the extraction is left as today's (its own relative-section rule
+        /// already decided). No live read.</summary>
+        MultipleStations,
         /// <summary>The constraint is locked to the live station.</summary>
         Locked
     }
@@ -71,12 +75,10 @@ namespace Parsek
         /// <summary>
         /// Locks the mission's station constraint to the live station, or adds one from a foreign
         /// Dock branch point, when the live station matches the recorded meeting point. Mutates
-        /// <paramref name="extraction"/> only in these cases: Locked (the VesselOrbital
-        /// constraint's bias / lock / tolerance set, or a dock-sourced VesselOrbital appended) and
-        /// Rejected (two different stations: Support becomes UnsupportedRendezvous and the
-        /// VesselOrbital constraint is removed, today's multi-rendezvous rule over both sources).
-        /// Every other state leaves it untouched. Reads the live station once through
-        /// <paramref name="source"/>.
+        /// <paramref name="extraction"/> only when Locked (the VesselOrbital constraint's bias /
+        /// lock / tolerance set, or a dock-sourced VesselOrbital appended); every other state,
+        /// MultipleStations included, leaves it untouched. Reads the live station at most once
+        /// through <paramref name="source"/>.
         /// </summary>
         internal static StationLockResult Apply(
             ref ConstraintExtraction extraction,
@@ -109,25 +111,21 @@ namespace Parsek
             result.HaveCandidate = true;
             result.Candidate = candidate;
 
-            // Two different stations (the multi-rendezvous rule over both sources): every foreign
-            // dock must name the candidate's vessel.
+            // Two or more different vessels outside the mission (every foreign dock must name the
+            // candidate's vessel): no lock to either, and the extraction stays today's. Today's
+            // extraction sees no Dock branch point, so rejecting here would turn a mission that
+            // phase-locks today into a free loop whatever the live stations do; its own
+            // relative-section multi-rendezvous rule has already run.
             List<StationMeetingCandidate> docks =
                 StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
             for (int i = 0; i < docks.Count; i++)
             {
                 if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
                     continue;
-                result.State = StationLockState.Rejected;
+                result.State = StationLockState.MultipleStations;
                 result.Reason = "the mission meets two different vessels (station pid=" +
                     candidate.StationPid.ToString(CultureInfo.InvariantCulture) + " and dock target pid=" +
-                    docks[i].StationPid.ToString(CultureInfo.InvariantCulture) + "; multi-rendezvous)";
-                if (extraction.Support != Support.UnsupportedRendezvous)
-                {
-                    extraction.Support = Support.UnsupportedRendezvous;
-                    extraction.UnsupportedReason = result.Reason;
-                }
-                if (emittedIdx >= 0)
-                    extraction.Constraints.RemoveAt(emittedIdx);
+                    docks[i].StationPid.ToString(CultureInfo.InvariantCulture) + "); no lock";
                 return result;
             }
 
