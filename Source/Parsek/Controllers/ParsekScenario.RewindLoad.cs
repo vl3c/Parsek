@@ -46,6 +46,10 @@ namespace Parsek
                 return;
             }
 
+            // The Re-Fly start's restored-world reconcile reads what the rewind point's
+            // quicksave knew; parked now, read after the strip.
+            ParkRestoredWorldSaveInventory(
+                loadedScenarioNode, RewindSpawnScope.RestoredWorldContextReFlyStart, null);
             RewindInvoker.ConsumePostLoad(loadedScenarioNode);
         }
 
@@ -115,6 +119,8 @@ namespace Parsek
             ParsekLog.Info("Rewind",
                 $"OnLoad: resetting playback state for {standaloneCount} recordings + {treeCount} trees");
 
+            LatchRewindMaterializedHistory(RewindContext.RewindMaterializeRecordingIds);
+
             // Mark only the active/source recording that plain Rewind-to-Launch stripped
             // from flightState. Same-tree future recordings remain spawn-eligible so
             // their normal terminal materialization can happen after playback reaches
@@ -123,6 +129,207 @@ namespace Parsek
             ParsekLog.Info("Rewind",
                 $"OnLoad: SpawnSuppressedByRewind scope evaluated — " +
                 $"protectedActiveSource={protectedCount}; same-tree future recordings remain spawn-eligible (#573/#589)");
+        }
+
+        /// <summary>
+        /// Puts the committed history the rewind save does not hold
+        /// (<see cref="RewindContext.RewindMaterializeRecordingIds"/>, planned before the load by
+        /// <see cref="RewindSpawnScope.ResolveRewindMaterializePlan"/>) into replay scope, after
+        /// the playback reset cleared their spawn state: every scene's replay gate then lets their
+        /// remaining ghost, end spawn and flags run. The latch is part of the save, so the next
+        /// save and every later load keep it. Returns how many were newly latched.
+        /// </summary>
+        internal static int LatchRewindMaterializedHistory(HashSet<string> recordingIds)
+        {
+            return LatchRewindMaterializedHistory(recordingIds, RewindSpawnScope.RestoredWorldContextPlainRewind);
+        }
+
+        /// <summary>
+        /// <see cref="LatchRewindMaterializedHistory(HashSet{string})"/> for the reconcile of
+        /// <paramref name="context"/> (a plain rewind, a Re-Fly start or a Discard Re-fly load).
+        /// </summary>
+        internal static int LatchRewindMaterializedHistory(HashSet<string> recordingIds, string context)
+        {
+            int planned = recordingIds?.Count ?? 0;
+            if (planned == 0)
+                return 0;
+            int latched = PlaybackScopeTracker.LatchForRewindMaterialize(recordingIds);
+            bool plain = string.Equals(context, RewindSpawnScope.RestoredWorldContextPlainRewind, StringComparison.Ordinal);
+            ParsekLog.Info("Rewind",
+                string.Format(CultureInfo.InvariantCulture,
+                    (plain ? "OnLoad: rewind materialize" : "Restored-world reconcile (" + context + "):") +
+                    " latched {0} of {1} recording(s) into replay scope " +
+                    "(committed history the rewind save does not hold; already in scope={2})",
+                    latched, planned, planned - latched));
+            return latched;
+        }
+
+        /// <summary>
+        /// Parks what a rewind point's quicksave knew for the restored-world reconcile of the load
+        /// it starts: <paramref name="parsekScenarioNode"/> is that quicksave's Parsek scenario
+        /// node (null when it had none, which makes the reconcile skip). The world's vessels are
+        /// read when the reconcile runs.
+        /// </summary>
+        internal static void ParkRestoredWorldSaveInventory(
+            ConfigNode parsekScenarioNode, string context, string exemptTreeId)
+        {
+            RewindContext.SetPendingRestoredWorldInventory(
+                RewindSpawnScope.RewindSaveInventory.FromScenarioNode(parsekScenarioNode, null),
+                context, exemptTreeId);
+        }
+
+        /// <summary>
+        /// The Re-Fly start's restored-world reconcile (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE):
+        /// the rewind point's quicksave was written at the split, so committed history flown later
+        /// in real time at an earlier game time is not in the world it loads. Called by the
+        /// Re-Fly post-load once the strip, the spawn-state reconcile, the marker write and the
+        /// resurrected-vessel hold have run. <paramref name="loadedVessels"/> are the loaded
+        /// world's vessels (the strip's included: a vessel the rewind point held is never brought
+        /// back as a second copy); <paramref name="strippedPids"/> leaves the stripped ones out of
+        /// the mirror log. The session's own tree (<paramref name="sessionTreeId"/>) is left to
+        /// the session.
+        /// </summary>
+        internal static RewindSpawnScope.RewindMaterializePlan ReconcileRestoredWorldAtReFlyStart(
+            IReadOnlyList<(uint pid, string guid)> loadedVessels,
+            ICollection<uint> strippedPids,
+            double landingUT,
+            string sessionTreeId)
+        {
+            const string context = RewindSpawnScope.RestoredWorldContextReFlyStart;
+            RewindSpawnScope.RewindSaveInventory inventory =
+                RewindContext.TakePendingRestoredWorldInventory(context, out string parkedExempt);
+            var world = new List<(uint pid, string guid)>();
+            if (loadedVessels != null)
+                for (int i = 0; i < loadedVessels.Count; i++)
+                    if (strippedPids == null || !strippedPids.Contains(loadedVessels[i].pid))
+                        world.Add(loadedVessels[i]);
+            return ReconcileRestoredWorldLive(
+                inventory, loadedVessels, world, landingUT,
+                !string.IsNullOrEmpty(sessionTreeId) ? sessionTreeId : parkedExempt, context);
+        }
+
+        /// <summary>
+        /// The Discard Re-fly load's restored-world reconcile: the load lands in the rewind
+        /// point's world (parked by <c>RevertInterceptor.DiscardReFlyHandler</c> right after its
+        /// LoadGame, before the live PARSEK node is spliced in), so it is decided like the Re-Fly
+        /// start. <paramref name="worldVessels"/> are the landed world's vessels before the hold.
+        /// </summary>
+        internal static RewindSpawnScope.RewindMaterializePlan ReconcileRestoredWorldAfterDiscardReFly(
+            IReadOnlyList<(uint pid, string guid)> worldVessels, double landingUT)
+        {
+            const string context = RewindSpawnScope.RestoredWorldContextDiscardReFly;
+            RewindSpawnScope.RewindSaveInventory inventory =
+                RewindContext.TakePendingRestoredWorldInventory(context, out string exemptTreeId);
+            return ReconcileRestoredWorldLive(inventory, worldVessels, worldVessels, landingUT, exemptTreeId, context);
+        }
+
+        private static RewindSpawnScope.RewindMaterializePlan ReconcileRestoredWorldLive(
+            RewindSpawnScope.RewindSaveInventory inventory,
+            IReadOnlyList<(uint pid, string guid)> saveVessels,
+            IReadOnlyList<(uint pid, string guid)> worldVessels,
+            double landingUT,
+            string exemptTreeId,
+            string context)
+        {
+            if (inventory == null)
+                return ReconcileRestoredWorld(
+                    new List<Recording>(), null, null, null, landingUT, exemptTreeId, context, null, null, null);
+            List<Recording> recordings = RecordingStore.CollectAllCommittedRecordings();
+            return ReconcileRestoredWorld(
+                recordings, inventory, saveVessels, worldVessels, landingUT, exemptTreeId, context,
+                EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys,
+                EffectiveState.IsRecoveredByLedgerRowLive,
+                EffectiveState.IsTerminatedByLedgerRowLive);
+        }
+
+        /// <summary>
+        /// The rewind-point reconcile over its inputs: fills <paramref name="inventory"/>'s
+        /// vessels with <paramref name="saveVessels"/>, plans
+        /// (<see cref="RewindSpawnScope.ResolveRestoredWorldPlan"/>), resets the spawn state of
+        /// each brought-back or under-way recording whose spawned vessel the world lacks (it
+        /// spawns again at its end), and latches the plan into replay scope.
+        /// </summary>
+        internal static RewindSpawnScope.RewindMaterializePlan ReconcileRestoredWorld(
+            IReadOnlyList<Recording> recordings,
+            RewindSpawnScope.RewindSaveInventory inventory,
+            IReadOnlyList<(uint pid, string guid)> saveVessels,
+            IReadOnlyList<(uint pid, string guid)> worldVessels,
+            double landingUT,
+            string exemptTreeId,
+            string context,
+            ICollection<string> timelineInactiveIds,
+            Func<Recording, bool> isRecoveredByLedger,
+            Func<Recording, bool> isTerminatedByLedger)
+        {
+            if (inventory != null && saveVessels != null)
+            {
+                inventory.Vessels.Clear();
+                for (int i = 0; i < saveVessels.Count; i++)
+                    inventory.Vessels.Add(saveVessels[i]);
+            }
+            RewindSpawnScope.RewindMaterializePlan plan = RewindSpawnScope.ResolveRestoredWorldPlan(
+                recordings, landingUT, inventory, worldVessels, timelineInactiveIds,
+                isRecoveredByLedger, isTerminatedByLedger, exemptTreeId, context);
+            ResetSpawnStateForRestoredWorld(plan, recordings, worldVessels, context);
+            LatchRewindMaterializedHistory(plan.LatchRecordingIds, context);
+            return plan;
+        }
+
+        /// <summary>
+        /// Clears the spawn state of each recording <paramref name="plan"/> brings back
+        /// (spawned holder or original) or replays from the landing point, so its end spawn runs
+        /// again: one with a spawn claim when its spawned vessel is not in
+        /// <paramref name="worldVessels"/> (<see cref="ShouldResetSpawnState"/>), one without a
+        /// claim (pid 0) whenever it carries spawn state (<see cref="HasTransientSpawnState"/>:
+        /// an earlier spawn or abandon would otherwise refuse the end spawn). The plain rewind's
+        /// playback reset does this for every recording; the rewind-point loads have no such reset.
+        /// Returns how many.
+        /// </summary>
+        internal static int ResetSpawnStateForRestoredWorld(
+            RewindSpawnScope.RewindMaterializePlan plan,
+            IReadOnlyList<Recording> recordings,
+            IReadOnlyList<(uint pid, string guid)> worldVessels,
+            string context)
+        {
+            if (plan == null || recordings == null)
+                return 0;
+            int reset = 0;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                    continue;
+                if (!plan.MaterializedHolderIds.Contains(rec.RecordingId)
+                    && !plan.MaterializedOriginalIds.Contains(rec.RecordingId)
+                    && !plan.SpanningIds.Contains(rec.RecordingId))
+                    continue;
+                bool due = rec.SpawnedVesselPersistentId != 0
+                    ? ShouldResetSpawnState(rec, worldVessels)
+                    : HasTransientSpawnState(rec);
+                if (!due)
+                    continue;
+                uint oldPid = rec.SpawnedVesselPersistentId;
+                bool oldSpawned = rec.VesselSpawned;
+                bool oldAbandoned = rec.SpawnAbandoned;
+                rec.ClearTransientSpawnState();
+                TerminalOrbitSpawnSafety.Clear(rec);
+                reset++;
+                ParsekLog.Info("Rewind",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Restored-world reconcile ({0}): reset spawn state of '{1}' (id={2}) pid={3} " +
+                        "spawned={4} abandoned={5}: its vessel is not in the restored world; it spawns again at its end",
+                        context, rec.VesselName ?? "<unnamed>", rec.RecordingId, oldPid, oldSpawned, oldAbandoned));
+            }
+            return reset;
+        }
+
+        /// <summary>Pure: the recording carries any spawn state <see cref="Recording.ClearTransientSpawnState"/> clears.</summary>
+        internal static bool HasTransientSpawnState(Recording rec)
+        {
+            return rec != null
+                && (rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.SpawnAttempts > 0
+                    || rec.SpawnDeathCount > 0 || rec.CollisionBlockCount > 0 || rec.SpawnAbandoned
+                    || rec.WalkbackExhausted || rec.DuplicateBlockerRecovered || rec.SpawnedDebrisGone);
         }
 
         /// <summary>

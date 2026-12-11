@@ -625,6 +625,8 @@ namespace Parsek
                     // committed history the rewind keeps (an earlier tree's spawned vessel)
                     // stays in the save and therefore in the quicksave whitelist.
                     RewindContext.SetHistoricalSpawnKeepRecordingIds(null);
+                    RewindContext.SetRewindMaterializeRecordingIds(null);
+                    RewindContext.SetRewindSaveInventory(null);
                     rewindSaveOwnUT = PreProcessRewindSave(
                         tempPath, ownerStrip, RewindSpawnScope.ResolveRewindStripSpawnedPids,
                         RecordingStore.RewindToLaunchLeadTimeSeconds, RewindSpawnScope.ResolveRewindClaimedVesselPids);
@@ -948,6 +950,10 @@ namespace Parsek
 
             double saveOwnUT;
             double adjustedUT = WindBackFlightStateUT(flightState, leadTime, out saveOwnUT);
+
+            // What the save holds before anything is stripped from it: the strip resolver keeps
+            // committed history only where the save really holds it, and brings back the rest.
+            RewindContext.SetRewindSaveInventory(RewindSpawnScope.RewindSaveInventory.Read(gameNode, flightState));
 
             // Remove vessels matching name OR persistentId
             HashSet<uint> vesselPids = resolveVesselPids != null

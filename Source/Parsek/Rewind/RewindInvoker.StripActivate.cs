@@ -167,6 +167,29 @@ namespace Parsek
                     return;
                 }
 
+                // Step 4a: restored-world reconcile (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE).
+                // The rewind point's quicksave was written at the split, so committed history
+                // flown later in real time at an earlier game time is not in the loaded world:
+                // latch it into replay scope so its ghost, end vessel and flags come back. After
+                // the marker write (the session's own tree is left to the session), before the
+                // resurrected-vessel hold changes the loaded vessel list.
+                try
+                {
+                    var fsWorld = HighLogic.CurrentGame?.flightState;
+                    ParsekScenario.ReconcileRestoredWorldAtReFlyStart(
+                        fsWorld != null
+                            ? ParsekScenario.CollectSurvivingVesselIdentities(fsWorld.protoVessels)
+                            : null,
+                        stripResult.StrippedPids,
+                        retireCutoffUT,
+                        ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(InvokeTag,
+                        $"Restored-world reconcile threw (non-fatal): {ex.GetType().Name}: {ex.Message}");
+                }
+
                 // Step 4b (design section 2.12 Rule 3): hand every survivor a committed
                 // recording flies, docks with, boards or recovers after the rewind UT to the
                 // claimed-vessel hold. The strip preserved unrelated vessels, so a craft the

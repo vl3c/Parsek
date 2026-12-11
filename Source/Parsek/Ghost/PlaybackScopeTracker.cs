@@ -138,6 +138,26 @@ namespace Parsek
             return newlyLatched;
         }
 
+        /// <summary>
+        /// Puts each recording of <paramref name="recordingIds"/> into replay scope although the
+        /// playhead is past its start: the plain rewind's materialize step, for committed history
+        /// the rewind save does not hold (<see cref="RewindSpawnScope.ResolveRewindMaterializePlan"/>).
+        /// The strict seen-before latch is left alone: the playhead never stood before these.
+        /// Returns how many were newly latched; null or empty ids are skipped.
+        /// </summary>
+        internal static int LatchForRewindMaterialize(IEnumerable<string> recordingIds)
+        {
+            if (recordingIds == null)
+                return 0;
+            int newlyLatched = 0;
+            foreach (string id in recordingIds)
+            {
+                if (!string.IsNullOrEmpty(id) && recordingsInReplayScope.Add(id))
+                    newlyLatched++;
+            }
+            return newlyLatched;
+        }
+
         /// <summary>True when <paramref name="currentUT"/> is a loaded game clock a sweep may trust.</summary>
         internal static bool IsSweepClockReady(double currentUT)
         {

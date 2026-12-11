@@ -16,7 +16,8 @@ namespace Parsek
     /// <list type="number">
     /// <item>nothing outside the recording's span, the tail included;</item>
     /// <item>the orbit tail past the last recorded point, then the slide to a late predicted
-    /// tail;</item>
+    /// tail (in a loop, a predicted path that ends on the ground turned with the planet, as
+    /// the flight ghost and the Space Center ghost draw it);</item>
     /// <item>an orbit checkpoint stretch is refused: it is a conic phase, drawn by the stock
     /// icon;</item>
     /// <item>a docking-frame (Relative) stretch only through its recorded body-fixed frames, and
@@ -130,6 +131,14 @@ namespace Parsek
         /// </summary>
         internal delegate bool MeshPoseProbe(int recordingIndex, out Vector3d worldPos);
 
+        /// <summary>
+        /// The planet turn for a longitude shift of <c>shiftSeconds</c> around a body, read from
+        /// its surface frame this frame (<see cref="GhostPlaybackLogic.TryResolveTailPlanetTurn"/>
+        /// unless a test injects one).
+        /// </summary>
+        internal delegate bool TailTurnLookup(
+            CelestialBody body, double shiftSeconds, out GhostPlaybackLogic.TailPlanetTurn turn);
+
         /// <summary>UT slack at the recording and sample ends (the tail lookup's own).</summary>
         internal const double EndSlackSeconds = 1e-6;
 
@@ -138,6 +147,7 @@ namespace Parsek
         private readonly string keyPrefix;
         private readonly MeshPoseProbe meshPoseProbe;
         private readonly Func<string, CelestialBody> bodyLookup;
+        private readonly TailTurnLookup tailTurnLookup;
 
         // Rate-limit keys composed once per recording id (and refusal), not every frame.
         private readonly Dictionary<string, string> tailKeys =
@@ -150,6 +160,8 @@ namespace Parsek
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> headKeys =
             new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> tailTurnKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string[]> refusalKeys =
             new Dictionary<string, string[]>(StringComparer.Ordinal);
 
@@ -159,11 +171,14 @@ namespace Parsek
         /// <param name="keyPrefix">The scene's rate-limit key prefix.</param>
         /// <param name="meshPoseProbe">The flight model pose, or null where no model exists.</param>
         /// <param name="bodyLookup">Finds a body by name; null reads <c>FlightGlobals.Bodies</c>.</param>
+        /// <param name="tailTurnLookup">The live planet turn; null reads the body's surface frame
+        /// (<see cref="GhostPlaybackLogic.TryResolveTailPlanetTurn"/>).</param>
         internal GhostMapPlacementResolver(
             string logTag, string logPrefix, string keyPrefix, MeshPoseProbe meshPoseProbe,
-            Func<string, CelestialBody> bodyLookup = null)
+            Func<string, CelestialBody> bodyLookup = null, TailTurnLookup tailTurnLookup = null)
         {
             this.bodyLookup = bodyLookup;
+            this.tailTurnLookup = tailTurnLookup;
             this.logTag = logTag ?? "GhostMap";
             this.logPrefix = logPrefix ?? "Marker";
             this.keyPrefix = keyPrefix ?? "marker-";
@@ -420,6 +435,31 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The planet turn (seconds of longitude shift, the
+        /// <see cref="GhostPlaybackLogic.TryResolveTailPlanetTurn"/> argument) for an orbit-tail or
+        /// tail-slide placement of <paramref name="plan"/> at the drawn UT <paramref name="ut"/>
+        /// (owner ruling R4b, the flight positioner's and the Space Center's rule): a loop replay
+        /// (<paramref name="turnBack"/> active, its offset the live UT minus the drawn UT) of a
+        /// predicted path that ends on the ground is turned with the planet by the drawn UT minus
+        /// the live UT plus the map's body-fixed shift on that body
+        /// (<see cref="GhostPlaybackLogic.MapBodyFixedShiftSeconds"/>, the loop turn-back alone,
+        /// never the phasing knob): the same turn every map conic of the tail takes
+        /// (<see cref="GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds"/>), so the marker rides
+        /// the turned line. 0 for a sample placement, outside a loop, at a zero offset, or for a
+        /// tail that does not end on the ground. Pure.
+        /// </summary>
+        internal static double ResolveTailTurnSeconds(
+            Recording rec, PlacementPlan plan, LoopTurnBack turnBack)
+        {
+            if (plan.Source != PlacementSource.OrbitTail && plan.Source != PlacementSource.TailSlide)
+                return 0.0;
+            if (!turnBack.IsActive)
+                return 0.0;
+            return GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(
+                rec, plan.Segment, turnBack.ReplayOffsetSeconds, turnBack);
+        }
+
         /// <summary>The refusal's log and caller reason string. Pure.</summary>
         internal static string DescribeRefusal(PlacementRefusal refusal)
         {
@@ -447,7 +487,9 @@ namespace Parsek
         /// the recorded points (identity at 0; the inertial tail ignores it).
         /// <paramref name="turnBack"/> is the loop turn-back (default outside a loop): a sample
         /// on an orbit-only body is turned back by the replay offset instead
-        /// (<see cref="ResolvePlacementShiftSeconds"/>).
+        /// (<see cref="ResolvePlacementShiftSeconds"/>), and in a loop an orbit-tail or slide
+        /// placement of a predicted path that ends on the ground is turned with the planet
+        /// (owner ruling R4b, <see cref="ResolveTailTurnSeconds"/>).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool TryResolve(
@@ -483,17 +525,20 @@ namespace Parsek
                     rec.RecordingId, plan.BodyName, shiftSeconds,
                     GhostPlaybackLogic.LoopTurnBackDegrees(
                         shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+            GhostPlaybackLogic.TailPlanetTurn tailTurn =
+                ResolveLiveTailTurn(rec, plan, ut, turnBack, body);
             Vector3d world;
             switch (plan.Source)
             {
                 case PlacementSource.OrbitTail:
                     if (!GhostPlaybackLogic.TryGetTailWorldPosition(plan.Segment, body, ut, out world))
                         return Refused(ref placement, PlacementRefusal.TailPropagationFailed, rec, recordingIndex, ut);
+                    world = tailTurn.Apply(body.position, world);
                     LogTail(rec, ut, plan.Segment);
                     break;
                 case PlacementSource.TailSlide:
                     if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
-                            rec, plan.Segment, body, plan.LastPointUT, ut, shiftSeconds, out world))
+                            rec, plan.Segment, body, plan.LastPointUT, ut, shiftSeconds, out world, tailTurn))
                         return Refused(ref placement, PlacementRefusal.TailSlideFailed, rec, recordingIndex, ut);
                     LogSlide(rec, ut, plan.LastPointUT, plan.Segment);
                     break;
@@ -511,6 +556,43 @@ namespace Parsek
             }
             placement.WorldPos = world;
             return true;
+        }
+
+        /// <summary>
+        /// Live: the planet turn of a tail placement (<see cref="ResolveTailTurnSeconds"/>), read
+        /// from the body this frame; inactive (the identity) for every other placement.
+        /// </summary>
+        internal GhostPlaybackLogic.TailPlanetTurn ResolveLiveTailTurn(
+            Recording rec, PlacementPlan plan, double ut,
+            LoopTurnBack turnBack, CelestialBody body)
+        {
+            double turnSeconds = ResolveTailTurnSeconds(rec, plan, turnBack);
+            if (turnSeconds == 0.0)
+                return default(GhostPlaybackLogic.TailPlanetTurn);
+            GhostPlaybackLogic.TailPlanetTurn turn;
+            bool resolved = tailTurnLookup != null
+                ? tailTurnLookup(body, turnSeconds, out turn)
+                : GhostPlaybackLogic.TryResolveTailPlanetTurn(body, turnSeconds, out turn);
+            if (!resolved)
+                turn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimitedComposed(logTag,
+                    Key(tailTurnKeys, "tail-turn-", rec.RecordingId),
+                    new LogState
+                    {
+                        Prefix = logPrefix,
+                        RecordingId = rec.RecordingId,
+                        UT = ut,
+                        A = turnSeconds,
+                        B = turn.Active ? turn.AngleRad * (180.0 / Math.PI) : 0.0,
+                        Predicted = turn.Active,
+                        Text = plan.Source == PlacementSource.TailSlide ? "tail-slide" : "orbit-tail",
+                    },
+                    s => string.Format(CultureInfo.InvariantCulture,
+                        "{0} loop tail turned with the planet: rec={1} ut={2:F1} source={3} shiftSeconds={4:F2} turnDeg={5:F4} resolved={6}",
+                        s.Prefix, s.RecordingId ?? "(none)", s.UT, s.Text, s.A, s.B, s.Predicted),
+                    5.0);
+            return turn;
         }
 
         private bool Refused(

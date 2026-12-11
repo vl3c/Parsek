@@ -1244,6 +1244,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The segment a ghost map vessel's display <c>Orbit</c> is seeded with
+        /// (<see cref="GhostPlaybackLogic.TurnMapTailSegment(IPlaybackTrajectory, OrbitSegment, double, CelestialBody, string, LoopTurnBack)"/>
+        /// over the pid's committed trajectory): turned with the planet for a loop replay
+        /// (<paramref name="loopEpochShiftSeconds"/>, live UT minus drawn UT) of a predicted
+        /// path that ends on the ground, the raw segment otherwise (also for an unknown pid).
+        /// </summary>
+        internal static OrbitSegment TurnDisplayedSegmentForGhost(
+            uint vesselPid, OrbitSegment segment, double loopEpochShiftSeconds,
+            CelestialBody body, string site)
+        {
+            if (!LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
+                return segment;
+            if (!TryGetCommittedTrajectoryForPid(vesselPid, out IPlaybackTrajectory traj, out _))
+                return segment;
+            return GhostPlaybackLogic.TurnMapTailSegment(
+                traj, segment, loopEpochShiftSeconds, body, site);
+        }
+
+        /// <summary>
         /// The loop turn-back of the ghost map vessel's recording sampled at
         /// <paramref name="sampleUT"/> (<see cref="GhostPlaybackLogic.ResolveSampleLoopTurnBack"/>
         /// over the committed list, the index space this class keys on). Default (nothing turned)
