@@ -1,0 +1,262 @@
+schema = 1
+id = "RLH-6-rewind-replaces-ship-reflown-earlier"
+# =====================================================================================
+# RLH-6: A SHIP FLOWN AGAIN IN A RECORDED FLIGHT AT AN EARLIER GAME TIME THAN A LAUNCH SAVE
+# WRITTEN IN AN EARLIER PASS: A REWIND ONTO THAT SAVE MUST REMOVE THE SAVE'S OLDER COPY AND
+# LET THE RECORDING BRING THE SHIP BACK ONCE, THROUGH ITS END SPAWN (todo
+# REWIND-RESTORED-WORLD-PHASE-3, the stale-world `replace` verdict, owner ruling Q1;
+# validation report "Coverage gaps" item 2: the replace verdict had xUnit cells only).
+#
+# THE BUG. A launch save is the world at its own UT S as it stood when it was written. A ship
+# V that S holds at its old state, and that the player later (in real time) took back in
+# time and flew again in a RECORDED flight dated before S, has committed history S does not
+# hold. Loading S as it is leaves V's old copy in the world next to the recording that owns
+# V's later state, so the end spawn either refuses (the vessel is there) or makes a second V.
+# The stale-world pass decides `replace`: the old copy is removed (crew back to the roster, no
+# ledger row) and the recording's end spawn is latched to bring V back, exactly once.
+# `replace` needs V's latest committed leg, missing from the restored save, to be under way at
+# the landing or to end spawnable; a leg ending parked on a KSC launch site is kept
+# (`keep`, the KSC exclusion zone retires that spawn), so V must end OFF the launch sites.
+#
+# HOW THE LANE MAKES THE SHAPE. On `kerbin-splashdown-recorded` (sandbox, UT ~1277; its
+# capsule pid 2708531065, the fixture's committed Kerbal X upper stage, stands LANDED at lat
+# -0.12 lon 86.7, far from every launch site; its pad holds three Kerbal X debris, so both
+# launches here use the Runway), two recorded launches, a recorded flight of the capsule and
+# two Timeline "Warp to time" presses:
+#   L   ~1500  the stock Jumping Flea from the SPH onto the Runway, recorded 12 s at 1x,
+#              committed, recovered from its Space Center marker (clears the Runway).
+#   A   ~2100  the Jumping Flea again, recorded 12 s, committed: its launch save at S ~2085 is
+#              written now, in the first pass, holding V with the fixture's history only.
+#   press 1    Warp to Y1 D1 0:30 (1800): rewindKind=launch onto L, the consumer jumps to
+#              1800.
+#   V   ~1810  the Tracking Station's Fly on the capsule (by pid), the resumed clone dropped
+#              (RLH-3's hygiene), then a fresh StartRecording of the capsule to UT 1860 at
+#              1x, committed. V's latest committed leg now ends ~1860 < S, LANDED off every
+#              launch site, and S does not hold it: THE SHAPE.
+#   forward    warp at the Space Center to 2500, save.
+#   press 2    Warp to Y1 D1 0:40 (2400): rewindKind=launch onto A (the greatest launch start
+#              at or before the date: L 1500, V's leg ~1810, A 2100), S loads with V's old
+#              copy: the pass replaces it, and the Space Center end-spawns V from its leg.
+#   settle     15 s at 1x at the Space Center (the spawn and the occupancy audit), save, quit.
+# The capsule does not move in its recorded leg (no seam drives a capsule); the verdict keys
+# on committed history the save does not hold, not on position, so the old place and the new
+# coincide here. A first flight that reads `keep` or no verdict for the capsule names that
+# decision, not the lane.
+#
+# PRE-REGISTERED READINGS (press 2):
+#   - `[Rewind] Restored-world stale vessel (plain-rewind): replace pid=2708531065 guid=...
+#     ('<capsule>') rec=<V's leg> eventUT=18xx.x landingUT=20xx.x: <reason>; the restored
+#     save's copy is older than committed history: removed, the recording brings the vessel
+#     back through its replay and end spawn (latch=N)`.
+#   - `[ClaimRemoval] Claimed vessel removed (restored-world-stale plain-rewind):
+#     pid=2708531065 ...` (RLH-2's removal line).
+#   - The summary `Restored-world stale vessels (plain-rewind): landingUT=20xx.x examined=N
+#     ... left=0 replaced=1 leftPredicted=0 keptRefused=0 removed=1 notInWorld=0
+#     removeFailed=0 crewReleased=N latched>=1 spawnStateReset=N`.
+#   - `[KSCSpawn] Attempting spawn for #i "<capsule>" (id=<V's leg>)` then `Vessel spawned
+#     for #i ... sit=LANDED`: the end spawn the latch released, exactly one spawn after the
+#     press (L and A end on the Runway and are retired by the exclusion zone, the fixture's
+#     legs are in S).
+#   - `Kerbal occupancy audit (plain-rewind): ... onSeveralVessels=0 assignedNoSeat=0`: the
+#     capsule's crew released by the removal sits in the spawned capsule only.
+#   - A regression reads: `keep pid=2708531065` (refused), `replaced=0`, no spawn line for
+#     V's leg, or a second `Vessel spawned for` (two capsules of one launch).
+#
+# SEAM GAP. No seam counts live vessels by launch guid (ListHandles kinds: rewindpoints,
+# committed, active, chains, routes, timeline; ReadVesselResources reads by pid or recording
+# and the spawned capsule's pid is known only from the log). "One vessel of that launch" is
+# therefore proven from the log: the removal (`removed=1 removeFailed=0`), one KSC spawn
+# after the press, and no second one.
+#
+# DEPENDS ON THE PHASE-3B FOLLOW-UP C# (same branch) for the occupancy audit's
+# `assignedNoSeat=` key only; every other line is on main since #3158. The audit's context
+# is matched as any word (today's build writes `restored world`, the follow-up names the
+# load), so the pin reads the window after the press, not the context.
+#
+# FAST-LANE CHECKLIST: (1) reuse: RLH-2's two-press shape and stale-world pins, RLH-3's
+# Tracking Station Fly and clone drop, RLH-4's Timeline presses. (2) every wait is an
+# explicit-UT WarpToUT; the 1x waits are L's and A's 12 s, V's leg (~50 s, so it clears the
+# 2 s replay-scope activation tolerance RLH-2 measured) and the 15 s settle. (3)-(5) no
+# dwell, burn or coast. (6) retry `once` (three scene reloads by button press). (7)
+# recordings 12 exactly: the fixture's nine, L, A and V's leg. (8) nightly on stock-minimal
+# until measured (predicted ~6 min wall). (9) flight_efficiency.py after the first green
+# flight.
+#
+# STATUS: authored 2026-12-11, never flown.
+# =====================================================================================
+tier = "nightly"
+description = "Restored-world stale-vessel replace (owner ruling Q1): on kerbin-splashdown-recorded two recorded Jumping Flea Runway launches at ~1500 and ~2100, a Timeline warp back onto the first, a recorded flight of the fixture's landed capsule at ~1810-1860 committed, and a Timeline warp onto the ~2100 launch whose save holds the capsule's older copy: the rewind must remove that copy and the capsule's end spawn must bring it back exactly once."
+instanceProfile = "stock-minimal"
+tags = ["RLH-6", "rewind", "rewind-to-launch", "warp-to-time", "timeline", "ts-fly",
+        "restored-world-reconcile", "stale-world", "replace", "spawn", "sandbox",
+        "editor-route", "ui-action", "timeline-ops"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 3 x 120 WarpToUT + 4 x 60 1x WarpToUT + 2 x (120
+# GoToEditor + 180 LaunchFromEditor) + 3 x (180 StartRecording + 120 CommitTree) + 3 x 120
+# ExitToSpaceCenter + 60 KscMarkerRecover + 120 GoToTrackingStation + 300
+# SimulateStockSwitchClick + 2 x 300 post-press settles + 2 x 120 SaveGame = 4000; runtime
+# 4800 adds the inert and UiAction steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh6-booted" },                              expect = "OK" },
+
+  # ---- L: a Flea on the Runway at ~1500, recorded 12 s, recovered to clear the Runway ----
+  { cmd = "WarpToUT",       args = { ut = "1500", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "l",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1512", maxRate = "1" },                         expect = "OK", budget = 60 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh6-l-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${l.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rlh6-l-recovered" },                         expect = "OK" },
+
+  # ---- A: a Flea on the Runway at ~2100; its launch save (first pass) holds V's old copy ----
+  { cmd = "WarpToUT",       args = { ut = "2100", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "2112", maxRate = "1" },                         expect = "OK", budget = 60 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh6-a-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- press 1: Warp to time, Y1 D1 0:30 (1800), back onto L ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh6-before-back" },                         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "30", confirm = "warp" }, expect = "OK" },
+  # The rewind's Space Center load holds this step at the safe point until it settles.
+  { cmd = "MissionMark",    args = { label = "rlh6-back" },                                expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+
+  # ---- V: the capsule flown again, recorded, dated before A's save ----
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2708531065" },          expect = "OK", budget = 300 },
+  # The committed-tree restore may resume recording into a clone on the Fly (FLY-2); the
+  # clone is dropped so V's leg is the one fresh recording below.
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1860", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh6-v-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- forward past A, then press 2: Warp to time, Y1 D1 0:40 (2400), a rewind onto A ----
+  { cmd = "WarpToUT",       args = { ut = "2500", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rlh6-01-before-rewind" },                    expect = "OK", budget = 120 },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh6-before-rewind" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "40", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh6-rewound" },                             expect = "OK", budget = 300 },
+
+  # ---- settle: the Space Center end-spawns V; the occupancy audit runs ----
+  { cmd = "WarpToUT",       args = { ut = "2415", maxRate = "1" },                         expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rlh6-settled" },                             expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's nine, L, A and V's leg; see FAST-LANE CHECKLIST (7).
+count = { min = 12, max = 12 }
+
+[expectations.recordings.structure]
+# Report-only (no `gating`): the fixture's tree, L's, A's and V's leg's.
+committedTrees = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  # ---- the two recorded launches; A's launch save written in the first pass ----
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=Runway situation=PRELAUNCH",
+  "kscrecover complete pid=[0-9]+ vessel=Jumping Flea scene=SPACECENTER [\\s\\S]*MISSIONMARK label=rlh6-l-recovered ut=",
+  "MISSIONMARK label=rlh6-l-recovered ut=[\\s\\S]*Captured rewind save at UT 2[01][0-9]{2}(?:\\.[0-9]+)?: vessel \"Jumping Flea\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh6-a-committed ut=",
+
+  # ---- press 1: back onto L; V's leg recorded and committed ----
+  "uiaction warp pressed window=timeline date=Y1 D1 0:30 targetUT=1800\\.0 plan=rewind rewindKind=launch inFlight=false",
+  "MISSIONMARK label=rlh6-back ut=1[89][0-9]{2}\\.",
+  "MISSIONMARK label=rlh6-back ut=[\\s\\S]*?startrecording recordingId=[0-9a-f]+ already=false[\\s\\S]*MISSIONMARK label=rlh6-v-committed ut=",
+
+  # ---- press 2: the rewind goes onto A's launch save ----
+  "uiaction warp pressed window=timeline date=Y1 D1 0:40 targetUT=2400\\.0 plan=rewind rewindKind=launch inFlight=false",
+  "Captured rewind save at UT 2[01][0-9]{2}(?:\\.[0-9]+)?: vessel \"Jumping Flea\" in [A-Z_]+ \\(save: (parsek_rw_[0-9a-f]+)\\)[\\s\\S]*MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*Rewind-to-Launch initiated to UT 2[01][0-9]{2}(?:\\.[0-9]+)? \\(save: \\1\\)",
+  "MISSIONMARK label=rlh6-rewound ut=2[45][0-9]{2}\\.",
+
+  # ---- THE CLAIM: the save's older copy is replaced, V's leg latched for its end spawn ----
+  "MISSIONMARK label=rlh6-back ut=[\\s\\S]*?startrecording recordingId=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[Rewind\\] Restored-world stale vessel \\(plain-rewind\\): replace pid=2708531065 guid=[^ ]+ \\('[^'\\r\\n]*'\\) rec=\\1 eventUT=[0-9.]+ landingUT=2[01][0-9]{2}\\.[0-9]: [^\\r\\n]*the restored save's copy is older than committed history: removed, the recording brings the vessel back through its replay and end spawn \\(latch=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh6-rewound ut=",
+  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[ClaimRemoval\\] Claimed vessel removed \\(restored-world-stale plain-rewind\\): pid=2708531065 [\\s\\S]*MISSIONMARK label=rlh6-rewound ut=",
+  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[Rewind\\] Restored-world stale vessels \\(plain-rewind\\): landingUT=2[01][0-9]{2}\\.[0-9] examined=[1-9][0-9]* unmatched=[0-9]+ leftToHolds=[0-9]+ left=0 replaced=1 leftPredicted=0 keptRefused=0 removed=1 notInWorld=0 removeFailed=0 crewReleased=[0-9]+ latched=[1-9][0-9]* spawnStateReset=[0-9]+[\\s\\S]*MISSIONMARK label=rlh6-rewound ut=",
+  # The end spawn the latch released: V's own leg, on the ground.
+  "MISSIONMARK label=rlh6-back ut=[\\s\\S]*?startrecording recordingId=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \"[^\"\\r\\n]*\" \\(id=\\1\\)[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #\\2 \"[^\"\\r\\n]*\" pid=[0-9]+ sit=(?:LANDED|SPLASHED) [\\s\\S]*MISSIONMARK label=rlh6-settled ut=",
+  # The capsule's crew sits in one vessel after the replace.
+  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\([^)\\r\\n]*\\): vessels=[1-9][0-9]* crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "goeditor error",
+  "launchfromeditor refused",
+  "launchfromeditor timeout",
+  "startrecording start-refused",
+  "kscrecover rejected",
+  "uiaction rejected reason=warp-",
+  "Pending warp dropped: ",
+  "Pending warp aborted: ",
+  "Rewind aborted for \"",
+  "Rewind target no longer available",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  # The pass must run, and nothing may fail to come out of the world.
+  "Restored-world stale vessels \\([^)]*\\): skipped",
+  "Restored-world stale vessels \\([^)]*\\) threw",
+  "removeFailed=[1-9]",
+  # The capsule's later state is spawnable: never kept as refused.
+  "Restored-world stale vessel \\([^)]*\\): keep pid=2708531065 ",
+  # Press 1 lands before V's leg exists: it removes and replaces nothing.
+  "MISSIONMARK label=rlh6-before-back ut=(?:(?!MISSIONMARK label=rlh6-before-rewind )[\\s\\S])*?Restored-world stale vessel \\([^)]*\\): (?:remove|replace) ",
+  # One vessel of the capsule's launch: exactly one KSC spawn after press 2.
+  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #",
+  "Kerbal on several vessels after a restored-world load",
+  "Kerbal Assigned with no seat after a restored-world load",
+]
+
+[runtime]
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
