@@ -5909,9 +5909,11 @@ in `PartBuoyancy.cs` and `FXMonger.cs` there, `PartBuoyancy.il` is the class's I
 Parsek facts the design leans on.
 - A ghost frame: `ApplyFrameVisuals` (`GhostPlaybackEngine.InRangeRender.cs:698`) runs after
   positioning, applies part events first (706), then reentry FX and launch dust in the
-  unsuppressed branch (731-732). `suppressVisualFx` covers warp above 10x
+  unsuppressed branch (731-732). `suppressVisualFx` covered warp above 10x
   (`ShouldSuppressVisualFx`, `GhostPlaybackLogic.WarpLoopPolicy.cs:99`, `FxSuppress = 10`,
-  `ParsekConfig.cs:329`) and an unwatched ghost past `FullFidelityRangeMeters` (10 km,
+  `ParsekConfig.cs:329`; since owner ruling 2026-12-02, todo GHOST-FX-UNDER-WARP, the flag's warp
+  half is `ShouldSuppressSteadyFx`, never true, so steady FX show at every warp, while the one-off
+  effects, the splash included, keep that 10x gate themselves) and an unwatched ghost past `FullFidelityRangeMeters` (10 km,
   `ParsekConfig.cs:73`); seeks, hidden primes and watch syncs pass `allowTransientEffects: false`
   (`GhostPlaybackEngine.GhostVisuals.cs:408-411`, `InRangeRender.cs:478`, `:572`).
 - Velocity: `lastInterpolatedSurfaceVelocity` with its source (`GhostPlaybackState.cs:211-212`),

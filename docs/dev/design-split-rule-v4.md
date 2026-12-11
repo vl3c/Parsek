@@ -2034,7 +2034,8 @@ Recommendation: (a).
 Taken as (a) by the supervisor on 2026-12-03 and told to the owner the same evening ("a trip that
 leaves a moon first and aims at the next one with a later burn stays one row, as today, because
 cutting it breaks loop re-aim"); no objection so far. An owner answer of (b) reopens it before
-Phase 0.
+Phase 0. Settled: the owner's rulings for version 4 list "escape-then-aim stays one row" with the
+other rulings of 2026-12-03, so (a) is the rule, as built.
 
 ### 8.2 Ruled 2026-12-04, and one open question
 

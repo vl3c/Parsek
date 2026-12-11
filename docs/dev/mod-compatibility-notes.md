@@ -106,6 +106,11 @@ Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<na
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
 
+## Firefly - ghosts draw stock-style reentry flames
+Firefly 1.0.6 sets `GameSettings.AERO_FX_QUALITY` to 0 at startup and draws its own reentry flames on real vessels only, so a ghost that followed stock's detail level showed no flames, only its heat glow. Owner ruling 2026-12-02 ("Ghosts draw stock-style flames"): while a stock aero FX replacement mod is loaded (`GhostAeroFx.StockAeroFxReplacementAssemblies`, today `Firefly`; FireflyAPI and FireflyInstallChecker do not count) and stock's detail is 0, ghosts draw stock's sheath at detail 3 (`GhostAeroFx.GhostDetailLevel`), and stock's own setting stays 0, so Firefly keeps drawing the player's ship. A player who turned aero FX off with no such mod sees no ghost flames, as stock. Log line: `Ghost aero FX detail raised: ...` once per scene.
+
+**Status:** xUnit (`GhostAeroFxTests`) and lane H52-reentry-fx with the replacement forced on (todo GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY); Firefly itself is on no harness install.
+
 ## Waterfall (incl. Stock Waterfall Effects) and ReStock / ReStock+ - ghost FX recovery
 
 Fully compatible; player-facing behavior is described in the README. The implementation contract

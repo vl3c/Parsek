@@ -367,10 +367,14 @@ inflation disappears with the same stroke. This is why the knob is load-bearing 
 logistics profile rather than an optimization.
 
 Tolerance: a station phase tolerance expressed in seconds,
-`T_station * (StationPhaseToleranceDegrees / 360)` with a default of 1 degree (for a 100 km
-LKO orbit roughly 12 km of along-track error, comfortably inside what the recorded final
-approach absorbs since the Relative section follows the live station anyway). Not a
-player setting in v1; revisit with the Loose/Tight pattern only if playtest needs it.
+`T_station * (StationPhaseToleranceDegrees / 360)`. It was 1 degree at design time (the window
+frequency estimate above uses it) and is 3 degrees as built (about 20 s on LKO;
+`MissionPeriodicity.StationPhaseToleranceDegrees`), which sustains several consecutive daily
+windows instead of one. The approach does NOT follow the live station in a loop today (section
+3.3): it replays at the recorded place, so at the tolerance edge the replayed final approach can
+miss the live station visibly (up to tens of km on LKO; the dock's loop-clock marker is
+unaffected). A locked station (5.5) uses its own, tighter tolerance. Not a player setting;
+revisit with the Loose/Tight pattern only if playtest needs it.
 
 ### 5.4 UI
 
@@ -437,6 +441,34 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   that meet two or more different vessels outside them, build exactly as before; the
   Missions window's display extraction (basis label, drift amber) has no live source and
   does not see a dock-sourced constraint (for the two-vessel shape it and the unit agree).
+
+### 5.6 Looped docking to another mission's live station: owner decisions (2026-12-10)
+
+The owner's request of 2026-12-10 (todo LOOPED-DOCK-LIVE-STATION): a looped launch that docks
+with a station launched by another mission launches when the live station and the launch site
+line up as recorded, the way a moon mission waits for its moon. Decided:
+
+- **Q1, a loose line-up.** About 20 s of station phase is close enough; a launch every day or two
+  is acceptable. As built: the locked tolerance of 5.5.
+- **Q2, pause and resume.** A loop whose station no longer matches pauses, and resumes by itself
+  when the station matches again.
+- **Q3, old recordings.** Recordings made before this work get the timing fix only (the Dock
+  branch point source of 5.5); nothing is re-recorded.
+- **Q4, the docked ship.** The looped ship docks and disappears; staying docked or flying home is
+  later work.
+- **Q5, how far the station may move.** The limit is orbit-scaled, not a flat distance: the miss
+  at the meeting point that a worst-direction impulse of about 0.4 m/s can make
+  (`StationOrbitMatch.StationMoveToleranceDeltaV`, `ComputeMoveLimitMeters`), about 500 m in low
+  Kerbin orbit and more around the Mun. A phase shift alone never counts as moved (it is the
+  bias). A station moved to a new orbit (miss above the limit, class `Moved`) cancels the loop's
+  availability.
+
+Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
+`StationMeetingPoint` / `StationOrbitMatch`) and step 3 (the live timing lock, 5.5). Not built:
+the recorder's foreign live anchor (step 4), the loop replay handed over to the live station
+(step 5; until then the approach replays at the recorded place, 3.3), the cancel / pause rule
+wired into the unit build (step 6, where Q2 and the `Moved` cancel act; today a station that does
+not match leaves the unit as 5.1 to 5.4 build it), and the Logistics read side (step 7).
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 
