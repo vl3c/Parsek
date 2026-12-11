@@ -9,7 +9,9 @@ id = "MRW-10-rewatch-jump-follows-row-vessel"
 # REWATCH-JUMP-FOLLOWS-ROW-VESSEL, design `docs/dev/design-mission-rewatch.md` 13.9). FIRST
 # FLOWN 2026-12-11: `2026-12-11_1442` PASS attempt 1 (366 s, cc67f52), but its switch came at
 # UT 52.8, 21 game s after the split at 31.3 (a refused hand-over retried every 0.5 real s);
-# fixed (retry every Update while the jump runs) and the switch UT pinned; re-flight owed. Owner rulings 2026-12-11 12:38Z ("we should follow the correct event vessel at
+# fixed (retry every Update while the jump runs) and the switch UT pinned. LIVE-PROVEN
+# 2026-12-11 on the fix: `2026-12-11_1632` PASS attempt 1 (337 s, ed57043e3): one refusal at
+# UT 31.4 (`no-drawn-ghost`), the switch at 31.9 at 23.6x, the arrival errS=-0.22 on the booster. Owner rulings 2026-12-11 12:38Z ("we should follow the correct event vessel at
 # branching while maintaining warp factor (should be in the same scene basically so it's
 # fast)") and 12:42Z (a jump started while another branch is watched switches first and
 # settles a few seconds at 1x before the warp; not exercised here: the watch starts on the
@@ -82,10 +84,10 @@ id = "MRW-10-rewatch-jump-follows-row-vessel"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch Profile jump that follows the row's vessel through a separation (todo REWATCH-JUMP-FOLLOWS-ROW-VESSEL; design-mission-rewatch.md 13.9) on MRW-9's GS1 hop (gs1-two-stage-pad): Rewatch op=start follows the upper stage; Rewatch op=jump to=last vessel=<booster> warps to the booster line's last row; the follow stays on the upper stage until the separation, then switches the watch to the booster with the warp still running (Jump follow switch ... jump=running), the far watch rekeys and the jump arrives watching the booster (Jump follow done); the booster's Landed end runs the end countdown and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-11; FLOWN ONCE 2026-12-11 (2026-12-11_1442 PASS, switch 21 game s late), RE-PINNED on the retry fix."
+description = "Mission Rewatch Profile jump that follows the row's vessel through a separation (todo REWATCH-JUMP-FOLLOWS-ROW-VESSEL; design-mission-rewatch.md 13.9) on MRW-9's GS1 hop (gs1-two-stage-pad): Rewatch op=start follows the upper stage; Rewatch op=jump to=last vessel=<booster> warps to the booster line's last row; the follow stays on the upper stage until the separation, then switches the watch to the booster with the warp still running (Jump follow switch ... jump=running), the far watch rekeys and the jump arrives watching the booster (Jump follow done); the booster's Landed end runs the end countdown and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-11; FLOWN ONCE 2026-12-11 (2026-12-11_1442 PASS, switch 21 game s late), RE-PINNED on the retry fix; LIVE-PROVEN 2026-12-11 (2026-12-11_1632 PASS, switch at UT 31.9)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-10", "rewatch", "far-watch", "watch-mode", "jump", "jump-follow", "staging",
-        "controlled-child", "kerbin", "save-compare", "warp-rails", "pending-flight"]
+        "controlled-child", "kerbin", "save-compare", "warp-rails", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-two-stage-pad"

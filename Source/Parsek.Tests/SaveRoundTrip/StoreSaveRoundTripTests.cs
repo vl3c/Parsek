@@ -27,6 +27,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(PlaybackScopeTracker))]
     [SaveRoundTripCovers(typeof(RemovedReplayFlags))]
     [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
+    [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
     [SaveRoundTripCovers(typeof(StockShadowTakeBack))]
     [SaveRoundTripCovers(typeof(CareerSettingsLock))]
     [SaveRoundTripCovers(typeof(StockPoolReference))]
@@ -58,6 +59,7 @@ namespace Parsek.Tests.SaveRoundTrip
             PlaybackScopeTracker.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
+            UnrecordedDepartures.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
             CareerSettingsLock.ResetForTesting();
             StockPoolReference.ResetForTesting();
@@ -205,6 +207,24 @@ namespace Parsek.Tests.SaveRoundTrip
                     {
                         "e8ba5ea6-570c-4b7f-99b4-44c9dee51030", "0c1d2e3f-4a5b-4c6d-8e7f-901234567890",
                     }),
+            },
+            new StoreCase
+            {
+                Name = "UnrecordedDepartures", Store = typeof(UnrecordedDepartures),
+                Save = n => UnrecordedDepartures.SaveInto(n), Reset = UnrecordedDepartures.ResetForTesting,
+                Load = n => UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(n),
+                    UnrecordedDepartures.LoadAbsorptionsFrom(n), "round-trip test"),
+                Spec = () => new FieldSpec(typeof(UnrecordedDepartures))
+                    .NotPersisted("a stock revert's targets: the departures at the flight entry and at the fresh launch, "
+                        + "memory only like the ledger's flight entry rows", "flightEntrySnapshot", "prelaunchSnapshot"),
+                // The codec keeps only launch guids, in their normalized "N" form.
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(UnrecordedDepartures.Entry))
+                        .Fill("Guid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
+                    new FieldSpec(typeof(UnrecordedDepartures.Absorption))
+                        .Fill("Guid", () => "0c1d2e3f4a5b4c6d8e7f901234567890"),
+                },
             },
             new StoreCase
             {

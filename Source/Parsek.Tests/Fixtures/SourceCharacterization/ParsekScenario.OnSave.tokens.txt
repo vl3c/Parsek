@@ -84,6 +84,9 @@ A:savePhase
 S:"removed-replay-flags"
 C:RemovedReplayFlags.SaveInto
 A:savePhase
+S:"unrecorded-departures"
+C:UnrecordedDepartures.SaveInto
+A:savePhase
 S:"rescue-accept-deferrals"
 C:RescueAcceptDeferrals.SaveInto
 A:savePhase

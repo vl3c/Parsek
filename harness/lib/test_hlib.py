@@ -11313,6 +11313,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-9-part-parity-fx-restock.toml": "tier=operator by PURPOSE, NOT debt: PP-7's orbit visual effects reading run on modded-restock (ReStock and ReStock+ without Waterfall, owner ruling R6; design-part-ghost-parity.md Appendix E.6, E.9 row F6) over five `fx=all` PartParitySweep steps, every case judged; parity verdicts are report-only. AUTHORED and LIVE-PROVEN 2026-11-23 (branch `part-parity-p8-f6`, `2026-11-23_1050`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-10-part-parity-fx-air-restock.toml": "tier=operator by PURPOSE, NOT debt: the air half of PP-9 (design-part-ghost-parity.md Appendix E.2 F7 as built, E.6 / E.8, E.9 row F7): every modded-restock air-breathing engine held 1600 m over the KSC showcase band from a pad host (`b1-pad-craft`) beside its event-route and start-route ghosts over two `contexts=air fx=all` PartParitySweep steps, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; parity verdicts are report-only. LIVE-PROVEN 2026-11-23 (`2026-11-23_1712`, PASS attempt 1, first flight, authored on branch `fx-air-lanes`)",
         "PP-11-part-parity-mod-parts.toml": "tier=operator by PURPOSE, NOT debt: PP-2's shape on modded-compat narrowed with `source=UtilityWeight,SHED` to the two pinned part mods the owner asked for (Utility Weight 2.0.0, PicoPort 0.1.6.4; design-part-ghost-parity.md section 10): their parts in every skin beside their Parsek ghosts, the live proof of the B9 subtype TRANSFORM offsets on ghosts (todo GHOST-B9-SUBTYPE-TRANSFORMS), judged by the partParity verifier row; parity verdicts are report-only. AUTHORED 2026-11-26 (branch `mod-parts`), LIVE-PROVEN 2026-11-27 (`2026-11-27_1808` / `_1810`, tag `flown`), `pp11` baseline pinned from those two runs",
+        "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "GM-1-scenario-saves-inert.toml": "tier=operator by the calibration discipline, NOT debt: todo TEST-GAPS-B4-INERT-GAME-MODES's lane on the derived fixture `gm-scenario-modes` (stock-minimal, b1-pad-craft restamped): a stock SCENARIO save carrying a Parsek node and a stock SCENARIO_NON_RESUMABLE training save loaded into FLIGHT; the inert game-mode lines, the refused StartRecording, the inert OnLoad stash / OnSave write-back round trip and no normal ParsekScenario load, save or backup pinned. AUTHORED 2026-11-23, NEVER FLOWN; owed: its first flight, then a daily promotion call (no warps, three loads)",
@@ -11517,7 +11518,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines; owed: the first flight",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
-        "MRW-10-rewatch-jump-follows-row-vessel.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch claude/project-thread-5dn1qz, flown once 2026-12-11_1442 PASS then re-pinned, tag `pending-flight`), NOT debt; design-mission-rewatch.md 13.9 (a Profile jump follows the row's ship) on MRW-9's host gs1-two-stage-pad and flight: a Mission Rewatch watching the upper stage presses the booster line's last row, the follow stays on the upper stage until the separation, hands the watch to the booster with the warp running, the jump arrives on the booster and its Landed end ends the visit; owed: the re-flight on the retry fix",
+        "MRW-10-rewatch-jump-follows-row-vessel.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch claude/project-thread-5dn1qz, flown 2026-12-11_1442 PASS, re-pinned, LIVE-PROVEN 2026-12-11_1632, tag `flown`), NOT debt; design-mission-rewatch.md 13.9 (a Profile jump follows the row's ship) on MRW-9's host gs1-two-stage-pad and flight: a Mission Rewatch watching the upper stage presses the booster line's last row, the follow stays on the upper stage until the separation, hands the watch to the booster with the warp running, the jump arrives on the booster and its Landed end ends the visit; owed: the ordinary promotion call",
         "MRW-9-rewatch-crash-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11, tag `flown`), NOT debt; design-mission-rewatch.md 14 (S2, a crash plays first) on CA-1's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose watched upper stage crashes while the booster still flies, the explosion and the 5 s wreck hold first, then the far watch's end picks the booster, counts 5 to 1 and jumps, and the booster's Landed end with no ship left starts the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0031`, second flight, 449 s; `2026-12-10_2349` PARSEK-FAIL on the lane's own pins); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
@@ -21446,6 +21447,83 @@ class PartParityAirFxLaneShapeTests(unittest.TestCase):
                 for bad in (good.replace("contexts=air", "contexts=none"), good.replace("fx=all", "fx=plume"),
                             good.replace("install=142", "install=0"), good.replace("fx cases:", "state cases:")):
                     self.assertIsNone(re.search(counts, bad))
+
+
+class PartParityBurstDustLaneShapeTests(unittest.TestCase):
+    """PP-12, the committed form of the throwaway P9 rig lane `P9-burst-dust`
+    (design-part-ghost-parity.md Appendix G, G.5 / G.7 piece X7): from the pad host, a burst
+    label (`contexts=air`, the four burst words) and a dust label (`contexts=ground fx=dust`),
+    each reset by its own run kind and resumed over time-boxed steps with its controls on
+    (a run with `controls=false` reads INVALID by design), every step inside the S8 cap, its
+    own log pins, report-only verdicts, never flown."""
+
+    NAME = "PP-12-part-parity-burst-dust-stock.toml"
+    BURST = "explode,vessel-explode,burst-custom,decouple"
+    LABELS = {"pp12burst": ("air", BURST, 2), "pp12dust": ("ground", "dust", 4)}
+
+    def test_the_lane_sweeps_burst_then_dust_from_the_pad(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("stock-minimal", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertIn("part-parity", spec["tags"])
+        self.assertNotIn("flown", spec["tags"])
+        steps = spec["driver"]["steps"]
+        self.assertNotIn("WarpToUT", [s["cmd"] for s in steps])
+        self.assertEqual("FlushAndQuit", steps[-1]["cmd"])
+        self.assertEqual(list(self.LABELS), partparity.sweep_labels(spec))
+        every = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
+        # PP-5's setup ahead of the first sweep: no auto-record, verbose lines.
+        pre = steps[:steps.index(every[0])]
+        self.assertEqual(load_spec("PP-5-part-parity-chutes-stock.toml")["driver"]["steps"][:len(pre)], pre)
+        for label, (contexts, fx, runs) in self.LABELS.items():
+            with self.subTest(label=label):
+                sweeps = [s for s in every if s["args"]["label"] == label]
+                first = every.index(sweeps[0])
+                self.assertEqual(sweeps, every[first:first + len(sweeps)])
+                self.assertEqual({"label": label, "op": "reset", "contexts": contexts, "fx": fx},
+                                 sweeps[0]["args"])
+                self.assertEqual(runs, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    self.assertEqual({"label": label, "op": "run", "contexts": contexts, "fx": fx,
+                                      "controls": "true", "maxSeconds": "480"}, step["args"])
+                    self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
+                want = partparity.CONTROL_IDS_BURST if contexts == "air" else partparity.CONTROL_IDS_DUST
+                self.assertEqual(want, partparity.control_set({"fx": fx, "contexts": contexts}))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        total = sum(int(s.get("budget", 0) or 0) for s in steps)
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        self.assertEqual("none", spec["retry"]["policy"])
+        self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+
+    def test_each_label_pins_its_step_line_and_its_counts_line(self):
+        contracts = load_spec(self.NAME)["expectations"]["logContracts"]
+        required = contracts["required"]
+        self.assertEqual(["\\[Parsek\\]\\[ERROR\\]"], contracts["forbidden"])
+        pins = [p for p in required if hlib.PARTPARITY_STEP_LINE_LITERAL in p]
+        self.assertEqual(2, len(pins))
+        for label, (contexts, fx, _runs) in self.LABELS.items():
+            with self.subTest(label=label):
+                self.assertEqual(1, sum("partparitysweep complete label=%s " % label in p
+                                        for p in required))
+                # The rig's own line (P9-burst-dust `2026-11-28_1325`), label replaced and
+                # its controls on.
+                line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                        "label=%s done=true next=47 cases=47 complete=47 crashed=0 setupFaults=0 "
+                        "controls=ok wall=220.5 hostDamaged=false hostDamage=none" % (label, label))
+                matched = [p for p in pins if re.search(p, line)]
+                self.assertEqual(1, len(matched))
+                for bad in (line.replace("controls=ok", "controls=off"),
+                            line.replace("controls=ok", "controls=bad"),
+                            line.replace("crashed=0", "crashed=1")):
+                    self.assertIsNone(re.search(matched[0], bad))
+                counts = [p for p in required if "fx cases:" in p and "contexts=%s " % contexts in p]
+                self.assertEqual(1, len(counts))
+                good = ("[Parsek][INFO][PartParity] fx cases: fx=%s contexts=%s install=44 "
+                        "(explode=3) planned=44 excluded=0 ()" % (fx, contexts))
+                self.assertTrue(re.search(counts[0], good))
+                self.assertIsNone(re.search(counts[0], good.replace("install=44", "install=0")))
 
 
 class PartParityLaneShapeTests(unittest.TestCase):

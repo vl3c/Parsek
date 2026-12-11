@@ -1,0 +1,603 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The restored-world reconcile for vessels no recording covers (todo
+    /// REWIND-RESTORED-WORLD-PHASE-3 part B): the copy decision, the crew decision, the
+    /// departure store and the departure (mirror) decision.
+    /// </summary>
+    [Collection("Sequential")]
+    public class UnrecordedWorldVesselsTests : IDisposable
+    {
+        private const string GuidA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        private const string GuidB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        private const string GuidC = "cccccccccccccccccccccccccccccccc";
+        private const double T = 1000.0;
+
+        private readonly List<string> logLines = new List<string>();
+
+        public UnrecordedWorldVesselsTests()
+        {
+            RecordingStore.SuppressLogging = false;
+            RecordingStore.ResetForTesting();
+            UnrecordedDepartures.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            UnrecordedDepartures.ResetForTesting();
+        }
+
+        private static CapturedWorldVessel Vessel(
+            uint pid, string guid, string type = "Ship", double lct = 500.0, string name = "Pod",
+            params string[] crew)
+        {
+            var v = new CapturedWorldVessel
+            {
+                Pid = pid, Guid = guid, Name = name, TypeName = type, LaunchUT = lct,
+                Node = new ConfigNode("VESSEL"),
+            };
+            v.Crew.AddRange(crew);
+            return v;
+        }
+
+        private static readonly Func<uint, string, bool> NotRecorded = (p, g) => false;
+
+        private static UnrecordedWorldVessels.CopyVerdict Classify(
+            CapturedWorldVessel v, IReadOnlyList<(uint, string)> world = null,
+            Func<uint, string, bool> recorded = null, ICollection<uint> excluded = null, double landing = T)
+            => UnrecordedWorldVessels.ClassifyCapturedWorldVessel(
+                v, world ?? new List<(uint, string)>(), landing, recorded ?? NotRecorded, excluded);
+
+        // ---- the copy decision ----
+
+        [Fact]
+        public void Classify_UnrecordedVesselMissingFromTheSave_ComesBack()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(Vessel(10, GuidA)));
+        }
+
+        [Fact]
+        public void Classify_GhostOrDrone_Skipped()
+        {
+            var ghost = Vessel(10, GuidA);
+            ghost.IsGhost = true;
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Ghost, Classify(ghost));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Ghost, Classify(Vessel(11, GuidA, name: "Ghost: Probe")));
+        }
+
+        [Fact]
+        public void Classify_NoPositiveIdentity_Skipped()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.NoIdentity, Classify(Vessel(0, GuidA)));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.NoIdentity, Classify(Vessel(10, null)));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.NoIdentity, Classify(Vessel(10, "")));
+        }
+
+        [Fact]
+        public void Classify_ExcludedByTheReFlyStart_Skipped()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Excluded,
+                Classify(Vessel(10, GuidA), excluded: new HashSet<uint> { 10 }));
+        }
+
+        [Fact]
+        public void Classify_SameVesselInTheRestoredWorld_Skipped()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.InSave,
+                Classify(Vessel(10, GuidA), world: new List<(uint, string)> { (10, GuidA) }));
+            // An unknown guid on the world side matches on pid: never a duplicate.
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.InSave,
+                Classify(Vessel(10, GuidA), world: new List<(uint, string)> { (10, null) }));
+        }
+
+        [Fact]
+        public void Classify_PidUsedByAnotherLaunch_Skipped()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.PidInUse,
+                Classify(Vessel(10, GuidA), world: new List<(uint, string)> { (10, GuidB) }));
+        }
+
+        [Fact]
+        public void Classify_RecordedVessel_LeftToTheRecordings()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Recorded,
+                Classify(Vessel(10, GuidA), recorded: (p, g) => p == 10));
+        }
+
+        [Fact]
+        public void Classify_FlagAndDebris_NeverCopied()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Flag, Classify(Vessel(10, GuidA, type: "Flag")));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Debris, Classify(Vessel(10, GuidA, type: "Debris")));
+        }
+
+        [Fact]
+        public void Classify_SpaceObject_OnlyWhenTracked()
+        {
+            var tracked = Vessel(10, GuidA, type: "SpaceObject");
+            tracked.DiscoveryLevel = 29; // Presence | Name | StateVectors | Appearance
+            var untracked = Vessel(11, GuidB, type: "SpaceObject");
+            untracked.DiscoveryLevel = 21; // StateVectors lost
+            var noDiscovery = Vessel(12, GuidC, type: "SpaceObject");
+
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(tracked));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.UntrackedSpaceObject, Classify(untracked));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.UntrackedSpaceObject, Classify(noDiscovery));
+        }
+
+        [Fact]
+        public void IsTrackedSpaceObject_ReadsTheStateVectorsBit()
+        {
+            Assert.True(UnrecordedWorldVessels.IsTrackedSpaceObject(8));
+            Assert.True(UnrecordedWorldVessels.IsTrackedSpaceObject(29));
+            Assert.False(UnrecordedWorldVessels.IsTrackedSpaceObject(21));
+            Assert.False(UnrecordedWorldVessels.IsTrackedSpaceObject(0));
+            Assert.False(UnrecordedWorldVessels.IsTrackedSpaceObject(CapturedWorldVessel.NoDiscoveryLevel));
+        }
+
+        [Fact]
+        public void Classify_UnknownCreationTime_NotCopied()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.UnknownCreation, Classify(Vessel(10, GuidA, lct: double.NaN)));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.UnknownCreation, Classify(Vessel(10, GuidA, lct: -1.0)));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.UnknownCreation,
+                Classify(Vessel(10, GuidA, lct: double.PositiveInfinity)));
+        }
+
+        [Fact]
+        public void Classify_CreatedAfterTheLanding_NotCopied_AtTheLandingIs()
+        {
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.AfterLanding, Classify(Vessel(10, GuidA, lct: T + 1.0)));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(Vessel(10, GuidA, lct: T)));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(Vessel(10, GuidA, lct: 0.0)));
+        }
+
+        [Fact]
+        public void FromVesselNode_ReadsIdentityCreationDiscoveryAndCrew()
+        {
+            var node = new ConfigNode("VESSEL");
+            node.AddValue("pid", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+            node.AddValue("persistentId", "4242");
+            node.AddValue("name", "Rescue Pod");
+            node.AddValue("type", "Ship");
+            node.AddValue("lct", "123.5");
+            node.AddNode("DISCOVERY").AddValue("state", "29");
+            node.AddNode("PART").AddValue("crew", "Bill Kerman");
+            ConfigNode p2 = node.AddNode("PART");
+            p2.AddValue("crew", "Jeb Kerman");
+            p2.AddValue("crew", "Bill Kerman");
+
+            CapturedWorldVessel v = CapturedWorldVessel.FromVesselNode(node, isGhost: false);
+
+            Assert.Equal(4242u, v.Pid);
+            Assert.Equal(GuidA, v.Guid);
+            Assert.Equal("Rescue Pod", v.Name);
+            Assert.Equal(123.5, v.LaunchUT);
+            Assert.Equal(29, v.DiscoveryLevel);
+            Assert.Equal(new[] { "Bill Kerman", "Jeb Kerman" }, v.Crew.ToArray());
+            Assert.Null(CapturedWorldVessel.FromVesselNode(null, false));
+        }
+
+        [Fact]
+        public void FromVesselNode_MissingCreationTime_ReadsUnknown()
+        {
+            var node = new ConfigNode("VESSEL");
+            node.AddValue("persistentId", "7");
+            CapturedWorldVessel v = CapturedWorldVessel.FromVesselNode(node, isGhost: true);
+            Assert.True(double.IsNaN(v.LaunchUT));
+            Assert.True(v.IsGhost);
+            Assert.Equal(CapturedWorldVessel.NoDiscoveryLevel, v.DiscoveryLevel);
+        }
+
+        // ---- crew ----
+
+        [Theory]
+        [InlineData(false, null, null, false, false, (int)UnrecordedWorldVessels.CrewFact.Absent)]
+        [InlineData(true, "Crew", "Dead", false, false, (int)UnrecordedWorldVessels.CrewFact.DeadOrMissing)]
+        [InlineData(true, "Crew", "Missing", true, true, (int)UnrecordedWorldVessels.CrewFact.DeadOrMissing)]
+        [InlineData(true, "Crew", "Assigned", true, false, (int)UnrecordedWorldVessels.CrewFact.Aboard)]
+        [InlineData(true, "Crew", "Available", false, true, (int)UnrecordedWorldVessels.CrewFact.Reserved)]
+        [InlineData(true, "Crew", "Available", false, false, (int)UnrecordedWorldVessels.CrewFact.AtComplex)]
+        [InlineData(true, "Unowned", "Available", false, false, (int)UnrecordedWorldVessels.CrewFact.Free)]
+        [InlineData(true, "Tourist", "Assigned", false, false, (int)UnrecordedWorldVessels.CrewFact.Free)]
+        [InlineData(true, "Crew", "Assigned", false, false, (int)UnrecordedWorldVessels.CrewFact.Free)]
+        public void ClassifyCrewFact_Table(
+            bool present, string type, string status, bool aboard, bool reserved, int expected)
+        {
+            Assert.Equal((UnrecordedWorldVessels.CrewFact)expected, UnrecordedWorldVessels.ClassifyCrewFact(present, type, status, aboard, reserved));
+        }
+
+        [Theory]
+        [InlineData((int)UnrecordedWorldVessels.CrewFact.Absent, true, (int)UnrecordedWorldVessels.CrewSeat.CreateAndSeat)]
+        [InlineData((int)UnrecordedWorldVessels.CrewFact.Absent, false, (int)UnrecordedWorldVessels.CrewSeat.Strip)]
+        [InlineData((int)UnrecordedWorldVessels.CrewFact.Free, false, (int)UnrecordedWorldVessels.CrewSeat.Seat)]
+        [InlineData((int)UnrecordedWorldVessels.CrewFact.AtComplex, true, (int)UnrecordedWorldVessels.CrewSeat.Strip)]
+        [InlineData((int)UnrecordedWorldVessels.CrewFact.Aboard, true, (int)UnrecordedWorldVessels.CrewSeat.Strip)]
+        [InlineData((int)UnrecordedWorldVessels.CrewFact.Reserved, true, (int)UnrecordedWorldVessels.CrewSeat.Strip)]
+        [InlineData((int)UnrecordedWorldVessels.CrewFact.DeadOrMissing, true, (int)UnrecordedWorldVessels.CrewSeat.Strip)]
+        public void DecideCrewSeat_Table(
+            int fact, bool captured, int expected)
+        {
+            Assert.Equal((UnrecordedWorldVessels.CrewSeat)expected,
+                UnrecordedWorldVessels.DecideCrewSeat((UnrecordedWorldVessels.CrewFact)fact, captured, out string reason));
+            Assert.False(string.IsNullOrEmpty(reason));
+        }
+
+        private static UnrecordedWorldVessels.CopyPlan Plan(
+            IReadOnlyList<CapturedWorldVessel> captured,
+            Dictionary<string, UnrecordedWorldVessels.CrewFact> facts,
+            ICollection<string> capturedKerbals,
+            IReadOnlyList<(uint, string)> world = null)
+        {
+            return UnrecordedWorldVessels.ResolveCopyPlan(
+                captured, world ?? new List<(uint, string)>(), T, NotRecorded, null,
+                name => facts.TryGetValue(name, out var f) ? f : UnrecordedWorldVessels.CrewFact.Absent,
+                name => capturedKerbals.Contains(name), "plain-rewind");
+        }
+
+        [Fact]
+        public void ResolveCopyPlan_CrewClash_KerbalElsewhereIsStripped_AbsentOneIsAdded()
+        {
+            var pod = Vessel(10, GuidA, crew: new[] { "Jeb Kerman", "Val Kerman", "Lost Kerman", "Tim Kerman" });
+            var facts = new Dictionary<string, UnrecordedWorldVessels.CrewFact>
+            {
+                ["Jeb Kerman"] = UnrecordedWorldVessels.CrewFact.Aboard,
+                ["Val Kerman"] = UnrecordedWorldVessels.CrewFact.Free,
+            };
+
+            UnrecordedWorldVessels.CopyPlan plan = Plan(new[] { pod }, facts, new[] { "Tim Kerman" });
+
+            UnrecordedWorldVessels.CopyDecision d = plan.Decisions.Single();
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, d.Verdict);
+            Assert.Equal(new[] { "Jeb Kerman", "Lost Kerman" }, d.StrippedCrew.Select(k => k.Key).ToArray());
+            Assert.Equal(new[] { "Tim Kerman" }, d.CreatedCrew.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("copy pid=10")
+                && l.Contains("(crew=4 added=1 stripped=2)"));
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("pid=10 copied without")
+                && l.Contains("'Jeb Kerman' (aboard another vessel of the restored world)"));
+        }
+
+        [Fact]
+        public void ResolveCopyPlan_OneKerbalIsNeverSeatedTwice()
+        {
+            var first = Vessel(10, GuidA, crew: "Bob Kerman");
+            var second = Vessel(11, GuidB, crew: "Bob Kerman");
+
+            UnrecordedWorldVessels.CopyPlan plan = Plan(new[] { first, second },
+                new Dictionary<string, UnrecordedWorldVessels.CrewFact>(), new[] { "Bob Kerman" });
+
+            Assert.Equal(new[] { "Bob Kerman" }, plan.Decisions[0].CreatedCrew.ToArray());
+            Assert.Empty(plan.Decisions[1].CreatedCrew);
+            Assert.Equal("Bob Kerman", plan.Decisions[1].StrippedCrew.Single().Key);
+        }
+
+        [Fact]
+        public void ResolveCopyPlan_EvaWhoseKerbalIsElsewhere_NotCopied()
+        {
+            var eva = Vessel(10, GuidA, type: "EVA", crew: "Jeb Kerman");
+            var pod = Vessel(11, GuidB, crew: "Jeb Kerman");
+
+            UnrecordedWorldVessels.CopyPlan plan = Plan(new[] { eva, pod },
+                new Dictionary<string, UnrecordedWorldVessels.CrewFact>
+                {
+                    ["Jeb Kerman"] = UnrecordedWorldVessels.CrewFact.AtComplex,
+                },
+                new[] { "Jeb Kerman" });
+
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.EvaKerbalElsewhere, plan.Decisions[0].Verdict);
+            Assert.Equal(1, plan.Count(UnrecordedWorldVessels.CopyVerdict.EvaKerbalElsewhere));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[1].Verdict);
+        }
+
+        [Fact]
+        public void ResolveCopyPlan_EvaWhoseKerbalIsFree_ComesBack_AndHoldsHisSeat()
+        {
+            var eva = Vessel(10, GuidA, type: "EVA", crew: "Jeb Kerman");
+            var pod = Vessel(11, GuidB, crew: "Jeb Kerman");
+
+            UnrecordedWorldVessels.CopyPlan plan = Plan(new[] { eva, pod },
+                new Dictionary<string, UnrecordedWorldVessels.CrewFact>(), new[] { "Jeb Kerman" });
+
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[0].Verdict);
+            Assert.Equal(new[] { "Jeb Kerman" }, plan.Decisions[0].CreatedCrew.ToArray());
+            Assert.Equal("Jeb Kerman", plan.Decisions[1].StrippedCrew.Single().Key);
+        }
+
+        [Fact]
+        public void ResolveCopyPlan_TwoCapturesOfOnePid_OnlyTheFirstComesBack()
+        {
+            UnrecordedWorldVessels.CopyPlan plan = Plan(new[] { Vessel(10, GuidA), Vessel(10, GuidB) },
+                new Dictionary<string, UnrecordedWorldVessels.CrewFact>(), new string[0]);
+
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[0].Verdict);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.PidInUse, plan.Decisions[1].Verdict);
+            Assert.Contains(logLines, l => l.Contains("[WARN][RestoredWorld]") && l.Contains("skip pid=10"));
+        }
+
+        [Fact]
+        public void ResolveCopyPlan_CountsEveryVerdict_AndLogsSkips()
+        {
+            var debris = Vessel(12, GuidC, type: "Debris");
+            UnrecordedWorldVessels.CopyPlan plan = Plan(
+                new[] { Vessel(10, GuidA), Vessel(11, GuidB, lct: T + 50), debris, null },
+                new Dictionary<string, UnrecordedWorldVessels.CrewFact>(), new string[0]);
+
+            Assert.Equal(3, plan.Captured);
+            Assert.Equal(1, plan.Count(UnrecordedWorldVessels.CopyVerdict.BringBack));
+            Assert.Equal(1, plan.Count(UnrecordedWorldVessels.CopyVerdict.AfterLanding));
+            Assert.Equal(1, plan.Count(UnrecordedWorldVessels.CopyVerdict.Debris));
+            Assert.Contains(logLines, l => l.Contains("[INFO][RestoredWorld]") && l.Contains("skip pid=11")
+                && l.Contains("it came into being after the landing"));
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][RestoredWorld]") && l.Contains("skip pid=12"));
+
+            string summary = ParsekScenario.FormatCopySummary(plan, copied: 1, failed: 0, landingUT: T, context: "plain-rewind");
+            Assert.Contains("Restored-world unrecorded vessels (plain-rewind): captured=3 copied=1 copyFailed=0", summary);
+            Assert.Contains("afterLanding=1", summary);
+            Assert.Contains("debris=1", summary);
+            Assert.Contains("landingUT=1000.0", summary);
+        }
+
+        // ---- what a recording covers ----
+
+        [Fact]
+        public void RecordedPredicate_CoversRecordingsSpawnsClaimsAndInertTrees()
+        {
+            var rec = new Recording { VesselPersistentId = 10, RecordedVesselGuid = GuidA };
+            var unknownGuid = new Recording { VesselPersistentId = 20 };
+            var spawned = new Recording { VesselPersistentId = 30, RecordedVesselGuid = GuidB, SpawnedVesselPersistentId = 31 };
+            var claim = ((uint)40, GuidC);
+            var inert = new ConfigNode("RECORDING");
+            inert.AddValue("vesselPersistentId", "50");
+            inert.AddValue("recordedVesselGuid", GuidA);
+            inert.AddValue("spawnedPid", "51");
+
+            List<(uint pid, string guid)> ids = UnrecordedWorldVessels.CollectRecordedIdentities(
+                new[] { rec, unknownGuid, spawned, null }, new[] { claim }, new[] { inert });
+            Func<uint, string, bool> isRecorded = UnrecordedWorldVessels.BuildRecordedPredicate(null, ids);
+
+            Assert.True(isRecorded(10, GuidA));
+            Assert.False(isRecorded(10, GuidB));    // same craft pid, another launch
+            Assert.True(isRecorded(20, GuidC));     // recording guid unknown: pid decides
+            Assert.True(isRecorded(31, GuidC));     // a Parsek spawn pid
+            Assert.True(isRecorded(40, GuidC));
+            Assert.False(isRecorded(40, GuidA));
+            Assert.True(isRecorded(50, GuidA));
+            Assert.True(isRecorded(51, GuidB));
+            Assert.False(isRecorded(60, GuidA));
+        }
+
+        [Fact]
+        public void RecordedPredicate_ReadsTheIdentityResolverFirst()
+        {
+            Func<uint, string, bool> isRecorded = UnrecordedWorldVessels.BuildRecordedPredicate(
+                (pid, guid) => pid == 7 ? new List<Recording> { new Recording() } : null,
+                new List<(uint, string)>());
+            Assert.True(isRecorded(7, GuidA));
+            Assert.False(isRecorded(8, GuidA));
+        }
+
+        // ---- departures ----
+
+        [Theory]
+        [InlineData(10u, GuidA, "Ship", false, false, false, false, true)]
+        [InlineData(10u, GuidA, "Probe", false, false, false, false, true)]
+        [InlineData(0u, GuidA, "Ship", false, false, false, false, false)]
+        [InlineData(10u, null, "Ship", false, false, false, false, false)]
+        [InlineData(10u, GuidA, "Ship", true, false, false, false, false)]
+        [InlineData(10u, GuidA, "Ship", false, true, false, false, false)]
+        [InlineData(10u, GuidA, "Ship", false, false, true, false, false)]
+        [InlineData(10u, GuidA, "Ship", false, false, false, true, false)]
+        [InlineData(10u, GuidA, "Debris", false, false, false, false, false)]
+        [InlineData(10u, GuidA, "Flag", false, false, false, false, false)]
+        [InlineData(10u, GuidA, "EVA", false, false, false, false, false)]
+        [InlineData(10u, GuidA, "DroppedPart", false, false, false, false, false)]
+        [InlineData(10u, GuidA, "SpaceObject", false, false, false, false, true)]
+        public void ShouldRecord_Table(
+            uint pid, string guid, string type, bool ghost, bool rewinding, bool parsekRemoving, bool recorded,
+            bool expected)
+        {
+            Assert.Equal(expected,
+                UnrecordedDepartures.ShouldRecord(pid, guid, type, ghost, rewinding, parsekRemoving, recorded));
+        }
+
+        private static UnrecordedDepartures.Entry Departure(uint pid, string guid, double ut, string kind)
+            => new UnrecordedDepartures.Entry { Pid = pid, Guid = guid, UT = ut, Kind = kind, Name = "Pod" };
+
+        [Fact]
+        public void Record_CollapsesARepeat_AndARecoveryWinsOverADestroy()
+        {
+            Assert.True(UnrecordedDepartures.Record(Departure(10, GuidA, 100, UnrecordedDepartures.KindDestroyed)));
+            Assert.True(UnrecordedDepartures.Record(Departure(10, GuidA, 101, UnrecordedDepartures.KindRecovered)));
+            Assert.False(UnrecordedDepartures.Record(Departure(10, GuidA, 102, UnrecordedDepartures.KindDestroyed)));
+            Assert.Equal(1, UnrecordedDepartures.Count);
+            Assert.Equal(UnrecordedDepartures.KindRecovered, UnrecordedDepartures.Entries[0].Kind);
+            // Outside the window: another departure.
+            Assert.True(UnrecordedDepartures.Record(Departure(10, GuidA, 200, UnrecordedDepartures.KindTerminated)));
+            Assert.Equal(2, UnrecordedDepartures.Count);
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]")
+                && l.Contains("Unrecorded vessel left the world: pid=10") && l.Contains("destroyed at ut=100.0"));
+        }
+
+        [Fact]
+        public void Record_RefusesMissingIdentityOrTime()
+        {
+            Assert.False(UnrecordedDepartures.Record(Departure(10, null, 100, UnrecordedDepartures.KindDestroyed)));
+            Assert.False(UnrecordedDepartures.Record(Departure(0, GuidA, 100, UnrecordedDepartures.KindDestroyed)));
+            Assert.False(UnrecordedDepartures.Record(Departure(10, GuidA, double.NaN, UnrecordedDepartures.KindDestroyed)));
+            Assert.False(UnrecordedDepartures.Record(null));
+            Assert.Equal(0, UnrecordedDepartures.Count);
+        }
+
+        [Fact]
+        public void FindPositive_EarliestOfTheSameLaunch_NeverAnotherLaunch()
+        {
+            var list = new List<UnrecordedDepartures.Entry>
+            {
+                Departure(10, GuidA, 300, "destroyed"),
+                Departure(10, GuidA, 200, "recovered"),
+                Departure(10, GuidB, 100, "recovered"),
+            };
+            Assert.Equal(200, UnrecordedDepartures.FindPositive(list, 10, GuidA).UT);
+            Assert.Null(UnrecordedDepartures.FindPositive(list, 10, GuidC));
+            Assert.Null(UnrecordedDepartures.FindPositive(list, 10, null));
+            Assert.Null(UnrecordedDepartures.FindPositive(list, 11, GuidA));
+        }
+
+        [Fact]
+        public void ClassifyDeparture_BeforeTheLandingRemoves_AfterHolds()
+        {
+            var list = new List<UnrecordedDepartures.Entry>
+            {
+                Departure(10, GuidA, T - 100, "recovered"),
+                Departure(11, GuidB, T + 100, "recovered"),
+                Departure(12, GuidC, T, "terminated"),
+            };
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.Remove,
+                UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(10, GuidA, T, list, NotRecorded).Verdict);
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.HoldUntilDeparture,
+                UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(11, GuidB, T, list, NotRecorded).Verdict);
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.Remove,
+                UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(12, GuidC, T, list, NotRecorded).Verdict);
+        }
+
+        [Fact]
+        public void ClassifyDeparture_RecordedOrUnknownOrAnotherLaunch_None()
+        {
+            var list = new List<UnrecordedDepartures.Entry> { Departure(10, GuidA, T - 100, "recovered") };
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.None,
+                UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(10, GuidA, T, list, (p, g) => true).Verdict);
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.None,
+                UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(10, GuidB, T, list, NotRecorded).Verdict);
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.None,
+                UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(10, null, T, list, NotRecorded).Verdict);
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.None,
+                UnrecordedWorldVessels.ClassifyRestoredVesselDeparture(10, GuidA, double.NaN, list, NotRecorded).Verdict);
+        }
+
+        [Fact]
+        public void ResolveDeparturePlan_SkipsExcluded_AndLogsEachDecision()
+        {
+            var world = new List<(uint, string)> { (10, GuidA), (11, GuidB), (12, GuidC) };
+            var list = new List<UnrecordedDepartures.Entry>
+            {
+                Departure(10, GuidA, T - 100, "recovered"),
+                Departure(11, GuidB, T + 100, "destroyed"),
+                Departure(12, GuidC, T - 1, "recovered"),
+            };
+
+            List<UnrecordedWorldVessels.DepartureDecision> plan = UnrecordedWorldVessels.ResolveDeparturePlan(
+                world, new HashSet<uint> { 12 }, T, list, NotRecorded, "refly-start");
+
+            Assert.Equal(2, plan.Count);
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("(refly-start): remove pid=10")
+                && l.Contains("departed=recovered"));
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("(refly-start): hold pid=11")
+                && l.Contains("ut=1100.0"));
+            Assert.DoesNotContain(logLines, l => l.Contains("pid=12 guid="));
+        }
+
+        [Fact]
+        public void DropAfter_DropsOnlyLaterDepartures()
+        {
+            UnrecordedDepartures.Record(Departure(10, GuidA, 100, "recovered"));
+            UnrecordedDepartures.Record(Departure(11, GuidB, 300, "recovered"));
+            Assert.Equal(1, UnrecordedDepartures.DropAfter(200, "test"));
+            Assert.Equal(10u, UnrecordedDepartures.Entries.Single().Pid);
+            Assert.Equal(0, UnrecordedDepartures.DropAfter(double.NaN, "test"));
+            Assert.Equal(1, UnrecordedDepartures.Count);
+        }
+
+        [Fact]
+        public void SaveLoad_RoundTrips_AndSkipsUnreadableEntries()
+        {
+            UnrecordedDepartures.Record(Departure(10, GuidA, 100.25, "recovered"));
+            UnrecordedDepartures.Record(Departure(11, GuidB, 300, "destroyed"));
+            var node = new ConfigNode("PARSEK");
+            Assert.Equal(2, UnrecordedDepartures.SaveInto(node));
+            ConfigNode bad = node.GetNode(UnrecordedDepartures.NodeName).AddNode(UnrecordedDepartures.EntryNodeName);
+            bad.AddValue("pid", "12");
+            bad.AddValue("ut", "5");
+
+            List<UnrecordedDepartures.Entry> loaded = UnrecordedDepartures.LoadFrom(node);
+
+            Assert.Equal(2, loaded.Count);
+            Assert.Equal(10u, loaded[0].Pid);
+            Assert.Equal(GuidA, loaded[0].Guid);
+            Assert.Equal(100.25, loaded[0].UT);
+            Assert.Equal("recovered", loaded[0].Kind);
+            Assert.Equal("Pod", loaded[0].Name);
+            Assert.Equal("destroyed", loaded[1].Kind);
+            Assert.Empty(UnrecordedDepartures.LoadFrom(new ConfigNode("PARSEK")));
+        }
+
+        [Fact]
+        public void SaveInto_EmptySet_WritesNoNode()
+        {
+            var node = new ConfigNode("PARSEK");
+            node.AddNode(UnrecordedDepartures.NodeName);
+            Assert.Equal(0, UnrecordedDepartures.SaveInto(node));
+            Assert.Null(node.GetNode(UnrecordedDepartures.NodeName));
+        }
+
+        // ---- load policy ----
+
+        [Fact]
+        public void LoadPolicy_ColdLoadsTheSave_StockRevertUndoesTheFlight_OthersKeepMemory()
+        {
+            Assert.Equal(LoadReconcileAction.Save,
+                LoadReconcilePolicy.Decide(LoadKind.Cold, LoadStateCategory.UnrecordedDepartures).Action);
+            Assert.Equal(LoadReconcileAction.MemoryUndoRevertedFlight,
+                LoadReconcilePolicy.Decide(LoadKind.StockRevert, LoadStateCategory.UnrecordedDepartures).Action);
+            foreach (LoadKind kind in new[] { LoadKind.PlainRewind, LoadKind.ReFlyStart, LoadKind.DiscardReFly,
+                         LoadKind.QuickloadFlight, LoadKind.InSessionOther })
+                Assert.Equal(LoadReconcileAction.Memory,
+                    LoadReconcilePolicy.Decide(kind, LoadStateCategory.UnrecordedDepartures).Action);
+        }
+
+        // ---- the capture ----
+
+        [Fact]
+        public void PreRewindWorldCapture_VesselsOnlyWhileTheRestoredWorldLoadIsInForce()
+        {
+            PreRewindWorldCapture.ResetForTesting();
+            try
+            {
+                var kerbal = new ConfigNode("KERBAL");
+                kerbal.AddValue("name", "Jeb Kerman");
+                PreRewindWorldCapture.InstallVessels(
+                    new[] { Vessel(10, GuidA, crew: "Jeb Kerman") },
+                    new Dictionary<string, ConfigNode> { ["Jeb Kerman"] = kerbal }, "DiscardReFly");
+
+                Assert.True(PreRewindWorldCapture.IsHeld);
+                PreRewindWorldCapture.OnScenarioLoad(restoredWorldLoad: true, "test");
+                Assert.True(PreRewindWorldCapture.TryGetVessels(out IReadOnlyList<CapturedWorldVessel> vessels));
+                Assert.Equal(10u, vessels.Single().Pid);
+                Assert.True(PreRewindWorldCapture.TryGetVesselKerbal("Jeb Kerman", out ConfigNode node));
+                Assert.Equal("Jeb Kerman", node.GetValue("name"));
+                Assert.Contains(logLines, l => l.Contains("Pre-rewind world vessels captured (DiscardReFly): vessels=1 crewAboard=1"));
+
+                PreRewindWorldCapture.OnScenarioLoad(restoredWorldLoad: false, "next load");
+                Assert.False(PreRewindWorldCapture.TryGetVessels(out _));
+                Assert.False(PreRewindWorldCapture.TryGetVesselKerbal("Jeb Kerman", out _));
+            }
+            finally
+            {
+                PreRewindWorldCapture.ResetForTesting();
+            }
+        }
+    }
+}

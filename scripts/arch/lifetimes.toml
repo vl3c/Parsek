@@ -1120,7 +1120,7 @@ reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaCons
 [[type]]
 name = "Parsek.PreRewindWorldCapture"
 default = "load-transition"
-reason = "captured just before a plain rewind's or a Re-Fly start's LoadGame and kept by that load's OnLoad only; every other OnLoad drops it (OnScenarioLoad -> Drop), as does a failed LoadGame"
+reason = "captured just before a plain rewind's, a Re-Fly start's or (vessels only) a Discard Re-fly's LoadGame and kept by that load's OnLoad only; every other OnLoad drops it (OnScenarioLoad -> Drop), as does a failed LoadGame"
 
 [[type]]
 name = "Parsek.GroundScienceClusterRestore"
@@ -1136,3 +1136,10 @@ reason = "the launch guids of vessels Parsek removed in this scene, for the stoc
 name = "Parsek.KerbalOccupancyAudit"
 default = "scene"
 reason = "the armed flag a restored-world OnLoad sets and the real-time stamp of the first tick after it, for the one audit pass; every OnLoad resets both (ResetForLoad)"
+
+[[type]]
+name = "Parsek.UnrecordedDepartures"
+default = "save"
+reason = "Replace installs the save's departures on a cold load (LoadUnrecordedDepartures in the Cold flow) and forgets the Revert-to-Launch target; a stock revert goes back to its target's set"
+[type.fields]
+prelaunchSnapshot = "process: the Revert-to-editor target's departures; mirrors stock FlightDriver.PreLaunchState, which survives an F9, as ParsekScenario.prelaunchEntryLedgerActionIds does"

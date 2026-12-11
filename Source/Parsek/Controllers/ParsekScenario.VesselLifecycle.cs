@@ -237,6 +237,9 @@ namespace Parsek
             // A recovered flag is never planted again by a replay (todo
             // LOOP-REPLAY-REPLANTS-REMOVED-FLAG).
             NoteFlagProtoRemoved(pv, "recovered");
+            // A vessel no recording covers leaves a departure, so a later rewind never pays its
+            // recovery twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
+            NoteUnrecordedProtoDeparture(pv, UnrecordedDepartures.KindRecovered, "recovered");
 
             // KERBAL-XP-RECOVERY-PICK-IS-NAME-AND-UT-ONLY stage 1: carry the live launch guid
             // on the identity. It rides all the way into
@@ -627,6 +630,7 @@ namespace Parsek
             if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) return;
             if (RewindContext.IsRewinding) return;
             NoteFlagProtoRemoved(pv, "terminated");
+            NoteUnrecordedProtoDeparture(pv, UnrecordedDepartures.KindTerminated, "terminated");
             string launchGuid = VesselLaunchIdentity.ReadLaunchGuid(pv);
             RecoveredVesselIdentity identity = RecoveredVesselIdentity.FromRawName(
                 pv.vesselName, launchGuid);

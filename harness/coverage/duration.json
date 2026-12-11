@@ -4151,6 +4151,16 @@
         "2026-12-11T11:22:11Z": 190.0
       }
     },
+    "RLH-4-rewind-brings-back-unrecorded-ship": {
+      "last": 193.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 193.0,
+      "p95": 193.0,
+      "samples": {
+        "2026-12-11T15:22:29Z": 193.0
+      }
+    },
     "RR-1-relaunch-rewind-keeps-earlier-launch": {
       "last": 57.0,
       "lastVsP50": 1.0,

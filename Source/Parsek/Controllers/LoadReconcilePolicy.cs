@@ -104,6 +104,11 @@ namespace Parsek
         /// Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS), saved in the PARSEK
         /// node.</summary>
         RescueAcceptDeferrals,
+        /// <summary><c>UnrecordedDepartures</c>: when vessels no recording covers left the world
+        /// (recovered, terminated, destroyed), so a restored world that still holds one never
+        /// pays it twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B), saved in the PARSEK
+        /// node.</summary>
+        UnrecordedDepartures,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -136,7 +141,9 @@ namespace Parsek
         /// vessel name decisions a stock rename made inside the reverted flight (or the
         /// discarded Re-Fly attempt) are undone, newest first, after the revert detector ran
         /// (<c>VesselNameStore.UndoCurrentFlightEpoch</c>; design-vessel-and-mission-names.md
-        /// 7.6, ruling 5).</summary>
+        /// 7.6, ruling 5); and, on a stock revert, the unrecorded departures the reverted flight
+        /// noted (<c>UnrecordedDepartures.RevertToFlightEntry</c>: back to the set the revert
+        /// target held at its flight entry, owner ruling O2).</summary>
         MemoryUndoRevertedFlight,
     }
 
@@ -564,6 +571,7 @@ namespace Parsek
                 case LoadStateCategory.Missions:
                 case LoadStateCategory.Milestones:
                 case LoadStateCategory.VesselNames:
+                case LoadStateCategory.UnrecordedDepartures:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -625,6 +633,7 @@ namespace Parsek
                 case LoadStateCategory.PlaybackReplayScope: return DecidePlaybackReplayScope(kind);
                 case LoadStateCategory.RemovedReplayFlags: return DecideRemovedReplayFlags(kind);
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
+                case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1321,6 +1330,46 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.ReconcileAtCutoff, RemovedReplayFlagsReconcile);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string UnrecordedDeparturesMemory =
+            "UnrecordedDepartures is static memory, kept across the load: a departure after the restored "
+            + "world's landing is exactly what the restored-world reconcile reads to hold the vessel until "
+            + "then (ParsekScenario.ApplyUnrecordedWorldVessels), so it is never dropped at the cutoff";
+
+        // Todo REWIND-RESTORED-WORLD-PHASE-3 part B: a departure is world history the ledger
+        // already paid (a recovery), so it follows the ledger's untagged rows: a cold load takes
+        // the save's copy, the time-travel loads keep memory's, and a stock revert, which prunes
+        // the reverted flight's untagged rows, drops the departures after the loaded world's UT.
+        private const string UnrecordedDeparturesKept =
+            "UnrecordedDepartures is static memory, kept across the load like the untagged ledger rows "
+            + "(Keep); nothing reconciles the loaded world against it on this load";
+
+        private static LoadReconcileDecision DecideUnrecordedDepartures(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.LoadUnrecordedDepartures -> UnrecordedDepartures.LoadFrom installs the loaded "
+                        + "node's UNRECORDED_DEPARTURES in the Cold flow: the departures the save's world has seen");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Memory, UnrecordedDeparturesMemory);
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight,
+                        "ParsekScenario.ReconcileUnrecordedDeparturesAtLoad puts the departures back to the set the "
+                        + "revert target held at its flight entry (UnrecordedDepartures.RememberFlightEntry, taken with "
+                        + "the ledger's flight entry rows): the reverted flight's departures go, as its untagged ledger "
+                        + "rows do, and an older one stays whatever its UT, as the ledger keeps the rows its target "
+                        + "held (owner ruling O2)");
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
             }
             throw UnknownKind(kind);
         }

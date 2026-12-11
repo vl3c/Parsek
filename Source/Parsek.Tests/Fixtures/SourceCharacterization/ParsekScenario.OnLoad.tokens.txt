@@ -308,6 +308,7 @@ C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
 C:ReconcileRemovedReplayFlagsAtLoad
+C:ReconcileUnrecordedDeparturesAtLoad
 C:ForgetStockHeldVesselsAfterTimeTravel
 C:LoadReconcilePolicy.Decide
 A:ctx.Phase
@@ -662,6 +663,9 @@ S:"onload:restored-trees:cold"
 A:ctx.Phase
 S:"milestones"
 C:MilestoneStore.RestoreMutableState
+A:ctx.Phase
+S:"unrecorded-departures-load"
+C:LoadUnrecordedDepartures
 A:ctx.Phase
 S:"ledger-load"
 A:validIds
