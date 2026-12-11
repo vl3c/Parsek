@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 646 |
-| LIVE-PROVEN date in status row | 696 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 700 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -141,7 +141,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RFQ | 2 | - | 2 | - | - | - | 2 |
 | RH | 1 | - | - | 1 | - | - | - |
 | RL | 1 | - | 1 | - | - | - | 1 |
-| RLH | 8 | - | 7 | 1 | - | - | 4 |
+| RLH | 8 | - | 7 | 1 | - | - | 8 |
 | RR | 1 | - | 1 | - | - | - | 1 |
 | RS | 1 | - | 1 | - | - | - | 1 |
 | RSC | 3 | - | 3 | - | - | - | 3 |
@@ -405,8 +405,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 544 | 143 | 470 | RF 30, RW 27, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
-| Mun | 85 | 15 | 74 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +22 |
+| Kerbin | 544 | 143 | 474 | RF 30, RW 27, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
+| Mun | 85 | 15 | 75 | RW 23, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +22 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -2105,10 +2105,10 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RLH-2-rewind-removes-ship-recovered-later | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
 | RLH-3-rewind-ground-science-cluster-restored | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change, vessel-switch | GroundScienceRestore | LIVE-PROVEN 2026-12-11 |
 | RLH-4-rewind-brings-back-unrecorded-ship | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
-| RLH-5-refly-and-discard-bring-back-unrecorded-ship | operator | cs-career-mun4 | seam | Kerbin, Mun | re-fly, revert, save, warp, scene-change | - | stock-tree, cs-career-mun4; flown three t... |
-| RLH-6-rewind-replaces-ship-reflown-earlier | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change, vessel-switch | - | stock-minimal, kerbin-splashdown-recorded... |
-| RLH-7-rewind-ground-science-carried-across-scene | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-11; FIRST FLIGHT 2026-12... |
-| RLH-8-second-rewind-copies-unrecorded-ship-once | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-11, NEVER FLOWN |
+| RLH-5-refly-and-discard-bring-back-unrecorded-ship | operator | cs-career-mun4 | seam | Kerbin, Mun | re-fly, revert, save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
+| RLH-6-rewind-replaces-ship-reflown-earlier | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-11 |
+| RLH-7-rewind-ground-science-carried-across-scene | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
+| RLH-8-second-rewind-copies-unrecorded-ship-once | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
 
 ### RR (1)
 
