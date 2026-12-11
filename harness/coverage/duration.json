@@ -4121,6 +4121,16 @@
         "2026-10-12T08:28:07Z": 139.0
       }
     },
+    "RLH-1-rewind-brings-back-history-flown-later": {
+      "last": 195.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 195.0,
+      "p95": 195.0,
+      "samples": {
+        "2026-12-11T00:05:34Z": 195.0
+      }
+    },
     "RR-1-relaunch-rewind-keeps-earlier-launch": {
       "last": 57.0,
       "lastVsP50": 1.0,

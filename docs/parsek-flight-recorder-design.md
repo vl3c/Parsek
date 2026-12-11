@@ -725,6 +725,23 @@ holder whose end spawn a continuation superseded re-produces nothing on its own 
 as re-producing the vessel only when the rewind lands before its flight
 (`RewindSpawnScope.HolderReplayReproducesItsSpawn`).
 
+The strip scope's keep set assumes the rewind save holds the kept vessel. A save written before a
+flight in real time does not, when the player went back and flew it at an earlier game time; nor
+does a rewind point's quicksave, written once at its split. The restored-world reconcile
+(`Rewind/RewindSpawnScope.Materialize.cs`, todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE) runs after a
+plain rewind, a Re-Fly start and a Discard Re-fly load (never after an F9 or a Load-menu load): it
+reads what the restored save knew (its vessels by pid and launch guid, the recording ids and chains
+of its own Parsek scenario) and decides every committed recording the save does not know that is
+historical at the landing UT, from that inventory and committed history alone, never from the
+session's replay-scope latch. A recording whose vessel of the same launch is in the save, or whose
+chain the save knew, stays as it is; one still under way replays from the landing point; one that
+ended in a vessel that spawns, with or without a spawn claim, and that no recovery, termination or
+destruction ended, is latched into replay scope (with its chain's historical segments) so its end
+spawn runs through the ordinary gates; one that ended otherwise comes back only for its flags. A
+kept holder the save lacks and did not know leaves the keep set. A vessel of the save that committed
+history says left before the landing UT is logged and kept (removal is todo
+REWIND-MIRROR-VESSELS-NOT-REMOVED).
+
 ### 4.13 Flag Plants
 
 A flag a kerbal plants (`GameEvents.afterFlagPlanted`, after the stock site-name dialog) is captured
