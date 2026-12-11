@@ -353,9 +353,18 @@ namespace Parsek.Tests
                 measure = default;
                 return false;
             }
+            // When set, the station's liveness is resolved the production way: LiveStationIdentity
+            // over these live vessels (guid, link row, pid).
+            internal List<TestLiveVessel> LiveVessels;
+            private readonly List<LiveStationIdentity> identities = new List<LiveStationIdentity>();
+
             public bool IsStationLive(uint stationPid, string stationGuid)
             {
                 LiveQueries++;
+                if (LiveVessels != null)
+                    return TestLiveVesselSet.Resolve(
+                        LiveStationIdentity.For(identities, stationPid, stationGuid, 8, LoopStationAnchor.Tag, "test"),
+                        LiveVessels, out _, out _) != LiveStationMatch.None;
                 return StationLive;
             }
         }
@@ -497,6 +506,45 @@ namespace Parsek.Tests
             Drive(engine, 1, merged, trajs, 1260.0);
             Assert.DoesNotContain(ApproachLines(), l => l.Contains("after-dock hide"));
             Assert.Equal(2, positioner.LiveQueries);
+        }
+
+        [UnityEntryFact]
+        public void Engine_AfterDockMember_HiddenWhileTheStationReturnedByAnUndockIsLive()
+        {
+            // The LSD-1 host: the plan names the recorded station (pid 3620499050, guid 97813bb6),
+            // the live station is pid 3221171894, guid 85ee72cc, linked by an UndockReturn row.
+            VesselNameStore.ResetForTesting();
+            try
+            {
+                var positioner = new FakeStationPositioner
+                {
+                    LiveVessels = new List<TestLiveVessel>
+                    {
+                        TestLiveVessel.Of(LiveStationIdentityTests.LivePid, LiveStationIdentityTests.LiveGuid),
+                    },
+                };
+                GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), EnginePlan()));
+                var carrier = Traj("carrier", 1000.0, 1200.0);
+                var merged = Traj("merged", 1200.0, 1300.0);
+                var trajs = new List<IPlaybackTrajectory> { carrier, merged };
+
+                // No link row: the plan's station is not live, the merged ship draws.
+                Drive(engine, 1, merged, trajs, 1250.0);
+                Assert.DoesNotContain(ApproachLines(), l => l.Contains("after-dock hide"));
+                Assert.Contains(ApproachLines(), l => l.Contains("Live station identity: rule=None"));
+
+                LiveStationIdentityTests.AddFixtureUndockLink();
+                logLines.Clear();
+                Drive(engine, 1, merged, trajs, 1260.0);
+                Assert.Contains(ApproachLines(), l => l.Contains("after-dock hide: member=#1")
+                    && l.Contains("station pid=3620499050 is live"));
+                Assert.Contains(ApproachLines(), l => l.Contains("Live station identity: rule=Link")
+                    && l.Contains("livePid=3221171894"));
+            }
+            finally
+            {
+                VesselNameStore.ResetForTesting();
+            }
         }
 
         [UnityEntryFact]

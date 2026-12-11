@@ -361,7 +361,7 @@ namespace Parsek
             StationOrbitMatchResult match = default;
             if (haveMeeting)
             {
-                StationLiveOrbit live = source.ReadStationOrbit(candidate.StationPid);
+                StationLiveOrbit live = source.ReadStationOrbit(candidate.StationPid, candidate.StationGuid);
                 match = StationOrbitMatch.Classify(meeting, candidate.StationGuid, live);
             }
 

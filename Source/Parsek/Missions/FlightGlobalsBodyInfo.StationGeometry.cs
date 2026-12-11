@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 
@@ -15,10 +16,13 @@ namespace Parsek
         /// null when the body is unknown or its constants are unusable.</summary>
         BodyRotation? BodyRotationOf(string bodyName);
 
-        /// <summary>The live vessel with <paramref name="vesselPid"/>, loaded or on rails, read
-        /// once: identity, surface flag and orbit elements in KSP-native units. Not found when no
-        /// such vessel exists (a Parsek ghost or drone never resolves).</summary>
-        StationLiveOrbit ReadStationOrbit(uint vesselPid);
+        /// <summary>The live vessel that IS the recorded station (<paramref name="vesselPid"/>
+        /// plus <paramref name="recordedGuid"/>, resolved by <see cref="LiveStationIdentity"/>:
+        /// the guid on any pid, else a guid linked to it, else the pid with a guid unknown on one
+        /// side), loaded or on rails, read once: identity, surface flag and orbit elements in
+        /// KSP-native units. Not found when no live vessel is it (a Parsek ghost or the drone
+        /// never resolves).</summary>
+        StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid);
     }
 
     internal sealed partial class FlightGlobalsBodyInfo : IStationGeometrySource
@@ -34,16 +38,33 @@ namespace Parsek
             return rotation;
         }
 
-        public StationLiveOrbit ReadStationOrbit(uint vesselPid)
+        public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
         {
             if (vesselPid == 0)
                 return default(StationLiveOrbit);
-            // The same pid resolution TryGetVesselOrbit and loop playback use (ghost-map and
-            // drone vessels never resolve).
-            Vessel v = FlightRecorder.FindVesselByPid(vesselPid);
+            // The same identity resolution TryGetVesselOrbit and the loop's live approach use
+            // (ghost-map and drone vessels never resolve).
+            Vessel v = FindStationVessel(vesselPid, recordedGuid, out LiveStationMatch match);
             if (object.ReferenceEquals(v, null))
                 return default(StationLiveOrbit);
-            return ReadStationOrbitCore(v);
+            StationLiveOrbit live = ReadStationOrbitCore(v);
+            live.Match = match;
+            return live;
+        }
+
+        // The recorded station identities this seam resolves, kept across calls so the guid is
+        // parsed once, each live guid's link verdict is computed once per link-row version and
+        // the rule that found the station is logged once per change.
+        private const int MaxStationIdentities = 32;
+        private readonly List<LiveStationIdentity> stationIdentities = new List<LiveStationIdentity>();
+
+        /// <summary>The live vessel that IS the recorded (pid, guid): <see cref="LiveStationVessels.Find"/>.</summary>
+        private Vessel FindStationVessel(uint vesselPid, string recordedGuid, out LiveStationMatch match)
+        {
+            LiveStationIdentity identity = LiveStationIdentity.For(
+                stationIdentities, vesselPid, recordedGuid, MaxStationIdentities,
+                "MissionPeriodicity", "station-orbit");
+            return LiveStationVessels.Find(identity, out match, out _);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

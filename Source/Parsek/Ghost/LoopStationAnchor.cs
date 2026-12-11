@@ -30,10 +30,11 @@ namespace Parsek
     {
         /// <summary>Not a foreign-anchored Relative section: every existing path keeps it.</summary>
         NotForeignAnchored,
-        /// <summary>No live vessel with the section's pid: drawn from its body-fixed frames.</summary>
+        /// <summary>No live vessel is the section's station: drawn from its body-fixed frames.</summary>
         NoLiveVessel,
         /// <summary>The live vessel with the pid is another launch (the guids conclusively
-        /// differ): drawn from its body-fixed frames.</summary>
+        /// differ, no link row joins them) and no live vessel carries the station's guid or a
+        /// guid linked to it: drawn from its body-fixed frames.</summary>
         DifferentLaunch,
         /// <summary>The section's identity resolves to a live vessel: drawn against it.</summary>
         LiveAnchored,
@@ -63,13 +64,15 @@ namespace Parsek
         Docked,
     }
 
-    /// <summary>The live lookup the decision reads: the launch guid of the live vessel with a pid.</summary>
+    /// <summary>The live lookup the decision reads: the live vessel that IS a recorded identity.</summary>
     internal interface ILoopStationLiveLookup
     {
-        /// <summary>True when a live (real, not ghost) vessel has <paramref name="pid"/>;
-        /// <paramref name="liveId"/> is its launch guid (Vessel.id), null when unknown. A Guid,
-        /// never a formatted string: the decision runs every carrier frame.</summary>
-        bool TryFindLiveVesselId(uint pid, out Guid? liveId);
+        /// <summary>Resolves <paramref name="station"/> against the live (real, not ghost)
+        /// vessels through <see cref="LiveStationIdentity.Resolve{TSet}"/>: the recorded guid,
+        /// else a guid linked to it, else the recorded pid with a guid unknown on one side.
+        /// <paramref name="pidHeldByOtherLaunch"/> is true when nothing matched and the recorded
+        /// pid is on another launch of the craft. Runs every carrier frame: no allocation.</summary>
+        LiveStationMatch ResolveLiveStation(LiveStationIdentity station, out bool pidHeldByOtherLaunch);
     }
 
     /// <summary>
@@ -421,76 +424,33 @@ namespace Parsek
 
         /// <summary>
         /// The per-section decision (plan 2.4): a foreign-anchored Relative section whose
-        /// identity (the section pid plus the recorded station guid: the plan's, which the plan
-        /// builder already matched against the recording's FOREIGN_ANCHOR guid for the section)
-        /// resolves to a live vessel through <see cref="VesselLaunchIdentity"/> is drawn against
-        /// it. <paramref name="loopAnchorVesselId"/> (the recording's whole-recording loop anchor)
-        /// is read only for the shape test: a recording carrying it keeps that contract. Pure
-        /// over the lookup.
+        /// identity (<paramref name="station"/>: the section pid plus the recorded station guid,
+        /// the plan's, which the plan builder already matched against the recording's
+        /// FOREIGN_ANCHOR guid for the section) resolves to a live vessel through
+        /// <see cref="LiveStationIdentity"/> (guid, link row, or pid with an unknown guid) is
+        /// drawn against it. <paramref name="loopAnchorVesselId"/> (the recording's
+        /// whole-recording loop anchor) is read only for the shape test: a recording carrying it
+        /// keeps that contract. Pure over the lookup.
         /// </summary>
         internal static LoopStationAnchorDecision Decide(
-            TrackSection section, uint loopAnchorVesselId, in StationGuidKey recordedGuid,
+            TrackSection section, uint loopAnchorVesselId, LiveStationIdentity station,
             ILoopStationLiveLookup liveLookup)
         {
             if (!ForeignAnchorSection.IsForeignAnchored(section, loopAnchorVesselId))
                 return LoopStationAnchorDecision.NotForeignAnchored;
-            return DecideIdentity(section.anchorVesselId, recordedGuid, liveLookup);
+            return DecideIdentity(station, liveLookup);
         }
 
         /// <summary>The identity half of <see cref="Decide"/>. Pure over the lookup.</summary>
         internal static LoopStationAnchorDecision DecideIdentity(
-            uint pid, in StationGuidKey recordedGuid, ILoopStationLiveLookup liveLookup)
+            LiveStationIdentity station, ILoopStationLiveLookup liveLookup)
         {
-            if (pid == 0u || liveLookup == null || !liveLookup.TryFindLiveVesselId(pid, out Guid? liveId))
+            if (station == null || liveLookup == null)
                 return LoopStationAnchorDecision.NoLiveVessel;
-            if (!LiveIdentityMatches(recordedGuid, liveId))
-                return LoopStationAnchorDecision.DifferentLaunch;
-            return LoopStationAnchorDecision.LiveAnchored;
-        }
-
-        /// <summary>A pid match is the recorded vessel unless the guids conclusively differ
-        /// (the standing unknown-guid rule). Pure.</summary>
-        internal static bool LiveIdentityMatches(string recordedGuid, string liveGuid)
-            => !VesselLaunchIdentity.GuidsConclusivelyDiffer(recordedGuid, liveGuid);
-
-        /// <summary>A recorded station guid read once for the per-frame live check: unknown
-        /// (null or blank), parsed, or kept as text when it is not a guid.</summary>
-        internal struct StationGuidKey
-        {
-            internal string Text;
-            internal bool Unknown;
-            internal bool Parsed;
-            internal Guid Value;
-        }
-
-        /// <summary>Reads <paramref name="recordedGuid"/> for <see cref="LiveIdentityMatches(in StationGuidKey, Guid?)"/>. Pure.</summary>
-        internal static StationGuidKey ParseStationGuid(string recordedGuid)
-        {
-            var key = new StationGuidKey { Text = recordedGuid };
-            string trimmed = recordedGuid?.Trim();
-            if (string.IsNullOrEmpty(trimmed))
-            {
-                key.Unknown = true;
-                return key;
-            }
-            key.Parsed = Guid.TryParse(trimmed, out key.Value);
-            return key;
-        }
-
-        /// <summary>
-        /// <see cref="LiveIdentityMatches(string, string)"/> against a live vessel's
-        /// <c>Vessel.id</c> without formatting it: an unknown recorded or live guid matches, a parsed one
-        /// compares as a Guid (the normalized text compare of
-        /// <see cref="VesselLaunchIdentity.GuidsConclusivelyDiffer"/> is Guid equality), and text
-        /// that is no guid takes the string rule. Pure.
-        /// </summary>
-        internal static bool LiveIdentityMatches(in StationGuidKey recorded, Guid? liveGuid)
-        {
-            if (recorded.Unknown || !liveGuid.HasValue)
-                return true;
-            if (recorded.Parsed)
-                return recorded.Value == liveGuid.Value;
-            return LiveIdentityMatches(recorded.Text, liveGuid.Value.ToString());
+            LiveStationMatch match = liveLookup.ResolveLiveStation(station, out bool otherLaunch);
+            if (match != LiveStationMatch.None)
+                return LoopStationAnchorDecision.LiveAnchored;
+            return otherLaunch ? LoopStationAnchorDecision.DifferentLaunch : LoopStationAnchorDecision.NoLiveVessel;
         }
 
         /// <summary>

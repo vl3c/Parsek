@@ -28,17 +28,16 @@ tier = "operator"
 # ship, 8851.55..8854.71), the undock db62fb9f and its pieces 7f40e4ac (the chaser) and
 # de0a6f3a (the station); those are the after-dock members.
 #
-# KNOWN RISK, READ FIRST ON THE FIRST FLIGHT: the fixture's live station no longer has
-# pid 3620499050. BDOCK-1 undocks after the dock, and the station piece came back as
-# pid 3221171894, guid 85ee72ccb9e04e6cb39113fd6f1b5bac, tied to the recorded station only
-# by the VESSEL_NAMES link row (85ee72cc -> 97813bb6, kind UndockReturn). Step 3's live
-# lock reads the station by the recorded pid (no link walk), so it may read it Gone; then
-# the schedule is not station-locked, the unit build writes NO station approach line and
-# the plan regex below reds the lane PARSEK-FAIL. That is the honest reading of the lock's
-# re-keyed-station gap (todo LOOPED-DOCK-LIVE-STATION, the review note on PR #3145), not
-# a lane defect: fix the lock (follow the link) or re-host on a harvest whose station
-# keeps its pid, then re-fly. Every pin below is the step 5 contract on a locked station.
-#
+# THE RE-KEYED STATION: the fixture's live station no longer has pid 3620499050.
+# BDOCK-1 undocks after the dock, and the station piece came back as pid 3221171894,
+# guid 85ee72ccb9e04e6cb39113fd6f1b5bac, tied to the recorded station only by the
+# VESSEL_NAMES link row (85ee72cc -> 97813bb6, kind UndockReturn). The step 3 lock and the
+# step 5 live lookup find the station through that link (LiveStationIdentity: the recorded
+# guid, else a guid linked to it, else the pid with an unknown guid; xUnit
+# DockBranchStationConstraintTests.BdockRelativeRecorded_UndockReturnedStation_LocksThroughTheLink
+# locks on this fixture's bytes), and the first flight should log
+# `Live station identity: rule=Link recordedPid=3620499050 ... livePid=3221171894`. A plan
+# line missing on the first flight is then a defect to file, not this gap.
 # WHAT IS GATED (pre-registered, never flown):
 #   - the plan line: mode=LiveApproach for station 3620499050 with the recorded guid, the
 #     carrier be48cb1e and the dock at 8851.55;

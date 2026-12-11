@@ -73,22 +73,25 @@ namespace Parsek.Tests
         [InlineData("{97813bb6-fd9b-4622-88d9-8258fcff0bbd}")]
         [InlineData("85ee72ccb9e04e6cb39113fd6f1b5bac")]
         [InlineData("not-a-guid")]
-        public void StationGuidKey_MatchesTheStringRule(string recorded)
+        public void StationIdentity_PidMatch_IsTheStringRule(string recorded)
         {
+            // With no link rows, a vessel on the recorded pid is the station exactly when the
+            // standing string rule says the guids do not conclusively differ (an empty live guid
+            // is unknown to the identity, so it is left out here and pinned below).
+            VesselNameStore.ResetForTesting();
             var lives = new[]
             {
                 new Guid("97813bb6fd9b462288d98258fcff0bbd"),
                 new Guid("85ee72ccb9e04e6cb39113fd6f1b5bac"),
-                Guid.Empty,
             };
-            LoopStationAnchor.StationGuidKey key = LoopStationAnchor.ParseStationGuid(recorded);
+            var station = new LiveStationIdentity(3620499050u, recorded, "Test", "test");
             foreach (Guid live in lives)
                 Assert.Equal(
-                    LoopStationAnchor.LiveIdentityMatches(recorded, live.ToString()),
-                    LoopStationAnchor.LiveIdentityMatches(key, live));
-            // An unknown live guid matches, as the string rule's null does.
-            Assert.True(LoopStationAnchor.LiveIdentityMatches(recorded, null));
-            Assert.True(LoopStationAnchor.LiveIdentityMatches(key, (Guid?)null));
+                    !VesselLaunchIdentity.GuidsConclusivelyDiffer(recorded, live.ToString()),
+                    station.Classify(3620499050u, live) != LiveStationMatch.None);
+            // An unknown or empty live guid matches on the pid.
+            Assert.Equal(LiveStationMatch.Pid, station.Classify(3620499050u, null));
+            Assert.Equal(LiveStationMatch.Pid, station.Classify(3620499050u, Guid.Empty));
         }
 
         [Fact]

@@ -504,6 +504,18 @@ section records only how it hangs off the station lock.
   watch's post-hold step, instead of moving to a hidden merged ship.
 - **Station lost.** A station that vanishes mid-cycle ends the live drawing for that cycle
   (`station lost mid-cycle:`) and the body-fixed shadow takes over.
+- **Finding the live station.** The lock of 5.5 (`FlightGlobalsBodyInfo.ReadStationOrbit`
+  and `TryGetVesselOrbit`) and the approach (the flight positioner's live lookup) share one
+  rule, `LiveStationIdentity` (`Core/`, pure over a live vessel set) behind
+  `LiveStationVessels.Find` (`Ghost/`, the `FlightGlobals.Vessels` scan, ghost map vessels and
+  the drone skipped). In order of preference: the live vessel carrying the recorded launch
+  guid, on any pid; else one whose guid continues the recorded guid through an identity link
+  row, either direction (`VesselLaunchIdentity.GuidsPositivelySameIdentity`; an undock
+  returns the station under a fresh pid and guid and writes an `UndockReturn` row); else the
+  recorded pid when a guid is unknown on one side. A pid whose guid conclusively differs with
+  no link is another launch, and `StationOrbitMatch.Classify` reads the guids with the links
+  variant (`GuidsConclusivelyDifferAllowingLinks`). The rule that found the station is logged
+  once per change (`Live station identity: rule=Guid|Link|Pid|None`).
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 

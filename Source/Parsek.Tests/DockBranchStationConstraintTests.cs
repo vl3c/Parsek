@@ -29,6 +29,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = true;
             MissionPeriodicity.SuppressLogging = true;
             StationLockMemo.ResetForTesting();
+            VesselNameStore.ResetForTesting();
         }
 
         public void Dispose()
@@ -38,6 +39,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = false;
             MissionPeriodicity.SuppressLogging = false;
             StationLockMemo.ResetForTesting();
+            VesselNameStore.ResetForTesting();
         }
 
         // A geometry source with any number of live vessels, keyed by pid.
@@ -58,10 +60,24 @@ namespace Parsek.Tests
 
             public BodyRotation? BodyRotationOf(string bodyName) => StationMeetingPointTests.Bodies(bodyName);
 
-            public StationLiveOrbit ReadStationOrbit(uint vesselPid)
+            // When set, the station is found the production way: LiveStationIdentity over these
+            // vessels, and the orbit is read from the vessel it found (keyed by its live pid).
+            public List<TestLiveVessel> Vessels;
+            private readonly List<LiveStationIdentity> identities = new List<LiveStationIdentity>();
+            public LiveStationMatch LastMatch;
+
+            public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
             {
                 Reads++;
-                return Live.TryGetValue(vesselPid, out StationLiveOrbit o) ? o : default(StationLiveOrbit);
+                if (Vessels == null)
+                    return Live.TryGetValue(vesselPid, out StationLiveOrbit o) ? o : default(StationLiveOrbit);
+                LiveStationIdentity station = LiveStationIdentity.For(identities, vesselPid, recordedGuid, 8, "Test", "test");
+                LastMatch = TestLiveVesselSet.Resolve(station, Vessels, out int index, out _);
+                if (LastMatch == LiveStationMatch.None
+                    || !Live.TryGetValue(Vessels[index].Pid, out StationLiveOrbit found))
+                    return default(StationLiveOrbit);
+                found.Match = LastMatch;
+                return found;
             }
         }
 
@@ -400,10 +416,10 @@ namespace Parsek.Tests
 
         // --- The recorded bdock fixture ---
 
-        private static string FixtureDir()
+        private static string FixtureDir(string leaf = "bdock-recorded")
         {
             string full = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "harness", "fixtures", "saves", "bdock-recorded"));
+                "..", "..", "..", "..", "..", "harness", "fixtures", "saves", leaf));
             return File.Exists(Path.Combine(full, "persistent.sfs")) ? full : null;
         }
 
@@ -501,6 +517,117 @@ namespace Parsek.Tests
             Assert.Equal(1, CountVesselOrbital(y));
             Assert.True(Math.Abs(r1.BiasSeconds) < 0.05 * r1.Match.PeriodSeconds,
                 "the live stack 2.5 s after the dock should sit close to the recorded meeting point");
+        }
+
+        private static ConfigNode FindNodeWithChild(ConfigNode node, string childName)
+        {
+            if (node == null)
+                return null;
+            if (node.GetNode(childName) != null)
+                return node;
+            foreach (ConfigNode child in node.nodes)
+            {
+                ConfigNode found = FindNodeWithChild(child, childName);
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
+        private static StationLiveOrbit SavedOrbit(ConfigNode root, uint pid, string guid)
+        {
+            ConfigNode orbit = FindVesselOrbit(root, pid);
+            Assert.NotNull(orbit);
+            return new StationLiveOrbit
+            {
+                Found = true,
+                Packed = true,
+                LaunchGuid = guid,
+                Elements = new OrbitSegment
+                {
+                    bodyName = "Kerbin",
+                    semiMajorAxis = Num(orbit, "SMA"),
+                    eccentricity = Num(orbit, "ECC"),
+                    inclination = Num(orbit, "INC"),
+                    longitudeOfAscendingNode = Num(orbit, "LAN"),
+                    argumentOfPeriapsis = Num(orbit, "LPE"),
+                    meanAnomalyAtEpoch = Num(orbit, "MNA"),
+                    epoch = Num(orbit, "EPH"),
+                },
+                BodyGravParameter = StationMeetingPointTests.KerbinMu,
+                BodyRadius = StationMeetingPointTests.KerbinRadius,
+                BodyHasAtmosphere = true,
+                BodyAtmosphereDepth = 70000.0,
+            };
+        }
+
+        // The LSD-1 host: the recorded station (pid 3620499050, guid 97813bb6) undocked after
+        // BDOCK-1's dock and is live as pid 3221171894, guid 85ee72cc, joined to the recorded
+        // identity only by the save's VESSEL_NAMES UndockReturn link row. The lock finds it
+        // through the link; without the row it reads the station Gone, as before the fix.
+        [Fact]
+        public void BdockRelativeRecorded_UndockReturnedStation_LocksThroughTheLink()
+        {
+            const string treeId = "55111233ca554938af70def7a82db7a5";
+            const uint recordedPid = 3620499050u;
+            const uint livePid = 3221171894u;
+            const string liveGuid = "85ee72ccb9e04e6cb39113fd6f1b5bac";
+            string dir = FixtureDir("bdock-relative-recorded");
+            if (dir == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+
+            ConfigNode root = ConfigNode.Load(Path.Combine(dir, "persistent.sfs"));
+            var model = Parsek.Tests.Analyzer.SaveDirectoryLoader.Load(dir, _ => null);
+            RecordingTree tree = model.Trees.FirstOrDefault(t => t != null && t.Id == treeId);
+            Assert.NotNull(tree);
+            ConfigNode treeNode = FindTreeNode(root, treeId);
+            Assert.NotNull(treeNode);
+            foreach (ConfigNode bpNode in treeNode.GetNodes("BRANCH_POINT"))
+                tree.BranchPoints.Add(RecordingTree.LoadBranchPointFrom(bpNode));
+            var committed = new List<Recording>(model.Recordings);
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec != null && tree.Recordings.ContainsKey(rec.RecordingId))
+                    windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(rec.StartUT, rec.EndUT);
+            }
+            Assert.NotEmpty(windows);
+            Assert.Null(FindVesselOrbit(root, recordedPid)); // the recorded pid is gone from the save
+
+            var live = new Stations
+            {
+                Vessels = new List<TestLiveVessel> { TestLiveVessel.Of(livePid, liveGuid) },
+            };
+            live.Live[livePid] = SavedOrbit(root, livePid, liveGuid);
+            double ut0 = committed.Where((r, i) => windows.ContainsKey(i)).Min(r => r.StartUT);
+
+            // No link rows: the live station is a stranger, the lock reads it Gone.
+            ConstraintExtraction x = PadExtraction(ut0);
+            StationLockResult before = StationPhaseLock.Apply(ref x, tree, windows, committed, live, live);
+            output.WriteLine("no link: state=" + before.State + " class=" + before.Match.Class +
+                " reason=" + (before.Reason ?? "-"));
+            Assert.True(before.HaveCandidate);
+            Assert.Equal(recordedPid, before.Candidate.StationPid);
+            Assert.Equal(StationLockState.NotMatched, before.State);
+            Assert.Equal(StationOrbitClass.Gone, before.Match.Class);
+            Assert.Equal(0, CountVesselOrbital(x));
+
+            // The save's VESSEL_NAMES node: the UndockReturn row 85ee72cc -> 97813bb6.
+            VesselNameStore.Load(FindNodeWithChild(root, VesselNameStore.NodeName));
+            Assert.True(VesselNameStore.TryGetLink(liveGuid, out VesselIdentityLink link));
+            Assert.Equal(VesselIdentityLinkKind.UndockReturn, link.Kind);
+            Assert.Equal(before.Candidate.StationGuid, link.ToGuid);
+
+            ConstraintExtraction y = PadExtraction(ut0);
+            StationLockResult after = StationPhaseLock.Apply(ref y, tree, windows, committed, live, live);
+            output.WriteLine("link: state=" + after.State + " class=" + after.Match.Class + " bias=" + after.BiasSeconds +
+                " miss=" + after.Match.MissDistanceMeters + " limit=" + after.Match.MoveLimitMeters +
+                " reason=" + (after.Reason ?? after.Match.Reason ?? "-"));
+            Assert.Equal(LiveStationMatch.Link, live.LastMatch);
+            Assert.Equal(StationOrbitClass.Match, after.Match.Class);
+            Assert.Equal(StationLockState.Locked, after.State);
+            Assert.Equal(1, CountVesselOrbital(y));
+            Assert.Equal(recordedPid, y.Constraints.Single(k => k.Kind == ConstraintKind.VesselOrbital).AnchorVesselPid);
         }
 
         private static double Num(ConfigNode node, string key)

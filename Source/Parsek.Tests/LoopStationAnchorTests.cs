@@ -19,27 +19,29 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
+            VesselNameStore.ResetForTesting();
         }
 
         public void Dispose()
         {
+            VesselNameStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
 
+        // The live vessels by pid (guid text, null when unknown), resolved through the real
+        // LiveStationIdentity rule.
         private sealed class Lookup : ILoopStationLiveLookup
         {
             public readonly Dictionary<uint, string> Live = new Dictionary<uint, string>();
             public int Calls;
-            public bool TryFindLiveVesselId(uint pid, out Guid? liveId)
+            public LiveStationMatch ResolveLiveStation(LiveStationIdentity station, out bool pidHeldByOtherLaunch)
             {
                 Calls++;
-                liveId = null;
-                if (!Live.TryGetValue(pid, out string liveGuid))
-                    return false;
-                if (liveGuid != null)
-                    liveId = new Guid(liveGuid);
-                return true;
+                var vessels = new List<TestLiveVessel>();
+                foreach (KeyValuePair<uint, string> kv in Live)
+                    vessels.Add(TestLiveVessel.Of(kv.Key, kv.Value));
+                return TestLiveVesselSet.Resolve(station, vessels, out _, out pidHeldByOtherLaunch);
             }
         }
 
@@ -48,9 +50,9 @@ namespace Parsek.Tests
         private static LoopStationAnchorDecision Decide(TrackSection section, Recording rec, ILoopStationLiveLookup lookup)
             => LoopStationAnchor.Decide(section,
                 rec != null ? rec.LoopAnchorVesselId : 0u,
-                LoopStationAnchor.ParseStationGuid(rec != null
+                new LiveStationIdentity(section.anchorVesselId, rec != null
                     ? ForeignAnchorList.FindGuid(rec.ForeignAnchors, section.anchorVesselId, section.startUT)
-                    : null),
+                    : null, "Test", "test"),
                 lookup);
 
         private static double SmoothstepSlope(double x)
@@ -130,6 +132,38 @@ namespace Parsek.Tests
                 Decide(ForeignSection(), Chaser(), lookup));
             Assert.Equal(LoopStationAnchorDecision.NoLiveVessel,
                 Decide(ForeignSection(), Chaser(), null));
+        }
+
+        [Fact]
+        public void Decide_StationReKeyedByAnUndock_FollowsTheLink()
+        {
+            // The LSD-1 host's shape: the section is anchored to the recorded station (pid
+            // 3620499050, guid 97813bb6), and the live station is pid 3221171894, guid 85ee72cc,
+            // joined to it only by an UndockReturn link row.
+            var lookup = new Lookup();
+            lookup.Live[LiveStationIdentityTests.LivePid] = LiveStationIdentityTests.LiveGuid;
+            Assert.Equal(LoopStationAnchorDecision.NoLiveVessel,
+                Decide(ForeignSection(), Chaser(), lookup));
+
+            LiveStationIdentityTests.AddFixtureUndockLink();
+            Assert.Equal(LoopStationAnchorDecision.LiveAnchored,
+                Decide(ForeignSection(), Chaser(), lookup));
+
+            // Another launch of the craft now holds the recorded pid: the linked station still
+            // wins (a link outranks a pid), and without the station only the stranger is left.
+            lookup.Live[StationPid] = "0123456789abcdef0123456789abcdef";
+            Assert.Equal(LoopStationAnchorDecision.LiveAnchored,
+                Decide(ForeignSection(), Chaser(), lookup));
+            lookup.Live.Remove(LiveStationIdentityTests.LivePid);
+            Assert.Equal(LoopStationAnchorDecision.DifferentLaunch,
+                Decide(ForeignSection(), Chaser(), lookup));
+
+            // The recorded guid on a new pid is the station with no link at all.
+            VesselNameStore.ResetForTesting();
+            lookup.Live.Clear();
+            lookup.Live[LiveStationIdentityTests.LivePid] = StationGuid;
+            Assert.Equal(LoopStationAnchorDecision.LiveAnchored,
+                Decide(ForeignSection(), Chaser(), lookup));
         }
 
         [Fact]
@@ -547,7 +581,7 @@ namespace Parsek.Tests
             Quaternion blended = LoopStationAnchor.BlendRotation(bfRot, new Quaternion(0f, 0f, 0f, 1f), 0.0);
             Assert.True(blended.x == bfRot.x && blended.y == bfRot.y && blended.z == bfRot.z && blended.w == bfRot.w);
             Assert.Equal(LoopStationAnchorDecision.NoLiveVessel,
-                LoopStationAnchor.DecideIdentity(StationPid, LoopStationAnchor.ParseStationGuid(StationGuid), new Lookup()));
+                LoopStationAnchor.DecideIdentity(new LiveStationIdentity(StationPid, StationGuid, "Test", "test"), new Lookup()));
         }
 
         [Fact]

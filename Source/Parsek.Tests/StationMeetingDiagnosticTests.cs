@@ -69,7 +69,7 @@ namespace Parsek.Tests
 
             public BodyRotation? BodyRotationOf(string bodyName) => StationMeetingPointTests.Bodies(bodyName);
 
-            public StationLiveOrbit ReadStationOrbit(uint vesselPid)
+            public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
             {
                 StationReads++;
                 LastPid = vesselPid;

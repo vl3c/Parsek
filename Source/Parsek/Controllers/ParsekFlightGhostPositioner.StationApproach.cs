@@ -19,8 +19,11 @@ namespace Parsek
     // the saved one), and nothing snaps it when it loads: transform.rotation is read as is. Its
     // position is read in doubles from the orbit the same way stock computes it, once per call,
     // so a station far from the floating origin is not read through a coarse float transform.
-    // The identity check runs every carrier frame, so it compares the live Vessel.id with the
-    // recorded guid parsed once (LoopStationAnchor.StationGuidKey), never a formatted string.
+    // The station is found through LiveStationIdentity (LiveStationVessels.Find): the recorded
+    // guid on any pid, else a live guid linked to it (an undock returns the station under a
+    // fresh pid and guid), else the recorded pid with a guid unknown on one side. The lookup
+    // runs every carrier frame, so the identity is kept per (pid, guid): the recorded guid is
+    // parsed once and each live guid's link verdict formatted once, never per frame.
     internal sealed partial class ParsekFlightGhostPositioner : IStationApproachPositioner, ILoopStationLiveLookup
     {
         bool IStationApproachPositioner.TryPositionStationApproach(
@@ -36,7 +39,7 @@ namespace Parsek
             // answer leaves the section's body-fixed frames (NotForeignAnchored: the ordinary
             // chain draws it).
             LoopStationAnchorDecision decision = LoopStationAnchor.Decide(
-                section, traj.LoopAnchorVesselId, StationGuidKeyFor(frame.StationGuid), this);
+                section, traj.LoopAnchorVesselId, StationIdentityFor(section.anchorVesselId, frame.StationGuid), this);
             if (decision != LoopStationAnchorDecision.LiveAnchored)
             {
                 if (ParsekLog.IsVerboseEnabled)
@@ -113,37 +116,20 @@ namespace Parsek
             return key;
         }
 
-        /// <summary>The recorded station guid, parsed once per distinct value.</summary>
-        private LoopStationAnchor.StationGuidKey StationGuidKeyFor(string stationGuid)
-        {
-            if (!haveStationGuidKey || !string.Equals(stationGuidKeySource, stationGuid, StringComparison.Ordinal))
-            {
-                stationGuidKey = LoopStationAnchor.ParseStationGuid(stationGuid);
-                stationGuidKeySource = stationGuid;
-                haveStationGuidKey = true;
-            }
-            return stationGuidKey;
-        }
+        /// <summary>The recorded station identity, built once per distinct (pid, guid).</summary>
+        private LiveStationIdentity StationIdentityFor(uint stationPid, string stationGuid)
+            => LiveStationIdentity.For(stationIdentities, stationPid, stationGuid, MaxStationIdentities,
+                LoopStationAnchor.Tag, "flight-approach");
 
-        /// <summary><see cref="LoopStationAnchor.DecideIdentity"/> against the live vessels, with
-        /// the guid compared as a Guid.</summary>
+        /// <summary><see cref="LoopStationAnchor.DecideIdentity"/> against the live vessels.</summary>
         private LoopStationAnchorDecision DecideStationIdentity(uint stationPid, string stationGuid)
-            => LoopStationAnchor.DecideIdentity(stationPid, StationGuidKeyFor(stationGuid), this);
+            => LoopStationAnchor.DecideIdentity(StationIdentityFor(stationPid, stationGuid), this);
 
-        bool ILoopStationLiveLookup.TryFindLiveVesselId(uint pid, out Guid? liveId)
-            => TryFindLiveVesselIdCore(pid, out liveId);
-
-        // NoInlining: FindVesselByPid reads FlightGlobals, whose failing initializer mono runs at
-        // the JIT of the calling method.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryFindLiveVesselIdCore(uint pid, out Guid? liveId)
+        LiveStationMatch ILoopStationLiveLookup.ResolveLiveStation(
+            LiveStationIdentity station, out bool pidHeldByOtherLaunch)
         {
-            liveId = null;
-            Vessel v = FlightRecorder.FindVesselByPid(pid);
-            if (v == null)
-                return false;
-            liveId = v.id;
-            return true;
+            LiveStationVessels.Find(station, out LiveStationMatch match, out pidHeldByOtherLaunch);
+            return match;
         }
 
         private static StationApproachMeasure NewStationApproachMeasure()
@@ -155,8 +141,8 @@ namespace Parsek
             };
 
         /// <summary>
-        /// The live station's world pose when its identity resolves (pid plus the recorded guid,
-        /// <see cref="LoopStationAnchor.LiveIdentityMatches"/>): position in doubles from its orbit
+        /// The live station's world pose when its identity resolves (<see cref="LiveStationIdentity"/>:
+        /// the recorded guid, a guid linked to it, or the pid with an unknown guid): position in doubles from its orbit
         /// while packed, its transform while loaded; rotation from its transform (see the R2 note
         /// above). Also read by the LateUpdate reapply of a station approach entry.
         /// </summary>
@@ -168,8 +154,8 @@ namespace Parsek
             rotation = Quaternion.identity;
             if (stationPid == 0u)
                 return false;
-            Vessel v = FlightRecorder.FindVesselByPid(stationPid);
-            if (v == null || !LoopStationAnchor.LiveIdentityMatches(StationGuidKeyFor(stationGuid), v.id))
+            Vessel v = LiveStationVessels.Find(StationIdentityFor(stationPid, stationGuid), out _, out _);
+            if (v == null)
                 return false;
             Transform t = v.transform;
             if (t == null)

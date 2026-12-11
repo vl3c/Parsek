@@ -18,8 +18,9 @@ namespace Parsek
     /// <summary>The station's standing against the recorded meeting point.</summary>
     internal enum StationOrbitClass
     {
-        /// <summary>No live vessel with the recorded pid, or its launch guid conclusively differs
-        /// (recovered, destroyed, a new launch of the same craft file).</summary>
+        /// <summary>No live vessel is the recorded station: none carries its launch guid or a
+        /// guid linked to it, and the recorded pid is absent or on another launch whose guid
+        /// conclusively differs (recovered, destroyed, a new launch of the same craft file).</summary>
         Gone,
         /// <summary>Not a phase reference: on the surface, not closed (e &gt;= 1, degenerate
         /// period), or the orbit dips into the air or the ground
@@ -41,8 +42,11 @@ namespace Parsek
     /// </summary>
     internal struct StationLiveOrbit
     {
-        /// <summary>A live vessel with the pid exists (loaded or on rails).</summary>
+        /// <summary>A live vessel is the recorded station (loaded or on rails).</summary>
         public bool Found;
+        /// <summary>The rule that found it (<see cref="LiveStationIdentity"/>): the recorded
+        /// guid, a guid linked to it, or the recorded pid; None when not found.</summary>
+        public LiveStationMatch Match;
         /// <summary>The live vessel's launch guid (<c>Vessel.id</c>), or null.</summary>
         public string LaunchGuid;
         /// <summary>Landed, splashed or prelaunch (stock keeps a pseudo-orbit on those).</summary>
@@ -97,8 +101,9 @@ namespace Parsek
 
         /// <summary>
         /// Classifies the live station against <paramref name="meeting"/>. Order: Gone (no vessel,
-        /// or <paramref name="recordedGuid"/> conclusively differs from the live launch guid; an
-        /// unknown guid falls back to pid-only, the <see cref="VesselLaunchIdentity"/> rule),
+        /// or <paramref name="recordedGuid"/> conclusively differs from the live launch guid with
+        /// no link row joining them; an unknown guid falls back to pid-only, the
+        /// <see cref="VesselLaunchIdentity"/> rule),
         /// NotAnOrbit (surface, open or degenerate, or periapsis at or below the atmosphere top /
         /// surface, the <see cref="MissionPeriodicity.IsPhaseAnchorEligible"/> contract), OtherBody,
         /// then Moved when the miss distance exceeds the orbit-scaled limit, else Match. Pass time,
@@ -117,10 +122,13 @@ namespace Parsek
             };
 
             if (!live.Found)
-                return Fail(result, StationOrbitClass.Gone, "no live vessel with the station pid");
-            if (VesselLaunchIdentity.GuidsConclusivelyDiffer(recordedGuid, live.LaunchGuid))
                 return Fail(result, StationOrbitClass.Gone,
-                    "live vessel is a different launch of the same craft (guid differs)");
+                    "no live vessel is the station (its guid, a guid linked to it, or its pid)");
+            // The links variant: a station re-keyed by an undock (fresh pid and guid, joined to
+            // the recorded guid by a link row) is still the station.
+            if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(recordedGuid, live.LaunchGuid))
+                return Fail(result, StationOrbitClass.Gone,
+                    "live vessel is a different launch of the same craft (guid differs, no link)");
 
             if (live.OnSurface)
                 return Fail(result, StationOrbitClass.NotAnOrbit, "on the surface");
