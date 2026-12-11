@@ -1,6 +1,6 @@
 schema = 1
 id = "LSD-1-looped-dock-live-station"
-tier = "pending-fixture"
+tier = "operator"
 # =====================================================================================
 # LSD-1: A LOOPED SHIP MEETS AND DOCKS WITH THE LIVE STATION (STATION-RELATIVE APPROACH).
 # Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION, plan sections 2.4 / 4.1 / 4.3).
@@ -15,17 +15,33 @@ tier = "pending-fixture"
 # zero (final). It docks and disappears; the recordings after the dock stay undrawn while
 # the live station exists.
 #
-# THE HOST is `bdock-relative-recorded`, NOT COMMITTED YET: the produced save of a green
-# BDOCK-1 flight on a step-4 build (todo LOOPED-DOCK-LIVE-STATION step 4). Measured on the
-# flight it will be harvested from (brief, not re-read here): a 22-recording tree whose
-# chaser 0f8785cf88b243c19926960b837600e3 carries FOREIGN_ANCHOR pid 3620499050, guid
-# 97813bb6fd9b462288d98258fcff0bbd, firstUT 8486.43. The chaser's tree is the last one
-# BDOCK-1 commits, so the loop is selected by the `latest` tree handle. Tier
-# `pending-fixture` until the harvest lands; then re-tier to operator, drop the
-# PENDING_FIXTURE_LANES entry, pin the tree id and re-derive the timing seeds below.
+# THE HOST is `bdock-relative-recorded` (the produced save of a green BDOCK-1 flight on a
+# step-4 build), read from the committed bytes: tree 2 is 55111233ca554938af70def7a82db7a5
+# ("Kerbal X", 13 recordings; tree 1 f8090c31... is the station's). The chaser's chain is
+# 0f8785cf88b243c19926960b837600e3 (launch, UT 390.05..567.19) -> 96a48691 (..691.35) ->
+# be48cb1e00854ae99cb77045cd996d56 (691.35..8851.55), and be48cb1e is the CARRIER: it
+# carries FOREIGN_ANCHOR pid 3620499050, guid 97813bb6fd9b462288d98258fcff0bbd, firstUT
+# 8486.43, four foreign-anchored Relative sections (8486.43..8638.75, ..8646.95,
+# ..8648.61, 8648.61..8851.55), and is the one parent of the Dock branch point 97898b82
+# at UT 8851.545 (target pid 3620499050). The last section reaches the dock, so the plan
+# is LiveApproach with the meeting at about 8648.61. After the dock: 9e845284 (the merged
+# ship, 8851.55..8854.71), the undock db62fb9f and its pieces 7f40e4ac (the chaser) and
+# de0a6f3a (the station); those are the after-dock members.
+#
+# KNOWN RISK, READ FIRST ON THE FIRST FLIGHT: the fixture's live station no longer has
+# pid 3620499050. BDOCK-1 undocks after the dock, and the station piece came back as
+# pid 3221171894, guid 85ee72ccb9e04e6cb39113fd6f1b5bac, tied to the recorded station only
+# by the VESSEL_NAMES link row (85ee72cc -> 97813bb6, kind UndockReturn). Step 3's live
+# lock reads the station by the recorded pid (no link walk), so it may read it Gone; then
+# the schedule is not station-locked, the unit build writes NO station approach line and
+# the plan regex below reds the lane PARSEK-FAIL. That is the honest reading of the lock's
+# re-keyed-station gap (todo LOOPED-DOCK-LIVE-STATION, the review note on PR #3145), not
+# a lane defect: fix the lock (follow the link) or re-host on a harvest whose station
+# keeps its pid, then re-fly. Every pin below is the step 5 contract on a locked station.
 #
 # WHAT IS GATED (pre-registered, never flown):
-#   - the plan line: mode=LiveApproach for station 3620499050 with the recorded guid;
+#   - the plan line: mode=LiveApproach for station 3620499050 with the recorded guid, the
+#     carrier be48cb1e and the dock at 8851.55;
 #   - the three stretches in order (None->Lead, Lead->HandOver, HandOver->Final);
 #   - the dock line with the ghost on the live station at the port (ghostToStation under
 #     100 m: the recorded offset at the dock is the port-to-port distance);
@@ -34,19 +50,28 @@ tier = "pending-fixture"
 # The seam witness (`seamJump=`, `maxSeamJump=`), the final stretch's step excess and
 # every number are read from the first flight, never gated here.
 #
-# TIMING SEEDS (calibration): copied from LSD-2's bdock-recorded geometry (launch to dock
-# about 8558 s). Re-derive from the harvested bytes: relaunchUt maps the span start.
+# TIMING SEEDS (from the bytes, never flown): the loop's relaunch maps the span start (the
+# chaser's launch, about UT 390.05) onto `slp.relaunchUt`, so the meeting lands near
+# relaunchUt + 8258.6, the dock near relaunchUt + 8461.5 and the last after-dock member
+# ends near relaunchUt + 8465.6. The warp runs at 100x (ghosts hidden) to relaunchUt +
+# 8200, inside the lead stretch, then at 10x (ghosts drawn) through the hand-over, the
+# final and the dock to relaunchUt + 8480. Re-derive both from the first flight's
+# `startloopplayback complete` and `dock reached` lines.
+#
+# READ-ONLY on the fixture: the lane runs on the harness's throwaway staged copy and no
+# fixture is harvested from it.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: LSD-2 flies the same machine on the old recording; this lane needs the new one.
 #   2 waits: explicit-UT WarpToUT only. 3 dwells: none. 4 burns: none. 5 coasts: none.
 #   6 fail fast: `[retry] policy = "none"` until the first green flight.
-#   7 count: a floor only. 8 tier: pending-fixture, then operator until green.
+#   7 count: a floor only (the lane records nothing of its own).
+#   8 tier: operator by the calibration discipline until the first green flight.
 #   9 run tools/flight_efficiency.py on the first green flight.
 # =====================================================================================
-description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest, pending) in flight, loop the chaser's tree and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the recordings after the dock stay undrawn."
+description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest) in flight, loop the chaser's tree 55111233 and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the recordings after the dock stay undrawn."
 instanceProfile = "stock-minimal"
-tags = ["LSD1", "missions", "loop", "docking", "station", "awaiting-fixture", "pending-flight"]
+tags = ["LSD1", "missions", "loop", "docking", "station", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-relative-recorded"
@@ -61,11 +86,11 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "StopRecording", expect = "OK" },
 
-  { cmd = "MissionConfig", args = { tree = "latest", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "latest" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "MissionConfig", args = { tree = "55111233ca554938af70def7a82db7a5", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, label = "slp", expect = "OK", budget = 300 },
 
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8000}", maxRate = "100" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8640}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8200}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8480}", maxRate = "10" }, expect = "OK", budget = 300 },
 
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -82,7 +107,7 @@ count = { min = 1 }
 
 [expectations.logContracts]
 required = [
-  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] MissionLoopUnit: mission='[^']*' tree=[0-9a-f]{32} station approach plan: mode=LiveApproach station=3620499050 guid=97813bb6fd9b462288d98258fcff0bbd ",
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] MissionLoopUnit: mission='[^']*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=LiveApproach station=3620499050 guid=97813bb6fd9b462288d98258fcff0bbd carrier=#[0-9]+ carrierId=be48cb1e00854ae99cb77045cd996d56 rampStart=[0-9.]+ meeting=[0-9.]+ handOverEnd=[0-9.]+ dock=8851\\.55 ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch None->Lead member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch Lead->HandOver member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch HandOver->Final member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",

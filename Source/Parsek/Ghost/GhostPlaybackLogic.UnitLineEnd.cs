@@ -28,12 +28,14 @@ namespace Parsek
     {
         /// <summary>
         /// True when the watched member's line is over this frame: the unit is in the wait between
-        /// cycles (the whole copy is over), or the shared clock is past the member's own window end, the
-        /// hide is not the descent handoff, and no later row of the same vessel goes on. Pure.
+        /// cycles (the whole copy is over), or the shared clock is past the member's own window end (or
+        /// the station approach rule hid the member inside it), the hide is not the descent handoff,
+        /// and no later row of the same vessel goes on. Pure.
         /// </summary>
         internal static bool IsWatchedUnitLineOver(
             UnitMemberRenderDecision decision, bool hiddenForDescentHandoff,
-            double spanLoopUT, double memberEndUT, bool sameVesselRowContinues)
+            double spanLoopUT, double memberEndUT, bool sameVesselRowContinues,
+            bool hiddenByStationApproach = false)
         {
             if (decision == UnitMemberRenderDecision.HiddenInterCycleTail)
                 return true;
@@ -41,17 +43,20 @@ namespace Parsek
                 return false;
             if (hiddenForDescentHandoff || sameVesselRowContinues)
                 return false;
-            return spanLoopUT > memberEndUT + LoopTiming.BoundaryEpsilon;
+            // A ship the station approach rule hides inside its window (it docked early with the
+            // live station) is over for the watch now, not at its window end.
+            return hiddenByStationApproach || spanLoopUT > memberEndUT + LoopTiming.BoundaryEpsilon;
         }
 
         /// <summary>
         /// True when another member of the unit is the watched member's vessel
         /// (<see cref="IsSameWatchedVessel"/>) and its window ends later than the watched member's: the
-        /// watch moves on to that row, so the watched line is not over. Pure.
+        /// watch moves on to that row, so the watched line is not over. A member
+        /// <paramref name="excluded"/> names (one that is not drawn) does not count. Pure.
         /// </summary>
         internal static bool HasLaterSameVesselRow(
             in LoopUnit unit, IReadOnlyList<IPlaybackTrajectory> trajectories, int watchedIndex,
-            double watchedMemberEndUT)
+            double watchedMemberEndUT, System.Predicate<int> excluded = null)
         {
             int[] members = unit.MemberIndices;
             if (members == null || trajectories == null || watchedIndex < 0
@@ -67,7 +72,8 @@ namespace Parsek
                 if (!IsSameWatchedVessel(watched.RecordedVesselGuid, watched.VesselName,
                         member.RecordedVesselGuid, member.VesselName))
                     continue;
-                if (unit.MemberEndUT(idx, member.EndUT) > watchedMemberEndUT + LoopTiming.BoundaryEpsilon)
+                if (unit.MemberEndUT(idx, member.EndUT) > watchedMemberEndUT + LoopTiming.BoundaryEpsilon
+                    && (excluded == null || !excluded(idx)))
                     return true;
             }
             return false;
@@ -97,15 +103,17 @@ namespace Parsek
         /// <summary>The one line of the end of a watched line. Invariant culture.</summary>
         internal static string FormatWatchedLineEndLine(
             int ownerIndex, int memberIndex, string recordingId, long cycle, TerminalState? terminal,
-            double spanLoopUT, double memberEndUT, bool interCycleWait, bool anchorUnresolved)
+            double spanLoopUT, double memberEndUT, bool interCycleWait, bool anchorUnresolved,
+            bool atStationDock = false)
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             return string.Format(ic,
-                "unit watch: the watched line ended, holding at its end owner={0} member #{1} id={2} cycle={3} terminal={4} loopUT={5:F2} endUT={6:F2} wait={7}{8}",
+                "unit watch: the watched line ended, holding at its end owner={0} member #{1} id={2} cycle={3} terminal={4} loopUT={5:F2} endUT={6:F2} wait={7}{8}{9}",
                 ownerIndex, memberIndex, recordingId ?? "?", cycle,
                 terminal.HasValue ? terminal.Value.ToString() : "none", spanLoopUT, memberEndUT,
                 interCycleWait ? "inter-cycle" : "past-window",
-                anchorUnresolved ? " anchor=unresolved" : string.Empty);
+                anchorUnresolved ? " anchor=unresolved" : string.Empty,
+                atStationDock ? " end=station-dock" : string.Empty);
         }
     }
 }

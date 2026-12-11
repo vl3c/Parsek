@@ -13,7 +13,7 @@ namespace Parsek.Tests
     // (StationApproachPlanBuilder), and the flight engine driving it through a loop cycle (the
     // stretch sequence, the dock end rule, the after-dock hide and the no-plan identity).
     [Collection("Sequential")]
-    public class StationApproachPlanTests : IDisposable
+    public partial class StationApproachPlanTests : IDisposable
     {
         private readonly List<string> logLines = new List<string>();
 
@@ -313,11 +313,40 @@ namespace Parsek.Tests
             public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state, IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
                 => default(ZoneRenderingResult);
 
+            // A straight world with the recorded station at the origin: the section's body-fixed
+            // shadow and its anchor-local offsets are the same vectors there, and the live station
+            // sits at LiveStationPosition (no rotation).
+            internal readonly List<LoopStationApproachFrame> Draws = new List<LoopStationApproachFrame>();
+            internal readonly List<int> DrawSections = new List<int>();
+            internal Vector3d LiveStationPosition;
+            internal Vector3d DrawnPosition;
+
             public bool TryPositionStationApproach(int index, IPlaybackTrajectory traj, GhostPlaybackState state,
                 in LoopStationApproachFrame frame, int sectionIndex, TrackSection section, out StationApproachMeasure measure)
             {
-                measure = default;
-                return false;
+                Draws.Add(frame);
+                DrawSections.Add(sectionIndex);
+                measure = new StationApproachMeasure
+                {
+                    DistanceMeters = double.NaN, RecordedOffsetMeters = double.NaN, HandOverGapMeters = double.NaN,
+                };
+                double sampleUT = LoopStationAnchor.ResolveBodyFixedSampleUT(section, frame.PositionUT);
+                if (!LoopStationAnchor.TryInterpolateRelativeOffset(section.bodyFixedFrames, sampleUT, out Vector3d bodyFixed, out _)
+                    || !LoopStationAnchor.TryInterpolateRelativeOffset(section.frames, frame.PositionUT, out Vector3d offset, out _))
+                    return false;
+                measure.HasRecordedOffset = true;
+                measure.RecordedOffset = offset;
+                measure.RecordedOffsetMeters = offset.magnitude;
+                if (!StationLive)
+                {
+                    DrawnPosition = bodyFixed;
+                    return true;
+                }
+                DrawnPosition = LoopStationAnchor.BlendPosition(bodyFixed, LiveStationPosition + offset, frame.Weight);
+                measure.StationLive = true;
+                measure.RelativeToStation = DrawnPosition - LiveStationPosition;
+                measure.DistanceMeters = measure.RelativeToStation.magnitude;
+                return true;
             }
             public bool TryMeasureStation(uint stationPid, string stationGuid, GhostPlaybackState state, out StationApproachMeasure measure)
             {
@@ -444,7 +473,7 @@ namespace Parsek.Tests
 
         private static void StationApproachRuntimeAssert(GhostPlaybackEngine engine)
         {
-            Assert.True(engine.StationApproachRuntimeForTesting.TryGetValue(0, out GhostPlaybackEngine.StationApproachRuntime rt));
+            Assert.True(engine.StationApproachRuntimeForTesting.TryGetValue("carrier", out GhostPlaybackEngine.StationApproachRuntime rt));
             Assert.True(rt.DockLogged);
             Assert.Equal(0L, rt.Cycle);
         }

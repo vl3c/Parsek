@@ -33,9 +33,21 @@ namespace Parsek
             GhostPlaybackLogic.UnitMemberRenderDecision decision, double spanLoopUT, double memberEndUT,
             bool hiddenForDescentHandoff, long unitCycle, IReadOnlyList<IPlaybackTrajectory> trajectories)
         {
+            // The station approach rule (looped station dock step 5): a member it hides is over for
+            // the watch now (the carrier docked early), and a later row of the vessel that it hides
+            // (the merged ship and station while the live station exists) does not go on.
+            bool hiddenByStation = IsUnitMemberHiddenByStationApproach(unit, i, ctx.currentUT, spanLoopUT);
             bool laterRow = GhostPlaybackLogic.HasLaterSameVesselRow(unit, trajectories, i, memberEndUT);
+            if (laterRow && unit.StationApproach != null)
+            {
+                GhostPlaybackLogic.LoopUnit u = unit;
+                double nowUT = ctx.currentUT;
+                double loopUT = spanLoopUT;
+                laterRow = GhostPlaybackLogic.HasLaterSameVesselRow(unit, trajectories, i, memberEndUT,
+                    idx => IsUnitMemberHiddenByStationApproach(u, idx, nowUT, loopUT));
+            }
             bool lineOver = GhostPlaybackLogic.IsWatchedUnitLineOver(
-                decision, hiddenForDescentHandoff, spanLoopUT, memberEndUT, laterRow);
+                decision, hiddenForDescentHandoff, spanLoopUT, memberEndUT, laterRow, hiddenByStation);
             bool handoffPending = lastUnitSelection.TryGetValue(unit.OwnerIndex, out var sel) && sel.handoffFrom == i;
             bool watchHolding = ctx.protectedLoopCycleIndex == WatchHoldCycleIndex;
             bool known = unitLineEndHolds.TryGetValue(i, out UnitLineEndHold hold);
@@ -66,7 +78,24 @@ namespace Parsek
         {
             bool anchorUnresolved = true;
             Vector3 anchor = Vector3.zero;
-            if (state != null && state.ghost != null)
+            bool atStationDock = IsWatchedLineEndAtStationDock(unit, i, ctx.currentUT, spanLoopUT);
+            if (atStationDock)
+            {
+                // The ship docked with the live station and disappears (owner decision Q4): the
+                // camera holds where it was last drawn, at the port, and the ghost is not redrawn
+                // at the recorded dock spot.
+                if (state != null && state.ghost != null && IsGhostMeshActive(state))
+                {
+                    if (ask)
+                    {
+                        anchor = ReadGhostWorldPosition(state);
+                        anchorUnresolved = false;
+                    }
+                    DeactivateGhostMesh(state);
+                    ResetGhostAppearanceTracking(state);
+                }
+            }
+            else if (state != null && state.ghost != null)
             {
                 state.anchorRetiredThisFrame = false;
                 PositionGhostAtLoopEndUT(i, traj, state, memberEndUT);
@@ -91,7 +120,7 @@ namespace Parsek
                 unit.OwnerIndex, i, traj?.RecordingId, unitCycle, traj?.TerminalStateValue, spanLoopUT,
                 memberEndUT,
                 decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail,
-                anchorUnresolved));
+                anchorUnresolved, atStationDock));
             OnLoopCameraAction?.Invoke(new CameraActionEvent
             {
                 Index = i,

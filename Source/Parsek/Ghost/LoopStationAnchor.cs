@@ -67,8 +67,9 @@ namespace Parsek
     internal interface ILoopStationLiveLookup
     {
         /// <summary>True when a live (real, not ghost) vessel has <paramref name="pid"/>;
-        /// <paramref name="liveGuid"/> is its launch guid (Vessel.id), null when unknown.</summary>
-        bool TryFindLiveVesselGuid(uint pid, out string liveGuid);
+        /// <paramref name="liveId"/> is its launch guid (Vessel.id), null when unknown. A Guid,
+        /// never a formatted string: the decision runs every carrier frame.</summary>
+        bool TryFindLiveVesselId(uint pid, out Guid? liveId);
     }
 
     /// <summary>
@@ -165,6 +166,9 @@ namespace Parsek
         internal uint StationPid;
         internal string StationGuid;
         internal int SectionIndex;
+        /// <summary>The plan's dock instant (recorded UT): a live frame past the section's end
+        /// is still drawn against the station up to here.</summary>
+        internal double DockUT;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
 
@@ -339,12 +343,14 @@ namespace Parsek
                 LeftoverSeconds = leftoverSeconds,
                 AppliedLeftoverSeconds = double.NaN,
                 SectionIndex = -1,
+                DockUT = double.NaN,
             };
             if (plan == null || double.IsNaN(loopUT))
                 return frame;
             frame.StationPid = plan.StationPid;
             frame.StationGuid = plan.StationGuid;
             frame.SectionIndex = plan.SectionIndex;
+            frame.DockUT = plan.DockUT;
 
             double a = plan.RampStartUT;
             double e = plan.MeetingUT;
@@ -423,7 +429,8 @@ namespace Parsek
         /// over the lookup.
         /// </summary>
         internal static LoopStationAnchorDecision Decide(
-            TrackSection section, uint loopAnchorVesselId, string recordedGuid, ILoopStationLiveLookup liveLookup)
+            TrackSection section, uint loopAnchorVesselId, in StationGuidKey recordedGuid,
+            ILoopStationLiveLookup liveLookup)
         {
             if (!ForeignAnchorSection.IsForeignAnchored(section, loopAnchorVesselId))
                 return LoopStationAnchorDecision.NotForeignAnchored;
@@ -432,11 +439,11 @@ namespace Parsek
 
         /// <summary>The identity half of <see cref="Decide"/>. Pure over the lookup.</summary>
         internal static LoopStationAnchorDecision DecideIdentity(
-            uint pid, string recordedGuid, ILoopStationLiveLookup liveLookup)
+            uint pid, in StationGuidKey recordedGuid, ILoopStationLiveLookup liveLookup)
         {
-            if (pid == 0u || liveLookup == null || !liveLookup.TryFindLiveVesselGuid(pid, out string liveGuid))
+            if (pid == 0u || liveLookup == null || !liveLookup.TryFindLiveVesselId(pid, out Guid? liveId))
                 return LoopStationAnchorDecision.NoLiveVessel;
-            if (!LiveIdentityMatches(recordedGuid, liveGuid))
+            if (!LiveIdentityMatches(recordedGuid, liveId))
                 return LoopStationAnchorDecision.DifferentLaunch;
             return LoopStationAnchorDecision.LiveAnchored;
         }
@@ -445,6 +452,66 @@ namespace Parsek
         /// (the standing unknown-guid rule). Pure.</summary>
         internal static bool LiveIdentityMatches(string recordedGuid, string liveGuid)
             => !VesselLaunchIdentity.GuidsConclusivelyDiffer(recordedGuid, liveGuid);
+
+        /// <summary>A recorded station guid read once for the per-frame live check: unknown
+        /// (null or blank), parsed, or kept as text when it is not a guid.</summary>
+        internal struct StationGuidKey
+        {
+            internal string Text;
+            internal bool Unknown;
+            internal bool Parsed;
+            internal Guid Value;
+        }
+
+        /// <summary>Reads <paramref name="recordedGuid"/> for <see cref="LiveIdentityMatches(in StationGuidKey, Guid?)"/>. Pure.</summary>
+        internal static StationGuidKey ParseStationGuid(string recordedGuid)
+        {
+            var key = new StationGuidKey { Text = recordedGuid };
+            string trimmed = recordedGuid?.Trim();
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                key.Unknown = true;
+                return key;
+            }
+            key.Parsed = Guid.TryParse(trimmed, out key.Value);
+            return key;
+        }
+
+        /// <summary>
+        /// <see cref="LiveIdentityMatches(string, string)"/> against a live vessel's
+        /// <c>Vessel.id</c> without formatting it: an unknown recorded or live guid matches, a parsed one
+        /// compares as a Guid (the normalized text compare of
+        /// <see cref="VesselLaunchIdentity.GuidsConclusivelyDiffer"/> is Guid equality), and text
+        /// that is no guid takes the string rule. Pure.
+        /// </summary>
+        internal static bool LiveIdentityMatches(in StationGuidKey recorded, Guid? liveGuid)
+        {
+            if (recorded.Unknown || !liveGuid.HasValue)
+                return true;
+            if (recorded.Parsed)
+                return recorded.Value == liveGuid.Value;
+            return LiveIdentityMatches(recorded.Text, liveGuid.Value.ToString());
+        }
+
+        /// <summary>
+        /// The UT the section's body-fixed shadow is sampled at for a frame drawn at
+        /// <paramref name="positionUT"/>: clamped into the shadow's recorded range, so a final
+        /// frame past the section's end (up to the dock) still draws, its weight-1 live pose then
+        /// replacing the sample. Unchanged when the shadow has under two samples. Pure.
+        /// </summary>
+        internal static double ResolveBodyFixedSampleUT(TrackSection section, double positionUT)
+        {
+            List<TrajectoryPoint> shadow = section.bodyFixedFrames;
+            if (shadow == null || shadow.Count < 2 || double.IsNaN(positionUT))
+                return positionUT;
+            double first = shadow[0].ut;
+            double last = shadow[shadow.Count - 1].ut;
+            if (positionUT > last)
+                return last;
+            if (positionUT < first)
+                return first;
+            return positionUT;
+        }
 
         /// <summary>
         /// The section's recorded anchor-local offset (metres) and rotation at

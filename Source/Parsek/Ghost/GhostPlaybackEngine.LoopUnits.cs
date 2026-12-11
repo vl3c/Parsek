@@ -581,7 +581,7 @@ namespace Parsek
             if (approachDraw)
             {
                 renderCtx.currentUT = approachFrame.PositionUT;
-                BeginStationApproachDraw(i, approachFrame);
+                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproach), approachFrame);
             }
             bool rendered;
             try
@@ -1516,6 +1516,10 @@ namespace Parsek
                         double mEnd = unit.MemberEndUT(idx, member.EndUT);
                         if (!GhostPlaybackLogic.IsLoopUTInMemberWindow(spanLoopUT, mStart, mEnd))
                             continue;
+                        // A member the station approach rule hides (after the dock while the live
+                        // station exists, or a docked-early carrier) is not drawn: not live either.
+                        if (IsUnitMemberHiddenByStationApproach(unit, idx, currentUT, spanLoopUT))
+                            continue;
 
                         bool matchesWatched = hasWatched
                             && GhostPlaybackLogic.IsSameWatchedVessel(
@@ -1545,7 +1549,8 @@ namespace Parsek
                 watchedIsRendering = GhostPlaybackLogic.IsLoopUTInMemberWindow(
                     spanLoopUT,
                     unit.MemberStartUT(watchedIndex, w.StartUT),
-                    unit.MemberEndUT(watchedIndex, w.EndUT));
+                    unit.MemberEndUT(watchedIndex, w.EndUT))
+                    && !IsUnitMemberHiddenByStationApproach(unit, watchedIndex, currentUT, spanLoopUT);
             }
 
             if (!lastUnitSelection.TryGetValue(unit.OwnerIndex, out var prev))
@@ -1636,7 +1641,7 @@ namespace Parsek
             // windows alone, and the row it picks may have no copy of the watched launch.
             int branchMemberIdx = askBranch && continuingRow == null
                 && watchedWasRendering && !watchedIsRendering
-                ? ResolveWatchedBranchMember(unit, trajectories, spanLoopUT, isInInterCycleTail, watchedIndex)
+                ? ResolveWatchedBranchMember(unit, trajectories, spanLoopUT, currentUT, isInInterCycleTail, watchedIndex)
                 : -1;
             int retargetMemberIdx = suppressWatchRetarget
                 ? -1
@@ -1712,11 +1717,12 @@ namespace Parsek
         /// <summary>
         /// The unit member the watched member's vessel went to at a dock, boarding or undock
         /// (<see cref="ResolveWatchedBranchContinuation"/>), or -1: no host, the watched index is
-        /// not this unit's, or the answer is not a member the unit clock is in.
+        /// not this unit's, or the answer is not a member the unit clock is in, or one the station
+        /// approach rule hides (the merged ship and station while the live station exists).
         /// </summary>
         private int ResolveWatchedBranchMember(
             GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<IPlaybackTrajectory> trajectories,
-            double spanLoopUT, bool isInInterCycleTail, int watchedIndex)
+            double spanLoopUT, double currentUT, bool isInInterCycleTail, int watchedIndex)
         {
             int[] members = unit.MemberIndices;
             if (ResolveWatchedBranchContinuation == null || isInInterCycleTail || members == null
@@ -1729,7 +1735,8 @@ namespace Parsek
                 && GhostPlaybackLogic.IsLoopUTInMemberWindow(
                     spanLoopUT,
                     unit.MemberStartUT(idx, trajectories[idx].StartUT),
-                    unit.MemberEndUT(idx, trajectories[idx].EndUT)));
+                    unit.MemberEndUT(idx, trajectories[idx].EndUT))
+                && !IsUnitMemberHiddenByStationApproach(unit, idx, currentUT, spanLoopUT));
         }
     }
 }

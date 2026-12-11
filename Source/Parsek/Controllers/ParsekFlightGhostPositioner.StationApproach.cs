@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -17,6 +19,8 @@ namespace Parsek
     // the saved one), and nothing snaps it when it loads: transform.rotation is read as is. Its
     // position is read in doubles from the orbit the same way stock computes it, once per call,
     // so a station far from the floating origin is not read through a coarse float transform.
+    // The identity check runs every carrier frame, so it compares the live Vessel.id with the
+    // recorded guid parsed once (LoopStationAnchor.StationGuidKey), never a formatted string.
     internal sealed partial class ParsekFlightGhostPositioner : IStationApproachPositioner, ILoopStationLiveLookup
     {
         bool IStationApproachPositioner.TryPositionStationApproach(
@@ -27,20 +31,24 @@ namespace Parsek
             measure = NewStationApproachMeasure();
             if (state == null || traj == null || section.frames == null)
                 return false;
-            // The per-section decision: only a foreign-anchored section whose station resolves
-            // live as the recorded launch is drawn against it; any other answer leaves the
-            // section's body-fixed frames (NotForeignAnchored: the ordinary chain draws it).
+            // The per-section decision (LoopStationAnchor.Decide): only a foreign-anchored section
+            // whose station resolves live as the recorded launch is drawn against it; any other
+            // answer leaves the section's body-fixed frames (NotForeignAnchored: the ordinary
+            // chain draws it).
             LoopStationAnchorDecision decision = LoopStationAnchor.Decide(
-                section, traj.LoopAnchorVesselId, frame.StationGuid, this);
+                section, traj.LoopAnchorVesselId, StationGuidKeyFor(frame.StationGuid), this);
             if (decision != LoopStationAnchorDecision.LiveAnchored)
             {
-                ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag,
-                    "section-decision-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    "section decision: member=#" + index.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                        + " section=" + sectionIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                        + " anchor pid=" + section.anchorVesselId.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                        + " decision=" + decision.ToString() + " (body-fixed frames)",
-                    5.0);
+                if (ParsekLog.IsVerboseEnabled)
+                    ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, SectionDecisionLogKey(index),
+                        new SectionDecisionLine
+                        {
+                            Index = index,
+                            SectionIndex = sectionIndex,
+                            AnchorPid = section.anchorVesselId,
+                            Decision = decision,
+                        },
+                        SectionDecisionLine.Format, 5.0);
                 if (decision == LoopStationAnchorDecision.NotForeignAnchored)
                     return false;
             }
@@ -49,8 +57,11 @@ namespace Parsek
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             try
             {
+                // A final frame past the section's end (up to the dock) samples the shadow at its
+                // last frame; its weight-1 live pose replaces that sample below.
                 drawn = ((IGhostPositioner)this).TryPositionFromBodyFixedPrimary(
-                    index, traj, state, frame.PositionUT, target, out _, out _);
+                    index, traj, state, LoopStationAnchor.ResolveBodyFixedSampleUT(section, frame.PositionUT),
+                    target, out _, out _);
             }
             finally
             {
@@ -75,11 +86,65 @@ namespace Parsek
         }
 
         bool IStationApproachPositioner.IsStationLive(uint stationPid, string stationGuid)
-            => LoopStationAnchor.DecideIdentity(stationPid, stationGuid, this)
-                == LoopStationAnchorDecision.LiveAnchored;
+            => DecideStationIdentity(stationPid, stationGuid) == LoopStationAnchorDecision.LiveAnchored;
 
-        bool ILoopStationLiveLookup.TryFindLiveVesselGuid(uint pid, out string liveGuid)
-            => TryFindLiveVesselGuidCore(pid, out liveGuid);
+        private struct SectionDecisionLine
+        {
+            internal int Index;
+            internal int SectionIndex;
+            internal uint AnchorPid;
+            internal LoopStationAnchorDecision Decision;
+
+            internal static readonly Func<SectionDecisionLine, string> Format = s =>
+                "section decision: member=#" + s.Index.ToString(CultureInfo.InvariantCulture)
+                    + " section=" + s.SectionIndex.ToString(CultureInfo.InvariantCulture)
+                    + " anchor pid=" + s.AnchorPid.ToString(CultureInfo.InvariantCulture)
+                    + " decision=" + s.Decision.ToString() + " (body-fixed frames)";
+        }
+
+        private string SectionDecisionLogKey(int index)
+        {
+            if (!stationSectionDecisionLogKeys.TryGetValue(index, out string key))
+            {
+                key = ParsekLog.ComposeKey(LoopStationAnchor.Tag,
+                    "section-decision-" + index.ToString(CultureInfo.InvariantCulture));
+                stationSectionDecisionLogKeys[index] = key;
+            }
+            return key;
+        }
+
+        /// <summary>The recorded station guid, parsed once per distinct value.</summary>
+        private LoopStationAnchor.StationGuidKey StationGuidKeyFor(string stationGuid)
+        {
+            if (!haveStationGuidKey || !string.Equals(stationGuidKeySource, stationGuid, StringComparison.Ordinal))
+            {
+                stationGuidKey = LoopStationAnchor.ParseStationGuid(stationGuid);
+                stationGuidKeySource = stationGuid;
+                haveStationGuidKey = true;
+            }
+            return stationGuidKey;
+        }
+
+        /// <summary><see cref="LoopStationAnchor.DecideIdentity"/> against the live vessels, with
+        /// the guid compared as a Guid.</summary>
+        private LoopStationAnchorDecision DecideStationIdentity(uint stationPid, string stationGuid)
+            => LoopStationAnchor.DecideIdentity(stationPid, StationGuidKeyFor(stationGuid), this);
+
+        bool ILoopStationLiveLookup.TryFindLiveVesselId(uint pid, out Guid? liveId)
+            => TryFindLiveVesselIdCore(pid, out liveId);
+
+        // NoInlining: FindVesselByPid reads FlightGlobals, whose failing initializer mono runs at
+        // the JIT of the calling method.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool TryFindLiveVesselIdCore(uint pid, out Guid? liveId)
+        {
+            liveId = null;
+            Vessel v = FlightRecorder.FindVesselByPid(pid);
+            if (v == null)
+                return false;
+            liveId = v.id;
+            return true;
+        }
 
         private static StationApproachMeasure NewStationApproachMeasure()
             => new StationApproachMeasure
@@ -88,17 +153,6 @@ namespace Parsek
                 RecordedOffsetMeters = double.NaN,
                 HandOverGapMeters = double.NaN,
             };
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryFindLiveVesselGuidCore(uint pid, out string liveGuid)
-        {
-            liveGuid = null;
-            Vessel v = FlightRecorder.FindVesselByPid(pid);
-            if (v == null)
-                return false;
-            liveGuid = v.id.ToString();
-            return true;
-        }
 
         /// <summary>
         /// The live station's world pose when its identity resolves (pid plus the recorded guid,
@@ -115,7 +169,7 @@ namespace Parsek
             if (stationPid == 0u)
                 return false;
             Vessel v = FlightRecorder.FindVesselByPid(stationPid);
-            if (v == null || !LoopStationAnchor.LiveIdentityMatches(stationGuid, v.id.ToString()))
+            if (v == null || !LoopStationAnchor.LiveIdentityMatches(StationGuidKeyFor(stationGuid), v.id))
                 return false;
             Transform t = v.transform;
             if (t == null)

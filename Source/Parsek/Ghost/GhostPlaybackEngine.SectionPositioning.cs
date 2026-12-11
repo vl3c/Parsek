@@ -265,6 +265,21 @@ namespace Parsek
                 return true;
             }
 
+            // A station-locked loop's docking ship on a hand-over or final frame: drawn against the
+            // live station (looped station dock step 5), from its approach section's start to the
+            // dock, also past the section's end (a section may end up to 1 s before the dock).
+            if (!parentAnchored
+                && stationApproachDrawActive
+                && stationApproachDrawIndex == index
+                && TryResolveStationApproachTarget(
+                    traj, stationApproachDrawFrame, playbackUT, stationApproachDrawStationLost,
+                    out RelativeSectionPlaybackTarget approachTarget)
+                && TryPositionStationApproachSection(index, traj, state, approachTarget))
+            {
+                usedBodyFixedPrimary = true;
+                return true;
+            }
+
             if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target))
                 return false;
 
@@ -276,16 +291,6 @@ namespace Parsek
                     state,
                     playbackUT,
                     "relative-section-direct"))
-            {
-                usedBodyFixedPrimary = true;
-                return true;
-            }
-            // A station-locked loop's docking ship inside its approach section, on a hand-over
-            // or final frame: drawn against the live station (looped station dock step 5).
-            if (!parentAnchored
-                && stationApproachDrawActive
-                && IsForeignAnchoredRelativeDraw(traj, target.Section)
-                && TryPositionStationApproachSection(index, traj, state, target))
             {
                 usedBodyFixedPrimary = true;
                 return true;

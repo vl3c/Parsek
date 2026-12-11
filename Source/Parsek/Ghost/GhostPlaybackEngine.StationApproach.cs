@@ -10,11 +10,17 @@ namespace Parsek
     // inside its foreign-anchored section, blended onto the live station (hand-over) and held on
     // it to the dock (final); the members after the dock stay undrawn while the live station
     // exists. A unit with no StationApproach plan never reaches any of this.
+    // The watch hand-off and the end of a watched line read the same hide
+    // (IsUnitMemberHiddenByStationApproach): a member the rule hides is not live for the camera,
+    // so a watch on the docking ship ends at the dock and takes the ordinary end hold.
     internal partial class GhostPlaybackEngine
     {
-        /// <summary>Per carrier member: the stretch and measures of the cycle being drawn.</summary>
+        /// <summary>Per carrier recording: the stretch and measures of the cycle being drawn.</summary>
         internal sealed class StationApproachRuntime
         {
+            /// <summary>The composed rate-limit key of the carrier's frame line (built once).</summary>
+            internal string FrameLogKey;
+            internal int FrameLogIndex = -1;
             internal long Cycle = long.MinValue;
             internal StationApproachStretch Stretch = StationApproachStretch.None;
             internal bool StationLost;
@@ -55,8 +61,15 @@ namespace Parsek
             }
         }
 
-        private readonly Dictionary<int, StationApproachRuntime> stationApproachRuntime =
-            new Dictionary<int, StationApproachRuntime>();
+        // Keyed by the carrier's recording id, never by its committed index, so an insert or a
+        // removal in the committed list (which shifts every index above it) cannot hand one
+        // recording's cycle state (a lost station, the dock line) to another.
+        private readonly Dictionary<string, StationApproachRuntime> stationApproachRuntime =
+            new Dictionary<string, StationApproachRuntime>(StringComparer.Ordinal);
+
+        // The composed rate-limit keys of the after-dock hide line, one per member index, built
+        // once so a hidden member's per-frame call allocates nothing.
+        private readonly Dictionary<int, string> afterDockHideLogKeys = new Dictionary<int, string>();
 
         // Set only around the carrier's (6) render call: the frame the relative-section dispatch
         // routes to the station approach positioner, and what that positioner measured.
@@ -65,6 +78,7 @@ namespace Parsek
         private LoopStationApproachFrame stationApproachDrawFrame;
         private bool stationApproachDrawMeasured;
         private StationApproachMeasure stationApproachDrawMeasure;
+        private bool stationApproachDrawStationLost;
 
         // One live-station read per frame for the after-dock hide (keyed on the raw frame UT).
         private double stationLiveCacheUT = double.NaN;
@@ -72,7 +86,7 @@ namespace Parsek
         private string stationLiveCacheGuid;
         private bool stationLiveCacheValue;
 
-        internal IReadOnlyDictionary<int, StationApproachRuntime> StationApproachRuntimeForTesting
+        internal IReadOnlyDictionary<string, StationApproachRuntime> StationApproachRuntimeForTesting
             => stationApproachRuntime;
 
         private void ResetStationApproachRuntime()
@@ -81,7 +95,57 @@ namespace Parsek
             stationApproachDrawActive = false;
             stationApproachDrawIndex = -1;
             stationApproachDrawMeasured = false;
+            stationApproachDrawStationLost = false;
             stationLiveCacheUT = double.NaN;
+        }
+
+        /// <summary>The runtime key of a carrier: its recording id (the plan's when the
+        /// trajectory names none).</summary>
+        private static string StationApproachKey(IPlaybackTrajectory traj, LoopStationApproachPlan plan)
+            => traj?.RecordingId ?? plan?.CarrierRecordingId ?? string.Empty;
+
+        /// <summary>
+        /// True when the station approach rule hides member <paramref name="memberIndex"/> of
+        /// <paramref name="unit"/> this frame, whatever its window says: a member after the dock
+        /// while the live station exists, or the carrier of a timing-only plan whose skewed clock
+        /// reached the dock while the live station exists (it docked early and is hidden for the
+        /// rest of its window). The watch
+        /// hand-off and the end of a watched line read it, so the camera never moves to (or waits
+        /// on) a member that is not drawn. False on a unit with no plan and on an overlapping unit
+        /// (its members never take the approach). Reads the live station once per frame.
+        /// </summary>
+        internal bool IsUnitMemberHiddenByStationApproach(
+            in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT)
+        {
+            LoopStationApproachPlan plan = unit.StationApproach;
+            if (plan == null || memberIndex < 0 || GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                return false;
+            if (memberIndex == plan.CarrierIndex)
+                return plan.Mode == StationApproachMode.TimingOnly
+                    && ResolveStationApproachFrame(unit, memberIndex, currentUT, spanLoopUT).Stretch
+                        == StationApproachStretch.Docked
+                    && IsStationLiveThisFrame(plan, currentUT);
+            return plan.IsHiddenAfterDock(memberIndex) && IsStationLiveThisFrame(plan, currentUT);
+        }
+
+        /// <summary>
+        /// True when the watched carrier's line ends at the station dock this frame: the station
+        /// approach rule hides it (timing only, docked early), or the loop clock reached the dock
+        /// while the live station exists. Its end hold then keeps the ship undrawn (it docked and
+        /// disappears) with the camera where the ship was last drawn, instead of redrawing it at
+        /// the recorded dock spot, which the live station need not be near.
+        /// </summary>
+        internal bool IsWatchedLineEndAtStationDock(
+            in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT)
+        {
+            LoopStationApproachPlan plan = unit.StationApproach;
+            if (plan == null || memberIndex != plan.CarrierIndex || GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                return false;
+            if (IsUnitMemberHiddenByStationApproach(unit, memberIndex, currentUT, spanLoopUT))
+                return true;
+            return !double.IsNaN(plan.DockUT)
+                && spanLoopUT >= plan.DockUT - LoopTiming.BoundaryEpsilon
+                && IsStationLiveThisFrame(plan, currentUT);
         }
 
         /// <summary>
@@ -101,6 +165,7 @@ namespace Parsek
                 LeftoverSeconds = double.NaN,
                 AppliedLeftoverSeconds = double.NaN,
                 SectionIndex = -1,
+                DockUT = double.NaN,
             };
             if (plan == null || plan.CarrierIndex != memberIndex)
                 return none;
@@ -129,19 +194,24 @@ namespace Parsek
                 Stretch = StationApproachStretch.None,
                 PositionUT = spanLoopUT,
                 SectionIndex = -1,
+                DockUT = double.NaN,
             };
             if (plan == null)
                 return frame;
 
             if (i == plan.CarrierIndex)
             {
-                StationApproachRuntime rt = GetStationApproachRuntime(i);
+                StationApproachRuntime rt = GetStationApproachRuntime(StationApproachKey(traj, plan));
                 if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
                 {
                     if (rt.Cycle != unitCycle)
                         rt.ResetForCycle(unitCycle);
                     frame = ResolveStationApproachFrame(unit, i, ctx.currentUT, spanLoopUT);
-                    if (frame.Stretch == StationApproachStretch.Docked)
+                    // Docked early (timing only): hidden while the live station exists; with the
+                    // station gone the ship holds at its recorded dock spot (PositionUT = dock)
+                    // to its window end, where the members after the dock take over as recorded.
+                    if (frame.Stretch == StationApproachStretch.Docked
+                        && IsStationLiveThisFrame(plan, ctx.currentUT))
                     {
                         if (rt.Stretch != StationApproachStretch.Docked)
                             LogStationApproachTransition(i, traj, plan, rt, frame, spanLoopUT, double.NaN);
@@ -166,25 +236,55 @@ namespace Parsek
                 && IsStationLiveThisFrame(plan, ctx.currentUT))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
-                ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag,
-                    "after-dock-hide-" + i.ToString(CultureInfo.InvariantCulture),
-                    "after-dock hide: member=#" + i.ToString(CultureInfo.InvariantCulture)
-                        + " \"" + (traj?.VesselName ?? "?") + "\" cycle="
-                        + unitCycle.ToString(CultureInfo.InvariantCulture)
-                        + " loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + " station pid=" + plan.StationPid.ToString(CultureInfo.InvariantCulture)
-                        + " is live (the docked ship and the station after the dock stay undrawn)",
-                    5.0);
+                if (ParsekLog.IsVerboseEnabled)
+                    ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, AfterDockHideLogKey(i),
+                        new AfterDockHideLine
+                        {
+                            Index = i,
+                            VesselName = traj?.VesselName,
+                            Cycle = unitCycle,
+                            LoopUT = spanLoopUT,
+                            StationPid = plan.StationPid,
+                        },
+                        AfterDockHideLine.Format, 5.0);
             }
             return frame;
         }
 
-        private StationApproachRuntime GetStationApproachRuntime(int i)
+        private struct AfterDockHideLine
         {
-            if (!stationApproachRuntime.TryGetValue(i, out StationApproachRuntime rt))
+            internal int Index;
+            internal string VesselName;
+            internal long Cycle;
+            internal double LoopUT;
+            internal uint StationPid;
+
+            internal static readonly Func<AfterDockHideLine, string> Format = s =>
+                "after-dock hide: member=#" + s.Index.ToString(CultureInfo.InvariantCulture)
+                    + " \"" + (s.VesselName ?? "?") + "\" cycle="
+                    + s.Cycle.ToString(CultureInfo.InvariantCulture)
+                    + " loopUT=" + s.LoopUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + " station pid=" + s.StationPid.ToString(CultureInfo.InvariantCulture)
+                    + " is live (the docked ship and the station after the dock stay undrawn)";
+        }
+
+        private string AfterDockHideLogKey(int i)
+        {
+            if (!afterDockHideLogKeys.TryGetValue(i, out string key))
+            {
+                key = ParsekLog.ComposeKey(LoopStationAnchor.Tag,
+                    "after-dock-hide-" + i.ToString(CultureInfo.InvariantCulture));
+                afterDockHideLogKeys[i] = key;
+            }
+            return key;
+        }
+
+        private StationApproachRuntime GetStationApproachRuntime(string key)
+        {
+            if (!stationApproachRuntime.TryGetValue(key, out StationApproachRuntime rt))
             {
                 rt = new StationApproachRuntime();
-                stationApproachRuntime[i] = rt;
+                stationApproachRuntime[key] = rt;
             }
             return rt;
         }
@@ -204,14 +304,16 @@ namespace Parsek
         }
 
         /// <summary>Arms the relative-section dispatch for the carrier's render call.</summary>
-        private void BeginStationApproachDraw(int i, in LoopStationApproachFrame frame)
+        private void BeginStationApproachDraw(int i, string runtimeKey, in LoopStationApproachFrame frame)
         {
             stationApproachDrawActive = true;
             stationApproachDrawIndex = i;
             stationApproachDrawFrame = frame;
             stationApproachDrawMeasured = false;
             stationApproachDrawMeasure = default;
-            if (stationApproachRuntime.TryGetValue(i, out StationApproachRuntime rt) && rt.StationLost)
+            stationApproachDrawStationLost = runtimeKey != null
+                && stationApproachRuntime.TryGetValue(runtimeKey, out StationApproachRuntime rt) && rt.StationLost;
+            if (stationApproachDrawStationLost)
                 stationApproachDrawFrame.Weight = 0.0;
         }
 
@@ -219,7 +321,46 @@ namespace Parsek
         {
             stationApproachDrawActive = false;
             stationApproachDrawIndex = -1;
+            stationApproachDrawStationLost = false;
         }
+
+        /// <summary>
+        /// The section a hand-over or final frame of the carrier is drawn against: the plan's
+        /// approach section while <paramref name="playbackUT"/> is inside it, and also past its
+        /// end up to the dock (a section the plan builder accepted ends up to
+        /// <see cref="LoopStationAnchor.SectionReachesDockToleranceSeconds"/> before the dock; the
+        /// last recorded offset then holds the ship on the port). Past the end only while the
+        /// station was not lost this cycle (a lost station leaves those frames to the recorded
+        /// track). False for any other frame. Pure.
+        /// </summary>
+        internal static bool TryResolveStationApproachTarget(
+            IPlaybackTrajectory traj, in LoopStationApproachFrame frame, double playbackUT, bool stationLost,
+            out RelativeSectionPlaybackTarget target)
+        {
+            target = default;
+            if (!frame.IsLiveStretch || traj?.TrackSections == null || double.IsNaN(playbackUT)
+                || frame.SectionIndex < 0 || frame.SectionIndex >= traj.TrackSections.Count)
+                return false;
+            TrackSection section = traj.TrackSections[frame.SectionIndex];
+            if (section.referenceFrame != ReferenceFrame.Relative
+                || playbackUT < section.startUT - LoopTiming.BoundaryEpsilon)
+                return false;
+            if (playbackUT > section.endUT)
+            {
+                if (stationLost || double.IsNaN(frame.DockUT)
+                    || playbackUT > frame.DockUT + LoopTiming.BoundaryEpsilon)
+                    return false;
+            }
+            target = new RelativeSectionPlaybackTarget(traj.RecordingId, frame.SectionIndex, section);
+            return true;
+        }
+
+        /// <summary>True when the carrier's render call is armed and its drawn UT belongs to the
+        /// station approach (so the orbit-tail dispatch must not take it).</summary>
+        private bool IsStationApproachDrawAt(int index, IPlaybackTrajectory traj, double playbackUT)
+            => stationApproachDrawActive && stationApproachDrawIndex == index
+                && TryResolveStationApproachTarget(
+                    traj, stationApproachDrawFrame, playbackUT, stationApproachDrawStationLost, out _);
 
         /// <summary>
         /// The relative-section dispatch's station approach route: a hand-over or final frame of
@@ -233,7 +374,8 @@ namespace Parsek
         {
             if (!stationApproachDrawActive || stationApproachDrawIndex != index
                 || !stationApproachDrawFrame.IsLiveStretch
-                || target.SectionIndex != stationApproachDrawFrame.SectionIndex)
+                || target.SectionIndex != stationApproachDrawFrame.SectionIndex
+                || !IsForeignAnchoredRelativeDraw(traj, target.Section))
                 return false;
             var sap = positioner as IStationApproachPositioner;
             if (sap == null)
@@ -258,7 +400,8 @@ namespace Parsek
             double spanLoopUT, in LoopStationApproachFrame frame, GhostPlaybackState state)
         {
             LoopStationApproachPlan plan = unit.StationApproach;
-            if (plan == null || !stationApproachRuntime.TryGetValue(i, out StationApproachRuntime rt))
+            if (plan == null
+                || !stationApproachRuntime.TryGetValue(StationApproachKey(traj, plan), out StationApproachRuntime rt))
                 return;
 
             bool measured = false;
@@ -343,18 +486,53 @@ namespace Parsek
                 rt.Stretch = frame.Stretch;
             }
 
-            ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag,
-                "frame-" + i.ToString(CultureInfo.InvariantCulture),
-                "frame member=#" + i.ToString(CultureInfo.InvariantCulture)
-                    + " stretch=" + frame.Stretch.ToString()
-                    + " loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
-                    + " positionUT=" + frame.PositionUT.ToString("F2", CultureInfo.InvariantCulture)
-                    + " skew=" + frame.SkewSeconds.ToString("F3", CultureInfo.InvariantCulture)
-                    + " weight=" + frame.Weight.ToString("F3", CultureInfo.InvariantCulture)
-                    + " distance=" + FormatMeters(measured && measure.StationLive ? measure.DistanceMeters : double.NaN)
-                    + " handOverGap=" + FormatMeters(measured ? measure.HandOverGapMeters : double.NaN)
-                    + (rt.StationLost ? " stationLost" : ""),
-                2.0);
+            if (ParsekLog.IsVerboseEnabled)
+            {
+                if (rt.FrameLogKey == null || rt.FrameLogIndex != i)
+                {
+                    rt.FrameLogKey = ParsekLog.ComposeKey(LoopStationAnchor.Tag,
+                        "frame-" + i.ToString(CultureInfo.InvariantCulture));
+                    rt.FrameLogIndex = i;
+                }
+                ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, rt.FrameLogKey,
+                    new FrameLine
+                    {
+                        Index = i,
+                        Stretch = frame.Stretch,
+                        LoopUT = spanLoopUT,
+                        PositionUT = frame.PositionUT,
+                        Skew = frame.SkewSeconds,
+                        Weight = frame.Weight,
+                        Distance = measured && measure.StationLive ? measure.DistanceMeters : double.NaN,
+                        HandOverGap = measured ? measure.HandOverGapMeters : double.NaN,
+                        StationLost = rt.StationLost,
+                    },
+                    FrameLine.Format, 2.0);
+            }
+        }
+
+        private struct FrameLine
+        {
+            internal int Index;
+            internal StationApproachStretch Stretch;
+            internal double LoopUT;
+            internal double PositionUT;
+            internal double Skew;
+            internal double Weight;
+            internal double Distance;
+            internal double HandOverGap;
+            internal bool StationLost;
+
+            internal static readonly Func<FrameLine, string> Format = s =>
+                "frame member=#" + s.Index.ToString(CultureInfo.InvariantCulture)
+                    + " stretch=" + s.Stretch.ToString()
+                    + " loopUT=" + s.LoopUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + " positionUT=" + s.PositionUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + " skew=" + s.Skew.ToString("F3", CultureInfo.InvariantCulture)
+                    + " weight=" + s.Weight.ToString("F3", CultureInfo.InvariantCulture)
+                    + " distance=" + FormatMeters(s.Distance)
+                    + " handOverGap=" + FormatMeters(s.HandOverGap)
+                    + (s.StationLost ? " stationLost" : "");
         }
 
         private static void LogStationApproachTransition(
@@ -406,6 +584,35 @@ namespace Parsek
                     + " applied=" + FormatSeconds(rt.LastAppliedLeftoverSeconds)
                     + " skewAtEnd=" + rt.LastSkewSeconds.ToString("F3", ic)
                     + (rt.StationLost ? " stationLost" : ""));
+        }
+
+        /// <summary>
+        /// The carrier's station approach steps of <see cref="UpdateUnitMemberPlayback"/> around a
+        /// render, with the relative-section dispatch standing in for the whole render (no ghost
+        /// build headless): the frame and the before-hide step (2d), the armed dispatch at the
+        /// frame's drawn UT, then the after-render observation. True when the dispatch drew the
+        /// frame (a false live frame is left to the recorded track). Tests only.
+        /// </summary>
+        internal bool DrawStationApproachCarrierForTesting(
+            int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
+            long unitCycle, double spanLoopUT, GhostPlaybackState state, out LoopStationApproachFrame frame)
+        {
+            var decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+            frame = ApplyStationApproachBeforeHide(i, traj, unit, ctx, unitCycle, spanLoopUT, ref decision);
+            if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || !frame.IsActive)
+                return false;
+            bool drawn;
+            BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproach), frame);
+            try
+            {
+                drawn = TryPositionRelativeSectionAtPlaybackUT(i, traj, state, frame.PositionUT, true, out _);
+            }
+            finally
+            {
+                EndStationApproachDraw();
+            }
+            ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, frame, state);
+            return drawn;
         }
 
         private static string FormatMeters(double v)

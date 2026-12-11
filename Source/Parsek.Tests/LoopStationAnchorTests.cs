@@ -31,10 +31,15 @@ namespace Parsek.Tests
         {
             public readonly Dictionary<uint, string> Live = new Dictionary<uint, string>();
             public int Calls;
-            public bool TryFindLiveVesselGuid(uint pid, out string liveGuid)
+            public bool TryFindLiveVesselId(uint pid, out Guid? liveId)
             {
                 Calls++;
-                return Live.TryGetValue(pid, out liveGuid);
+                liveId = null;
+                if (!Live.TryGetValue(pid, out string liveGuid))
+                    return false;
+                if (liveGuid != null)
+                    liveId = new Guid(liveGuid);
+                return true;
             }
         }
 
@@ -43,7 +48,9 @@ namespace Parsek.Tests
         private static LoopStationAnchorDecision Decide(TrackSection section, Recording rec, ILoopStationLiveLookup lookup)
             => LoopStationAnchor.Decide(section,
                 rec != null ? rec.LoopAnchorVesselId : 0u,
-                rec != null ? ForeignAnchorList.FindGuid(rec.ForeignAnchors, section.anchorVesselId, section.startUT) : null,
+                LoopStationAnchor.ParseStationGuid(rec != null
+                    ? ForeignAnchorList.FindGuid(rec.ForeignAnchors, section.anchorVesselId, section.startUT)
+                    : null),
                 lookup);
 
         private static double SmoothstepSlope(double x)
@@ -540,7 +547,7 @@ namespace Parsek.Tests
             Quaternion blended = LoopStationAnchor.BlendRotation(bfRot, new Quaternion(0f, 0f, 0f, 1f), 0.0);
             Assert.True(blended.x == bfRot.x && blended.y == bfRot.y && blended.z == bfRot.z && blended.w == bfRot.w);
             Assert.Equal(LoopStationAnchorDecision.NoLiveVessel,
-                LoopStationAnchor.DecideIdentity(StationPid, StationGuid, new Lookup()));
+                LoopStationAnchor.DecideIdentity(StationPid, LoopStationAnchor.ParseStationGuid(StationGuid), new Lookup()));
         }
 
         [Fact]

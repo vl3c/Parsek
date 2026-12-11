@@ -416,7 +416,9 @@ namespace Parsek
                 bool authoredGapHasShadow =
                     AuthoredFrameGapHasShadowCoverage(traj, visiblePlaybackUT);
                 bool orbitTailPlayback =
-                    !authoredGapHasShadow && ShouldUseOrbitTailPlayback(traj, visiblePlaybackUT);
+                    !authoredGapHasShadow
+                    && !IsStationApproachDrawAt(i, traj, visiblePlaybackUT)
+                    && ShouldUseOrbitTailPlayback(traj, visiblePlaybackUT);
 
                 if (hasInterpolatedPoints)
                 {

@@ -42,7 +42,7 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    the live station is elsewhere. This is the rendezvous twin of the Mun desync. The fix is
    todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
    station's pass, step 3 times the launches to the live station, section 5.5, and step 5
-   draws the approach and dock against the live station, section 5.6; see also
+   draws the approach and dock against the live station, section 5.7; see also
    WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 2. **Recorded phasing loiters poison the loop.** A recorded LKO resupply that loitered ~100
    parking revs before rendezvous (the player's own phase-matching) replays all ~100 revs
@@ -167,7 +167,7 @@ live station. The bullets below are the intended contract, which that todo build
   live station sits elsewhere - worse than hiding.
 - Revisit only if playtest shows missing finals that matter (then as its own decision).
 
-Step 5 (section 5.6) leaves `LoopAnchorVesselId` and this path untouched. It adds a second,
+Step 5 (section 5.7) leaves `LoopAnchorVesselId` and this path untouched. It adds a second,
 narrower live anchor: for the carrier of a station-locked mission unit only, each Relative
 section is decided on its own (`LoopStationAnchor.Decide`: a section anchored to the locked
 station's pid, guid-matched when both guids are known, draws against the live station; any
@@ -491,11 +491,17 @@ section records only how it hangs off the station lock.
   committed before step 4, owner decision: old recordings get timing only) or when the
   guids show a different launch of the station. No plan for a unit with no station lock.
 - **Skew.** The carrier's playback clock is skewed by up to 0.05 s per second (the
-  schedule's admissible rate, `MissionPeriodicity.MaxApproachSkewRate`) across a lead
-  stretch of about 20 s before the approach, so the ghost arrives at the live station's
-  phase; what the rate cannot absorb is left to the hand-over blend.
+  schedule's admissible rate, `MissionPeriodicity.MaxApproachSkewRate`) across the lead
+  stretch before the approach (the station lock's lead stretch, at most one station
+  period, started no earlier than the carrier's window), so the ghost arrives at the live
+  station's phase; what the rate cannot absorb is left to the hand-over blend.
 - **End.** At the dock the looped ship disappears; the members after the dock are hidden
   while the live station exists and drawn as before when it does not (owner decision).
+  A timing-only ship that reaches the dock early is hidden there only while the live
+  station exists. A watch on the docking ship ends at the dock: a member the rule hides
+  is not live for the watch hand-off or the end of the watched line, so the camera takes
+  the ordinary end hold (the ship undrawn, the camera where it was last drawn) and the
+  watch's post-hold step, instead of moving to a hidden merged ship.
 - **Station lost.** A station that vanishes mid-cycle ends the live drawing for that cycle
   (`station lost mid-cycle:`) and the body-fixed shadow takes over.
 

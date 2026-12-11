@@ -11,9 +11,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | lanes | 812 |
 | tier daily | 38 |
 | tier nightly | 333 |
-| tier operator | 435 |
+| tier operator | 436 |
 | tier longhaul | 5 |
-| tier (other) | 1 |
 | profile stock-minimal | 729 |
 | profile stock-tree | 61 |
 | profile modded-compat | 12 |
@@ -101,7 +100,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 1 | - | - | 1 | - | - | 1 |
 | LS | 2 | - | 2 | - | - | - | 2 |
-| LSD | 3 | - | - | 2 | - | - | - |
+| LSD | 3 | - | - | 3 | - | - | - |
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 2 | - | - | 2 | - | - | 2 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
@@ -1728,7 +1727,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | FLOWN 2026-12-10_2330, RED ON THE SPEC ONLY |
-| LSD-1-looped-dock-live-station | pending-fixture | bdock-relative-recorded | seam | - | warp | - | AUTHORED 2026-12-11, NEVER FLOWN, AHEAD O... |
+| LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | AUTHORED 2026-12-11, RE-PINNED ON ITS COM... |
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | AUTHORED 2026-12-11, NEVER FLOWN |
 
 ### LT (5)
