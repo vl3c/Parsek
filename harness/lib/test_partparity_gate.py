@@ -1313,13 +1313,17 @@ class PageStateTests(unittest.TestCase):
             entries, errors = pp.parse_accepted(tomllib.load(fh))
         self.assertEqual([], errors)
         self.assertEqual([], [e.label() for e in entries if e.kind not in pp.ACCEPTED_KINDS])
-        # Only a todo that records the ruling may back ``ruled``; the lamps have none by name.
+        # Only a todo that records the ruling may back ``ruled`` (the RCS pair: owner rulings
+        # 2026-12-11); the lamps have none by name.
         ruled = {e.todo for e in entries if e.kind == pp.KIND_RULED}
-        self.assertEqual({"GHOST-PARITY-RESIDUALS-2026-11-22"}, ruled)
+        self.assertEqual({"GHOST-PARITY-RESIDUALS-2026-11-22", "RCS-PER-NOZZLE-RECORDING",
+                          "GHOST-RCS-ANGLED-PUFF-DIRECTION",
+                          "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"}, ruled)
         by_todo = {e.todo: e.kind for e in entries}
         # Waterfall's own shared template order, not the ghost's (todo closed 2026-12-09).
         self.assertEqual("accepted", by_todo["GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT"])
-        self.assertEqual("defect", by_todo["PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"])
+        # Owner ruling 2026-12-11: the four colour residuals are cosmetic.
+        self.assertEqual("ruled", by_todo["PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"])
 
     def test_the_sweep_carries_its_states_and_the_summary_counts_them(self):
         doc = self._fail()

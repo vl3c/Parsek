@@ -173,6 +173,7 @@ VIEW_FIELDS: Tuple[str, ...] = (
 STATE_FLAG_FILTER_KINDS: Tuple[str, ...] = (
     pp.FLAG_STATE_NOT_MODELLED_PREFIX.rstrip(":"), pp.FLAG_STATE_NOT_RECORDED,
     pp.FLAG_START_POSE_NOT_FIRST_FRAME, pp.FLAG_STATE_INVISIBLE,
+    pp.FLAG_LIGHT_NOT_SHOWN_PREFIX.rstrip(":"),
 )
 ROUTES: Tuple[str, ...] = (pp.ROUTE_EVENT, pp.ROUTE_START)
 # The FX families and states come after P6's (design E.7); ``light`` / ``lit`` are both.
@@ -378,6 +379,10 @@ _REASON_RES: Tuple[Tuple["re.Pattern[str]", Callable[["re.Match[str]"], str]], .
         re.escape(pp.FLAG_FX_WEAK_CORE), pp.ROUTE_EVENT, pp.ROUTE_START)),
      lambda m: "%s route: weak %s core in %s (real %s px, ghost %s px)" % (
          m.group(1), m.group(3), m.group(2), m.group(4), m.group(5))),
+    (re.compile(r"^%s$" % re.escape(pp.REASON_SUN_TRACKER_RESIDUAL)),
+     lambda m: "sun tracker turned within its measured residual (picture not judged)"),
+    (re.compile(r"^%s$" % re.escape(pp.REASON_SPIN_PHASE)),
+     lambda m: "spinning loop caught at another phase (picture not judged)"),
     (re.compile(r"^%s:no-views$" % pp.ROUTE_START),
      lambda m: "start route not measured (a view has no start block)"),
     (re.compile(r"^(%s|%s):(.+)$" % (pp.ROUTE_EVENT, pp.ROUTE_START)),
@@ -389,6 +394,9 @@ _REASON_RES: Tuple[Tuple["re.Pattern[str]", Callable[["re.Match[str]"], str]], .
      lambda m: "state not recorded: the press reached the state but no part event was polled"),
     (re.compile(r"^flag:%s$" % re.escape(pp.FLAG_START_POSE_NOT_FIRST_FRAME)),
      lambda m: "start route not at its pose on the first frame"),
+    (re.compile(r"^flag:%s(%s|%s)$" % (re.escape(pp.FLAG_LIGHT_NOT_SHOWN_PREFIX),
+                                        pp.ROUTE_EVENT, pp.ROUTE_START)),
+     lambda m: "stock shows no light here, so the %s route's no-info is not applicable" % m.group(1)),
     (re.compile(r"^flag:(.*)$"), lambda m: "flag %s" % m.group(1)),
     (re.compile(r"^press-proof: ?(.*)$"),
      lambda m: "press proof contradicts the setup status: %s" % m.group(1)),
@@ -616,7 +624,8 @@ def fx_entry_row(case_id: str, entry: Dict, judged: Optional["pp.FxEntryVerdict"
     out = {"route": route, "view": view, "layer": layer,
            "regKey": fx_reg_key(case_id, route, view, layer),
            "verdict": None if judged is None else judged.verdict,
-           "reference": reference or (judged is not None and judged.reference),
+           "reference": reference or (judged is not None and (judged.reference or judged.unjudged)),
+           "unjudged": judged is not None and judged.unjudged,
            "reasons": [] if judged is None else judged.to_dict()["reasons"],
            "trigger": "" if judged is None else "; ".join(
                fx_measure_phrase(layer, f.reason) for f in judged.findings),
@@ -3053,7 +3062,7 @@ dialog .tile { cursor: default; }
   function fxRows(c, zoom) { return c.kind === "control" ? FX_CTL_ROWS : (zoom ? FX_PART_ROWS.concat([FX_ZOOM_ROW]) : FX_PART_ROWS); }
   function ratioText(x) { return Object.keys(x).filter(function (k) { return x[k] !== null && x[k] !== undefined; }).map(function (k) { return k + " " + fmt(x[k], 2); }).join(", ") || "length, width and brightness not measured"; }
   function ratios(x) { return ratioText({length: x.lengthRatio, width: x.widthRatio, brightness: x.brightnessRatio}); }
-  function fxVerdict(e) { return e.reference ? el("span", {cls: "vc reference", text: "would be " + e.verdict, title: "reference only, not judged"}) : vchip(e.verdict, e.reasons.map(function (r) { return r.level + " " + r.reason + (r.capped ? " (a fail, capped: did not converge)" : ""); }).join("\n") || ({skipped: "both cores are weak: only presence was judged", empty: "neither side draws anything here"}[e.verdict] || null)); }
+  function fxVerdict(e) { return e.reference ? el("span", {cls: "vc reference", text: "would be " + e.verdict, title: e.unjudged ? "orbit smoke both sides draw: measured, not judged" : "reference only, not judged"}) : vchip(e.verdict, e.reasons.map(function (r) { return r.level + " " + r.reason + (r.capped ? " (a fail, capped: did not converge)" : ""); }).join("\n") || ({skipped: "both cores are weak: only presence was judged", empty: "neither side draws anything here"}[e.verdict] || null)); }
   function fxLine(c, name, e) {
     if (!e) return el("div", {cls: "note", text: name + ": not measured"});
     var x = e.compare, rcs = c.fx.family === "rcs";

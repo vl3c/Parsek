@@ -91,6 +91,9 @@ namespace Parsek
         // start seeds: a chute event at or before it shows the stage's end, a later one grows
         // (GhostPlaybackLogic.CanopyGrowth.cs). Set by ApplyPartEvents; NaN: every event grows.
         internal double parachuteGrowthFloorUT = double.NaN;
+        // True once a part-event walk applied a parachute event to this ghost; a walk that
+        // starts over then re-stows the chutes first (GhostPlaybackLogic.ApplyPartEvents).
+        internal bool parachuteEventsApplied;
         public Dictionary<uint, JettisonGhostInfo> jettisonInfos;
         public Dictionary<ulong, EngineGhostInfo> engineInfos; // key = EncodeEngineKey(pid, moduleIndex)
         public Dictionary<ulong, RcsGhostInfo> rcsInfos;   // separate from engineInfos — keys can overlap for same part

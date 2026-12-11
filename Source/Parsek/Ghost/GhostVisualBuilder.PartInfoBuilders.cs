@@ -359,6 +359,12 @@ namespace Parsek
                 parachuteInfo.stowedCanopyPos = ghostCanopy.localPosition;
                 parachuteInfo.stowedCanopyRot = ghostCanopy.localRotation;
 
+                // Stock ModuleParachute.OnStart (and ModuleEvaChute's) deactivates the canopy
+                // GameObject of a stowed chute; only a deploy activates it. The zero scale alone
+                // left the ghost's canopy renderers active and enabled where the real part's are not.
+                GhostPlaybackLogic.SetGhostCanopyActive(parachuteInfo,
+                    GhostPlaybackLogic.StowedCanopyActive, "build-stowed");
+
                 // EVA canopies take the fixed overhead override above, so their bone rig is
                 // left alone.
                 if (!partName.StartsWith("kerbalEVA"))

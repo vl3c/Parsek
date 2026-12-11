@@ -245,6 +245,15 @@ class TriggerTests(unittest.TestCase):
                          ppv.reason_phrase("skin-not-modelled:b9"))
         self.assertEqual("something-new", ppv.reason_phrase("something-new"))
 
+    def test_the_noise_cap_phrases(self):
+        self.assertEqual("event route: sun tracker turned within its measured residual (picture not judged)",
+                         ppv.reason_phrase("event:" + pp.REASON_SUN_TRACKER_RESIDUAL))
+        self.assertEqual("start route: spinning loop caught at another phase (picture not judged)",
+                         ppv.reason_phrase("start:" + pp.REASON_SPIN_PHASE))
+        self.assertEqual("stock shows no light here, so the start route's no-info is not applicable",
+                         ppv.reason_phrase("flag:light-not-shown:start"))
+        self.assertIn("light-not-shown", ppv.STATE_FLAG_FILTER_KINDS)
+
     def test_a_views_pct_collapses_into_its_px_phrase_and_extra_phrases_count(self):
         line = ppv.trigger_line(["shape-blob-px:top=300", "shape-blob-pct:top=0.400",
                                  "color-blob-px:top=98", "missing-rendered:a",
@@ -1512,7 +1521,8 @@ class PageStateTests(_FxSetMixin, unittest.TestCase):
             for e in doc["fx"]["views"]:
                 if e["layer"] == "smoke" and e["route"] == "event":
                     for half in [e] + [e["splitHalf"][h] for h in ("even", "odd")]:
-                        half["real"]["corePx"] = 0
+                        # The real side draws no smoke at all, so the orbit smoke rule still judges it.
+                        half["real"]["corePx"] = half["real"]["envelopePx"] = 0
         self._edit(FX_BURN, flag)
         self.sweep = dict(ppv.load_sweep(self.dir), imageUrl=self.sweep["imageUrl"])
         with _tpp().owner_flagged():
@@ -1660,7 +1670,8 @@ class FxPageTests(unittest.TestCase):
         for e in docs[FX_BURN]["fx"]["views"]:
             if e["layer"] == "smoke" and e["route"] == "event":
                 for half in [e] + [e["splitHalf"][h] for h in ("even", "odd")]:
-                    half["real"]["corePx"] = 0
+                    # The real side draws no smoke at all, so the orbit smoke rule still judges it.
+                    half["real"]["corePx"] = half["real"]["envelopePx"] = 0
         docs[FX_JET]["atlas"]["rows"] = list(pp.ATLAS_ROWS_STATE_RELOADED)
         docs[FX_JET]["flags"] = [pp.FLAG_START_RELOADED_PREFIX + "1"]
         cv = pp.judge_case(docs[FX_SHORT])
@@ -1976,17 +1987,20 @@ class LegacyPagePinTests(unittest.TestCase):
     (mod parts); with that one line restored they equal the pre-M5 digests. The fx data digest
     was re-taken when the PP-7 gate read a layer drawn on neither side as `empty` (48 entry
     verdicts `pass` -> `empty`, nothing else; its DOM digest is unchanged), and again when the
-    FX warn lines moved (2026-11-28; only the `fxThresholds` echo changed)."""
+    FX warn lines moved (2026-11-28; only the `fxThresholds` echo changed). The fx data and DOM
+    digests were re-taken for the orbit smoke rule (2026-12-11): the orbit smoke entries both
+    sides draw carry `unjudged` and show their verdict dashed as a would-be one; no case
+    verdict moved."""
 
     DATA = {
         "plain": "6045cfac3b1e6a09b938060132872fc4b34c490dc9576c7f276a944ca7897e17",
         "state": "853d6b017d3e5fc37eebd85db86da1d4140b74bd91e2c33200a0430f9d036e7c",
-        "fx": "fec84ad28db6967453d1c7c7de05a8ed9bd221ca01a2417c307d034a5171422f",
+        "fx": "edb0a85614baa8d30dd095540d7505f7192e6a71c0f6fac6ec7678621c37057f",
     }
     DOM = {
         "plain": "d16f23614d48ad33642cda72af6b8b2b8920245b68bc3a4177333026eac3921b",
         "state": "e5ca49e451efbebd82d1a76e64cd99d76a65084442c1470c4e063d956a850f19",
-        "fx": "9e316dbdf1ffc1106ca4dac06a8fc521d7a579dd50cd8ebbe4705bd386b85cd6",
+        "fx": "c8c22ed6c28cf643d3b2f804580a74f37aa0dc5b51a189bfe8e9b376e50cf0bd",
     }
 
     def test_legacy_data_and_dom_are_unchanged(self):
