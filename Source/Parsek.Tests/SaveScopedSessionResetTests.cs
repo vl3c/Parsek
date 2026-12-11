@@ -493,6 +493,9 @@ namespace Parsek.Tests
             // ParsekScenario.OnLoad (every load, Cold included): the OnLoadContext constructor
             // takes the command seam's one-shot load fault (LoadGame loadFault=<phase>).
             [typeof(PreParsekBackup)] = () => PreParsekBackup.TakeAutomationLoadFault(),
+            // ParsekScenario.OnLoad (every load, Cold included): the looped station dock's loop
+            // cancel transition memory is dropped, so the first reading after the load seeds it.
+            [typeof(StationLoopCancel)] = () => StationLoopCancel.ResetForLoad(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).

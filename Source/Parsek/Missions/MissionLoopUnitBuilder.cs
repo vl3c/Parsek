@@ -455,6 +455,25 @@ namespace Parsek
                     ref extraction, tree, ComputeTimingMemberWindows(memberWindowByIndex, committed),
                     committed, bodyInfo, bodyInfo as IStationGeometrySource);
                 StationLockMemo.Remember(mission.Id, stationLock);
+                // Looped station dock step 6 (StationLoopCancel): the one station outside the
+                // mission no longer passes the recorded meeting point (Gone / NotAnOrbit /
+                // OtherBody / Moved), so the mission's loop is cancelled: no unit, no ghost,
+                // nothing scheduled. Derived on every build (no save key, LoopPlayback untouched);
+                // the loop comes back by itself when the station matches again. A route's backing
+                // mission (the Logistics read side owns it) and a meeting recorded on the ground
+                // are not cancelled here.
+                if (StationLoopCancel.Observe(mission, stationLock, committed))
+                {
+                    if (!SuppressLogging)
+                        ParsekLog.Verbose("Mission",
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} station loop cancelled " +
+                            $"(station={stationLock.Candidate.StationPid.ToString(CultureInfo.InvariantCulture)} " +
+                            $"class={stationLock.Match.Class}); no unit");
+                    LogStationMeeting(
+                        mission, tree, memberWindowByIndex, committed, bodyInfo, stationConstraintState,
+                        emittedStationPid, false, baseAnchorUT, spanStartUT, null, stationLock);
+                    return false;
+                }
                 // Reference time for "the next window at or after the loop was enabled": the
                 // loop-enable UT (LoopAnchorUT), so the snap is stable across frames (it does not
                 // drift with the live clock). NaN anchor -> reference the span start (cycle-0 lands

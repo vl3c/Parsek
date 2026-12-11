@@ -49,6 +49,9 @@ namespace Parsek
         public LiveStationMatch Match;
         /// <summary>The live vessel's launch guid (<c>Vessel.id</c>), or null.</summary>
         public string LaunchGuid;
+        /// <summary>The live vessel's name (<c>Vessel.vesselName</c>), or null: the station's
+        /// name in the loop cancel message (<c>StationLoopCancel</c>).</summary>
+        public string VesselName;
         /// <summary>Landed, splashed or prelaunch (stock keeps a pseudo-orbit on those).</summary>
         public bool OnSurface;
         /// <summary>On rails (<c>Vessel.packed</c>): its elements stay fixed, so a derived
