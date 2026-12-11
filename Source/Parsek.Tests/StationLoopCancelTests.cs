@@ -220,7 +220,7 @@ namespace Parsek.Tests
 
         // catches: a station flickering across the limit posting a message per flip.
         [Fact]
-        public void Build_FlickerInsideTheSpacing_HoldsTheMessage()
+        public void Build_FlickerInsideTheSpacing_SuppressesTheMessage()
         {
             Mission mission = LoopMission();
             Fixture f = DockFixture(MatchStation());
@@ -234,14 +234,116 @@ namespace Parsek.Tests
             Assert.Equal(1, Build(f, mission).Count); // the unit follows the reading at once
             f.Source.Station = MovedStation();
             Assert.Equal(0, Build(f, mission).Count);
-            Assert.Single(screenMessages); // back where it was announced: nothing to say
-            Assert.Contains(logLines, l => l.Contains("Station loop screen message held"));
+            Assert.Single(screenMessages); // both flips inside the spacing: suppressed
+            Assert.Contains(logLines, l => l.Contains("Station loop screen message suppressed")
+                && l.Contains("not posted later"));
 
             clock += StationLoopCancel.MinMessageSpacingSeconds;
             f.Source.Station = MatchStation();
             Build(f, mission);
             Assert.Equal(2, screenMessages.Count);
             Assert.StartsWith("Loop resumed: ", screenMessages[1]);
+        }
+
+        // catches: a transition the spacing blocked being posted on a later build (scene hosts
+        // rebuild only when the signature changes, so a held message would surface late, about
+        // something no longer happening, or never). A message posts at its transition or never.
+        [Fact]
+        public void Build_SpacingBlockedTransition_NeverPostsLater()
+        {
+            Mission mission = LoopMission();
+            Fixture f = DockFixture(MatchStation());
+            Build(f, mission);
+            f.Source.Station = MovedStation();
+            Build(f, mission);
+            Assert.Single(screenMessages); // the stop, at its transition
+
+            clock += 1.0;
+            f.Source.Station = MatchStation();
+            Assert.Equal(1, Build(f, mission).Count); // the resume, blocked by the spacing
+            Assert.Single(screenMessages);
+            Assert.Single(logLines, l => l.Contains("Station loop screen message suppressed")
+                && l.Contains("cancelled=false"));
+
+            // Later builds of the same state, inside and long past the spacing: nothing posts.
+            for (int i = 0; i < 5; i++)
+            {
+                clock += StationLoopCancel.MinMessageSpacingSeconds;
+                Assert.Equal(1, Build(f, mission).Count);
+            }
+            Assert.Single(screenMessages);
+
+            // The other direction: a blocked stop never posts later either.
+            f.Source.Station = MovedStation();
+            Assert.Equal(0, Build(f, mission).Count);
+            Assert.Equal(2, screenMessages.Count); // a real transition, past the spacing
+            Assert.StartsWith("Loop stopped: ", screenMessages[1]);
+            clock += 1.0;
+            f.Source.Station = MatchStation();
+            Build(f, mission);
+            clock += 1.0;
+            f.Source.Station = MovedStation();
+            Assert.Equal(0, Build(f, mission).Count); // blocked stop
+            for (int i = 0; i < 5; i++)
+            {
+                clock += StationLoopCancel.MinMessageSpacingSeconds;
+                Assert.Equal(0, Build(f, mission).Count);
+            }
+            Assert.Equal(2, screenMessages.Count);
+            Assert.NotNull(StationLoopCancel.StandingReason("m1"));
+        }
+
+        // catches: the transition Info lines written on every frame while the Missions window
+        // (which rebuilds every frame from a live read) shows a loaded station flickering at the
+        // limit, or a rate limit whose key drops the new state (a real change would then wait
+        // out the window).
+        [Fact]
+        public void Build_FlickerInsideTheWindow_InfoLinesOncePerStateAndChangesPrintAtOnce()
+        {
+            Mission mission = LoopMission();
+            Fixture f = DockFixture(MatchStation());
+            Build(f, mission);
+
+            for (int i = 0; i < 5; i++)
+            {
+                clock += 0.1;
+                f.Source.Station = MovedStation();
+                Build(f, mission);
+                clock += 0.1;
+                f.Source.Station = MatchStation();
+                Build(f, mission);
+            }
+            Assert.Single(CancelLines(), l => l.Contains("Station loop cancelled:"));
+            // The resume follows the cancel inside the window and still prints at once.
+            Assert.Single(CancelLines(), l => l.Contains("Station loop resumed:"));
+            // One suppressed line per state (the resume, then the stop), not one per flip.
+            Assert.Equal(2, CancelLines().Count(l => l.Contains("Station loop screen message suppressed")));
+            Assert.Single(screenMessages);
+
+            // Still cancelled, the miss changing in the same class: once; a class change: at once.
+            clock += 0.1;
+            f.Source.Station = MovedStation(20000.0);
+            Build(f, mission);
+            for (int i = 0; i < 4; i++)
+            {
+                clock += 0.1;
+                f.Source.Station = MovedStation(i % 2 == 0 ? 40000.0 : 20000.0);
+                Build(f, mission);
+            }
+            Assert.Single(CancelLines(), l => l.Contains("reading changed") && l.Contains("class=Moved"));
+            clock += 0.1;
+            f.Source.Station = OtherBodyStation();
+            Build(f, mission);
+            Assert.Single(CancelLines(), l => l.Contains("reading changed") && l.Contains("class=OtherBody"));
+
+            // Past the window the next change of each state prints again.
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            f.Source.Station = MatchStation();
+            Build(f, mission);
+            Assert.Equal(2, CancelLines().Count(l => l.Contains("Station loop resumed:")));
+            f.Source.Station = MovedStation();
+            Build(f, mission);
+            Assert.Equal(2, CancelLines().Count(l => l.Contains("Station loop cancelled:")));
         }
 
         // catches: a load posting a message for a state the save already had (the memory is
@@ -390,7 +492,7 @@ namespace Parsek.Tests
             Fixture f = DockFixture(MatchStation());
             Build(f, mission);
             string first = StationLockMemo.SignatureToken("m1", f.Source);
-            Assert.Contains("=Match~", first);
+            Assert.EndsWith("=Match", first);
             Assert.DoesNotContain("@", first); // a loaded station's bias is noise: left out
 
             // Moved but the epoch advanced less than a second: the last reading stands.
@@ -402,6 +504,52 @@ namespace Parsek.Tests
             moved.Elements.epoch = StationLockMemo.LoadedReclassifySeconds;
             f.Source.Station = moved;
             Assert.Contains("=Moved~", StationLockMemo.SignatureToken("m1", f.Source));
+        }
+
+        // catches: the Match token carrying the rounded miss (a loaded station's noise across a
+        // 100 m boundary would rebuild the unit and restart a live approach through SetLoopUnits
+        // -> ResetStationApproachRuntime), or a non-Match token losing it (a Moved station's
+        // standing reason names the miss, so a change of it must still rebuild).
+        [Fact]
+        public void SignatureToken_MissOnlyOutsideMatch()
+        {
+            Mission mission = LoopMission();
+            var byClass = new Dictionary<string, List<(long miss100, string token)>>();
+            var deltas = new List<double>();
+            for (double d = 0.0; d <= 2000.0; d += 20.0) deltas.Add(d);
+            for (double d = 2500.0; d <= 40000.0; d += 500.0) deltas.Add(d);
+            Fixture f = DockFixture(MatchStation());
+            foreach (double delta in deltas)
+            {
+                StationLockMemo.ResetForTesting();
+                StationLoopCancel.ResetForTesting();
+                logLines.Clear();
+                f.Source.Station = MovedStation(delta);
+                Build(f, mission);
+                string seed = CancelLines().Single(l => l.Contains("Station loop seeded"));
+                var m = System.Text.RegularExpressions.Regex.Match(seed, @"class=(\w+) miss=(\d+)m");
+                Assert.True(m.Success, seed);
+                string cls = m.Groups[1].Value;
+                long miss100 = StationLoopCancel.RoundMissTo100m(double.Parse(m.Groups[2].Value,
+                    System.Globalization.CultureInfo.InvariantCulture));
+                if (!byClass.TryGetValue(cls, out var list))
+                    byClass[cls] = list = new List<(long, string)>();
+                list.Add((miss100, StationLockMemo.SignatureToken("m1", f.Source)));
+            }
+            output.WriteLine(string.Join("; ", byClass.Select(kv => kv.Key + ": "
+                + string.Join(",", kv.Value.Select(r => r.miss100 + "->" + r.token)))));
+
+            List<(long miss100, string token)> match = byClass["Match"];
+            Assert.True(match.Select(r => r.miss100).Distinct().Count() >= 2,
+                "the sweep must cross a 100 m boundary while still Match");
+            Assert.Single(match.Select(r => r.token).Distinct());
+            Assert.DoesNotContain("~", match[0].token);
+
+            List<(long miss100, string token)> moved = byClass["Moved"];
+            Assert.True(moved.Select(r => r.miss100).Distinct().Count() >= 2);
+            foreach (var a in moved)
+                foreach (var b in moved)
+                    Assert.Equal(a.miss100 == b.miss100, a.token == b.token);
         }
 
         private static StationLiveOrbit Packed(StationLiveOrbit live)

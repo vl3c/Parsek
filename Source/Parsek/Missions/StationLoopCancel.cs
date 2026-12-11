@@ -34,8 +34,12 @@ namespace Parsek
 
         /// <summary>Real seconds between two screen messages for one mission: a station whose
         /// reading flickers across the limit (a loaded station's physics noise at the edge) never
-        /// posts a message per frame. A transition inside the window is logged, and the message
-        /// follows at the next build after it when the state still differs.</summary>
+        /// posts a message per frame. A message posts at its transition or never: a transition
+        /// inside the window is logged as suppressed and counts as announced, so no later build
+        /// posts it (scene hosts rebuild only when the signature changes, so a held message
+        /// would surface late, on an unrelated rebuild, about something no longer happening).
+        /// The transition Info lines are rate-limited over the same window, keyed by mission and
+        /// new state, so a flicker logs each state once per window and a real change at once.</summary>
         internal const double MinMessageSpacingSeconds = 10.0;
 
         internal const float MessageDurationSeconds = 6f;
@@ -48,7 +52,6 @@ namespace Parsek
             public bool Cancelled;
             public StationOrbitClass Class;
             public long Miss100;
-            public bool Announced;
             public double LastMessageClock = double.NegativeInfinity;
             public string StandingReason;
         }
@@ -194,11 +197,13 @@ namespace Parsek
         /// read no station (<see cref="StationLockState.NotEvaluated"/>), and a mission that meets
         /// no station are never cancelled (the last also forgets the mission). The first reading
         /// of a mission after a load (or ever) seeds the memory without a message; a change
-        /// of the cancelled state afterwards logs the reason once and posts one screen message
-        /// (<see cref="FormatStoppedMessage"/> / <see cref="FormatResumedMessage"/>), at most one
-        /// per <see cref="MinMessageSpacingSeconds"/> per mission. A change of class or rounded
-        /// miss while cancelled logs once and refreshes the standing reason, without a message.
-        /// An unchanged reading allocates nothing.
+        /// of the cancelled state afterwards logs the reason (rate-limited per mission and new
+        /// state) and posts one screen message (<see cref="FormatStoppedMessage"/> /
+        /// <see cref="FormatResumedMessage"/>) at the transition, at most one per
+        /// <see cref="MinMessageSpacingSeconds"/> per mission; a transition the spacing blocks is
+        /// logged as suppressed and never posted later. A change of class or rounded miss while
+        /// cancelled logs (rate-limited per class) and refreshes the standing reason, without a
+        /// message. An unchanged reading allocates nothing.
         /// </summary>
         internal static bool Observe(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
         {
@@ -225,7 +230,6 @@ namespace Parsek
                     Cancelled = cancelled,
                     Class = cls,
                     Miss100 = miss100,
-                    Announced = cancelled,
                 };
                 byMission[mission.Id] = e;
                 string seededName = null;
@@ -245,50 +249,48 @@ namespace Parsek
 
             bool stateChanged = e.Cancelled != cancelled;
             bool readingChanged = cancelled && (e.Class != cls || e.Miss100 != miss100);
-            if (stateChanged || readingChanged)
-            {
-                e.Cancelled = cancelled;
-                e.Class = cls;
-                e.Miss100 = miss100;
-                string stationName = ResolveStationName(result, committed);
-                e.StandingReason = cancelled ? FormatStandingReason(stationName, cls, miss100) : null;
-                ParsekLog.Info(Tag,
-                    (cancelled
-                        ? (stateChanged ? "Station loop cancelled" : "Station loop still cancelled, reading changed")
-                        : "Station loop resumed") +
-                    $": mission='{mission.Name}' station={result.Candidate.StationPid.ToString(CultureInfo.InvariantCulture)}" +
-                    $" name='{stationName ?? "?"}' {FormatReading(result)}" +
-                    (cancelled ? " -> no loop unit until the station matches again" : " -> the loop unit is built again"));
-            }
+            if (!stateChanged && !readingChanged)
+                return cancelled;
 
-            if (cancelled != e.Announced)
+            e.Cancelled = cancelled;
+            e.Class = cls;
+            e.Miss100 = miss100;
+            string stationName = ResolveStationName(result, committed);
+            e.StandingReason = cancelled ? FormatStandingReason(stationName, cls, miss100) : null;
+            string stateWord = cancelled ? (stateChanged ? "cancelled" : "reading-" + cls.ToString()) : "resumed";
+            // Rate-limited: the Missions window rebuilds every frame from a live read, so a loaded
+            // station within physics noise of the limit would otherwise log every frame. The key
+            // carries the mission and the new state, so a real change still prints at once.
+            ParsekLog.InfoRateLimited(Tag, "station-loop|" + mission.Id + "|" + stateWord,
+                (cancelled
+                    ? (stateChanged ? "Station loop cancelled" : "Station loop still cancelled, reading changed")
+                    : "Station loop resumed") +
+                $": mission='{mission.Name}' station={result.Candidate.StationPid.ToString(CultureInfo.InvariantCulture)}" +
+                $" name='{stationName ?? "?"}' {FormatReading(result)}" +
+                (cancelled ? " -> no loop unit until the station matches again" : " -> the loop unit is built again"),
+                MinMessageSpacingSeconds);
+
+            if (!stateChanged)
+                return cancelled;
+
+            // A message posts at the transition or never (MinMessageSpacingSeconds).
+            double clock = ParsekLog.LogClockSeconds();
+            if (clock - e.LastMessageClock >= MinMessageSpacingSeconds)
             {
-                double clock = ParsekLog.LogClockSeconds();
-                if (clock - e.LastMessageClock >= MinMessageSpacingSeconds)
-                {
-                    string stationName = ResolveStationName(result, committed);
-                    string message;
-                    if (cancelled)
-                    {
-                        message = FormatStoppedMessage(stationName, mission.Name);
-                        ParsekLog.ScreenMessage(message, MessageDurationSeconds);
-                    }
-                    else
-                    {
-                        message = FormatResumedMessage(stationName, mission.Name);
-                        ParsekLog.ScreenMessage(message, MessageDurationSeconds);
-                    }
-                    ParsekLog.Info(Tag, $"Station loop screen message: mission='{mission.Name}' text='{message}'");
-                    e.Announced = cancelled;
-                    e.LastMessageClock = clock;
-                }
-                else
-                {
-                    ParsekLog.Verbose(Tag,
-                        $"Station loop screen message held: mission='{mission.Name}' cancelled={(cancelled ? "true" : "false")}" +
-                        $" (last message {(clock - e.LastMessageClock).ToString("F1", CultureInfo.InvariantCulture)}s ago," +
-                        $" spacing {MinMessageSpacingSeconds.ToString("F0", CultureInfo.InvariantCulture)}s)");
-                }
+                string message = cancelled
+                    ? FormatStoppedMessage(stationName, mission.Name)
+                    : FormatResumedMessage(stationName, mission.Name);
+                ParsekLog.ScreenMessage(message, MessageDurationSeconds);
+                ParsekLog.Info(Tag, $"Station loop screen message: mission='{mission.Name}' text='{message}'");
+                e.LastMessageClock = clock;
+            }
+            else
+            {
+                ParsekLog.InfoRateLimited(Tag, "station-loop-suppressed|" + mission.Id + "|" + stateWord,
+                    $"Station loop screen message suppressed: mission='{mission.Name}' cancelled={(cancelled ? "true" : "false")}" +
+                    $" (last message {(clock - e.LastMessageClock).ToString("F1", CultureInfo.InvariantCulture)}s ago," +
+                    $" spacing {MinMessageSpacingSeconds.ToString("F0", CultureInfo.InvariantCulture)}s; not posted later)",
+                    MinMessageSpacingSeconds);
             }
             return cancelled;
         }

@@ -538,9 +538,12 @@ at the recorded phase against a station that was no longer there.
   on every build: no save key, `Mission.LoopPlayback` untouched, no committed row changed. When
   the station matches again the next build makes the unit again by itself. A ghost changes no
   game state either way.
-- **The rebuild signature** folds the station's class and its miss rounded to whole 100 m
-  (`StationLockMemo.SignatureToken`: `pid=Class[@bias]~miss100`), so a cancel or a resume
-  reaches the scene on the next frame. An on-rails station is classified once per change of its
+- **The rebuild signature** folds the station's class and, for any class but Match, its miss
+  rounded to whole 100 m (`StationLockMemo.SignatureToken`: `pid=Class[@bias][~miss100]`), so a
+  cancel or a resume reaches the scene on the next frame. A Match token leaves the miss out and
+  stays the same for as long as the reading stays Match: a loaded station's noise across a 100 m
+  boundary would otherwise rebuild the unit and restart a live approach of 5.7 (`SetLoopUnits`
+  -> `ResetStationApproachRuntime`). An on-rails station is classified once per change of its
   elements; a loaded one (its elements carry physics noise every frame) at most once per second
   of its orbit epoch or every 60 calls, and an unchanged token is the same string, so the
   per-frame signature allocates nothing.
@@ -558,17 +561,22 @@ at the recorded phase against a station that was no longer there.
   construction.
 - **What the player sees** (inside the no-new-UI rule): one screen message when a loop stops,
   "Loop stopped: <station> is no longer on the orbit <mission> was recorded to", and one when it
-  resumes, "Loop resumed: <station> is back on the orbit <mission> was recorded to"; at most one
-  per mission every 10 real seconds, so a station flickering across the limit posts no message
-  per frame. The memory of what was announced is runtime only and cleared on every scenario
+  resumes, "Loop resumed: <station> is back on the orbit <mission> was recorded to". A message
+  posts at its transition or never: at most one per mission every 10 real seconds, so a station
+  flickering across the limit posts no message per frame, and a transition inside the window is
+  logged as suppressed and counts as announced; no later build posts it (scene hosts rebuild
+  only when the signature changes, so a held message would surface late, on an unrelated
+  rebuild, about something no longer happening). The memory of what was announced is runtime only and cleared on every scenario
   load (`StationLoopCancel.ResetForLoad`), so the first reading after a load seeds it without a
   message. While stopped, the Missions tab's summary hover carries the standing reason in place
   of the generic "Not aligned" explanation: "Loop stopped: <station> is no longer on the
   recorded orbit (<what the reading says>); it resumes when the station is back".
 - **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
   after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
-  `Station loop resumed:` once per change, with the class, miss, limit and reason, and
-  `Station loop screen message:` / `... held` for the message.
+  `Station loop resumed:` once per change, with the class, miss, limit and reason, rate-limited
+  over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
+  every frame, so a loaded station at the limit would otherwise log every frame; a real change
+  still prints at once), and `Station loop screen message:` / `... suppressed` for the message.
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 

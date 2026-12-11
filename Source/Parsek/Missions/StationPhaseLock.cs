@@ -443,10 +443,11 @@ namespace Parsek
         /// no station; else the station pid and <c>nm</c> (no meeting point), <c>G</c> (no live
         /// vessel), or the class (<see cref="StationOrbitClass"/>), then <c>@</c> the bias rounded
         /// to 0.1 s for a matching station on rails (a loaded station's bias carries physics
-        /// noise, so it is left out), then <c>~</c> the miss distance in whole 100 m
-        /// (<see cref="RoundMissTo100m"/>; <c>-</c> when it did not
-        /// propagate). The class and the miss decide the loop cancel (step 6), so a change of
-        /// either rebuilds the unit.
+        /// noise, so it is left out), then, for any class but Match, <c>~</c> the miss distance in
+        /// whole 100 m (<see cref="RoundMissTo100m"/>; <c>-</c> when it did not propagate). The
+        /// class decides the loop cancel (step 6) and the miss its standing reason, so a change of
+        /// class, or of the miss while not Match, rebuilds the unit; a Match token stays the same
+        /// for as long as the reading stays Match.
         /// </summary>
         internal static string SignatureToken(string missionId, IStationGeometrySource source)
         {
@@ -472,7 +473,13 @@ namespace Parsek
             }
 
             StationOrbitMatchResult match = StationOrbitMatch.Classify(e.Meeting, e.Guid, live);
-            long miss100 = RoundMissTo100m(match.MissDistanceMeters);
+            // The miss decides only a non-Match class (step 6: a Moved station's standing reason
+            // names it). A Match token leaves it out, so a loaded station's physics noise across a
+            // 100 m rounding boundary does not rebuild the unit (and restart a live approach,
+            // SetLoopUnits -> ResetStationApproachRuntime) while the reading stays Match.
+            long miss100 = match.Class == StationOrbitClass.Match
+                ? MatchTokenMiss
+                : RoundMissTo100m(match.MissDistanceMeters);
             double bias10 = live.Packed && match.Class == StationOrbitClass.Match
                 ? Math.Round(match.BiasSeconds * 10.0) / 10.0
                 : double.NaN;
@@ -486,7 +493,8 @@ namespace Parsek
                 string token = e.PidText + "=" + match.Class.ToString();
                 if (!double.IsNaN(bias10))
                     token += "@" + bias10.ToString("F1", CultureInfo.InvariantCulture);
-                token += miss100 >= 0 ? "~" + miss100.ToString(CultureInfo.InvariantCulture) : "~-";
+                if (match.Class != StationOrbitClass.Match)
+                    token += miss100 >= 0 ? "~" + miss100.ToString(CultureInfo.InvariantCulture) : "~-";
                 e.CachedToken = token;
                 e.CachedClass = match.Class;
                 e.CachedMiss100 = miss100;
@@ -500,6 +508,10 @@ namespace Parsek
             e.CallsSinceClassify = 0;
             return e.CachedToken;
         }
+
+        // The cached miss of a Match token: never a RoundMissTo100m result, so a class change
+        // to or from Match always differs.
+        private const long MatchTokenMiss = long.MinValue;
 
         /// <summary>The miss distance in whole 100 m (half away from zero); -1 when it is not a
         /// finite non-negative distance (the orbit did not propagate). The signature token and
