@@ -22,7 +22,7 @@ A:timelineAtLoad
 A:restoredWorldLoad
 C:PreRewindWorldCapture.OnScenarioLoad
 S:"OnLoad"
-C:GroundScienceClusterRestore.ResetForLoad
+C:GroundScienceClusterRestore.OnScenarioLoad
 C:ParsekRemovalContractGuard.ResetForLoad
 C:KerbalOccupancyAudit.OnScenarioLoad
 C:ResolveRestoredWorldAuditContext

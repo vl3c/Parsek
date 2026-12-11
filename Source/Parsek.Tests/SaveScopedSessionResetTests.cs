@@ -548,6 +548,8 @@ namespace Parsek.Tests
             },
             // ParsekScenario.OnLoad (every load): a cold load drops a pending occupancy audit.
             [typeof(KerbalOccupancyAudit)] = () => KerbalOccupancyAudit.OnScenarioLoad(null, true),
+            // ParsekScenario.OnLoad (every load): a cold load drops the ground-science spawn links.
+            [typeof(GroundScienceClusterRestore)] = () => GroundScienceClusterRestore.OnScenarioLoad(true, false),
             // The helper captures the dropped flight; the cold branch reaps it once the lists are final.
             [typeof(NoSaveSceneExit)] = () => NoSaveSceneExit.ReapDroppedFlightSidecars(false, false, false),
             // Every OnLoad consumes the intent while it classifies, before the helper runs.
@@ -606,6 +608,7 @@ namespace Parsek.Tests
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
             KerbalOccupancyAudit.ResetForLoad();
+            GroundScienceClusterRestore.ResetForTesting();
             Ledger.ResetForTesting();
             NoSaveSceneExit.ResetForTesting();
             SaveFileLoadIntent.ResetForTesting();

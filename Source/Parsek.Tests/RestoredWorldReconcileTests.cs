@@ -471,6 +471,94 @@ namespace Parsek.Tests
             Assert.Null(GroundScienceClusterRestore.ResolvePartPid(11, world.Contains));
         }
 
+        /// <summary>RLH-7's measured shape: the rewind's Space Center spawns controller C, a
+        /// scene change comes before the restore's quiet second, and experiment E spawns in a
+        /// later scene. The capture is gone by then (another load), the carry holds the
+        /// station's cluster; the restore must find C through the spawn that made it in the
+        /// earlier scene and register the carried copy on it, progress kept.</summary>
+        [Fact]
+        public void ClusterRestore_ControllerSpawnedInAnEarlierScene_CarriedClusterRestoresOnIt()
+        {
+            RestoredWorldCarry.ResetForTesting();
+            try
+            {
+                ConfigNode carried = Cluster(10, ClusterPart(11, RecordedExperimentGuid.ToString(), 7.5, 4000));
+                RestoredWorldCarry.Replace(null, new Dictionary<ClusterStationKey, ConfigNode>
+                {
+                    { new ClusterStationKey(10, RecordedControllerGuid), carried },
+                }, "test");
+
+                // Scene 1 (the rewind's Space Center): controller recorded 10 -> new 910.
+                Guid newControllerGuid = Guid.NewGuid();
+                GroundScienceClusterRestore.NoteSpawn(
+                    SnapshotVessel(newControllerGuid.ToString("N"), GroundPart(910, "ModuleGroundExpControl", 10)),
+                    new Dictionary<uint, uint> { { 10, 910 } },
+                    RecordedControllerGuid.ToString("N"), newControllerGuid.ToString("N"), null, 0f);
+                // The scene changes before the quiet second: an in-session load.
+                PreRewindWorldCapture.OnScenarioLoad(false, "OnLoad");
+                GroundScienceClusterRestore.OnScenarioLoad(false, false);
+                Assert.Equal(1, GroundScienceClusterRestore.PendingCountForTesting);
+
+                // Scene 2: experiment recorded 11 -> new 911, still naming the old controller.
+                Guid newExperimentGuid = Guid.NewGuid();
+                GroundScienceClusterRestore.NoteSpawn(
+                    SnapshotVessel(newExperimentGuid.ToString("N"), GroundPart(911, "ModuleGroundExperiment", 10)),
+                    new Dictionary<uint, uint> { { 11, 911 } },
+                    RecordedExperimentGuid.ToString("N"), newExperimentGuid.ToString("N"), null, 5f);
+                Assert.Equal(1, GroundScienceClusterRestore.PendingCountForTesting);
+
+                var world = new HashSet<uint> { 910, 911 };
+                string source = GroundScienceClusterRestore.ResolveQueuedCluster(10, 5000.0, world.Contains,
+                    out ConfigNode stored, out ConfigNode remapped);
+                Assert.Equal("carried", source);
+                Assert.Same(carried, stored);
+                Assert.NotNull(remapped);
+                Assert.Equal("910", remapped.GetValue("ControlModulePartId"));
+                ConfigNode part = remapped.GetNode("MANNEDSCIENCEPARTS").GetNode("MANNEDSCIENCEPART");
+                Assert.Equal("911", part.GetValue("PartId"));
+                ConfigNode exp = part.GetNode("EXPERIMENT");
+                Assert.Equal(newExperimentGuid, new Guid(exp.GetValue("VesselId")));
+                Assert.Equal(7.5, double.Parse(exp.GetValue("TotalScienceGenerated"), ic));
+                Assert.Contains(logLines, l => l.Contains("[GroundScience]")
+                    && l.Contains("Ground-science spawn links kept across the scene change"));
+
+                // A load that replaces the world drops the links: cold, or restored-world.
+                GroundScienceClusterRestore.OnScenarioLoad(false, true);
+                Assert.Equal(0, GroundScienceClusterRestore.PendingCountForTesting);
+                Assert.Null(GroundScienceClusterRestore.ResolvePartPid(10, world.Contains));
+            }
+            finally
+            {
+                RestoredWorldCarry.ResetForTesting();
+            }
+        }
+
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(true, true, false)]
+        public void SpawnLinks_KeptOnlyAcrossAnInSessionSceneChange(bool cold, bool restoredWorld, bool keep)
+        {
+            Assert.Equal(keep, GroundScienceClusterRestore.KeepsSpawnLinksAcrossLoad(cold, restoredWorld));
+        }
+
+        /// <summary>A recording spawned twice: its old part id resolves to the one copy still in
+        /// the world, and to nothing while both are (never a guess).</summary>
+        [Fact]
+        public void ResolvePartPid_RecordingSpawnedTwice_OnlyTheCopyInTheWorld()
+        {
+            GroundScienceClusterRestore.NoteSpawn(Vessel(GroundPart(910, "ModuleGroundExpControl", 10)),
+                new Dictionary<uint, uint> { { 10, 910 } }, null, null, null, 0f);
+            GroundScienceClusterRestore.OnScenarioLoad(false, false);
+            GroundScienceClusterRestore.NoteSpawn(Vessel(GroundPart(920, "ModuleGroundExpControl", 10)),
+                new Dictionary<uint, uint> { { 10, 920 } }, null, null, null, 1f);
+            Assert.Equal(920u, GroundScienceClusterRestore.ResolvePartPid(10, new HashSet<uint> { 920 }.Contains));
+            Assert.Equal(910u, GroundScienceClusterRestore.ResolvePartPid(10, new HashSet<uint> { 910, 10 }.Contains));
+            Assert.Null(GroundScienceClusterRestore.ResolvePartPid(10, new HashSet<uint> { 910, 920 }.Contains));
+            Assert.Null(GroundScienceClusterRestore.ResolvePartPid(10, new HashSet<uint> { 10 }.Contains));
+        }
+
         [Fact]
         public void PickSpawnSource_PrefersTheSpawnLinksLaunch_LogsNothingForOne()
         {

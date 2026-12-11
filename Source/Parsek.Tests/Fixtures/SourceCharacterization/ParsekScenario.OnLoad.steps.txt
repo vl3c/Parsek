@@ -4,7 +4,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
-call GroundScienceClusterRestore.ResetForLoad
+call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
@@ -182,7 +182,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
-call GroundScienceClusterRestore.ResetForLoad
+call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
@@ -283,7 +283,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
-call GroundScienceClusterRestore.ResetForLoad
+call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
@@ -449,7 +449,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
-call GroundScienceClusterRestore.ResetForLoad
+call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
@@ -620,7 +620,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
-call GroundScienceClusterRestore.ResetForLoad
+call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
@@ -803,7 +803,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
-call GroundScienceClusterRestore.ResetForLoad
+call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
@@ -970,7 +970,7 @@ call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
-call GroundScienceClusterRestore.ResetForLoad
+call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad

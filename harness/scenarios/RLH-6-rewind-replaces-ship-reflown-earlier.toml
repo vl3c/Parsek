@@ -82,7 +82,8 @@ id = "RLH-6-rewind-replaces-ship-reflown-earlier"
 # until measured (predicted ~6 min wall). (9) flight_efficiency.py after the first green
 # flight.
 #
-# STATUS: authored 2026-12-11, never flown.
+# STATUS: authored 2026-12-11. First flight 2026-12-11 INVALID at V's exit (the merge dialog of the
+# resumed tree, `dialog-required variant=RegularMerge`); autoMerge set after the first press.
 # =====================================================================================
 tier = "nightly"
 description = "Restored-world stale-vessel replace (owner ruling Q1): on kerbin-splashdown-recorded two recorded Jumping Flea Runway launches at ~1500 and ~2100, a Timeline warp back onto the first, a recorded flight of the fixture's landed capsule at ~1810-1860 committed, and a Timeline warp onto the ~2100 launch whose save holds the capsule's older copy: the rewind must remove that copy and the capsule's end spawn must bring it back exactly once."
@@ -148,6 +149,11 @@ steps = [
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # V's CommitTree resumes the committed tree in place on the live capsule (it is the
+  # Parsek-spawned vessel), so V's exit below carries an active tree; under autoMerge the
+  # exit commits it instead of raising the merge dialog no seam verb answers (flown
+  # 2026-12-11: `dialog-required variant=RegularMerge` without it).
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
 
   # ---- V: the capsule flown again, recorded, dated before A's save ----
   { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },

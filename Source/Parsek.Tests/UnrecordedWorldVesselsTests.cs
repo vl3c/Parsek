@@ -166,6 +166,142 @@ namespace Parsek.Tests
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(Vessel(10, GuidA, lct: 0.0)));
         }
 
+        // ---- a ship still on its launch site (PRELAUNCH) ----
+
+        private static GameAction RolloutRow(double ut, uint pid, string guid, string recordingId = null)
+        {
+            var ctx = LedgerRolloutAdoption.CreateRolloutAdoptionContext(pid, "Jumping Flea", "Runway", guid);
+            return new GameAction
+            {
+                Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.VesselBuild,
+                UT = ut,
+                RecordingId = recordingId,
+                // An adopted row keeps its key here (adoption clears it): the row must still not count.
+                DedupKey = LedgerRolloutAdoption.BuildRolloutDedupKey(ut, ctx),
+            };
+        }
+
+        private static Func<uint, string, double> Rollouts(List<GameAction> rows)
+            => (pid, guid) => LedgerRolloutAdoption.FindRolloutUTForLaunch(rows, pid, guid);
+
+        private static CapturedWorldVessel Prelaunch(uint pid, string guid, double capturedLct)
+        {
+            CapturedWorldVessel v = Vessel(pid, guid, lct: capturedLct, name: "Jumping Flea");
+            v.Situation = "PRELAUNCH";
+            v.BodyIndex = 1;
+            v.Latitude = -0.0489;
+            v.Longitude = -74.7102;
+            return v;
+        }
+
+        /// <summary>RLH-5's measured shape: stock rewrites a PRELAUNCH ship's lct to "now", so the
+        /// capture reads a time after the landing; its rollout row before the landing brings it back.</summary>
+        [Fact]
+        public void Classify_PrelaunchWithRolloutBeforeTheLanding_ComesBack()
+        {
+            CapturedWorldVessel v = Prelaunch(10, GuidA, capturedLct: T + 49.5);
+            var rows = new List<GameAction> { RolloutRow(T - 80.0, 10, GuidA) };
+            Assert.Equal(1, UnrecordedWorldVessels.StampRolloutEvidence(new[] { v }, Rollouts(rows)));
+            Assert.Equal(T - 80.0, v.RolloutUT);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(v));
+            Assert.Equal("920.0 (rollout row; saved lct=1049.5)", UnrecordedWorldVessels.FormatCreation(v));
+        }
+
+        [Fact]
+        public void Classify_PrelaunchWithRolloutAfterTheLanding_NotCopied()
+        {
+            CapturedWorldVessel v = Prelaunch(10, GuidA, capturedLct: T + 49.5);
+            UnrecordedWorldVessels.StampRolloutEvidence(new[] { v }, Rollouts(new List<GameAction> { RolloutRow(T + 20.0, 10, GuidA) }));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.AfterLanding, Classify(v));
+        }
+
+        [Fact]
+        public void Classify_PrelaunchWithNoRolloutRow_UnknownCreation_EvenWithAnLctBeforeTheLanding()
+        {
+            // Rows that do not name this launch: another guid, an adopted (recorded) row, another pid.
+            var rows = new List<GameAction>
+            {
+                RolloutRow(T - 80.0, 10, GuidB),
+                RolloutRow(T - 70.0, 10, GuidA, recordingId: "rec"),
+                RolloutRow(T - 60.0, 11, GuidA),
+            };
+            CapturedWorldVessel v = Prelaunch(10, GuidA, capturedLct: T - 10.0);
+            Assert.Equal(0, UnrecordedWorldVessels.StampRolloutEvidence(new[] { v }, Rollouts(rows)));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.UnknownCreation, Classify(v));
+            Assert.StartsWith("<unknown> (PRELAUNCH, no rollout row", UnrecordedWorldVessels.FormatCreation(v));
+            // A ship that left its site keeps stock's lct (frozen at liftoff).
+            CapturedWorldVessel flown = Vessel(12, GuidC, lct: T - 10.0);
+            flown.Situation = "LANDED";
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Classify(flown));
+            Assert.Equal("990.0", UnrecordedWorldVessels.FormatCreation(flown));
+        }
+
+        [Fact]
+        public void FindRolloutUT_EarliestRowOfTheLaunch_PidOptional()
+        {
+            var rows = new List<GameAction> { RolloutRow(T - 5.0, 10, GuidA), RolloutRow(T - 50.0, 0, GuidA) };
+            Assert.Equal(T - 50.0, LedgerRolloutAdoption.FindRolloutUTForLaunch(rows, 10, GuidA));
+            Assert.True(double.IsNaN(LedgerRolloutAdoption.FindRolloutUTForLaunch(rows, 10, null)));
+            Assert.True(double.IsNaN(LedgerRolloutAdoption.FindRolloutUTForLaunch(null, 10, GuidA)));
+        }
+
+        /// <summary>A PRELAUNCH copy onto a site spot a restored vessel holds would put two
+        /// vessels in one place: skipped with the blocker named; a free spot is copied, and the
+        /// copy then holds its spot against a later capture of the same site.</summary>
+        [Fact]
+        public void ResolveCopyPlan_PrelaunchOnAnOccupiedSite_Skipped_FreeSiteCopied()
+        {
+            CapturedWorldVessel blocked = Prelaunch(10, GuidA, capturedLct: T + 49.5);
+            blocked.RolloutUT = T - 80.0;
+            var surface = new List<UnrecordedWorldVessels.SurfacePresence>
+            {
+                new UnrecordedWorldVessels.SurfacePresence
+                {
+                    Pid = 99, Name = "Re-flown", BodyIndex = 1, Latitude = -0.0489, Longitude = -74.7101,
+                },
+            };
+            UnrecordedWorldVessels.CopyPlan plan = UnrecordedWorldVessels.ResolveCopyPlan(
+                new[] { blocked }, new List<(uint, string)>(), T, NotRecorded, null,
+                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start", surface, b => 600000.0);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.LaunchSiteOccupied, plan.Decisions[0].Verdict);
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("skip pid=10")
+                && l.Contains("a vessel of the restored world holds that spot") && l.Contains("pid=99 'Re-flown'"));
+
+            // Another body, or far away: free. Two captures on one free spot: the second is blocked by the first.
+            CapturedWorldVessel first = Prelaunch(20, GuidB, capturedLct: T + 49.5);
+            first.RolloutUT = T - 80.0;
+            CapturedWorldVessel second = Prelaunch(21, GuidC, capturedLct: T + 49.5);
+            second.RolloutUT = T - 70.0;
+            var farAway = new List<UnrecordedWorldVessels.SurfacePresence>
+            {
+                new UnrecordedWorldVessels.SurfacePresence { Pid = 98, BodyIndex = 2, Latitude = -0.0489, Longitude = -74.7102 },
+                new UnrecordedWorldVessels.SurfacePresence { Pid = 97, BodyIndex = 1, Latitude = -0.0489, Longitude = -74.6 },
+            };
+            plan = UnrecordedWorldVessels.ResolveCopyPlan(
+                new[] { first, second }, new List<(uint, string)>(), T, NotRecorded, null,
+                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start", farAway, b => 600000.0);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[0].Verdict);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.LaunchSiteOccupied, plan.Decisions[1].Verdict);
+        }
+
+        [Fact]
+        public void FromVesselNode_ReadsSituationPositionAndBody()
+        {
+            var node = new ConfigNode("VESSEL");
+            node.AddValue("persistentId", "7");
+            node.AddValue("sit", "PRELAUNCH");
+            node.AddValue("lat", "-0.0489");
+            node.AddValue("lon", "-74.7102");
+            node.AddNode("ORBIT").AddValue("REF", "1");
+            CapturedWorldVessel v = CapturedWorldVessel.FromVesselNode(node, isGhost: false);
+            Assert.True(v.IsPrelaunch);
+            Assert.Equal(-0.0489, v.Latitude);
+            Assert.Equal(-74.7102, v.Longitude);
+            Assert.Equal(1, v.BodyIndex);
+            Assert.True(double.IsNaN(v.RolloutUT));
+        }
+
         [Fact]
         public void FromVesselNode_ReadsIdentityCreationDiscoveryAndCrew()
         {

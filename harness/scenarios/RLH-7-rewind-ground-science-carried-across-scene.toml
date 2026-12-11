@@ -49,9 +49,17 @@ id = "RLH-7-rewind-ground-science-carried-across-scene"
 #     generated=<g> atCommit=<c|none>` with g > 0, then the pass line ending `replaced=N`.
 #   - A regression reads `source=recording` (the capture lost at the scene change; the
 #     science generated since the commit gone) or `generated=0` with a nonzero clock.
-#   - If the spawn line comes BEFORE the scene-change mark, the members' recorded ends
-#     fell before 1320 (a tail trim of the static members), the shape was not made and the
-#     carried pin reds; re-read the members' end UTs before blaming the carry.
+#   - Measured on the first flight (2026-12-11): the controller and the RTG end-spawn in the
+#     rewind's own Space Center (their recorded ends fall before 1320), the scene change
+#     comes inside the restore's quiet second, and only the seismic sensor spawns in the
+#     later scene. The spawn links and the queue survive the in-session scene change
+#     (`Ground-science spawn links kept across the scene change`), so the first pass after
+#     it registers the carried cluster on the controller the earlier scene spawned and the
+#     sensor joins it (`mode=registered`, or `mode=merged` when a pass in between already
+#     registered it). That flight read `controllerMissing=1` (the links died with the
+#     scene), the defect the fix closes. If no member spawns after the scene-change mark,
+#     the members' recorded ends fell before 1320 and the spawn pin reds; re-read the
+#     members' end UTs before blaming the carry.
 #   - If the capture reads `generated=0`, stock's DeployedScience did not advance the
 #     experiments at the Space Center over the ~5 h warp; that is a host fact to measure,
 #     not a Parsek defect.
@@ -75,7 +83,8 @@ id = "RLH-7-rewind-ground-science-carried-across-scene"
 # stock-minimal until measured (predicted ~6 min wall). (9) flight_efficiency.py after the
 # first green flight.
 #
-# STATUS: authored 2026-12-11, never flown.
+# STATUS: authored 2026-12-11. First flight 2026-12-11 PARSEK-FAIL `controllerMissing=1` (fixed
+# on the same branch, see the measured reading above).
 # =====================================================================================
 tier = "nightly"
 description = "Ground-science cluster carried across a scene change after a rewind (REWIND-RESTORED-WORLD-PHASE-3 part A item 1): on kerbin-splashdown-recorded Jeb places RLH-3's three-part station in a recorded EVA committed at ~1400, the station runs at the Space Center to UT 20000, a Timeline Warp to 1320 rewinds onto Jeb's launch save with the station still a ghost, the player visits the Tracking Station and comes back, and only then does the Space Center end-spawn the station: its cluster must come from the pre-rewind world carried across the scene change, with the science generated since the commit."

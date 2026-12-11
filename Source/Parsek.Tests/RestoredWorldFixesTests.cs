@@ -664,6 +664,28 @@ namespace Parsek.Tests
             Assert.Equal(1, CountOf(entry, "ApplyUnrecordedCopies("));
         }
 
+        /// <summary>The copy half stamps each captured vessel's rollout row (a PRELAUNCH ship's
+        /// creation evidence) before it plans, and hands the plan the restored world's surface
+        /// vessels with a body radius (the launch site check).</summary>
+        [Fact]
+        public void Wiring_ApplyUnrecordedCopies_StampsRolloutEvidence_AndPassesTheSurfaceWorld()
+        {
+            string source = StripLineComments(ReadParsekSource("Controllers", "ParsekScenario.UnrecordedWorldVessels.cs")
+                .Replace("\r\n", "\n"));
+            string body = MethodBodyOf(source, "private static int ApplyUnrecordedCopies(");
+            int els = body.IndexOf("IReadOnlyList<GameAction> effectiveRows = EffectiveState.ComputeELS();", StringComparison.Ordinal);
+            int stamp = body.IndexOf("LedgerRolloutAdoption.FindRolloutUTForLaunch(effectiveRows, pid, guid)", StringComparison.Ordinal);
+            Assert.True(els >= 0 && body.IndexOf("UnrecordedWorldVessels.StampRolloutEvidence(captured,", StringComparison.Ordinal) > els,
+                "the stamp must read the effective ledger");
+            int plan = body.IndexOf("UnrecordedWorldVessels.ResolveCopyPlan(", StringComparison.Ordinal);
+            Assert.True(stamp >= 0, "the copy half must stamp the rollout evidence from the effective ledger");
+            Assert.True(plan > stamp, "the stamp must come before the plan");
+            string planCall = body.Substring(plan);
+            planCall = planCall.Substring(0, planCall.IndexOf(");\n", StringComparison.Ordinal));
+            Assert.Contains("context, surface, ReadBodyRadiusCore", planCall);
+            Assert.Contains("ReadSurfacePresence(protoVessels)", body);
+        }
+
         private static int CountOf(string text, string token)
         {
             int n = 0;

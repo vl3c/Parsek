@@ -1144,13 +1144,17 @@ namespace Parsek
             inertGameModePassthroughNode = null;
             timelineAtLoad = TimelineAtLoad.OnTimeline;
             // The pre-rewind world capture lives for the restored-world load it was armed for
-            // only; the ground-science spawn maps and the removal guard name the last scene's
-            // vessels (todo REWIND-RESTORED-WORLD-PHASE-3). A Discard Re-fly load keeps the
-            // vessel capture its handler took (part B).
+            // only; the removal guard names the last scene's vessels, and the ground-science
+            // spawn links name the world this session's spawns made, kept across an in-session
+            // scene change and dropped when a load replaces that world (todo
+            // REWIND-RESTORED-WORLD-PHASE-3). A Discard Re-fly load keeps the vessel capture its
+            // handler took (part B).
             bool restoredWorldLoad = RewindContext.IsRewinding || RewindInvokeContext.Pending;
             PreRewindWorldCapture.OnScenarioLoad(
                 restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed, "OnLoad");
-            GroundScienceClusterRestore.ResetForLoad();
+            GroundScienceClusterRestore.OnScenarioLoad(
+                !initialLoadDone || SaveFileLoadIntent.IsArmed,
+                restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed);
             ParsekRemovalContractGuard.ResetForLoad();
             // The crew audit runs after every restored-world load, the Discard Re-fly's included;
             // one still waiting from the last load runs in this scene unless this load is cold.

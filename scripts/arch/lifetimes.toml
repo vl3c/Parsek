@@ -1130,8 +1130,8 @@ reason = "captured just before a plain rewind's, a Re-Fly start's or (vessels on
 
 [[type]]
 name = "Parsek.GroundScienceClusterRestore"
-default = "scene"
-reason = "the old -> new part pid and vessel guid maps of this scene's Parsek spawns and the clusters queued from them; every OnLoad clears them (ResetForLoad)"
+default = "load-transition"
+reason = "the old -> new part pid and vessel guid links of the Parsek spawns that made the world in force and the clusters queued from them; an in-session scene change carries them, a cold load or a restored-world load clears them (OnScenarioLoad -> ResetForLoad)"
 
 [[type]]
 name = "Parsek.ParsekRemovalContractGuard"

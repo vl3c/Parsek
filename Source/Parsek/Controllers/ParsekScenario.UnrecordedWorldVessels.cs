@@ -465,11 +465,19 @@ namespace Parsek
                 for (int k = 0; worldCrew[i].crew != null && k < worldCrew[i].crew.Count; k++)
                     aboard.Add(worldCrew[i].crew[k]);
             KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            IReadOnlyList<GameAction> effectiveRows = EffectiveState.ComputeELS();
+            int withRollout = UnrecordedWorldVessels.StampRolloutEvidence(captured,
+                (pid, guid) => LedgerRolloutAdoption.FindRolloutUTForLaunch(effectiveRows, pid, guid));
+            List<UnrecordedWorldVessels.SurfacePresence> surface = ReadSurfacePresence(protoVessels);
+            ParsekLog.Verbose(UnrecordedWorldVessels.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Restored-world unrecorded vessels ({0}): creation evidence: captured={1} withRolloutRow={2} " +
+                "prelaunch={3} surfaceVessels={4}",
+                context, captured.Count, withRollout, UnrecordedWorldVessels.CountPrelaunch(captured), surface.Count));
             UnrecordedWorldVessels.CopyPlan plan = UnrecordedWorldVessels.ResolveCopyPlan(
                 captured, CollectSurvivingVesselIdentities(protoVessels), landingUT, isRecorded, excludedPids,
                 name => ReadCrewFact(roster, name, aboard.Contains(name), landingUT),
                 name => PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode _),
-                context);
+                context, surface, ReadBodyRadiusCore);
             int copied = 0, failed = 0;
             for (int i = 0; i < plan.Decisions.Count; i++)
             {
@@ -492,7 +500,7 @@ namespace Parsek
                 "Restored-world unrecorded vessels ({0}): captured={1} copied={2} copyFailed={3} inSave={4} " +
                 "recorded={5} afterLanding={6} unknownCreation={7} untrackedSpaceObject={8} debris={9} flag={10} " +
                 "ghost={11} noIdentity={12} excluded={13} pidInUse={14} evaKerbalElsewhere={15} landingUT={16} " +
-                "parsekSpawn={17}",
+                "parsekSpawn={17} launchSiteOccupied={18}",
                 context, plan.Captured, copied, failed,
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.InSave),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.Recorded),
@@ -507,7 +515,43 @@ namespace Parsek
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.PidInUse),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.EvaKerbalElsewhere),
                 landingUT.ToString("F1", CultureInfo.InvariantCulture),
-                plan.Count(UnrecordedWorldVessels.CopyVerdict.ParsekSpawn));
+                plan.Count(UnrecordedWorldVessels.CopyVerdict.ParsekSpawn),
+                plan.Count(UnrecordedWorldVessels.CopyVerdict.LaunchSiteOccupied));
+        }
+
+        /// <summary>The vessels of the restored world standing on a surface (landed, splashed
+        /// or on a launch site), flags and Parsek ghost map vessels left out.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<UnrecordedWorldVessels.SurfacePresence> ReadSurfacePresence(List<ProtoVessel> protoVessels)
+        {
+            var result = new List<UnrecordedWorldVessels.SurfacePresence>();
+            for (int i = 0; protoVessels != null && i < protoVessels.Count; i++)
+            {
+                ProtoVessel pv = protoVessels[i];
+                if (pv == null || pv.vesselType == VesselType.Flag || UnrecordedWorldVessels.IsGhostName(pv.vesselName))
+                    continue;
+                if (pv.situation != Vessel.Situations.LANDED && pv.situation != Vessel.Situations.SPLASHED
+                    && pv.situation != Vessel.Situations.PRELAUNCH)
+                    continue;
+                result.Add(new UnrecordedWorldVessels.SurfacePresence
+                {
+                    Pid = pv.persistentId,
+                    Name = pv.vesselName,
+                    BodyIndex = pv.orbitSnapShot != null ? pv.orbitSnapShot.ReferenceBodyIndex : -1,
+                    Latitude = pv.latitude,
+                    Longitude = pv.longitude,
+                });
+            }
+            return result;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadBodyRadiusCore(int bodyIndex)
+        {
+            var bodies = FlightGlobals.Bodies;
+            if (bodies == null || bodyIndex < 0 || bodyIndex >= bodies.Count || bodies[bodyIndex] == null)
+                return double.NaN;
+            return bodies[bodyIndex].Radius;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

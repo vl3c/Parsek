@@ -33,8 +33,14 @@ id = "RLH-5-refly-and-discard-bring-back-unrecorded-ship"
 #               185820, BEFORE the split. The hold on the pad is what opens this gap: without
 #               it the split follows the launch within a second and no date fits between.
 #   U   ~185820 the stock Jumping Flea from the SPH onto the Runway, NOT recorded (auto-record
-#               off, no StartRecording). U's `lct` is ~185820 < S. U is the Jumping Flea and G
-#               the CS Flea Probe on purpose: two craft files, two baked persistentIds.
+#               off, no StartRecording), and left there (PRELAUNCH) on purpose. Stock rewrites a
+#               PRELAUNCH vessel's `lct` to the current UT every frame (`Vessel.Update`), so the
+#               capture reads U's `lct` as the Re-Fly press, after S; the pass takes U's
+#               creation from its VesselRollout ledger row (~185820 < S) instead (flown
+#               2026-12-11: without it U read `it came into being after the landing`). U is the
+#               Jumping Flea and G the CS Flea Probe on purpose: two craft files, two baked
+#               persistentIds; U's Runway spot is free in both restored worlds (G stands on
+#               the pad), so the launch-site check lets it back.
 #   forward     WarpToUT 185950 in FLIGHT on U (rails, PRELAUNCH), past S and G's ends.
 #   Re-Fly      InvokeRewind on G's point, slot 0 (the stashed pod), from U's flight: the
 #               live world holds U, the quicksave lacks it: THE SHAPE, context `refly-start`.
@@ -61,7 +67,8 @@ id = "RLH-5-refly-and-discard-bring-back-unrecorded-ship"
 #
 # PRE-REGISTERED READINGS:
 #   - Re-Fly start: `[RestoredWorld] Restored-world unrecorded vessel (refly-start): copy
-#     pid=<U> guid=... ('Jumping Flea') type=Ship lct=1858xx.x landingUT=1859xx.x: existed by
+#     pid=<U> guid=... ('Jumping Flea') type=Ship lct=1858xx.x (rollout row; saved
+#     lct=1859xx.x) landingUT=1859xx.x: existed by
 #     the landing and the restored save lacks it (crew=1 added=... stripped=...)`, then
 #     `copied pid=<U> ('Jumping Flea') kept its persistent id` and the summary
 #     `Restored-world unrecorded vessels (refly-start): captured=N copied=1 copyFailed=0 ...`.
@@ -99,7 +106,8 @@ id = "RLH-5-refly-and-discard-bring-back-unrecorded-ship"
 # recorded route vessel, so U could not launch there). Predicted wall ~7 min. (9)
 # flight_efficiency.py after the first green flight.
 #
-# STATUS: authored 2026-12-11, never flown.
+# STATUS: authored 2026-12-11. First flight 2026-12-11 INVALID: U skipped as created after the
+# landing (its PRELAUNCH `lct`); fixed on the same branch (the rollout row).
 # =====================================================================================
 tier = "operator"
 description = "Restored-world copy of an unrecorded ship on a Re-Fly start and on its Discard Re-fly: on cs-career-mun4 a CS Flea Probe held on the pad and decoupled at ~185900 writes a rewind point, a Timeline warp back onto its launch lands at 185820, a Jumping Flea launched onto the Runway there is never recorded, and a Re-Fly of the stashed pod slot from that Flea's flight, then its discard, must each bring the Flea back once under its own pid."
@@ -216,7 +224,7 @@ required = [
   "Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 activePid=[0-9]+",
 
   # ---- THE CLAIM, copy 1: the Re-Fly start brings U back, identity kept ----
-  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) site=Runway [\\s\\S]*MISSIONMARK label=rlh5-before-refly ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessel \\(refly-start\\): copy pid=\\1 guid=[0-9a-f]+ \\('Jumping Flea'\\) type=Ship lct=1858[2-9][0-9]\\.[0-9] landingUT=1859[0-9]{2}\\.[0-9]: existed by the landing and the restored save lacks it \\(crew=[0-9]+ added=[0-9]+ stripped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh5-refly-started ut=",
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) site=Runway [\\s\\S]*MISSIONMARK label=rlh5-before-refly ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessel \\(refly-start\\): copy pid=\\1 guid=[0-9a-f]+ \\('Jumping Flea'\\) type=Ship lct=1858[2-9][0-9]\\.[0-9] \\(rollout row; saved lct=[0-9.]+\\) landingUT=1859[0-9]{2}\\.[0-9]: existed by the landing and the restored save lacks it \\(crew=[0-9]+ added=[0-9]+ stripped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh5-refly-started ut=",
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) site=Runway [\\s\\S]*MISSIONMARK label=rlh5-before-refly ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessel \\(refly-start\\): copied pid=\\1 \\('Jumping Flea'\\) kept its persistent id[\\s\\S]*MISSIONMARK label=rlh5-refly-started ut=",
   "MISSIONMARK label=rlh5-before-refly ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessels \\(refly-start\\): captured=[1-9][0-9]* copied=1 copyFailed=0 [\\s\\S]*MISSIONMARK label=rlh5-refly-started ut=",
   "MISSIONMARK label=rlh5-before-refly ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world carry \\(refly-start\\): kerbals=[0-9]+ \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\) clusters=[0-9]+ \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh5-refly-started ut=",
@@ -228,7 +236,7 @@ required = [
   "MISSIONMARK label=rlh5-discard ut=[\\s\\S]*?Load classified: early=DiscardReFly refined=DiscardReFly scene=SPACECENTER ",
 
   # ---- THE CLAIM, copy 2: the discard load brings U back again, identity kept ----
-  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) site=Runway [\\s\\S]*MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessel \\(discard-refly\\): copy pid=\\1 guid=[0-9a-f]+ \\('Jumping Flea'\\) type=Ship lct=1858[2-9][0-9]\\.[0-9] landingUT=1859[0-9]{2}\\.[0-9]: existed by the landing and the restored save lacks it \\(crew=[0-9]+ added=[0-9]+ stripped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh5-discarded ut=",
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) site=Runway [\\s\\S]*MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessel \\(discard-refly\\): copy pid=\\1 guid=[0-9a-f]+ \\('Jumping Flea'\\) type=Ship lct=1858[2-9][0-9]\\.[0-9] \\(rollout row; saved lct=[0-9.]+\\) landingUT=1859[0-9]{2}\\.[0-9]: existed by the landing and the restored save lacks it \\(crew=[0-9]+ added=[0-9]+ stripped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh5-discarded ut=",
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) site=Runway [\\s\\S]*MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessel \\(discard-refly\\): copied pid=\\1 \\('Jumping Flea'\\) kept its persistent id[\\s\\S]*MISSIONMARK label=rlh5-discarded ut=",
   "MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world unrecorded vessels \\(discard-refly\\): captured=[1-9][0-9]* copied=1 copyFailed=0 [\\s\\S]*MISSIONMARK label=rlh5-discarded ut=",
   "MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world carry \\(discard-refly\\): kerbals=[0-9]+ \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\) clusters=[0-9]+ \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh5-discarded ut=",
