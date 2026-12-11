@@ -1,5 +1,7 @@
 # Design: part ghost parity (`PartParitySweep`, the parity viewer)
 
+Working with the tool (lanes, regenerating and viewing the pictures, what is safe to delete): `harness/partparity/README.md`.
+
 Status: DRAFT rev 2, 2026-11-21, not built; the P0 capture spike flew green on both installs the
 same day (Appendix B). Rev 1 was reviewed by two clean-context reviewers
 (Opus 5.5 high, Fable 5.2 high); rev 2 folds their findings in (disposition table in Appendix A).
@@ -4547,6 +4549,15 @@ measured from its own atlas tile by the X3 transcription, so the recompute passe
   lanes), so X7 takes PP-12 (stock-minimal) and PP-13 (modded-restock). The plan text above is
   left as written.
 - No CHANGELOG entry (harness only); no todo entry.
+
+X7 as built (2026-12-11, todo PARTPARITY-REGEN-MODULE). One rig lane: PP-12
+(`harness/scenarios/PP-12-part-parity-burst-dust-stock.toml`, stock-minimal, operator,
+report-only, never flown), labels `pp12burst` (fx = explode, vessel-explode, burst-custom,
+decouple, contexts = air, 2 run steps) and `pp12dust` (fx = dust, contexts = ground, 4 run
+steps), controls on, 480 s per step, `budgetSeconds = 4000`; step counts come from the throwaway
+P9-burst-dust flight of 2026-11-28 (`pb` 47 cases in one 220 s step, `pd` 117 cases over three
+steps of 250 to 320 s), each with one step of headroom. PP-13 (modded-restock) is not built. The
+module page, the regenerate tool and what is safe to delete: `harness/partparity/README.md`.
 
 Y1 design (2026-11-27; owner: "I would like if they looked like stock"; G.8 item 1, G.9 ruling 1).
 The X0 re-flight (`p9-x0-results`, `reflight/PPS-20c`, `fxr-real-*` against `fxr-ghost-*` at

@@ -20,6 +20,19 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## PARTPARITY-REGEN-MODULE: part parity as one module, with a one-command regenerate and the P9 burst / dust rig as lane PP-12 [FILED 2026-12-11 from the owner request of 2026-12-11; built on branch `wt-regen`, PP-12 never flown; harness, part parity, low]
+
+Owner (2026-12-11): the part parity tool, tests, flights and results should be an easy to find and work with module, the data generation and comparator very easy to re-run, and the parity media regenerable cheaply because it will be deleted later (not now); pictures that are hard to regenerate are kept separately.
+
+Built: `harness/partparity/README.md` (the module page: lanes, commands, where every output lives, what is safe to delete and what must stay, the P9 picture store); `harness/tools/parity_regen.py` over the pure `harness/lib/parityregen.py` (`plan`, `run`, `view`, `media`; no delete command); lane PP-12 (`harness/scenarios/PP-12-part-parity-burst-dust-stock.toml`, labels `pp12burst` / `pp12dust`, stock-minimal, operator, report-only), the committed form of the throwaway P9-burst-dust rig of branch `p9-y-flights`.
+
+Owed:
+- PP-12's first flight: each label's `PartParity step label=pp12burst` / `pp12dust` lines read `done=true` and `controls=ok`, then set the step count and budget from the measured `wall=` and drop the never-flown status row.
+- `parity_regen.py run` has never driven a real flight; its first use on the PC proves it (the per-profile `parallel_runner.py run` lines and a site under `<umbrella>/logs/partparity/current/<profile>/`).
+- PP-13 (the same rig on modded-restock, design G.7) is not built.
+- The sea crash (SCR-1), decoupler force (DCF-1), shroud and fire cap rigs have no committed seam verb or lane, and FXC-2 is not built, so their pictures on `p9-y-flights` are the only copy.
+- Deleting the regenerable media is deferred to a later owner call; `parity_regen.py media` lists what is safe.
+
 ## MISSION-RENAME-HOVER-SAYS-USED-NAME-REFUSED: the Missions tab title hover still says a name in use is refused, but a mission may take any name [FILED 2026-12-11 from the docs sync of the recent rulings; open; Missions, wording, low]
 
 What the player sees: hovering a mission title in the Missions tab reads "Double-click to rename (a name in use, or one with = { }, is refused)." (`MissionsWindowUI.MissionHeaderRenameHoverOriginal`). Since PR #3068 (folders by id, owner rule B of 2026-12-07) `MissionGroupLink.RenameMissionGroup` refuses only an empty or invalid name; a used name is taken and only the folder is numbered (`Name #2`). `GuiWordingPItemsTests` pins the words "in use", and `docs/dev/design-gui-inventory.md` row P9 quotes the hover, so the fix rewords the constant, the test and that row together.

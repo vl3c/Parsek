@@ -817,6 +817,9 @@ dirs / 2 GiB), and a 20-PNG census is not small. The sheet lives inside that
 directory, so pruning takes the page with the pictures; the V3 `_contact.html`
 survives and then points at images that are gone.
 
+Part ghost parity as one module (lanes, the regenerate / view / media commands, where
+every output lives and what is safe to delete): `harness/partparity/README.md`.
+
 ### The part parity baseline (`tools/part_parity_baseline.py`)
 
 The armed `partParity` row compares each sweep with the committed baseline

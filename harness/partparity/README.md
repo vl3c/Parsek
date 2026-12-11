@@ -1,0 +1,85 @@
+# Part ghost parity: the module page
+
+Part ghost parity compares, part by part, the ghost Parsek draws with the real part KSP
+draws: the stowed model, every deployed state, the engine / RCS / heat effects, motion,
+and (P9) the bursts and the launch dust. A lane flies the `PartParitySweep` seam verb,
+which writes one `<case>.part.json` sidecar and its pictures per case; the harness
+harvests the sweep, the `partParity` verifier row gates the armed lanes against the
+committed baseline, and the viewer turns a sweep into a browsable site. Design and
+history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools below:
+`harness/README.md` -> "The part parity baseline" and "The part parity viewer".
+
+## Lanes
+
+| Lane | Install | Labels | Armed |
+| --- | --- | --- | --- |
+| PP-1 | stock-minimal | `pp1` (stowed, every skin) | yes |
+| PP-3 | stock-minimal | `pp3` (deployed states) | yes |
+| PP-5 | stock-minimal | `pp5`, `pp5fx`, `pp5mo` (in the air over KSC) | no |
+| PP-7 | stock-minimal | `pp7` (effects) | yes |
+| PP-12 | stock-minimal | `pp12burst`, `pp12dust` (P9 bursts, launch dust) | no, never flown |
+| PP-14 | stock-minimal | `pp14` (motion) | yes |
+| PP-2 | modded-compat | `pp2` (stowed, every skin) | yes |
+| PP-4 | modded-compat | `pp4` (deployed states) | yes |
+| PP-6 | modded-compat | `pp6`, `pp6fx`, `pp6mo` (in the air over KSC) | no |
+| PP-8 | modded-compat | `pp8` (effects) | no |
+| PP-11 | modded-compat | `pp11` (mod parts) | no |
+| PP-15 | modded-compat | `pp15` (motion) | yes |
+| PP-9 | modded-restock | `pp9` (effects) | no |
+| PP-10 | modded-restock | `pp10` (effects in the air) | no |
+| FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
+| SPL-1 | stock-minimal | screenshots only (splash) | no |
+
+`python tools/parity_regen.py plan` prints this table from the committed specs, so it
+is the authority when the two disagree. Armed = the spec's `[expectations.partParity]`
+declares `gating = true` (pinned in `lib/test_hlib.py`, `PARTPARITY_ARMED_SPECS`).
+
+## Commands (from `harness/`)
+
+- `python tools/parity_regen.py plan [--profile P] [--ids PP-1,PP-12] [--armed-only]` -
+  the lanes, their labels and the estimated wall time; flies nothing.
+- `python tools/parity_regen.py run [--slots 2] [--provision] [--window] [--dry-run]` -
+  provisions (with `--provision`) and flies the selected lanes through
+  `tools/parallel_runner.py`, one install profile after another, then does `view`.
+  Needs the PC turn (the machine lock, no live copy lease).
+- `python tools/parity_regen.py view [--all-worktrees] [--pinned]` - rebuilds one viewer
+  site per profile from the newest complete harvested sweep of each label and runs
+  `tools/part_parity_baseline.py check` on each armed label.
+- `python tools/parity_regen.py media [--verbose]` - read-only inventory: bytes per
+  location, which lane regenerates each, what is NOT regenerable. It deletes nothing;
+  no command of this module does.
+- `python tools/part_parity_view.py NAME=<sweep dir> ... --out DIR` - one viewer site
+  by hand; `python tools/part_parity_baseline.py check --label L DIR` - one gate by hand;
+  `... write` re-pins a baseline (README "The part parity baseline").
+- `python tools/archive_results.py --from results` - back-fills the archive.
+
+Regenerating everything: `python tools/parity_regen.py run --provision`, about 271
+minutes on one copy (stock-minimal about 171, modded-compat about 71, modded-restock
+about 29, from each lane's last measured wall; PP-12 is estimated from its budget, its
+rig measured about 22 minutes), about half with `--slots 2`.
+
+## Where outputs live
+
+| What | Where | Safe to delete? |
+| --- | --- | --- |
+| Harvested sweeps | `<worktree>/harness/results/<runId>_partparity/<label>/` | yes once archived; `run` regenerates them |
+| Picture lane shots | `<worktree>/harness/results/<runId>_shots/` | yes; the lane regenerates them |
+| Viewer sites | `<umbrella>/logs/partparity/current/<profile>/` | yes; `view` rebuilds them |
+| Left in installs | `<install>/parsek-partparity/<label>/` | yes; the next sweep resets it |
+| Results archive | `<umbrella>/automation/results-archive/<runId>/partparity/` | NO: manifests and sidecars only, small, the history the baselines were taken from |
+| Baselines, accepted list | `harness/partparity/baseline-<profile>.json`, `accepted.toml` | NO: committed, the gate reads them |
+| P9 picture store | git branch `p9-y-flights`, `docs/dev/research/p9-y-flights/` | NO |
+
+A viewer site keeps pictures of a case a newer sweep dropped (the tool only adds); delete
+the site folder to start clean.
+
+## The P9 picture store
+
+The P9 bursts, dust, reentry and splash readings were flown with throwaway rigs, and
+their pictures live only on branch `p9-y-flights` (about 90 MB; page:
+https://claude.ai/artifact/GqmBVdnHRTodk4jAMtXUjb). PP-12 reflies the burst / dust rig,
+FXC-1 the reentry and splash marks and SPL-1 the splash, but only on today's build: the
+before / after pictures of the Y fixes cannot be made again from `main`. The sea crash
+(SCR-1), decoupler force (DCF-1), shroud (P9-shroud-wl1) and fire cap (PPS-20c-fire-cap)
+rigs have no committed lane and no seam verb, and FXC-2 (pad launch, crash) is not
+built, so those folders are the only copy. Keep the branch.
