@@ -595,6 +595,12 @@ reason = "the looped station dock loop cancel's transition memory (step 6): whic
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, so the first reading after a load seeds it without a message"
 
 [[type]]
+name = "Parsek.StationLaunchCommitment"
+reason = "the looped station dock's launch commitment: the launches each mission's last station-locked schedule resolved, kept by the next build while still admissible"
+[type.fields]
+byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, since a load starts another timeline"
+
+[[type]]
 name = "Parsek.MissionLoopUnitBuilder"
 reason = "the builder's logging switch"
 [type.fields]

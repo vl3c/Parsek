@@ -1,0 +1,262 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+using Xunit.Abstractions;
+using L = Parsek.Tests.LoopedDockFlightFixTests;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The looped station dock on the real harness fixtures with the phasing knob's loiter
+    /// extension (todo LOOPED-DOCK-LIVE-STATION, the LSD-1 / LSD-2 flights of 874219eba). Both
+    /// station-locked launches keep extra parking revs (LSD-2 launch#0 d=9, LSD-1 d=3): the loop
+    /// clock plays the last parking rev d more times, so it runs d * T_park (1915.86 s per rev)
+    /// behind launch + (recorded UT - span start) from the wrapped rev on. That is the intended
+    /// wait (the station lock's leftover counts it), and the ghost meets the live station on
+    /// time; the approach (lead, hand-over, final) runs once, on the pass that meets it.
+    /// </summary>
+    [Collection("Sequential")]
+    public class LoopedDockLoiterExtensionTests : IDisposable
+    {
+        private readonly ITestOutputHelper output;
+        private readonly List<string> logLines = new List<string>();
+
+        private const string Lsd2Tree = "8c677bba0ec04e558c6ebec4ad8c3c9f";
+        private const string Lsd1Tree = "55111233ca554938af70def7a82db7a5";
+        private const uint StationPid = 3620499050u;
+
+        public LoopedDockLoiterExtensionTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            MissionPeriodicity.SuppressLogging = false;
+            StationLockMemo.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            StationLaunchCommitment.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            MissionPeriodicity.SuppressLogging = false;
+            StationLockMemo.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+        }
+
+        private GhostPlaybackLogic.LoopUnit BuildUnit(L.LoadedFixture f, string treeId)
+        {
+            var mission = new Mission("fx", treeId, "BDock Loop")
+            {
+                LoopPlayback = true,
+                LoopTimeUnit = LoopTimeUnit.Auto,
+                LoopAnchorUT = f.SaveUT,
+            };
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            Assert.Equal(1, set.Count);
+            foreach (var kv in set.UnitsByOwner)
+                return kv.Value;
+            return default(GhostPlaybackLogic.LoopUnit);
+        }
+
+        private static GhostPlaybackLogic.SpanLoopFrame Clock(in GhostPlaybackLogic.LoopUnit unit, double ut)
+            => GhostPlaybackLogic.ComputeSpanLoopFrame(
+                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
+                unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
+                unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+
+        private struct Transition
+        {
+            internal StationApproachStretch From, To;
+            internal double Rel;
+            internal double LoopUT;
+        }
+
+        // Walks the first cycle in quarter seconds (launch to the span end): the stretch
+        // transitions and the largest skew step (a skew that restarts at an extension wrap jumps
+        // there). Every drawn UT is the loop clock plus the skew, give or take whole parking
+        // revs (the wrap the skewed instant crossed), and the body-fixed shift follows it.
+        private static List<Transition> WalkCycle(in GhostPlaybackLogic.LoopUnit unit, double launch,
+            out double maxSkewStep, out double dockedRel)
+        {
+            var transitions = new List<Transition>();
+            maxSkewStep = 0.0;
+            dockedRel = double.NaN;
+            StationApproachStretch prev = StationApproachStretch.None;
+            double prevSkew = double.NaN;
+            double tPark = unit.RelaunchSchedule.TryGetLaunchTiming(0, out LaunchTimingEntry wrapTiming)
+                ? wrapTiming.ExtensionWrapPeriod : double.NaN;
+            double end = unit.RelaunchSchedule.TryGetLaunchTiming(0, out LaunchTimingEntry t)
+                ? t.EffectiveSpanSeconds : unit.SpanEndUT - unit.SpanStartUT;
+            for (double rel = 0.0; rel <= end; rel += 0.25)
+            {
+                GhostPlaybackLogic.SpanLoopFrame clock = Clock(unit, launch + rel);
+                Assert.True(clock.Resolved);
+                LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(
+                    unit, unit.StationApproach.CarrierIndex, launch + rel, clock.LoopUT);
+                if (frame.Stretch != prev)
+                {
+                    transitions.Add(new Transition { From = prev, To = frame.Stretch, Rel = rel, LoopUT = clock.LoopUT });
+                    if (frame.Stretch == StationApproachStretch.Docked && double.IsNaN(dockedRel))
+                        dockedRel = rel;
+                    prev = frame.Stretch;
+                }
+                if (frame.Stretch == StationApproachStretch.Docked)
+                    continue;
+                if (!double.IsNaN(prevSkew))
+                {
+                    double step = Math.Abs(frame.SkewSeconds - prevSkew);
+                    if (step > maxSkewStep)
+                        maxSkewStep = step;
+                }
+                prevSkew = frame.SkewSeconds;
+                double wrap = frame.PositionUT - clock.LoopUT - frame.SkewSeconds;
+                Assert.Equal(wrap, frame.WrapSeconds, 6);
+                if (Math.Abs(wrap) > 1e-6)
+                    Assert.Equal(0.0, Math.Abs(Math.IEEERemainder(wrap, tPark)), 6);
+            }
+            return transitions;
+        }
+
+        private static string Describe(List<Transition> ts)
+            => string.Join("; ", ts.Select(t => t.From + "->" + t.To + " @rel "
+                + t.Rel.ToString("F2", CultureInfo.InvariantCulture) + " loopUT "
+                + t.LoopUT.ToString("F2", CultureInfo.InvariantCulture)));
+
+        // The live station's signed phase (seconds, in (-P/2, P/2]) against the ghost at recorded
+        // instant `recordedUT` drawn at absolute `absUT`: 0 = the station is where it was recorded
+        // relative to the ghost. From the build's StationMeeting line (the live pass of the
+        // recorded meeting point and the live period).
+        private double StationPhaseAgainstGhost(double recordedUT, double absUT)
+        {
+            string line = logLines.Last(l => l.Contains("StationMeeting:"));
+            Match m = Regex.Match(line, @"meeting=Kerbin@([0-9.]+) .*passUT=([0-9.]+) period=([0-9.]+)s");
+            Assert.True(m.Success, line);
+            double meetUT = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            double passUT = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            double period = double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+            return MissionPeriodicity.SignedPhaseWrap(absUT - (passUT + (recordedUT - meetUT)), period);
+        }
+
+        // catches: a loop clock that drops the knob's loiter extension (the ghost a parking orbit
+        // or more early at the station), and a timing-only approach whose skew restarts on each
+        // pass of the wrapped rev (a drawn-UT jump at every wrap).
+        [Fact]
+        public void Lsd2_KnobExtension_LagsTheClockByWholeRevs_AndTheShipDocksOnTheStation()
+        {
+            L.LoadedFixture f = L.Load("bdock-recorded", Lsd2Tree);
+            if (f == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            L.SetStation(f, StationPid, 1997.26, 0.0, f.Source.Live[StationPid]);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, Lsd2Tree);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            double launch = s.NextLaunchAfter(f.SaveUT);
+            Assert.Equal(65039.35, launch, 2);
+            Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry timing));
+            Assert.Equal(12L, timing.KeptRevs); // R=3 recorded + d=9
+            double tPark = timing.ExtensionWrapPeriod;
+            Assert.Equal(1915.86, tPark, 2);
+            Assert.Equal(9.0 * tPark, timing.ExtensionSeconds, 6);
+            Assert.True(s.TryGetStationLeftoverSeconds(0, out double leftover));
+            Assert.Equal(3.34, leftover, 2);
+
+            // The flight's stop at relaunchUt + 8640: one rev into the extension, loopUT 7115.21
+            // (the flight read 7114.09 off its own reach UT), not 9031.07.
+            Assert.Equal(7115.21, Clock(unit, launch + 8640.0).LoopUT, 2);
+            Assert.Equal(launch + 8640.0 - unit.SpanStartUT + unit.SpanStartUT - tPark,
+                Clock(unit, launch + 8640.0).LoopUT + launch - unit.SpanStartUT, 2);
+
+            // The timeline the approach reads plays the clock's loopUT; any other loopUT (a
+            // member drawn at another loop time) falls back to the recorded axis.
+            GhostPlaybackLogic.LoopApproachTimeline tl = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
+                s, 0, launch + 8640.0, launch, unit.SpanStartUT, unit.SpanEndUT, 7115.21);
+            Assert.False(tl.Active); // 7115.21 is the rounded reading, off by more than 1 ms
+            tl = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
+                s, 0, launch + 8640.0, launch, unit.SpanStartUT, unit.SpanEndUT, Clock(unit, launch + 8640.0).LoopUT);
+            Assert.True(tl.Active);
+            Assert.Equal(unit.SpanStartUT + 8640.0, tl.NowUT, 6);
+
+            List<Transition> ts = WalkCycle(unit, launch, out double maxSkewStep, out double dockedRel);
+            string all = Describe(ts);
+            output.WriteLine(all);
+            Assert.True(ts.Count == 2, all);
+            Assert.Equal(StationApproachStretch.Lead, ts[0].To);
+            Assert.Equal(StationApproachStretch.Docked, ts[1].To);
+            Assert.True(maxSkewStep < 0.01, "skew step " + maxSkewStep.ToString("R") + "; " + all);
+
+            // The dock: recorded 8949.27 on the launch's timeline is launch + 8558.20 + 9 revs
+            // = launch + 25800.93; the skewed clock docks the leftover earlier.
+            double dockRel = unit.StationApproach.DockUT - unit.SpanStartUT + timing.ExtensionSeconds;
+            Assert.Equal(25800.93, dockRel, 2);
+            Assert.InRange(dockedRel, dockRel - leftover - 0.01, dockRel - leftover + 0.26);
+
+            // At the dock instant the live station is where the recorded one was at the dock (the
+            // lock's leftover, not a parking orbit, is what the skew absorbs).
+            double unskewed = StationPhaseAgainstGhost(unit.StationApproach.DockUT, launch + dockRel);
+            Assert.Equal(leftover, unskewed, 1);
+            double skewed = StationPhaseAgainstGhost(unit.StationApproach.DockUT, launch + dockRel - leftover);
+            Assert.True(Math.Abs(skewed) < 0.05, "station phase at the skewed dock " + skewed.ToString("R"));
+        }
+
+        // catches: a live approach whose lead ramp sits inside the wrapped rev (LSD-1: rampStart
+        // 6649.67 in [5662.38, 7578.25)) running the lead on every pass and snapping the skew
+        // back to 0 at each wrap, instead of once, on the pass that meets the station.
+        [Fact]
+        public void Lsd1_KnobExtension_RunsTheApproachOnceOnThePassThatMeetsTheStation()
+        {
+            L.LoadedFixture f = L.Load("bdock-relative-recorded", Lsd1Tree);
+            if (f == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, Lsd1Tree);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            double launch = s.NextLaunchAfter(f.SaveUT);
+            Assert.Equal(86587.75, launch, 2);
+            Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry timing));
+            Assert.Equal(6L, timing.KeptRevs); // R=3 + d=3
+            Assert.Equal(3.0 * timing.ExtensionWrapPeriod, timing.ExtensionSeconds, 6);
+            Assert.True(s.TryGetStationLeftoverSeconds(0, out double leftover));
+            Assert.Equal(-5.73, leftover, 2);
+            LoopStationApproachPlan plan = unit.StationApproach;
+            Assert.InRange(plan.RampStartUT, timing.ExtensionWrapStartUT, timing.ExtensionWrapStartUT + timing.ExtensionWrapPeriod);
+
+            // The flight's stop at relaunchUt + 8480: loopUT 6954.18, one rev behind.
+            Assert.Equal(6954.18, Clock(unit, launch + 8480.0).LoopUT, 2);
+
+            List<Transition> ts = WalkCycle(unit, launch, out double maxSkewStep, out _);
+            string all = Describe(ts);
+            output.WriteLine(all);
+            double ext = timing.ExtensionSeconds;
+            double Rel(double recorded) => recorded - unit.SpanStartUT + ext;
+            Assert.True(ts.Count == 3, all);
+            Assert.Equal(StationApproachStretch.Lead, ts[0].To);
+            Assert.Equal(Rel(plan.RampStartUT), ts[0].Rel, 0);
+            Assert.Equal(StationApproachStretch.HandOver, ts[1].To);
+            Assert.Equal(Rel(plan.MeetingUT - leftover), ts[1].Rel, 0);
+            Assert.Equal(StationApproachStretch.Final, ts[2].To);
+            Assert.Equal(Rel(plan.HandOverEndUT - leftover), ts[2].Rel, 0);
+            Assert.True(maxSkewStep < 0.05, "skew step " + maxSkewStep.ToString("R") + "; " + all);
+
+            // The seeds the LSD-1 spec pins: meeting launch + 14006.17, dock launch + 14209.11.
+            Assert.Equal(12007.24, Rel(plan.RampStartUT), 2);
+            Assert.Equal(14006.17, Rel(plan.MeetingUT), 2);
+            Assert.Equal(14209.11, Rel(plan.DockUT), 2);
+
+            // The station passes the meeting point when the skewed ghost reaches it.
+            double atMeeting = StationPhaseAgainstGhost(plan.MeetingUT, launch + Rel(plan.MeetingUT) - leftover);
+            Assert.True(Math.Abs(atMeeting) < 0.5, "station phase at the meeting " + atMeeting.ToString("R"));
+        }
+    }
+}

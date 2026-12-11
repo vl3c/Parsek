@@ -1728,8 +1728,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | FLOWN 2026-12-10_2330, RED ON THE SPEC ONLY |
-| LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | AUTHORED 2026-12-11, RE-PINNED ON ITS COM... |
-| LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | AUTHORED 2026-12-11, NEVER FLOWN |
+| LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | AUTHORED 2026-12-11, FLOWN 2026-12-11 ON... |
+| LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | AUTHORED 2026-12-11, FLOWN 2026-12-11 ON... |
 
 ### LT (5)
 

@@ -118,6 +118,42 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// True when <paramref name="other"/> draws the same approach: the same carrier, station,
+        /// mode, dock branch point, section and recorded instants. A unit rebuild that keeps the
+        /// approach keeps the carrier's stretch runtime (its stretch, the dock line, a station
+        /// lost this cycle, the seam witness); committed indices are not compared (an insert below
+        /// the carrier shifts them and moves nothing). Pure.
+        /// </summary>
+        internal bool IsSameApproach(LoopStationApproachPlan other)
+        {
+            if (other == null)
+                return false;
+            if (ReferenceEquals(this, other))
+                return true;
+            return Mode == other.Mode
+                && StationPid == other.StationPid
+                && string.Equals(StationGuid, other.StationGuid, StringComparison.Ordinal)
+                && string.Equals(CarrierRecordingId, other.CarrierRecordingId, StringComparison.Ordinal)
+                && string.Equals(DockBranchPointId, other.DockBranchPointId, StringComparison.Ordinal)
+                && SectionIndex == other.SectionIndex
+                && SameInstant(RampStartUT, other.RampStartUT)
+                && SameInstant(MeetingUT, other.MeetingUT)
+                && SameInstant(HandOverEndUT, other.HandOverEndUT)
+                && SameInstant(DockUT, other.DockUT)
+                && SameInstant(SectionStartUT, other.SectionStartUT)
+                && SameInstant(SectionEndUT, other.SectionEndUT);
+        }
+
+        private const double SameInstantSeconds = 1e-6;
+
+        private static bool SameInstant(double a, double b)
+        {
+            if (double.IsNaN(a) || double.IsNaN(b))
+                return double.IsNaN(a) && double.IsNaN(b);
+            return Math.Abs(a - b) <= SameInstantSeconds;
+        }
+
         internal string Describe()
         {
             var ic = CultureInfo.InvariantCulture;
@@ -166,6 +202,10 @@ namespace Parsek
         internal bool LeftoverClamped;
         /// <summary>The knob's body-fixed shift for this member and frame (the engine fills it).</summary>
         internal double KnobShiftSeconds;
+        /// <summary>PositionUT - loopUT - SkewSeconds: nonzero only when a loiter extension's
+        /// wrapped rev puts the skewed instant on the other side of a wrap (a whole number of
+        /// parking revs, GhostPlaybackLogic.LoopApproachTimeline).</summary>
+        internal double WrapSeconds;
         internal uint StationPid;
         internal string StationGuid;
         internal int SectionIndex;
@@ -181,11 +221,11 @@ namespace Parsek
 
         /// <summary>
         /// The body-fixed time shift the positioner derotates with: the knob's shift less the
-        /// skew, so a body-fixed sample drawn at <see cref="PositionUT"/> lands at its recorded
-        /// INERTIAL position at that recorded UT (GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds
-        /// with loopUT + skew).
+        /// skew (and less a wrap, <see cref="WrapSeconds"/>), so a body-fixed sample drawn at
+        /// <see cref="PositionUT"/> lands at its recorded INERTIAL position at that recorded UT
+        /// (GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds at PositionUT).
         /// </summary>
-        internal double BodyFixedShiftSeconds => KnobShiftSeconds - SkewSeconds;
+        internal double BodyFixedShiftSeconds => KnobShiftSeconds - SkewSeconds - WrapSeconds;
     }
 
     /// <summary>What the positioner measured after drawing a station approach frame.</summary>
@@ -336,7 +376,27 @@ namespace Parsek
         /// </summary>
         internal static LoopStationApproachFrame ComputeFrame(
             LoopStationApproachPlan plan, double loopUT, double leftoverSeconds)
+            => ComputeFrameOnAxis(plan, loopUT, leftoverSeconds,
+                plan?.RampStartUT ?? double.NaN, plan?.MeetingUT ?? double.NaN,
+                plan?.HandOverEndUT ?? double.NaN, plan?.DockUT ?? double.NaN);
+
+        /// <summary>
+        /// The frame on one time axis: <paramref name="loopUT"/> and the plan's instants
+        /// <paramref name="rampStartUT"/>, <paramref name="meetingUT"/>,
+        /// <paramref name="handOverEndUT"/> and <paramref name="dockUT"/> all read on it, and the
+        /// returned PositionUT is on it too. The recorded axis (the plan's own instants and the
+        /// loopUT) is <see cref="ComputeFrame"/>; a launch whose phasing knob replays a parking
+        /// rev reads its own timeline (GhostPlaybackLogic.ComputeStationApproachFrame), so the
+        /// approach runs once per cycle. Pure.
+        /// </summary>
+        internal static LoopStationApproachFrame ComputeFrameOnAxis(
+            LoopStationApproachPlan plan, double loopUT, double leftoverSeconds,
+            double rampStartUT, double meetingUT, double handOverEndUT, double dockUT)
         {
+            double a = rampStartUT;
+            double e = meetingUT;
+            double h = handOverEndUT;
+            double d = dockUT;
             var frame = new LoopStationApproachFrame
             {
                 Stretch = StationApproachStretch.None,
@@ -355,8 +415,6 @@ namespace Parsek
             frame.SectionIndex = plan.SectionIndex;
             frame.DockUT = plan.DockUT;
 
-            double a = plan.RampStartUT;
-            double e = plan.MeetingUT;
             double lead = e - a;
             double l = ClampLeftoverToRate(leftoverSeconds, lead, out bool clamped);
             if (double.IsNaN(l))
@@ -376,7 +434,6 @@ namespace Parsek
                 return frame;
             }
 
-            double d = plan.DockUT;
             if (plan.Mode == StationApproachMode.TimingOnly)
             {
                 frame.Stretch = StationApproachStretch.Lead;
@@ -390,7 +447,6 @@ namespace Parsek
                 return frame;
             }
 
-            double h = plan.HandOverEndUT;
             double u = loopUT + l;
             if (u < h)
             {

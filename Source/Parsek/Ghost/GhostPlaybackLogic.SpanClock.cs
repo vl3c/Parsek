@@ -2080,6 +2080,142 @@ namespace Parsek
         }
 
         /// <summary>
+        /// One launch's own loop timeline for the station approach (todo
+        /// LOOPED-DOCK-LIVE-STATION). A knob-engaged launch (<see cref="ComputeScheduledSpanLoopFrame"/>)
+        /// replays the span with a loiter cut or with its last parking rev played d more times,
+        /// so a recorded UT inside that rev comes round d + 1 times and the loop clock reaches the
+        /// meeting d parking revs after the plain offset from the launch. The approach is one
+        /// stretch per cycle, on the pass that runs on to the meeting: its instants are read on
+        /// this timeline (span start + seconds since the launch), where every recorded instant at
+        /// or after the wrapped rev's start is its LAST pass, and the drawn instant is mapped back
+        /// through the clock's own wrap. <see cref="Recorded"/> (inactive) is the identity.
+        /// </summary>
+        internal readonly struct LoopApproachTimeline
+        {
+            internal static readonly LoopApproachTimeline Recorded = default(LoopApproachTimeline);
+
+            internal LoopApproachTimeline(
+                double spanStartUT, double nowUT, IReadOnlyList<LoopCut> cuts,
+                double insertPhaseSeconds, double extensionSeconds, double wrapPeriodSeconds)
+            {
+                Active = true;
+                SpanStartUT = spanStartUT;
+                NowUT = nowUT;
+                Cuts = cuts;
+                InsertPhaseSeconds = insertPhaseSeconds;
+                ExtensionSeconds = extensionSeconds;
+                WrapPeriodSeconds = wrapPeriodSeconds;
+            }
+
+            internal bool Active { get; }
+            internal double SpanStartUT { get; }
+            /// <summary>This frame's instant on the timeline: span start + the launch's clamped phase.</summary>
+            internal double NowUT { get; }
+            internal IReadOnlyList<LoopCut> Cuts { get; }
+            /// <summary>Where the extension starts (phase seconds; NaN without one).</summary>
+            internal double InsertPhaseSeconds { get; }
+            internal double ExtensionSeconds { get; }
+            internal double WrapPeriodSeconds { get; }
+
+            private bool HasExtension => ExtensionSeconds > 0.0 && !double.IsNaN(InsertPhaseSeconds)
+                && WrapPeriodSeconds > 0.0;
+
+            /// <summary>A recorded instant on the timeline: its last pass. NaN stays NaN. Pure.</summary>
+            internal double ToTimelineUT(double recordedUT)
+            {
+                if (!Active || double.IsNaN(recordedUT))
+                    return recordedUT;
+                double phase = CompressSpanUT(recordedUT, Cuts) - SpanStartUT;
+                if (HasExtension && phase >= InsertPhaseSeconds)
+                    phase += ExtensionSeconds;
+                return SpanStartUT + phase;
+            }
+
+            /// <summary>A timeline instant back to the recorded UT the clock plays there (the
+            /// clock's own extension wrap and cut decompression). Pure.</summary>
+            internal double ToRecordedUT(double timelineUT)
+            {
+                if (!Active || double.IsNaN(timelineUT))
+                    return timelineUT;
+                double wrapped = ApplyLoiterExtensionToPhase(
+                    timelineUT - SpanStartUT, InsertPhaseSeconds, ExtensionSeconds, WrapPeriodSeconds);
+                return DecompressSpanUT(SpanStartUT + wrapped, Cuts);
+            }
+        }
+
+        /// <summary>
+        /// The station approach frame at loop time <paramref name="loopUT"/> on the launch's own
+        /// <paramref name="timeline"/>: the stretches, the ramp and the leftover's rate limit are
+        /// read on the timeline (a loiter extension's repeated rev runs the lead once, never once
+        /// per pass), the drawn instant is mapped back to the recorded UT the clock plays there,
+        /// and <see cref="LoopStationApproachFrame.WrapSeconds"/> carries the whole revs a skewed
+        /// instant crossed. An inactive timeline is <see cref="LoopStationAnchor.ComputeFrame"/>
+        /// (the recorded axis). Pure.
+        /// </summary>
+        internal static LoopStationApproachFrame ComputeStationApproachFrame(
+            LoopStationApproachPlan plan, double loopUT, double leftoverSeconds,
+            in LoopApproachTimeline timeline)
+        {
+            if (!timeline.Active || plan == null)
+                return LoopStationAnchor.ComputeFrame(plan, loopUT, leftoverSeconds);
+            LoopStationApproachFrame frame = LoopStationAnchor.ComputeFrameOnAxis(
+                plan, timeline.NowUT, leftoverSeconds,
+                timeline.ToTimelineUT(plan.RampStartUT), timeline.ToTimelineUT(plan.MeetingUT),
+                timeline.ToTimelineUT(plan.HandOverEndUT), timeline.ToTimelineUT(plan.DockUT));
+            if (frame.Stretch == StationApproachStretch.None)
+            {
+                frame.PositionUT = loopUT;
+                return frame;
+            }
+            frame.PositionUT = timeline.ToRecordedUT(frame.PositionUT);
+            frame.WrapSeconds = frame.PositionUT - loopUT - frame.SkewSeconds;
+            return frame;
+        }
+
+        /// <summary>
+        /// The station approach's timeline of the launch active at <paramref name="currentUT"/>
+        /// (<see cref="LoopApproachTimeline"/>): the knob's per-launch cuts and extension, mapped
+        /// the way <see cref="ComputeScheduledSpanLoopFrame"/> maps them, with the launch's clamped
+        /// phase as its present instant. <see cref="LoopApproachTimeline.Recorded"/> (the identity)
+        /// for a launch with no knob timing, and also when the timeline does not play
+        /// <paramref name="loopUT"/> now (a caller that drew this member at another loop time), so
+        /// the approach never reads a clock the member is not on. Pure.
+        /// </summary>
+        internal static LoopApproachTimeline ResolveLaunchApproachTimeline(
+            MissionRelaunchSchedule schedule, long cycleIndex, double currentUT, double launchUT,
+            double spanStartUT, double spanEndUT, double loopUT)
+        {
+            if (schedule == null
+                || !schedule.TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
+                return LoopApproachTimeline.Recorded;
+            double span = spanEndUT - spanStartUT;
+            if (!(span > 0.0) || double.IsNaN(currentUT) || double.IsNaN(launchUT))
+                return LoopApproachTimeline.Recorded;
+            double effSpan = span - TotalCutLength(timing.Cuts) + timing.ExtensionSeconds;
+            if (effSpan <= 0.0)
+                effSpan = span; // the clock's own defensive fallback
+            double phase = currentUT - launchUT;
+            if (phase < 0.0)
+                phase = 0.0;
+            if (phase > effSpan)
+                phase = effSpan;
+            double insertPos = timing.ExtensionSeconds > 0.0
+                ? CompressSpanUT(timing.ExtensionWrapStartUT, timing.Cuts) - spanStartUT
+                : double.NaN;
+            var timeline = new LoopApproachTimeline(
+                spanStartUT, spanStartUT + phase, timing.Cuts,
+                insertPos, timing.ExtensionSeconds, timing.ExtensionWrapPeriod);
+            double played = timeline.ToRecordedUT(timeline.NowUT);
+            if (double.IsNaN(played) || Math.Abs(played - loopUT) > LaunchApproachTimelineAgreeSeconds)
+                return LoopApproachTimeline.Recorded;
+            return timeline;
+        }
+
+        // How far the timeline's own reading of the present may sit from the loopUT the member is
+        // drawn at before the approach falls back to the recorded axis (float dust only).
+        private const double LaunchApproachTimelineAgreeSeconds = 1e-3;
+
+        /// <summary>
         /// The per-loop arrival hold of <see cref="ComputeSpanLoopFrame"/> for a positive base hold
         /// (<paramref name="hold"/> = W_0): resolves W_N for <paramref name="cycleIndex"/> through
         /// <see cref="ResolvePerLoopArrivalHold"/> (the joint dispatch included), warns (rate-limited) when a

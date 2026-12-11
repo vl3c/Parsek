@@ -171,6 +171,8 @@ members = [
 "Parsek.TestCommands.PartParitySweepRunner::StepCore(Parsek.TestCommands.PartParitySweepRunner/StepContext)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/PartParitySweepRunner.cs:193" }
 "Parsek.TimeJumpManager::ExecutePlacement(Parsek.PlacementPlan,Parsek.FlightRecorder,Parsek.BackgroundRecorder)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A TimeJumpManager.Placement.cs:968" }
 "Parsek.TimeJumpManager::NotifyRecorder(Parsek.FlightRecorder,float64,float64)" = { count = 1, codes = ["UNREACHABLE"], audit = "A TimeJumpManager.cs:370" }
+"Parsek.TimeJumpManager::PlaceOnRailsVesselsFromOrbit(System.Collections.Generic.List`1<Vessel>,float64)" = { count = 1, codes = ["CAMERA-OK"], audit = "forward jump placement (todo LOOPED-DOCK-LIVE-STATION, LSD-2): the active vessel is read only to apply the rotating-frame threshold to the vessel that sets the frame; the drone is packed, never in the jump's on-rails list" }
+"Parsek.TimeJumpManager::RunForwardJumpStepsAfterPlacement(Parsek.ForwardJumpStep[],Parsek.ForwardJumpPlacement)" = { count = 1, codes = ["CAMERA-OK"], audit = "forward jump placement: stock PostOrbitSet re-centres the floating origin and checks the reference frame on whichever vessel is active, as CameraDrone.WriteState does for the drone" }
 "Parsek.WatchModeController::BuildWatchFocusSummary(Parsek.GhostPlaybackState)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:640" }
 "Parsek.WatchModeController::DescribeWatchEligibilityForLogs(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:684" }
 "Parsek.WatchModeController::EnterWatchMode(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1703" }

@@ -29,6 +29,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = true;
             MissionPeriodicity.SuppressLogging = true;
             StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
 
@@ -39,6 +40,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = false;
             MissionPeriodicity.SuppressLogging = false;
             StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
 

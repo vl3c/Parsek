@@ -414,6 +414,7 @@ namespace Parsek.Tests
         public void Build_LoopedDockMission_LocksToStationAndLogsTheLock()
         {
             StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
             OrbitSegment e = StationElements();
             RecordingTree tree = DockTree(e, out List<Recording> committed);
             var missions = new List<Mission> { LoopMission("t1") };
@@ -454,6 +455,7 @@ namespace Parsek.Tests
         public void Build_SuppressLogging_NoLineButTheSameLock()
         {
             StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
             OrbitSegment e = StationElements();
             RecordingTree tree = DockTree(e, out List<Recording> committed);
             var missions = new List<Mission> { LoopMission("t1") };

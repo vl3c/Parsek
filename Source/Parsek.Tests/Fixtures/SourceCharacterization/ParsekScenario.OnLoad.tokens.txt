@@ -40,6 +40,7 @@ S:"next-load"
 C:DiagnosticsState.ResetSessionCounters
 C:IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 C:StationLoopCancel.ResetForLoad
+C:StationLaunchCommitment.ResetForLoad
 A:sw
 C:Stopwatch.StartNew
 A:ctx
