@@ -163,6 +163,33 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   spawn, no tail trim, no overwrite by a later recovery). Builds before that fix dropped it to
   null on load, so the ending was lost once they saved and the tail trim could cut the trajectory.
 
+### 4.1 Damaged data is held too (crash safety, owner ruling 2026-12-05)
+
+Owner ruling 2026-12-05 ("fix all, keep unreadable missions") extends the hold from newer data to
+data a crash or another program damaged, so a load never saves a half-read store over the career:
+
+- **Ledger.** A read that throws partway, or rows under a missing or unparseable `version`, is
+  held as above (`Ledger.IsHeldUnreadable`, section 3).
+- **Recording trees.** A committed recording whose sidecar is present but cannot be read (torn or
+  zero-filled by a power loss, locked during the load, bytes other than the ones the save names)
+  sets its whole tree aside through `InertRecordingTrees` (reason `sidecar-unreadable-*`): written
+  back verbatim, its recording ids known, its ledger rows kept tagged, and read again on the next
+  cold load. This replaces the older drop of such a recording (todo
+  UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). Exception: when the same save also holds the tree's
+  active or pending node, the unreadable recording is dropped as before, because that clone
+  restores against the committed original. A missing trajectory sidecar still loads empty.
+- **A cold load that throws partway.** Before the routes (the last save-scoped store) load, the
+  throw arms the pre-Parsek backup hold with kind `LoadFault`: Parsek is inert in that save, every
+  save writes back the node it was handed verbatim, one screen message says so, and a load from
+  the main menu retries (`design-load-restores-the-save.md` 4.2, todo
+  COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). A throw after that, or in a non-Cold load, does not hold.
+- **Interrupted file swaps.** Safe-write flushes its temp file to disk before the swap. When a
+  crash leaves a real file missing with exactly one `.bak.<guid>` beside it, the load-side sweep
+  moves the backup (the last complete file) back and keeps a non-empty `.tmp` aside as
+  `<path>.interrupted-tmp.<guid>`, never promoting it (`FileIOUtils.SweepStaleSafeWriteTemp`).
+  The Re-Fly and rewind-point temp saves a crash leaves in the save root are deleted by the next
+  cold load (rewind design 5.12).
+
 ## 5. How to bump a format
 
 1. Bump the format's constant (the right-hand column of section 1) by one, with a comment on the

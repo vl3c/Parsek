@@ -240,6 +240,9 @@ The `EVA:` start row and the `Board:` end row of an EVA kerbal (V 2026-12-09): a
 - **Details**: T1 + T2.
 - **Ineffective entries**: demoted one tier (T1 -> T2). Rendered grey.
 - **Not listed at all**: stock's automatic roster removals (`CrewRemoved`, `KerbalRoster.Remove`: a tourist leaving after its contract ends, an expired applicant, a dead kerbal off the Lost list). None is a player action; a dismissal is `CrewDismissed` and stays listed (V 2026-12-05).
+- **One crew row per flight**: a kerbal's `Assign:` row shows once per kerbal per vessel per mission (the earliest listable row), not once per recording of that flight (V 2026-12-05).
+
+The rule behind both (V 2026-12-05): hide what automation did, keep what the player did.
 
 ### 4.4 Cheat rows (V 2026-12-09)
 
@@ -314,7 +317,11 @@ Timeline (section 3).
 
 **Zone 2: Entry List** - a flat chronological list (no header row, no sort controls) with a
 `-- <date> (now)` divider at the current UT. Each row is a time label as wide as the widest date (`Y999, D999, 00:00`, measured once), the description
-and right-aligned action buttons. Past entries in full colour (green = earnings, red =
+and right-aligned action buttons. Identical rows at the same time draw once with an `(xN)`
+count (`TimelineWindowUI.CollapseRepeatedRows`; owner request 2026-12-04, a tourism contract's
+per-tourist objectives read four times): same source, type, text, colour and style, less than
+1 s apart, on the same side of now, and for recording rows the same recording. The fold is
+draw-time only; the entry list and the ledger keep every row. Past entries in full colour (green = earnings, red =
 penalties, light blue = player actions, pink = cheats, white = recordings); future entries dimmed; an
 ineffective entry grey. In flight, each RecordingStart entry shows a `W` (Watch) button; every
 RecordingStart entry shows `R` (past) or `FF` (future) plus `GoTo`. UnfinishedFlightSeparation
@@ -335,6 +342,7 @@ recording first.
 
 ```
 Launch: Kerbal X (MET 6m, 30s)                     - regular recording
+Launch: Mun Landing (Kerbal X) (MET 6m, 30s)       - mission name differs from the ship's
 EVA: Jeb from Kerbal X (MET 5s)                     - EVA recording (Details only)
 Spawn: Kerbal X (Landed on Mun)                     - vessel materializes at EndUT
 Board: Jeb (Kerbal X)                               - EVA kerbal reboarded (Details only)
@@ -347,7 +355,14 @@ Assign: Jeb (Pilot) on Kerbal X                     - crew with vessel
 Activate: Aggressive Negotiations (25% Funds->Rep)   - full strategy name
 Starting funds: 25000                                - career seed
 Cheat: +100000 funds +100 sci +10 rep                - a run of cheats (pink, section 4.4)
+Flag: Mun Base planted by Jebediah Kerman on Mun     - flag plant (Details only)
+Contract objective done: Ferry two tourists ... +1950 funds (x2)  - identical same-time rows, drawn once
 ```
+
+The Launch row of a tree root names the mission ahead of the ship when the mission's display
+name differs from the vessel name (owner ruling 2026-12-04: a mission is a flight, a vessel is a
+ship, and a mission rename never renames a ship); EVA, separation, spawn and crew rows keep the
+ship name. Contract `docs/dev/design-vessel-and-mission-names.md` section 7.10.
 
 A contract fail row reads `Expired: <name>` when it lands at or after the deadline of the
 accept it closes, else `Fail: <name>`. A facility destruction or repair names the facility,
@@ -391,7 +406,8 @@ Demoted one tier (T1 -> T2). Rendered grey. The row's hover says why it was not 
 
 ## 7. What the Timeline Does Not Do
 
-- **Vessel-level telemetry**: part events, segment events, flag events - Recordings tab only.
+- **Vessel-level telemetry**: part events and segment events - Recordings tab only. A flag
+  plant is the exception: it is a Details row (section 4.2).
 - **Resource sparkline / graphs**: deferred.
 - **Individual event deletion**: read-only.
 - **Sorting by columns**: always UT order.

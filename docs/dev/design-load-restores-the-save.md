@@ -803,7 +803,10 @@ today. The auto-commit of the stashed flight runs as today.
 ## 7. What doesn't change
 
 - Scene changes, stock reverts, plain rewinds (D2), Re-Fly start and Retry, Discard Re-fly:
-  same classification and branches as today.
+  same classification and branches as today. Only a plain rewind, a Re-Fly start and a Discard
+  Re-fly bring back committed history the save they land in does not hold (the restored-world
+  reconcile, owner ruling 2026-12-10, flight-recorder design 4.12); a save-file load (F9, the
+  Load menu) never does: it restores the save as it was.
 - The recording schema generation, the `.prec` format, `sidecarEpoch` and its uses (route
   proof-of-source, the `.pann` cache key).
 - The external `Parsek/GameState/*` files keep being written.

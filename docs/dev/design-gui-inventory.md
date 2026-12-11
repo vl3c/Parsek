@@ -973,8 +973,11 @@ Row model: one row per `TimelineEntry` surviving `IsEntryVisible`; the list is b
 `MilestoneStore.Milestones` and sorted by UT only. **There are no sort controls and no header
 row** - chronological is the only order. Cells: a time label as wide as the widest date (`timeColumnWidth`, measured once from `TimeColumnWidestLabel`; the now divider's label keeps its own width), a
 14 px gutter, an expanding description label, then zero or more right-aligned action buttons.
-Row colour is one of the cached styles: grey when `!IsEffective`, dim when future, blue when
-`IsPlayerAction`, else green / red / white (green, red and the player-action blue are the
+Identical visible rows at the same time (same source, type, text, colour and style, under 1 s
+apart, same side of now, same recording for a recording row) draw as one row whose text ends
+` (xN)` (`TimelineWindowUI.CollapseRepeatedRows` / `FormatRepeatedRowText`, draw-time only).
+Row colour is one of the cached styles: grey when `!IsEffective`, dim when future, pink when
+`IsCheat`, blue when `IsPlayerAction`, else green / red / white (green, red and the player-action blue are the
 palette's `Green` / `Red` / `Cyan`; dim is `ParsekUI.DimTextColor`). The "now" divider is a grey `-- <date> (now)`
 label (drawn with box-drawing characters) followed by a rule; its hover is
 `NowDividerTooltip` (`Rows below happen on their date and hold stock controls until then.`).

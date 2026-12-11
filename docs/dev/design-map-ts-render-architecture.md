@@ -1026,6 +1026,27 @@ or `TracedPathTreatment`.
 - Stock draws the map node (`DrawNodes`) before the Postfix in the same `LateUpdate`, so `drawIcons`
   set on frame N shows from N + 1.
 
+### What the player sees: map icons and list rows (owner rulings 2026-11-29)
+
+The rules the map icon steps (2 to 12) build, as the owner ruled them on the 2026-11-29 cards:
+
+- Every visible ghost keeps one Tracking Station list row, `Ghost: <name>`
+  (`GhostMapPresence.GhostVesselNamePrefix`), for its whole life (step 8). A click on the row opens
+  the ghost popup, as an icon click does, and a second click on the same row opens it again (step 4,
+  `GhostTrackingRequestVesselPatch`, `GhostTrackingRowReclickPatch`); Fly, Recover and Delete
+  stay blocked for a ghost. The far-watch camera drone is never listed (it carries
+  `DiscoveryLevels.None`, `design-far-watch.md` 6.2). A loop copy outside its window and a group
+  member that is not the icon carrier leave the list and the filter counts (step 10).
+- A crash, landing or splashdown flight gets the stock icon too, like any other ghost (step 9).
+  This replaces the owner ruling of 2026-11-07 for those endings (before step 9 the terminal gate
+  refused them a map vessel, so they had no stock icon).
+- Ghost icons follow the stock zoom fade and the stock vessel-type filters like real vessels, and
+  count in the map and Tracking Station filter button numbers (a `Placed` icon fades against the
+  planet's radius, `GhostIconPlacedFadePatch`).
+- Set As Target works on a ghost in the air or on the ground like on a real ship (it keeps a map
+  vessel off its orbit since step 8); the closest-approach marks are hidden while the ghost is off
+  a drawn conic (`GhostTargetApproachMarksPatch`).
+
 ### One placement record per ghost per frame (map icons step 6, 2026-12-07)
 
 - `Controllers/GhostIconPlacementPass.cs` (`[DefaultExecutionOrder(-45)]`, a DDOL `KSPAddon`,
@@ -1333,6 +1354,24 @@ or `TracedPathTreatment`.
   `FlightMapPassPhaseTests`, `LoopMapVesselKeepTests`, `TrackingStationChainRepointTests`, the
   in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow` (H23), and the GS-13 / V23M
   re-point, carrier (`previous=-` only) and kept-hidden requirements, SLM-2's kept pause.
+
+### Stock per-frame work a ghost map vessel skips (todo MAP-ICON-FRAME-COST, 2026-12-11)
+
+`Patches/GhostMapStockCostPatches.cs` (PR #3149), ghost map vessels only (the camera drone and
+every real vessel run stock unchanged), each skip behind one pure decision (`GhostMapStockCost`):
+
+- Physics precalculation (`GhostPrecalcFastPathPatch`): an unloaded, packed, airborne ghost with a
+  ready UPDATE-mode orbit driver runs stock's packed-branch writes in stock order, less `CheckKill`
+  (already skipped for ghosts), the recorder Postfix (a no-op for a ghost pid) and
+  `Vessel.UpdatePosVel` while nothing reads it: every tick while the ghost is a target, once at the
+  moment it becomes one (`GhostTargetPosVelRefreshPatch`), else once every `PosVelRefreshFrames`
+  (50) physics ticks staggered by pid. Any other shape (loaded, unpacked, landed, no or unready
+  driver) runs stock.
+- Orbit nodes (`GhostOrbitNodeSkipPatch`): `DrawNodes` always updates the vessel icon node and
+  leaves out an AN / DN / Ap / Pe `NodeUpdate` only when stock would answer hidden and the node
+  already is hidden, inactive, not hovered and not pinned.
+- One rate-limited `GhostStockSkip` summary line of cumulative counts; measured by the FrameProbe's
+  stock timers (`design-autotest-command-seam.md`).
 
 ### The playback tick box is a whole-presence gate (GUI-P1, 2026-09-14)
 
