@@ -60,7 +60,12 @@ id = "RLH-4-rewind-brings-back-unrecorded-ship"
 # is never recorded. (8) nightly on stock-minimal until measured (expected ~5 min wall). (9)
 # flight_efficiency.py after the first green flight.
 #
-# STATUS: never flown (written 2026-12-11 with the part B build).
+# STATUS: LIVE-PROVEN 2026-12-11, green on its first flight `2026-12-11_1519` PASS attempt 1
+# (193 s; copy lease stock-minimal, branch `rewind-lost-history-phase3b`). Measured: press 1
+# `captured=4 copied=0 copyFailed=0`, press 2 `copy pid=2708531065 ('Kerbal X') lct=400.4
+# landingUT=585.5`, `kept its persistent id`, `captured=8 copied=1 copyFailed=0`, then the recovery
+# `Unrecorded vessel left the world ... recovered at ut=720.3`; recordings 2, committed trees
+# 2 as predicted.
 # =====================================================================================
 tier = "nightly"
 description = "Restored-world copy of an unrecorded ship on a plain rewind: on fresh-sandbox a recorded Flea launch at ~300 (recovered), a recorded Flea launch at ~600 whose launch save is written first, a Timeline warp back onto the ~300 launch, a Kerbal X launched onto the Runway at ~400 without recording, a warp past 600 and a second Timeline warp onto the ~600 launch: the rewind must bring the Kerbal X back under its own pid."
@@ -148,7 +153,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+# Boot facts only (the H35 claim-is-not-gate rule).
 D14 = ["kerbin", "sandbox", "scene-ksc"]
 
 [expectations]
