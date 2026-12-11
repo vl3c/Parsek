@@ -54,9 +54,13 @@ id = "RLH-6-rewind-replaces-ship-reflown-earlier"
 #     ... left=0 replaced=1 leftPredicted=0 keptRefused=0 removed=1 notInWorld=0
 #     removeFailed=0 crewReleased=N latched>=1 spawnStateReset=N`.
 #   - `[KSCSpawn] Attempting spawn for #i "<capsule>" (id=<V's leg>)` then `Vessel spawned
-#     for #i ... sit=LANDED`: the end spawn the latch released, exactly one spawn after the
-#     press (L and A end on the Runway and are retired by the exclusion zone, the fixture's
-#     legs are in S).
+#     for #i ... sit=LANDED`: the end spawn the latch released, once. A (rewound onto its
+#     own launch save, so its replay runs again) also end-spawns its Flea once at the Space
+#     Center: the stock Runway spawn point is about 60 m from the KSC runway-threshold circle
+#     (50 m), so a flight parked there is not retired (todo KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT,
+#     first flight 2026-12-11_2124). Its forward-pass copy is stripped by the rewind first
+#     (`Rewind strip scope: strip spawned pid=P of 'Jumping Flea'`, then the unrecorded-vessel
+#     pass skips P: `a recording's end spawn made it`), so the world holds one Flea, not two.
 #   - `Kerbal occupancy audit (plain-rewind): ... onSeveralVessels=0 assignedNoSeat=0`: the
 #     capsule's crew released by the removal sits in the spawned capsule only.
 #   - A regression reads: `keep pid=2708531065` (refused), `replaced=0`, no spawn line for
@@ -65,8 +69,9 @@ id = "RLH-6-rewind-replaces-ship-reflown-earlier"
 # SEAM GAP. No seam counts live vessels by launch guid (ListHandles kinds: rewindpoints,
 # committed, active, chains, routes, timeline; ReadVesselResources reads by pid or recording
 # and the spawned capsule's pid is known only from the log). "One vessel of that launch" is
-# therefore proven from the log: the removal (`removed=1 removeFailed=0`), one KSC spawn
-# after the press, and no second one.
+# therefore proven from the log: the removal (`removed=1 removeFailed=0`), the capsule's KSC
+# spawn after the press, and no recording spawned twice after it (the first flight's produced
+# save holds one Kerbal X and one Jumping Flea).
 #
 # DEPENDS ON THE PHASE-3B FOLLOW-UP C# (same branch) for the occupancy audit's
 # `assignedNoSeat=` key only; every other line is on main since #3158. The audit's context
@@ -226,8 +231,11 @@ required = [
   "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[Rewind\\] Restored-world stale vessels \\(plain-rewind\\): landingUT=2[01][0-9]{2}\\.[0-9] examined=[1-9][0-9]* unmatched=[0-9]+ leftToHolds=[0-9]+ left=0 replaced=1 leftPredicted=0 keptRefused=0 removed=1 notInWorld=0 removeFailed=0 crewReleased=[0-9]+ latched=[1-9][0-9]* spawnStateReset=[0-9]+[\\s\\S]*MISSIONMARK label=rlh6-rewound ut=",
   # The end spawn the latch released: V's own leg, on the ground.
   "MISSIONMARK label=rlh6-back ut=[\\s\\S]*?startrecording recordingId=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \"[^\"\\r\\n]*\" \\(id=\\1\\)[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #\\2 \"[^\"\\r\\n]*\" pid=[0-9]+ sit=(?:LANDED|SPLASHED) [\\s\\S]*MISSIONMARK label=rlh6-settled ut=",
+  # A's forward-pass Flea leaves the world with the rewind and is not copied back, so A's
+  # end spawn after the press is its only Flea.
+  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: strip spawned pid=([0-9]+) of 'Jumping Flea' [\\s\\S]*?Restored-world unrecorded vessel \\(plain-rewind\\): skip pid=\\1 [^\\r\\n]*: a recording's end spawn made it[\\s\\S]*MISSIONMARK label=rlh6-rewound ut=",
   # The capsule's crew sits in one vessel after the replace.
-  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\([^)\\r\\n]*\\): vessels=[1-9][0-9]* crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0",
+  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\): vessels=[1-9][0-9]* crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -252,8 +260,9 @@ forbidden = [
   "Restored-world stale vessel \\([^)]*\\): keep pid=2708531065 ",
   # Press 1 lands before V's leg exists: it removes and replaces nothing.
   "MISSIONMARK label=rlh6-before-back ut=(?:(?!MISSIONMARK label=rlh6-before-rewind )[\\s\\S])*?Restored-world stale vessel \\([^)]*\\): (?:remove|replace) ",
-  # One vessel of the capsule's launch: exactly one KSC spawn after press 2.
-  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #",
+  # One vessel per recording: no recording end-spawns twice after press 2 (two capsules, or
+  # two Fleas of A).
+  "MISSIONMARK label=rlh6-before-rewind ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #([0-9]+) (\"[^\"\\r\\n]*\") [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\2 ",
   "Kerbal on several vessels after a restored-world load",
   "Kerbal Assigned with no seat after a restored-world load",
 ]

@@ -17,52 +17,59 @@ id = "RLH-7-rewind-ground-science-carried-across-scene"
 # RLH-3 cannot see this: its target date lies after every member's end, so its spawn comes in
 # the rewind's own Space Center scene (`source=prewind`).
 #
-# HOW THE LANE MAKES THE SHAPE. RLH-3's host and station (`kerbin-splashdown-recorded`,
-# EVA-9's inventory patches and placement ring, three parts, the scene exit's auto-commit),
-# with three changes:
-#   - Jeb's tree records to UT 1400 (not 1330), so the members end ~1400, well after the
-#     rewind target below.
+# HOW THE LANE MAKES THE SHAPE. RLH-3's host (`kerbin-splashdown-recorded`, EVA-9's inventory
+# patches and placement ring, the scene exit's auto-commit) with a four-part station whose
+# members end on both sides of the rewind target:
+#   - The station is the controller, TWO RTGs and a Go-ob ED Monitor (`DeployedGoExOb`). Power
+#     is 2 produced (the RTGs) for 2 required (controller, Go-ob), so the cluster is powered
+#     and the Go-ob generates time-based science (stock `DeployedScienceExperiment`: an
+#     unpowered cluster generates nothing, and the seismometer the first design used makes
+#     science only from impacts, so it read `generated=0` whatever Parsek did).
+#   - The controller and both RTGs are placed at ~1281-1290; Jeb then waits at 1x to 1420 and
+#     places the Go-ob at ~1425 (each walk, take and place cycle took ~3 s of game time). A
+#     placed member's recording is trimmed to about 13 s after its placement (measured 13.2 s
+#     on four members, once 43 s), so the early members end by ~1335 and the Go-ob at ~1435 or
+#     later (at the latest ~1470, under the 1500 warp below).
 #   - After the commit the clock runs at the Space Center to UT 20000 (maxRate 1000), so the
 #     live station generates science the commit-time copy does not hold.
-#   - The Timeline target is Y1 D1 0:22 (1320): at or after Jeb's launch (~1285, the only
-#     launch save at or before the date) and BEFORE the members' ends, so the jump lands
-#     with the station still a ghost. The lane then goes to the Tracking Station and back
-#     (two in-session scene changes), and only then warps past the ends, so the Space
-#     Center end-spawns the station in a LATER scene than the rewind's.
+#   - The Timeline target is Y1 D1 0:23 (1380): after Jeb's launch (~1279, the only launch save
+#     at or before the date), after the early members' ends and before the Go-ob's. The
+#     rewind's own Space Center end-spawns the controller and the RTGs and registers the
+#     cluster from the capture (`parts=3/4 source=prewind`: the Go-ob is not in the world
+#     yet); 6 s at 1x lets the restore's 1 s quiet pass before the scene change. The lane goes
+#     to the Tracking Station and back, then warps past the Go-ob's end, so the Go-ob spawns
+#     in a LATER scene and joins the cluster from the carry (`parts=4/4 source=carried
+#     mode=merged`), with the science it generated after the commit.
 #   boot     LoadGame in FLIGHT on the capsule, RLH-3's hygiene
-#   place    RLH-3's placement verbatim; 1x to UT 1400
-#   commit   ExitToSpaceCenter (auto-commit, tree of 5)
+#   place    controller, RTG, RTG (bearings 60 / 80 / 100); 1x to UT 1420; Go-ob (120);
+#            1x to 1465
+#   commit   ExitToSpaceCenter (auto-commit, tree of 6)
 #   run      WarpToUT 20000 at the Space Center (the station generates science)
-#   rewind   Timeline Warp to Y1 D1 0:22 (1320): lands ~1270, jumps to 1320
-#   scene    GoToTrackingStation, LeaveTrackingStation (still before ~1400)
-#   spawn    WarpToUT 1440 (maxRate 10), then 1x to 1460: the members end-spawn here
+#   rewind   Timeline Warp to Y1 D1 0:23 (1380): lands ~1270, jumps to 1380; 1x to 1386
+#   scene    GoToTrackingStation, LeaveTrackingStation (still before the Go-ob's end)
+#   spawn    WarpToUT 1500 (maxRate 10), then 1x to 1520: the Go-ob end-spawns here
 #   save, quit
 #
 # PRE-REGISTERED READINGS:
 #   - `[RestoredWorld] Pre-rewind world captured (<label>): clusters=1 crew=N ...` at the
 #     press (RLH-3 measured clusters=1).
-#   - The new carry line `[RestoredWorld] Restored-world carry (plain-rewind): kerbals=N
+#   - The carry line `[RestoredWorld] Restored-world carry (plain-rewind): kerbals=N
 #     (capture=a carried=b dropped=c) clusters=1 (capture=d carried=e dropped=f)`.
-#   - After the scene change: `[KSCSpawn] Vessel spawned for #i ...`, then `[GroundScience]
-#     DeployedScience cluster restored: controller=<new> oldController=<old> parts=k/n
-#     linked=m source=carried mode=registered|merged|replaced clock=<t> (progress kept)
-#     generated=<g> atCommit=<c|none>` with g > 0, then the pass line ending `replaced=N`.
+#   - Before the scene change: `[KSCSpawn] Vessel spawned for #i "Probodobodyne Experiment
+#     Control Station"` and `[GroundScience] DeployedScience cluster restored: ... parts=3/4
+#     ... source=prewind mode=registered` (`carried` if the pass slips into the Tracking
+#     Station, as on the first flight).
+#   - After the scene change: a `[KSCSpawn] Vessel spawned for` line (the Go-ob, Jeb), then
+#     `[GroundScience] DeployedScience cluster restored: controller=<new> oldController=<old>
+#     parts=4/4 linked=m source=carried mode=merged clock=<t> (progress kept) generated=<g>
+#     atCommit=<c|none>` with g > 0, then the pass line ending `replaced=N`.
 #   - A regression reads `source=recording` (the capture lost at the scene change; the
-#     science generated since the commit gone) or `generated=0` with a nonzero clock.
-#   - Measured on the first flight (2026-12-11): the controller and the RTG end-spawn in the
-#     rewind's own Space Center (their recorded ends fall before 1320), the scene change
-#     comes inside the restore's quiet second, and only the seismic sensor spawns in the
-#     later scene. The spawn links and the queue survive the in-session scene change
-#     (`Ground-science spawn links kept across the load (same save)`), so the first pass after
-#     it registers the carried cluster on the controller the earlier scene spawned and the
-#     sensor joins it (`mode=registered`, or `mode=merged` when a pass in between already
-#     registered it). That flight read `controllerMissing=1` (the links died with the
-#     scene), the defect the fix closes. If no member spawns after the scene-change mark,
-#     the members' recorded ends fell before 1320 and the spawn pin reds; re-read the
-#     members' end UTs before blaming the carry.
-#   - If the capture reads `generated=0`, stock's DeployedScience did not advance the
-#     experiments at the Space Center over the ~5 h warp; that is a host fact to measure,
-#     not a Parsek defect.
+#     science generated since the commit gone) or `generated=0`.
+#   - Measured on the 2026-12-11 flights (seismometer design): the trimmed member ends put
+#     every member before the 0:22 target on the second flight, so all of them spawned in the
+#     rewind's own Space Center; the redesign above keys the split on a placement 140 s
+#     after the others, so the trim's few seconds of scatter cannot move a member across
+#     the target.
 #
 # SANDBOX HOST. `kerbin-splashdown-recorded` is a sandbox save: the station's science moves
 # no career pool, so the lane gates only the log facts of the restore (the source, the
@@ -72,22 +79,26 @@ id = "RLH-7-rewind-ground-science-carried-across-scene"
 # `atCommit=` fields, the pass's `replaced=` key and the carry line. Until that C# lands these
 # pins red as missing lines.
 #
-# FAST-LANE CHECKLIST: (1) reuse: RLH-3's host, placement and commit verbatim, RLH-1's
+# FAST-LANE CHECKLIST: (1) reuse: RLH-3's host, placement and commit, EVA-8's Go-ob bearing, RLH-1's
 # Timeline press, the Tracking Station route verbs. No in-game batch: RLH-3's
 # GroundScienceRestore cell already proves the linked cluster from the parts; this lane's
 # claim is the source of the cluster copy, which only the log names. (2) every wait is an
-# explicit-UT WarpToUT; the 1x waits are the recording's tail to 1400 (~100 s: it puts the
-# members' ends past the target with a margin for the scene round trip) and the 20 s after
-# the spawn crossing (the restore's 1 s real-time quiet). (3)-(5) no dwell, burn or coast.
-# (6) retry `once`. (7) recordings 14 exactly (RLH-3's measured tree). (8) nightly on
+# explicit-UT WarpToUT; the 1x waits are the wait to 1420 before the Go-ob (~130 s: it puts
+# the Go-ob's end past the target with a margin for the scene round trip), the Go-ob's 35 s
+# tail, 6 s after the rewind and the 20 s after the spawn crossing (the restore's 1 s
+# real-time quiet). (3)-(5) no dwell, burn or coast. (6) retry `once`. (7) recordings 15
+# exactly (RLH-3's measured 14 plus the second RTG's member; the seismometer's is now the
+# Go-ob's). (8) nightly on
 # stock-minimal until measured (predicted ~6 min wall). (9) flight_efficiency.py after the
 # first green flight.
 #
 # STATUS: authored 2026-12-11. First flight 2026-12-11 PARSEK-FAIL `controllerMissing=1` (fixed
-# on the same branch, see the measured reading above).
+# on the same branch). Second flight 2026-12-11_2128 PARSEK-FAIL: every member spawned before
+# the scene change and the seismometer generated nothing; both lane faults (todo
+# REWIND-RESTORED-WORLD-PHASE-3, round 5), redesigned above, not flown yet.
 # =====================================================================================
 tier = "nightly"
-description = "Ground-science cluster carried across a scene change after a rewind (REWIND-RESTORED-WORLD-PHASE-3 part A item 1): on kerbin-splashdown-recorded Jeb places RLH-3's three-part station in a recorded EVA committed at ~1400, the station runs at the Space Center to UT 20000, a Timeline Warp to 1320 rewinds onto Jeb's launch save with the station still a ghost, the player visits the Tracking Station and comes back, and only then does the Space Center end-spawn the station: its cluster must come from the pre-rewind world carried across the scene change, with the science generated since the commit."
+description = "Ground-science cluster carried across a scene change after a rewind (REWIND-RESTORED-WORLD-PHASE-3 part A item 1): on kerbin-splashdown-recorded Jeb places a powered station (controller, two RTGs at ~1285, a Go-ob ED Monitor at ~1425) in a recorded EVA committed at ~1465, the station runs at the Space Center to UT 20000, a Timeline Warp to 1380 rewinds onto Jeb's launch save: the rewind's Space Center spawns the controller and RTGs and registers the cluster, the player visits the Tracking Station and comes back, and only then does the Go-ob spawn and join the cluster from the pre-rewind world carried across the scene change, with the science it generated since the commit."
 instanceProfile = "stock-minimal"
 tags = ["RLH-7", "rewind", "rewind-to-launch", "warp-to-time", "timeline",
         "restored-world-reconcile", "ground-science", "breaking-ground", "cluster",
@@ -110,14 +121,14 @@ inventory = "DeployedCentralStation"
 [[fixture.partInventory]]
 pid       = 2708531065
 part      = "mk1-3pod"
-inventory = "DeployedRTG,DeployedSeismicSensor"
+inventory = "DeployedRTG,DeployedRTG,DeployedGoExOb"
 
 [driver]
 kind = "seam"
-# Budget arithmetic: 300 LoadGame + 120 EvaExit + 180 StartRecording + 9 x 120
-# EvaGroundScience + 240 WarpToUT + 120 ExitToSpaceCenter + 3 x 120 WarpToUT + 60 1x
-# WarpToUT + 300 post-press settle + 2 x 120 Tracking Station route + 120 SaveGame = 3140;
-# runtime 3600 adds the inert and UiAction steps and FlushAndQuit.
+# Budget arithmetic: 300 LoadGame + 120 EvaExit + 180 StartRecording + 16 x 120
+# EvaGroundScience + 240 + 120 1x WarpToUT + 120 ExitToSpaceCenter + 120 WarpToUT 20000 + 300
+# post-press settle + 60 1x WarpToUT + 2 x 120 Tracking Station route + 120 + 60 WarpToUT +
+# 120 SaveGame = 4020; runtime 4500 adds the inert and UiAction steps and FlushAndQuit.
 steps = [
   # ---- boot: RLH-3's hygiene (the boot promotes the committed tip) ----
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
@@ -129,7 +140,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoMerge",          value = "true" },  expect = "OK" },
   { cmd = "MissionMark", args = { label = "rlh7-boot" },                     expect = "OK" },
 
-  # ---- the station: RLH-3's placement verbatim ----
+  # ---- the station: controller and two RTGs early (RLH-3's ring), the Go-ob late ----
   { cmd = "EvaExit",    args = { release = "true" },                         expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "60" }, expect = "OK", budget = 120 },
   # Jeb's tree starts here; its start writes the launch save the rewind lands on.
@@ -140,13 +151,21 @@ steps = [
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "80" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedRTG", faceAway = "true" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "3", bearing = "100" }, expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedSeismicSensor" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedRTG" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "100" }, expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedRTG", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "4", bearing = "270" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rlh7-placed-early" },             expect = "OK" },
+  # 1x FLIGHT time to UT 1420: the early members' trimmed ends (~1300) fall well before the
+  # rewind target (1380), the Go-ob's after it.
+  { cmd = "WarpToUT", args = { ut = "1420", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "3", bearing = "120" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedGoExOb" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "120" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedGoExOb", faceAway = "true" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "4", bearing = "270" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "rlh7-placed" },                   expect = "OK" },
-  # 1x FLIGHT time to UT 1400: the members end after the rewind target (1320).
-  { cmd = "WarpToUT", args = { ut = "1400", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "1465", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                  expect = "OK" },
 
   # ---- the commit: the scene exit's auto-commit ----
@@ -156,23 +175,25 @@ steps = [
   # ---- the live station runs at the Space Center: science the commit copy does not hold ----
   { cmd = "WarpToUT",       args = { ut = "20000", maxRate = "1000" },       expect = "OK", budget = 120 },
 
-  # ---- Warp to time Y1 D1 0:22 (1320): onto Jeb's launch, before the members' ends ----
+  # ---- Warp to time Y1 D1 0:23 (1380): onto Jeb's launch, between the early ends and the Go-ob's ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },         expect = "OK" },
   { cmd = "UiAction",       args = { op = "open", window = "timeline" },     expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rlh7-before-rewind" },         expect = "OK" },
-  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "22", confirm = "warp" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "23", confirm = "warp" }, expect = "OK" },
   # The rewind's Space Center load holds this step at the safe point until it settles.
   { cmd = "MissionMark",    args = { label = "rlh7-rewound" },               expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # 6 s at 1x: the restore's 1 s real-time quiet passes in the rewind's own scene.
+  { cmd = "WarpToUT",       args = { ut = "1386", maxRate = "1" },           expect = "OK", budget = 60 },
 
-  # ---- the scene change: the Tracking Station and back, the station still a ghost ----
+  # ---- the scene change: the Tracking Station and back, the Go-ob still a ghost ----
   { cmd = "GoToTrackingStation",                                             expect = "OK", budget = 120 },
   { cmd = "LeaveTrackingStation",                                            expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "rlh7-scene-changed" },         expect = "OK" },
 
-  # ---- past the members' ends: the Space Center end-spawns the station in this scene ----
-  { cmd = "WarpToUT",       args = { ut = "1440", maxRate = "10" },          expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",       args = { ut = "1460", maxRate = "1" },           expect = "OK", budget = 60 },
+  # ---- past the Go-ob's end: the Space Center end-spawns it in this scene ----
+  { cmd = "WarpToUT",       args = { ut = "1500", maxRate = "10" },          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1520", maxRate = "1" },           expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rlh7-settled" },               expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
@@ -186,8 +207,9 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# RLH-3's measured 14: the fixture's nine, Jeb, three placed members, the capsule's member.
-count = { min = 14, max = 14 }
+# The fixture's nine, Jeb, four placed members, the capsule's member (RLH-3's measured 14 plus
+# the fourth member).
+count = { min = 15, max = 15 }
 
 [expectations.logContracts]
 required = [
@@ -197,22 +219,27 @@ required = [
   "Captured rewind save at UT [0-9.]+: vessel \"Jebediah Kerman\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)",
   "Ground part placed: tree member created part='DeployedCentralStation' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
   "Ground part placed: tree member created part='DeployedRTG' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
-  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
+  "Ground part placed: tree member created part='DeployedRTG' [\\s\\S]*Ground part placed: tree member created part='DeployedRTG' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True[\\s\\S]*MISSIONMARK label=rlh7-placed-early ut=",
+  "MISSIONMARK label=rlh7-placed-early ut=[\\s\\S]*Ground part placed: tree member created part='DeployedGoExOb' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=14[2-5][0-9]\\.[0-9]+ snapshot=True",
   "exittospacecenter complete scene=SPACECENTER",
-  "full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='Jebediah Kerman' recordings=5 ",
+  "full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='Jebediah Kerman' recordings=6 ",
 
   # ---- the rewind: onto Jeb's launch save, the jump short of the members' ends ----
-  "uiaction warp pressed window=timeline date=Y1 D1 0:22 targetUT=1320\\.0 plan=rewind rewindKind=launch inFlight=false",
-  "Initiating rewind to \"Jebediah Kerman\" id=[0-9a-f]{32} StartUT=1[23][0-9]{2}\\.[0-9] \\(pending forward warp targetUT=1320\\.0\\)",
+  "uiaction warp pressed window=timeline date=Y1 D1 0:23 targetUT=1380\\.0 plan=rewind rewindKind=launch inFlight=false",
+  "Initiating rewind to \"Jebediah Kerman\" id=[0-9a-f]{32} StartUT=1[23][0-9]{2}\\.[0-9] \\(pending forward warp targetUT=1380\\.0\\)",
   "MISSIONMARK label=rlh7-before-rewind ut=[\\s\\S]*Rewind-to-Launch initiated to UT [\\s\\S]*\\[RestoredWorld\\] Pre-rewind world captured \\([^)\\r\\n]*\\): clusters=[1-9][0-9]* crew=[0-9]+ ",
   "MISSIONMARK label=rlh7-before-rewind ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world carry \\(plain-rewind\\): kerbals=[0-9]+ \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\) clusters=1 \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh7-rewound ut=",
-  "MISSIONMARK label=rlh7-rewound ut=13[2-9][0-9]\\.",
-  # The scene change happened before the members' ends.
-  "MISSIONMARK label=rlh7-scene-changed ut=13[2-9][0-9]\\.",
+  "MISSIONMARK label=rlh7-rewound ut=138[0-9]\\.",
+  # The scene change happened before the Go-ob's end.
+  "MISSIONMARK label=rlh7-scene-changed ut=1(?:3[89]|4[0-2])[0-9]\\.",
+
+  # ---- the rewind's own scene: the controller spawns and the cluster registers without the Go-ob ----
+  "MISSIONMARK label=rlh7-before-rewind ut=(?:(?!MISSIONMARK label=rlh7-scene-changed )[\\s\\S])*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Probodobodyne Experiment Control Station\" pid=[0-9]+ ",
+  "MISSIONMARK label=rlh7-before-rewind ut=(?:(?!MISSIONMARK label=rlh7-scene-changed )[\\s\\S])*?\\[GroundScience\\] DeployedScience cluster restored: controller=([0-9]+) oldController=(?!\\1 )[0-9]+ parts=3/4 linked=3 source=(?:prewind|carried) mode=(?:registered|replaced) ",
 
   # ---- THE CLAIM: the spawn comes in the later scene and the cluster is the carried copy ----
   "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"[^\"\\r\\n]*\" pid=[0-9]+ [\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
-  "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[GroundScience\\] DeployedScience cluster restored: controller=([0-9]+) oldController=(?!\\1 )[0-9]+ parts=[1-9][0-9]*/[1-9][0-9]* linked=[1-9][0-9]* source=carried mode=(?:registered|merged|replaced) clock=[0-9.]+ \\(progress kept\\) generated=(?!0(?:\\.0*)? )[0-9.eE+-]+ atCommit=[^ \\r\\n]+[\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
+  "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[GroundScience\\] DeployedScience cluster restored: controller=([0-9]+) oldController=(?!\\1 )[0-9]+ parts=4/4 linked=[1-9][0-9]* source=carried mode=(?:registered|merged|replaced) clock=[0-9.]+ \\(progress kept\\) generated=(?!0(?:\\.0*)? )[0-9.eE+-]+ atCommit=[^ \\r\\n]+[\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
   "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[GroundScience\\] Ground-science cluster pass: controllers=[1-9][0-9]* registered=[0-9]+ merged=[0-9]+ controllerMissing=[0-9]+ noStoredCopy=0 leftAlone=0 replaced=[0-9]+[\\s\\S]*MISSIONMARK label=rlh7-settled ut=",
 ]
 forbidden = [
@@ -242,12 +269,12 @@ forbidden = [
   # spawn in the later scene never reads the capture as if no scene had changed.
   "MISSIONMARK label=rlh7-before-rewind ut=[\\s\\S]*DeployedScience cluster restored: [^\\r\\n]*source=recording ",
   "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*DeployedScience cluster restored: [^\\r\\n]*source=prewind ",
-  # The station is still a ghost until the scene change: no restore in the rewind's scene.
-  "MISSIONMARK label=rlh7-before-rewind ut=(?:(?!MISSIONMARK label=rlh7-scene-changed )[\\s\\S])*?DeployedScience cluster restored: ",
+  # The controller spawns in the rewind's own scene, never again after the scene change.
+  "MISSIONMARK label=rlh7-scene-changed ut=[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Probodobodyne Experiment Control Station\" ",
 ]
 
 [runtime]
-budgetSeconds = 3600
+budgetSeconds = 4500
 
 [retry]
 policy = "once"

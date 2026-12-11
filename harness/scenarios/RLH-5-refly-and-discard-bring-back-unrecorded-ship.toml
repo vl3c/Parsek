@@ -247,7 +247,7 @@ required = [
   "MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Restored-world carry \\(discard-refly\\): kerbals=[0-9]+ \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\) clusters=[0-9]+ \\(capture=[0-9]+ carried=[0-9]+ dropped=[0-9]+\\)[\\s\\S]*MISSIONMARK label=rlh5-discarded ut=",
   "MISSIONMARK label=rlh5-discarded ut=[\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 ",
   # The occupancy audit now runs on the Discard Re-fly load too, and finds one seat per kerbal.
-  "MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\([^)\\r\\n]*\\): vessels=[1-9][0-9]* crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0[\\s\\S]*MISSIONMARK label=rlh5-done ut=",
+  "MISSIONMARK label=rlh5-discard ut=[\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\): vessels=[1-9][0-9]* crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0[\\s\\S]*MISSIONMARK label=rlh5-done ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
