@@ -260,34 +260,81 @@ namespace Parsek
             ds.DeployedScienceClusters.Add(cluster.ControlModulePartId, cluster);
         }
 
-        /// <summary>Points a part's ground-science module at <paramref name="controllerPid"/>:
-        /// the live module when the part is loaded, its stored module values otherwise.</summary>
+        /// <summary>
+        /// Pure: the <c>DistanceToController</c> a linked part gets. Stock writes the distance
+        /// from the controller part to the part when it links one
+        /// (<c>ModuleGroundExpControl</c>, <c>Vector3.Distance</c> of the two transforms); an
+        /// unmeasurable distance (positions not resolvable) falls back to 0, the controller's
+        /// own value, never stock's unlinked <c>float.MaxValue</c>.
+        /// </summary>
+        internal static float LinkedDistance(double? measuredMeters)
+        {
+            if (!measuredMeters.HasValue)
+                return 0f;
+            double d = measuredMeters.Value;
+            if (double.IsNaN(d) || double.IsInfinity(d) || d < 0 || d > float.MaxValue)
+                return 0f;
+            return (float)d;
+        }
+
+        /// <summary>Points a part's ground-science module at <paramref name="controllerPid"/>
+        /// with the distance stock writes for a linked part: the live module when the part is
+        /// loaded, its stored module values otherwise.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool LinkPartCore(uint partPid, uint controllerPid)
         {
             bool linked = false;
+            float distance = LinkedDistance(MeasureDistanceCore(partPid, controllerPid));
             if (FlightGlobals.FindLoadedPart(partPid, out Part part) && part != null)
             {
                 ModuleGroundSciencePart module = part.FindModuleImplementing<ModuleGroundSciencePart>();
                 if (module != null)
                 {
                     module.ControlUnitId = controllerPid;
+                    module.DistanceToController = distance;
                     linked = true;
                 }
             }
             if (FlightGlobals.FindUnloadedPart(partPid, out ProtoPartSnapshot pps) && pps?.modules != null)
             {
                 string text = controllerPid.ToString(ic);
+                string distanceText = distance.ToString("R", ic);
                 for (int i = 0; i < pps.modules.Count; i++)
                 {
                     ConfigNode values = pps.modules[i]?.moduleValues;
                     if (values == null || !values.HasValue(GroundScienceClusterCopy.ControlUnitIdKey))
                         continue;
                     values.SetValue(GroundScienceClusterCopy.ControlUnitIdKey, text, true);
+                    values.SetValue(GroundScienceClusterCopy.DistanceToControllerKey, distanceText, true);
                     linked = true;
                 }
             }
             return linked;
+        }
+
+        /// <summary>Live: metres between two parts' world positions (a loaded part's transform,
+        /// else its vessel's position), null when either cannot be resolved. The controller
+        /// names itself at distance 0.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double? MeasureDistanceCore(uint partPid, uint controllerPid)
+        {
+            if (partPid == controllerPid)
+                return 0.0;
+            Vector3d? a = PartWorldPositionCore(partPid);
+            Vector3d? b = PartWorldPositionCore(controllerPid);
+            if (!a.HasValue || !b.HasValue)
+                return null;
+            return Vector3d.Distance(a.Value, b.Value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Vector3d? PartWorldPositionCore(uint pid)
+        {
+            if (FlightGlobals.FindLoadedPart(pid, out Part part) && part != null && part.transform != null)
+                return (Vector3d)part.transform.position;
+            if (FlightGlobals.FindUnloadedPart(pid, out ProtoPartSnapshot pps) && pps?.pVesselRef?.vesselRef != null)
+                return pps.pVesselRef.vesselRef.GetWorldPos3D();
+            return null;
         }
 
         /// <summary>Every load starts over: the maps name the last scene's spawns.</summary>

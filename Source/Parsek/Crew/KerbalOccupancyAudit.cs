@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -105,8 +104,10 @@ namespace Parsek
         internal static bool IsArmedForTesting => armed;
 
         /// <summary>Per-frame: runs the audit once, <see cref="DelaySeconds"/> of real time after
-        /// the first tick of an armed restored-world load (the spawns of its first frames are in).</summary>
-        internal static void TickAfterRestoredWorldLoad(float realtimeNow)
+        /// the first tick of an armed restored-world load (the spawns of its first frames are in).
+        /// <paramref name="readVesselCrew"/> is the live read (<c>ParsekScenario</c>'s, which
+        /// leaves ghost map vessels out); it is called only when the audit runs.</summary>
+        internal static void TickAfterRestoredWorldLoad(float realtimeNow, Func<List<VesselCrew>> readVesselCrew)
         {
             if (!armed)
                 return;
@@ -122,7 +123,7 @@ namespace Parsek
             List<VesselCrew> vessels;
             try
             {
-                vessels = ReadLiveVesselCrewCore();
+                vessels = readVesselCrew != null ? readVesselCrew() : null;
             }
             catch (Exception ex)
             {
@@ -133,33 +134,6 @@ namespace Parsek
             if (vessels == null)
                 return;
             Report(vessels, "restored world");
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static List<VesselCrew> ReadLiveVesselCrewCore()
-        {
-            if (FlightGlobals.Vessels == null)
-                return null;
-            var result = new List<VesselCrew>();
-            for (int i = 0; i < FlightGlobals.Vessels.Count; i++)
-            {
-                Vessel v = FlightGlobals.Vessels[i];
-                // A ghost map vessel is one crewless sensor part, so it never adds a name.
-                if (v == null)
-                    continue;
-                List<ProtoCrewMember> crew = v.loaded ? v.GetVesselCrew() : v.protoVessel?.GetVesselCrew();
-                if (crew == null || crew.Count == 0)
-                    continue;
-                var names = new List<string>(crew.Count);
-                for (int c = 0; c < crew.Count; c++)
-                    if (crew[c] != null) names.Add(crew[c].name);
-                result.Add(new VesselCrew
-                {
-                    VesselLabel = string.Format(CultureInfo.InvariantCulture, "'{0}' pid={1}", v.vesselName, v.persistentId),
-                    CrewNames = names,
-                });
-            }
-            return result;
         }
     }
 }

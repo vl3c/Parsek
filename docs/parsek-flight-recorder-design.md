@@ -747,12 +747,14 @@ A). A Breaking Ground station is stock scenario state keyed by the controller pa
 and an end spawn regenerates every part persistentId, so the spawn unlinks the station's parts (the
 controller names its own new id) and `GroundScienceClusterRestore` registers the cluster once the
 spawns are quiet, from the pre-rewind world's copy (`PreRewindWorldCapture`, taken just before the
-plain rewind's and the Re-Fly start's `LoadGame`) or else the copy stored with the controller's
+plain rewind's and the Re-Fly start's `LoadGame`, its ids put back to the recorded snapshot's when
+a Parsek spawn made the station earlier) or else the copy stored with the controller's
 recording at its commit (`GROUND_SCIENCE_CLUSTER`): ids remapped, parts not in the world dropped,
 progress kept, clocks set to now, never a cluster whose controller is missing. A reached hire row
 whose kerbal the restored save never offered recreates him from the pre-rewind roster. A vessel
 Parsek removes for the timeline (a claimed-vessel hold, the Re-Fly strip) is kept away from stock's
-vessel-loss contract handlers (`ParsekRemovalContractGuard`). One audit Warns per kerbal on two
+vessel-loss contract handlers (`ParsekRemovalContractGuard`, keyed by the dying Vessel instance, so a
+respawn that keeps the guid still fails a contract when it is really lost). One audit Warns per kerbal on two
 vessels after a restored-world load.
 
 ### 4.13 Flag Plants

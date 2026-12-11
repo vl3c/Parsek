@@ -327,6 +327,156 @@ namespace Parsek.Tests
             Assert.False(PreRewindWorldCapture.IsHeld);
         }
 
+        // ------------------------------------------------------------------ previously spawned station
+
+        private static ConfigNode SnapshotVessel(string guid, ConfigNode part)
+        {
+            var v = new ConfigNode("VESSEL");
+            v.AddValue("pid", guid);
+            v.AddNode(part);
+            return v;
+        }
+
+        private static LiveSpawnedVessel Spawned(Guid liveGuid, uint livePid, string partName, ConfigNode snapshot) =>
+            new LiveSpawnedVessel
+            {
+                LiveGuid = liveGuid,
+                LiveParts = new List<KeyValuePair<uint, string>> { new KeyValuePair<uint, string>(livePid, partName) },
+                RecordedSnapshot = snapshot,
+                RecordingId = "rec",
+            };
+
+        private static readonly Guid RecordedControllerGuid = new Guid("44444444-4444-4444-4444-444444444444");
+        private static readonly Guid RecordedExperimentGuid = new Guid("55555555-5555-5555-5555-555555555555");
+        private static readonly Guid LiveControllerGuid = new Guid("66666666-6666-6666-6666-666666666666");
+        private static readonly Guid LiveExperimentGuid = new Guid("77777777-7777-7777-7777-777777777777");
+
+        /// <summary>A pre-rewind world whose station a Parsek spawn made earlier (live pids
+        /// 510 / 511): the capture is keyed and written in the recorded snapshot's ids (10 /
+        /// 11), the ids the restored world's spawn of the same recordings starts from, so the
+        /// station's progress comes back from the capture, not the older commit-time copy.</summary>
+        [Fact]
+        public void PreRewindCapture_PreviouslySpawnedStation_KeyedByTheRecordedIds()
+        {
+            ConfigNode controllerSnapshot = SnapshotVessel(RecordedControllerGuid.ToString("N"),
+                GroundPart(10, "ModuleGroundExpControl", 10));
+            ConfigNode experimentSnapshot = SnapshotVessel(RecordedExperimentGuid.ToString("N"),
+                GroundPart(11, "ModuleGroundExperiment", 10));
+            GroundScienceSpawnLineage lineage = GroundScienceClusterCopy.BuildSpawnLineage(new List<LiveSpawnedVessel>
+            {
+                Spawned(LiveControllerGuid, 510, "groundPart", controllerSnapshot),
+                Spawned(LiveExperimentGuid, 511, "groundPart", experimentSnapshot),
+            });
+            Assert.Equal(2, lineage.Vessels);
+            Assert.Equal(0, lineage.Refused);
+
+            ConfigNode live = Cluster(510, ClusterPart(511, LiveExperimentGuid.ToString(), 7.5, 4000));
+            PreRewindWorldCapture.Install(new Dictionary<uint, ConfigNode> { { 510, live } }, null, "test", lineage);
+            PreRewindWorldCapture.OnScenarioLoad(true, "OnLoad");
+
+            Assert.False(PreRewindWorldCapture.TryGetCluster(510, out _));
+            Assert.True(PreRewindWorldCapture.TryGetCluster(10, out ConfigNode got));
+            Assert.Equal("10", got.GetValue("ControlModulePartId"));
+            ConfigNode part = got.GetNode("MANNEDSCIENCEPARTS").GetNode("MANNEDSCIENCEPART");
+            Assert.Equal("11", part.GetValue("PartId"));
+            ConfigNode exp = part.GetNode("EXPERIMENT");
+            Assert.Equal("11", exp.GetValue("PartId"));
+            Assert.Equal(RecordedExperimentGuid, new Guid(exp.GetValue("VesselId")));
+            Assert.Equal(7.5, double.Parse(exp.GetValue("TotalScienceGenerated"), ic));
+            // The live world's node is untouched.
+            Assert.Equal("510", live.GetValue("ControlModulePartId"));
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("clustersOnParsekSpawns=1")
+                && l.Contains("spawnLineageVessels=2"));
+        }
+
+        [Fact]
+        public void SpawnLineage_ChangedVessel_IsRefused_ClusterKeepsItsLiveIds()
+        {
+            ConfigNode controllerSnapshot = SnapshotVessel(RecordedControllerGuid.ToString("N"),
+                GroundPart(10, "ModuleGroundExpControl", 10));
+            GroundScienceSpawnLineage lineage = GroundScienceClusterCopy.BuildSpawnLineage(new List<LiveSpawnedVessel>
+            {
+                Spawned(LiveControllerGuid, 510, "otherPart", controllerSnapshot),
+                new LiveSpawnedVessel { LiveGuid = LiveExperimentGuid, RecordedSnapshot = controllerSnapshot },
+            });
+            Assert.Equal(0, lineage.Vessels);
+            Assert.Equal(2, lineage.Refused);
+            Assert.Empty(lineage.LivePartToRecorded);
+
+            ConfigNode translated = GroundScienceClusterCopy.TranslateClusterToRecordedIds(Cluster(510), lineage, out int n);
+            Assert.Equal(0, n);
+            Assert.Equal("510", translated.GetValue("ControlModulePartId"));
+        }
+
+        [Fact]
+        public void SpawnLineage_UnderscorePartNames_MatchTheirRuntimeDotForm()
+        {
+            ConfigNode part = GroundPart(10, "ModuleGroundExpControl", 10);
+            part.SetValue("name", "DeployedCentralStation_v2");
+            GroundScienceSpawnLineage lineage = GroundScienceClusterCopy.BuildSpawnLineage(new List<LiveSpawnedVessel>
+            {
+                Spawned(LiveControllerGuid, 510, "DeployedCentralStation.v2", SnapshotVessel(RecordedControllerGuid.ToString("N"), part)),
+            });
+            Assert.Equal(1, lineage.Vessels);
+            Assert.Equal(10u, lineage.LivePartToRecorded[510]);
+            Assert.Equal(RecordedControllerGuid, lineage.LiveGuidToRecorded[LiveControllerGuid]);
+        }
+
+        [Theory]
+        [InlineData(null, 0f)]
+        [InlineData(12.5, 12.5f)]
+        [InlineData(-1.0, 0f)]
+        [InlineData(double.NaN, 0f)]
+        [InlineData(double.PositiveInfinity, 0f)]
+        public void LinkedDistance_IsTheMeasuredDistance_ElseZero(double? measured, float expected)
+        {
+            Assert.Equal(expected, GroundScienceClusterRestore.LinkedDistance(measured));
+        }
+
+        // ------------------------------------------------------------------ cluster copy carries
+
+        [Fact]
+        public void SessionMerge_CarriesTheClusterCopy_AsACopy()
+        {
+            var src = new Recording
+            {
+                RecordingId = "gs1",
+                TreeId = "T",
+                ExplicitStartUT = 0,
+                ExplicitEndUT = 100,
+                StartBodyName = "Kerbin",
+                TerminalStateValue = TerminalState.Landed,
+            };
+            src.SetRecordedVesselName("Station");
+            src.Points.Add(new TrajectoryPoint { ut = 0, bodyName = "Kerbin" });
+            src.Points.Add(new TrajectoryPoint { ut = 100, bodyName = "Kerbin" });
+            ConfigNode cluster = Cluster(10);
+            src.GroundScienceClusterNode = cluster;
+            var tree = new RecordingTree { Id = "T", RootRecordingId = "gs1", ActiveRecordingId = "gs1" };
+            tree.Recordings["gs1"] = src;
+
+            Dictionary<string, Recording> merged = SessionMerger.MergeTree(tree);
+
+            ConfigNode carried = merged["gs1"].GroundScienceClusterNode;
+            Assert.NotNull(carried);
+            Assert.NotSame(cluster, carried);
+            Assert.Equal("10", carried.GetValue("ControlModulePartId"));
+        }
+
+        [Fact]
+        public void ApplyPersistenceArtifactsFrom_CarriesTheClusterCopy_AsACopy()
+        {
+            ConfigNode cluster = Cluster(10);
+            var source = new Recording { GroundScienceClusterNode = cluster };
+            var target = new Recording();
+
+            target.ApplyPersistenceArtifactsFrom(source);
+
+            Assert.NotNull(target.GroundScienceClusterNode);
+            Assert.NotSame(cluster, target.GroundScienceClusterNode);
+            Assert.Equal("10", target.GroundScienceClusterNode.GetValue("ControlModulePartId"));
+        }
+
         // ------------------------------------------------------------------ committed hire
 
         [Fact]
@@ -413,38 +563,87 @@ namespace Parsek.Tests
             KerbalOccupancyAudit.Arm();
             Assert.True(KerbalOccupancyAudit.IsArmedForTesting);
             // The first tick starts the delay; before it ends nothing runs (no live read).
-            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f);
-            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f + KerbalOccupancyAudit.DelaySeconds - 0.5f);
+            int reads = 0;
+            Func<List<KerbalOccupancyAudit.VesselCrew>> reader = () =>
+            {
+                reads++;
+                return new List<KerbalOccupancyAudit.VesselCrew> { Crew("A", "Jeb"), Crew("B", "Jeb") };
+            };
+            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f, reader);
+            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f + KerbalOccupancyAudit.DelaySeconds - 0.5f, reader);
             Assert.True(KerbalOccupancyAudit.IsArmedForTesting);
+            Assert.Equal(0, reads);
             KerbalOccupancyAudit.ResetForLoad();
             Assert.False(KerbalOccupancyAudit.IsArmedForTesting);
+        }
+
+        [Fact]
+        public void OccupancyAudit_RunsOnceAfterTheDelay_WarnsForTheDoubledKerbal()
+        {
+            int reads = 0;
+            Func<List<KerbalOccupancyAudit.VesselCrew>> reader = () =>
+            {
+                reads++;
+                return new List<KerbalOccupancyAudit.VesselCrew> { Crew("A", "Jeb"), Crew("B", "Jeb") };
+            };
+            KerbalOccupancyAudit.Arm();
+            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f, reader);
+            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f + KerbalOccupancyAudit.DelaySeconds + 0.1f, reader);
+            KerbalOccupancyAudit.TickAfterRestoredWorldLoad(1f + 2 * KerbalOccupancyAudit.DelaySeconds, reader);
+            Assert.Equal(1, reads);
+            Assert.False(KerbalOccupancyAudit.IsArmedForTesting);
+            Assert.Contains(logLines, l => l.Contains("[WARN][RestoredWorld]")
+                && l.Contains("Kerbal on several vessels after a restored-world load (restored world): 'Jeb' is crew of 2 vessels"));
         }
 
         // ------------------------------------------------------------------ contract guard
 
         [Fact]
-        public void ContractGuard_SkipsOnlyAVesselParsekRemoved()
+        public void ContractGuard_SkipsOnlyTheVesselInstanceParsekRemoved()
         {
+            object removedInstance = new object();
             Guid removed = Guid.NewGuid();
-            Guid other = Guid.NewGuid();
-            var set = new HashSet<Guid> { removed };
-            Assert.True(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(removed, set));
-            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(other, set));
-            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(Guid.Empty, new HashSet<Guid> { Guid.Empty }));
-            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(removed, null));
+            var table = ParsekRemovalContractGuard.NewRemovalTable();
+            table[removedInstance] = removed;
+            Assert.True(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(removedInstance, removed, table));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(new object(), Guid.NewGuid(), table));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(removedInstance, Guid.NewGuid(), table));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(removedInstance, Guid.Empty, table));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(null, removed, table));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkipStockVesselLoss(removedInstance, removed, null));
+        }
+
+        [Fact]
+        public void ContractGuard_RespawnWithTheSameGuid_ARealLossIsNotSkipped()
+        {
+            // A ghost-chain hold removes the vessel, then the chain tip respawns with
+            // preserveIdentity: same launch guid, a new Vessel instance.
+            Guid launchGuid = Guid.NewGuid();
+            object heldInstance = new object();
+            object respawnedInstance = new object();
+            ParsekRemovalContractGuard.NoteRemoval(heldInstance, launchGuid, 42, "claimed-vessel removal");
+            Assert.True(ParsekRemovalContractGuard.ShouldSkip(heldInstance, launchGuid, 42, "Station", "willDestroy"));
+            Assert.True(ParsekRemovalContractGuard.ShouldSkip(heldInstance, launchGuid, 42, "Station", "destroy"));
+
+            Assert.False(ParsekRemovalContractGuard.ShouldSkip(respawnedInstance, launchGuid, 42, "Station", "willDestroy"));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkip(respawnedInstance, launchGuid, 42, "Station", "destroy"));
+            Assert.Equal(2, logLines.FindAll(l => l.Contains("[ContractGuard]")
+                && l.Contains("Stock contract vessel-loss check skipped")).Count);
         }
 
         [Fact]
         public void ContractGuard_NoteThenSkip_LogsOneInfo_ClearedByTheNextLoad()
         {
             Guid removed = Guid.NewGuid();
-            Assert.False(ParsekRemovalContractGuard.ShouldSkip(removed, 42, "Station", "test-trigger"));
-            ParsekRemovalContractGuard.NoteRemoval(removed, 42, "claimed-vessel removal");
-            Assert.True(ParsekRemovalContractGuard.ShouldSkip(removed, 42, "Station", "test-trigger"));
+            object instance = new object();
+            Assert.False(ParsekRemovalContractGuard.ShouldSkip(instance, removed, 42, "Station", "test-trigger"));
+            ParsekRemovalContractGuard.NoteRemoval(instance, removed, 42, "claimed-vessel removal");
+            Assert.True(ParsekRemovalContractGuard.ShouldSkip(instance, removed, 42, "Station", "test-trigger"));
             Assert.Contains(logLines, l => l.Contains("[INFO][ContractGuard]")
                 && l.Contains("Stock contract vessel-loss check skipped: trigger=test-trigger pid=42"));
             ParsekRemovalContractGuard.ResetForLoad();
-            Assert.False(ParsekRemovalContractGuard.ShouldSkip(removed, 42, "Station", "test-trigger"));
+            Assert.False(ParsekRemovalContractGuard.ShouldSkip(instance, removed, 42, "Station", "test-trigger"));
+            Assert.Equal(0, ParsekRemovalContractGuard.NotedCountForTesting);
         }
 
         [Fact]

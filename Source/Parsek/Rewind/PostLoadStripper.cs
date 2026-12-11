@@ -276,8 +276,8 @@ namespace Parsek
                 // unsubscribe/strip dance cannot accidentally let strip-time
                 // crew/resource deltas leak into the ledger.
                 // Stock contracts must not read the strip as the vessel being lost.
-                if (Guid.TryParse(v.LaunchGuid ?? "", out Guid stripGuid))
-                    ParsekRemovalContractGuard.NoteRemoval(stripGuid, pid, "Re-Fly strip");
+                if (v.LiveVessel != null && Guid.TryParse(v.LaunchGuid ?? "", out Guid stripGuid))
+                    ParsekRemovalContractGuard.NoteRemoval(v.LiveVessel, stripGuid, pid, "Re-Fly strip");
                 using (SuppressionGuard.Crew())
                 {
                     v.Die();

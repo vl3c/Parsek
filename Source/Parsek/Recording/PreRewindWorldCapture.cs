@@ -30,17 +30,39 @@ namespace Parsek
         /// <summary>True once the restored-world load the capture was armed for has started.</summary>
         internal static bool IsActive => IsHeld && consumedByLoad;
 
-        /// <summary>Installs a capture (pure: no live reads). Replaces any held one.</summary>
+        /// <summary>
+        /// Installs a capture (pure: no live reads). Replaces any held one. A cluster of a
+        /// station a Parsek spawn made is keyed, and its ids written, in the recorded
+        /// snapshot's ids through <paramref name="lineage"/>: the restored world's spawn of the
+        /// same recording looks it up by those (<c>GroundScienceClusterRestore</c>), never by
+        /// the ids the earlier spawn gave.
+        /// </summary>
         internal static void Install(
             IDictionary<uint, ConfigNode> clusterNodes,
             IDictionary<string, ConfigNode> kerbalNodes,
-            string context)
+            string context,
+            GroundScienceSpawnLineage lineage = null)
         {
             clusters = new Dictionary<uint, ConfigNode>();
+            int onSpawnedStations = 0;
             if (clusterNodes != null)
                 foreach (KeyValuePair<uint, ConfigNode> kv in clusterNodes)
-                    if (kv.Key != 0 && kv.Value != null)
-                        clusters[kv.Key] = kv.Value.CreateCopy();
+                {
+                    if (kv.Key == 0 || kv.Value == null)
+                        continue;
+                    uint key = kv.Key;
+                    ConfigNode node = GroundScienceClusterCopy.TranslateClusterToRecordedIds(kv.Value, lineage, out int translated);
+                    if (lineage != null && lineage.LivePartToRecorded.TryGetValue(kv.Key, out uint recordedController))
+                    {
+                        key = recordedController;
+                        onSpawnedStations++;
+                    }
+                    else if (translated > 0)
+                    {
+                        onSpawnedStations++;
+                    }
+                    clusters[key] = node;
+                }
             kerbals = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
             if (kerbalNodes != null)
                 foreach (KeyValuePair<string, ConfigNode> kv in kerbalNodes)
@@ -49,18 +71,21 @@ namespace Parsek
             captureContext = context ?? "(none)";
             consumedByLoad = false;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Pre-rewind world captured ({0}): clusters={1} crew={2}",
-                captureContext, clusters.Count, kerbals.Count));
+                "Pre-rewind world captured ({0}): clusters={1} crew={2} clustersOnParsekSpawns={3} " +
+                "spawnLineageVessels={4} spawnLineageRefused={5}",
+                captureContext, clusters.Count, kerbals.Count, onSpawnedStations,
+                lineage != null ? lineage.Vessels : 0, lineage != null ? lineage.Refused : 0));
         }
 
         /// <summary>
         /// Live: captures the current game's stock clusters and crew roster before a
         /// restored-world <c>LoadGame</c>. Never throws: a failed read captures less.
         /// </summary>
-        internal static void CaptureLive(string context)
+        internal static void CaptureLive(string context, Func<GroundScienceSpawnLineage> readSpawnLineage = null)
         {
             Dictionary<uint, ConfigNode> clusterNodes = null;
             Dictionary<string, ConfigNode> kerbalNodes = null;
+            GroundScienceSpawnLineage lineage = null;
             try
             {
                 clusterNodes = GroundScienceClusterCopy.ReadAllLiveClusterNodesCore();
@@ -79,7 +104,19 @@ namespace Parsek
                 ParsekLog.Warn(Tag, "Pre-rewind roster capture failed (" + (context ?? "(none)") + "): "
                     + ex.GetType().Name + ": " + ex.Message);
             }
-            Install(clusterNodes, kerbalNodes, context);
+            if (readSpawnLineage != null && clusterNodes != null && clusterNodes.Count > 0)
+            {
+                try
+                {
+                    lineage = readSpawnLineage();
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(Tag, "Pre-rewind spawn lineage read failed (" + (context ?? "(none)") + "): "
+                        + ex.GetType().Name + ": " + ex.Message + " - clusters keep their live ids");
+                }
+            }
+            Install(clusterNodes, kerbalNodes, context, lineage);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

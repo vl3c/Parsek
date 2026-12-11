@@ -1563,7 +1563,7 @@ namespace Parsek
                     groundScanEnd: absorbed.GroundScanEndOrbit);
                 target.StockHeldVesselUT = absorbed.StockHeldVesselUT;
                 if (absorbed.GroundScienceClusterNode != null)
-                    target.GroundScienceClusterNode = absorbed.GroundScienceClusterNode;
+                    target.GroundScienceClusterNode = absorbed.GroundScienceClusterNode.CreateCopy();
 
                 // Mirror of the split's MergeState carry (see
                 // TransferTerminalFieldsToSecondHalf): open/closed for a Re-Fly slot is

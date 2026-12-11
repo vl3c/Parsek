@@ -465,7 +465,7 @@ namespace Parsek
             {
                 float realtimeNow = ReadUnityRealtimeSinceStartupCore();
                 GroundScienceClusterRestore.Tick(currentUT, realtimeNow);
-                KerbalOccupancyAudit.TickAfterRestoredWorldLoad(realtimeNow);
+                KerbalOccupancyAudit.TickAfterRestoredWorldLoad(realtimeNow, ReadLiveVesselCrewForOccupancyAuditCore);
             }
             catch (Exception ex)
             {
@@ -1229,6 +1229,35 @@ namespace Parsek
         // Release JIT from folding the read back into the caller.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static float ReadUnityRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
+
+        /// <summary>Live: every vessel's crew for the restored-world occupancy audit
+        /// (<see cref="KerbalOccupancyAudit"/>); a ghost map vessel is left out.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<KerbalOccupancyAudit.VesselCrew> ReadLiveVesselCrewForOccupancyAuditCore()
+        {
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            if (vessels == null)
+                return null;
+            var result = new List<KerbalOccupancyAudit.VesselCrew>();
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                Vessel v = vessels[i];
+                if (v == null || GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                    continue;
+                List<ProtoCrewMember> crew = v.loaded ? v.GetVesselCrew() : v.protoVessel?.GetVesselCrew();
+                if (crew == null || crew.Count == 0)
+                    continue;
+                var names = new List<string>(crew.Count);
+                for (int c = 0; c < crew.Count; c++)
+                    if (crew[c] != null) names.Add(crew[c].name);
+                result.Add(new KerbalOccupancyAudit.VesselCrew
+                {
+                    VesselLabel = string.Format(CultureInfo.InvariantCulture, "'{0}' pid={1}", v.vesselName, v.persistentId),
+                    CrewNames = names,
+                });
+            }
+            return result;
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int ReadUnityFrameCountCore() => UnityEngine.Time.frameCount;

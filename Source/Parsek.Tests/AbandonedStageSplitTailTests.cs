@@ -274,5 +274,25 @@ namespace Parsek.Tests
             Assert.Equal(TerminalState.Recovered, rec.TerminalStateValue);
             Assert.Equal(new[] { "Jebediah Kerman" }, rec.RecoveredCrewNames);
         }
+
+        /// <summary>The merge pass carries the absorbed half's ground-science cluster copy back
+        /// onto the target with the terminal it inherits, as its own copy.</summary>
+        [Fact]
+        public void MergeInto_CarriesTheGroundScienceClusterCopy_AsACopy()
+        {
+            Recording rec = ProbeAsMerged("asr1-merge-gsc");
+            Recording second = RecordingOptimizer.SplitAtSection(rec, 1);
+            second.RecordingId = "asr1-merge-gsc-b";
+            second.StampTerminalState(TerminalState.Landed, "test");
+            var cluster = new ConfigNode("SCIENCECLUSTER");
+            cluster.AddValue("ControlModulePartId", "10");
+            second.GroundScienceClusterNode = cluster;
+
+            RecordingOptimizer.MergeInto(rec, second);
+
+            Assert.NotNull(rec.GroundScienceClusterNode);
+            Assert.NotSame(cluster, rec.GroundScienceClusterNode);
+            Assert.Equal("10", rec.GroundScienceClusterNode.GetValue("ControlModulePartId"));
+        }
     }
 }

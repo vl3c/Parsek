@@ -28,7 +28,7 @@ namespace Parsek.Patches
         {
             if (v == null) return true;
             if (ParsekGameModeGate.CheckInert("ParsekRemovalScenarioContractEventsPatch")) return true;
-            return !ParsekRemovalContractGuard.ShouldSkip(v.id, v.persistentId, v.vesselName,
+            return !ParsekRemovalContractGuard.ShouldSkip(v, v.id, v.persistentId, v.vesselName,
                 "ScenarioContractEvents.VesselWillDestroyEvent");
         }
     }
@@ -70,7 +70,7 @@ namespace Parsek.Patches
         {
             if (vsl == null) return true;
             if (ParsekGameModeGate.CheckInert("ParsekRemovalPrebuiltVesselContractPatch")) return true;
-            return !ParsekRemovalContractGuard.ShouldSkip(vsl.id, vsl.persistentId, vsl.vesselName,
+            return !ParsekRemovalContractGuard.ShouldSkip(vsl, vsl.id, vsl.persistentId, vsl.vesselName,
                 (__instance != null ? __instance.GetType().Name : "contract") + ".OnVesselDestroy '"
                 + (__instance?.Title ?? "(untitled)") + "'");
         }

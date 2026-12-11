@@ -312,7 +312,7 @@ namespace Parsek
             // Ground-science parts name their controller part by persistentId: unlink them and
             // queue the cluster for registration (todo REWIND-RESTORED-WORLD-PHASE-3).
             GroundScienceClusterRestore.NoteSpawn(spawnNode, pidMap, oldGuid, newPid, source,
-                UnityEngine.Time.realtimeSinceStartup);
+                ReadRealtimeSinceStartupCore());
 
             // Patch robotics controller references with new PIDs (#238)
             int roboticsPatched = 0;
@@ -339,5 +339,10 @@ namespace Parsek
                 $" dockAbsorbRowsCopied={dockRowsCopied}");
             return uidMap;
         }
+
+        // Kept out of RegenerateVesselIdentity so the Release JIT cannot inline the Unity
+        // ECall into a method the tests call.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ReadRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
     }
 }

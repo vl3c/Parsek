@@ -24,6 +24,32 @@ namespace Parsek
     }
 
     /// <summary>
+    /// One live vessel a Parsek spawn made, with the recorded snapshot it was spawned from
+    /// (input of <see cref="GroundScienceClusterCopy.BuildSpawnLineage"/>).
+    /// </summary>
+    internal sealed class LiveSpawnedVessel
+    {
+        public Guid LiveGuid;
+        /// <summary>The live parts in vessel order: persistentId and part name.</summary>
+        public List<KeyValuePair<uint, string>> LiveParts = new List<KeyValuePair<uint, string>>();
+        public ConfigNode RecordedSnapshot;
+        public string RecordingId;
+    }
+
+    /// <summary>
+    /// The ids a Parsek spawn gave a station, mapped back to the recorded snapshot's ids: the
+    /// ids a later spawn of the same recording starts from
+    /// (<see cref="GroundScienceClusterCopy.TranslateClusterToRecordedIds"/>).
+    /// </summary>
+    internal sealed class GroundScienceSpawnLineage
+    {
+        public readonly Dictionary<uint, uint> LivePartToRecorded = new Dictionary<uint, uint>();
+        public readonly Dictionary<Guid, Guid> LiveGuidToRecorded = new Dictionary<Guid, Guid>();
+        public int Vessels;
+        public int Refused;
+    }
+
+    /// <summary>
     /// Stock Breaking Ground ground-science clusters across a Parsek spawn (todo
     /// REWIND-RESTORED-WORLD-PHASE-3 item 2; design note phase3-design.md section 1).
     /// <para>Stock facts (KSP 1.12.5 decompile, confirmed with ilspycmd on the dev
@@ -234,6 +260,110 @@ namespace Parsek
                 keptParts++;
             }
             return copy;
+        }
+
+        /// <summary>
+        /// Pure: maps every live Parsek-spawned vessel's part pids and launch guid back to the
+        /// recorded snapshot it was spawned from. A spawn keeps the snapshot's PART order, so
+        /// the parts pair up by position; a vessel whose part count or any part name differs
+        /// from its snapshot (it changed since the spawn) is refused whole, never guessed.
+        /// </summary>
+        internal static GroundScienceSpawnLineage BuildSpawnLineage(IList<LiveSpawnedVessel> vessels)
+        {
+            var lineage = new GroundScienceSpawnLineage();
+            if (vessels == null)
+                return lineage;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                LiveSpawnedVessel v = vessels[i];
+                if (v == null || v.RecordedSnapshot == null || v.LiveParts == null)
+                    continue;
+                ConfigNode[] recordedParts = v.RecordedSnapshot.GetNodes("PART");
+                if (recordedParts.Length == 0 || recordedParts.Length != v.LiveParts.Count)
+                {
+                    lineage.Refused++;
+                    continue;
+                }
+                var pairs = new List<KeyValuePair<uint, uint>>(recordedParts.Length);
+                bool ok = true;
+                for (int p = 0; p < recordedParts.Length && ok; p++)
+                {
+                    ok = uint.TryParse(recordedParts[p].GetValue("persistentId"), NumberStyles.Integer, ic, out uint recordedPid)
+                        && recordedPid != 0 && v.LiveParts[p].Key != 0
+                        && SamePartName(recordedParts[p].GetValue("name"), v.LiveParts[p].Value);
+                    if (ok)
+                        pairs.Add(new KeyValuePair<uint, uint>(v.LiveParts[p].Key, recordedPid));
+                }
+                if (!ok)
+                {
+                    lineage.Refused++;
+                    continue;
+                }
+                for (int p = 0; p < pairs.Count; p++)
+                    lineage.LivePartToRecorded[pairs[p].Key] = pairs[p].Value;
+                if (v.LiveGuid != Guid.Empty
+                    && Guid.TryParse(VesselLaunchIdentity.TryReadVesselGuid(v.RecordedSnapshot) ?? "", out Guid recordedGuid)
+                    && recordedGuid != Guid.Empty)
+                    lineage.LiveGuidToRecorded[v.LiveGuid] = recordedGuid;
+                lineage.Vessels++;
+            }
+            return lineage;
+        }
+
+        private static bool SamePartName(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b))
+                return false;
+            return string.Equals(a.Replace('_', '.'), b.Replace('_', '.'), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: a copy of a live <c>SCIENCECLUSTER</c> node with every id a Parsek spawn gave
+        /// (controller, part, experiment part and vessel) put back to the recorded snapshot's
+        /// id, so a pre-rewind cluster of a station Parsek spawned before is found by the next
+        /// spawn of the same recording, whose ids start from the snapshot. Ids the lineage does
+        /// not name stay as they are. <paramref name="translated"/> counts the ids changed.
+        /// </summary>
+        internal static ConfigNode TranslateClusterToRecordedIds(
+            ConfigNode cluster, GroundScienceSpawnLineage lineage, out int translated)
+        {
+            translated = 0;
+            if (cluster == null)
+                return null;
+            ConfigNode copy = cluster.CreateCopy();
+            if (lineage == null || (lineage.LivePartToRecorded.Count == 0 && lineage.LiveGuidToRecorded.Count == 0))
+                return copy;
+            translated += TranslatePidValue(copy, ControlModulePartIdKey, lineage);
+            ConfigNode partsNode = copy.GetNode(PartsNodeName);
+            if (partsNode == null)
+                return copy;
+            ConfigNode[] partNodes = partsNode.GetNodes(PartNodeName);
+            for (int i = 0; i < partNodes.Length; i++)
+            {
+                translated += TranslatePidValue(partNodes[i], PartIdKey, lineage);
+                ConfigNode experiment = partNodes[i].GetNode(ExperimentNodeName);
+                if (experiment == null)
+                    continue;
+                translated += TranslatePidValue(experiment, PartIdKey, lineage);
+                if (Guid.TryParse(experiment.GetValue(VesselIdKey) ?? "", out Guid liveGuid)
+                    && lineage.LiveGuidToRecorded.TryGetValue(liveGuid, out Guid recordedGuid))
+                {
+                    experiment.SetValue(VesselIdKey, recordedGuid.ToString(), true);
+                    translated++;
+                }
+            }
+            return copy;
+        }
+
+        private static int TranslatePidValue(ConfigNode node, string key, GroundScienceSpawnLineage lineage)
+        {
+            if (uint.TryParse(node.GetValue(key), NumberStyles.Integer, ic, out uint livePid)
+                && lineage.LivePartToRecorded.TryGetValue(livePid, out uint recordedPid))
+            {
+                node.SetValue(key, recordedPid.ToString(ic), true);
+                return 1;
+            }
+            return 0;
         }
 
         /// <summary>
