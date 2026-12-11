@@ -57,7 +57,7 @@ namespace Parsek.Patches
     {
         internal const string Tag = "GhostStockSkip";
 
-        /// <summary>Frames between two <c>UpdatePosVel</c> runs of a ghost nothing reads, staggered
+        /// <summary>Physics ticks between two <c>UpdatePosVel</c> runs of a ghost nothing reads, staggered
         /// by pid.</summary>
         internal const int PosVelRefreshFrames = 50;
 
@@ -91,6 +91,12 @@ namespace Parsek.Patches
         internal static long orbitNodesRun;
         internal static long targetRefreshes;
         internal static PrecalcPath lastStockPath;
+
+        // Physics tick index for the UpdatePosVel stagger: advances once per fixed tick, so the
+        // stagger cannot alias with the render frame rate (Time.frameCount can, when fixed ticks
+        // fall on frames of one parity and the refresh window is even).
+        private static float lastPosVelFixedTime = float.NaN;
+        private static int posVelTickIndex;
 
         // The vessels that target something this frame, read once per frame in flight.
         private static int targetsFrame = -1;
@@ -153,7 +159,7 @@ namespace Parsek.Patches
 
         /// <summary>
         /// PURE: does a fast-path ghost run <c>Vessel.UpdatePosVel</c> this tick? Always while a
-        /// vessel targets it; otherwise on one frame in <see cref="PosVelRefreshFrames"/>,
+        /// vessel targets it; otherwise on one physics tick in <see cref="PosVelRefreshFrames"/>,
         /// staggered by pid so the ghosts do not all refresh on one frame.
         /// </summary>
         internal static bool ShouldRunPosVel(bool targeted, uint persistentId, int frame)
@@ -257,7 +263,13 @@ namespace Parsek.Patches
             // (Parsek's recorder Postfix on CalculatePhysicsStats: not run, see the class comment.)
 
             // updateMode is UPDATE: stock's second UpdateOrbit does not run.
-            if (ShouldRunPosVel(IsTargeted(v), v.persistentId, Time.frameCount))
+            float fixedTime = Time.fixedTime;
+            if (!(fixedTime == lastPosVelFixedTime))
+            {
+                lastPosVelFixedTime = fixedTime;
+                posVelTickIndex = unchecked(posVelTickIndex + 1);
+            }
+            if (ShouldRunPosVel(IsTargeted(v), v.persistentId, posVelTickIndex))
             {
                 v.UpdatePosVel();
                 posVelRuns++;
@@ -445,6 +457,10 @@ namespace Parsek.Patches
         {
             Vessel v = __instance.Vessel;
             if ((object)v == null || !GhostMapStockCost.IsGhostMapVesselPid(v.persistentId))
+                return true;
+            // A mod's VesselPrecalculate subclass may override MainPhysics / CalculatePhysicsStats:
+            // only stock's own type takes the hand-copied fast path.
+            if (__instance.GetType() != typeof(VesselPrecalculate))
                 return true;
             return !GhostMapStockCost.TryRunPrecalcTick(__instance, v,
                 ref ___fDeltaTimeRecip, ref ___correctDriftThisFrame, ref ___firstStatsRunComplete);

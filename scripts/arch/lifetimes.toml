@@ -1071,6 +1071,8 @@ orbitNodesSkipped = "process: cumulative log-summary counter, never reset by a l
 orbitNodesRun = "process: cumulative log-summary counter, never reset by a load"
 targetRefreshes = "process: cumulative log-summary counter, never reset by a load"
 lastStockPath = "process: the last stock path for the log summary, log-only"
+lastPosVelFixedTime = "process: the fixed time of the last physics tick counted for the UpdatePosVel stagger; a compare, a stale value only advances the tick index once"
+posVelTickIndex = "process: physics tick index for the UpdatePosVel stagger, only its value modulo the refresh window matters"
 targetsFrame = "scene: the frame the targeted-vessel list was read on; a frame compare, so a stale value only forces a re-read"
 targetedVessels = "scene: the vessels targeted this frame, rebuilt on the first read of every frame and cleared on every target change"
 
