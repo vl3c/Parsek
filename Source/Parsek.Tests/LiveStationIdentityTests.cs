@@ -66,6 +66,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             VesselNameStore.ResetForTesting();
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -246,15 +247,181 @@ namespace Parsek.Tests
         [Fact]
         public void For_KeepsOneIdentityPerPidAndGuid()
         {
-            var cache = new List<LiveStationIdentity>();
-            LiveStationIdentity a = LiveStationIdentity.For(cache, RecordedPid, RecordedGuid, 2, "T", "s");
-            Assert.Same(a, LiveStationIdentity.For(cache, RecordedPid, RecordedGuid, 2, "T", "s"));
-            LiveStationIdentity b = LiveStationIdentity.For(cache, RecordedPid, null, 2, "T", "s");
+            var cache = new LiveStationIdentityCache("T", "s");
+            LiveStationIdentity a = cache.For(RecordedPid, RecordedGuid);
+            Assert.Same(a, cache.For(RecordedPid, RecordedGuid));
+            LiveStationIdentity b = cache.For(RecordedPid, null);
             Assert.NotSame(a, b);
-            Assert.Equal(2, cache.Count);
-            LiveStationIdentity c = LiveStationIdentity.For(cache, LivePid, LiveGuid, 2, "T", "s");
-            Assert.Single(cache);
-            Assert.Same(c, cache[0]);
+            LiveStationIdentity c = cache.For(LivePid, LiveGuid);
+            Assert.NotSame(a, c);
+            Assert.NotSame(b, c);
+            Assert.Same(c, cache.For(LivePid, LiveGuid));
+            Assert.Same(b, cache.For(RecordedPid, null));
+            Assert.Same(a, cache.For(RecordedPid, RecordedGuid));
+            Assert.Equal(0, cache.Evictions);
+        }
+
+        private static string DistinctGuid(int i)
+            => new Guid(i + 1, 0x5a5a, 0x1234, 1, 2, 3, 4, 5, 6, 7, 8).ToString("N");
+
+        [Fact]
+        public void For_MoreIdentitiesThanTheOldCap_SecondRoundLogsNothing()
+        {
+            // The per-frame loop signature probes every anchor of every looping mission and route
+            // through one shared cache: 40 identities in rotation must keep their logged outcome.
+            var cache = new LiveStationIdentityCache("TestStation", "test");
+            var vessels = new List<TestLiveVessel>();
+            for (int i = 0; i < 40; i += 2)
+                vessels.Add(TestLiveVessel.Of(5000u + (uint)i, DistinctGuid(i)));
+            for (int i = 0; i < 40; i++)
+                TestLiveVesselSet.Resolve(cache.For(5000u + (uint)i, DistinctGuid(i)), vessels, out _, out _);
+            Assert.Equal(40, logLines.FindAll(l => l.Contains("Live station identity:")).Count);
+
+            logLines.Clear();
+            for (int round = 0; round < 3; round++)
+                for (int i = 0; i < 40; i++)
+                    TestLiveVesselSet.Resolve(cache.For(5000u + (uint)i, DistinctGuid(i)), vessels, out _, out _);
+            Assert.Empty(logLines.FindAll(l => l.Contains("Live station identity:")));
+            Assert.Equal(0, cache.Evictions);
+        }
+
+        [Fact]
+        public void For_PastItsCapacity_EvictsTheLeastRecentlyUsed_AndARecreatedIdentityLogsVerbose()
+        {
+            var cache = new LiveStationIdentityCache("TestStation", "test", capacity: 4);
+            var vessels = new List<TestLiveVessel>();
+            var made = new List<LiveStationIdentity>();
+            for (int i = 0; i < 4; i++)
+            {
+                made.Add(cache.For(100u + (uint)i, null));
+                TestLiveVesselSet.Resolve(made[i], vessels, out _, out _);
+            }
+            // Touch 102 and 103 so 100 and 101 are the least recently used.
+            cache.For(102u, null);
+            cache.For(103u, null);
+            LiveStationIdentity fifth = cache.For(104u, null);
+            Assert.Equal(2, cache.Evictions);
+            Assert.Same(made[2], cache.For(102u, null));
+            Assert.Same(made[3], cache.For(103u, null));
+            Assert.Same(fifth, cache.For(104u, null));
+            Assert.Contains(logLines, l => l.Contains("Live station identity cache: evicted 2 of 4"));
+
+            logLines.Clear();
+            LiveStationIdentity again = cache.For(100u, null);
+            Assert.NotSame(made[0], again);
+            TestLiveVesselSet.Resolve(again, vessels, out _, out _);
+            Assert.DoesNotContain(logLines, l => l.Contains("[INFO]") && l.Contains("Live station identity:"));
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE]") && l.Contains("Live station identity: rule=None")
+                && l.Contains("re-created after a cache eviction"));
+
+            // A real change of that identity's outcome is Info again.
+            vessels.Add(TestLiveVessel.Of(100u, null));
+            TestLiveVesselSet.Resolve(again, vessels, out _, out _);
+            Assert.Contains(logLines, l => l.Contains("[INFO]") && l.Contains("Live station identity: rule=Pid"));
+        }
+
+        [Fact]
+        public void LinkRows_ReadOncePerVersion_AndNeverWithoutRows()
+        {
+            int linkRuleCalls = 0, joinedCalls = 0;
+            Func<string, string, bool> linkRule = VesselLaunchIdentity.GuidLinkRule;
+            Func<string, List<string>> joinedRule = VesselLaunchIdentity.JoinedGuidsRule;
+            try
+            {
+                VesselLaunchIdentity.GuidLinkRule = (a, b) => { linkRuleCalls++; return linkRule(a, b); };
+                VesselLaunchIdentity.JoinedGuidsRule = g => { joinedCalls++; return joinedRule(g); };
+
+                var vessels = new List<TestLiveVessel>();
+                for (int i = 0; i < 320; i++)
+                    vessels.Add(TestLiveVessel.Of(7000u + (uint)i, DistinctGuid(i)));
+
+                // No link rows: the link check is skipped entirely.
+                LiveStationIdentity noRows = Station();
+                for (int pass = 0; pass < 2; pass++)
+                    Assert.Equal(LiveStationMatch.None, TestLiveVesselSet.Resolve(noRows, vessels, out _, out _));
+                Assert.Equal(0, joinedCalls);
+                Assert.Equal(0, linkRuleCalls);
+                Assert.Equal(0, noRows.LinkedGuidBuildsForTesting);
+
+                // With a row: the joined guids are read once, then every vessel is a Guid compare.
+                // Straight to the store: AddFixtureUndockLink re-installs the real rules.
+                Assert.True(VesselNameStore.AddLink(LiveGuid, RecordedGuid, VesselIdentityLinkKind.UndockReturn, "test"));
+                vessels.Add(TestLiveVessel.Of(LivePid, LiveGuid));
+                LiveStationIdentity station = Station();
+                Assert.Equal(LiveStationMatch.Link, TestLiveVesselSet.Resolve(station, vessels, out int index, out _));
+                Assert.Equal(320, index);
+                Assert.Equal(1, joinedCalls);
+                Assert.Equal(LiveStationMatch.Link, TestLiveVesselSet.Resolve(station, vessels, out _, out _));
+                Assert.Equal(1, joinedCalls);
+                Assert.Equal(0, linkRuleCalls);
+                Assert.Equal(1, station.LinkedGuidBuildsForTesting);
+
+                // The exact guid present: the links are not read at all.
+                LiveStationIdentity exact = Station();
+                vessels.Insert(0, TestLiveVessel.Of(RecordedPid, RecordedGuid));
+                Assert.Equal(LiveStationMatch.Guid, TestLiveVesselSet.Resolve(exact, vessels, out _, out _));
+                Assert.Equal(0, exact.LinkedGuidBuildsForTesting);
+                Assert.Equal(1, joinedCalls);
+            }
+            finally
+            {
+                VesselLaunchIdentity.GuidLinkRule = linkRule;
+                VesselLaunchIdentity.JoinedGuidsRule = joinedRule;
+            }
+        }
+
+        [Fact]
+        public void JoinedGuids_AreExactlyThePositivelySameIdentitySet()
+        {
+            string a = DistinctGuid(1), b = DistinctGuid(2), c = DistinctGuid(3), d = DistinctGuid(4);
+            string e = DistinctGuid(5), x = DistinctGuid(6), y = DistinctGuid(7);
+            // a -> b -> c, d -> b, e -> x, y -> y is refused; plus a cycle-free unrelated pair.
+            Assert.True(VesselNameStore.AddLink(a, b, VesselIdentityLinkKind.Spawn, "test"));
+            Assert.True(VesselNameStore.AddLink(b, c, VesselIdentityLinkKind.Resume, "test"));
+            Assert.True(VesselNameStore.AddLink(d, b, VesselIdentityLinkKind.UndockReturn, "test"));
+            Assert.True(VesselNameStore.AddLink(e, x, VesselIdentityLinkKind.Spawn, "test"));
+            var universe = new[] { a, b, c, d, e, x, y };
+            foreach (string recorded in universe)
+            {
+                var expected = new HashSet<string>();
+                foreach (string g in universe)
+                    if (g != recorded && VesselLaunchIdentity.GuidsPositivelySameIdentity(recorded, g))
+                        expected.Add(g);
+                var actual = new HashSet<string>(VesselNameStore.GuidsJoinedToIdentity(recorded) ?? new List<string>());
+                Assert.True(expected.SetEquals(actual), "recorded=" + recorded);
+            }
+            // a and d both continue b: siblings stay apart.
+            Assert.DoesNotContain(d, VesselNameStore.GuidsJoinedToIdentity(a));
+        }
+
+        [Fact]
+        public void AllZeroRecordedGuid_IsUnknown_InTheResolverAndTheClassification()
+        {
+            // VesselLaunchIdentity reads the all-zero guid as unknown (ReadLaunchGuid,
+            // GuidsPositivelySameIdentity): the resolver falls back to the pid, and the lock's
+            // classification must not then call the vessel it found another launch.
+            string zero = Guid.Empty.ToString();
+            Assert.Null(VesselLaunchIdentity.KnownGuidOrNull(zero));
+            Assert.Null(VesselLaunchIdentity.KnownGuidOrNull(Guid.Empty.ToString("N")));
+            Assert.Equal(RecordedGuid, VesselLaunchIdentity.KnownGuidOrNull(RecordedGuid));
+
+            var vessels = new List<TestLiveVessel> { TestLiveVessel.Of(RecordedPid, OtherGuid) };
+            Assert.Equal(LiveStationMatch.Pid,
+                TestLiveVesselSet.Resolve(Station(guid: zero), vessels, out _, out bool other));
+            Assert.False(other);
+
+            OrbitSegment e = StationMeetingDiagnosticTests.StationElements();
+            StationMeetingPoint meeting = StationOrbitMatchMeeting(e);
+            Assert.Equal(StationOrbitClass.Match,
+                StationOrbitMatch.Classify(meeting, zero, StationMeetingDiagnosticTests.LiveStation(e, OtherGuid)).Class);
+            // The mirror: an all-zero live guid against a known recorded guid.
+            var zeroLive = new List<TestLiveVessel> { new TestLiveVessel { Pid = RecordedPid, Guid = Guid.Empty } };
+            Assert.Equal(LiveStationMatch.Pid, TestLiveVesselSet.Resolve(Station(), zeroLive, out _, out _));
+            Assert.Equal(StationOrbitClass.Match,
+                StationOrbitMatch.Classify(meeting, RecordedGuid, StationMeetingDiagnosticTests.LiveStation(e, zero)).Class);
+            // A known, different guid with no link stays Gone.
+            Assert.Equal(StationOrbitClass.Gone,
+                StationOrbitMatch.Classify(meeting, RecordedGuid, StationMeetingDiagnosticTests.LiveStation(e, OtherGuid)).Class);
         }
 
         // --- Step 3: the classification reads the station the resolver found ---

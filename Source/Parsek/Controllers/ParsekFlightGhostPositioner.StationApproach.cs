@@ -118,8 +118,7 @@ namespace Parsek
 
         /// <summary>The recorded station identity, built once per distinct (pid, guid).</summary>
         private LiveStationIdentity StationIdentityFor(uint stationPid, string stationGuid)
-            => LiveStationIdentity.For(stationIdentities, stationPid, stationGuid, MaxStationIdentities,
-                LoopStationAnchor.Tag, "flight-approach");
+            => stationIdentities.For(stationPid, stationGuid);
 
         /// <summary><see cref="LoopStationAnchor.DecideIdentity"/> against the live vessels.</summary>
         private LoopStationAnchorDecision DecideStationIdentity(uint stationPid, string stationGuid)

@@ -514,8 +514,16 @@ section records only how it hangs off the station lock.
   returns the station under a fresh pid and guid and writes an `UndockReturn` row); else the
   recorded pid when a guid is unknown on one side. A pid whose guid conclusively differs with
   no link is another launch, and `StationOrbitMatch.Classify` reads the guids with the links
-  variant (`GuidsConclusivelyDifferAllowingLinks`). The rule that found the station is logged
-  once per change (`Live station identity: rule=Guid|Link|Pid|None`).
+  variant (`GuidsConclusivelyDifferAllowingLinks`). An all-zero guid is unknown on both
+  paths (`VesselLaunchIdentity.KnownGuidOrNull`). The rule that found the station is logged
+  once per change (`Live station identity: rule=Guid|Link|Pid|None`). Cost: each call site
+  keeps a `LiveStationIdentityCache` keyed by the recorded (pid, guid) (capacity 1024, least
+  recently used half evicted past it; an identity re-created after an eviction logs its first
+  outcome at Verbose), because the per-frame loop signature probes every anchor of every
+  looping mission and route through the shared `FlightGlobalsBodyInfo`. An identity reads the
+  guids joined to its recorded guid once per link-row version (`VesselLaunchIdentity.JoinedGuidsRule`,
+  never while there are no rows, never when a live vessel carries the recorded guid), so the
+  scan of the live vessels is Guid compares and allocates nothing.
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 

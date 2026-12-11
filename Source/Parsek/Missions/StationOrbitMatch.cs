@@ -102,8 +102,8 @@ namespace Parsek
         /// <summary>
         /// Classifies the live station against <paramref name="meeting"/>. Order: Gone (no vessel,
         /// or <paramref name="recordedGuid"/> conclusively differs from the live launch guid with
-        /// no link row joining them; an unknown guid falls back to pid-only, the
-        /// <see cref="VesselLaunchIdentity"/> rule),
+        /// no link row joining them; an unknown guid, the all-zero guid included, falls back to
+        /// pid-only, the <see cref="VesselLaunchIdentity"/> rule),
         /// NotAnOrbit (surface, open or degenerate, or periapsis at or below the atmosphere top /
         /// surface, the <see cref="MissionPeriodicity.IsPhaseAnchorEligible"/> contract), OtherBody,
         /// then Moved when the miss distance exceeds the orbit-scaled limit, else Match. Pass time,
@@ -125,8 +125,12 @@ namespace Parsek
                 return Fail(result, StationOrbitClass.Gone,
                     "no live vessel is the station (its guid, a guid linked to it, or its pid)");
             // The links variant: a station re-keyed by an undock (fresh pid and guid, joined to
-            // the recorded guid by a link row) is still the station.
-            if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(recordedGuid, live.LaunchGuid))
+            // the recorded guid by a link row) is still the station. An all-zero guid on either
+            // side is unknown (VesselLaunchIdentity.KnownGuidOrNull), as LiveStationIdentity
+            // reads it, so the resolver's pid fallback is not undone here.
+            if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(
+                    VesselLaunchIdentity.KnownGuidOrNull(recordedGuid),
+                    VesselLaunchIdentity.KnownGuidOrNull(live.LaunchGuid)))
                 return Fail(result, StationOrbitClass.Gone,
                     "live vessel is a different launch of the same craft (guid differs, no link)");
 

@@ -45,29 +45,37 @@ namespace Parsek
     /// <list type="number">
     /// <item>a live vessel whose guid equals the recorded guid, any pid;</item>
     /// <item>else a live vessel whose guid continues the recorded guid through the link rows,
-    /// either direction (<see cref="VesselLaunchIdentity.GuidsPositivelySameIdentity"/>), any
-    /// pid: an undock returns a station under a fresh pid and guid, linked by an UndockReturn
-    /// row;</item>
+    /// either direction (the link half of
+    /// <see cref="VesselLaunchIdentity.GuidsPositivelySameIdentity"/>), any pid: an undock
+    /// returns a station under a fresh pid and guid, linked by an UndockReturn row;</item>
     /// <item>else the live vessel with the recorded pid when a guid is unknown on either
     /// side.</item>
     /// </list>
     /// A pid match whose guid conclusively differs with no link is another launch of the same
-    /// craft and never matches. Pure over the live set and the link rule. One instance per call
-    /// site and identity, kept across frames: the recorded guid is parsed once, the link verdict
-    /// of each live guid is formatted and computed once per link-row version, and the rule that
-    /// found the vessel is logged once per change.
+    /// craft and never matches. An unknown guid is null, blank or the all-zero guid on either
+    /// side (<see cref="VesselLaunchIdentity.KnownGuidOrNull"/>). Pure over the live set and the
+    /// link rows. One instance per call site and identity, kept across frames
+    /// (<see cref="LiveStationIdentityCache"/>): the recorded guid is parsed once, the guids
+    /// joined to it through the link rows are read once per link-row version (and never while
+    /// there are no link rows), so the scan of the live vessels compares Guid values and
+    /// allocates nothing; the rule that found the vessel is logged once per change.
     /// </summary>
     internal sealed class LiveStationIdentity
     {
-        private const int MaxLinkVerdicts = 256;
-
         private readonly string logTag;
         private readonly string site;
         private readonly bool guidKnown;
         private readonly bool guidParsed;
         private readonly Guid guidValue;
-        private readonly Dictionary<Guid, bool> linkVerdicts = new Dictionary<Guid, bool>();
-        private int linkVerdictsVersion;
+        // The first outcome of an identity a cache re-created after evicting it is Verbose: a
+        // fresh object is not a fresh outcome.
+        private readonly bool quietFirstLog;
+
+        // The live guids that continue the recorded guid, or that it continues, through the link
+        // rows; rebuilt when the link rows change, built only when a scan needs it.
+        private readonly HashSet<Guid> linkedGuids = new HashSet<Guid>();
+        private bool linkedGuidsBuilt;
+        private int linkedGuidsVersion;
 
         private bool logged;
         private LiveStationMatch loggedMatch;
@@ -76,38 +84,23 @@ namespace Parsek
         private bool loggedOtherLaunch;
 
         internal LiveStationIdentity(uint pid, string recordedGuid, string logTag, string site)
+            : this(pid, recordedGuid, logTag, site, false)
+        {
+        }
+
+        internal LiveStationIdentity(uint pid, string recordedGuid, string logTag, string site, bool quietFirstLog)
         {
             Pid = pid;
             GuidText = recordedGuid;
             this.logTag = logTag;
             this.site = site;
-            string trimmed = recordedGuid?.Trim();
-            if (!string.IsNullOrEmpty(trimmed))
+            this.quietFirstLog = quietFirstLog;
+            string known = VesselLaunchIdentity.KnownGuidOrNull(recordedGuid);
+            if (known != null)
             {
-                guidParsed = System.Guid.TryParse(trimmed, out guidValue);
-                guidKnown = !guidParsed || guidValue != System.Guid.Empty;
+                guidKnown = true;
+                guidParsed = System.Guid.TryParse(known, out guidValue);
             }
-            linkVerdictsVersion = VesselLaunchIdentity.LinkRowsVersion;
-        }
-
-        /// <summary>
-        /// The cached identity for (<paramref name="pid"/>, <paramref name="recordedGuid"/>) in
-        /// <paramref name="cache"/>, created on first use (a call site keeps one list across
-        /// frames, so the guid parse, the link verdicts and the once-per-change log survive).
-        /// The list is bounded: past <paramref name="max"/> entries it starts over.
-        /// </summary>
-        internal static LiveStationIdentity For(
-            List<LiveStationIdentity> cache, uint pid, string recordedGuid, int max,
-            string logTag, string site)
-        {
-            for (int i = 0; i < cache.Count; i++)
-                if (cache[i].Is(pid, recordedGuid))
-                    return cache[i];
-            if (cache.Count >= max)
-                cache.Clear();
-            var identity = new LiveStationIdentity(pid, recordedGuid, logTag, site);
-            cache.Add(identity);
-            return identity;
         }
 
         /// <summary>The recorded persistentId.</summary>
@@ -116,39 +109,18 @@ namespace Parsek
         /// <summary>The recorded launch guid as stored (null when unknown).</summary>
         internal string GuidText { get; }
 
-        /// <summary>True when this instance is for (<paramref name="pid"/>,
-        /// <paramref name="recordedGuid"/>) as stored. Pure.</summary>
-        internal bool Is(uint pid, string recordedGuid)
-            => Pid == pid && string.Equals(GuidText, recordedGuid, StringComparison.Ordinal);
-
-        /// <summary>
-        /// How one live vessel answers the recorded identity (no preference between vessels; see
-        /// <see cref="Resolve{TSet}"/>). An empty guid is unknown on either side. Pure apart from
-        /// the link rule, whose verdict is cached per live guid.
-        /// </summary>
-        internal LiveStationMatch Classify(uint livePid, Guid? liveGuid)
-        {
-            bool liveKnown = liveGuid.HasValue && liveGuid.Value != System.Guid.Empty;
-            if (liveKnown && guidKnown)
-            {
-                if (guidParsed && liveGuid.Value == guidValue)
-                    return LiveStationMatch.Guid;
-                if (IsLinked(liveGuid.Value))
-                    return LiveStationMatch.Link;
-                return LiveStationMatch.None;
-            }
-            if (Pid != 0u && livePid == Pid)
-                return LiveStationMatch.Pid;
-            return LiveStationMatch.None;
-        }
+        /// <summary>How many times the joined guid set was (re)built from the link rows, for tests.</summary>
+        internal int LinkedGuidBuildsForTesting { get; private set; }
 
         /// <summary>
         /// Scans <paramref name="set"/> and returns the best rule any live vessel answers
         /// (Guid over Link over Pid; the first vessel wins a tie), its index in
-        /// <paramref name="index"/> (-1 on None). <paramref name="pidHeldByOtherLaunch"/> is true
-        /// when a vessel carries the recorded pid but answered None (another launch of the same
-        /// craft). Logs the outcome once per change. No allocation after the first sight of a
-        /// live guid.
+        /// <paramref name="index"/> (-1 on None). The first pass looks for the recorded guid and
+        /// pid; the link rows are consulted, in a second pass, only when no vessel carries the
+        /// recorded guid and some live guid is joined to it. <paramref name="pidHeldByOtherLaunch"/>
+        /// is true when nothing matched and a vessel carries the recorded pid under a known guid
+        /// that is not the station's (another launch of the same craft). Logs the outcome once
+        /// per change. Allocates nothing outside a rebuild of the joined guids.
         /// </summary>
         internal LiveStationMatch Resolve<TSet>(ref TSet set, out int index, out bool pidHeldByOtherLaunch)
             where TSet : struct, ILiveVesselSet
@@ -158,49 +130,88 @@ namespace Parsek
             LiveStationMatch best = LiveStationMatch.None;
             uint bestPid = 0u;
             Guid? bestGuid = null;
+            bool sawKnownOtherGuid = false;
+            bool pidOnOtherGuid = false;
             int count = set.Count;
             for (int i = 0; i < count; i++)
             {
                 if (!set.TryGet(i, out uint pid, out Guid? liveGuid))
                     continue;
-                LiveStationMatch m = Classify(pid, liveGuid);
-                if (m == LiveStationMatch.None)
+                bool liveKnown = liveGuid.HasValue && liveGuid.Value != System.Guid.Empty;
+                if (liveKnown && guidKnown)
                 {
+                    if (guidParsed && liveGuid.Value == guidValue)
+                    {
+                        best = LiveStationMatch.Guid;
+                        index = i;
+                        bestPid = pid;
+                        bestGuid = liveGuid;
+                        break;
+                    }
+                    sawKnownOtherGuid = true;
                     if (Pid != 0u && pid == Pid)
-                        pidHeldByOtherLaunch = true;
+                        pidOnOtherGuid = true;
                     continue;
                 }
-                if (m <= best)
-                    continue;
-                best = m;
-                index = i;
-                bestPid = pid;
-                bestGuid = liveGuid;
-                if (best == LiveStationMatch.Guid)
-                    break;
+                if (best == LiveStationMatch.None && Pid != 0u && pid == Pid)
+                {
+                    best = LiveStationMatch.Pid;
+                    index = i;
+                    bestPid = pid;
+                    bestGuid = liveGuid;
+                }
             }
-            NoteOutcome(best, bestPid, bestGuid, best == LiveStationMatch.None && pidHeldByOtherLaunch);
+            if (best != LiveStationMatch.Guid && sawKnownOtherGuid)
+            {
+                HashSet<Guid> linked = LinkedGuids();
+                if (linked.Count != 0)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (!set.TryGet(i, out uint pid, out Guid? liveGuid))
+                            continue;
+                        if (!liveGuid.HasValue || !linked.Contains(liveGuid.Value))
+                            continue;
+                        best = LiveStationMatch.Link;
+                        index = i;
+                        bestPid = pid;
+                        bestGuid = liveGuid;
+                        break;
+                    }
+                }
+            }
+            pidHeldByOtherLaunch = best == LiveStationMatch.None && pidOnOtherGuid;
+            NoteOutcome(best, bestPid, bestGuid, pidHeldByOtherLaunch);
             return best;
         }
 
-        private bool IsLinked(Guid liveGuid)
+        // Both directions: a link points from the fresh guid to the identity it continues, and
+        // the recorded guid may be either end (a station recorded before an undock and seen after
+        // it is live -> recorded; a station recorded as a spawn and seen as its source is
+        // recorded -> live). Two guids that only share an ancestor stay apart.
+        private HashSet<Guid> LinkedGuids()
         {
             int version = VesselLaunchIdentity.LinkRowsVersion;
-            if (version != linkVerdictsVersion || linkVerdicts.Count >= MaxLinkVerdicts)
+            if (linkedGuidsBuilt && version == linkedGuidsVersion)
+                return linkedGuids;
+            linkedGuidsBuilt = true;
+            linkedGuidsVersion = version;
+            linkedGuids.Clear();
+            if (!guidKnown || VesselLaunchIdentity.LinkRowCount == 0)
+                return linkedGuids;
+            LinkedGuidBuildsForTesting++;
+            List<string> joined = VesselLaunchIdentity.GuidsJoinedThroughLinks(GuidText);
+            if (joined == null)
+                return linkedGuids;
+            for (int i = 0; i < joined.Count; i++)
             {
-                linkVerdicts.Clear();
-                linkVerdictsVersion = version;
+                if (joined[i] == null || !System.Guid.TryParse(joined[i], out Guid g) || g == System.Guid.Empty)
+                    continue;
+                if (guidParsed && g == guidValue)
+                    continue;
+                linkedGuids.Add(g);
             }
-            if (linkVerdicts.TryGetValue(liveGuid, out bool linked))
-                return linked;
-            // Both directions: a link points from the fresh guid to the identity it continues,
-            // and the recorded guid may be either end (a station recorded before an undock and
-            // seen after it is live -> recorded; a station recorded as a spawn and seen as its
-            // source is recorded -> live). Two guids that only share an ancestor stay apart.
-            linked = VesselLaunchIdentity.GuidsPositivelySameIdentity(
-                GuidText, liveGuid.ToString("N", CultureInfo.InvariantCulture));
-            linkVerdicts[liveGuid] = linked;
-            return linked;
+            return linkedGuids;
         }
 
         private void NoteOutcome(LiveStationMatch match, uint livePid, Guid? liveGuid, bool otherLaunch)
@@ -208,25 +219,123 @@ namespace Parsek
             if (logged && match == loggedMatch && livePid == loggedPid
                 && Nullable.Equals(liveGuid, loggedGuid) && otherLaunch == loggedOtherLaunch)
                 return;
+            bool verbose = !logged && quietFirstLog;
             logged = true;
             loggedMatch = match;
             loggedPid = livePid;
             loggedGuid = liveGuid;
             loggedOtherLaunch = otherLaunch;
+            if (verbose && !ParsekLog.IsVerboseEnabled)
+                return;
             var ic = CultureInfo.InvariantCulture;
             string recorded = "recordedPid=" + Pid.ToString(ic) + " recordedGuid="
                 + (VesselLaunchIdentity.NormalizeGuid(GuidText) ?? "(unknown)");
+            string line;
             if (match == LiveStationMatch.None)
-            {
-                ParsekLog.Info(logTag, "Live station identity: rule=None " + recorded
+                line = "Live station identity: rule=None " + recorded
                     + (otherLaunch ? " (the pid is held by another launch of the craft, no link)" : " (no live vessel is it)")
-                    + " site=" + (site ?? "?"));
-                return;
+                    + " site=" + (site ?? "?");
+            else
+                line = "Live station identity: rule=" + match.ToString() + " " + recorded
+                    + " livePid=" + livePid.ToString(ic) + " liveGuid="
+                    + (liveGuid.HasValue ? liveGuid.Value.ToString("N", ic) : "(unknown)")
+                    + " site=" + (site ?? "?");
+            if (verbose)
+                ParsekLog.Verbose(logTag, line + " (identity re-created after a cache eviction)");
+            else
+                ParsekLog.Info(logTag, line);
+        }
+    }
+
+    /// <summary>
+    /// The <see cref="LiveStationIdentity"/> instances one call site resolves, keyed by the
+    /// recorded (pid, guid as stored), kept across frames so each identity keeps its parsed guid,
+    /// its joined guid set and its once-per-change log. A lookup is one dictionary probe and
+    /// allocates nothing. The capacity is far above any real count of station anchors (the
+    /// per-frame loop signature probes every anchor of every looping mission and route); past
+    /// it the least recently used half is evicted, and an identity re-created after an
+    /// eviction logs its first outcome at Verbose.
+    /// </summary>
+    internal sealed class LiveStationIdentityCache
+    {
+        internal const int DefaultCapacity = 1024;
+
+        private struct Key : IEquatable<Key>
+        {
+            internal uint Pid;
+            internal string Guid;
+
+            public bool Equals(Key other)
+                => Pid == other.Pid && string.Equals(Guid, other.Guid, StringComparison.Ordinal);
+
+            public override bool Equals(object obj) => obj is Key other && Equals(other);
+
+            public override int GetHashCode()
+                => unchecked((int)Pid * 397) ^ (Guid == null ? 0 : StringComparer.Ordinal.GetHashCode(Guid));
+        }
+
+        private sealed class Entry
+        {
+            internal LiveStationIdentity Identity;
+            internal long LastTouch;
+        }
+
+        private readonly Dictionary<Key, Entry> entries = new Dictionary<Key, Entry>();
+        private readonly string logTag;
+        private readonly string site;
+        private readonly int capacity;
+        private long touch;
+
+        internal LiveStationIdentityCache(string logTag, string site, int capacity = DefaultCapacity)
+        {
+            this.logTag = logTag;
+            this.site = site;
+            this.capacity = capacity < 2 ? 2 : capacity;
+        }
+
+        /// <summary>Identities evicted since the cache was made.</summary>
+        internal int Evictions { get; private set; }
+
+        /// <summary>
+        /// The identity for (<paramref name="pid"/>, <paramref name="recordedGuid"/>), created on
+        /// first use.
+        /// </summary>
+        internal LiveStationIdentity For(uint pid, string recordedGuid)
+        {
+            touch++;
+            var key = new Key { Pid = pid, Guid = recordedGuid };
+            if (entries.TryGetValue(key, out Entry entry))
+            {
+                entry.LastTouch = touch;
+                return entry.Identity;
             }
-            ParsekLog.Info(logTag, "Live station identity: rule=" + match.ToString() + " " + recorded
-                + " livePid=" + livePid.ToString(ic) + " liveGuid="
-                + (liveGuid.HasValue ? liveGuid.Value.ToString("N", ic) : "(unknown)")
-                + " site=" + (site ?? "?"));
+            if (entries.Count >= capacity)
+                EvictLeastRecentlyUsedHalf();
+            var identity = new LiveStationIdentity(pid, recordedGuid, logTag, site, Evictions > 0);
+            entries[key] = new Entry { Identity = identity, LastTouch = touch };
+            return identity;
+        }
+
+        private void EvictLeastRecentlyUsedHalf()
+        {
+            int before = entries.Count;
+            var touches = new long[before];
+            int n = 0;
+            foreach (Entry e in entries.Values)
+                touches[n++] = e.LastTouch;
+            Array.Sort(touches);
+            long threshold = touches[before / 2];
+            var stale = new List<Key>(before / 2 + 1);
+            foreach (KeyValuePair<Key, Entry> kv in entries)
+                if (kv.Value.LastTouch < threshold)
+                    stale.Add(kv.Key);
+            for (int i = 0; i < stale.Count; i++)
+                entries.Remove(stale[i]);
+            Evictions += stale.Count;
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Verbose(logTag, "Live station identity cache: evicted " + stale.Count.ToString(ic)
+                + " of " + before.ToString(ic) + " least recently used identities (capacity "
+                + capacity.ToString(ic) + ") site=" + (site ?? "?"));
         }
     }
 }

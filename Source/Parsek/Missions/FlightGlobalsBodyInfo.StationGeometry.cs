@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 
@@ -52,18 +51,17 @@ namespace Parsek
             return live;
         }
 
-        // The recorded station identities this seam resolves, kept across calls so the guid is
-        // parsed once, each live guid's link verdict is computed once per link-row version and
-        // the rule that found the station is logged once per change.
-        private const int MaxStationIdentities = 32;
-        private readonly List<LiveStationIdentity> stationIdentities = new List<LiveStationIdentity>();
+        // The recorded station identities this seam resolves (every anchor of every looping
+        // mission and route, probed by the per-frame loop signature), kept across calls so the
+        // guid is parsed once, the guids joined to it are read once per link-row version and the
+        // rule that found the station is logged once per change.
+        private readonly LiveStationIdentityCache stationIdentities =
+            new LiveStationIdentityCache("MissionPeriodicity", "station-orbit");
 
         /// <summary>The live vessel that IS the recorded (pid, guid): <see cref="LiveStationVessels.Find"/>.</summary>
         private Vessel FindStationVessel(uint vesselPid, string recordedGuid, out LiveStationMatch match)
         {
-            LiveStationIdentity identity = LiveStationIdentity.For(
-                stationIdentities, vesselPid, recordedGuid, MaxStationIdentities,
-                "MissionPeriodicity", "station-orbit");
+            LiveStationIdentity identity = stationIdentities.For(vesselPid, recordedGuid);
             return LiveStationVessels.Find(identity, out match, out _);
         }
 

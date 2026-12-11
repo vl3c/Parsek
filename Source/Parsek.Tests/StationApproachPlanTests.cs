@@ -356,14 +356,15 @@ namespace Parsek.Tests
             // When set, the station's liveness is resolved the production way: LiveStationIdentity
             // over these live vessels (guid, link row, pid).
             internal List<TestLiveVessel> LiveVessels;
-            private readonly List<LiveStationIdentity> identities = new List<LiveStationIdentity>();
+            private readonly LiveStationIdentityCache identities =
+                new LiveStationIdentityCache(LoopStationAnchor.Tag, "test");
 
             public bool IsStationLive(uint stationPid, string stationGuid)
             {
                 LiveQueries++;
                 if (LiveVessels != null)
                     return TestLiveVesselSet.Resolve(
-                        LiveStationIdentity.For(identities, stationPid, stationGuid, 8, LoopStationAnchor.Tag, "test"),
+                        identities.For(stationPid, stationGuid),
                         LiveVessels, out _, out _) != LiveStationMatch.None;
                 return StationLive;
             }

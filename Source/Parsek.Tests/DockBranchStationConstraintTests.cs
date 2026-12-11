@@ -63,7 +63,7 @@ namespace Parsek.Tests
             // When set, the station is found the production way: LiveStationIdentity over these
             // vessels, and the orbit is read from the vessel it found (keyed by its live pid).
             public List<TestLiveVessel> Vessels;
-            private readonly List<LiveStationIdentity> identities = new List<LiveStationIdentity>();
+            private readonly LiveStationIdentityCache identities = new LiveStationIdentityCache("Test", "test");
             public LiveStationMatch LastMatch;
 
             public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
@@ -71,7 +71,7 @@ namespace Parsek.Tests
                 Reads++;
                 if (Vessels == null)
                     return Live.TryGetValue(vesselPid, out StationLiveOrbit o) ? o : default(StationLiveOrbit);
-                LiveStationIdentity station = LiveStationIdentity.For(identities, vesselPid, recordedGuid, 8, "Test", "test");
+                LiveStationIdentity station = identities.For(vesselPid, recordedGuid);
                 LastMatch = TestLiveVesselSet.Resolve(station, Vessels, out int index, out _);
                 if (LastMatch == LiveStationMatch.None
                     || !Live.TryGetValue(Vessels[index].Pid, out StationLiveOrbit found))

@@ -88,10 +88,16 @@ namespace Parsek.Tests
             foreach (Guid live in lives)
                 Assert.Equal(
                     !VesselLaunchIdentity.GuidsConclusivelyDiffer(recorded, live.ToString()),
-                    station.Classify(3620499050u, live) != LiveStationMatch.None);
+                    ResolveOne(station, 3620499050u, live) != LiveStationMatch.None);
             // An unknown or empty live guid matches on the pid.
-            Assert.Equal(LiveStationMatch.Pid, station.Classify(3620499050u, null));
-            Assert.Equal(LiveStationMatch.Pid, station.Classify(3620499050u, Guid.Empty));
+            Assert.Equal(LiveStationMatch.Pid, ResolveOne(station, 3620499050u, null));
+            Assert.Equal(LiveStationMatch.Pid, ResolveOne(station, 3620499050u, Guid.Empty));
+        }
+
+        private static LiveStationMatch ResolveOne(LiveStationIdentity station, uint pid, Guid? guid)
+        {
+            var vessels = new List<TestLiveVessel> { new TestLiveVessel { Pid = pid, Guid = guid } };
+            return TestLiveVesselSet.Resolve(station, vessels, out _, out _);
         }
 
         [Fact]

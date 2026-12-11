@@ -69,11 +69,11 @@ namespace Parsek
             new HashSet<string>(StringComparer.Ordinal);
 
         // Station approach (looped station dock step 5): the recorded station identities the
-        // per-frame live lookup resolves (LiveStationIdentity: the guid parsed once, each live
-        // guid's link verdict computed once, the rule logged once per change), and the composed
-        // rate-limit keys of the section-decision line per member index.
-        private const int MaxStationIdentities = 8;
-        private readonly List<LiveStationIdentity> stationIdentities = new List<LiveStationIdentity>();
+        // per-frame live lookup resolves (LiveStationIdentity: the guid parsed once, the guids
+        // joined to it read once per link-row version, the rule logged once per change), and the
+        // composed rate-limit keys of the section-decision line per member index.
+        private readonly LiveStationIdentityCache stationIdentities =
+            new LiveStationIdentityCache(LoopStationAnchor.Tag, "flight-approach");
         private readonly Dictionary<int, string> stationSectionDecisionLogKeys = new Dictionary<int, string>();
 
         // ===== Recorded-coordinate playback helpers =====
